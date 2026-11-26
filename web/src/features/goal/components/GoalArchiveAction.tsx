@@ -1,25 +1,56 @@
-import { useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { archivePending, archiveVerb, type ArchiveEntry, type GoalArchive } from '../api/archive';
 import type { GoalHeader } from '../types/goal';
 
-async function restoreArchiveFocus(root: HTMLElement | null, id: string, act: () => Promise<unknown> | void, fallback: () => void) {
-  const trigger = document.activeElement;
-  const location = window.location.href;
-  const anchor = root?.querySelector<HTMLElement>('#goal-archive-entry-' + id) ?? root;
-  if (anchor?.contains(trigger)) anchor.focus({ preventScroll: true });
-  await act();
-  requestAnimationFrame(() => {
-    if (!root?.isConnected || window.location.href !== location) return;
-    // 用户在请求期间离开时保留新焦点。
-    const active = document.activeElement;
-    if (active !== anchor && (active !== document.body || trigger?.isConnected)) return;
-    const recovery = document.getElementById('goal-archive-recovery-' + id)?.querySelector<HTMLButtonElement>('button:not([disabled])');
-    if (recovery) recovery.focus({ preventScroll: true });
-    else fallback();
-  });
+type ArchiveFocus = {
+  id: string;
+  entry: ArchiveEntry;
+  root: HTMLElement;
+  anchor: HTMLElement;
+  trigger: Element | null;
+  location: string;
+  fallback: () => void;
+};
+
+function useArchiveFocus(entries: GoalArchive['entries']) {
+  const pending = useRef<ArchiveFocus>(null);
+  const [settled, setSettled] = useState<ArchiveFocus | null>(null);
+
+  useLayoutEffect(() => {
+    if (!settled || pending.current !== settled) return;
+    const { root, anchor, trigger, location, id, entry, fallback } = settled;
+    const stage = entries[id]?.stage;
+    // 等读回完成且反馈提交到页面，再决定回到重试按钮还是列表项。
+    if (entries[id] === entry || stage === 'sending' || stage === 'verifying' || stage === 'refreshing') return;
+    pending.current = null;
+    requestAnimationFrame(() => {
+      if (!root.isConnected || window.location.href !== location) return;
+      // 用户在请求期间离开时保留新焦点。
+      const active = document.activeElement;
+      if (active !== anchor && (active !== document.body || trigger?.isConnected)) return;
+      const recovery = document.getElementById('goal-archive-recovery-' + id)?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      if (recovery) recovery.focus({ preventScroll: true });
+      else fallback();
+    });
+  }, [entries, settled]);
+
+  return async (root: HTMLElement | null, entry: ArchiveEntry, act: () => Promise<unknown> | void, fallback: () => void) => {
+    const id = entry.write.goal.goalId;
+    const trigger = document.activeElement;
+    const anchor = root?.querySelector<HTMLElement>('#goal-archive-entry-' + id) ?? root;
+    if (root && anchor?.contains(trigger)) {
+      const focus = { id, entry, root, anchor, trigger, location: window.location.href, fallback };
+      pending.current = focus;
+      anchor.focus({ preventScroll: true });
+      await act();
+      if (pending.current === focus) setSettled(focus);
+    } else {
+      await act();
+    }
+  };
 }
 
 export function GoalArchiveAction({ archive, goal, fallbackFocus }: {
@@ -28,6 +59,7 @@ export function GoalArchiveAction({ archive, goal, fallbackFocus }: {
   fallbackFocus: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const activate = useArchiveFocus(archive.entries);
   const entry = archive.entries[goal.goalId];
   const action = goal.archivedAt === null ? 'ARCHIVE' : 'UNARCHIVE';
   const disabled = !archive.ready || Boolean(archivePending(entry));
@@ -39,7 +71,7 @@ export function GoalArchiveAction({ archive, goal, fallbackFocus }: {
       </Button>}
     <div ref={root} className="goal-archive-recovery" tabIndex={-1} role="group" aria-label="核实归档">
       {entry && <GoalArchiveRecovery archive={archive} entry={entry}
-        activate={act => void restoreArchiveFocus(root.current, goal.goalId, act, fallbackFocus)} />}
+        activate={act => void activate(root.current, entry, act, fallbackFocus)} />}
     </div>
   </>;
 }
@@ -76,12 +108,13 @@ export function GoalArchiveFeedback({ archive, goalId, prepareFocus, children }:
   children?: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const restoreFocus = useArchiveFocus(archive.entries);
   const entries = goalId ? [archive.entries[goalId]].filter(entry => entry !== undefined) : Object.values(archive.entries);
   return <div className="goal-archive-feedback" ref={root}>
     {entries.map(entry => {
       const { goal } = entry.write;
       const activate = (act: () => Promise<unknown> | void) =>
-        void restoreArchiveFocus(root.current, goal.goalId, act, prepareFocus(goal.goalId));
+        void restoreFocus(root.current, entry, act, prepareFocus(goal.goalId));
       return <section key={goal.goalId} id={'goal-archive-entry-' + goal.goalId} className="goal-archive-feedback-item"
         tabIndex={-1} aria-label={'归档操作 · ' + goal.name}>
         {entry.stage === 'undo' || entry.stage === 'notice' ?
