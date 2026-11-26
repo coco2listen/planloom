@@ -274,6 +274,26 @@ public class ScheduleController {
     }
 
     /**
+     * 核实指定作息设置请求是否已提交。
+     *
+     * @param key 原请求幂等键
+     * @param request 原写入载荷
+     * @return 已提交请求对应的当前设置或空数据
+     * @throws com.planloom.common.exception.BusinessException 原键与载荷不符
+     */
+    @Operation(
+        summary = "核实作息设置结果",
+        description = "Web only. Matches the original key and request body in the current planning space. "
+            + "Returns the current preferences if the request committed, or null. Does not write preferences.")
+    @PostMapping("/schedule/settings/result")
+    public Result<ScheduleSettingsVO> readScheduleSettingsResult(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateScheduleSettingsDTO request) {
+
+        return Result.success(schedule.readSettingsResult(key, request));
+    }
+
+    /**
      * 为当前或未来业务日期创建作息例外。
      *
      * @param key 请求头中的幂等键

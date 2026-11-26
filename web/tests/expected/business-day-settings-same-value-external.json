@@ -1,0 +1,27 @@
+{
+  "confirmations": [
+    {
+      "sameKey": true,
+      "payload": {
+        "boundaryTime": "06:00",
+        "zoneId": "Asia/Shanghai",
+        "baseVersion": 1
+      },
+      "status": 200,
+      "result": null
+    }
+  ],
+  "afterRead": {
+    "boundary": "06:00",
+    "retry": true,
+    "falselyClosed": false,
+    "focus": "按原请求重试",
+    "toasts": 0
+  },
+  "attemptedRetry": {
+    "status": 409,
+    "sameKey": true,
+    "samePayload": true,
+    "message": "设置已在别处修改"
+  }
+}

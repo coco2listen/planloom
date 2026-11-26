@@ -21,6 +21,10 @@ export function updateRepetitionSettings(payload: UpdateRepetitionSettingsDTO, h
   return request<RepetitionSettingsVO>('/api/repetition/settings', { method: 'PATCH', json: payload, headers });
 }
 
+export function readRepetitionSettingsResult(payload: UpdateRepetitionSettingsDTO, headers: HeadersInit) {
+  return request<RepetitionSettingsVO | null>('/api/repetition/settings/result', { method: 'POST', json: payload, headers });
+}
+
 export function useDueReviewRounds(date: string, enabled = true) {
   return useQuery({
     queryKey: ['due-review-rounds', date],

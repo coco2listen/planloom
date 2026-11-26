@@ -217,6 +217,16 @@ public interface ScheduleService {
     public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request);
 
     /**
+     * 核对原作息设置请求，读回相同规划空间下的设置。
+     *
+     * @param key 原请求幂等键
+     * @param request 原请求的字段及编辑版本
+     * @return 请求已提交时返回当前设置，未提交时返回 null
+     * @throws com.planloom.common.exception.BusinessException 原幂等键已用于其他请求
+     */
+    public ScheduleSettingsVO readSettingsResult(String key, UpdateScheduleSettingsDTO request);
+
+    /**
      * 为当前或未来业务日期创建覆盖整日的作息例外。
      *
      * @param key 幂等键

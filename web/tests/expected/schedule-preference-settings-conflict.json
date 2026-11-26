@@ -8,6 +8,13 @@
     "savedRound": "6",
     "savedRoundDisabled": true
   },
-  "latest": "58",
-  "saveDisabled": true
+  "recovered": {
+    "latest": "58",
+    "keptRest": "12",
+    "saveDisabled": false
+  },
+  "payload": {
+    "baseVersion": 1,
+    "restMinutes": 12
+  }
 }
