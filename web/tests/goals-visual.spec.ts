@@ -72,3 +72,63 @@ test('从详情返回、浏览器后退和刷新都恢复原列表的查询、�
     return: returned, refresh: refreshed, back: backed,
   }, null, 2) + '\n').toMatchSnapshot('goals-visual.json');
 });
+
+test('目标改名后焦点回退到相邻目标或列表标题，保留已经移到筛选框的焦点', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url);
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
+  async function create(name: string, due: string) {
+    const response = await request.post(service.url + '/api/goals', {
+      headers: { ...mcp, 'Idempotency-Key': due }, data: { name, deadlineDate: due, priority: 'HIGH' },
+    });
+    if (!response.ok()) throw new Error(await response.text());
+    return (await response.json()).data.goal.goal.goalId as string;
+  }
+  async function rename(id: string, name: string) {
+    const response = await request.patch(service.url + '/api/goals/' + id, {
+      headers: { ...mcp, 'Idempotency-Key': 'rename-' + id }, data: { baseVersion: 0, name },
+    });
+    if (!response.ok()) throw new Error(await response.text());
+  }
+  const goalName = (index: number) => '连续演练 ' + String(index).padStart(2, '0');
+  const ids = [];
+  for (let index = 1; index <= 24; index++) {
+    ids[index] = await create(goalName(index), '2026-12-' + String(index).padStart(2, '0'));
+  }
+  const onlyId = await create('单条核验', '2026-12-31');
+  const query = new URLSearchParams({ q: '连续演练', priority: 'high', sort: 'DEADLINE' });
+  await page.goto(service.url + '/goals?' + query);
+  const list = page.getByRole('region', { name: '目标列表' });
+  const link = (index: number) => list.getByRole('link', { name: goalName(index), exact: true });
+  await link(17).scrollIntoViewIfNeeded();
+  await link(17).focus();
+  await page.keyboard.press('Tab');
+  const before = await link(18).evaluate(node => ({ focused: node === document.activeElement, scrolled: window.scrollY > 0 }));
+  const path = page.url();
+  await rename(ids[18], '已改名的第十八个目标');
+  await list.getByText('共 23 个', { exact: true }).waitFor();
+  await settle(page);
+  const neighbor = await page.evaluate(() => {
+    const active = document.activeElement;
+    const bounds = active?.getBoundingClientRect();
+    return { name: active?.matches('.goal-card-link') ? active.textContent : active?.tagName,
+      visible: Boolean(bounds && bounds.top >= 0 && bounds.bottom <= window.innerHeight), scrolled: window.scrollY > 0 };
+  });
+  const sameQuery = page.url() === path;
+
+  const searchbox = page.getByRole('searchbox', { name: '搜索名称' });
+  await link(19).focus();
+  await searchbox.focus();
+  await rename(ids[19], '已改名的第十九个目标');
+  await list.getByText('共 22 个', { exact: true }).waitFor();
+  await settle(page);
+  const searchKeptFocus = await searchbox.evaluate(node => node === document.activeElement);
+
+  await searchbox.fill('单条核验');
+  await list.getByRole('link', { name: '单条核验', exact: true }).focus();
+  await rename(onlyId, '最后一个也已改名');
+  await list.getByRole('heading', { name: '没有匹配的目标' }).waitFor();
+  await settle(page);
+  const fellBack = await page.getByRole('heading', { name: '目标', exact: true, level: 1 }).evaluate(node => node === document.activeElement);
+  expect(JSON.stringify({ before, neighbor, sameQuery, searchKeptFocus, fellBack }, null, 2) + '\n')
+    .toMatchSnapshot('goal-list-live-rename-focus.json');
+});

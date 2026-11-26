@@ -1,0 +1,32 @@
+{
+  "initialFocus": {
+    "tag": "BUTTON",
+    "text": "取消"
+  },
+  "recovering": {
+    "busy": true,
+    "alert": false,
+    "manualRead": false
+  },
+  "route": "/day/2026-11-20",
+  "focus": {
+    "tag": "H1",
+    "text": "20日 星期五"
+  },
+  "writes": [
+    201
+  ],
+  "reads": [
+    200
+  ],
+  "sameKey": true,
+  "sameBody": true,
+  "formalVersion": 1,
+  "items": 1,
+  "history": [
+    [
+      1,
+      "PUBLISHED_FROM_DRAFT"
+    ]
+  ]
+}

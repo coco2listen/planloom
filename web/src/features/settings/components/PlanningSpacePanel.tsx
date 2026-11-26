@@ -10,14 +10,17 @@ import { FieldRow } from '../../../components/common/FieldRow';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { ProblemError } from '../../../lib/http';
-import { cancelRelocation, planningSpaceQueryKey, scheduleRelocation, type useGetPlanningSpace } from '../../setup/api/setup';
+import { cancelRelocation, planningSpaceProcessQueryKey, planningSpaceQueryKey, scheduleRelocation, type useGetPlanningSpace } from '../../setup/api/setup';
 import type { PlanningSpaceVO, RelocationVO } from '../../setup/types/setup';
 import type { ApiResponse } from '../../../types/api';
+import { healthQueryKey } from '../api/health';
+import type { HealthVO } from '../types/health';
 import type { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { SettingsPathRow } from './SettingsPathRow';
 import { SettingsReadState } from './SettingsReadState';
 
 type SpaceNotice = { label: string; title: string; path?: string; kind: 'error' | 'warning'; changeLocation?: boolean };
+type PendingRelocation = NonNullable<PlanningSpaceVO['pendingRelocation']>;
 
 const cloudProviders = {
   ICLOUD_DRIVE: 'iCloud Drive', DROPBOX: 'Dropbox', ONEDRIVE: 'OneDrive', GOOGLE_DRIVE: 'Google Drive', BOX: 'Box',
@@ -53,36 +56,62 @@ function spaceNotices(data: PlanningSpaceVO, degraded: boolean): SpaceNotice[] {
   return notices;
 }
 
-async function cachePlanningSpace(response: ApiResponse<PlanningSpaceVO>) {
-  await queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true });
+async function cachePlanningSpace(response: ApiResponse<PlanningSpaceVO>, pid: number) {
+  const stillCurrent = () => queryClient.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data.pid === pid;
+  if (!stillCurrent()) return false;
+  const scopedKey = planningSpaceProcessQueryKey(pid);
+  await Promise.all([
+    queryClient.cancelQueries({ queryKey: planningSpaceQueryKey, exact: true }),
+    queryClient.cancelQueries({ queryKey: scopedKey, exact: true }),
+  ]);
+  if (!stillCurrent()) return false;
+  queryClient.setQueryData(scopedKey, response);
   queryClient.setQueryData(planningSpaceQueryKey, response);
+  return true;
 }
 
-export function PlanningSpacePanel({ read, connected, degraded, onboarding, restart }: {
+export function PlanningSpacePanel({ read, current, pid, verified, degraded, onboarding, restart }: {
   read: ReturnType<typeof useGetPlanningSpace>;
-  connected: boolean;
+  current?: PlanningSpaceVO;
+  pid?: number;
+  verified: boolean;
   degraded: boolean;
   onboarding: boolean;
   restart: ReturnType<typeof useRestartLocalService>;
 }) {
-  const data = read.data?.data.data;
-  const [dialog, setDialog] = useState<'change' | 'restart'>();
+  const data = current ?? read.data?.data.data;
+  const owner = data && data.appDirectory.path + '\n' + data.database.path;
+  const [dialog, setDialog] = useState<{ kind: 'change'; owner: string } | { kind: 'restart'; owner: string; relocation: PendingRelocation }>();
+  const [restartTarget, setRestartTarget] = useState<PendingRelocation>();
   const [notice, setNotice] = useState<SpaceNotice>();
   const canRelocate = !onboarding || degraded;
-  const enabled = connected && !read.isError && !restart.busy;
+  const enabled = verified && !restart.busy;
   const notices = data ? spaceNotices(data, degraded) : [];
+  const activeDialog = dialog?.owner === owner ? dialog : undefined;
 
-  function startRestart() {
+  useLayoutEffect(() => {
+    if (dialog && owner && dialog.owner !== owner) {
+      setDialog(undefined);
+      setNotice(undefined);
+    }
+  }, [dialog, owner]);
+
+  function openDialog() {
+    if (owner) setDialog({ kind: 'change', owner });
+  }
+
+  function startRestart(relocation: PendingRelocation) {
     if (!enabled) return;
     setDialog(undefined);
-    void restart.restart();
+    setRestartTarget(relocation);
+    void restart.restart(relocation.id);
   }
 
   return <>
     <div className="row between settings-section-heading">
       <h2 className="section-title">数据</h2>
-      {canRelocate && data && <Button variant="outline" size="sm" disabled={!enabled} onClick={() => setDialog('change')}>
-        {restart.busy && <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden="true" />}
+      {canRelocate && data && <Button variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
+        {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
         更换位置
       </Button>}
     </div>
@@ -94,7 +123,9 @@ export function PlanningSpacePanel({ read, connected, degraded, onboarding, rest
           <SettingsPathRow label="规划空间位置" displayLabel="位置" value={data.location} />
           <FieldRow label="状态">
             <div className="row settings-space-status">
-              {notices.length === 0 && <UiStatusPill kind="success">正常使用</UiStatusPill>}
+              {notices.length === 0 && <UiStatusPill kind={verified ? 'success' : 'missing'}>
+                {verified ? '正常使用' : '状态待核实'}
+              </UiStatusPill>}
               {notices.map(item => <UiStatusPill key={item.label + item.path}
                 kind={item.kind} onClick={() => setNotice(item)}>
                 {item.label}
@@ -110,33 +141,39 @@ export function PlanningSpacePanel({ read, connected, degraded, onboarding, rest
         </DetailList>
       </>}
     </div>
-    {canRelocate && dialog === 'change' && data && <RelocationDialog data={data} enabled={enabled}
+    {canRelocate && activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
       degraded={degraded || data.status !== 'AVAILABLE'}
-      close={() => setDialog(undefined)} scheduled={() => setDialog('restart')} restart={startRestart} />}
-    {dialog === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-restart-dialog" design showDesignClose={false}
+      close={() => setDialog(undefined)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
+      restart={startRestart} />}
+    {activeDialog?.kind === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-restart-dialog" design showDesignClose={false}
       close={() => setDialog(undefined)}>
       <div className="row justify-end">
         <Button variant="outline" onClick={() => setDialog(undefined)}>稍后</Button>
-        <Button disabled={!enabled} onClick={startRestart}>现在重启</Button>
+        <Button disabled={!enabled} onClick={() => startRestart(activeDialog.relocation)}>现在重启</Button>
       </div>
     </Dialog>}
     {notice && <DesignAlert kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
       objects={notice.path ? <li>{notice.path}</li> : undefined}
       action={notice.changeLocation && canRelocate && enabled ? '更换位置' : undefined}
-      confirm={() => { setNotice(undefined); setDialog('change'); }} />}
-    {restart.state === 'failed' && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissNotice}
-      action={enabled ? '重试' : undefined} confirm={startRestart} />}
+      confirm={() => { setNotice(undefined); openDialog(); }} />}
+    {restart.state === 'failed' && restartTarget && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissNotice}
+      action={enabled ? '重试' : undefined} confirm={() => startRestart(restartTarget)} />}
+    {restart.state === 'relocation-changed' && <DesignAlert kind="warning" title="规划空间更换安排已变更，请核对当前安排。"
+      objects={current?.pendingRelocation ? <li>{current.pendingRelocation.directory}</li> : undefined}
+      onClose={restart.dismissNotice} action={enabled ? '查看更换安排' : undefined}
+      confirm={() => { restart.dismissNotice(); openDialog(); }} />}
     {restart.state === 'incomplete' && <DesignAlert kind="warning" title="本地服务尚未重启" onClose={restart.dismissNotice} />}
   </>;
 }
 
-function RelocationDialog({ data, enabled, degraded, close, scheduled, restart }: {
+function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, restart }: {
   data: PlanningSpaceVO;
+  pid: number;
   enabled: boolean;
   degraded: boolean;
   close: () => void;
-  scheduled: () => void;
-  restart: () => void;
+  scheduled: (relocation: PendingRelocation) => void;
+  restart: (relocation: PendingRelocation) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [directory, setDirectory] = useState('');
@@ -145,20 +182,27 @@ function RelocationDialog({ data, enabled, degraded, close, scheduled, restart }
   const [confirmation, setConfirmation] = useState('');
   const [problem, setProblem] = useState<{ title: string; path?: string }>();
   const schedule = useMutation({
-    mutationFn: scheduleRelocation,
-    onSuccess: async response => { await cachePlanningSpace(response); scheduled(); },
+    mutationFn: ({ input, servicePid }: { input: Parameters<typeof scheduleRelocation>[0]; servicePid: number }) =>
+      scheduleRelocation(input, servicePid),
+    onSuccess: async (response, operation) => {
+      const relocation = response.data.data.pendingRelocation;
+      if (await cachePlanningSpace(response, operation.servicePid) && relocation) scheduled(relocation);
+    },
     onError: async (error, request) => {
-      setProblem({ title: error instanceof ProblemError ? error.message : '无法确认更换结果', path: request.directory });
-      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, exact: true });
+      setProblem({ title: error instanceof ProblemError ? error.message : '无法确认更换结果', path: request.input.directory });
+      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
     },
   });
   const cancel = useMutation({
-    mutationFn: cancelRelocation,
-    onSuccess: cachePlanningSpace,
-    onError: async error => {
-      setProblem({ title: error instanceof ProblemError ? error.message : '无法确认取消更换的结果',
-        path: data.pendingRelocation?.directory });
-      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, exact: true });
+    mutationFn: ({ servicePid, relocation }: { servicePid: number; relocation: PendingRelocation }) =>
+      cancelRelocation(servicePid, relocation.id),
+    onSuccess: async (response, operation) => { await cachePlanningSpace(response, operation.servicePid); },
+    onError: async (error, { servicePid, relocation }) => {
+      await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
+      const current = queryClient.getQueryState<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(servicePid));
+      const changed = error instanceof ProblemError && error.problem.code === 'PLANNING_SPACE_RELOCATION_CHANGED';
+      const path = changed ? (current?.status === 'success' ? current.data?.data.data.pendingRelocation?.directory : undefined) : relocation.directory;
+      setProblem({ title: error instanceof ProblemError ? error.message : '无法确认取消更换的结果', path });
     },
   });
   const pending = data.pendingRelocation;
@@ -182,10 +226,10 @@ function RelocationDialog({ data, enabled, degraded, close, scheduled, restart }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit || pending) return;
-    schedule.mutate({
+    schedule.mutate({ servicePid: pid, input: {
       directory: directory.trim(), mode: activeMode, deleteOldDirectory: confirmRemoval,
       confirmation: confirmRemoval ? confirmation : undefined,
-    });
+    } });
   }
 
   return <>
@@ -194,8 +238,8 @@ function RelocationDialog({ data, enabled, degraded, close, scheduled, restart }
       {pending ? <>
         <dl className="settings-relocation-target"><FieldRow label="目标位置">{pending.directory}</FieldRow></dl>
         <div className="row justify-end">
-          <Button variant="outline" disabled={!enabled || busy} onClick={() => cancel.mutate()}>取消更换</Button>
-          <Button disabled={!enabled || busy} onClick={restart}>现在重启</Button>
+          <Button variant="outline" disabled={!enabled || busy} onClick={() => cancel.mutate({ servicePid: pid, relocation: pending })}>取消更换</Button>
+          <Button disabled={!enabled || busy} onClick={() => restart(pending)}>现在重启</Button>
         </div>
       </> : <form className="stack" onSubmit={submit}>
         <fieldset className="stack settings-relocation-fields" disabled={!enabled || busy}>

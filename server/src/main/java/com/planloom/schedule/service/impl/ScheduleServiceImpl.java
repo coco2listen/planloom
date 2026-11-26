@@ -91,6 +91,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -136,6 +137,8 @@ public class ScheduleServiceImpl implements ScheduleService {
      * 保存作息模板的幂等操作名称。
      */
     private static final String SAVE_TEMPLATE = "saveScheduleTemplate";
+    /** 修改作息设置的幂等操作名称。 */
+    private static final String UPDATE_SETTINGS = "updateScheduleSettings";
 
     /** 生效作息查询允许的最大起止日期间隔。 */
     private static final int MAX_EFFECTIVE_DATE_SPAN = 30;
@@ -621,18 +624,23 @@ public class ScheduleServiceImpl implements ScheduleService {
             .eq("template_version_id", version.getId()).eq("activity_tag_id", tagId)));
     }
 
-    @Transactional(rollbackFor = RuntimeException.class)
-    public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request) {
-        String operation = "updateScheduleSettings";
+    @Override
+    public ScheduleSettingsVO readSettingsResult(String key, UpdateScheduleSettingsDTO request) {
         Replay<ScheduleSettingsVO> replay = audit.replay(
             key,
-            operation,
+            UPDATE_SETTINGS,
             false,
             request,
             null,
             saved -> settingsView(preferences.selectById(1)));
+        return replay == null ? null : replay.body();
+    }
+
+    @Transactional(rollbackFor = RuntimeException.class)
+    public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request) {
+        ScheduleSettingsVO replay = readSettingsResult(key, request);
         if (replay != null) {
-            return replay.body();
+            return replay;
         }
         ScheduleSetting row = preferences.selectById(1);
         ArrayList<Change> fields = new ArrayList<>();
@@ -647,7 +655,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             fields,
             VersionConflict.OperationEnum.MODIFY);
         Instant now = clock.instant();
-        long op = audit.operation(operation, false, now);
+        long op = audit.operation(UPDATE_SETTINGS, false, now);
         if (changes(fields)) {
             if (request.focusMinutes() != null) {
                 row.setFocusMinutes(request.focusMinutes());
@@ -662,7 +670,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             requireUpdated(preferences.updateById(row));
             revise(op, SETTINGS, row.getId(), row.getVersion(), fields);
         }
-        audit.record(key, operation, false, request, null, 200, SETTINGS, row.getId(), op, now);
+        audit.record(key, UPDATE_SETTINGS, false, request, null, 200, SETTINGS, row.getId(), op, now);
         return settingsView(row);
     }
 
@@ -906,12 +914,26 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, SaveScheduleTemplateDTO request) {
-        Replay<ScheduleTemplateVersionVO> replay = audit.replay(key, SAVE_TEMPLATE, false, request, null,
+    @Transactional(readOnly = true)
+    public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request) {
+        return audit.replay(key, SAVE_TEMPLATE, false, request, null,
             saved -> versionView(versions.selectById(saved.resourceId())));
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
+        SaveScheduleTemplateDTO request) {
+        Replay<ScheduleTemplateVersionVO> replay = readTemplateResult(key, request);
         if (replay != null) {
             return replay;
+        }
+        if (version != null) {
+            ScheduleTemplateVersion latest = latestTemplate();
+            String current = latest == null ? "unconfigured" : latest.getId().toString();
+            if (!version.equals(current)) {
+                throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息已在其他位置更新");
+            }
         }
         Instant now = clock.instant();
         List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),

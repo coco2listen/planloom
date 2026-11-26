@@ -1,14 +1,15 @@
 import { Link } from '@tanstack/react-router';
 import { Check, ChevronRight, House, TriangleAlert } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
+import { UiStatusPill } from '../../../components/common/DesignPills';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
 import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
 import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
-import { useGetHealth } from '../api/health';
+import { useGetHealth, useServiceUnavailable, WorkspaceAdmissionContext } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
 import { RuntimePanel } from '../components/RuntimePanel';
@@ -42,9 +43,13 @@ export function SettingsPage() {
   const planningSpace = useGetPlanningSpace();
   const degraded = health.data?.data.data.status === 'DEGRADED';
   const connected = health.isSuccess;
+  const workspace = useContext(WorkspaceAdmissionContext);
+  const cached = useServiceUnavailable() && planningSpace.data !== undefined && restart.state !== 'offline';
   const pid = health.data?.data.data.pid;
+  const currentPlanning = useGetPlanningSpace({ pid, enabled: connected && pid !== undefined });
+  const planningVerified = connected && currentPlanning.isSuccess && (degraded || !workspace.readOnly);
   const progress = useWelcomeProgress(connected && !degraded, pid);
-  const onboarding = !progress.data?.completedAt;
+  const onboarding = !(progress.data?.completedAt || (workspace.readOnly && workspace.admitted));
   const settings = useWelcomeSettings(onboarding, health, planningSpace);
   const finish = useCompleteWelcome(pid);
   const [active, setActive] = useState<SettingsCategory>(degraded ? 'data' : category ?? 'business-day');
@@ -52,6 +57,7 @@ export function SettingsPage() {
   const wasDegraded = useRef(false);
   const requestedCategory = useRef<SettingsCategory | undefined>(undefined);
   const anchor = useRef<({ category: SettingsCategory } & ReturnType<typeof anchorPosition>) | undefined>(undefined);
+  const enteringAnchor = useRef<SettingsCategory | undefined>(undefined);
 
   function jumpTo(next: SettingsCategory, focus = false) {
     const section = document.getElementById(sectionId(next));
@@ -67,58 +73,87 @@ export function SettingsPage() {
     wasDegraded.current = degraded;
     const previous = requestedCategory.current;
     requestedCategory.current = category;
-    if (enteredDegraded) {
-      jumpTo('data');
-      void navigate({ search: { category: 'data' }, replace: true });
-    } else if (category !== previous) {
-      if (category) jumpTo(category);
-      else {
-        anchor.current = undefined;
-        window.scrollTo(0, 0);
-        setActive('business-day');
+    const target = enteredDegraded ? 'data' : category;
+    if (enteredDegraded) void navigate({ search: { category: 'data' }, replace: true });
+    if (enteredDegraded || category !== previous) {
+      if (target) {
+        enteringAnchor.current = target;
+        jumpTo(target);
+        // 浏览器后退会在区块挂载后恢复自己的滚动位置。
+        const frame = window.requestAnimationFrame(() => {
+          if (enteringAnchor.current !== target) return;
+          enteringAnchor.current = undefined;
+          jumpTo(target);
+        });
+        return () => window.cancelAnimationFrame(frame);
       }
+      anchor.current = undefined;
+      window.scrollTo(0, 0);
+      setActive('business-day');
     }
   }, [category, degraded, navigate]);
 
   useLayoutEffect(() => {
     const main = content.current;
     if (!main) return;
-    function update() {
+    const sectionNodes = sections.flatMap(({ category }) => {
+      const node = main.querySelector<HTMLElement>('#' + sectionId(category));
+      return node ? [{ category, node }] : [];
+    });
+    function readLayout() {
+      const scrollY = window.scrollY;
+      return {
+        scrollY,
+        documentHeight: document.documentElement.scrollHeight,
+        viewportHeight: window.innerHeight,
+        positions: sectionNodes.map(({ category, node }) => ({ category, top: node.getBoundingClientRect().top + scrollY })),
+      };
+    }
+    let layout = readLayout();
+    function updateActive(scrollY: number) {
+      const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight;
+      const current = layout.positions.findLast(({ top }) => top <= scrollY + 32);
+      setActive(atBottom ? 'data' : current?.category ?? 'business-day');
+    }
+    function updateLayout() {
+      layout = readLayout();
       const pinned = anchor.current;
       if (pinned) {
-        const section = document.getElementById(sectionId(pinned.category));
-        if (section) {
-          const position = anchorPosition(section);
-          // 区块读回可能改变布局并让浏览器调整滚动位置，此时保留显式请求的锚点。
-          if (position.sectionTop !== pinned.sectionTop || position.documentHeight !== pinned.documentHeight ||
-            position.viewportHeight !== pinned.viewportHeight) {
+        const position = layout.positions.find(({ category }) => category === pinned.category);
+        if (position) {
+          // 区块读回与窗口尺寸变化都可能触发浏览器滚动锚定。
+          if (Math.round(position.top) !== pinned.sectionTop || layout.documentHeight !== pinned.documentHeight ||
+            layout.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
             jumpTo(pinned.category);
             return;
           }
-          if (position.scrollY === pinned.scrollY) return;
+          if (layout.scrollY === pinned.scrollY) return;
         }
         anchor.current = undefined;
       }
-      const atBottom = window.scrollY > 0 &&
-        Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
-      const current = sections.findLast(({ category }) =>
-        (document.getElementById(sectionId(category))?.getBoundingClientRect().top ?? Infinity) <= 32);
-      setActive(atBottom ? 'data' : current?.category ?? 'business-day');
+      updateActive(layout.scrollY);
+    }
+    function onScroll() {
+      // 用户接管后，滚动只需用布局观察器已记录的区块位置。
+      if (anchor.current) updateLayout();
+      else updateActive(window.scrollY);
     }
     function releaseAnchor() {
       anchor.current = undefined;
+      enteringAnchor.current = undefined;
     }
     const interactionEvents = ['pointerdown', 'wheel', 'keydown'];
-    const resize = new ResizeObserver(update);
-    for (const section of main.children) resize.observe(section);
+    const resize = new ResizeObserver(updateLayout);
+    resize.observe(document.body);
+    for (const { node } of sectionNodes) resize.observe(node);
     for (const event of interactionEvents) window.addEventListener(event, releaseAnchor, { passive: true, capture: true });
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', updateLayout);
     return () => {
       resize.disconnect();
       for (const event of interactionEvents) window.removeEventListener(event, releaseAnchor, true);
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', updateLayout);
     };
   }, []);
 
@@ -130,13 +165,16 @@ export function SettingsPage() {
     <main className="page-frame settings-frame stack">
       <header className="settings-title">
         <h1 className="page-title">设置</h1>
+        <div role="status" className={cached ? undefined : 'sr-only'}>
+          {cached && <><UiStatusPill kind="warning">缓存数据</UiStatusPill><span className="sr-only">可能已过期。</span></>}
+        </div>
         {onboarding && (settings.passed === 4
           ? <Button variant="pill-primary" disabled={!progress.data || progress.isError || restart.busy || finish.isPending}
               onClick={() => finish.mutate(true, { onError: () => void settings.refresh() })}>
               设置完成，返回引导
             </Button>
           : <nav className="settings-welcome-breadcrumb" aria-label={`首次引导 › 设置 ${settings.passed}/4`}>
-              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}}>首次引导</Link>
+              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
               <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">设置 {settings.passed}/4</span>
             </nav>)}
       </header>
@@ -162,10 +200,11 @@ export function SettingsPage() {
         <div className="settings-sections" ref={content}>
           {sections.map(({ category: key, title }) => <section key={key} id={sectionId(key)} tabIndex={-1}
             aria-label={title} className="stack">
-            {key === 'business-day' && <BusinessDayPanel canChange={connected && !degraded && !restart.busy} degraded={degraded} />}
+            {key === 'business-day' && <BusinessDayPanel key={workspace.generation} canChange={connected && !degraded && !restart.busy && !workspace.readOnly} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
             {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
-            {key === 'data' && <PlanningSpacePanel read={planningSpace} connected={connected} degraded={degraded} onboarding={onboarding} restart={restart} />}
+            {key === 'data' && <PlanningSpacePanel read={planningSpace} current={currentPlanning.data?.data.data}
+              pid={pid} verified={planningVerified} degraded={degraded} onboarding={onboarding} restart={restart} />}
           </section>)}
         </div>
       </div>

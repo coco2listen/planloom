@@ -1,0 +1,77 @@
+[
+  {
+    "path": "/settings/business-day",
+    "absent": [
+      200,
+      null
+    ],
+    "written": 200,
+    "confirmed": [
+      200,
+      {
+        "outcome": "IMMEDIATE",
+        "effectiveFromDate": "2026-11-19"
+      }
+    ],
+    "reused": [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    "denied": [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  },
+  {
+    "path": "/schedule/settings",
+    "absent": [
+      200,
+      null
+    ],
+    "written": 200,
+    "confirmed": [
+      200,
+      {
+        "focusMinutes": 58,
+        "researchAdviceEnabled": false,
+        "restMinutes": 10,
+        "version": 1
+      }
+    ],
+    "reused": [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    "denied": [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  },
+  {
+    "path": "/repetition/settings",
+    "absent": [
+      200,
+      null
+    ],
+    "written": 200,
+    "confirmed": [
+      200,
+      {
+        "round1Days": 2,
+        "round2Days": 3,
+        "round3Days": 7,
+        "round4Days": 14,
+        "round5Days": 30,
+        "version": 1
+      }
+    ],
+    "reused": [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    "denied": [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  }
+]

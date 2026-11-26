@@ -193,6 +193,7 @@ test('重启明确失败后可重新提交，断开连接后只读回健康状�
   disconnected = false;
   await page.getByText('~/replacement', { exact: true }).waitFor();
   await retry.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor();
   expect(JSON.stringify({
     move: { mode: request.mode, deleteOldDirectory: request.deleteOldDirectory },
     failure, waiting, sameProcess,
@@ -240,6 +241,77 @@ test('重启请求未送达时，同一进程在超时后读回规划空间并�
     pendingMatches: refreshed.pendingRelocation?.directory === target, pending: await readDialog(pending, service.userHome),
   }, null, 2) + '\n').toMatchSnapshot('settings-restart-old-process.json');
 });
+
+for (const action of ['取消更换', '现在重启'] as const) {
+  test(`同一进程拒绝对已被替换的规划空间安排${action}`, async ({ page, browser, service }) => {
+    await prepareWorkspace(page, service.url);
+    const before = await service.health();
+    const originalDatabase = (await service.readWorkspace()).database.path;
+    const oldTarget = join(service.userHome, 'original-relocation');
+    const newTarget = join(service.userHome, 'latest-relocation');
+    const settings = service.url + '/settings?category=data';
+    const relocation = '/api/settings/planning-space/relocation';
+    const change = (tab: Page) => tab.getByRole('button', { name: '更换位置', exact: true });
+    const pending = (tab: Page) => tab.getByRole('dialog', { name: '已安排更换', exact: true });
+    const restart = (tab: Page) => tab.getByRole('dialog', { name: '现在重启 Planloom？', exact: true });
+
+    async function schedule(tab: Page, target: string) {
+      const form = locationForm(tab);
+      await form.getByRole('textbox', { name: '新位置', exact: true }).fill(target);
+      const submitted = tab.waitForResponse(response => response.url().endsWith(relocation) && response.request().method() === 'POST');
+      await form.getByRole('button', { name: '确认更换' }).click();
+      const response = await submitted;
+      const body = await response.json();
+      return { status: response.status(), id: body.data.pendingRelocation?.id as string | undefined };
+    }
+
+    await page.goto(settings);
+    await change(page).click();
+    const old = await schedule(page, oldTarget);
+    if (!old.id) throw new Error('候选包未提供搬迁标识，不能发送旧确认的重启请求');
+    if (action === '取消更换') {
+      await restart(page).getByRole('button', { name: '稍后' }).click();
+      await change(page).click();
+      await pending(page).getByText(oldTarget, { exact: true }).waitFor();
+    }
+
+    const otherContext = await browser.newContext();
+    try {
+      const other = await otherContext.newPage();
+      await other.goto(settings);
+      await change(other).click();
+      await pending(other).getByText(oldTarget, { exact: true }).waitFor();
+      const cancelled = other.waitForResponse(response => response.url().endsWith(relocation) && response.request().method() === 'DELETE');
+      await pending(other).getByRole('button', { name: '取消更换', exact: true }).click();
+      const cancelledStatus = (await cancelled).status();
+      const latest = await schedule(other, newTarget);
+      await restart(other).getByRole('button', { name: '稍后' }).click();
+
+      const stalePath = action === '取消更换' ? relocation : '/api/settings/runtime/restart';
+      const staleMethod = action === '取消更换' ? 'DELETE' : 'POST';
+      const result = page.waitForResponse(response => response.url().endsWith(stalePath) && response.request().method() === staleMethod);
+      const stale = action === '取消更换' ? pending(page) : restart(page);
+      await stale.getByRole('button', { name: action, exact: true }).click();
+      const response = await result;
+      const body = await response.json();
+      const notice = page.getByRole('alertdialog', { name: '规划空间更换安排已变更，请核对当前安排。', exact: true });
+      await notice.getByText(newTarget, { exact: true }).waitFor();
+      const visibleTarget = await notice.getByText(newTarget, { exact: true }).isVisible();
+      await notice.getByRole('button', { name: action === '取消更换' ? '关闭' : '查看更换安排', exact: true }).click();
+      await pending(page).getByText(newTarget, { exact: true }).waitFor();
+      const final = await service.readWorkspace();
+      expect(JSON.stringify({ oldStatus: old.status, cancelledStatus, newStatus: latest.status,
+        distinctIds: !!latest.id && latest.id !== old.id, rejected: response.status(), code: body.code,
+        sentOriginalId: response.request().headers()['x-planloom-relocation-id'] === old.id,
+        samePid: (await service.health()).pid === before.pid, sameDatabase: final.database.path === originalDatabase,
+        keptNewTarget: final.pendingRelocation?.id === latest.id && final.pendingRelocation?.directory === newTarget,
+        visibleTarget,
+      }, null, 2) + '\n').toMatchSnapshot(action === '取消更换' ? 'settings-relocation-stale-cancel.json' : 'settings-relocation-stale-restart.json');
+    } finally {
+      await otherContext.close();
+    }
+  });
+}
 
 test('四个规划空间状态徽章打开对象列表，云同步警告可直接更换位置', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);

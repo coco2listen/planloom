@@ -159,3 +159,57 @@ test('版本历史以正式首版发布资料和真实读取核验双视口的�
   }
   expect(JSON.stringify(samples, null, 2) + '\n').toMatchSnapshot('versions-panel-geometry.json')
 })
+
+test('草稿发生新修订时重新审核，正式历史读取失败后仍可在原处重试', async ({ page, service }) => {
+  const date = '2026-11-16'
+  const { draft, headers } = await fixture(page, service, date, '2026-11-15T14:35:00Z', '2026-11-15T14:36:00Z', 1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/day/' + date + '/draft')
+  const publish = page.getByRole('button', { name: '发布草稿', exact: true })
+  const confirmation = page.getByRole('dialog', { name: '发布 11月16日 的草稿？', exact: true })
+  const submit = confirmation.getByRole('button', { name: '确认发布', exact: true })
+  await publish.click()
+  const resource = service.url + '/api/drafts/' + draft.draftId
+  const changed = await read<DraftVO>(await page.request.patch(resource + '/items/' + draft.items[0].planItemId, {
+    headers: headers(), data: { baseDraftVersion: draft.draftVersion,
+      timeRange: { start: { local: date + 'T08:00' }, end: { local: date + 'T09:10' } } },
+  }))
+  const rejected = page.waitForResponse(resource + '/publish')
+  await submit.click()
+  const failure = await rejected
+  const alert = confirmation.getByRole('alert')
+  await alert.waitFor()
+  const blocked = await submit.isDisabled()
+  const stayed = new URL(page.url()).pathname
+  await alert.getByRole('button', { name: '重新审核', exact: true }).click()
+  await confirmation.waitFor({ state: 'hidden' })
+  const latest = await page.locator('.draft-item-time').evaluate(element => element.firstChild?.textContent?.trim())
+  const returnFocus = await focusReturnedTo(publish)
+  await publish.click()
+  await submit.click()
+  await page.waitForURL('**/day/' + date)
+
+  const versionPath = service.url + `/api/days/${date}/plan-versions`
+  let failRead = true
+  await page.route(versionPath, route => failRead
+    ? route.fulfill({ status: 503, contentType: 'text/plain', body: '版本暂时不可读' })
+    : route.continue())
+  const trigger = page.getByRole('button', { name: '版本历史', exact: true })
+  await trigger.click()
+  const versions = page.getByRole('region', { name: '版本历史', exact: true })
+  const problem = versions.getByRole('alert')
+  await problem.waitFor({ timeout: 20_000 })
+  const versionError = await problem.textContent()
+  failRead = false
+  await problem.getByRole('button', { name: '重试', exact: true }).click()
+  await versions.getByText('由草稿发布 · 共 1 项', { exact: true }).waitFor()
+  await versions.getByText('查看完整计划', { exact: true }).click()
+  const replayed = await versions.getByRole('listitem').allTextContents()
+  await page.keyboard.press('Escape')
+  await versions.waitFor({ state: 'hidden' })
+  expect(JSON.stringify({
+    rejected: { code: (await failure.json()).code, status: failure.status(), blocked, stayed, returnFocus },
+    reviewed: { versionIncreased: changed.draftVersion > draft.draftVersion, range: latest },
+    versions: { error: versionError, replayed, focused: await focusReturnedTo(trigger), overflow: await overflow(page) },
+  }, null, 2) + '\n').toMatchSnapshot('draft-re-review-versions-retry.json')
+})

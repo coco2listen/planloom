@@ -65,6 +65,53 @@ const exampleNow = '2026-11-16T14:30:00Z';
 const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const visualTolerance = 7_000;
 
+test('到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口', async ({ page, service }) => {
+  const { mcp } = await setupReview(page, service);
+  const database = (await service.readWorkspace()).database.path;
+  seedReviewBoards(database);
+  seedConfirmableReviewActivity(database);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tomorrow = '2026-11-17';
+  await data(await page.request.put(service.url + `/api/days/${tomorrow}/draft`, {
+    headers: { ...mcp, 'Idempotency-Key': randomUUID() },
+    data: { draftId: null, baseDraftVersion: null, items: [], aiSummary: null, unscheduledTasks: [] },
+  }));
+  const cases = [
+    { date: reviewDate, view: '', title: 'MySQL 索引原理' },
+    { date: reviewDate, view: '/review', title: 'MySQL 索引原理' },
+    { date: tomorrow, view: '/draft', title: 'JVM 内存模型' },
+  ];
+  const capture = () => page.evaluate(() => {
+    const active = document.activeElement;
+    return { path: location.pathname, anchor: location.hash,
+      focus: active === document.body ? 'BODY' : active?.firstElementChild?.textContent ?? active?.textContent,
+      scroll: window.scrollY > 0,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  const observations = [];
+  for (const entry of cases) {
+    const source = `/day/${entry.date}${entry.view}`;
+    await page.goto(service.url + source);
+    const link = page.getByRole('link', { name: entry.title, exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: '复习', exact: true }).waitFor();
+    await browserFrame(page);
+    const task = await capture();
+    const returnLink = page.getByRole('navigation', { name: '当前位置' }).getByRole('link').first();
+    const breadcrumb = (await returnLink.innerText()).trim();
+    await returnLink.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(url => !url.pathname.startsWith('/tasks/'));
+    if (new URL(page.url()).pathname === source) await link.waitFor();
+    await browserFrame(page);
+    observations.push({ breadcrumb, task, returned: await capture() });
+  }
+  expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('day-review-round-return.json');
+});
+
 test('复盘正式画板：当日待核对、过去版本、未来回跳与双侧栏滚动', async ({ page, service }, info) => {
   await service.setClock(exampleNow);
   await page.clock.setFixedTime(new Date(exampleNow));
@@ -149,6 +196,43 @@ test('没有正式计划时只显示真实的计划外投入', async ({ page, se
     expect(JSON.stringify(samples.map(({ width, withinTolerance }) => ({ width, withinTolerance })), null, 2) + '\n')
       .toMatchSnapshot('day-review-unplanned-formal.json');
   }
+});
+
+test('窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详情，刷新后事实一致', async ({ page, service }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(exampleNow));
+  const { request, post } = await setupReview(page, service);
+  const { activityTagId } = (await data(await request('activity-tags'))).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY');
+  const name = '连续复盘条目' + 'LongReviewReference'.repeat(8);
+  const carrier = await data(await post(`days/${reviewDate}/unplanned-activities`, { name, activityTagId }));
+  await data(await post('unplanned-activities/' + carrier.unplannedActivityId + '/timer', { baseVersion: carrier.version }));
+  await page.goto(service.url + `/day/${reviewDate}/review`);
+  const reminder = page.getByRole('region', { name: '待核对提醒' });
+  const timeline = page.getByRole('complementary', { name: '复盘时间轴' });
+  const marker = timeline.getByRole('button', { name: '实际：' + name, exact: true });
+  const sidebar = page.locator('.day-sidebar');
+  async function observe() {
+    await reminder.getByText(name, { exact: false }).waitFor();
+    await marker.focus();
+    await page.keyboard.press('Enter');
+    await sidebar.getByRole('heading', { name, exact: true }).scrollIntoViewIfNeeded();
+    await browserFrame(page);
+    return {
+      selection: await marker.getAttribute('aria-pressed'),
+      pending: (await reminder.innerText()).includes('的计时仍在运行'),
+      canStop: await reminder.getByRole('button', { name: '现在停止', exact: true }).isEnabled(),
+      detail: await sidebar.getByText('计划外活动', { exact: true }).count(),
+      totals: await page.locator('.review-overview dd').allTextContents(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  }
+  const before = await observe();
+  await page.reload();
+  const after = await observe();
+  const screenshot = info.outputPath('窄屏长名称待核对.png');
+  await reminder.screenshot({ path: screenshot, animations: 'disabled' });
+  await info.attach('窄屏长名称待核对', { path: screenshot, contentType: 'image/png' });
+  expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('day-review-long-narrow.json');
 });
 
 test('过去复盘的补录、作废和恢复只重算执行事实', async ({ page, service }) => {
@@ -347,7 +431,11 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await started;
   const pending = modal.getByRole('button', { name: '提交中…', exact: true });
   const disabledWhilePending = await pending.isDisabled();
+  await browserFrame(page);
+  const keepsPendingFocus = await pending.evaluate(button => button === document.activeElement);
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  const staysOpenWhilePending = await pending.isVisible();
   releaseRequest();
   await modal.waitFor({ state: 'hidden' });
 
@@ -355,6 +443,7 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await badge.waitFor();
   const current = page.locator('.review-confirmation-times');
   const confirmed = await current.innerText();
+  const confirmationAnnouncements = await page.getByRole('status').filter({ hasText: '首次确认于' }).allTextContents();
   const afterConfirm = await page.getByRole('region', { name: '待核对提醒' }).locator('h2').innerText();
   samples.push(...await compareConfirmation(page, info, '复盘已确认'));
 
@@ -397,7 +486,8 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
   expect(JSON.stringify({
-    preview, focusReturned, requestCount, disabledWhilePending, confirmed, afterConfirm, updated, afterUpdate,
+    preview, focusReturned, requestCount, disabledWhilePending, keepsPendingFocus, staysOpenWhilePending,
+    confirmed, confirmationAnnouncements, afterConfirm, updated, afterUpdate,
     passed, undone, dayPlanCanPass, overflow: samples.map(({ variant, width, overflow }) => ({ variant, width, overflow })),
   }, null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-browser.json');
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {

@@ -67,6 +67,7 @@ public class SecurityConfig {
             .addFilterBefore(
                 new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), routing),
                 CsrfFilter.class)
+            .addFilterAfter(new WorkspaceProcessFilter(mapper), CsrfFilter.class)
             .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> reject(mapper, res)))
             .authorizeHttpRequests(a -> a.anyRequest().permitAll())
             .build();
@@ -112,6 +113,41 @@ public class SecurityConfig {
         response.setContentType(Problems.PROBLEM_JSON.toString());
         response.setCharacterEncoding("UTF-8");
         mapper.writeValue(response.getOutputStream(), problem);
+    }
+
+    /**
+     * 防止旧 Web 页面在健康轮询发现新进程前，把请求发到另一个规划空间。
+     *
+     * @author silas
+     * @since 2026-11-26
+     */
+    private static final class WorkspaceProcessFilter extends OncePerRequestFilter {
+        private final String servicePid = Long.toString(ProcessHandle.current().pid());
+        private final JsonMapper mapper;
+
+        WorkspaceProcessFilter(JsonMapper mapper) {
+            this.mapper = mapper;
+        }
+
+        @Override
+        protected boolean shouldNotFilter(HttpServletRequest request) {
+            String path = request.getServletPath();
+            // 模板保存沿用自己的进程与版本冲突响应。
+            return !path.startsWith("/api/") || isMcp(request)
+                || path.equals("/api/schedule/template") && !SAFE_METHODS.contains(request.getMethod());
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filter)
+            throws ServletException, IOException {
+            String expectedPid = request.getHeader("X-Planloom-Service-Pid");
+            if (expectedPid != null && !servicePid.equals(expectedPid)) {
+                write(mapper, response, Problems.of(HttpStatus.CONFLICT, ProblemCode.SERVICE_PROCESS_CHANGED,
+                    "服务进程已更换，请核实规划空间后再操作。"));
+                return;
+            }
+            filter.doFilter(request, response);
+        }
     }
 
     /**

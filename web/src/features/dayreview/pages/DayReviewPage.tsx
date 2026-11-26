@@ -1,15 +1,17 @@
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
 import { Calendar, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
+import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
+import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
+import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
@@ -36,12 +38,17 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
-  const activityDeletion = useDesignToast();
+  const announceDeletion = useContext(DeletionNoticeContext);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
-  const [selection, setSelection] = useState<ReviewSelection>();
+  const { returned, remember } = useDayTaskReturn(true, heading);
+  const [selection, setSelection] = useState<ReviewSelection | undefined>(() =>
+    returned?.selectedId && items.some(row => row.item.planItemId === returned.selectedId)
+      ? { kind: 'PLAN_ITEM', id: returned.selectedId } : undefined);
   const active: ReviewSelection | undefined = selection ?? (items[0] && { kind: 'PLAN_ITEM', id: items[0].item.planItemId });
   const planItem = active?.kind === 'PLAN_ITEM' ? items.find(row => row.item.planItemId === active.id)?.item : undefined;
   const activity = active?.kind === 'UNPLANNED_ACTIVITY' ? unplannedActivities.find(row => row.unplannedActivityId === active.id) : undefined;
@@ -59,7 +66,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} compactPicker review
+    <DateBar day={day} compactPicker review headingRef={heading}
       badge={confirmation ? '复盘 · 已确认' : '复盘 · 未确认'}
       badgeTone={confirmation ? 'confirmed' : undefined}
       badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
@@ -79,12 +86,13 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
           onClick={() => commands.openForm(confirmationForm(data))}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
       </>} />
     <ConnectionReadStatus time={readAt} />
+    {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
         {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate}
-          disabled={commandsDisabled || commands.timerReadPending}
+          disabled={commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery}
           correct={segment => void commands.correctReminder(segment.segmentId)}
           stop={segment => void commands.run(stopTimerAction(segment))} />}
         {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
@@ -104,7 +112,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             row={row} zone={zone} running={runningTimer} select={setSelection} selected={planItem === row.item} />)}</div>
         </section>
         <section className="panel day-plan-card">
-          <div className="day-panel-title"><span className="review-section-title"><h2>计划外活动</h2>
+          <div className="day-panel-title"><span className="review-section-title"><h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
             <small className="muted">不改变正式计划</small></span>
             {!formalPlan && createActivity}
           </div>
@@ -118,14 +126,15 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
         {planItem && <ExecutionDetails key={planItem.planItemId} item={planItem} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh}
           saved={error == null} taskTitle={planItem.task && <Link to="/tasks/$taskId"
-            params={{ taskId: planItem.task.taskId }} className="day-task-link">{planItem.title}</Link>} />}
+            params={{ taskId: planItem.task.taskId }} hash={planItem.review && reviewRoundAnchor(planItem.review)}
+            state={{ fromDayView: { date, view: 'review' } }} id={'review-task-' + planItem.planItemId}
+            onClick={event => remember(event, planItem.planItemId)} className="day-task-link">{planItem.title}</Link>} />}
         {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
           running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
-          reportActivityDeletion={message => activityDeletion.showToast({ kind: 'success', message })} />}
+          reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}
       </DaySidebar>
     </div>
-    <DesignToast toast={activityDeletion.toast} dismiss={activityDeletion.dismissToast} />
-    {commands.forms.map((form, index) => <DayDialog key={index} action={form} close={commands.closeForm}
+    {commands.forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={commands.closeForm}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;
 }

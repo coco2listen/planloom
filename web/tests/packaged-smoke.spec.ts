@@ -34,6 +34,31 @@ test('打包 JAR 支持首次引导和业务页面的直达与刷新', { tag: '@
   expect(documents.join('\n') + '\n').toMatchSnapshot('packaged-navigation.txt')
 })
 
+test('冷启动复用刚核实的健康状态，历史返回重新确认同一进程', { tag: '@packaged-smoke' }, async ({ page, browser, service }) => {
+  await prepareWorkspace(page, service.url)
+  const cold = await browser.newPage()
+  try {
+    const healthPath = service.url + '/api/health'
+    let checks = 0
+    cold.on('request', request => { if (request.url() === healthPath) checks += 1 })
+    await cold.goto(service.url + '/day/2026-11-19')
+    await cold.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+    await cold.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const coldStart = checks
+    const tasksCheck = cold.waitForResponse(healthPath)
+    await cold.getByRole('link', { name: '任务', exact: true }).click()
+    const tasksPid = (await (await tasksCheck).json()).data.pid
+    const historyCheck = cold.waitForResponse(healthPath)
+    await cold.goBack()
+    const historyPid = (await (await historyCheck).json()).data.pid
+    await cold.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+    const observed = { coldStart, tasksVerified: tasksPid === service.pid, historyVerified: historyPid === service.pid }
+    expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('packaged-health-confirmation.json')
+  } finally {
+    await cold.close()
+  }
+})
+
 test('打包 JAR 提供浏览器标签页图标', { tag: '@packaged-smoke' }, async ({ page, service }) => {
   await page.goto(service.url + '/welcome')
   const icons = await page.locator('link[rel="icon"]').evaluateAll(links => Promise.all(links.map(async element => {

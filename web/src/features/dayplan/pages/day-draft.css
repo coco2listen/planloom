@@ -1,3 +1,5 @@
+.day-draft-page { overflow-wrap: anywhere; }
+
 @media (min-width: 1001px) {
   .day-draft-page .day-date { min-height: 88px; }
   .day-draft-page .day-grid { grid-template-columns: 128px minmax(0, 1fr) minmax(300px, 434px); }

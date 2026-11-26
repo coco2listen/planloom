@@ -1,0 +1,13 @@
+{
+  "oldStatus": 200,
+  "cancelledStatus": 200,
+  "newStatus": 200,
+  "distinctIds": true,
+  "rejected": 409,
+  "code": "PLANNING_SPACE_RELOCATION_CHANGED",
+  "sentOriginalId": true,
+  "samePid": true,
+  "sameDatabase": true,
+  "keptNewTarget": true,
+  "visibleTarget": true
+}

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Button } from '../../../components/ui/button';
@@ -8,7 +8,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import type { ApiResponse } from '../../../types/api';
 import { RepetitionFields, useRepetitionFields } from '../../repetition/components/RepetitionFields';
-import { schedulePageQueryKey, updateScheduleSettings } from '../api/schedule';
+import { readScheduleSettingsResult, schedulePageQueryKey, updateScheduleSettings } from '../api/schedule';
 import type { SchedulePageVO, UpdateScheduleSettingsDTO } from '../types/schedule';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
 import './SchedulePreferencesDialog.css';
@@ -23,15 +23,32 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   saved: () => void;
 }) {
   const form = usePreferenceFields(settings);
-  const repetition = useRepetitionFields(readLatest, repetitionSettings);
+  const repetition = useRepetitionFields(readLatest, result => {
+    confirmRepetition(result);
+    if (!attemptedSettings) saved();
+    else moveFocus();
+  }, repetitionSettings);
   const queryClient = useQueryClient();
   const key = useIdempotencyKey();
-  const recovery = useWriteReadBack(readLatest);
+  const recovery = useWriteReadBack(async () => {
+    if (!settingsRetry) return;
+    const result = (await readScheduleSettingsResult(settingsRetry, key.headers(settingsRetry).headers)).data.data;
+    const latest = await readLatest().catch(error => {
+      if (!result) throw error;
+    });
+    if (result) {
+      confirmSettings(latest?.settings ?? result);
+      if (!attemptedRepetition) saved();
+      else moveFocus();
+    }
+  });
   const mutation = useMutation({
     mutationFn: (payload: UpdateScheduleSettingsDTO) => updateScheduleSettings(payload, key.headers(payload).headers),
     onError: (failure: Error) => recovery.requireFor(failure),
   });
   const inFlight = useRef(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
   const [readingConflict, setReadingConflict] = useState(false);
   const [readError, setReadError] = useState<string>();
@@ -51,6 +68,20 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const partial = repetitionFailed || settingsFailed;
   const settingsStatus = settingsSaved ? 'saved' : settingsConflict ? 'conflict' : settingsRetry ? 'uncertain' : undefined;
   const repetitionStatus = repetitionSaved ? 'saved' : repetition.conflict ? 'conflict' : repetition.retry ? 'uncertain' : undefined;
+  const finish = useEffectEvent(saved);
+  const bothConfirmed = settingsSaved && repetitionSaved && !busy;
+  useEffect(() => {
+    if (bothConfirmed) finish();
+  }, [bothConfirmed]);
+
+  function moveFocus() {
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active !== document.body && active !== saveButton.current?.closest('[role="dialog"]')) return;
+      const target = saveButton.current?.disabled ? closeButton.current : saveButton.current;
+      target?.focus({ preventScroll: true });
+    });
+  }
 
   function cacheConfirmedPreferences<Group extends keyof Settings>(group: Group, confirmed: Settings[Group]) {
     const queryKey = schedulePageQueryKey();
@@ -59,6 +90,21 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       if (!cached || cached.data.data[group].version >= confirmed.version) return undefined;
       return { ...cached, data: { ...cached.data, data: { ...cached.data.data, [group]: confirmed } } };
     }, { updatedAt });
+  }
+
+  function confirmSettings(confirmed: Settings['settings']) {
+    form.reset(preferenceValues(confirmed));
+    mutation.reset();
+    recovery.clear();
+    key.clear();
+    cacheConfirmedPreferences('settings', confirmed);
+    setSettingsSaved(true);
+  }
+
+  function confirmRepetition(confirmed: Settings['repetitionSettings']) {
+    repetition.reset(confirmed);
+    cacheConfirmedPreferences('repetitionSettings', confirmed);
+    setRepetitionSaved(true);
   }
 
   async function submit() {
@@ -80,18 +126,14 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
         };
         const response = await mutation.mutateAsync(patch).catch(() => undefined);
         if (response) {
-          form.reset(preferenceValues(response.data.data));
-          cacheConfirmedPreferences('settings', response.data.data);
-          setSettingsSaved(true);
+          confirmSettings(response.data.data);
           settingsConfirmed = true;
         }
       }
       if (attemptedRepetition) {
         const response = await repetition.mutation.mutateAsync(repetition.retry ?? repetition.payload()).catch(() => undefined);
         if (response) {
-          repetition.reset(response.data.data);
-          cacheConfirmedPreferences('repetitionSettings', response.data.data);
-          setRepetitionSaved(true);
+          confirmRepetition(response.data.data);
           repetitionConfirmed = true;
         }
       }
@@ -112,7 +154,13 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
     try {
       const latest = await readLatest();
       if (group === 'settings') {
+        const base = form.formState.defaultValues;
+        const values = form.getValues();
+        const preserved = changed.filter(field => latest.settings[field] === base?.[field]);
         form.reset(preferenceValues(latest.settings));
+        for (const field of preserved) {
+          form.setValue(field, values[field], { shouldDirty: true, shouldValidate: true });
+        }
         mutation.reset();
         recovery.clear();
         key.clear();
@@ -123,6 +171,7 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       setReadError('读回失败。请确认服务连接后重试。');
     } finally {
       setReadingConflict(false);
+      moveFocus();
     }
   }
 
@@ -160,8 +209,8 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       {(readError ?? recovery.error?.message ?? repetition.recovery.error?.message) &&
         <p className="schedule-preference-notice" role="alert">{readError ?? recovery.error?.message ?? repetition.recovery.error?.message}</p>}
       <div className="schedule-preference-actions">
-        <Button type="button" variant="outline" onClick={close} disabled={busy}>{partial ? '关闭' : '取消'}</Button>
-        <Button type="submit" disabled={blocked || (!attemptedSettings && !attemptedRepetition)}>{saveLabel}</Button>
+        <Button type="button" variant="outline" ref={closeButton} onClick={close} disabled={busy}>{partial ? '关闭' : '取消'}</Button>
+        <Button type="submit" ref={saveButton} disabled={blocked || (!attemptedSettings && !attemptedRepetition)}>{saveLabel}</Button>
       </div>
     </form>
   </Dialog>;

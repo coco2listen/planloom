@@ -34,6 +34,16 @@ public interface BusinessDaySettingsService {
     public BusinessDaySettingsVO read(boolean mcp);
 
     /**
+     * 用原幂等键和载荷核实已保存的业务日期改动。
+     *
+     * @param key 客户端提交的原幂等键
+     * @param request 原写入载荷及依据版本
+     * @return 原写入结果，原请求未提交时返回 null
+     * @throws com.planloom.common.exception.BusinessException 幂等键属于其他请求
+     */
+    public BusinessDaySettingsOutcomeVO readUpdateResult(String key, UpdateBusinessDaySettingsDTO request);
+
+    /**
      * 在写事务中校验版本及作息，保存或取消调整并记录幂等结果。
      *
      * @param key 客户端提交的幂等键

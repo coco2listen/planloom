@@ -47,7 +47,8 @@ export function StatsTrend({ data }: { data: StatsVO }) {
     </div>}
     <div className="stats-trend-plot">
       <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 650, height: 204 }}>
-        <ComposedChart data={points} margin={{ top: 2, right: 0, bottom: 0, left: 0 }} accessibilityLayer>
+        <ComposedChart data={points} margin={{ top: 2, right: 0, bottom: 0, left: 0 }} accessibilityLayer
+          aria-label="跨周期趋势" desc="使用左右方向键查看各周期的实际投入与预计。">
           <CartesianGrid vertical={false} stroke="var(--color-divider)" />
           {incomplete && <ReferenceArea className="stats-trend-incomplete" x1={incomplete.label} x2={incomplete.label}
             y1={0} y2={top} fill="var(--color-secondary)" fillOpacity={1} strokeOpacity={0} />}
@@ -58,7 +59,7 @@ export function StatsTrend({ data }: { data: StatsVO }) {
             tick={{ fill: 'var(--color-muted-foreground)', fontSize: 12 }} />
           {!empty && <Tooltip animationDuration={0} cursor={false} filterNull={false} content={({ active, payload }) => {
             const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
-            return active && point ? <div className="panel stats-tooltip">
+            return active && point ? <div className="panel stats-tooltip" role="status">
               <strong>{point.label} · {point.complete ? '已结束' : '不完整'}</strong>
               <span>实际 {statsDuration(point.actualSeconds)}</span>
               <span>预计 {statsDuration(point.expected)}</span>

@@ -78,6 +78,12 @@ export function saveScheduleTemplate(payload: SaveScheduleTemplateDTO, headers: 
   });
 }
 
+export function readScheduleTemplateResult(payload: SaveScheduleTemplateDTO, key: string) {
+  return request<ScheduleTemplateVersionVO | null>('/api/schedule/template/result', {
+    method: 'POST', json: payload, headers: { 'Idempotency-Key': key },
+  });
+}
+
 export function createScheduleException(payload: CreateScheduleExceptionDTO, headers: HeadersInit) {
   return request<ScheduleExceptionVO>(exceptionPath, { method: 'POST', json: payload, headers });
 }
@@ -110,4 +116,8 @@ export function enableActivityTag(id: string, payload: { baseVersion: number }, 
 
 export function updateScheduleSettings(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
   return request<ScheduleSettingsVO>('/api/schedule/settings', { method: 'PATCH', json: payload, headers });
+}
+
+export function readScheduleSettingsResult(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
+  return request<ScheduleSettingsVO | null>('/api/schedule/settings/result', { method: 'POST', json: payload, headers });
 }

@@ -3,7 +3,7 @@ import { request } from '../../../lib/http';
 import type {
   CreateDraftItemDTO, CreatePlanItemDTO, DayPlanItemVO, DayPlanVO,
   DraftHistoryPageVO, DraftRecordVO, DraftVO,
-  FormalPlanSummaryVO, PlanVersionPageVO,
+  FormalPlanSummaryVO, PlanItemWriteResultVO, PlanVersionPageVO,
   PublishDraftDTO, RejectDraftDTO, UpdateDraftItemDTO, UpdatePlanItemDTO,
 } from '../types/dayplan';
 
@@ -85,21 +85,44 @@ export function publishDraft(draftId: string, payload: PublishDraftDTO, headers:
   return request<FormalPlanSummaryVO>(`/api/drafts/${draftId}/publish`, { method: 'POST', json: payload, headers });
 }
 
+export function readPublishDraftResult(draftId: string, payload: PublishDraftDTO, headers: HeadersInit) {
+  return request<FormalPlanSummaryVO | null>(`/api/drafts/${draftId}/publish/result`, { method: 'POST', json: payload, headers });
+}
+
 export function rejectDraft(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
   return request<DraftRecordVO>(`/api/drafts/${draftId}/reject`, { method: 'POST', json: payload, headers });
+}
+
+export function readRejectDraftResult(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
+  return request<DraftRecordVO | null>(`/api/drafts/${draftId}/reject/result`, { method: 'POST', json: payload, headers });
 }
 
 export function createPlanItem(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
   return request<DayPlanItemVO>(`/api/days/${date}/plan-items`, { method: 'POST', json: payload, headers });
 }
 
+export function readCreatePlanItemResult(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
+  return request<PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items/result`, { method: 'POST', json: payload, headers });
+}
+
 export function updatePlanItem(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
   return request<DayPlanItemVO>(`/api/plan-items/${planItemId}`, { method: 'PATCH', json: payload, headers });
+}
+
+export function readUpdatePlanItemResult(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
+  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/update/result`, { method: 'POST', json: payload, headers });
 }
 
 export function deletePlanItem(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
   return request<FormalPlanSummaryVO>(`/api/plan-items/${planItemId}?basePlanVersion=${basePlanVersion}`, {
     method: 'DELETE',
+    headers,
+  });
+}
+
+export function readDeletePlanItemResult(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
+  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/delete/result?basePlanVersion=${basePlanVersion}`, {
+    method: 'POST',
     headers,
   });
 }

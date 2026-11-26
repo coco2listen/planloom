@@ -1,0 +1,17 @@
+{
+  "results": [
+    200,
+    200
+  ],
+  "verified": [
+    200,
+    true
+  ],
+  "selected": "true",
+  "currentVersion": 5,
+  "absent": true,
+  "settled": {
+    "focus": "算法练习：二叉树遍历",
+    "overflow": 0
+  }
+}

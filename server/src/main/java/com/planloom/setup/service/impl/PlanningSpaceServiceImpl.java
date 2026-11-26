@@ -28,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -188,7 +189,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
         boolean available = routing.available();
         Relocation pending = settings.pendingRelocation();
         PendingRelocationVO request = pending == null ? null
-            : new PendingRelocationVO(pending.mode(), pending.directory(),
+            : new PendingRelocationVO(pending.id(), pending.mode(), pending.directory(),
                 pending.mode() == RelocationMode.NEW && pending.deleteOldDirectory());
         String detail = available ? null : reason == null ? "规划空间数据库不可用" : reason;
         return new PlanningSpaceVO(localPath(environment.home()), cloud(directory),
@@ -243,9 +244,25 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
     }
 
     @Override
-    public synchronized PlanningSpaceVO cancelRelocation() {
-        persistPending(environment.settings(), null);
+    public synchronized PlanningSpaceVO cancelRelocation(UUID relocationId) {
+        Settings settings = environment.settings();
+        requirePendingRelocation(settings.pendingRelocation(), relocationId);
+        persistPending(settings, null);
         return planningSpace();
+    }
+
+    @Override
+    public synchronized Runnable prepareRelocationRestart(UUID relocationId, Supplier<Runnable> prepare) {
+        requirePendingRelocation(environment.settings().pendingRelocation(), relocationId);
+        return prepare.get();
+    }
+
+    private static void requirePendingRelocation(Relocation current, UUID expected) {
+        UUID actual = current == null ? null : current.id();
+        if (expected != null && !expected.equals(actual)) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PLANNING_SPACE_RELOCATION_CHANGED,
+                "规划空间更换安排已变更，请核对当前安排。");
+        }
     }
 
     private void persistPending(Settings settings, Relocation pending) {

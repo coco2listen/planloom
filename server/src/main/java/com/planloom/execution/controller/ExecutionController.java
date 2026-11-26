@@ -22,6 +22,7 @@ import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
@@ -63,6 +64,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ExecutionController {
+    /** 执行写入回执查询共用的契约说明。 */
+    private static final String RESULT_DESCRIPTION = "Web-only receipt lookup. Send the original key, target and body. "
+        + "Returns whether the exact request committed without applying or retrying it.";
+    /** 计时结果核实的 OpenAPI 说明。 */
+    private static final String TIMER_RESULT_DESCRIPTION =
+        "Web-only read of a committed request in the current planning space. Send the original key, target and body. "
+            + "The request never applies or retries the operation; data is null when no matching key has committed. "
+            + "A key bound to another request or channel is rejected. "
+            + "A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.";
+
     private final ExecutionService execution;
     private final UnplannedActivityDeletionService activityDeletion;
     private final PlanItemExecutionWriteService planItemExecution;
@@ -91,6 +102,24 @@ public class ExecutionController {
     }
 
     /**
+     * 核实记录计划外活动的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实记录计划外活动结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/days/{businessDate}/unplanned-activities/result")
+    public Result<ExecutionWriteResultVO> readCreateUnplannedActivityResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateUnplannedActivityDTO request) {
+
+        return Result.success(execution.readWriteResult("createUnplannedActivity", target, key, request));
+    }
+
+    /**
      * 修改计划外活动的名称、标签或备注，按基准版本校验本次修改字段。
      *
      * @param activityId 计划外活动标识
@@ -113,6 +142,24 @@ public class ExecutionController {
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
         return Result.success(execution.updateUnplannedActivity(id(activityId), key, request));
+    }
+
+    /**
+     * 核实编辑计划外活动的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实编辑计划外活动结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/result")
+    public Result<ExecutionWriteResultVO> readUpdateUnplannedActivityResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateUnplannedActivityDTO request) {
+
+        return Result.success(execution.readWriteResult("updateUnplannedActivity", id(target), key, request));
     }
 
     /**
@@ -243,6 +290,24 @@ public class ExecutionController {
     }
 
     /**
+     * 核实编辑计划项执行反馈的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实编辑计划项执行反馈结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/execution/result")
+    public Result<ExecutionWriteResultVO> readUpdatePlanItemExecutionResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
+
+        return Result.success(execution.readWriteResult("updatePlanItemExecution", id(target), key, request));
+    }
+
+    /**
      * 经 MCP 写入正式计划项的处置意愿。
      *
      * @param planItemId 计划项标识
@@ -289,6 +354,24 @@ public class ExecutionController {
         @Valid @RequestBody UpdateExecutionStatusDTO request) {
 
         return Result.success(planItemExecution.updateStatus(id(planItemId), key, request));
+    }
+
+    /**
+     * 核实更新执行状态的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实更新执行状态结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/execution/status/result")
+    public Result<ExecutionWriteResultVO> readUpdatePlanItemExecutionStatusResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateExecutionStatusDTO request) {
+
+        return Result.success(execution.readWriteResult("updatePlanItemExecutionStatus", id(target), key, request));
     }
 
     /**
@@ -373,6 +456,21 @@ public class ExecutionController {
     }
 
     /**
+     * 用原请求核实计划项计时开始是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计划项计时开始结果", description = TIMER_RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/timer/result")
+    public Result<ExecutionSegmentVO> readStartPlanItemTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StartPlanItemTimerDTO request) {
+
+        return Result.success(execution.readStartPlanItemTimerResult(id(planItemId), key, request));
+    }
+
+    /**
      * 以服务端时刻开始活动计时，可同时停止绑定的旧计时。
      *
      * @param activityId 计划外活动标识
@@ -398,6 +496,21 @@ public class ExecutionController {
     }
 
     /**
+     * 用原请求核实计划外活动计时开始是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计划外活动计时开始结果", description = TIMER_RESULT_DESCRIPTION)
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/timer/result")
+    public Result<ExecutionSegmentVO> readStartUnplannedActivityTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
+
+        return Result.success(execution.readStartActivityTimerResult(id(activityId), key, request));
+    }
+
+    /**
      * 停止当前计时，使用服务端时间或提交的结束时刻。
      *
      * @param segmentId 执行时段标识
@@ -418,6 +531,21 @@ public class ExecutionController {
         @Valid @RequestBody StopTimerDTO request) {
 
         return Result.success(execution.stopTimer(id(segmentId), key, request));
+    }
+
+    /**
+     * 用原请求核实计时停止是否已提交。
+     *
+     * @return 原操作影响的执行时段或空数据
+     */
+    @Operation(summary = "核实计时停止结果", description = TIMER_RESULT_DESCRIPTION)
+    @PostMapping("/execution-segments/{segmentId}/stop/result")
+    public Result<ExecutionSegmentVO> readStopTimerResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody StopTimerDTO request) {
+
+        return Result.success(execution.readStopTimerResult(id(segmentId), key, request));
     }
 
     /**
@@ -445,6 +573,24 @@ public class ExecutionController {
     }
 
     /**
+     * 核实补录计划项时段的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实补录计划项时段结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/execution-segments/result")
+    public Result<ExecutionWriteResultVO> readCreatePlanItemExecutionSegmentResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreatePlanItemSegmentDTO request) {
+
+        return Result.success(execution.readWriteResult("createPlanItemExecutionSegment", id(target), key, request));
+    }
+
+    /**
      * 为计划外活动补录已结束的执行时段。
      *
      * @param activityId 计划外活动标识
@@ -462,6 +608,25 @@ public class ExecutionController {
         @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
 
         return Result.success(execution.createActivitySegment(id(activityId), key, request));
+    }
+
+    /**
+     * 核实补录计划外活动时段的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实补录计划外活动时段结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-segments/result")
+    public Result<ExecutionWriteResultVO> readCreateUnplannedActivityExecutionSegmentResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
+
+        return Result
+            .success(execution.readWriteResult("createUnplannedActivityExecutionSegment", id(target), key, request));
     }
 
     /**
@@ -483,6 +648,24 @@ public class ExecutionController {
         @Valid @RequestBody UpdateExecutionSegmentDTO request) {
 
         return Result.success(execution.updateSegment(id(segmentId), key, request));
+    }
+
+    /**
+     * 核实修改执行时段的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实修改执行时段结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/execution-segments/{segmentId}/result")
+    public Result<ExecutionWriteResultVO> readUpdateExecutionSegmentResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateExecutionSegmentDTO request) {
+
+        return Result.success(execution.readWriteResult("updateExecutionSegment", id(target), key, request));
     }
 
     /**
@@ -547,6 +730,24 @@ public class ExecutionController {
     }
 
     /**
+     * 核实添加快捷反馈的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实添加快捷反馈结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/quick-feedback/result")
+    public Result<ExecutionWriteResultVO> readCreateQuickFeedbackResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateQuickFeedbackDTO request) {
+
+        return Result.success(execution.readWriteResult("createQuickFeedback", id(target), key, request));
+    }
+
+    /**
      * 修改反馈的附加信息。
      *
      * @param feedbackId 反馈标识
@@ -561,6 +762,24 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
         return Result.success(execution.updateQuickFeedback(id(feedbackId), key, request));
+    }
+
+    /**
+     * 核实修改快捷反馈的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实修改快捷反馈结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/quick-feedback/{quickFeedbackId}/result")
+    public Result<ExecutionWriteResultVO> readUpdateQuickFeedbackResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateQuickFeedbackDTO request) {
+
+        return Result.success(execution.readWriteResult("updateQuickFeedback", id(target), key, request));
     }
 
     /**
@@ -581,6 +800,24 @@ public class ExecutionController {
     }
 
     /**
+     * 核实作废快捷反馈的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实作废快捷反馈结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/quick-feedback/{quickFeedbackId}/void/result")
+    public Result<ExecutionWriteResultVO> readVoidQuickFeedbackResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+
+        return Result.success(execution.readWriteResult("voidQuickFeedback", id(target), key, request));
+    }
+
+    /**
      * 恢复快捷反馈。
      *
      * @param feedbackId 反馈标识
@@ -595,6 +832,24 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, false));
+    }
+
+    /**
+     * 核实恢复快捷反馈的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实恢复快捷反馈结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/quick-feedback/{quickFeedbackId}/restore/result")
+    public Result<ExecutionWriteResultVO> readRestoreQuickFeedbackResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody VersionedActionDTO request) {
+
+        return Result.success(execution.readWriteResult("restoreQuickFeedback", id(target), key, request));
     }
 
     /**

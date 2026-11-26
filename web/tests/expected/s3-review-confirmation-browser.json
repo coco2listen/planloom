@@ -3,7 +3,12 @@
   "focusReturned": true,
   "requestCount": 1,
   "disabledWhilePending": true,
+  "keepsPendingFocus": true,
+  "staysOpenWhilePending": true,
   "confirmed": "首次确认于 11月16日 22:25",
+  "confirmationAnnouncements": [
+    "首次确认于 11月16日 22:25"
+  ],
   "afterConfirm": "2 项待核对",
   "updated": "首次确认于 11月16日 22:25 · 最近更新 11月16日 22:40",
   "afterUpdate": [

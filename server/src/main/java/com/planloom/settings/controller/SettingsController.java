@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -83,18 +84,22 @@ public class SettingsController {
     /**
      * 受理重启请求，响应发出后执行重启。
      *
+     * @param relocationId 关联的原搬迁标识，可空
      * @return 重启交接已准备
      * @throws com.planloom.common.exception.BusinessException 无法准备重启
      */
     @Operation(summary = "重启本地服务",
         description = "Web only. Accepts a restart of the current process at the same address. "
-            + "Available when the planning space is unavailable. Success confirms that the restart is prepared; "
+            + "Available when the planning space is unavailable. When a relocation identity is supplied, "
+            + "it must match the current pending relocation before restart preparation. "
+            + "Success confirms that the restart is prepared; "
             + "use the health check to observe the new process. If the connection closes before a response is "
             + "received, check health before retrying.")
     @PostMapping(RestartResponse.PATH)
-    public Result<Void> restartLocalService() {
+    public Result<Void> restartLocalService(
+        @RequestHeader(value = "X-Planloom-Relocation-Id", required = false) UUID relocationId) {
 
-        request.setAttribute(RestartResponse.ACTION, runtime.prepareRestart());
+        request.setAttribute(RestartResponse.ACTION, runtime.prepareRestart(relocationId));
         return Result.success(null);
     }
 
@@ -182,5 +187,25 @@ public class SettingsController {
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
 
         return Result.success(settings.update(idempotencyKey, body));
+    }
+
+    /**
+     * 核实指定业务日期设置请求是否已提交。
+     *
+     * @param key 原请求幂等键
+     * @param body 原写入载荷
+     * @return 已提交的结果或空数据
+     * @throws com.planloom.common.exception.BusinessException 原键与载荷不符
+     */
+    @Operation(
+        summary = "核实业务日期设置结果",
+        description = "Web only. Reads the outcome of the original key and request body in the current planning "
+            + "space. Does not apply or retry the update. Returns null if the request has not committed.")
+    @PostMapping("/settings/business-day/result")
+    public Result<BusinessDaySettingsOutcomeVO> readBusinessDaySettingsResult(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
+
+        return Result.success(settings.readUpdateResult(key, body));
     }
 }

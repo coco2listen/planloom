@@ -1,19 +1,22 @@
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { AlertTriangle, CheckCircle2, ChevronDown, Pencil, Trash2 } from 'lucide-react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
-import { useState } from 'react';
+import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
+import { useLayoutEffect, useRef, useState } from 'react';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
 import { notSchedulableReasons } from '../../task/types/task';
 import type { DraftChangeKind, DraftItemField, DraftItemVO, FreeSlotVO } from '../types/dayplan';
-import { DayDialog, DayTextarea, errorMessage, readRange, idempotencyHeaders, type DayForm } from '../components/DayDialog';
+import { DayDialog, DayRecoveryNotice, DayTextarea, errorMessage, readRange, idempotencyHeaders, type DayFields, type DayForm } from '../components/DayDialog';
 import { DaySidebar } from '../components/DaySidebar';
 import { PlanItemFields } from '../components/PlanItemFields';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
+import { restoreDayCommand, useDayCommandRecovery } from '../hooks/useDayCommandRecovery';
+import { useDayTaskReturn } from '../hooks/useDayTaskReturn';
 import './day-draft.css';
 
 const changeLabels: Record<DraftChangeKind, string> = {
@@ -38,13 +41,21 @@ export function DayDraftPage({ date }: { date: string }) {
   const dueRounds = useDueReviewRounds(date, !!draftRead.data);
   const [showHistory, setShowHistory] = useState(false);
   const history = api.useListDraftRevisions(date, showHistory || draftRead.data === null);
-  const navigate = useNavigate();
+  const router = useRouter();
+  const { recovery, checkingWorkspace } = useDayCommandRecovery();
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [form, setForm] = useState<DayForm>();
   const [activeId, setActiveId] = useState<string>();
   const [showDiff, setShowDiff] = useState(true);
   const [showReasons, setShowReasons] = useState(false);
   const day = plan.data?.day;
   const draft = draftRead.data;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { remember } = useDayTaskReturn(!!day && !draftRead.isPending && (!draft || !dueRounds.isPending), heading);
 
   if (!day) return <div className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
@@ -54,7 +65,16 @@ export function DayDraftPage({ date }: { date: string }) {
   const zone = day.zoneId;
   const planTags = (tags.data ?? []).filter(tag => !tag.disabledAt && (tag.category === 'TASK' || tag.includeInPlan));
   const close = () => setForm(undefined);
-  const returnToPlan = () => void navigate({ to: '/day/$date', params: { date } });
+
+  function returnToPlan() {
+    const origin = router.history.location;
+    return () => {
+      const current = router.history.location;
+      if (mounted.current && current.href === origin.href && current.state.__TSR_key === origin.state.__TSR_key) {
+        void router.navigate({ to: '/day/$date', params: { date }, state: { focusDayHeading: true } });
+      }
+    };
+  }
 
   function select(id: string) {
     setActiveId(id);
@@ -99,8 +119,10 @@ export function DayDraftPage({ date }: { date: string }) {
   }
 
   function decide(publish: boolean) {
-    if (!draft) return;
-    const baseDraftVersion = draft.draftVersion;
+    if (!draft || recovery || checkingWorkspace) return;
+    const { draftId, draftVersion: baseDraftVersion } = draft;
+    const publishPayload = publishDraftSchema.parse({ baseDraftVersion });
+    const rejectPayload = (data: DayFields) => rejectDraftSchema.parse({ baseDraftVersion, reason: data.reason?.trim() || null });
     const displayDate = monthDay(date);
     const aiUpdate = draft.latestAiRevision ? formatLocal(draft.latestAiRevision.revisionAt, zone) : null;
     const totalDuration = displayDuration(draft.items.reduce((total, item) => total + item.plannedMinutes * 60, 0))
@@ -122,9 +144,27 @@ export function DayDraftPage({ date }: { date: string }) {
         <DayTextarea label="拒绝理由（选填）" name="reason" maxLength={draftRejectionReasonMax} placeholder="未填写" />
         <p className="muted">拒绝后草稿只读保留，不能再编辑或发布；可以重新为 {displayDate} 生成草稿，AI 生成时可以读取拒绝理由。</p>
       </>}</div>,
-      submit: (data, key) => publish ? api.publishDraft(draft.draftId, publishDraftSchema.parse({ baseDraftVersion }), idempotencyHeaders(key))
-        : api.rejectDraft(draft.draftId, rejectDraftSchema.parse({ baseDraftVersion, reason: data.reason?.trim() || null }), idempotencyHeaders(key)),
-      afterSave: returnToPlan,
+      submit: (data, key) => publish ? api.publishDraft(draftId, publishPayload, idempotencyHeaders(key))
+        : api.rejectDraft(draftId, rejectPayload(data), idempotencyHeaders(key)),
+      readResult: async (data, key) => {
+        const headers = idempotencyHeaders(key);
+        if (!publish) {
+          const result = (await api.readRejectDraftResult(draftId, rejectPayload(data), headers)).data.data;
+          if (!result) return false;
+          if (result.draftId !== draftId || result.businessDate !== date || result.status !== 'REJECTED') {
+            throw new Error('草稿的拒绝结果还无法核实，请重新读取。');
+          }
+          return true;
+        }
+        const result = (await api.readPublishDraftResult(draftId, publishPayload, headers)).data.data;
+        if (!result) return false;
+        const latest = (await plan.refetch({ throwOnError: true })).data;
+        if (result.businessDate !== date || latest?.formalPlan?.publishedAt !== result.publishedAt) {
+          throw new Error('正式计划还无法读取，请重新核实。');
+        }
+        return true;
+      },
+      afterSave: returnToPlan(),
     });
   }
 
@@ -138,7 +178,7 @@ export function DayDraftPage({ date }: { date: string }) {
         : undefined;
   return <div className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}
     data-task-draft-unconfigured={missingSchedule || undefined}>
-    <DateBar compactPicker={taskDraft} day={day} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
+    <DateBar compactPicker={taskDraft} day={day} headingRef={heading} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
       summary={draft ? <>
         {draft.latestAiRevision && <span className="draft-revision">
           AI {draft.latestAiRevision.kind === 'GENERATED' && taskDraft ? '生成' : '更新'}于 {taskDraft
@@ -154,12 +194,14 @@ export function DayDraftPage({ date }: { date: string }) {
       controls={<>
         <Link to="/day/$date" params={{ date }} className="button-secondary draft-return">返回日计划</Link>
         {draft && <>
-          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected}
+          <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected || !!recovery || checkingWorkspace}
             onClick={() => decide(false)}>拒绝草稿</button>
           <button type="button" className="button-primary" title={publishHint}
-            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
+            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected || !!recovery || checkingWorkspace} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
         </>}
       </>} />
+    {recovery && !form && <DayRecoveryNotice recovery={recovery}
+      resume={() => setForm({ ...restoreDayCommand(recovery), afterSave: returnToPlan() })} />}
     {draftRead.error && <div role="alert" className="day-alert">{errorMessage(draftRead.error)}
       <button type="button" onClick={() => void draftRead.refetch()}>重新读取</button></div>}
     <ConnectionReadStatus time={draftRead.dataUpdatedAt} />
@@ -244,7 +286,9 @@ export function DayDraftPage({ date }: { date: string }) {
           <h2>到期复习</h2>
           <ul className="draft-due-rounds">
             {dueRounds.data.items.map((round) => <li key={round.reviewSequenceId}>
-              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }}>{round.task.name}</Link>
+              <Link to="/tasks/$taskId" params={{ taskId: round.task.id }} hash={reviewRoundAnchor(round)}
+                id={'due-' + reviewRoundAnchor(round)} state={{ fromDayView: { date, view: 'draft' } }}
+                onClick={event => remember(event)}>{round.task.name}</Link>
               <small>第 {round.round} 轮 · {monthDay(round.dueDate)}到期
                 {round.overdueDays != null && ` · 逾期 ${round.overdueDays} 天`}</small>
               {round.reviewSchedulable.result === 'NOT_SCHEDULABLE' && <small>

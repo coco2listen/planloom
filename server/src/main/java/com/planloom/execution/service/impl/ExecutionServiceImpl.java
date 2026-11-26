@@ -59,6 +59,7 @@ import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
 import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.execution.model.vo.ExecutionNoteVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
+import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.PlanItemExecutionVO;
 import com.planloom.execution.model.vo.UnplannedActivityBlockedActionVO;
@@ -173,6 +174,9 @@ public class ExecutionServiceImpl implements ExecutionService {
      * 执行时段在审计与幂等记录中的实体类型。
      */
     private static final String SEGMENT = "EXECUTION_SEGMENT";
+    private static final String START_PLAN_ITEM_TIMER_OPERATION = "startPlanItemTimer";
+    private static final String START_ACTIVITY_TIMER_OPERATION = "startUnplannedActivityTimer";
+    private static final String STOP_TIMER_OPERATION = "stopTimer";
     /**
      * 执行时段单独作废时持久化的作废来源。
      */
@@ -205,6 +209,13 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final TaskQueryService taskQueries;
     private final ReviewRoundQueryService reviewRounds;
     private final ReviewPassLookupService reviewPasses;
+
+    @Override
+    @Transactional(readOnly = true)
+    public ExecutionWriteResultVO readWriteResult(String operationId, Object scope, String key, Object request) {
+        boolean committed = audit.replay(key, operationId, false, request, scope, saved -> saved.resourceId()) != null;
+        return new ExecutionWriteResultVO(committed);
+    }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -895,10 +906,15 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     @Override
+    public ExecutionSegmentVO readStartPlanItemTimerResult(long id, String key, StartPlanItemTimerDTO request) {
+        return segmentResult(key, START_PLAN_ITEM_TIMER_OPERATION, id, request);
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ExecutionSegmentVO startPlanItemTimer(long id, String key, StartPlanItemTimerDTO request) {
         Instant now = now();
-        return writeSegment(key, "startPlanItemTimer", id, request, 201, now, operation -> {
+        return writeSegment(key, START_PLAN_ITEM_TIMER_OPERATION, id, request, 201, now, operation -> {
             CurrentItem item = currentItem(id);
             requireCurrentDate(item.date(), now);
             PlanItemExecution record = execution(id, now);
@@ -919,10 +935,16 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     @Override
+    public ExecutionSegmentVO readStartActivityTimerResult(long id, String key,
+        StartUnplannedActivityTimerDTO request) {
+        return segmentResult(key, START_ACTIVITY_TIMER_OPERATION, id, request);
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ExecutionSegmentVO startActivityTimer(long id, String key, StartUnplannedActivityTimerDTO request) {
         Instant now = now();
-        return writeSegment(key, "startUnplannedActivityTimer", id, request, 201, now, operation -> {
+        return writeSegment(key, START_ACTIVITY_TIMER_OPERATION, id, request, 201, now, operation -> {
             UnplannedActivity record = activity(id, false);
             requireActive(record.getVoidedAt());
             LocalDate date = LocalDate.parse(record.getBusinessDate());
@@ -971,10 +993,15 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     @Override
+    public ExecutionSegmentVO readStopTimerResult(long id, String key, StopTimerDTO request) {
+        return segmentResult(key, STOP_TIMER_OPERATION, id, request);
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ExecutionSegmentVO stopTimer(long id, String key, StopTimerDTO request) {
         Instant now = now();
-        return writeSegment(key, "stopTimer", id, request, 200, now, operation -> {
+        return writeSegment(key, STOP_TIMER_OPERATION, id, request, 200, now, operation -> {
             ExecutionSegment record = segment(id, false);
             if (record.getEndedAt() != null || record.getVoidedAt() != null) {
                 throw timerConflict(RUNNING_TIMER_CHANGED, running());
@@ -1234,6 +1261,12 @@ public class ExecutionServiceImpl implements ExecutionService {
         long id = mutation.apply(operation);
         audit.record(key, operationId, mcp, request, scope, status, resourceType, id, operation, now);
         return readBack.apply(id);
+    }
+
+    private ExecutionSegmentVO segmentResult(String key, String operation, long id, Object request) {
+        AuditService.Replay<ExecutionSegmentVO> saved = audit.replay(key, operation, false, request, id,
+            record -> segmentView(segment(record.resourceId(), true)));
+        return saved == null ? null : saved.body();
     }
 
     private ExecutionSegmentVO writeSegment(String key, String operationId, long scope, Object request, int status,

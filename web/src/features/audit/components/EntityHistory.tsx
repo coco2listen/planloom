@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
@@ -27,8 +27,28 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
   const [open, setOpen] = useState(false);
   const history = useEntityHistory(type, id, open);
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
+  const list = useRef<HTMLOListElement>(null);
+  const paging = useRef<{ index: number; trigger: HTMLElement | null }>(undefined);
   const rule = type === 'RULE';
   const goal = type === 'GOAL';
+
+  useLayoutEffect(() => {
+    const previous = paging.current;
+    if (!previous || history.isFetchingNextPage) return;
+    paging.current = undefined;
+    if (!open || history.hasNextPage || items.length <= previous.index || previous.trigger?.isConnected
+      || document.activeElement !== document.body) return;
+    const firstNew = list.current?.children.item(previous.index);
+    if (firstNew instanceof HTMLElement) firstNew.focus();
+  }, [history.hasNextPage, history.isFetchNextPageError, history.isFetchingNextPage, items.length, open]);
+
+  function loadMore() {
+    if (paging.current || history.isFetchingNextPage) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    paging.current = { index: items.length, trigger };
+    void history.fetchNextPage();
+  }
+
   return <Dialog modal={goal} open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">{trigger}</button>
@@ -48,15 +68,15 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
           {goal && <Skeleton className="h-12 w-full" />}
         </div>}
         {history.data && items.length === 0 && <p className="muted">暂无变更历史</p>}
-        <ol className="entity-history-list">
+        <ol className="entity-history-list" ref={list}>
           {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} expanded rule={rule} />)}
         </ol>
         {history.error && <Feedback error={history.error} retry={() => {
-          if (history.isFetchNextPageError) void history.fetchNextPage();
+          if (history.isFetchNextPageError) loadMore();
           else void history.refetch();
         }} />}
-        {history.hasNextPage && <button type="button" className="entity-history-trigger" disabled={history.isFetchingNextPage}
-          onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? '正在加载…' : '加载更多'}</button>}
+        {history.hasNextPage && <button type="button" className="entity-history-trigger" aria-disabled={history.isFetchingNextPage || undefined}
+          onClick={loadMore}>{history.isFetchingNextPage ? '正在加载…' : '加载更多'}</button>}
       </div>
       {rule && <footer className="muted">历史版本只读。要使用旧内容，重新编辑正文或调整适用范围。</footer>}
     </DialogContent>
@@ -64,7 +84,7 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
 }
 
 function HistoryLine({ entry, expanded = false, rule = false }: { entry: HistoryEntry; expanded?: boolean; rule?: boolean }) {
-  return <li className="entity-history-line" data-proposal={entry.proposal ? true : undefined}
+  return <li className="entity-history-line" tabIndex={expanded ? -1 : undefined} data-proposal={entry.proposal ? true : undefined}
     data-executed={entry.viaPendingChange ? true : undefined} data-current={entry.contentVersion === 'CURRENT' || undefined}
     data-pending-change-id={entry.proposal?.pendingChangeId ?? entry.viaPendingChange?.pendingChangeId}>
     <div className="entity-history-meta muted">

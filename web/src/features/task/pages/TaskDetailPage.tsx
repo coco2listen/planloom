@@ -4,9 +4,9 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { CalendarDays, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FlagTriangleRight } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -23,16 +23,18 @@ import { TaskAttributionCorrection } from '../components/TaskAttributionCorrecti
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { RouteDeletionDialog } from '../../goal/components/RouteDeletionDialog';
-import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
+import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
-  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry, type TaskStatus, type TaskTransition,
+  notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry,
+  type TaskList, type TaskStatus, type TaskTransition,
 } from '../types/task';
 import { readTaskListView } from './task-list-state';
 import './task-list.css';
 import './task-detail.css';
 
 const dispositionLabels = { CONTINUE: '继续', DEFER: '延期', PAUSE: '暂停', CANCEL: '取消' } as const;
+const executionHistoryViews = new Map<string, { date: string; scroll: number }>();
 
 function isTransition(action: string): action is TaskTransition {
   return Object.hasOwn(taskTransitionLabels, action);
@@ -40,19 +42,28 @@ function isTransition(action: string): action is TaskTransition {
 
 export function TaskDetailPage({ taskId }: { taskId: string }) {
   const fromDayPlan = useLocation({ select: location => location.state.fromDayPlan });
+  const fromDayView = useLocation({ select: location => location.state.fromDayView });
+  const dayDate = fromDayView?.date ?? fromDayPlan;
+  const locationKey = useLocation({ select: location => location.state.__TSR_key });
+  const router = useRouter();
   const list = readTaskListView();
   const detail = useTaskDetail(taskId);
   const cache = useQueryClient();
   const navigate = useNavigate();
-  const [taskDeleted, setTaskDeleted] = useState<string>();
-  const { toast, showToast, dismissToast } = useDesignToast(() => {
-    void navigate({ to: '/tasks', search: list?.search ?? {}, replace: true });
-  });
+  const announceDeletion = useContext(DeletionNoticeContext);
 
-  function onTaskDeleted(name: string) {
-    setTaskDeleted(taskId);
-    showToast({ kind: 'success', message: '已永久删除「' + name + '」' });
+  async function onTaskDeleted(name: string) {
+    cache.setQueriesData<TaskList>({ queryKey: ['tasks', 'list'] }, list => {
+      if (!list?.items.some(item => item.taskId === taskId)) return list;
+      return { ...list, items: list.items.filter(item => item.taskId !== taskId), total: list.total - 1 };
+    });
+    if (router.history.location.state.__TSR_key === locationKey) {
+      await navigate({ to: '/tasks', search: list?.selected === taskId ? list.search : {},
+        replace: true, resetScroll: false, state: { deletedTask: taskId } });
+    }
+    announceDeletion('已永久删除「' + name + '」');
     void cache.invalidateQueries({ queryKey: ['decisions'] });
+    void cache.invalidateQueries({ queryKey: ['entity-history'] });
     void refresh();
   }
 
@@ -71,16 +82,11 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     ]);
   }
 
-  if (taskDeleted === taskId) {
-    return <main className="page-frame task-detail-page">
-      <Link to="/tasks" search={list?.search ?? {}} replace>返回任务列表</Link>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </main>;
-  }
   return <main className="page-frame task-detail-page">
     <nav className="task-breadcrumb" aria-label="当前位置">
-      {fromDayPlan ? <Link to="/day/$date" params={{ date: fromDayPlan }} resetScroll={false}>
-        日计划 · {Number(fromDayPlan.slice(5, 7))}月{Number(fromDayPlan.slice(8))}日
+      {dayDate ? <Link to={fromDayView?.view === 'draft' ? '/day/$date/draft' : fromDayView?.view === 'review' ? '/day/$date/review' : '/day/$date'}
+        params={{ date: dayDate }} resetScroll={false}>
+        {fromDayView?.view === 'draft' ? '草稿' : fromDayView?.view === 'review' ? '复盘' : '日计划'} · {Number(dayDate.slice(5, 7))}月{Number(dayDate.slice(8))}日
       </Link> : <Link to="/tasks" search={list?.search ?? {}} resetScroll={false}>任务</Link>}
       {detail.data?.task.parent && <>
         <span aria-hidden="true">/</span>
@@ -91,7 +97,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
-      onDeleted={name => onTaskDeleted(name)}
+      onDeleted={name => void onTaskDeleted(name)}
       readLatest={() => detail.refetch({ throwOnError: true, cancelRefetch: false })} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;
@@ -112,6 +118,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   const [deletionOpen, setDeletionOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const actionKey = useIdempotencyKey();
+  const executionHeading = useRef<HTMLHeadingElement>(null);
   const recovery = useWriteReadBack(readLatest);
   const uncertain = isUncertainWrite(message);
   const original = useRef<{ action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE'; baseVersion: number }>(undefined);
@@ -202,14 +209,14 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
       onClick={() => { if (original.current) void transition(original.current.action); }}>按原请求重试</button>}
     <div className="task-detail-grid">
       <div className="task-detail-main">
-        <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} />
+        <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} fallbackFocus={() => executionHeading.current?.focus()} />
         {task.archivedAt && <p className="task-detail-state">已归档：任务列表默认不显示，可以取消归档。</p>}
         {task.completedBusinessDate && <p className="task-detail-state">已于 {shortDate(task.completedBusinessDate)} 确认完成。完成标准与执行详情已锁定，修改需要先撤销完成确认。</p>}
         {task.status === 'PAUSED' && <p className="task-detail-state">任务已暂停。本任务及其子任务不参与排程，已有计划项与执行记录保留。</p>}
         {task.status === 'CANCELLED' && <p className="task-detail-state">任务已取消。依赖本任务的后续任务将显示「依赖已取消」。</p>}
         <section className="panel task-detail-section task-execution-panel">
           <div className="task-section-heading">
-            <h2>完成标准与执行详情</h2>
+            <h2 ref={executionHeading} tabIndex={-1}>完成标准与执行详情</h2>
             <div><small className="muted">{task.lockedFields.includes('COMPLETION_CRITERIA') ? '已锁定' : '确认完成后锁定'}</small>
               <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} />
             </div>
@@ -316,23 +323,66 @@ function localTime(instant: string) {
 }
 
 function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDetail }) {
+  const entry = useLocation({ select: location => location.state.__TSR_key ?? location.href });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const pageStart = useRef<number>(undefined);
   const older = useTaskExecutionHistory(taskId, data.executionHistoryNextCursor);
   const initial = new Set(data.recentExecutionDays.map(day => day.businessDate));
   const pages = older.data?.pages.flatMap(page => page.items) ?? [];
   const days = [...data.recentExecutionDays, ...pages.filter(day => !initial.has(day.businessDate))];
   const hasMore = data.executionHistoryNextCursor && (!older.data || older.hasNextPage);
+  const returning = executionHistoryViews.get(entry);
+  const anchorAvailable = days.some(day => day.businessDate === returning?.date);
+
+  useLayoutEffect(() => {
+    if (!returning) return;
+    const frame = requestAnimationFrame(() => {
+      executionHistoryViews.delete(entry);
+      if (document.activeElement !== document.body) return;
+      const anchor = anchorAvailable ? document.getElementById('task-history-day-' + returning.date) : null;
+      if (!anchor) {
+        heading.current?.focus();
+        return;
+      }
+      window.scrollTo(0, returning.scroll);
+      anchor.focus({ preventScroll: true });
+      const { top, bottom } = anchor.getBoundingClientRect();
+      if (top < 0 || bottom > window.innerHeight) anchor.scrollIntoView({ block: 'nearest' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [anchorAvailable, entry, returning]);
+
+  useLayoutEffect(() => {
+    const index = pageStart.current;
+    if (index === undefined || older.isFetching) return;
+    pageStart.current = undefined;
+    if (hasMore || document.activeElement !== document.body) return;
+    const firstNew = days[index];
+    if (firstNew) document.getElementById('task-history-day-' + firstNew.businessDate)?.focus();
+  }, [days, hasMore, older.isFetching]);
+
+  function loadOlder() {
+    if (older.isFetching || pageStart.current !== undefined) return;
+    pageStart.current = days.length;
+    void older.fetchNextPage();
+  }
+
+  function rememberDay(event: MouseEvent, date: string) {
+    if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    executionHistoryViews.set(entry, { date, scroll: window.scrollY });
+  }
+
   return <section className="panel task-detail-section task-history-panel">
     <div className="task-section-heading">
-      <h2>执行历史 <small className="muted">{data.executionDayCount
+      <h2 ref={heading} tabIndex={-1}>执行历史 <small className="muted">{data.executionDayCount
         ? `${data.executionDayCount} 天 · 本身累计 ${actual(data.investment.ownActualSeconds)}` : '没有执行记录'}</small></h2>
       <small className="muted">执行状态与反馈在日计划中修改</small>
     </div>
-    {days.map(day => <TaskHistoryDay key={day.businessDate} day={day} />)}
+    {days.map(day => <TaskHistoryDay key={day.businessDate} day={day} onOpen={event => rememberDay(event, day.businessDate)} />)}
     {hasMore && <div className="task-history-more" aria-busy={older.isFetching}>
       {older.isError && <p role="alert">未能加载更多执行历史，已显示的记录仍可查看。</p>}
       <div><small className="muted">已显示 {days.length} 个日期，共 {data.executionDayCount} 个</small>
-        <button className="button-secondary" type="button" disabled={older.isFetching}
-          onClick={() => void older.fetchNextPage()}>
+        <button className="button-secondary" type="button" aria-disabled={older.isFetching || undefined} onClick={loadOlder}>
           {older.isFetching ? '正在加载…' : older.isError ? '重试' : '加载更多'}
         </button>
       </div>
@@ -342,13 +392,13 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
   </section>;
 }
 
-function TaskHistoryDay({ day }: { day: TaskExecutionDay }) {
+function TaskHistoryDay({ day, onOpen }: { day: TaskExecutionDay; onOpen: (event: MouseEvent) => void }) {
   const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
     .format(new Date(day.businessDate + 'T12:00:00Z'));
   return <div className="task-history-day">
     <div><strong><time dateTime={day.businessDate}>{monthDay(day.businessDate)}</time></strong><small className="muted">{weekday}</small></div>
     <div className="task-history-entries">{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>
-    <Link to="/day/$date" params={{ date: day.businessDate }}>查看当日</Link>
+    <Link id={'task-history-day-' + day.businessDate} to="/day/$date" params={{ date: day.businessDate }} onClick={onOpen}>查看当日</Link>
   </div>;
 }
 

@@ -2,9 +2,9 @@ import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
 import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
@@ -24,8 +24,14 @@ import type { DayPlanItemVO, ReviewRoundVO, TaskRefVO } from '../../dayplan/type
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type ExecutionStatus, type QuickFeedbackKind,
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
-import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
+import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage,
+  isDeletedResource, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
+import type { Problem } from '../../../types/api';
+import type { TimeRange } from '../../../types/business-time';
+import { useGetDayPlan } from '../../dayplan/api/dayplan';
+import { useGetDayReview } from '../../dayreview/api/dayreview';
+import { useDayWorkspace } from '../../dayplan/hooks/useDayCommandRecovery';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };
 
@@ -33,11 +39,120 @@ function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
 }
 
+function executionCommand<Payload>(endpoint: api.ExecutionWrite<Payload, unknown>, payload: (data: DayFields) => Payload | null) {
+  // 判定结果和重试使用提交时捕获的请求体，后台读回仍可更新表单的干净字段。
+  let prepared: { key: string; body: Payload | null } | undefined;
+  function bodyFor(key: string) {
+    if (key !== prepared?.key) throw new Error('缺少本次提交的数据，请重新保存。');
+    return prepared.body;
+  }
+  return {
+    prepare: (data: DayFields, key: string) => { prepared = { key, body: payload(data) }; },
+    submit: async (_data: DayFields, key: string) => {
+      const body = bodyFor(key);
+      if (body) return endpoint.write(body, idempotencyHeaders(key));
+    },
+    readResult: async (_data: DayFields, key: string) => {
+      const body = bodyFor(key);
+      return body ? endpoint.readResult(body, idempotencyHeaders(key)) : false;
+    },
+  };
+}
+
+const executionFeedbackLabels = { estimatedProgress: '估计进度', executionPosition: '执行位置', issue: '问题' };
+const executionFeedbackFields = Object.keys(executionFeedbackLabels) as (keyof typeof executionFeedbackLabels)[];
+type ExecutionFeedbackInput = Record<keyof typeof executionFeedbackLabels, string>;
+
+function executionFeedbackValues(execution: {
+  estimatedProgress: number | null;
+  executionPosition: string | null;
+  issue: string | null;
+}): ExecutionFeedbackInput {
+  return {
+    estimatedProgress: execution.estimatedProgress?.toString() ?? '',
+    executionPosition: execution.executionPosition ?? '',
+    issue: execution.issue ?? '',
+  };
+}
+
+function useLiveExecution(id: string, isPlanItem: boolean) {
+  const { date = '' } = useParams({ strict: false });
+  const isReview = useLocation({ select: location => location.pathname.endsWith('/review') });
+  const { data: plan } = useGetDayPlan(date, { enabled: false });
+  const { data: review } = useGetDayReview(date, false);
+  if (isPlanItem) return isReview ? review?.items.find(row => row.item.planItemId === id)?.item.execution
+    : plan?.items.find(row => row.planItemId === id)?.execution;
+  return (isReview ? review : plan)?.unplannedActivities.find(row => row.unplannedActivityId === id);
+}
+
+function useCleanFieldReadback(baseline: DayFields, initialVersion: number, currentVersion: number | undefined, current?: DayFields) {
+  const { getValues, resetField, setValue } = useFormContext<DayFields>();
+  const latestVersion = useRef(initialVersion);
+  useEffect(() => {
+    if (!current || currentVersion === undefined || currentVersion <= latestVersion.current) return;
+    latestVersion.current = currentVersion;
+    for (const field of Object.keys(current) as (keyof DayFields)[]) {
+      if ((getValues(field) || '') === (baseline[field] ?? '') && current[field] !== baseline[field]) {
+        baseline[field] = current[field];
+        setValue(field, current[field] ?? '');
+        resetField(field, { defaultValue: current[field] ?? '' });
+      }
+    }
+  }, [baseline, current, currentVersion, getValues, resetField, setValue]);
+}
+
+function ExecutionFeedbackFields({ id, isPlanItem, baseline, version }: {
+  id: string;
+  isPlanItem: boolean;
+  baseline: ExecutionFeedbackInput;
+  version: number;
+}) {
+  const current = useLiveExecution(id, isPlanItem);
+  useCleanFieldReadback(baseline, version, current?.version, current && executionFeedbackValues(current));
+  return <>
+    <DayInput label="估计进度（%）" name="estimatedProgress" type="number" min={0} max={100} />
+    <DayTextarea label="执行位置" name="executionPosition" maxLength={2000} />
+    <DayTextarea label="问题" name="issue" maxLength={2000} />
+  </>;
+}
+
+function executionConflictValue(value: unknown) {
+  const field = value as { text?: string; integer?: number; reference?: { id: string } } | null;
+  return field?.text ?? field?.integer?.toString() ?? field?.reference?.id ?? '';
+}
+
+async function readTimerSegment(read: () => ReturnType<typeof api.readStopTimerResult>) {
+  try {
+    return (await read()).data.data;
+  } catch (failure) {
+    if (isDeletedResource(failure)) {
+      return 'segment-deleted' as const;
+    }
+    throw failure;
+  }
+}
+
+function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
+  return {
+    refreshAfterConflict: true,
+    timerReceipt: true as const,
+    submit: (data: DayFields, key: string) => api.stopTimer(segment.segmentId, payload(data), idempotencyHeaders(key)),
+    readResult: async (data: DayFields, key: string) => {
+      const result = await readTimerSegment(() => api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key)));
+      if (!result || result === 'segment-deleted') return result ?? false;
+      if (result.segmentId !== segment.segmentId || result.businessDate !== segment.businessDate
+        || result.ownerId !== segment.ownerId || result.ownerType !== segment.ownerType || result.state !== 'ENDED') {
+        throw new Error('停止计时的执行时段还无法核实，请重新读取。');
+      }
+      return true;
+    },
+  };
+}
+
 export function stopTimerAction(segment: ExecutionSegmentVO): DayForm {
   return {
     title: '停止计时', submitLabel: '现在停止',
-    submit: (_, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({ baseVersion: segment.version }),
-      idempotencyHeaders(key)),
+    ...stopTimerCommand(segment, () => stopTimerSchema.parse({ baseVersion: segment.version })),
   };
 }
 
@@ -55,9 +170,9 @@ export function stopTimerForm(segment: ExecutionSegmentVO, zone: string, default
       </div>
     </>,
     contentAfterFeedback: <small className="muted">填写实际停止的时刻，系统不推测结束时刻。保存后计时停止，执行状态不变。</small>,
-    submit: (data, key) => api.stopTimer(segment.segmentId, stopTimerSchema.parse({
+    ...stopTimerCommand(segment, data => stopTimerSchema.parse({
       baseVersion: segment.version, endedAt: { local: data.end },
-    }), idempotencyHeaders(key)),
+    })),
   };
 }
 
@@ -139,6 +254,30 @@ function ReviewLinkFields({ task, review }: { task?: TaskRefVO; review?: ReviewR
   </>;
 }
 
+type ActivityFields = Pick<DayFields, 'name' | 'activityTagId' | 'taskId' | 'reviewMarked' | 'reviewSequenceId'>;
+
+function activityFields(activity: UnplannedActivityVO): ActivityFields {
+  return {
+    name: activity.name,
+    activityTagId: activity.activityTag.activityTagId,
+    taskId: activity.task?.taskId ?? '',
+    reviewMarked: activity.review ? 'yes' : '',
+    reviewSequenceId: activity.review ? reviewOption(activity.review.reviewSequenceId, activity.review.round) : '',
+  };
+}
+
+function ActivityEditFields({ activity, tags, baseline }: { activity: UnplannedActivityVO; tags: ActivityTagVO[]; baseline: ActivityFields }) {
+  const read = useLiveExecution(activity.unplannedActivityId, false);
+  const current = read && 'unplannedActivityId' in read ? read : activity;
+  useCleanFieldReadback(baseline, activity.version, current.version, activityFields(current));
+  return <>
+    <DayInput label="活动名称" name="name" required maxLength={activityNameMax} />
+    <TagField tags={tags} value={current.activityTag.activityTagId} />
+    <LinkedTaskField tags={tags} task={current.task ?? activity.task} />
+    <ReviewLinkFields task={current.task ?? activity.task} review={current.review ?? activity.review} />
+  </>;
+}
+
 export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayForm {
   return {
     title: '记录计划外活动', submitLabel: '保存', variant: 'activity-create',
@@ -158,21 +297,24 @@ export function createUnplannedForm(date: string, tags: ActivityTagVO[]): DayFor
       <DayTextarea label="备注（选填）" name="note" placeholder="未填写" maxLength={executionNoteMax} />
       <small className="muted">记录计划外活动不改变正式计划。</small>
     </>,
-    submit: (data, key) => {
+    ...executionCommand(api.createUnplannedActivity(date), data => {
       const note = data.note?.trim();
-      return api.createUnplannedActivity(date, createUnplannedActivitySchema.parse({
+      return createUnplannedActivitySchema.parse({
         name: data.name?.trim(), activityTagId: data.activityTagId,
         taskId: data.taskId || undefined,
         review: selectedReview(data),
         ...(data.start || data.end ? { timeRange: readRange(data) } : {}),
         ...(note ? { note } : {}),
-      }), idempotencyHeaders(key));
-    },
+      });
+    }),
   };
 }
 
 type TimerProps = Owner & {
+  date: string;
+  zone: string;
   running?: ExecutionSegmentVO;
+  runningZone?: string;
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
@@ -184,9 +326,11 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
     : undefined;
 }
 
-export function TimerButtons({ item, activity, running, commandsDisabled, openForm, run }: TimerProps) {
+export function TimerButtons({ item, activity, date, zone, running, runningZone, commandsDisabled, openForm, run }: TimerProps) {
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
+  const ownerType = item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY';
+  const ownerRunning = running?.ownerType === ownerType && running.ownerId === ownerId;
   const actions = item?.allowedActions ?? activity?.allowedActions ?? [];
   const blocked = item?.blockedActions ?? activity?.blockedActions ?? [];
   const resume = item?.execution.status === 'COMPLETED' || item?.execution.status === 'INCOMPLETE';
@@ -197,22 +341,37 @@ export function TimerButtons({ item, activity, running, commandsDisabled, openFo
     : startBlock?.reason === 'TASK_DELETED' ? '关联任务已删除'
     : resumeRequired ? '确认恢复后开始计时' : startBlock?.reason;
   function start() {
-    if (version == null) return;
+    if (version == null || !ownerId) return;
+    const payload = { baseVersion: version, ...(running ? { stopRunningSegmentId: running.segmentId } : {}) };
+    const planPayload = { ...payload, ...(resume ? { resumeExecution: true } : {}) };
+    const previousStart = running && (runningZone ? displayBusinessTime(running.startedAt, runningZone) : running.startedAt);
     const form: DayForm = {
       title: running ? '停止并开始' : resume ? '恢复执行并开始计时' : '开始计时',
       submitLabel: running ? '停止并开始' : resume ? '恢复执行' : '开始计时',
-      content: running ? <p>停止「{running.ownerName}」的计时并开始「{item?.title ?? activity?.name}」的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
+      refreshAfterConflict: true,
+      timerReceipt: true,
+      content: running ? <p>{`停止「${running.ownerName}」从 ${previousStart} 开始的计时，并开始「${item?.title ?? activity?.name}」`}
+        {item && `（计划 ${displayRange(item.timeRange, zone)}）`}的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,
-      submit: (_, key) => {
-        const payload = { baseVersion: version, ...(running ? { stopRunningSegmentId: running.segmentId } : {}) };
-        return item ? api.startPlanItemTimer(item.planItemId, startPlanItemTimerSchema.parse({ ...payload, ...(resume ? { resumeExecution: true } : {}) }), idempotencyHeaders(key))
-          : api.startUnplannedActivityTimer(activity!.unplannedActivityId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key));
+      submit: (_, key) => item
+        ? api.startPlanItemTimer(ownerId, startPlanItemTimerSchema.parse(planPayload), idempotencyHeaders(key))
+        : api.startUnplannedActivityTimer(ownerId, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key)),
+      readResult: async (_, key) => {
+        const headers = idempotencyHeaders(key);
+        const segment = await readTimerSegment(() => item
+          ? api.readStartPlanItemTimerResult(ownerId, planPayload, headers)
+          : api.readStartUnplannedActivityTimerResult(ownerId, payload, headers));
+        if (!segment || segment === 'segment-deleted') return segment ?? false;
+        if (!segment.segmentId || segment.ownerId !== ownerId || segment.ownerType !== ownerType || segment.businessDate !== date) {
+          throw new Error('开始计时的执行时段还无法核实，请重新读取。');
+        }
+        return true;
       },
     };
     if (running || resume) openForm(form);
     else run(form);
   }
-  if (actions.includes('STOP_TIMER') && running && running.ownerId === ownerId) {
+  if (actions.includes('STOP_TIMER') && running && ownerRunning) {
     return <button className="button-secondary day-icon day-stop" type="button" aria-label="现在停止" title="现在停止" disabled={commandsDisabled} onClick={() => run(stopTimerAction(running))}><Square aria-hidden size={15} /></button>;
   }
   if (!actions.includes('START_TIMER') && !startBlock) return null;
@@ -235,11 +394,12 @@ type DetailsProps = Owner & {
   saved?: boolean;
   taskTitle?: ReactNode;
   reportActivityDeletion?: (title: string) => void;
-  planActions?: { editTime: () => void; remove: () => void };
+  restoreActivityListFocus?: () => void;
+  planActions?: { editTime: () => void; remove: () => void; disabled: boolean };
 };
 
 export function ExecutionDetails({ item, activity, zone, tags, running, commandsDisabled, openForm, run, refresh,
-  future, saved, taskTitle, planActions, reportActivityDeletion }: DetailsProps) {
+  future, saved, taskTitle, planActions, reportActivityDeletion, restoreActivityListFocus }: DetailsProps) {
   const execution = item?.execution ?? activity!;
   const version = execution.version;
   const actions: readonly (DayPlanItemVO['allowedActions'][number] | UnplannedActivityVO['allowedActions'][number])[] =
@@ -248,7 +408,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const isVoid = !!activity?.voided;
   const id = item?.planItemId ?? activity!.unplannedActivityId;
   const ownerName = item?.title ?? activity!.name;
-  const activeRunning = running?.ownerId === id ? running : undefined;
+  const activeRunning = running?.ownerId === id && running.ownerType === (item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY') ? running : undefined;
   const status = item?.execution.status;
   const executionRestrictionId = useId();
   const markInProgressBlock = item?.blockedActions.find(block => block.action === 'MARK_IN_PROGRESS');
@@ -257,6 +417,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     ? '关联任务已删除'
     : executionDependencyMessage(item?.executionDependencies ?? activity?.executionDependencies);
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const [noteDirty, setNoteDirty] = useState(false);
+  const workspace = useDayWorkspace();
+  const previousWorkspace = useRef(workspace);
+  useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
+  const noteWorkspace = workspace ?? previousWorkspace.current;
+  const noteDraftKey = JSON.stringify([noteWorkspace, item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY', id]);
   const { toast, showToast, dismissToast } = useDesignToast();
   const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
@@ -273,24 +439,19 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     : deleteBlock?.reason === 'PLAN_LAYER_FROZEN' ? '业务日期已结束，计划层已冻结' : deleteBlock?.reason;
   const task = item?.task ?? activity?.task;
   const activityTag = item?.activityTag ?? activity!.activityTag;
+  const executionWrite = item ? api.updatePlanItemExecution(id) : api.updateUnplannedActivity(id);
 
   function reportDeletion(message: string) {
     showToast({ kind: 'success', message });
   }
 
-  function editNote(text: string) {
-    let baseVersion = version;
+  function editNote(text: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) {
     run({
       title: '编辑执行备注', submitLabel: '保存',
-      submit: (_, key) => {
-        const payload = { baseVersion, note: text.trim() || null };
-        return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), idempotencyHeaders(key)) : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), idempotencyHeaders(key));
-      },
-      resolveConflict: async (problem) => {
-        if (!problem.versionConflict) return false;
-        baseVersion = problem.versionConflict.currentVersion;
-        return true;
-      },
+      ...executionCommand(executionWrite, () => updatePlanItemExecutionSchema.parse({ baseVersion, note: text || null })),
+      handleProblem,
+      afterSave,
+      restoreFocus,
     });
   }
 
@@ -358,45 +519,94 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
 
   function editActivity() {
     if (!activity) return;
+    const baseline = activityFields(activity);
+    let baseVersion = version;
+    function resolveField(field: 'name' | 'activityTagId' | 'taskId', label: string) {
+      return {
+        label,
+        display: (value: unknown) => {
+          const raw = executionConflictValue(value);
+          if (field === 'activityTagId') return tags.find(tag => tag.activityTagId === raw)?.name ?? raw;
+          return raw || '未填写';
+        },
+        useCurrent: (value: unknown) => {
+          baseline[field] = executionConflictValue(value);
+          return { [field]: baseline[field] };
+        },
+      };
+    }
     openForm({
       title: '编辑计划外活动', submitLabel: '保存',
-      content: <>
-        <DayInput label="活动名称" name="name" defaultValue={activity.name} required maxLength={activityNameMax} />
-        <TagField tags={tags} value={activity.activityTag.activityTagId} />
-        <LinkedTaskField tags={tags} task={activity.task} />
-        <ReviewLinkFields task={activity.task} review={activity.review} />
-      </>,
-      submit: (data, key) => {
+      defaultValues: { ...baseline },
+      content: <ActivityEditFields activity={activity} tags={tags} baseline={baseline} />,
+      ...executionCommand(api.updateUnplannedActivity(id), data => {
         const review = selectedReview(data);
-        const previous = activity.review;
-        const reviewChanged = review?.reviewSequenceId !== previous?.reviewSequenceId || review?.round !== previous?.round;
-        return api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse({
-          baseVersion: version, name: data.name?.trim(), activityTagId: data.activityTagId,
-          taskId: (data.taskId || undefined) === activity.task?.taskId ? undefined : data.taskId || null,
+        const reviewChanged = (review ? reviewOption(review.reviewSequenceId, review.round) : '') !== baseline.reviewSequenceId;
+        const name = data.name?.trim();
+        const nameChanged = name !== baseline.name;
+        const tagChanged = data.activityTagId !== baseline.activityTagId;
+        const taskChanged = (data.taskId || '') !== baseline.taskId;
+        if (!nameChanged && !tagChanged && !taskChanged && !reviewChanged) return null;
+        return updateUnplannedActivitySchema.parse({
+          baseVersion, name: nameChanged ? name : undefined,
+          activityTagId: tagChanged ? data.activityTagId : undefined,
+          taskId: taskChanged ? data.taskId || null : undefined,
           review: reviewChanged ? review ?? null : undefined,
-        }), idempotencyHeaders(key));
+        });
+      }),
+      fieldResolution: {
+        fields: {
+          name: resolveField('name', '活动名称'), activityTagId: resolveField('activityTagId', '活动标签'), taskId: resolveField('taskId', '关联任务'),
+          review: {
+            label: '复习轮次',
+            display: value => {
+              const raw = executionConflictValue(value);
+              return raw ? '第 ' + raw.split(':')[1] + ' 轮' : '未关联';
+            },
+            useCurrent: value => {
+              baseline.reviewSequenceId = executionConflictValue(value);
+              baseline.reviewMarked = baseline.reviewSequenceId ? 'yes' : '';
+              return { reviewMarked: baseline.reviewMarked, reviewSequenceId: baseline.reviewSequenceId };
+            },
+          },
+        },
+        rebase: latestVersion => { baseVersion = latestVersion; },
       },
     });
   }
 
   function editExecution() {
     let baseVersion = version;
+    const baseline = executionFeedbackValues(execution);
     openForm({
       title: '编辑执行反馈', submitLabel: '保存',
-      content: <>
-        <DayInput label="估计进度（%）" name="estimatedProgress" type="number" min={0} max={100}
-          defaultValue={execution.estimatedProgress ?? undefined} />
-        <DayTextarea label="执行位置" name="executionPosition" defaultValue={execution.executionPosition ?? undefined} maxLength={2000} />
-        <DayTextarea label="问题" name="issue" defaultValue={execution.issue ?? undefined} maxLength={2000} />
-      </>,
-      submit: (data, key) => {
-        const payload = {
-          baseVersion, estimatedProgress: data.estimatedProgress ? Number(data.estimatedProgress) : null,
-          executionPosition: data.executionPosition?.trim() || null, issue: data.issue?.trim() || null,
-        };
-        const request = idempotencyHeaders(key);
-        return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), request)
-          : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), request);
+      defaultValues: { ...baseline },
+      content: <ExecutionFeedbackFields id={id} isPlanItem={!!item} baseline={baseline} version={version} />,
+      ...executionCommand(executionWrite, data => {
+        const estimatedProgress = data.estimatedProgress ?? '';
+        const executionPosition = data.executionPosition ?? '';
+        const issue = data.issue ?? '';
+        const changedProgress = estimatedProgress !== baseline.estimatedProgress;
+        const changedPosition = executionPosition !== baseline.executionPosition;
+        const changedIssue = issue !== baseline.issue;
+        if (!changedProgress && !changedPosition && !changedIssue) return null;
+        return updatePlanItemExecutionSchema.parse({
+          baseVersion,
+          estimatedProgress: changedProgress ? (estimatedProgress ? Number(estimatedProgress) : null) : undefined,
+          executionPosition: changedPosition ? executionPosition.trim() || null : undefined,
+          issue: changedIssue ? issue.trim() || null : undefined,
+        });
+      }),
+      fieldResolution: {
+        fields: Object.fromEntries(executionFeedbackFields.map(field => [field, {
+          label: executionFeedbackLabels[field],
+          display: (value: unknown) => executionConflictValue(value) || '未填写',
+          useCurrent: (value: unknown) => {
+            baseline[field] = executionConflictValue(value);
+            return { [field]: baseline[field] };
+          },
+        }])),
+        rebase: version => { baseVersion = version; },
       },
       resolveConflict: async problem => {
         if (!problem.versionConflict) return false;
@@ -407,16 +617,45 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   }
 
   function segmentEdit(segment?: ExecutionSegmentVO) {
+    let original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
+    let baseVersion = segment?.version ?? version;
+    const timeRange = (data: DayFields) => readRange(data, original, zone);
+    const command = segment
+      ? executionCommand(api.updateExecutionSegment(segment.segmentId), data =>
+        original && data.start === formatLocal(original.startAt, zone) && data.end === formatLocal(original.endAt, zone)
+          ? null : updateExecutionSegmentSchema.parse({ baseVersion, timeRange: timeRange(data) }))
+      : item
+        ? executionCommand(api.createPlanItemExecutionSegment(id), data =>
+          createPlanItemSegmentSchema.parse({ baseVersion, timeRange: timeRange(data) }))
+        : executionCommand(api.createUnplannedActivityExecutionSegment(id), data =>
+          createUnplannedActivitySegmentSchema.parse({ timeRange: timeRange(data) }));
     openForm({
       title: segment ? '修改执行时段' : '补录时段', submitLabel: '保存',
       content: <RangeFields start={segment ? formatLocal(segment.startedAt, zone) : undefined}
         end={segment?.endedAt ? formatLocal(segment.endedAt, zone) : undefined} />,
-      submit: (data, key) => {
-        const original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
-        const timeRange = readRange(data, original, zone);
-        if (segment) return api.updateExecutionSegment(segment.segmentId, updateExecutionSegmentSchema.parse({ baseVersion: segment.version, timeRange }), idempotencyHeaders(key));
-        return item ? api.createPlanItemExecutionSegment(id, createPlanItemSegmentSchema.parse({ baseVersion: version, timeRange }), idempotencyHeaders(key))
-          : api.createUnplannedActivityExecutionSegment(id, createUnplannedActivitySegmentSchema.parse({ timeRange }), idempotencyHeaders(key));
+      ...command,
+      fieldResolution: segment ? {
+        fields: {
+          timeRange: {
+            label: '执行时段',
+            display: value => {
+              const interval = (value as { timeRange?: TimeRange } | null)?.timeRange;
+              return interval ? displayRange(interval, zone) : '未填写';
+            },
+            useCurrent: value => {
+              const interval = (value as { timeRange?: TimeRange } | null)?.timeRange;
+              if (!interval) return {};
+              original = interval;
+              return { start: formatLocal(interval.startAt, zone), end: formatLocal(interval.endAt, zone) };
+            },
+          },
+        },
+        rebase: latestVersion => { baseVersion = latestVersion; },
+      } : undefined,
+      resolveConflict: async problem => {
+        if (!problem.versionConflict) return false;
+        baseVersion = problem.versionConflict.currentVersion;
+        return true;
       },
     });
   }
@@ -483,10 +722,11 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     const needsStop = activeRunning && (next === 'COMPLETED' || next === 'INCOMPLETE');
     const form: DayForm = {
       title: needsStop ? '停止计时并更新执行状态' : '更新执行状态',
+      refreshAfterConflict: true,
       submitLabel: '确认', content: <p>将「{ownerName}」标为{statusLabels[next]}。{needsStop && '进行中的计时将同时结束。'}</p>,
-      submit: (_, key) => api.updatePlanItemExecutionStatus(id, updateExecutionStatusSchema.parse({
+      ...executionCommand(api.executionStatusWrite(id), () => updateExecutionStatusSchema.parse({
         baseVersion: version, status: next, ...(needsStop ? { stopRunningSegmentId: activeRunning.segmentId } : {}),
-      }), idempotencyHeaders(key)),
+      })),
     };
     if (needsStop) openForm(form);
     else run(form);
@@ -502,11 +742,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <span className="day-feedback-hint">关联任务后才能记录处置意愿</span></div>
       : <DispositionField value={execution.disposition} version={version} zone={zone} run={run}
         disabled={commandsDisabled || !canEditDisposition} onConflict={setDispositionPending}
-        update={(baseVersion, disposition, headers) => {
-          const payload = { baseVersion, disposition };
-          return item ? api.updatePlanItemExecution(id, updatePlanItemExecutionSchema.parse(payload), headers)
-            : api.updateUnplannedActivity(id, updateUnplannedActivitySchema.parse(payload), headers);
-        }} />}
+        command={(baseVersion, disposition) => executionCommand(executionWrite,
+          () => updatePlanItemExecutionSchema.parse({ baseVersion, disposition }))} />}
     {canEditFeedback && !dispositionPending && <button type="button" className="day-link day-detail-indented"
       disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
   </div>;
@@ -526,7 +763,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           : ownerName)}</h2>
         {dispositionPending ? <span className="day-panel-note day-saved day-saved-conflict" role="status">
           <CircleCheck size={14} aria-hidden />其他修改已保存 · <span><TriangleAlert size={14} aria-hidden />处置意愿待解决</span>
-        </span> : saved && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
+        </span> : saved && !noteDirty && <span className="day-panel-note day-saved"><CircleCheck size={14} aria-hidden />已保存</span>}
       </div>
       <div className="day-item-context">
         {activity && <span>计划外活动</span>}
@@ -651,10 +888,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <div role="region" aria-label="备注" className="day-detail-field day-note">
         <span>备注</span>
         <div>
-          {canEditNote && !note?.voided
-            ? <InlineNote key={note?.text ?? ''} text={note?.text ?? ''} disabled={commandsDisabled} save={editNote} />
-            : <p className="day-note-text"><span className={note?.voided ? 'day-voided' : undefined}>{note?.text || '未填写'}</span>
-              {note?.voided && <span className="day-badge">已作废</span>}</p>}
+          <InlineNote key={noteDraftKey} draftKey={noteDraftKey} note={note} version={version} zone={zone}
+            editable={Boolean(noteWorkspace) && canEditNote && !note?.voided} disabled={commandsDisabled || !workspace}
+            save={editNote} setDirty={setNoteDirty} />
           {note && !isVoid && <details className="day-note-actions">
             <summary className="day-item-icon" aria-label="备注操作"><Ellipsis aria-hidden size={16} /></summary>
             <div className="day-actions">
@@ -671,10 +907,10 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <div className="day-detail-field"><span>时段</span><div className="day-row day-plan-time">
         <span>{displayRange(item.timeRange, zone)} · {displayDuration(item.plannedMinutes * 60)}</span>
         {planActions && actions.includes('EDIT_TIME_RANGE') && <button type="button" className="day-item-icon"
-          aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
+          aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
       </div></div>
       {planActions && (canDelete || deleteBlock) && <div className="day-row">
-        <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || !canDelete}
+        <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || planActions.disabled || !canDelete}
           onClick={planActions.remove}>删除计划项</button>
         {deleteReason && <span className="day-panel-note">{deleteReason}</span>}
       </div>}
@@ -686,10 +922,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       {(actions.includes('VOID') || actions.includes('RESTORE')) && <button type="button" className="day-link day-detail-action" disabled={commandsDisabled}
         onClick={activityAction}>{isVoid ? '撤销活动作废' : '作废活动'}</button>}
       {canDelete && reportActivityDeletion && <UnplannedActivityDeletion activity={activity} disabled={commandsDisabled} refresh={refresh}
-        onDeleted={name => {
-          reportActivityDeletion('已永久删除计划外活动「' + name + '」');
-          void refresh();
-        }} />}
+        restoreFocus={restoreActivityListFocus}
+        onDeleted={name => reportActivityDeletion('已永久删除计划外活动「' + name + '」')} />}
       {activityPassBlocksVoid && <div>
         <button className="day-link" type="button" disabled>作废活动</button>
         <p className="day-panel-note">请先撤销达标，再作废活动</p>
@@ -735,15 +969,115 @@ function StatusControl({ status, disabled, change, inProgressBlocked, describedB
   </DropdownMenu.Root>;
 }
 
-function InlineNote({ text, disabled, save }: { text: string; disabled: boolean; save: (value: string) => void }) {
-  const [draft, setDraft] = useState(text);
+type NoteSource = NonNullable<NonNullable<Problem['versionConflict']>['fields'][number]['lastChange']>;
+type NoteBaseline = { text: string; version: number; source?: NoteSource };
+type NoteDraft = { value: string; base: NoteBaseline };
+type NoteSelection = Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEnd' | 'selectionDirection'>;
+const noteDrafts = new Map<string, { draft: NoteDraft; rejected?: NoteBaseline; selection?: NoteSelection }>();
+
+function InlineNote({ note, version, zone, draftKey, editable, disabled, save, setDirty }: {
+  note?: { text: string; voided: boolean };
+  version: number;
+  zone: string;
+  draftKey: string;
+  editable: boolean;
+  disabled: boolean;
+  save: (value: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) => void;
+  setDirty: (dirty: boolean) => void;
+}) {
+  const [saved] = useState(() => noteDrafts.get(draftKey));
+  const [draft, setDraft] = useState(saved?.draft);
+  const [rejected, setRejected] = useState(saved?.rejected);
+  const [confirmed, setConfirmed] = useState<NoteBaseline>();
+  const restoreSelection = useRef(saved?.selection);
+  const selection = useRef(saved?.selection);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const hint = useId();
+  const liveText = note?.text ?? '';
+  const current: NoteBaseline = rejected && rejected.version >= version ? rejected
+    : { text: liveText, version, source: rejected?.text === liveText ? rejected.source : undefined };
+  const changed = Boolean(draft && draft.value.trim() !== draft.base.text);
+  const conflict = changed && draft && current.version > draft.base.version && (rejected?.version === current.version || current.text !== draft.base.text);
+
+  useLayoutEffect(() => {
+    setDirty(changed);
+    if (draft && changed) noteDrafts.set(draftKey, { draft, rejected, selection: selection.current });
+    else noteDrafts.delete(draftKey);
+  }, [changed, draft, draftKey, rejected, setDirty]);
+  useLayoutEffect(() => {
+    const target = field.current;
+    const previous = restoreSelection.current;
+    if (!target || !previous || disabled) return;
+    restoreSelection.current = undefined;
+    if (document.activeElement !== document.body) return;
+    target.focus({ preventScroll: true });
+    target.setSelectionRange(previous.selectionStart, previous.selectionEnd, previous.selectionDirection);
+  }, [disabled]);
+
+  function rememberSelection(target: HTMLTextAreaElement) {
+    const { selectionStart, selectionEnd, selectionDirection } = target;
+    selection.current = { selectionStart, selectionEnd, selectionDirection };
+    const savedDraft = noteDrafts.get(draftKey);
+    if (savedDraft) savedDraft.selection = selection.current;
+  }
+
+  function useCurrent() {
+    field.current?.focus({ preventScroll: true });
+    setDraft(undefined);
+  }
+
+  function handleProblem(problem: Problem) {
+    const result = problem.versionConflict;
+    const entry = result?.fields.find(({ field: name }) => name === 'note');
+    if (!result || !entry) return false;
+    const value = entry.currentValue as { text?: string } | null;
+    setRejected({ version: result.currentVersion, text: value?.text ?? '', source: entry.lastChange });
+    return true;
+  }
+
+  if (!editable && !changed) return <p className="day-note-text">
+    <span className={note?.voided ? 'day-voided' : undefined}>{note?.text || '未填写'}</span>
+    {note?.voided && <span className="day-badge">已作废</span>}
+  </p>;
+
   return <form className="day-inline-note" onSubmit={event => {
     event.preventDefault();
-    if (draft.trim() !== text) save(draft);
+    if (draft && changed && !conflict && editable && !disabled) {
+      save(draft.value.trim(), draft.base.version, handleProblem, () => {
+        if (noteDrafts.get(draftKey)?.draft === draft) noteDrafts.delete(draftKey);
+        setDraft(latest => latest === draft ? undefined : latest);
+        setRejected(undefined);
+        setConfirmed({ text: draft.value.trim(), version: current.version });
+      }, () => field.current?.focus({ preventScroll: true }));
+    }
   }}>
-    <textarea aria-label="备注" placeholder="未填写" maxLength={executionNoteMax}
-      value={draft} disabled={disabled} onChange={event => setDraft(event.currentTarget.value)} />
-    {draft.trim() !== text && <button type="submit" className="button-secondary day-detail-action" disabled={disabled}>保存备注</button>}
+    <textarea ref={field} aria-label="备注" placeholder="未填写" maxLength={executionNoteMax}
+      aria-describedby={conflict || !editable ? hint : undefined} readOnly={!editable}
+      value={draft?.value ?? (confirmed && current.version <= confirmed.version ? confirmed.text : current.text)}
+      onSelect={event => rememberSelection(event.currentTarget)} onKeyUp={event => rememberSelection(event.currentTarget)} onBlur={() => {
+        selection.current = undefined;
+        const savedDraft = noteDrafts.get(draftKey);
+        if (savedDraft) savedDraft.selection = undefined;
+      }} onChange={event => {
+        const value = event.currentTarget.value;
+        rememberSelection(event.currentTarget);
+        setDraft(previous => value === current.text && (!previous || previous.base.version === current.version)
+          ? undefined : { value, base: previous?.base ?? current });
+      }} />
+    {!editable && <p id={hint} role="status" className="day-panel-note">{note?.voided ? '当前备注已作废。恢复后可以继续保存。' : '当前记录不可编辑。'}</p>}
+    {conflict && editable && <div className="day-alert" id={hint} role="status">
+      <p>备注已更新，请核对当前值和你的修改。</p>
+      <p>当前值</p><p className="day-note-text">{current.text || '未填写'}</p>
+      {current.source && <p>{displayBusinessTime(current.source.changedAt, zone)} · {current.source.channel === 'WEB' ? 'Web' : current.source.clientLabel ?? current.source.channel}</p>}
+      <div className="day-actions">
+        <button type="button" className="button-secondary" onClick={useCurrent}>使用当前值</button>
+        <button type="button" className="button-secondary" onClick={() => {
+          field.current?.focus({ preventScroll: true });
+          setDraft({ value: draft.value, base: current });
+        }}>保留我的修改</button>
+      </div>
+    </div>}
+    {changed && !conflict && <button type="submit" className="button-secondary day-detail-action" disabled={disabled || !editable}>保存备注</button>}
   </form>;
 }
 
@@ -761,8 +1095,7 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
     run({
       title: voided ? '作废快捷反馈' : '撤销反馈作废', submitLabel: voided ? '作废' : '撤销作废',
       refreshAfterConflict: true,
-      submit: (_, key) => api.setQuickFeedbackVoided(row.quickFeedbackId, voided,
-        actionVersion(row.version), idempotencyHeaders(key)),
+      ...executionCommand(api.setQuickFeedbackVoided(row.quickFeedbackId, voided), () => actionVersion(row.version)),
     });
   }
 
@@ -796,9 +1129,9 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
       submitLabel: previous ? '确认替换' : '添加',
       refreshAfterConflict: true,
       content: previous ? <p>「{quickFeedbackLabels[previous.kind]}」与「{label}」不能同时有效。是否作废原反馈并记录「{label}」？</p> : undefined,
-      submit: (_, key) => api.createQuickFeedback(item.planItemId, createQuickFeedbackSchema.parse({
+      ...executionCommand(api.createQuickFeedback(item.planItemId), () => createQuickFeedbackSchema.parse({
         kind, replaces: previous ? { quickFeedbackId: previous.quickFeedbackId, baseVersion: previous.version } : undefined,
-      }), idempotencyHeaders(key)),
+      })),
     };
     if (previous) openForm(form);
     else run(form);
@@ -811,11 +1144,11 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
       content: minutes
         ? <DayInput label="合理时长（分钟）" name="reasonableMinutes" type="number" min={1} defaultValue={row.reasonableMinutes ?? undefined} />
         : <DayInput label="重新考虑日期" name="reconsiderDate" type="date" defaultValue={row.reconsiderDate ?? undefined} />,
-      submit: (data, key) => api.updateQuickFeedback(row.quickFeedbackId, updateQuickFeedbackSchema.parse({
+      ...executionCommand(api.updateQuickFeedback(row.quickFeedbackId), data => updateQuickFeedbackSchema.parse({
         baseVersion: row.version,
         ...(minutes ? { reasonableMinutes: data.reasonableMinutes ? Number(data.reasonableMinutes) : null }
           : { reconsiderDate: data.reconsiderDate || null }),
-      }), idempotencyHeaders(key)),
+      })),
     });
   }
 

@@ -35,6 +35,8 @@ public enum ProblemCode {
     DRAFT_CHANGED,
     /** 本地服务或规划空间数据库不可用。 */
     SERVICE_UNAVAILABLE,
+    /** Web 请求基于另一个本地服务进程，未执行操作。 */
+    SERVICE_PROCESS_CHANGED,
     /** MCP 进程无法核实写入是否已经生效。 */
     RESULT_UNVERIFIED,
     /** 服务内部异常阻止请求完成。 */
@@ -155,6 +157,7 @@ public enum ProblemCode {
     REVIEW_ROUND_ORDER,
     /** 规划空间新位置或删除确认无效。 */
     PLANNING_SPACE_LOCATION_INVALID,
+    PLANNING_SPACE_RELOCATION_CHANGED,
     /** 业务日期设置与当前配置相同，也没有可取消的待生效配置。 */
     NO_CHANGE,
     /** 调整业务日期设置会使所列日期的作息例外失效。 */

@@ -1,0 +1,116 @@
+{
+  "发布": {
+    "waiting": {
+      "route": "/day/2026-11-20/draft",
+      "uncertain": true,
+      "replayAllowed": false,
+      "formal": true,
+      "segments": 0,
+      "state": null
+    },
+    "after": {
+      "route": "/day/2026-11-20",
+      "focus": {
+        "tag": "H1",
+        "text": "20日 星期五"
+      },
+      "formal": true,
+      "segments": 0,
+      "state": null,
+      "seconds": null
+    },
+    "writes": [
+      201
+    ],
+    "reads": [
+      [
+        null,
+        null
+      ],
+      [
+        200,
+        true
+      ]
+    ],
+    "originalKey": true,
+    "originalBody": true
+  },
+  "开始": {
+    "waiting": {
+      "route": "/day/2026-11-20",
+      "uncertain": true,
+      "replayAllowed": false,
+      "formal": true,
+      "segments": 1,
+      "state": "RUNNING"
+    },
+    "after": {
+      "route": "/day/2026-11-20",
+      "focus": {
+        "tag": "BUTTON",
+        "text": "现在停止"
+      },
+      "formal": true,
+      "segments": 1,
+      "state": "RUNNING",
+      "seconds": null
+    },
+    "writes": [
+      201
+    ],
+    "reads": [
+      [
+        null,
+        null
+      ],
+      [
+        200,
+        true
+      ]
+    ],
+    "originalKey": true,
+    "originalBody": true
+  },
+  "停止": {
+    "waiting": {
+      "route": "/day/2026-11-20",
+      "uncertain": true,
+      "replayAllowed": false,
+      "formal": true,
+      "segments": 1,
+      "state": "ENDED"
+    },
+    "after": {
+      "route": "/day/2026-11-20",
+      "focus": {
+        "tag": "BUTTON",
+        "text": "开始计时"
+      },
+      "formal": true,
+      "segments": 1,
+      "state": "ENDED",
+      "seconds": 600
+    },
+    "writes": [
+      200
+    ],
+    "reads": [
+      [
+        null,
+        null
+      ],
+      [
+        200,
+        true
+      ]
+    ],
+    "originalKey": true,
+    "originalBody": true
+  },
+  "版本历史": [
+    [
+      1,
+      "PUBLISHED_FROM_DRAFT"
+    ]
+  ]
+}

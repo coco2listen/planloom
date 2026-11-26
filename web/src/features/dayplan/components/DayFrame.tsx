@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Info, Plus } from 'lucide-react';
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { BusinessDayVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
@@ -8,12 +8,19 @@ import { BusinessDatePicker } from '../../../components/common/BusinessDatePicke
 import { DaySidebar } from './DaySidebar';
 import './day.css';
 
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
+const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });
+
 export function formatLocal(instant: string, zone: string) {
-  const parts = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(instant));
-  return parts.replace(' ', 'T');
+  let formatter = localFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('sv-SE', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    localFormatters.set(zone, formatter);
+  }
+  return formatter.format(new Date(instant)).replace(' ', 'T');
 }
 
 export function displayBusinessTime(instant: string, zone: string) {
@@ -43,7 +50,7 @@ function shiftDate(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review }: {
+export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review, headingRef }: {
   day: BusinessDayVO;
   badge?: string;
   badgeTone?: string;
@@ -52,6 +59,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   controls?: ReactNode;
   compactPicker?: boolean;
   review?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
@@ -61,11 +69,11 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
     if (next) void navigate({ to: review ? '/day/$date/review' : '/day/$date', params: { date: next } });
   }
   const [year, month, number] = date.split('-');
-  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date + 'T12:00:00Z'));
+  const weekday = weekdayFormatter.format(new Date(date + 'T12:00:00Z'));
   return <header className="day-date">
     <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
     <div className="day-row">
-      <h1>{Number(number)}日 <small>{weekday}</small></h1>
+      <h1 ref={headingRef} tabIndex={-1}>{Number(number)}日 <small>{weekday}</small></h1>
       {badge && <span className="day-badge" data-tone={badgeTone}>{badge}</span>}
       {badgesAfter}
       <nav className="day-actions" aria-label="日期导航">
@@ -149,7 +157,7 @@ export function Timeline({ day, slots, freeSlots, items, activeId, select, forma
           <Plus size={12} aria-hidden />
         </button>;
       })}
-      {items.map((item) => <button key={item.planItemId} aria-label={`定位到${item.title}`} title={item.title}
+      {items.map((item) => <button key={item.planItemId} id={`day-track-item-${item.planItemId}`} aria-label={`定位到${item.title}`} title={item.title}
         className="day-track-item" data-tone={(item.activityTag.colorKey ?? item.activityTag.builtinCode)?.toLowerCase()} aria-pressed={activeId === item.planItemId}
         style={position(item.timeRange)} onClick={() => select(item.planItemId)} />)}
     </div>

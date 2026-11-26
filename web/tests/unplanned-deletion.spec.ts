@@ -101,6 +101,8 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
   await page.goto(service.url + '/day/2026-11-19/review');
   await page.getByRole('button', { name: name, exact: true }).click();
   const open = () => page.getByRole('button', { name: '永久删除', exact: true }).click();
+  const measuredTime = async () => (await data('GET', '/stats?period=DAY&anchor=2026-11-19')).measures.totalActualSeconds;
+  const statistics = [await measuredTime()];
   const observations = [];
   const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
   for (const viewport of widths) {
@@ -117,6 +119,7 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
     });
     await dialog.getByRole('button', { name: '取消' }).click();
     const restored = await data('POST', url + '/restore', { baseVersion: voided.version });
+    statistics.push(await measuredTime());
     await open();
     const blocked = page.getByRole('dialog', { name: '不能永久删除计划外活动「' + name + '」' });
     await blocked.getByText('未作废：只能永久删除已作废的计划外活动').waitFor();
@@ -129,6 +132,7 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
     });
     await blocked.getByRole('button', { name: '知道了' }).click();
     voided = await data('POST', url + '/void', { baseVersion: restored.version });
+    statistics.push(await measuredTime());
     await page.reload();
     await page.getByRole('button', { name, exact: true }).click();
   }
@@ -144,6 +148,9 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
   const result = page.getByRole('status').filter({ hasText: '已永久删除计划外活动「' + name + '」' });
   await result.waitFor();
   await page.getByRole('button', { name, exact: true, includeHidden: true }).waitFor({ state: 'detached' });
-  observations.push({ state: 'outdated', message: stale }, { state: 'deleted', notice: await result.textContent() });
+  statistics.push(await measuredTime());
+  observations.push({ state: 'outdated', message: stale }, { state: 'deleted', notice: await result.textContent(),
+    focus: await page.evaluate(() => document.activeElement === document.body ? 'BODY' : document.activeElement?.textContent),
+    statistics });
   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('unplanned-deletion-dialogs.json');
 });

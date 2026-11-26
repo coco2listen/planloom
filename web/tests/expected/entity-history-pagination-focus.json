@@ -1,0 +1,11 @@
+{
+  "inProgress": {
+    "focusStayed": true,
+    "disabled": "true",
+    "items": 50
+  },
+  "finalPage": {
+    "focused": true,
+    "text": "创建任务「刷 MySQL 面试题」"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "absent": {
+    "receipt": null,
+    "version": 1,
+    "success": 0,
+    "sameKey": true
+  },
+  "replay": {
+    "sameKey": true,
+    "sameBody": true
+  },
+  "deniedReads": [
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ],
+  "final": {
+    "version": 2,
+    "archived": true
+  }
+}

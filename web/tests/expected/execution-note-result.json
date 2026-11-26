@@ -1,0 +1,39 @@
+{
+  "pending": "待核实的修改",
+  "retryDisabled": true,
+  "UI": "待核实的修改",
+  "saveVisible": false,
+  "writes": [
+    200
+  ],
+  "reads": [
+    null,
+    true
+  ],
+  "sameKey": true,
+  "sameBody": true,
+  "web": "待核实的修改",
+  "independentKey": [
+    200,
+    false
+  ],
+  "rejected": [
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      422,
+      "IDEMPOTENCY_KEY_REUSED"
+    ],
+    [
+      403,
+      "CHANNEL_FORBIDDEN"
+    ]
+  ],
+  "deletedReceipt": [
+    200,
+    true,
+    0
+  ]
+}

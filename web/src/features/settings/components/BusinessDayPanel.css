@@ -19,6 +19,17 @@
 .settings-business-select { position: relative; min-width: 0; }
 .settings-business-select > select { width: 100%; min-height: 36px; padding-inline-end: 26px; appearance: none; text-overflow: ellipsis; }
 .settings-business-select > svg { position: absolute; inset: 50% 10px auto auto; translate: 0 -50%; color: var(--color-ui-secondary); pointer-events: none; }
+.settings-business-conflicts { grid-column: 1 / -1; display: grid; gap: 12px; }
+.settings-business-conflict { min-inline-size: 0; padding: 8px 12px 12px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
+.settings-business-conflict legend { padding-inline: 4px; font-weight: 600; }
+.settings-business-conflict-values { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; overflow-wrap: anywhere; }
+.settings-business-conflict-actions { flex-wrap: wrap; margin-top: 8px; }
+.settings-business-conflict-actions button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+}
+.settings-business-conflicts + .settings-business-actions { grid-column: 1 / -1; }
 .settings-business-editor .settings-business-actions button { min-height: 36px; }
 @media (max-width: 940px) {
   .settings-business-editor { grid-template-columns: minmax(0, 360px) 120px; }

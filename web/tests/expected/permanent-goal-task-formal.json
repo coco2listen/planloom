@@ -1,19 +1,25 @@
 [
   {
-    "caseName": "task-preview",
     "viewport": 1440,
     "size": [
       520,
-      284
+      268
+    ],
+    "overflow": [
+      0,
+      0
     ],
     "withinTolerance": true
   },
   {
-    "caseName": "task-preview",
     "viewport": 1366,
     "size": [
       520,
-      284
+      268
+    ],
+    "overflow": [
+      0,
+      0
     ],
     "withinTolerance": true
   }

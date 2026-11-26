@@ -1,0 +1,53 @@
+[
+  {
+    "breadcrumb": "日计划 · 11月16日",
+    "task": {
+      "path": "/tasks/1",
+      "anchor": "#review-round-1-2",
+      "focus": "第 2 轮",
+      "scroll": true,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/day/2026-11-16",
+      "anchor": "",
+      "focus": "MySQL 索引原理",
+      "scroll": true,
+      "overflow": 0
+    }
+  },
+  {
+    "breadcrumb": "复盘 · 11月16日",
+    "task": {
+      "path": "/tasks/1",
+      "anchor": "#review-round-1-2",
+      "focus": "第 2 轮",
+      "scroll": true,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/day/2026-11-16/review",
+      "anchor": "",
+      "focus": "MySQL 索引原理",
+      "scroll": true,
+      "overflow": 0
+    }
+  },
+  {
+    "breadcrumb": "草稿 · 11月17日",
+    "task": {
+      "path": "/tasks/8",
+      "anchor": "#review-round-8-1",
+      "focus": "第 1 轮",
+      "scroll": true,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/day/2026-11-17/draft",
+      "anchor": "",
+      "focus": "JVM 内存模型",
+      "scroll": true,
+      "overflow": 0
+    }
+  }
+]

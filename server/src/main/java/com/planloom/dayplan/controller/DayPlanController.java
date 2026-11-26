@@ -20,6 +20,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import com.planloom.dayplan.service.DayPlanService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -60,6 +61,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DayPlanController {
+    /** 草稿发布与拒绝结果核实的 OpenAPI 说明。 */
+    private static final String DRAFT_RESULT_DESCRIPTION =
+        "Web-only read of a committed request in the current planning space. Send the original key, target and body. "
+            + "The request never applies or retries the operation; data is null when no matching key has committed. "
+            + "A key bound to another request or channel is rejected.";
+    /** 正式计划项结果核实的 OpenAPI 说明。 */
+    private static final String PLAN_ITEM_RESULT_DESCRIPTION =
+        "Web-only lookup by original operation, scope, input and idempotency key. "
+            + "Reads the committed item identity even if the item was subsequently removed. "
+            + "Does not apply or repeat the write.";
+
     private final HttpServletResponse response;
     private final DayPlanService service;
     private final HttpServletRequest request;
@@ -285,6 +297,23 @@ public class DayPlanController {
     }
 
     /**
+     * 用原请求核实草稿发布是否已提交。
+     *
+     * @return 已提交的结果或空数据
+     */
+    @Operation(summary = "核实草稿发布结果", description = DRAFT_RESULT_DESCRIPTION)
+    @PostMapping("/drafts/{draftId}/publish/result")
+    public Result<FormalPlanSummaryVO> readPublishDraftResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody PublishDraftDTO input) {
+
+        require(false);
+        Replay<FormalPlanSummaryVO> saved = service.readPublishResult(id(draft), key, input);
+        return Result.success(saved == null ? null : saved.body());
+    }
+
+    /**
      * 按草稿版本拒绝草稿并保留只读历史。
      *
      * @param draft 草稿标识
@@ -305,6 +334,23 @@ public class DayPlanController {
 
         require(false);
         return reply(service.reject(id(draft), key, input));
+    }
+
+    /**
+     * 用原请求核实草稿拒绝是否已提交。
+     *
+     * @return 已提交的结果或空数据
+     */
+    @Operation(summary = "核实草稿拒绝结果", description = DRAFT_RESULT_DESCRIPTION)
+    @PostMapping("/drafts/{draftId}/reject/result")
+    public Result<DraftRecordVO> readRejectDraftResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody RejectDraftDTO input) {
+
+        require(false);
+        Replay<DraftRecordVO> saved = service.readRejectResult(id(draft), key, input);
+        return Result.success(saved == null ? null : saved.body());
     }
 
     /**
@@ -377,6 +423,42 @@ public class DayPlanController {
 
         require(false);
         return reply(service.deletePlanItem(id(item), base, key));
+    }
+
+    /** 用原请求核实新增正式计划项是否已提交。 */
+    @Operation(summary = "核实新增正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
+    @PostMapping("/days/{businessDate}/plan-items/result")
+    public Result<PlanItemWriteResultVO> readCreatePlanItemResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreatePlanItemDTO input) {
+
+        require(false);
+        return Result.success(service.readCreatePlanItemResult(date, key, input));
+    }
+
+    /** 用原请求核实时段调整是否已提交。 */
+    @Operation(summary = "核实修改正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/update/result")
+    public Result<PlanItemWriteResultVO> readUpdatePlanItemResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody UpdatePlanItemDTO input) {
+
+        require(false);
+        return Result.success(service.readUpdatePlanItemResult(id(item), key, input));
+    }
+
+    /** 用原请求核实移除正式计划项是否已提交。 */
+    @Operation(summary = "核实移除正式计划项结果", description = PLAN_ITEM_RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/delete/result")
+    public Result<PlanItemWriteResultVO> readDeletePlanItemResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
+        @NotNull @Min(value = 0L) @RequestParam("basePlanVersion") Long base,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        require(false);
+        return Result.success(service.readDeletePlanItemResult(id(item), base, key));
     }
 
     private boolean mcp() {

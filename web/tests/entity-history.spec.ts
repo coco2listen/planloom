@@ -184,8 +184,24 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
       }
     }
     if (route === 'tasks') {
-      await dialog.getByRole('button', { name: '加载更多', exact: true }).click()
+      const gate = Promise.withResolvers<void>()
+      await page.route('**/api/history/TASK/*?before=*', async delayed => {
+        const result = await delayed.fetch({ headers: { 'Sec-Fetch-Site': 'same-origin' }, maxRetries: 0 })
+        await gate.promise
+        await delayed.fulfill({ response: result })
+      }, { times: 1 })
+      const more = dialog.getByRole('button', { name: '加载更多', exact: true })
+      await more.focus()
+      await page.keyboard.press('Enter')
+      const loading = dialog.getByRole('button', { name: '正在加载…', exact: true })
+      await loading.waitFor()
+      const inProgress = await loading.evaluate(node => ({ focusStayed: node === document.activeElement,
+        disabled: node.getAttribute('aria-disabled'), items: node.closest('[role="dialog"]')?.querySelectorAll('.entity-history-list > li').length }))
+      gate.resolve()
       await history.getByText(/创建任务/).waitFor()
+      const finalPage = await history.nth(count).evaluate(node => ({ focused: node === document.activeElement,
+        text: node.querySelector('p')?.textContent }))
+      expect(JSON.stringify({ inProgress, finalPage }, null, 2) + '\n').toMatchSnapshot('entity-history-pagination-focus.json')
     }
     observed.push({ route, latest, count, last: await history.last().locator('p').first().textContent(), viewed: await history.count() })
     await dialog.getByRole('button', { name: '关闭', exact: true }).click()

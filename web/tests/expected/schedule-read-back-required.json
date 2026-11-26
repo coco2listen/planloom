@@ -1,0 +1,17 @@
+{
+  "pending": {
+    "status": [
+      "待核实"
+    ],
+    "bar": true,
+    "draft": true,
+    "readFailed": true
+  },
+  "puts": 1,
+  "saved": [
+    [
+      "09:00",
+      "10:00"
+    ]
+  ]
+}

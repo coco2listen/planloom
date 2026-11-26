@@ -19,7 +19,7 @@ export function Segmented<T extends string>({ label, options, value, pending, di
         onClick={() => {
           if (!disabled && !pending && option.value !== value) onChange(option.value);
         }}>
-        {option.value === pending?.value && <LoaderCircle size={14} aria-hidden="true" className="animate-spin" />}
+        {option.value === pending?.value && <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
         {option.label}
       </button>)}
     </div>

@@ -11,9 +11,12 @@ async function rejection(response: APIResponse) {
   }
 }
 
-test('隔离服务按来源、凭据和渠道识别请求', async ({ request, service }) => {
+test('隔离服务按来源、凭据和渠道识别请求', async ({ page, request, service }) => {
   const health = service.url + '/api/health'
   const invalid = await request.get(health, { headers: { Authorization: 'Bearer invalid' } })
+  const noCsrfWithStalePid = await request.post(service.url + '/api/tasks/independent', {
+    headers: { Origin: service.url, 'X-Planloom-Service-Pid': '0' }, data: { name: '隔离验证' },
+  })
   const noCsrf = await request.post(service.url + '/api/settings/planning-space/relocation', {
     headers: { Origin: service.url }, data: { location: service.workspace },
   })
@@ -27,6 +30,11 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
   const mcp = await request.get(service.url + '/api/settings/planning-space', {
     headers: { Authorization: 'Bearer ' + await service.mcpToken() },
   })
+  const { web } = await goalTestSession(page, service)
+  const stalePid = await page.request.post(service.url + '/api/tasks/independent', {
+    headers: { ...web, 'X-Planloom-Service-Pid': '0', 'Idempotency-Key': 'stale-process' },
+    data: { name: '隔离验证', priority: 'MEDIUM' },
+  })
   expect(JSON.stringify({
     healthWithForeignOrigin: {
       status: allowHealth.status(),
@@ -39,6 +47,8 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ request, se
     healthWithForeignHost: await rejection(host),
     webWithForeignOrigin: await rejection(crossedOrigin),
     webWithoutCsrf: await rejection(noCsrf),
+    webWithStalePidWithoutCsrf: await rejection(noCsrfWithStalePid),
+    webWithStalePid: await rejection(stalePid),
     mcpOnWebOperation: await rejection(mcp),
   }, null, 2) + '\n').toMatchSnapshot('request-protection.json')
 })

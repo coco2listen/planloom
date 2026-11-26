@@ -84,13 +84,19 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     }
 
     @Override
+    public BusinessDaySettingsOutcomeVO readUpdateResult(String key, UpdateBusinessDaySettingsDTO request) {
+        AuditService.Replay<BusinessDaySettingsOutcomeVO> replay = audit.replay(key, UPDATE, false, request, null,
+            record -> replayOutcome(record.operationId()));
+        return replay == null ? null : replay.body();
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public BusinessDaySettingsOutcomeVO update(String key, UpdateBusinessDaySettingsDTO request) {
         Instant now = clock.instant();
-        AuditService.Replay<BusinessDaySettingsOutcomeVO> replay = audit.replay(key, UPDATE, false, request, null,
-            record -> replayOutcome(record.operationId()));
+        BusinessDaySettingsOutcomeVO replay = readUpdateResult(key, request);
         if (replay != null) {
-            return replay.body();
+            return replay;
         }
 
         LocalDate today = businessDays.currentDate(now);

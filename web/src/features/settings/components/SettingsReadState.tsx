@@ -23,7 +23,7 @@ type SettingsReadStateProps = {
 
 export function SettingsReadState({ read, label, rows, lastRowHeight, failure, stale, onRetry }: SettingsReadStateProps) {
   const disconnected = useServiceUnavailable();
-  if (disconnected) return <ConnectionReadStatus time={read.dataUpdatedAt} />;
+  if (disconnected) return read.data === undefined ? <ConnectionReadStatus time={read.dataUpdatedAt} /> : null;
   if (read.isPending) {
     return <div className="settings-loading" role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, index) => <div key={index}
