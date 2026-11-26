@@ -1,0 +1,50 @@
+{
+  "no-preference": {
+    "initialCentered": true,
+    "neighborRotates": true,
+    "hadCapture": true,
+    "lost": true,
+    "beforeRelease": "09:30",
+    "canceledCentered": true,
+    "afterLostCapture": "09:30",
+    "afterArrow": "09:31",
+    "afterOldPointerRelease": "09:31",
+    "afterScrollTakeover": {
+      "value": "09:32",
+      "centered": true
+    },
+    "rapidRepress": {
+      "advanced": true,
+      "centeredOnRepress": true,
+      "kept": true
+    },
+    "afterEscape": {
+      "open": false,
+      "focus": "开始时间"
+    }
+  },
+  "reduce": {
+    "initialCentered": true,
+    "neighborRotates": false,
+    "hadCapture": true,
+    "lost": true,
+    "beforeRelease": "09:30",
+    "canceledCentered": true,
+    "afterLostCapture": "09:30",
+    "afterArrow": "09:31",
+    "afterOldPointerRelease": "09:31",
+    "afterScrollTakeover": {
+      "value": "09:32",
+      "centered": true
+    },
+    "rapidRepress": {
+      "advanced": true,
+      "centeredOnRepress": true,
+      "kept": true
+    },
+    "afterEscape": {
+      "open": false,
+      "focus": "开始时间"
+    }
+  }
+}

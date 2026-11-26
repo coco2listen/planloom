@@ -7668,6 +7668,20 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
+      - name: X-Planloom-Template-Version
+        in: header
+        required: false
+        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save. A replay of an already committed original request wins over this precondition. Omit for legacy writes.
+        schema:
+          type: string
+          pattern: '^(unconfigured|[0-9]{1,19})$'
+      - name: X-Planloom-Service-Pid
+        in: header
+        required: false
+        description: Service process that verified the editor's planning space. Rejects a stale submission after a restart before the editor has verified the active space again. Omit for legacy writes.
+        schema:
+          type: string
+          pattern: '^[0-9]{1,19}$'
       requestBody:
         required: true
         content:
@@ -7681,6 +7695,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - VERSION_CONFLICT
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - SCHEDULE_COVERAGE_INVALID
+        - ACTIVITY_TAG_UNAVAILABLE
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/schedule/template/result:
+    post:
+      tags: [schedule]
+      operationId: readScheduleTemplateResult
+      summary: 核实作息模板保存结果
+      description: Web-only read of a committed template save in the current planning space using the original key and body. This operation never saves a template. Data is null when the original key has not committed.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveScheduleTemplateDTO'
+      responses:
+        '200':
+          description: The version written by the original request, or null when the key has not committed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
+                - $ref: '#/components/schemas/VoidResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7702,8 +7770,6 @@ paths:
         - REQUEST_REJECTED
         '422':
         - IDEMPOTENCY_KEY_REUSED
-        - SCHEDULE_COVERAGE_INVALID
-        - ACTIVITY_TAG_UNAVAILABLE
         '503':
         - SERVICE_UNAVAILABLE
   /api/schedule/exceptions:

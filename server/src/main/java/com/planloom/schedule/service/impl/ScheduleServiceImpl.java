@@ -91,6 +91,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -906,12 +907,26 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, SaveScheduleTemplateDTO request) {
-        Replay<ScheduleTemplateVersionVO> replay = audit.replay(key, SAVE_TEMPLATE, false, request, null,
+    @Transactional(readOnly = true)
+    public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request) {
+        return audit.replay(key, SAVE_TEMPLATE, false, request, null,
             saved -> versionView(versions.selectById(saved.resourceId())));
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
+        SaveScheduleTemplateDTO request) {
+        Replay<ScheduleTemplateVersionVO> replay = readTemplateResult(key, request);
         if (replay != null) {
             return replay;
+        }
+        if (version != null) {
+            ScheduleTemplateVersion latest = latestTemplate();
+            String current = latest == null ? "unconfigured" : latest.getId().toString();
+            if (!version.equals(current)) {
+                throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息已在其他位置更新");
+            }
         }
         Instant now = clock.instant();
         List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),

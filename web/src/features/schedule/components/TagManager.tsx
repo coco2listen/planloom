@@ -24,7 +24,7 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { colors, scheduleTagTone, weekdays } from './schedulePresentation';
 import { day, gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
-import type { GridLocation } from './ScheduleWeekMatrix';
+import type { GridLocation } from './scheduleCellDraft';
 
 type TagAction =
   | { kind: 'create'; data: CreateActivityTagDTO }
