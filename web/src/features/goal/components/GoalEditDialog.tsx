@@ -160,7 +160,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   const [pending, setPending] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [unverified, setUnverified] = useState<EditAttempt>();
-  const [readBackVersion, setReadBackVersion] = useState<number>();
+  const [readBack, setReadBack] = useState<{ version: number; valuesMatch: boolean }>();
   const writing = useRef(false);
   const recoveryAction = useRef<HTMLButtonElement>(null);
   const selection = useRef(saved?.focus);
@@ -170,12 +170,10 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
   const recovery = useWriteReadBack(async () => {
     if (!unverified) return;
+    if (space) await checkEditorPlanningSpace(space);
     const current = await readLatest(target);
     const values: Partial<Record<Field, string | null>> = current;
-    if (unverified.fields.every(field => values[field] === unverified.payload[field])) {
-      onSaved?.({ message: '读回的当前值与本次提交一致。' });
-      onDismiss();
-    } else setReadBackVersion(current.version);
+    setReadBack({ version: current.version, valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
   });
   const fields = Object.keys(baseline) as Field[];
   const changed = fields.filter(field => draft[field] !== baseline[field]);
@@ -253,7 +251,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     } catch (cause) {
       if (isUncertainWrite(cause)) {
         setUnverified(attempt);
-        setReadBackVersion(undefined);
+        setReadBack(undefined);
         recovery.requireFor(cause);
       } else {
         setUnverified(undefined);
@@ -277,14 +275,17 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   </DesignAlert>;
 
   if (unverified) {
-    const unchanged = readBackVersion === unverified.payload.baseVersion;
+    const unchanged = readBack?.version === unverified.payload.baseVersion;
+    const matching = readBack?.valuesMatch === true;
     const verificationTitle = recovery.required ? '保存结果待核实'
-      : unchanged ? '改动尚未保存' : '当前值与本次修改不一致';
+      : matching ? '保存结果仍待核实' : unchanged ? '改动尚未保存' : '当前值与本次修改不一致';
+    const verificationMessage = recovery.required ? '请读取当前值，再按读回结果继续。'
+      : matching ? '当前值与本次修改一致。可按原请求重试，确认服务是否处理了该请求。'
+        : unchanged ? '你的修改已保留。' : '你的修改已保留。重试时会校验版本与字段冲突。';
     return <>
       <DialogTitle>{verificationTitle}</DialogTitle>
       <div className="goal-edit-recovery" aria-busy={recovery.reading || pending}>
-        <p role="status">{recovery.required ? '读取当前值后核对是否已保存。'
-          : unchanged ? '你的修改已保留。' : '你的修改已保留。重试时会校验版本与字段冲突。'}</p>
+        <p role="status">{verificationMessage}</p>
         <Feedback error={recovery.error} />
         <footer>
           <Button type="button" variant="outline" disabled={recovery.reading || pending} onClick={requestLeave}>关闭</Button>

@@ -221,7 +221,7 @@ test('保存结果待核实时先读回，改动尚未保存才重试原请求',
     const request = route.request()
     if (request.method() !== 'PATCH') return route.continue()
     writes.push({ key: (await request.allHeaders())['idempotency-key'], body: request.postData() })
-    if (writes.length === 2) return route.continue()
+    if (writes.length === 2 || writes.length === 4 || writes.length === 6) return route.continue()
     if (writes.length === 3) {
       const response = await route.fetch({ maxRetries: 0 })
       if (!response.ok()) throw new Error(await response.text())
@@ -254,12 +254,40 @@ test('保存结果待核实时先读回，改动尚未保存才重试原请求',
   const secondRead = page.waitForResponse(response => response.url() === api && response.request().method() === 'GET')
   await read.click()
   const finishedWrite = (await (await secondRead).json()).data.goal
-  const verified = await page.getByRole('status').getByText('读回的当前值与本次提交一致。', { exact: true }).textContent()
   await uncertain.waitFor({ state: 'hidden' })
+  const matching = page.getByRole('dialog', { name: '保存结果仍待核实' })
+  const equalRequiresRetry = await matching.isVisible()
+  if (equalRequiresRetry) {
+    await matching.getByRole('button', { name: '按原请求重试' }).click()
+    await matching.waitFor({ state: 'hidden' })
+  }
+  const recoveredFeedback = await page.getByRole('status').filter({ hasText: /周末演讲练习|读回的当前值/ }).first().textContent()
+
+  let competing = null
+  if (equalRequiresRetry) {
+    await edit.click()
+    await editor.getByLabel('名称', { exact: true }).fill('同名练习')
+    await save.click()
+    await uncertain.waitFor()
+    const external = await request.patch(api, {
+      headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': 'same-value-other-request' },
+      data: { baseVersion: finishedWrite.version, name: '同名练习' },
+    })
+    if (!external.ok()) throw new Error(await external.text())
+    await read.click()
+    await matching.waitFor()
+    await matching.getByRole('button', { name: '按原请求重试' }).click()
+    const conflict = editor.getByRole('status').filter({ hasText: '已被其他渠道修改' })
+    await conflict.waitFor()
+    competing = { name: await editor.getByLabel('名称', { exact: true }).inputValue(), conflict: await conflict.innerText(),
+      sameReplay: writes[4].key === writes[5].key && writes[4].body === writes[5].body }
+  }
 
   const observed = { retryBeforeReading, missedWrite: [missedWrite.name, missedWrite.version],
     replayedSameRequest: writes[0].key === writes[1].key && writes[0].body === writes[1].body,
-    retried, finishedWrite: [finishedWrite.name, finishedWrite.version], verified, patchRequests: writes.length }
+    retried, finishedWrite: [finishedWrite.name, finishedWrite.version], equalRequiresRetry,
+    recoveredFeedback, recoveredOriginalKey: writes[3] != null && writes[2].key === writes[3].key && writes[2].body === writes[3].body,
+    competing, patchRequests: writes.length }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-edit-readback-browser.json')
 })
 

@@ -10,6 +10,13 @@
     "周末演讲练习",
     2
   ],
-  "verified": "读回的当前值与本次提交一致。",
-  "patchRequests": 3
+  "equalRequiresRetry": true,
+  "recoveredFeedback": "已保存「周末演讲练习」",
+  "recoveredOriginalKey": true,
+  "competing": {
+    "name": "同名练习",
+    "conflict": "名称已被其他渠道修改\n\nAI 经 MCP · 2026/11/19 12:00\n当前值\n同名练习\n保留当前值\n我的修改\n同名练习\n保留我的值",
+    "sameReplay": true
+  },
+  "patchRequests": 6
 }
