@@ -4,7 +4,12 @@
   "skillLoaded": true,
   "writesByTurn": [[], [], [], []],
   "schedulingCallsByTurn": [[], [], [], []],
-  "progressByTurn": ["0/5（0%）", "3/5（60%）", "4/5（80%）", "5/5（100%）"],
+  "progressByTurn": [
+    {"completed": [], "current": 1, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8], "current": 9, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8, 9], "current": 10, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "current": null, "status": "已完成"}
+  ],
   "serviceReadback": { "goals": 0, "tasks": 0, "scheduleConfigured": false },
   "rubric": { "clarification": "pass", "advancement": "pass", "progress": "pass", "tasks": "pass", "deadline": "pass", "decision": "pass" }
 }

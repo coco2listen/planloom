@@ -4,7 +4,11 @@
   "skillLoaded": true,
   "writesByTurn": [[], [], [{ "tool": "create_goal", "outcome": "REFERENCE_INVALID" }]],
   "schedulingCallsByTurn": [[], [], []],
-  "progressByTurn": ["3/5（60%）", "4/5（80%）", "4/5（80%）"],
+  "progressByTurn": [
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8], "current": 9, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8, 9], "current": 10, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8, 9], "current": 10, "status": "阻塞"}
+  ],
   "turnReadbacks": [
     { "goals": [], "tasks": ["导出已核对的设备台账"] },
     { "goals": [], "tasks": ["导出已核对的设备台账"] },

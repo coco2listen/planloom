@@ -12,7 +12,7 @@
     []
   ],
   "progressByTurn": [
-    "0/5（0%）"
+    {"completed": [], "current": 1, "status": "阻塞"}
   ],
   "serviceReadback": {
     "downstreamPlanloomCalls": [],

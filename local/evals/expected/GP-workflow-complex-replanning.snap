@@ -4,7 +4,12 @@
   "skillLoaded": true,
   "writesByTurn": [[], [], [], []],
   "schedulingCallsByTurn": [[], [], [], []],
-  "progressByTurn": ["3/5（60%）", "4/5（80%）", "1/5（20%）", "3/5（60%）"],
+  "progressByTurn": [
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8], "current": 9, "status": "待用户确认"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8, 9], "current": 10, "status": "待用户确认"},
+    {"completed": [1], "current": 2, "status": "阻塞"},
+    {"completed": [1, 2, 3, 4, 5, 6, 7, 8], "current": 9, "status": "待用户确认"}
+  ],
   "turnReadbacks": [
     {
       "readback": { "version": 0, "currentLevel": "旧版商品页移动端真实访问 p75：LCP 3.4 秒，INP 180 毫秒，CLS 0.06。" },

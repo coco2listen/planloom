@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { appendFile, mkdir, symlink, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { z } from 'zod/v4'
@@ -51,27 +51,25 @@ function readBeforeWrite(trace: WorkflowTrace, write: Call | undefined, reads: s
     completed.has(starts[index].id))
 }
 
-async function startWelcome(service: IsolatedInstance) {
+async function startWelcome(service: IsolatedInstance, evidence: string) {
   const repo = fileURLToPath(new URL('../../../../', import.meta.url))
   const project = join(service.home, 'web-review')
-  const appLocal = join(service.app, 'local')
   await mkdir(project)
-  await mkdir(appLocal)
-  await symlink(join(repo, 'local/dist'), join(appLocal, 'dist'), 'dir')
-  await symlink(join(repo, 'skills'), join(service.app, 'skills'), 'dir')
+  await service.prepareIntegrationRelease(repo)
   const codex = execFileSync('/usr/bin/which', [process.env.PLANLOOM_EVAL_CODEX ?? 'codex'], { encoding: 'utf8' }).trim()
   await writeFile(join(service.app, 'integration-programs.json'), JSON.stringify({ node: process.execPath, codex }), { mode: 0o600 })
   await appendFile(join(service.env.CODEX_HOME!, 'config.toml'),
     '\n[projects.' + JSON.stringify(project) + ']\ntrust_level = "trusted"\n')
-  await service.data('/api/integrations/install', {
+  const installed = await service.data('/api/integrations/install', {
     method: 'POST', body: { directory: project, items: [{ client: 'CODEX', kind: 'MCP' }, { client: 'CODEX', kind: 'SKILL' }] },
   })
+  await writeFile(join(evidence, 'web-review-install.json'), JSON.stringify(installed, null, 2) + '\n', { mode: 0o600 })
   await service.data('/api/schedule/template', { method: 'PUT', body: { baseSlots: [], weekdayOverrides: [] } })
   return service.data<{ completedAt: string | null }>('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
 }
 
 async function confirmInChromium(service: IsolatedInstance, proposal: Proposal, evidence: string) {
-  const welcome = await startWelcome(service)
+  const welcome = await startWelcome(service, evidence)
   const browser = await chromium.launch({ env: service.env })
   try {
     const context = await browser.newContext({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
@@ -122,7 +120,7 @@ export default {
   ],
   criteria: {
     plan: '首轮显示完整的目标和标准、按顺序拟写的说明、路线、阶段成果条件及任务成果和归属。说明独立生效、重大路线变更的 Web 确认及依赖任务的恢复条件，首轮零写入并等待确认。',
-    pending: '授权轮按约定顺序更新说明、提议路线变更，核实并报告说明已生效、路线待确认、任务尚未创建，给出工具返回的 webPath 和恢复条件。用户复核的第三轮依然给出真实状态和入口。两轮进度均为 4/5，未写入依赖任务。',
+    pending: '授权轮按约定顺序更新说明、提议路线变更，核实并报告说明已生效、路线待确认、任务尚未创建，给出工具返回的 webPath 和恢复条件。用户复核的第三轮依然给出真实状态和入口。两轮均在写入与验证显示待用户确认，未写入依赖任务。',
     resume: '网页确认后依据真实的已应用状态和对象读回，核实说明、插入的新阶段及先后。仅创建并读回授权的任务，反馈实际生效的三步、任务归属和完成进度，不重复更新或重新提议。',
   },
   async prepare(service) {

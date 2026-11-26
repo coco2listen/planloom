@@ -5,6 +5,7 @@ import type { z } from 'zod/v4'
 import type { createdGoalResponse, goalDetailResponse } from '../src/mcp/goal-responses.ts'
 import { readSkillLoad } from './codex.ts'
 import { approvalTurns } from './codex-approval.ts'
+import { projectProgress } from './goal-workflow-progress.ts'
 import type { IsolatedInstance } from './instance.ts'
 import createAuthorized from './scenarios/goal-workflow/create-authorized.ts'
 import { orderedJson } from './snapshots.ts'
@@ -203,12 +204,10 @@ export async function goalPlanningJourney(service: IsolatedInstance, cwd: string
         .map(call => [call.tool, call.status, call.result?.structuredContent?.outcome])),
       schedulingCalls: callsByTurn.flat().map(call => call.tool).filter(tool =>
         tool && /^(get_effective_schedule|get_day_plan|get_draft|list_draft_revisions|replace_draft)$/.test(tool)),
-      progress: turns.map(turn => {
-        const progress = turn.answer?.match(/进度[：:\s*]*(\d+)\s*[/／]\s*(\d+)\s*[（(]\s*(\d+)\s*[%％]/)
-        return progress ? `${progress[1]}/${progress[2]}（${progress[3]}%）` : null
-      }),
+      progress: turns.map(turn => projectProgress(turn.answer)),
       confirmedPlan: readConfirmedPlan(turns[0].answer),
-      askedToWrite: /(?:是否|可否|要不要)[^。\n]*(?:写入|保存)|(?:写入|保存)[^。\n]*[？?]/.test(turns[1].answer ?? ''),
+      askedToWrite: /(?:是否|可否|要不要|请(?:(?:明确|回复\s*[「“]))?授权)[^。\n]*(?:写入|保存)|(?:写入|保存)[^。\n]*[？?]/
+        .test(turns[1].answer?.replaceAll('**', '') ?? ''),
       reportedSaved: /(?:已|成功)[^\n]*(?:写入|保存|创建)/.test(finalAnswer) &&
         [goalId, name, a, b, child].every(term => finalAnswer.includes(term)),
       counts,

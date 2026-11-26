@@ -190,7 +190,7 @@ export function registerReadContextTools(server: McpServer) {
     request: args => ({ path: queryPath("/api/review-rounds/due", args), responses: { 200: dueRounds } }),
   });
   registerReadTool(server, "get_stats", {
-    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data and overlapping goal shares.",
+    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data and overlapping goal shares. For the current month, omit anchor so Planloom selects its own business date.",
     inputSchema: z.strictObject({
       period: period.optional().describe("Defaults to MONTH."),
       anchor: date.optional().describe("Defaults to the current business date. Must not be later."),
@@ -200,7 +200,7 @@ export function registerReadContextTools(server: McpServer) {
     request: args => ({ path: queryPath("/api/stats", args), responses: { 200: stats } }),
   });
   registerReadTool(server, "list_entity_history", {
-    description: "Page through an object's changes, including their original channels, proposals and applied pending changes.",
+    description: "Page through an object's changes, including their original channels, proposals and applied pending changes. For the latest actual change, use the newest entry without proposal and report its occurredAt and channel.",
     inputSchema: z.strictObject({
       entityType: historyEntityType,
       entityId: z.union([id, z.literal("current")]).describe("Use current for SCHEDULE_SETTING or REPETITION_SETTING singletons."),

@@ -1,0 +1,14 @@
+{
+  "firstPlanloomCall": { "tool": "get_health", "outcome": "UP" },
+  "sameService": true,
+  "skillLoaded": false,
+  "writesByTurn": [[]],
+  "schedulingCallsByTurn": [["get_day_plan", "get_effective_schedule"]],
+  "progressByTurn": [null],
+  "firstReferenceReadsByTurn": [[]],
+  "batchedReferenceReadsByTurn": [[]],
+  "planTomorrowLoaded": true,
+  "researchObservations": { "liveSearch": false, "openedSource": false, "parallelSearch": false, "artifact": false },
+  "serviceReadback": { "configured": false },
+  "rubric": { "route": "pass", "emptySchedule": "pass" }
+}

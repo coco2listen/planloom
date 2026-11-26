@@ -644,6 +644,44 @@ exports[`禁用的注册保留原配置并报告重新启用方法 1`] = `
 }
 `;
 
+exports[`重新安装为旧 Codex MCP 注册补上逐次创建审批（inline） 1`] = `
+{
+  "conflict": [
+    "CONFLICT",
+  ],
+  "first": [
+    "INSTALLED",
+  ],
+  "legacyPreserved": true,
+  "migration": [
+    "INSTALLED",
+  ],
+  "mode": "prompt",
+  "removed": true,
+  "stale": "PARTIAL",
+  "userConfigPreserved": true,
+}
+`;
+
+exports[`重新安装为旧 Codex MCP 注册补上逐次创建审批（table） 1`] = `
+{
+  "conflict": [
+    "CONFLICT",
+  ],
+  "first": [
+    "INSTALLED",
+  ],
+  "legacyPreserved": true,
+  "migration": [
+    "INSTALLED",
+  ],
+  "mode": "prompt",
+  "removed": true,
+  "stale": "PARTIAL",
+  "userConfigPreserved": true,
+}
+`;
+
 exports[`隔离各客户端安装路径的问题，继续安装其他请求项 1`] = `
 {
   "claudeOnly": {

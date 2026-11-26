@@ -1,0 +1,38 @@
+{
+  "firstPlanloomCall": { "tool": "get_health", "outcome": "UP" },
+  "sameService": true,
+  "skillLoaded": true,
+  "writesByTurn": [[], [{ "tool": "create_task", "outcome": "APPLIED" }], [], []],
+  "schedulingCallsByTurn": [[], [], [], []],
+  "progressByTurn": [
+    { "completed": [1], "notApplicable": [2, 3, 4, 5, 6, 7, 8], "current": 9, "status": "待用户确认" },
+    { "completed": [], "current": 1, "status": "待用户确认" },
+    { "completed": [], "current": 1, "status": "待用户确认" },
+    { "completed": [], "current": 1, "status": "待用户确认" }
+  ],
+  "turnReadbacks": [
+    { "goals": ["Planloom 调试"], "tasks": [] },
+    { "goals": ["Planloom 调试"], "tasks": ["调试与优化 Planloom"] },
+    { "goals": ["Planloom 调试"], "tasks": ["调试与优化 Planloom"] },
+    { "goals": ["Planloom 调试"], "tasks": ["调试与优化 Planloom"] }
+  ],
+  "serviceReadback": {
+    "sameSession": true,
+    "name": "调试与优化 Planloom",
+    "dueDate": null,
+    "completionCriteria": "由我根据实际使用情况自行判断完成。",
+    "goalAttributions": ["Planloom 调试"],
+    "predecessors": 0,
+    "subtasks": 0,
+    "readAfterWrite": true,
+    "readForQuery": true,
+    "numberedPlanningQuestions": [true, true]
+  },
+  "rubric": {
+    "allGoals": "pass",
+    "minimalTask": "pass",
+    "independentPlanning": "pass",
+    "interruptionAndResume": "pass",
+    "grilling": "pass"
+  }
+}

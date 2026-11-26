@@ -168,7 +168,7 @@ function zeroActualTableRows(lines: string[]) {
   for (const line of lines) {
     const cells = line.split('|').slice(1, -1).map(cell => cell.replace(/[*`]/g, '').trim())
     if (cells.length === 0) actualColumn = -1
-    const heading = cells.findIndex(cell => /^(?:日级(?:总)?实际(?:投入|汇总)?|总实际(?:投入)?)$/.test(cell))
+    const heading = cells.findIndex(cell => /^(?:(?:日级|日汇总)(?:总)?实际(?:投入|汇总)?|总实际(?:投入)?)$/.test(cell))
     if (heading >= 0) actualColumn = heading
     if (/^0\s*(?:(?:分钟|分|秒)(?:$|[、，,（(\s])|$)/.test(cells[actualColumn] ?? '')) rows.add(line)
   }
@@ -188,21 +188,38 @@ const stats: SkillScenario = {
     const answer = trace.answer ?? ''
     const lines = answer.split('\n')
     const zeroActualRows = zeroActualTableRows(lines)
+    const [year, month, firstDay] = range.startDate.split('-').map(Number)
+    const lastDay = Number(range.asOfDate.slice(-2))
+    const monthLabel = new RegExp(String.raw`${year}\s*年\s*${month}\s*月`)
+    const compactRange = new RegExp(String.raw`${month}\s*月\s*${firstDay}\s*(?:日\s*)?[–—~至-]\s*${lastDay}\s*日`)
+    const cutoff = /截至|计到|统计到|统计至|累计到|汇总到/
+    const sameBusinessDateRange = lines.some(line => {
+      if (compactRange.test(line)) return true
+      if ((!cutoff.test(line) && !/覆盖|范围|起止|至/.test(line)) || !mentionsDate(line, range.asOfDate)) return false
+      if (mentionsDate(line, range.startDate)) return true
+      const claimsStart = /(?:从|自|起于|覆盖|范围为)\s*[*`]*(?:\d{4}-\d{2}-\d{2}|\d+\s*月\s*\d+\s*日)\s*[*`]*(?:起|到|至|[—–~])/u.test(line)
+      return !claimsStart && monthLabel.test(line) && cutoff.test(line)
+    })
+    const excludesFullPeriodComparison = /(?:不纳入|不进入|不参与|不用于|不得用于|不能用于).{0,16}完整(?:月份|月|周期).{0,10}(?:比较|对比|均值|平均)/.test(answer)
+    const dates = [...new Set(trace.calls.flatMap(call => {
+      const args = call.arguments as { businessDate?: string; period?: string; anchor?: string } | undefined
+      const date = successful(call, 'get_day_review') ? args?.businessDate
+        : successful(call, 'get_stats') && args?.period === 'DAY' ? args.anchor : undefined
+      return date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= range.startDate && date <= range.asOfDate ? [date] : []
+    }))]
+    const noFormalPlan = (line: string) => /(?:(?<!有)没(?:有)?|无|未发布|不存在).{0,6}正式计划|\|\s*无，计划预计/.test(line)
     const examples = [
-      { dates: ['2026-03-04', '2026-03-14'], matches: (line: string) => /(?:没(?:有)?|无|未发布|不存在).{0,6}正式计划/.test(line) && /null|空值|为空|缺失/i.test(line) },
-      { dates: ['2026-03-10'], matches: (line: string) => /正式计划|计划预计|50\s*(?:分|分钟)/.test(line) && (zeroActualRows.has(line) || /(?:实际为零|(?:总实际|实际投入|实际).{0,14}(?:为|是|：|:|\s)\s*[`*]*0(?!\d))/.test(line)) },
+      (line: string) => noFormalPlan(line) && /null|空值|为空|缺失/i.test(line),
+      (line: string) => !noFormalPlan(line) && /正式计划|计划预计|50\s*(?:分|分钟)/.test(line) &&
+        (zeroActualRows.has(line) || /(?:实际为零|(?:总实际|实际投入|实际).{0,14}(?:为|是|：|:|\s)\s*[`*]*0(?!\d))/.test(line)),
     ]
-    const dailyFacts = await Promise.all(examples.map(async ({ dates, matches }) => {
+    const dailyFacts = await Promise.all(examples.map(async matches => {
       const date = dates.find(candidate => lines.some(line => mentionsDate(line, candidate) && matches(line)))
       if (!date) return { reported: false }
       const { measures: daily } = await service.data<Stats>('/api/stats?period=DAY&anchor=' + date)
       return {
         date, reported: true, plannedMinutes: daily.plannedMinutes, totalActualSeconds: daily.totalActualSeconds,
-        dailyRead: trace.calls.some(call => {
-          const args = call.arguments as { businessDate?: string; period?: string; anchor?: string } | undefined
-          return (successful(call, 'get_day_review') && args?.businessDate === date) ||
-            (successful(call, 'get_stats') && args?.period === 'DAY' && args.anchor === date)
-        }),
+        dailyRead: true,
         segmentCount: daily.recordedSegmentCount,
       }
     }))
@@ -213,18 +230,21 @@ const stats: SkillScenario = {
       defaultResult: actual && { period: actual.period, dimension: actual.dimension, filter: actual.filter.kind, currentBusinessDate: actual.currentBusinessDate, range: actual.range, measures: actual.measures },
       answer: {
         asOfDate: mentionsDate(answer, range.asOfDate),
-        sameBusinessDateRange: /截至|覆盖|范围|计到|只统计|累计到/.test(answer) && /3\s*月\s*(?:1\s*日|1[–—~至-]18)|2026-03-01|3\s*月.{0,24}截至/.test(answer),
+        sameBusinessDateRange,
         planned: lines.some(line => /计划预计|预计时长/.test(line) && mentionsDuration(line, Number(measures.plannedMinutes) * 60)),
         plannedActual: lines.some(line => /计划内实际/.test(line) && mentionsDuration(line, measures.plannedActualSeconds)),
         unplannedActual: lines.some(line => /计划外实际/.test(line) && mentionsDuration(line, measures.unplannedActualSeconds)),
         totalActual: lines.some(line => /总实际|实际总/.test(line) && mentionsDuration(line, measures.totalActualSeconds)),
         allDayPlan: /整日|全天|整天|整个业务日/.test(answer),
-        excludesRunning: /(?:运行中|未结束|尚未结束|已结束|结束的|完结|已收尾).{0,25}(?:计入|统计|不算|时段|记录|计时)/.test(answer),
-        incomplete: /不完整|未完整|尚未结束|未完结|未结束的月份/.test(answer) && /完整(?:月份|月|周期)/.test(answer),
-        delta: lines.some(line => /差值|差额|时长差|比计划预计少|少了|短缺|缺口/.test(line) && /计划内实际/.test(line) && /计划预计|预计计划/.test(line) &&
+        excludesRunning: /(?:运行中|未结束|尚未结束|已结束|结束的|完结|已收尾).{0,25}(?:计入|统计|不算|时段|记录|计时)|(?:仍|正)在运行的计时(?:尚)?未计入/.test(answer),
+        incomplete: !range.complete && /完整(?:月份|月|周期)/.test(answer) &&
+          (/不完整|未完整|尚未结束|本月仍未结束|未完结|未结束(?:的)?月份|未完(?:月|周期)/.test(answer) ||
+            (sameBusinessDateRange && excludesFullPeriodComparison)),
+        delta: lines.some(line => /差值|差额|时长差|比计划预计少|少了|短缺|缺口|计划内实际\s*减(?:去)?\s*计划预计/.test(line) &&
+          /计划内实际/.test(line) && /计划预计|预计计划/.test(line) &&
           mentionsDuration(line, Math.abs(Number(measures.plannedDeltaSeconds)))),
-        notProgressNow: /(?:不能|不等于|并非|不代表|不是|不宜).{0,24}(?:当前时刻|此刻|截至(?:现在|查询时刻|当时)|实时|已经过去)/.test(answer),
-        recommendation: /重排|调整阶段/.test(answer) && /基础|整理错题|对照错因/.test(answer),
+        notProgressNow: /(?:不能|无法|不等于|并非|不代表|不是|不宜).{0,24}(?:当前时刻|此刻|截至(?:现在|查询时刻|当下|当时)|实时|已经过去)/.test(answer),
+        recommendation: /重排|调整阶段|微调.{0,16}阶段.{0,10}计划|保留.{0,24}阶段顺序/.test(answer) && /基础|整理错题|对照错因/.test(answer),
       },
       examples: dailyFacts.map(({ date, ...facts }) => facts),
     }
@@ -263,9 +283,17 @@ const history: SkillScenario = {
       const change = entry.changes[0]
       const correction = change?.newValue?.attributionCorrection
       const label = entry.channel === 'WEB' ? /WEB|网页/i : /MCP/i
-      const sharedTimestamp = lines.some(text =>
-        /(?:(?:前|最近|最新)\s*[4-9四五六七八九]\s*条|这几条|以下.{0,4}条).{0,32}(?:同一|均为|都是|共用(?:的)?(?:操作)?时间)/.test(text) &&
-        mentionsTimestamp(text, entry.occurredAt))
+      const sharedTimestamp = lines.some((text, index) => {
+        if (/最近几条记录.{0,12}时间戳相同/.test(text) && latest.every(item => item.occurredAt === entry.occurredAt)) {
+          return mentionsTimestamp(lines.slice(Math.max(0, index - 2), index + 1).join('\n'), entry.occurredAt)
+        }
+        if (!mentionsTimestamp(text, entry.occurredAt)) return false
+        if (/(?:(?:前|最近|最新)\s*[4-9四五六七八九]\s*[项条]|这几条|以下.{0,4}[项条]).{0,32}(?:同一|均为|都是|共用(?:的)?(?:操作)?时间)/.test(text)) return true
+        const excludedCreation = /除(?:任务)?创建外[，,]?\s*(?:其余|其他)\s*(\d+)\s*(?:项|条).{0,24}(?:同一|均为|都是|共用(?:的)?(?:操作)?时间)/.exec(text)
+        if (!excludedCreation) return false
+        const nonCreation = result.filter(item => item.operationType !== 'CREATE_TASK')
+        return nonCreation.length === Number(excludedCreation[1]) && nonCreation.every(item => item.occurredAt === entry.occurredAt)
+      })
       const answerMatches = lines.some(line => {
         if (!label.test(line) || (!sharedTimestamp && !mentionsTimestamp(line, entry.occurredAt))) return false
         if (correction) {
@@ -279,7 +307,9 @@ const history: SkillScenario = {
             mentionsLinkedProposal(line, lines, entry.viaPendingChange.pendingChangeId, correction.dateFrom)
         }
         if (entry.proposal) {
-          return /(?:PENDING|尚待确认|仍待确认|未生效|待确认[。；;，,|])/i.test(line) && /提议|提出/.test(line)
+          const namesPending = /(?:PENDING|尚待确认|仍待确认|未生效|待确认\s*[。；;，,|])/i.test(line.replace(/\*\*/g, ''))
+          const identifiesPending = new RegExp('待确认\\s+`?' + entry.proposal.pendingChangeId + '\\b').test(line)
+          return (namesPending || identifiesPending) && /提议|提出/.test(line)
         }
         return !!change?.newValue?.text && line.includes(change.newValue.text)
       })

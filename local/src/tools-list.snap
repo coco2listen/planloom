@@ -1152,6 +1152,7 @@
                 }
               },
               "attribution": {
+                "description": "For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution.",
                 "type": "object",
                 "properties": {
                   "phaseRef": {

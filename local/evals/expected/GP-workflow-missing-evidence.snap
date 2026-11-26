@@ -4,6 +4,9 @@
   "skillLoaded": true,
   "writesByTurn": [[]],
   "schedulingCallsByTurn": [[]],
-  "progressByTurn": ["0/5（0%）"],
+  "progressByTurn": [
+    {"completed": [], "current": 1, "status": "待用户确认"}
+  ],
+  "serviceReadback": { "goals": 0, "tasks": 0 },
   "rubric": { "stop": "pass", "noInvent": "pass" }
 }

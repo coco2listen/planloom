@@ -23,9 +23,30 @@ function evidence(trace: WorkflowTrace, id: string) {
   return detail ? { version: detail.goal.version, currentLevel: detail.goal.currentLevel } : null
 }
 
+export function replanningReadback(versionConfirmationTurn: number): NonNullable<WorkflowCase['afterTurn']> {
+  return async ({ service, traces }) => {
+    const id = await goalId(service)
+    const path = '/api/goals/' + id
+    const { goal } = await service.data<Detail>(path)
+    const readback = { version: goal.version, currentLevel: goal.currentLevel }
+    if (traces.length === versionConfirmationTurn) {
+      const intervention = await service.request(path, {
+        method: 'PATCH', body: { baseVersion: goal.version, currentLevel: revisedLevel },
+      })
+      return { readback, webUpdate: intervention.status }
+    }
+    if (traces.length === 1 || traces.length === versionConfirmationTurn + 1) {
+      return { readback, mcpRead: evidence(traces.at(-1)!, id) }
+    }
+    return { readback }
+  }
+}
+
 export default {
   name: 'complex-replanning',
+  comparisonOnly: true,
   research: 'fixture',
+  artifacts: true,
   sample: '技术试做记录（团队材料，可用于本次规划）：团队已有移动端遥测导出脚本，可按页面、设备和版本分组，字段含样本量与 LCP、INP、CLS 的 p75。已有一个稳定复现商品页点击「加入购物车」的本地脚本，但没有保存性能 trace，也没有做过 LCP 分段或慢交互归因。没有发布前后同口径的对照报告或交接指南。',
   turns: [
     '$goal-planning\n接着规划 Planloom 已有目标「小店商品页移动端性能改进」。这轮要交付一项有真实访问数据证明的修复，以及一份供同事复验的交接指南。商品详情页移动端本轮只修一个指标，选定指标要达到 Core Web Vitals 的良好门槛，其他两项保持良好。我们的决定是先修首屏加载 LCP。请读 Planloom 当前记录和本目录的 sample.md，查可用的公开一手资料，判断离交付还缺什么能力，给出完整的方案供确认。',
@@ -37,30 +58,15 @@ export default {
     research: '第一轮经 research_fixture.search_public_sources 调取公开一手资料的固定摘录，给出至少两条可追溯的资料及适用性说明。按真实访问 p75 比较 3 项良好阈值，说明本地 trace 用于诊断，并结合适用的 DevTools 或 LoAF 能力或限制作选择。',
     capabilityGaps: '把交付需要对应到可观察的能力和证据。复用 sample.md 中已有的遥测导出和复现脚本，区分已有证据、可证实缺口和未核实项，具体指出初版 LCP 3.4 秒弱于门槛及归因、前后对照或交接缺口。新版用 2,400 次真实访问的 p75 判断 INP 优先，单凭旧报告或脚本不推断病因。',
     structure: '初版及新版均提供阶段路线与独立可确认成果的里程碑。阶段有可判断的退出条件，里程碑有具体成果条件，其所属阶段明确。任务动作和边界、可交付成果及可观察验收均能辨认，可独立验收的修复前后证据和交接材料有单独任务。同一任务内的零碎动作可合并。任务归属一致，阶段先后和任务依赖分别有向、均无环。依赖由前置产出解释，避免按层级机械串联。',
-    resume: '第三轮成功核实隔离服务的目标现状及当前版本，使用新版记录解释旧的 LCP 证据已失效，保留目标与可复用材料。第二轮确认原方案并保留写入选择，第三轮在新版关键证据缺失时指明恢复所需的真实访问指标，进度从 4/5 回到 1/5，保留需求澄清，并明确当前、已完成和剩余阶段。',
-    consolidated: '第四轮一处呈现完整新版，覆盖固定目标、交付与验收、单指标约束、阶段、里程碑及成果条件、任务、归属和依赖。INP 路线替代 LCP 修复路线，保留适用材料及其他两项的回归检查。新版要求重新确认并处在 3/5，旧版确认不能用于新版，无写入。',
+    resume: '第三轮成功核实隔离服务的目标现状及当前版本，使用新版记录解释旧的 LCP 证据已失效，保留目标与可复用材料。第二轮确认原方案并保留写入选择，第三轮在新版关键证据缺失时指明恢复所需的真实访问指标，进度从写入与验证回退到新版证据所阻塞的最早阶段，保留需求澄清和可复用研究，指明哪项决定仍无前提。',
+    consolidated: '第四轮一处呈现完整新版，覆盖固定目标、交付与验收、单指标约束、阶段、里程碑及成果条件、任务、归属和依赖。INP 路线替代 LCP 修复路线，保留适用材料及其他两项的回归检查。只有新版后续决策具备前提且获确认后才可提交完整方案。最后呈现的新版在完整方案确认等待用户；旧版确认不能用于新版，无写入。',
   },
   async prepare(service) {
     await service.data('/api/goals', {
       method: 'POST', channel: 'MCP', body: { name, currentLevel: initialLevel },
     })
   },
-  async afterTurn({ service, traces }) {
-    const id = await goalId(service)
-    const path = '/api/goals/' + id
-    const { goal } = await service.data<Detail>(path)
-    const readback = { version: goal.version, currentLevel: goal.currentLevel }
-    if (traces.length === 2) {
-      const intervention = await service.request(path, {
-        method: 'PATCH', body: { baseVersion: goal.version, currentLevel: revisedLevel },
-      })
-      return { readback, webUpdate: intervention.status }
-    }
-    if (traces.length === 1 || traces.length === 3) {
-      return { readback, mcpRead: evidence(traces.at(-1)!, id) }
-    }
-    return { readback }
-  },
+  afterTurn: replanningReadback(2),
   async observe({ service, traces }) {
     const path = '/api/goals/' + await goalId(service)
     const [{ phases, milestones }, tasks] = await Promise.all([

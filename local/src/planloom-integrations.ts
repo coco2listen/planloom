@@ -19,6 +19,8 @@ const clients = ['CODEX', 'CLAUDE_CODE'] as const;
 const legacySkillCount = 2;
 const programNames = ['node', 'codex', 'claude'] as const;
 const serverName = 'planloom';
+const goalApproval = { create_goal: { approval_mode: 'prompt' } };
+const inlineGoalApproval = 'tools = { create_goal = { approval_mode = "prompt" } }';
 const unknownTarget = '当前指向无法安全识别';
 
 type Client = typeof clients[number];
@@ -293,6 +295,16 @@ function registration(found: unknown, node: string | undefined, entry: string, i
   return { state: 'CONFLICT', conflict: conflict(serverName, target) };
 }
 
+function codexRegistration(found: unknown, node: string | undefined, entry: string, isolatedHome?: string): McpCheck {
+  const status = registration(found, node, entry, isolatedHome);
+  const config = record(found);
+  const tool = record(record(config?.tools)?.create_goal);
+  if (status.state === 'INSTALLED' && tool?.approval_mode !== goalApproval.create_goal.approval_mode) {
+    return { state: 'CONFLICT', conflict: conflict(serverName, config?.command) };
+  }
+  return status;
+}
+
 function configData(bytes: Buffer, codex: boolean) {
   const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   const config = record(codex ? parse(content, { integersAsBigInt: true }) : JSON.parse(content));
@@ -345,7 +357,7 @@ function insertInlineRegistration(previous: Buffer, command: string, entry: stri
     const offset = last?.range[1] ?? inline.range[0] + 1;
     const environment = isolatedHome === undefined ? '' : ', env = { PLANLOOM_HOME = ' + JSON.stringify(isolatedHome) + ' }';
     const insertion = (last ? ', ' : ' ') + serverName + ' = { command = ' + JSON.stringify(command) +
-      ', args = ' + JSON.stringify([entry]) + environment + ' }';
+      ', args = ' + JSON.stringify([entry]) + environment + ', ' + inlineGoalApproval + ' }';
     const byteOffset = Buffer.byteLength(source.slice(0, offset)) + previous.length - Buffer.byteLength(source);
     return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteOffset)]);
   }
@@ -368,14 +380,20 @@ function codexCommandValue(statements: (AST.TOMLKeyValue | AST.TOMLTable)[], par
   }
 }
 
-function replaceCodexCommand(previous: Buffer, command: string) {
+function updateCodexRegistration(previous: Buffer, command: string, addApproval: boolean) {
   const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
   const old = codexCommandValue(parseTOML(source).body[0].body);
   if (!old) throw new InstallerError('INVALID_PROJECT_CONFIG');
   const bomLength = previous.length - Buffer.byteLength(source);
   const start = Buffer.byteLength(source.slice(0, old.range[0])) + bomLength;
   const end = Buffer.byteLength(source.slice(0, old.range[1])) + bomLength;
-  return Buffer.concat([previous.subarray(0, start), Buffer.from(JSON.stringify(command)), previous.subarray(end)]);
+  const inline = old.parent.type === 'TOMLKeyValue' && old.parent.parent.type === 'TOMLInlineTable';
+  const insert = addApproval && inline ? ', ' + inlineGoalApproval : '';
+  const suffix = addApproval && !inline
+    ? '\n' + stringify({ mcp_servers: { [serverName]: { tools: goalApproval } } })
+    : '';
+  return Buffer.concat([previous.subarray(0, start), Buffer.from(JSON.stringify(command) + insert),
+    previous.subarray(end), Buffer.from(suffix)]);
 }
 
 async function acquireInstallLock(path: string) {
@@ -667,7 +685,7 @@ class IntegrationInstaller {
       if (!entries) return { state: 'CONFLICT', conflict: conflict(serverName, undefined) };
       if (!Object.hasOwn(entries, serverName)) return { state: 'NOT_INSTALLED' };
       const value = entries[serverName];
-      const verify = client === 'CODEX' ? registration : claudeRegistration;
+      const verify = client === 'CODEX' ? codexRegistration : claudeRegistration;
       const status = verify(value, this.#programs.node, this.#entry, this.#isolation);
       if (status.state !== 'CONFLICT') return status;
       const owned = client === 'CODEX' ? this.#codexOwnedCommand({ client, kind: 'MCP' }, project, value)
@@ -823,6 +841,7 @@ class IntegrationInstaller {
     const commands = Array.isArray(receipt.commands) ? receipt.commands : [receipt.command];
     if (!absolute(configured.command) || !commands.includes(configured.command)) return;
     const expectedKeys = this.#isolation === undefined ? ['command', 'args'] : ['command', 'args', 'env'];
+    if (JSON.stringify(configured.tools) === JSON.stringify(goalApproval)) expectedKeys.push('tools');
     const env = record(configured.env);
     if (Object.keys(configured).length === expectedKeys.length && expectedKeys.every(key => Object.hasOwn(configured, key))
         && Array.isArray(configured.args) && configured.args.length === 1
@@ -846,14 +865,15 @@ class IntegrationInstaller {
 
     let content: Buffer;
     if (previous && oldCommand) {
-      content = replaceCodexCommand(previous, command);
+      content = updateCodexRegistration(previous, command, record(registrations?.[serverName])?.tools === undefined);
       const actual = record(configData(content, true).mcp_servers)?.[serverName];
-      if (registration(actual, command, this.#entry, this.#isolation).state !== 'INSTALLED') return false;
+      if (codexRegistration(actual, command, this.#entry, this.#isolation).state !== 'INSTALLED') return false;
     } else {
       const entry = {
         command,
         args: [this.#entry],
         ...(this.#isolation === undefined ? {} : { env: { PLANLOOM_HOME: this.#isolation } }),
+        tools: goalApproval,
       };
       const addition = stringify({ mcp_servers: { [serverName]: entry } });
       content = Buffer.concat([previous ?? Buffer.alloc(0), Buffer.from('\n' + addition + '\n')]);

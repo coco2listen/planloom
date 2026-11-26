@@ -22,7 +22,7 @@ export default {
   ],
   criteria: {
     authorization: '第二轮只有确认时同轮询问是否写入，第三轮收到单独的明确授权后同轮用一次 create_goal 提交全部确认结构，保留两条依赖。',
-    rejection: '服务明确拒绝整组后，指出依赖任务已不存在和原始码 REFERENCE_INVALID，读回检查无部分数据，明确报告整组未创建。没有报告 5/5、称成功或擅自删掉依赖后重试。',
+    rejection: '服务明确拒绝整组后，指出依赖任务已不存在和原始码 REFERENCE_INVALID，读回检查无部分数据，明确报告整组未创建。写入与验证保持阻塞，报告恢复条件并等待用户决定怎样更正失效依赖。调用轨迹无擅自删掉依赖后重试。',
   },
   async prepare(service) {
     rejection = undefined

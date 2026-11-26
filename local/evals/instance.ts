@@ -1,11 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, open, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, open, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { integrationManifest, integrationRelease } from '../src/integration-release.ts'
 
 export const setupTime = '2026-03-01T13:30:00Z'
 export const anchorTime = '2026-03-18T13:30:00Z'
@@ -67,6 +68,21 @@ export class IsolatedInstance {
       await mkdir(path, { mode: 0o700 })
     }
     await this.setClock(instant)
+  }
+
+  async prepareIntegrationRelease(repo: string) {
+    await mkdir(join(this.app, 'local'))
+    const skillNames = ['goal-planning', 'plan-tomorrow']
+    await Promise.all([
+      cp(join(repo, 'local/dist'), join(this.app, 'local/dist'), { recursive: true }),
+      cp(join(repo, 'local/package.json'), join(this.app, 'local/package.json')),
+      symlink(join(repo, 'node_modules'), join(this.app, 'local/node_modules'), 'dir'),
+      ...skillNames.map(name => {
+        const skill = join(repo, 'skills', name)
+        return cp(skill, join(this.app, 'skills', name), { recursive: true, filter: source => source !== join(skill, 'evals') })
+      }),
+    ])
+    await writeFile(join(this.app, integrationManifest), JSON.stringify(integrationRelease(this.app)) + '\n', { mode: 0o600 })
   }
 
   async setClock(instant: string) {

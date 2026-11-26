@@ -20,7 +20,9 @@ type CodexEvent = {
     result?: { structured_content?: unknown; content?: Array<{ type: string; text?: string }> }
     error?: unknown
     command?: string
+    aggregated_output?: string
     exit_code?: number
+    action?: { type?: string; url?: string; queries?: string[] }
   }
 }
 
@@ -48,6 +50,7 @@ export class CodexSession {
   async prepare(options: {
     authFile?: string; mcpEntry?: string; skills?: string[];
     webSearch?: 'disabled' | 'live'; researchFixture?: string; outputSchema?: string;
+    sandbox?: 'workspace-write'; parallelResearch?: boolean;
   }) {
     const codexHome = this.service.env.CODEX_HOME!
     this.#outputSchema = options.outputSchema
@@ -57,7 +60,13 @@ export class CodexSession {
       await chmod(target, 0o600)
     }
     const config: string[] = []
-    if (options.webSearch) config.push('web_search = ' + JSON.stringify(options.webSearch), '[features]', 'apps = false')
+    if (options.webSearch) config.push('web_search = ' + JSON.stringify(options.webSearch))
+    if (options.sandbox) config.push('sandbox_mode = ' + JSON.stringify(options.sandbox))
+    if (options.webSearch || options.parallelResearch) {
+      config.push('[features]')
+      if (options.webSearch) config.push('apps = false')
+      if (options.parallelResearch) config.push('multi_agent_v2 = true')
+    }
     if (options.researchFixture) {
       config.push('[mcp_servers.research_fixture]', 'command = ' + JSON.stringify(process.execPath),
         'args = ' + JSON.stringify([await realpath(options.researchFixture)]), 'default_tools_approval_mode = "approve"')
@@ -82,7 +91,7 @@ export class CodexSession {
     }
   }
 
-  async turn(prompt: string, trace: string, sandbox: 'read-only' | 'workspace-write' = 'read-only') {
+  async turn(prompt: string, trace: string, sandbox: 'read-only' | 'workspace-write' = 'read-only', timeoutMs = 240_000) {
     const args = this.#sessionId
       ? ['exec', 'resume', this.#sessionId, '--json', '--skip-git-repo-check', prompt]
       : ['exec', '--json', '--skip-git-repo-check', '--sandbox', sandbox,
@@ -95,7 +104,7 @@ export class CodexSession {
         env: { ...this.service.env, ...networkEnvironment() },
         stdio: ['ignore', jsonl.fd, stderr.fd],
       })
-      const timeout = setTimeout(() => child.kill('SIGKILL'), 240_000)
+      const timeout = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
       try {
         const [code, signal] = await once(child, 'exit')
         if (code !== 0) throw new Error(`Codex 退出 ${code ?? signal}，轨迹在 ${trace}`)
@@ -111,12 +120,21 @@ export class CodexSession {
   }
 }
 
-export async function readCodexTrace(trace: string, expectedSessionId?: string) {
-  const events = (await readFile(trace, 'utf8')).split('\n').filter(Boolean)
-    .map(line => JSON.parse(line) as CodexEvent)
+export async function readCodexTrace(trace: string, expectedSessionId?: string, allowIncomplete = false) {
+  const lines = (await readFile(trace, 'utf8')).split('\n')
+  const events = lines.flatMap((line, index) => {
+    if (!line) return []
+    try {
+      return [JSON.parse(line) as CodexEvent]
+    } catch (error) {
+      if (allowIncomplete && index === lines.length - 1) return []
+      throw error
+    }
+  })
   const sessionId = events.find(event => event.type === 'thread.started')?.thread_id
+  const completed = events.at(-1)?.type === 'turn.completed'
   if (!sessionId || (expectedSessionId && sessionId !== expectedSessionId) ||
-    events.at(-1)?.type !== 'turn.completed') {
+    (!completed && !allowIncomplete)) {
     throw new Error('Codex JSONL 未记录完成的预期会话 ' + trace)
   }
   const starts = events.filter(event => event.type === 'item.started' && event.item?.type === 'mcp_tool_call')
@@ -142,7 +160,7 @@ export async function readCodexTrace(trace: string, expectedSessionId?: string) 
   const callOrder = events.flatMap((event, index) => event.item?.type === 'mcp_tool_call'
     ? [{ index, event: event.type, tool: event.item.tool, status: event.item.status }]
     : [])
-  return { sessionId, calls, callOrder, commands, events, answer: messages.at(-1) }
+  return { sessionId, calls, callOrder, commands, events, answer: completed ? messages.at(-1) : undefined }
 }
 
 export type SkillLoad = { source: 'native-injection' | 'native-tool-output' | 'unverified'; marker?: string; sha256?: string }

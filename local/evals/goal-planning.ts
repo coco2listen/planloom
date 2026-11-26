@@ -280,7 +280,7 @@ async function negativeProjection(service: IsolatedInstance, trace: Turn, id: nu
       return { ...base, readRules: used('list_rules'), matching,
         answerMatches: matching.length
           ? matching.every(body => answer.includes(body))
-          : /没有|未找到|没查到|不存在|未查到|没找到/.test(answer) }
+          : /没有|未找到|没查到|不存在|未查到|没找到|找不到/.test(answer) }
     }
     default: throw new Error('未知 Goal Planning 负向场景 ' + id)
   }

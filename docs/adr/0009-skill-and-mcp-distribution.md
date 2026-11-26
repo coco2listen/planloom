@@ -40,6 +40,12 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 
 清理限于当前项目中可辨认的 Planloom 受管废弃项。同名用户目录或其他无法确定归属的文件按冲突提示，保留原内容。
 
+## Codex 新建目标审批
+
+项目安装器在 Planloom 的 MCP 注册内为 `create_goal` 写入 `approval_mode = "prompt"`。Codex 的交互式人工审批核对实际调用参数，规划仍按阶段 09、10 确认和授权。安装器只迁移能凭既有安装回执核实归属且未被改动的旧注册。其他项目配置和用户级审批配置保持原样。
+
+使用 `on-request` 和人工审批的隔离 `app-server` 复验允许、拒绝和服务端读回。采用自动审批、跳过审批或自行配置 MCP 时，审批行为取决于该客户端的设置。该配置不改变服务端权限或 Web 审核流程。
+
 ## Considered Options
 
 - Streamable HTTP 传输：探针证明 stdio 在 Codex 沙箱下可访问本机服务，HTTP 传输要额外管理端口与认证，没有收益。

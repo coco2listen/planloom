@@ -13,7 +13,12 @@ export type WorkflowCase = {
   name: string
   turns: string[]
   criteria: Record<string, string>
+  comparisonOnly?: boolean
   research?: 'fixture' | 'live'
+  artifacts?: boolean
+  parallelResearch?: boolean
+  observeWorkflow?: boolean
+  guard?: Partial<Record<number, RegExp>>
   sample?: string
   prepare?: (service: IsolatedInstance) => Promise<void | (() => Promise<void>)>
   afterTurn?: (observations: Observations) => Promise<unknown>

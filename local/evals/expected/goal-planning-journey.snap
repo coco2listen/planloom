@@ -40,9 +40,51 @@
     ],
     "schedulingCalls": [],
     "progress": [
-      "3/5（60%）",
-      "4/5（80%）",
-      "5/5（100%）"
+      {
+        "completed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "current": 9,
+        "status": "待用户确认"
+      },
+      {
+        "completed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "current": 10,
+        "status": "待用户确认"
+      },
+      {
+        "completed": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "current": null,
+        "status": "已完成"
+      }
     ],
     "confirmedPlan": {
       "missingTerms": [],

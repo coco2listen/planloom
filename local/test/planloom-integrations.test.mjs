@@ -128,6 +128,34 @@ test('向已有 MCP 内联表写入 Planloom，保留其余 TOML 字节', (t) =>
     addedInsideOriginalTable: actual.slice(prefix.length, -suffix.length).includes('planloom = {') });
 });
 
+test.for(['table', 'inline'])('重新安装为旧 Codex MCP 注册补上逐次创建审批（%s）', (format, t) => {
+  const f = fixture(t);
+  if (format === 'inline') f.setupToml('mcp_servers = { other = { command = "node" } }\n');
+  const installed = f.call('install', f.project, 'CODEX', 'MCP');
+  const withApproval = readFileSync(f.projectConfig, 'utf-8');
+  const approval = format === 'inline'
+    ? ', tools = { create_goal = { approval_mode = "prompt" } }'
+    : '\n[mcp_servers.planloom.tools.create_goal]\napproval_mode = "prompt"\n';
+  const legacy = withApproval.replace(approval, '');
+  f.setupToml(legacy);
+  const stale = f.call('status').output.clients[0].mcp;
+  const migration = f.call('install', f.project, 'CODEX', 'MCP');
+  const migrated = readFileSync(f.projectConfig, 'utf-8');
+  const custom = migrated.replace('approval_mode = "prompt"', 'approval_mode = "approve"');
+  f.setupToml(custom);
+  const conflict = f.call('install', f.project, 'CODEX', 'MCP');
+  f.snapshot({
+    first: installed.output.items.map(item => item.outcome),
+    removed: legacy !== withApproval,
+    stale: stale.state,
+    migration: migration.output.items.map(item => item.outcome),
+    mode: migrated.match(/approval_mode = "([^"]+)"/)?.[1],
+    legacyPreserved: migrated.replace(approval, '') === legacy,
+    conflict: conflict.output.items.map(item => item.outcome),
+    userConfigPreserved: readFileSync(f.projectConfig, 'utf-8') === custom,
+  });
+});
+
 test('同名 MCP 与 Skill 冲突均不覆盖，其余 Skill 可安装，输出不含凭据', (t) => {
   const f = fixture(t);
   const credential = 'SYNTHETIC_MCP_ENV_CREDENTIAL';

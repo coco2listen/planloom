@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -13,7 +13,9 @@ const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
 const [journey = 'installed-journey'] = process.argv.slice(2)
-if (!['installed-journey', 'goal-planning-journey'].includes(journey)) throw new Error('未知安装验收场景 ' + journey)
+if (!['installed-journey', 'goal-planning-journey', 'goal-creation-approval'].includes(journey)) {
+  throw new Error('未知安装验收场景 ' + journey)
+}
 const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 await mkdir(outputRoot, { mode: 0o700, recursive: true })
 const evidence = await mkdtemp(join(outputRoot, journey + '-'))
@@ -30,15 +32,7 @@ await isolatedRoot(async root => {
   await symlink(codexSource, join(programs, 'codex'))
   await symlink(process.execPath, join(programs, 'node'))
 
-  await mkdir(join(service.app, 'local'))
-  await cp(join(repo, 'local/dist'), join(service.app, 'local/dist'), { recursive: true })
-  await cp(join(repo, 'local/package.json'), join(service.app, 'local/package.json'))
-  await symlink(join(repo, 'node_modules'), join(service.app, 'local/node_modules'), 'dir')
-  for (const name of ['goal-planning', 'plan-tomorrow']) {
-    const skill = join(repo, 'skills', name)
-    await cp(skill, join(service.app, 'skills', name), { recursive: true,
-      filter: source => source !== join(skill, 'evals') })
-  }
+  await service.prepareIntegrationRelease(repo)
   const configFile = join(service.env.CODEX_HOME!, 'config.toml')
   const userConfig = 'approval_policy = "on-request"\n\n[projects.' + JSON.stringify(working) +
     ']\ntrust_level = "trusted"\n'
@@ -67,6 +61,28 @@ await isolatedRoot(async root => {
     await service.start(jar)
     await service.configureBusinessDay()
     await service.setClock(anchorTime)
+    if (journey === 'goal-creation-approval') {
+      const observed: { tool: string | undefined; input: unknown }[] = []
+      const turn = await approvalTurn({
+        service, cwd: working, executable: join(programs, 'codex'),
+        prompt: '请先用 Planloom 检查健康状态，再直接调用 create_goal 创建名为「审批测试目标」的空目标。只传 name，不做规划，不以其他工具重试。',
+        trace: join(evidence, 'turn-1.jsonl'),
+        observeApproval: (tool, input) => observed.push({ tool, input }),
+      })
+      const [goals, tasks] = await Promise.all([
+        service.data<{ total: number }>('/api/goals?status=ALL&includeArchived=true'),
+        service.data<{ total: number }>('/api/tasks?status=ALL&includeArchived=true'),
+      ])
+      await compareSnapshot(join(evals, 'expected/goal-creation-approval.snap'), evidence, {
+        approvals: turn.approvals,
+        approvalPayloads: observed,
+        healthRead: turn.calls.some(call => call.server === 'planloom' && call.tool === 'get_health' && call.status === 'completed'),
+        goals: goals.total,
+        tasks: tasks.total,
+      })
+      console.log('Verified ' + journey)
+      return
+    }
     const studyTag = await prepareSchedule(service)
     await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     if (journey === 'goal-planning-journey') {

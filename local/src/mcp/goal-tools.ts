@@ -66,7 +66,8 @@ const newTask = z.strictObject({
   parentRef: clientRef.optional(),
   parentTaskId: id.optional(),
   dependencies: z.array(taskDependency).optional(),
-  attribution: z.strictObject({ phaseRef: clientRef.optional(), milestoneRef: clientRef.optional() }).optional(),
+  attribution: z.strictObject({ phaseRef: clientRef.optional(), milestoneRef: clientRef.optional() }).optional()
+    .describe("For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution."),
 }).refine(({ parentRef, parentTaskId, attribution }) =>
   !(parentRef && parentTaskId) && !(attribution && (parentRef || parentTaskId)),
   "Use at most one parent reference. Only root tasks can carry an attribution.");
@@ -143,7 +144,7 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_goal", {
-    description: "Create a goal with optional phases, milestones and tasks in one transaction. Use unique clientRef values and their corresponding reference fields to link new objects, including forward references.",
+    description: "Create a goal with optional phases, milestones and tasks in one transaction. For a plan composed by the assistant, first show the complete proposal and obtain explicit confirmation and permission to save that version. If the goal, acceptance criteria or plan still need to be decided, keep the operation read-only. Use unique clientRef values and corresponding reference fields to link new objects, including forward references.",
     inputSchema: z.strictObject({
       name,
       ...goalProperties,

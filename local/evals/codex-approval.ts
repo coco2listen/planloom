@@ -22,14 +22,15 @@ type Client = { service: IsolatedInstance; cwd: string; executable: string }
 type Turn = {
   prompt: string; trace: string; approvedTool?: 'update_goal' | 'replace_draft' | 'create_goal';
   authorizeArguments?: (input: unknown) => boolean;
+  observeApproval?: (tool: string | undefined, input: unknown) => void;
 }
 type Approval = { server?: string; tool?: string; accepted: boolean }
 type TurnResult = {
   sessionId: string; turnId: string; approved: boolean; approvals: Approval[]; calls: Item[]; commands: Item[]; answer?: string;
 }
 
-export async function approvalTurn({ prompt, trace, approvedTool, authorizeArguments, ...client }: Client & Turn) {
-  const [result] = await approvalTurns(client, [{ prompt, trace, approvedTool, authorizeArguments }])
+export async function approvalTurn({ prompt, trace, approvedTool, authorizeArguments, observeApproval, ...client }: Client & Turn) {
+  const [result] = await approvalTurns(client, [{ prompt, trace, approvedTool, authorizeArguments, observeApproval }])
   return result
 }
 
@@ -63,6 +64,9 @@ export async function approvalTurns(
       if (message.method && message.id !== undefined) {
         if (message.method === 'mcpServer/elicitation/request') {
           const params = message.params
+          if (params?.serverName === 'planloom' && params._meta?.codex_approval_kind === 'mcp_tool_call') {
+            turn.observeApproval?.(params._meta.tool_name, params._meta.tool_params)
+          }
           const accept: boolean = turn.approvedTool !== undefined && !approvals.some(item => item.accepted) &&
             params?.serverName === 'planloom' && params._meta?.codex_approval_kind === 'mcp_tool_call' &&
             params._meta.tool_name === turn.approvedTool && (turn.authorizeArguments?.(params._meta.tool_params) ?? true)
