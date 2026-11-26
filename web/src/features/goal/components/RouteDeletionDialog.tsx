@@ -5,8 +5,9 @@ import { displayDuration } from '../../dayplan/components/DayFrame';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { ProblemError } from '../../../lib/http';
+import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useRouteDeletion, type DeletionBlocker, type DeletionPreview, type DeletionTarget, type ResidualTextMatch } from '../api/route-deletion';
 
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
@@ -54,69 +55,102 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const disconnected = useServiceUnavailable();
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
+  const sent = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>();
   const [outdated, setOutdated] = useState(false);
-  const [preview, setPreview] = useState<{ result: DeletionPreview; name: string; version: number }>();
+  const [exists, setExists] = useState<boolean>();
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
+  const recovery = useWriteReadBack(async () => {
+    if (preview) setExists(await api.targetExists(target, preview.space));
+    returnSafeFocus();
+  });
   const label = { phase: '阶段', milestone: '里程碑', goal: '目标', task: '任务' }[target.kind];
   const routeTarget = target.kind === 'phase' || target.kind === 'milestone';
   const name = preview?.name ?? target.name;
   const blocked = preview?.result.deletable === false;
+  const uncertain = isUncertainWrite(error);
+  const missing = error instanceof ProblemError && (error.status === 404 || error.status === 410);
+  const busy = sending || recovery.reading;
+  const retryPreview = outdated || (!preview && error !== undefined && !missing);
+  const readBack = uncertain && recovery.required;
+  const confirmable = preview?.result.deletable && !missing && !readBack;
+
+  function returnSafeFocus() {
+    if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
+  }
 
   async function prepare() {
     loading.current?.abort();
     const controller = new AbortController();
     loading.current = controller;
     setPreparing(true);
+    setOutdated(false);
     setError(undefined);
     setPreview(undefined);
     try {
       const next = await api.preview(target, controller.signal);
-      if (!controller.signal.aborted) setPreview(next);
+      if (!controller.signal.aborted) {
+        setPreview(next);
+        returnSafeFocus();
+      }
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure);
+      if (!controller.signal.aborted) setError(failure instanceof TransportError
+        ? new Error('未能获取删除预览。请重试预览。', { cause: failure }) : failure);
     } finally {
       if (!controller.signal.aborted) setPreparing(false);
     }
   }
 
   function toggle(next: boolean) {
-    if (sending) return;
+    if (sent.current || recovery.reading) return;
     setOpen(next);
     if (next) {
-      setOutdated(false);
-      void prepare();
+      if (!uncertain) void prepare();
     } else {
       menu?.close();
       loading.current?.abort();
-      idempotency.clear();
+      if (!uncertain) {
+        idempotency.clear();
+        recovery.clear();
+        setExists(undefined);
+      }
     }
   }
 
   async function confirm() {
-    if (disconnected || !preview?.result.deletable || sending) return;
-    const { version, result } = preview;
+    if (disconnected || !confirmable || !preview || sent.current || recovery.reading) return;
+    const { version, result, space } = preview;
     const basis = result.previewBasis;
+    sent.current = true;
     setSending(true);
     setError(undefined);
+    setExists(undefined);
     try {
-      await api.remove(target, version, basis, idempotency.headers({ version, basis }).headers);
+      await api.remove(target, version, basis, space, idempotency.headers({ version, basis }).headers);
       deleted.current = true;
       setOpen(false);
       menu?.close();
       idempotency.clear();
+      if (routeTarget) api.reload();
+      onDeleted({ kind: target.kind, name });
     } catch (failure) {
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(failure.problem.code)) {
         idempotency.clear();
         setOutdated(true);
-        await prepare();
+        setPreview(undefined);
+        recovery.clear();
+        returnSafeFocus();
       } else {
         setError(failure);
+        recovery.requireFor(failure);
       }
     } finally {
+      sent.current = false;
       setSending(false);
     }
   }
@@ -129,6 +163,7 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
       </Button>
     </DialogTrigger>}
     <DialogContent className={'goal-deletion-dialog' + (blocked ? ' goal-deletion-blocked' : '')} showCloseButton={false}
+      onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
       onOpenAutoFocus={event => {
         event.preventDefault();
         cancel.current?.focus();
@@ -136,14 +171,12 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
       onCloseAutoFocus={event => {
         if (deleted.current) {
           event.preventDefault();
-          onDeleted({ kind: target.kind, name });
-          if (routeTarget) api.reload();
         } else if (menu) {
           event.preventDefault();
           menu.trigger.current?.focus({ preventScroll: true });
         }
       }}>
-      <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" disabled={sending}>
+      <DialogClose className="list-plain-button goal-deletion-close" aria-label="关闭" aria-disabled={busy || undefined}>
         <X size={14} aria-hidden />
       </DialogClose>
       <div className="goal-deletion-heading">
@@ -156,20 +189,32 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
               : '查看将删除的关联数据。'}
         </DialogDescription>
       </div>
-      {outdated && <p className="goal-lifecycle-outdated" role="alert">预览已过期。请核对更新后的影响再确认。</p>}
+      {outdated && <p className="goal-lifecycle-outdated" role="alert">预览已过期。请重新预览，核对更新后的影响再确认。</p>}
       {preparing && <p role="status">正在预览…</p>}
       {error !== undefined && <Feedback error={error} />}
-      {preview && <DeletionImpact preview={preview.result} label={label} targetId={target.id} name={name} />}
+      <Feedback error={recovery.error} />
+      {uncertain && exists !== undefined && <p role="status">{exists
+        ? '当前仍可读取' + label + '。请按原请求重试。'
+        : '当前已找不到' + label + '。请按原请求重试以核实删除结果。'}</p>}
+      {preview && !uncertain && !missing && <DeletionImpact preview={preview.result} label={label} targetId={target.id} name={name} />}
       <footer className="goal-lifecycle-footer goal-deletion-footer">
-        {preview?.result.deletable && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
+        {preview?.result.deletable && !error && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
         {blocked && !routeTarget && <small>如果不再推进，可以先取消{label}，再归档。</small>}
         {blocked && target.kind === 'phase' && <small>阶段不设归档；不再推进时，可以在 Goal Planning 对话中提议取消该阶段。</small>}
-        <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} disabled={sending}>
-          {blocked ? '知道了' : '取消'}
+        <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} aria-disabled={busy || undefined}>
+          {blocked || missing ? '知道了' : '取消'}
         </Button></DialogClose>
-        {!preview && error !== undefined && <Button type="button" onClick={() => void prepare()}>重新预览</Button>}
-        {preview?.result.deletable && <Button type="button" variant="destructive" disabled={disconnected || sending}
-          onClick={() => void confirm()}>{sending ? '正在删除…' : '永久删除'}</Button>}
+        {(preparing || retryPreview || readBack || confirmable) && <Button type="button" ref={action}
+          variant={confirmable ? 'destructive' : 'default'} aria-disabled={disconnected || busy || preparing || undefined}
+          onClick={() => {
+            if (disconnected || busy || preparing) return;
+            if (retryPreview) void prepare();
+            else if (readBack) void recovery.read();
+            else void confirm();
+          }}>
+          {preparing ? '正在预览…' : retryPreview ? '重新预览' : recovery.reading ? '正在读取…' : readBack ? '重新读取'
+            : sending ? '正在删除…' : uncertain ? '按原请求重试' : error ? '重试' : '永久删除'}
+        </Button>}
       </footer>
     </DialogContent>
   </Dialog>;
@@ -190,7 +235,7 @@ function DeletionImpact({ preview, label, targetId, name }: { preview: DeletionP
     {preview.deletable ? <div className="goal-deletion-group">
       <h3>将删除 <span>{1 + conditions + phases.length + milestones.length + edges.length}</span></h3>
       <ul>
-        <li>{label}「{name}」</li>
+        <li>{label}「{name}」{label === '任务' && '及其完成标准和执行详情'}</li>
         {phases.map(phase => <li key={phase.id}>阶段「{phase.name}」</li>)}
         {milestones.map(milestone => <li key={milestone.id}>里程碑「{milestone.name}」</li>)}
         {conditions > 0 && <li>{label === '阶段' ? '退出条件' : '成果条件'} {conditions} 条</li>}

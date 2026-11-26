@@ -295,6 +295,167 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
     null, 2) + '\n').toMatchSnapshot('permanent-goal-task-browser.json');
 });
 
+test('窄屏任务删除先核对内容，取消保留任务且可立即重开', async ({ page, service }, info) => {
+  const { createTask, request } = await goalTestSession(page, service);
+  const name = '整理电脑文件' + 'A'.repeat(70);
+  const taskId = await createTask({ name, completionCriteria: '核对已备份的资料', executionScope: '迁出旧目录' });
+  await createTask({ name: '另一项任务', description: name + ' 附带说明' });
+  const path = '/tasks/' + taskId;
+  const open = async () => {
+    await page.getByRole('button', { name: '更多操作' }).press('Enter');
+    await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+    await page.getByRole('button', { name: '永久删除', exact: true }).waitFor();
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + path);
+  await open();
+  const dialog = page.getByRole('dialog');
+  const preview = await dialog.getByRole('listitem').allTextContents();
+  const limits = await dialog.getByText(/按名称匹配/).textContent();
+  const overflow = await dialog.evaluate(element => [
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    element.scrollWidth - element.clientWidth,
+  ]);
+  const initialFocus = await page.locator(':focus').textContent();
+  await page.screenshot({ path: info.outputPath('任务删除长文-390.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  const restoredFocus = await page.locator(':focus').getAttribute('aria-label');
+  await open();
+  const reopenedFocus = await page.locator(':focus').textContent();
+  const retained = (await request('GET', path)).status;
+  expect(JSON.stringify({ preview: preview.map(item => item.replace(name, '<长任务名称>')), limits, overflow,
+    initialFocus, restoredFocus, reopenedFocus, retained }, null, 2) + '\n').toMatchSnapshot('task-deletion-narrow.json');
+});
+
+test('任务删除遇到新版先重核，回执丢失先读回并按原请求核实', async ({ page, service }) => {
+  const { createTask, data, mcp, request } = await goalTestSession(page, service);
+  const taskId = await createTask({ name: '重核删除范围' });
+  const path = '/tasks/' + taskId;
+  const writes: { query: string; key?: string; status: number }[] = [];
+  await page.route(url => url.pathname === '/api' + path, async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const response = await route.fetch();
+    writes.push({ query: new URL(route.request().url()).search,
+      key: route.request().headers()['idempotency-key'], status: response.status() });
+    if (writes.length === 2) await route.abort('connectionreset');
+    else await route.fulfill({ response });
+  });
+
+  await page.goto(service.url + path);
+  await page.getByRole('button', { name: '更多操作' }).press('Enter');
+  await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: '永久删除', exact: true });
+  await confirm.waitFor();
+  await data('PATCH', path, { baseVersion: 0, description: '在另一个窗口修改后' }, mcp);
+  await confirm.press('Enter');
+  const stale = await dialog.getByRole('alert').textContent();
+  const refresh = dialog.getByRole('button', { name: '重新预览' });
+  await refresh.waitFor({ timeout: 3_000 });
+  const beforeRefresh = { destructiveActions: await confirm.count(), businessStatus: (await request('GET', path)).status };
+  await refresh.press('Enter');
+
+  await confirm.press('Enter');
+  const read = dialog.getByRole('button', { name: '重新读取' });
+  await read.waitFor({ timeout: 3_000 });
+  const previousPath = new URL(page.url()).pathname;
+  const uncertainty = { message: await dialog.getByRole('alert').textContent(), canDelete: await confirm.count(),
+    path: previousPath === path ? '原任务详情' : previousPath, writtenRequests: writes.length };
+  await read.press('Enter');
+  const readBack = await dialog.getByRole('status').textContent();
+  await dialog.getByRole('button', { name: '按原请求重试' }).press('Enter');
+  const notice = await page.getByRole('status').filter({ hasText: '已永久删除' }).textContent();
+  await page.waitForURL('**/tasks');
+  const replayed = writes[1]?.key === writes[2]?.key && writes[1]?.query === writes[2]?.query;
+  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, readBack, notice, statuses: writes.map(write => write.status),
+    newKeyAfterRefresh: writes[0]?.key !== writes[1]?.key, replayed, finalStatus: (await request('GET', path)).status },
+    null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
+});
+
+test('任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效', async ({ page, service }) => {
+  const { createTask } = await goalTestSession(page, service);
+  for (let index = 1; index <= 18; index++) {
+    await createTask({ name: '删除定位 ' + String(index).padStart(2, '0') });
+  }
+  await createTask({ name: '不在原筛选里的任务' });
+  await page.goto(service.url + '/tasks?q=删除定位&sort=NAME');
+  const target = page.getByRole('link', { name: /^删除定位 12/ });
+  await target.scrollIntoViewIfNeeded();
+  await target.focus();
+  const originalScroll = await page.evaluate(() => window.scrollY);
+  await target.press('Enter');
+  await page.getByRole('button', { name: '更多操作' }).press('Enter');
+  await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  await page.clock.install();
+  await page.getByRole('dialog').getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  const feedback = page.getByRole('status').filter({ hasText: '已永久删除「删除定位 12」' });
+  await feedback.waitFor();
+  const resultLocation = new URL(page.url());
+  const successAt = [resultLocation.pathname.startsWith('/tasks/') ? '任务详情' : resultLocation.pathname,
+    resultLocation.searchParams.get('q'), resultLocation.searchParams.get('sort')];
+  expect(JSON.stringify(successAt, null, 2) + '\n').toMatchSnapshot('task-deletion-result-route.json');
+
+  const neighbor = page.getByRole('link', { name: /^删除定位 13/ });
+  await page.waitForFunction(() => document.activeElement?.textContent?.includes('删除定位 13'));
+  const anchor = await neighbor.evaluate((item, originalScroll) => {
+    const bounds = item.getBoundingClientRect();
+    return { scrolled: window.scrollY > 0, sameScroll: window.scrollY === originalScroll,
+      focus: item === document.activeElement, fullyVisible: bounds.top >= 0 && bounds.bottom <= innerHeight };
+  }, originalScroll);
+  const firstAnnouncement = await feedback.count();
+  await page.keyboard.press('Tab');
+  const beforeExpiry = await page.locator(':focus strong').textContent();
+  await page.clock.fastForward(4_100);
+  await feedback.waitFor({ state: 'hidden' });
+  await page.keyboard.press('Shift+Tab');
+  const afterExpiry = await page.locator(':focus strong').textContent();
+  expect(JSON.stringify({ anchor, firstAnnouncement, beforeExpiry, afterExpiry,
+    stayed: page.url() === resultLocation.href, deletedLink: await target.count(), announcementsAfterExpiry: await feedback.count() },
+    null, 2) + '\n').toMatchSnapshot('task-deletion-list-focus.json');
+});
+
+test('删除回执晚到时只在新页面播报，保留用户已经选择的焦点', async ({ page, service }) => {
+  const { createTask, request } = await goalTestSession(page, service);
+  const taskId = await createTask({ name: '待收取删除回执' });
+  const previousTask = await createTask({ name: '先前查看的任务' });
+  const path = '/tasks/' + taskId;
+  const responseReady = Promise.withResolvers<number>();
+  const releaseReceipt = Promise.withResolvers<void>();
+  await page.route(url => url.pathname === '/api' + path, async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const response = await route.fetch();
+    responseReady.resolve(response.status());
+    await releaseReceipt.promise;
+    await route.fulfill({ response });
+  });
+  await page.goto(service.url + '/tasks/' + previousTask);
+  await page.getByRole('link', { name: '任务', exact: true }).last().click();
+  await page.getByRole('link', { name: /^待收取删除回执/ }).click();
+  await page.getByRole('button', { name: '更多操作' }).press('Enter');
+  await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  await page.getByRole('dialog').getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  let result: { status: number; confirmed: number; intact: boolean; notices: number; focus: boolean };
+  try {
+    const status = await responseReady.promise;
+    await page.goBack();
+    await page.waitForURL('**/tasks');
+    await page.goBack();
+    await page.waitForURL('**/tasks/' + previousTask);
+    const trigger = page.getByRole('button', { name: '更多操作' });
+    await trigger.focus();
+    const before = page.url();
+    releaseReceipt.resolve();
+    const notice = page.getByRole('status').filter({ hasText: '已永久删除「待收取删除回执」' });
+    await notice.waitFor({ timeout: 3_000 });
+    result = { status, confirmed: (await request('GET', path)).status, intact: page.url() === before,
+      notices: await notice.count(), focus: await trigger.evaluate(node => node === document.activeElement) };
+  } finally {
+    releaseReceipt.resolve();
+  }
+  expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot('task-deletion-left-journey.json');
+});
+
 test.describe('正式画板', () => {
   test.skip(process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL !== '1', '只在严格视觉门禁核对正式画板');
 
@@ -303,7 +464,7 @@ test.describe('正式画板', () => {
     const taskId = await createTask({ name: '整理电脑文件' });
     const visual = [];
 
-    async function compare(dialog: Locator, caseName: string, board: string, height: number) {
+    async function compare(dialog: Locator) {
       for (const viewport of viewports) {
         await page.setViewportSize(viewport);
         await page.evaluate(() => document.fonts.ready);
@@ -312,15 +473,15 @@ test.describe('正式画板', () => {
         if (!bounds) throw new Error('删除弹窗不可见');
         const left = Math.round(bounds.x);
         const top = Math.round(bounds.y);
-        const refLeft = (viewport.width - 520) / 2;
-        const refTop = Math.round((viewport.height - height) / 2);
-        const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate';
-        const reference = await readFile(new URL(
-          '../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + board + '.png', import.meta.url));
-        const { differingPixels } = await componentEvidence(info, caseName + '-' + viewport.width, screen, reference,
-          { left, top, right: left + 520, bottom: top + height },
-          { left: refLeft, top: refTop, right: refLeft + 520, bottom: refTop + height });
-        visual.push({ caseName, viewport: viewport.width, size: [Math.round(bounds.width), Math.round(bounds.height)],
+        const label = 'task-deletion-preview-' + viewport.width;
+        const reference = await readFile(info.snapshotPath(label + '.png'));
+        const { differingPixels } = await componentEvidence(info, label, screen, reference,
+          { left, top, right: left + 520, bottom: top + 268 }, {});
+        const overflow = await dialog.evaluate(element => [
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          element.scrollWidth - element.clientWidth,
+        ]);
+        visual.push({ viewport: viewport.width, size: [Math.round(bounds.width), Math.round(bounds.height)], overflow,
           withinTolerance: differingPixels <= formalTolerance });
       }
     }
@@ -330,7 +491,7 @@ test.describe('正式画板', () => {
     await page.getByRole('button', { name: '永久删除' }).click();
     const taskDialog = page.getByRole('dialog', { name: '永久删除任务「整理电脑文件」？' });
     await taskDialog.getByRole('button', { name: '永久删除' }).waitFor();
-    await compare(taskDialog, 'task-preview', 'task-detail_变体_永久删除预览', 284);
+    await compare(taskDialog);
 
     expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('permanent-goal-task-formal.json');
   });
