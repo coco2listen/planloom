@@ -54,3 +54,23 @@ test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', asy
   }
   expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
 })
+
+test('已转交前端的未知路径可键盘返程，服务未匹配路径仍返回 Problem', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const unknown = await page.request.get(service.url + '/unknown-workbench', { headers: { Accept: 'text/html' } })
+  const unmatched = await page.goto(service.url + '/day/2026-11-19/unmatched-view')
+  const message = page.getByText(/^(Not Found|找不到这个页面)$/)
+  await message.waitFor()
+  const focus = await page.evaluate(() => [document.activeElement?.tagName, document.activeElement?.textContent?.trim()])
+  const link = page.getByRole('link', { name: '返回日计划', exact: true }).last()
+  const canReturn = await link.isVisible()
+  if (canReturn) {
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await page.waitForURL('**/day/2026-11-19')
+    await message.waitFor({ state: 'hidden' })
+  }
+  expect(JSON.stringify({ http: [unknown.status(), unknown.headers()['content-type'], (await unknown.json()).code],
+    spa: [unmatched?.status(), await message.count(), focus, canReturn, new URL(page.url()).pathname],
+  }) + '\n').toMatchSnapshot('shell-error-return.json')
+})
