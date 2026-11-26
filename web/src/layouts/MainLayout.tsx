@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../features/settings/api/health';
 import { useAppShell } from '../features/settings/api/app-shell';
@@ -10,7 +10,10 @@ import { healthQueryKey, serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
 import { useWelcomeProgress } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
+import { DeletionNoticeContext, DesignToast, useDesignToast } from '../components/common/DesignFeedback';
 import { validateSettingsSearch } from '../routes/settings';
+import type { HealthVO } from '../features/settings/types/health';
+import type { ApiResponse } from '../types/api';
 
 const connectionStates = {
   connected: { label: '已连接', Icon: CloudCheck },
@@ -30,6 +33,13 @@ export function MainLayout() {
   const interrupted = useRef(false);
   const previousPid = useRef<number | undefined>(undefined);
   const service = health.data?.data.data;
+  const deletion = useDesignToast();
+  const clearDeletion = useEffectEvent(deletion.dismissToast);
+  useEffect(() => { clearDeletion(); }, [service?.pid]);
+  function announceDeletion(message: string) {
+    const current = queryClient.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data;
+    if (current?.pid === service?.pid) deletion.showToast({ kind: 'success', message });
+  }
   const ready = service?.status === 'UP' && !health.isError;
   const welcome = useWelcomeProgress(ready, service?.pid);
   const inWelcome = pathname === '/welcome';
@@ -127,7 +137,10 @@ export function MainLayout() {
           <Link to="/settings" search={{}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
       </header>}
-      <Outlet />
+      <DeletionNoticeContext.Provider value={announceDeletion}>
+        <Outlet />
+      </DeletionNoticeContext.Provider>
+      <DesignToast toast={deletion.toast} dismiss={deletion.dismissToast} />
     </>
   );
 }
