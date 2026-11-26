@@ -58,6 +58,15 @@
     "nav": 0,
     "overflow": 0
   },
+  "returned": {
+    "path": "/welcome",
+    "focus": [
+      "BUTTON",
+      "开始规划",
+      null
+    ],
+    "overflow": 0
+  },
   "completed": {
     "path": "/goals",
     "progress": [

@@ -153,7 +153,7 @@
   background: var(--color-welcome-primary);
 }
 
-.welcome-primary-action:hover:not(:disabled) {
+.welcome-primary-action:hover:not([aria-disabled='true']) {
   background: var(--color-welcome-action-text);
 }
 
@@ -183,7 +183,7 @@
   line-height: 22px;
 }
 
-.welcome-start-action:disabled {
+.welcome-start-action[aria-disabled='true'] {
   color: var(--color-welcome-disabled-text);
   background: var(--color-welcome-disabled);
   opacity: 1;
