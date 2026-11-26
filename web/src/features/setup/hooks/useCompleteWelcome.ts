@@ -21,7 +21,8 @@ export function useCompleteWelcome(pid: number | undefined) {
       return '/goals';
     },
     onSuccess: async to => {
-      await router.navigate({ to, search: {}, replace: to === '/goals' });
+      await router.navigate({ to, search: {}, replace: to === '/goals',
+        state: { welcomeReturn: to === '/welcome' } });
     },
   });
 }

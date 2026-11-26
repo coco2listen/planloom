@@ -136,7 +136,7 @@ export function SettingsPage() {
               设置完成，返回引导
             </Button>
           : <nav className="settings-welcome-breadcrumb" aria-label={`首次引导 › 设置 ${settings.passed}/4`}>
-              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}}>首次引导</Link>
+              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
               <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">设置 {settings.passed}/4</span>
             </nav>)}
       </header>
