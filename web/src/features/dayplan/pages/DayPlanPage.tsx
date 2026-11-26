@@ -323,7 +323,7 @@ export function DayPlanPage({ date }: { date: string }) {
     {adjustSchedule && <ExceptionEditor day={day} tags={enabledTags} existing={data.scheduleException}
       suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
-    {forms.map((form, index) => <DayDialog key={index} action={form} close={closeForm} refresh={refresh} zone={zone}
+    {forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={closeForm} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;
 }

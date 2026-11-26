@@ -126,7 +126,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
           reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}
       </DaySidebar>
     </div>
-    {commands.forms.map((form, index) => <DayDialog key={index} action={form} close={commands.closeForm}
+    {commands.forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={commands.closeForm}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;
 }

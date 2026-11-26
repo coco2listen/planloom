@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router';
 import { CircleX, X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
-import { useEffect, useEffectEvent, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
@@ -11,11 +11,12 @@ import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { ProblemError, TransportError } from '../../../lib/http';
+import { readEditorSelection, restoreEditorSelection, type EditorSelection } from '../../../lib/editorDraft';
 import type { Problem } from '../../../types/api';
 import { taskStatuses } from '../../task/types/task';
 import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
 import {
-  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest,
+  checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest, useDayWorkspace,
   type DayCommandRecovery, type DayRequest,
 } from '../hooks/useDayCommandRecovery';
 
@@ -31,6 +32,7 @@ export function errorMessage(error: unknown) {
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
   | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
 type DayFieldName = keyof DayFields;
+type DayConflictField = NonNullable<Problem['versionConflict']>['fields'][number];
 
 function inputName(path: PropertyKey[]): DayFieldName | undefined {
   const field = path[0];
@@ -51,11 +53,20 @@ export type DayForm = {
   danger?: boolean;
   content?: ReactNode;
   contentAfterFeedback?: ReactNode;
+  defaultValues?: DayFields;
+  editorWorkspace?: string;
+  editorDraft?: { id: string; data?: DayFields; selection?: EditorSelection; error?: unknown; request?: DayRequest };
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
+  prepare?: (data: DayFields, key: string) => void;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   readResult?: (data: DayFields, key: string) => Promise<boolean>;
+  handleProblem?: (problem: Problem) => boolean;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
+  fieldResolution?: {
+    fields: Partial<Record<string, { label: string; display: (value: unknown) => string; useCurrent: (value: unknown) => DayFields }>>;
+    rebase: (version: number) => void;
+  };
   afterSave?: () => void;
   confirmationNote?: string;
   dialogClassName?: string;
@@ -78,23 +89,30 @@ export function DayRecoveryNotice({ recovery, resume }: { recovery: DayCommandRe
 export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   action: DayForm;
   close: () => void;
-  refresh: (throwOnError?: boolean) => Promise<unknown>;
+  refresh: (throwOnError?: boolean, cancelRefetch?: boolean) => Promise<unknown>;
   zone: string;
   correctTimer?: (segmentId: string) => Promise<boolean>;
 }) {
   const disconnected = useServiceUnavailable();
+  const workspace = useDayWorkspace();
+  const blocked = disconnected || Boolean(action.editorDraft && !workspace)
+    || Boolean(action.editorWorkspace && action.editorWorkspace !== workspace);
   const scope = useLocation({ select: location => location.pathname });
-  const form = useForm<DayFields>({ defaultValues: action.initialRequest?.data });
+  const dialogId = useId();
+  const initialRequest = action.initialRequest ?? action.editorDraft?.request;
+  const form = useForm<DayFields>({ defaultValues: initialRequest?.data ?? action.editorDraft?.data ?? action.defaultValues });
+  const formElement = useRef<HTMLFormElement>(null);
+  const savedSelection = useRef(action.editorDraft?.selection);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
-  const retry = useRef<DayRequest | null>(action.initialRequest ?? null);
+  const retry = useRef<DayRequest | null>(initialRequest ?? null);
   const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(Boolean(action.editorDraft?.data));
   const [discard, setDiscard] = useState(false);
   const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
   const [readError, setReadError] = useState(action.initialReadError ?? '');
   const [timerReadMessage, setTimerReadMessage] = useState('');
-  const [error, setError] = useState<unknown>(action.initialError ?? null);
+  const [error, setError] = useState<unknown>(action.initialError ?? action.editorDraft?.error ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
   const fixedOverlaps = problem?.code === 'FIXED_OCCUPATION_OVERLAP'
@@ -103,6 +121,23 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const unmetDependencies = [...new Map(dependencyConflicts.map(dependency => [dependency.taskId, dependency])).values()];
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
   const temporalEditor = action.variant != null;
+  const resolvedFields = action.fieldResolution?.fields;
+  const conflictFields = problem?.versionConflict?.fields;
+  const hasFieldResolution = conflictFields?.length && conflictFields.every(({ field }) => resolvedFields?.[field]);
+  const { subscribe } = form;
+  useEffect(() => {
+    const editor = action.editorDraft;
+    if (!editor) return;
+    return subscribe({ formState: { values: true }, callback: ({ values }) => {
+      if (editor.data) editor.data = { ...values };
+    } });
+  }, [action.editorDraft, subscribe]);
+  useEffect(() => {
+    if (action.editorDraft) {
+      action.editorDraft.error = error;
+      action.editorDraft.request = retry.current ?? undefined;
+    }
+  }, [action.editorDraft, error]);
 
   function cancel() {
     if (busy.current) return;
@@ -111,7 +146,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function finish(request: DayRequest) {
-    await refresh();
+    await refresh(false, Boolean(action.readResult));
     clearDayRequest(scope, request);
     retry.current = null;
     close();
@@ -130,7 +165,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           return true;
         }
       }
-      await refresh(!request || !action.readResult);
+      await refresh(!request || !action.readResult, Boolean(action.readResult));
       setReadBack(true);
       return true;
     } catch (cause) {
@@ -146,7 +181,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (disconnected || busy.current || (retry.current && !readBack)) return;
+    if (blocked || busy.current || (retry.current && !readBack)) return;
     let request = retry.current;
     busy.current = true;
     setSaving(true);
@@ -174,6 +209,11 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       } else {
         if (request) clearDayRequest(scope, request);
         retry.current = null;
+      }
+      if (cause instanceof ProblemError && action.handleProblem?.(cause.problem)) {
+        await refresh(false, true);
+        close();
+        return;
       }
       if (cause instanceof ZodError) {
         for (const issue of cause.issues) {
@@ -218,20 +258,74 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     }
   }
 
+  function resolveDayField(field: DayConflictField, useCurrent: boolean) {
+    const conflict = problem?.versionConflict;
+    const editor = resolvedFields?.[field.field];
+    if (!problem || !conflict || !editor || !action.fieldResolution) return;
+    if (useCurrent) {
+      for (const [name, value] of Object.entries(editor.useCurrent(field.currentValue))) {
+        form.resetField(name as DayFieldName, { defaultValue: value ?? '' });
+      }
+      if (action.editorDraft) action.editorDraft.data = form.getValues();
+    }
+    const remaining = conflict.fields.filter(candidate => candidate !== field);
+    if (remaining.length) {
+      setError(new ProblemError(problem.status, { ...problem, versionConflict: { ...conflict, fields: remaining } }));
+    } else {
+      action.fieldResolution.rebase(conflict.currentVersion);
+      setError(null);
+    }
+  }
+
   const uncertain = error instanceof TransportError && error.uncertain;
   const resumeRead = useEffectEvent(readLatest);
-  useEffect(() => { if (action.resumeRead) void resumeRead(); }, [action.resumeRead]);
+  const resumeOnMount = useRef(action.resumeRead || Boolean(action.editorDraft?.request));
+  useEffect(() => { if (resumeOnMount.current) void resumeRead(); }, []);
+  useEffect(() => {
+    const editor = action.editorDraft;
+    if (!editor) return;
+    function rememberFocusedField() {
+      const active = document.activeElement;
+      if (!active || !formElement.current?.contains(active)) return;
+      const selection = readEditorSelection(active);
+      if (selection && editor) editor.selection = selection;
+    }
+    document.addEventListener('selectionchange', rememberFocusedField, true);
+    return () => document.removeEventListener('selectionchange', rememberFocusedField, true);
+  }, [action.editorDraft]);
   useOnServiceRecovery(() => { if (uncertain && !readBack) void readLatest(); });
   const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
     || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
+  function rememberSelection(target: EventTarget) {
+    const editor = action.editorDraft;
+    if (!editor) return;
+    const selected = readEditorSelection(target);
+    if (selected) editor.selection = selected;
+  }
+
   return <Dialog title={action.title} close={cancel} busy={saving} className={action.dialogClassName}
     restoreFocus={action.restoreFocus && (() => { action.restoreFocus?.(); return false; })}
-    initialFocus={action.confirmationNote ? () => cancelButton.current : undefined}>
+    initialFocus={() => {
+      if (action.confirmationNote) return cancelButton.current;
+      const selected = savedSelection.current;
+      savedSelection.current = undefined;
+      const input = selected && formElement.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-edit-field="${selected.field}"]`);
+      if (!input || !selected || input.disabled || document.activeElement !== document.body) return null;
+      input.id = dialogId + selected.field;
+      requestAnimationFrame(() => { if (document.activeElement === input) restoreEditorSelection(dialogId, selected); });
+      return input;
+    }}>
     <FormProvider {...form}>
-    <form className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
+    <form ref={formElement} className="day-dialog-form" data-variant={action.variant} data-correction-range={rangeError || undefined}
       data-draft-decision={action.confirmationNote != null || undefined} data-segment-overlap={segmentOverlap || undefined} onSubmit={form.handleSubmit(submit)}
-      onChange={() => { setDirty(true); setDiscard(false); }}>
+      onFocus={event => rememberSelection(event.target)} onKeyUp={event => rememberSelection(event.target)}
+      onChange={event => {
+        setDirty(true);
+        setDiscard(false);
+        rememberSelection(event.target);
+        if (action.editorDraft) action.editorDraft.data = form.getValues();
+      }}>
       <fieldset className="contents" disabled={uncertain || (saving && !!action.readResult)}>{action.content}</fieldset>
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
       {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
@@ -257,11 +351,34 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
             onClick={() => void openTimerCorrection(segment.segmentId)}>修正结束时刻</button>}
         </li>)}</ul>}
         {timerReadMessage && <p role="status">{timerReadMessage}</p>}
-        {problem?.versionConflict?.fields.map((field) => <p key={field.field}>
-          {field.field} · 当前值 {JSON.stringify(field.currentValue)} · 提交值 {JSON.stringify(field.proposedValue)}
-          {field.lastChange && ` · ${field.lastChange.clientLabel ?? field.lastChange.channel}`}
-        </p>)}
-        {problem?.versionConflict && action.resolveConflict ? <div className="day-actions">
+        {hasFieldResolution ? conflictFields?.map(field => {
+          const editor = resolvedFields?.[field.field];
+          if (!editor) return null;
+          return <fieldset key={field.field} className="day-conflict-field" aria-label={editor.label + '冲突'}>
+            <legend>{editor.label}已更新</legend>
+            <dl>
+              <dt>当前值</dt><dd>{editor.display(field.currentValue)}</dd>
+              <dt>你的修改</dt><dd>{editor.display(field.proposedValue)}</dd>
+            </dl>
+            {field.lastChange && <p className="day-panel-note">{displayBusinessTime(field.lastChange.changedAt, zone)} · {field.lastChange.clientLabel
+              ?? (field.lastChange.channel === 'WEB' ? 'Web' : field.lastChange.channel)}</p>}
+            <div className="day-actions">
+              <button type="button" className="button-secondary" disabled={blocked || saving} onClick={() => resolveDayField(field, true)}>使用当前值</button>
+              <button type="button" className="button-secondary" disabled={blocked || saving} onClick={() => resolveDayField(field, false)}>保留我的修改</button>
+            </div>
+          </fieldset>;
+        }) : conflictFields?.map(field => {
+          const label = field.field === 'timeRange' ? '计划时段' : field.field;
+          const display = field.field === 'timeRange' ? (value: unknown) => {
+            const interval = (value as { timeRange?: TimeRange } | null)?.timeRange;
+            return interval ? displayRange(interval, zone) : '未填写';
+          } : JSON.stringify;
+          return <p key={field.field}>
+            {label} · 当前值 {display(field.currentValue)} · 提交值 {display(field.proposedValue)}
+            {field.lastChange && ` · ${field.lastChange.clientLabel ?? field.lastChange.channel}`}
+          </p>;
+        })}
+        {problem?.versionConflict && !hasFieldResolution && action.resolveConflict ? <div className="day-actions">
           <button type="button" disabled={saving} onClick={() => { void readLatest().then((success) => { if (success) close(); }); }}>使用当前值</button>
           <button type="button" disabled={saving} onClick={() => {
             void action.resolveConflict?.(problem).then((resolved) => { if (resolved) setError(null); });
@@ -284,10 +401,11 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
       <footer>
         {temporalEditor && (dirty || segmentOverlap || rangeError) &&
           <span className="day-temporal-unsaved">有未保存的修改</span>}
+        {action.editorDraft && blocked && <span className="muted" role="status">连接并核对规划空间后可继续保存。</span>}
         {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
-          disabled={disconnected || saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
+          disabled={blocked || saving || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict}>
           {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>
@@ -316,7 +434,7 @@ export function DayInput({ label, displayLabel = label, name, ...props }: Omit<C
   name: DayFieldName;
 }) {
   const { register, formState } = useFormContext<DayFields>();
-  return <label>{displayLabel}<input {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+  return <label>{displayLabel}<input {...props} data-edit-field={name} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
 }
 
 export function TemporalInput({ name, label, defaultValue, required }: {
@@ -331,7 +449,7 @@ export function TemporalInput({ name, label, defaultValue, required }: {
   const [, month, day] = date?.split('-').map(Number) ?? [];
   return <label>{label}
     <span className="day-local-time">
-      <input type="datetime-local" required={required} defaultValue={defaultValue} aria-label={label + '时刻'}
+      <input type="datetime-local" data-edit-field={name} required={required} defaultValue={defaultValue} aria-label={label + '时刻'}
         aria-invalid={!!formState.errors[name]} {...register(name)} />
       {date && time && <span aria-hidden>{month}月{day}日 {time}</span>}
     </span>
@@ -343,7 +461,7 @@ export function DayTextarea({ label, name, ...props }: Omit<ComponentProps<'text
   name: DayFieldName;
 }) {
   const { register, formState } = useFormContext<DayFields>();
-  return <label>{label}<textarea {...props} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
+  return <label>{label}<textarea {...props} data-edit-field={name} aria-label={label} aria-invalid={!!formState.errors[name]} {...register(name)} /></label>;
 }
 
 export function RangeFields({ start, end, required = true }: { start?: string; end?: string; required?: boolean }) {
