@@ -294,7 +294,8 @@ function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
     <div className="goal-edit-heading">
       <h2><button className="goal-attribute-trigger" ref={trigger} type="button" aria-expanded={expanded}
         aria-controls={attributesId} onClick={() => setExpanded(!expanded)}>目标属性</button></h2>
-      {expanded && data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
+      {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
+        triggerHidden={!expanded} onResume={() => setExpanded(true)}
         target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
         onSaved={({ impact }) => {
           setImpact(impact);

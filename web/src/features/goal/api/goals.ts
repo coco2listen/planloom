@@ -121,10 +121,10 @@ export function useSaveGoalEdit(goalId: string) {
     query.setQueryData<GoalDetail>(detailKey, detail => {
       if (!detail) return detail;
       const result = updated;
-      if ('goal' in result) return { ...detail, goal: result.goal };
+      if ('goal' in result) return detail.goal.version > result.goal.version ? detail : { ...detail, goal: result.goal };
       if ('milestoneId' in result) return { ...detail,
-        milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId ? result : item) };
-      return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId ? result : item) };
+        milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId && item.version <= result.version ? result : item) };
+      return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId && item.version <= result.version ? result : item) };
     });
     const refreshing = refresh();
     if (typeof values.name === 'string') void query.invalidateQueries({ queryKey: ['tasks'] });

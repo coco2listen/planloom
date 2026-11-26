@@ -95,16 +95,41 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
     await route.abort('failed')
   }, { times: 1 })
   const history = page.locator('.task-history-day time')
-  await more.click()
+  await more.focus()
+  await page.keyboard.press('Enter')
   const pending = page.getByRole('button', { name: '正在加载…', exact: true })
   await pending.waitFor()
   const shownWhileLoading = await history.count()
+  const loadingFocus = await pending.evaluate(node => node === document.activeElement)
   loading.resolve()
   const error = await page.getByRole('alert').innerText()
   const shownAfterError = await history.count()
-  await page.getByRole('button', { name: '重试', exact: true }).click()
+  const retry = page.getByRole('button', { name: '重试', exact: true })
+  const retryFocus = await retry.evaluate(node => node === document.activeElement)
+  await retry.click()
   await more.waitFor()
   const browser = await history.allTextContents()
+  const previousTask = new URL(page.url()).pathname
+  const recentLink = page.locator('.task-history-day').last().getByRole('link', { name: '查看当日', exact: true })
+  const dayPath = await recentLink.getAttribute('href')
+  await recentLink.scrollIntoViewIfNeeded()
+  await recentLink.focus()
+  const viewedAt = await page.evaluate(() => window.scrollY)
+  await page.keyboard.press('Enter')
+  await page.waitForURL(service.url + dayPath)
+  const targetDay = new URL(page.url()).pathname
+  await page.goBack()
+  const returned = page.locator('.task-history-day').getByRole('link', { name: '查看当日', exact: true }).and(page.locator(`a[href="${dayPath}"]`))
+  await returned.waitFor()
+  const afterReturn = await returned.evaluate(async (link, at) => {
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    const bounds = link.getBoundingClientRect()
+    return { scrolled: scrollY > 0, sameScroll: Math.abs(scrollY - at) < 1,
+      focused: link === document.activeElement, visible: bounds.top >= 0 && bounds.bottom <= innerHeight }
+  }, viewedAt)
+  expect(JSON.stringify({ loadingFocus, retryFocus, destinationWasOriginalDate: dayPath === targetDay, sameTask: new URL(page.url()).pathname === previousTask,
+    sameLoadedDates: await history.count() === browser.length, afterReturn }, null, 2) + '\n').toMatchSnapshot('task-execution-history-return.json')
   expect(JSON.stringify({
     first: dateDigest(first.data), max: dateDigest(max.data),
     following: [second, third, last].map(row => dateDigest(row.data)),

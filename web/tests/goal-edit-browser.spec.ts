@@ -1,6 +1,57 @@
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 
+test('换进程后目标属性保稿、更新干净字段并保持编辑焦点', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...mcp, 'Idempotency-Key': 'prepare-goal-restart' },
+    data: { name: '待编辑目标', description: '原说明' },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  const id = (await created.json()).data.goal.goal.goalId
+  const api = service.url + '/api/goals/' + id
+  await page.goto(service.url + '/goals/' + id)
+  await page.getByRole('button', { name: '目标属性', exact: true }).click()
+  const edit = page.getByRole('button', { name: '编辑目标属性', exact: true })
+  await edit.click()
+  const editor = page.getByRole('dialog', { name: '编辑目标属性', exact: true })
+  const name = editor.getByLabel('名称', { exact: true })
+  await name.fill('保留目标草稿')
+  await name.press('Shift+ArrowLeft')
+  await name.press('Shift+ArrowLeft')
+  const external = await request.patch(api, {
+    headers: { ...mcp, 'Idempotency-Key': 'update-goal-description' },
+    data: { baseVersion: 0, description: '另一端的新说明' },
+  })
+  if (!external.ok()) throw new Error(await external.text())
+
+  const initialPid = (await service.health()).pid
+  await service.stopProcess()
+  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
+  const detailRead = page.waitForResponse(response => response.url() === api && response.ok())
+  await service.restartInitialized()
+  await detailRead
+  await editor.waitFor({ timeout: 2500 }).catch(() => undefined)
+  const resumed = await editor.isVisible() ? {
+    name: await name.inputValue(), description: await editor.getByLabel('说明', { exact: true }).inputValue(),
+    focus: await name.evaluate((input: HTMLInputElement) => ({ active: input === document.activeElement,
+      selection: [input.selectionStart, input.selectionEnd] })),
+  } : null
+  let sent = null
+  if (resumed) {
+    const patch = page.waitForRequest(outgoing => outgoing.url() === api && outgoing.method() === 'PATCH')
+    await editor.getByRole('button', { name: '保存', exact: true }).click()
+    sent = (await patch).postDataJSON()
+    await editor.waitFor({ state: 'hidden' })
+  }
+  const current = await request.get(api, { headers: { Authorization: 'Bearer ' + await service.mcpToken() } })
+  if (!current.ok()) throw new Error(await current.text())
+  const { name: savedName, description } = (await current.json()).data.goal
+  expect(JSON.stringify({ differentPid: (await service.health()).pid !== initialPid, resumed, sent, savedName, description }, null, 2) + '\n')
+    .toMatchSnapshot('goal-edit-reconnect.json')
+})
+
 test('阶段编辑在原面板保存并返回同一阶段', async ({ page, request, service }, info) => {
   await prepareWorkspace(page, service.url)
   const created = await request.post(service.url + '/api/goals', {
@@ -170,7 +221,7 @@ test('保存结果待核实时先读回，改动尚未保存才重试原请求',
     const request = route.request()
     if (request.method() !== 'PATCH') return route.continue()
     writes.push({ key: (await request.allHeaders())['idempotency-key'], body: request.postData() })
-    if (writes.length === 2) return route.continue()
+    if (writes.length === 2 || writes.length === 4 || writes.length === 6) return route.continue()
     if (writes.length === 3) {
       const response = await route.fetch({ maxRetries: 0 })
       if (!response.ok()) throw new Error(await response.text())
@@ -203,12 +254,40 @@ test('保存结果待核实时先读回，改动尚未保存才重试原请求',
   const secondRead = page.waitForResponse(response => response.url() === api && response.request().method() === 'GET')
   await read.click()
   const finishedWrite = (await (await secondRead).json()).data.goal
-  const verified = await page.getByRole('status').getByText('读回的当前值与本次提交一致。', { exact: true }).textContent()
   await uncertain.waitFor({ state: 'hidden' })
+  const matching = page.getByRole('dialog', { name: '保存结果仍待核实' })
+  const equalRequiresRetry = await matching.isVisible()
+  if (equalRequiresRetry) {
+    await matching.getByRole('button', { name: '按原请求重试' }).click()
+    await matching.waitFor({ state: 'hidden' })
+  }
+  const recoveredFeedback = await page.getByRole('status').filter({ hasText: /周末演讲练习|读回的当前值/ }).first().textContent()
+
+  let competing = null
+  if (equalRequiresRetry) {
+    await edit.click()
+    await editor.getByLabel('名称', { exact: true }).fill('同名练习')
+    await save.click()
+    await uncertain.waitFor()
+    const external = await request.patch(api, {
+      headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': 'same-value-other-request' },
+      data: { baseVersion: finishedWrite.version, name: '同名练习' },
+    })
+    if (!external.ok()) throw new Error(await external.text())
+    await read.click()
+    await matching.waitFor()
+    await matching.getByRole('button', { name: '按原请求重试' }).click()
+    const conflict = editor.getByRole('status').filter({ hasText: '已被其他渠道修改' })
+    await conflict.waitFor()
+    competing = { name: await editor.getByLabel('名称', { exact: true }).inputValue(), conflict: await conflict.innerText(),
+      sameReplay: writes[4].key === writes[5].key && writes[4].body === writes[5].body }
+  }
 
   const observed = { retryBeforeReading, missedWrite: [missedWrite.name, missedWrite.version],
     replayedSameRequest: writes[0].key === writes[1].key && writes[0].body === writes[1].body,
-    retried, finishedWrite: [finishedWrite.name, finishedWrite.version], verified, patchRequests: writes.length }
+    retried, finishedWrite: [finishedWrite.name, finishedWrite.version], equalRequiresRetry,
+    recoveredFeedback, recoveredOriginalKey: writes[3] != null && writes[2].key === writes[3].key && writes[2].body === writes[3].body,
+    competing, patchRequests: writes.length }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-edit-readback-browser.json')
 })
 
