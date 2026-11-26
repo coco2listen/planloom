@@ -101,7 +101,7 @@ test('作息保存响应丢失后读回并按原幂等键重试', async ({ page,
   const feedback = {
     status: await saved.textContent(),
     saveBarVisible: await saveBar.isVisible(),
-    toasts: await page.getByRole('status').allTextContents(),
+    announcements: await page.getByRole('status').allTextContents(),
   };
   const afterRetry = await data('GET', '/schedule');
   expect(JSON.stringify({ unconfigured, draft, saving, uncertain, retryReady, feedback,

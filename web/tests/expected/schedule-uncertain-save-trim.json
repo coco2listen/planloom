@@ -7,7 +7,9 @@
   "feedback": {
     "status": "已保存",
     "saveBarVisible": false,
-    "toasts": []
+    "announcements": [
+      "已保存"
+    ]
   },
   "firstSave": 201,
   "secondSave": 201,
