@@ -51,7 +51,9 @@ export function TaskListPage({ search, change }: {
   const restored = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusedRow = useRef<{ element: HTMLAnchorElement; neighbors: string[] }>(undefined);
-  const [created, setCreated] = useState<{ taskId: string; name: string; visible: boolean }>();
+  const [created, setCreated] = useState<{ taskId: string; name: string }>();
+  const createdVisibility = created && tasks.isSuccess && !tasks.isPlaceholderData
+    ? tasks.data.items.some(item => item.taskId === created.taskId) : undefined;
   const [holdToast, setHoldToast] = useState(false);
   const selectedGoals = search.goalIds?.split(',') ?? [];
   const selectedStatuses = search.status === 'all' ? [] : search.status?.split(',') ?? defaultStatuses;
@@ -134,7 +136,7 @@ export function TaskListPage({ search, change }: {
     const result = await tasks.refetch();
     const visible = !!result.data?.items.some(item => item.taskId === task.taskId);
     void queries.invalidateQueries({ queryKey: ['tasks', 'list'], refetchType: 'inactive' });
-    setCreated({ ...task, visible });
+    setCreated(task);
     setHoldToast(false);
     if (visible) requestAnimationFrame(() => {
       document.getElementById('task-' + task.taskId)?.scrollIntoView({ block: 'nearest' });
@@ -210,7 +212,7 @@ export function TaskListPage({ search, change }: {
         {columns.map(label => <span key={label}>{label}</span>)}
       </div>}
       {tasks.data?.items.map(item => <TaskRow key={item.taskId} item={item} selected={item.taskId === selectedId}
-        highlighted={item.taskId === created?.taskId && created.visible} onOpen={event => selected(event, item.taskId)}
+        highlighted={item.taskId === created?.taskId && createdVisibility === true} onOpen={event => selected(event, item.taskId)}
         onFocus={event => { focusedRow.current = { element: event.currentTarget, neighbors: neighbors(item.taskId) }; }} />)}
       {tasks.isPending && Array.from({ length: 6 }, (_, index) => <div className="task-skeleton" aria-hidden="true" key={index} />)}
       {empty && allTasks.data && <div className="task-empty">
@@ -227,8 +229,8 @@ export function TaskListPage({ search, change }: {
       onPointerLeave={() => setHoldToast(false)} onFocus={() => setHoldToast(true)} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setHoldToast(false);
       }}>
-      <p role="status">{created.visible ? '已新建独立任务' : '已新建独立任务，不在当前筛选结果中'}</p>
-      {!created.visible && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
+      <p role="status">{createdVisibility === false ? '已新建独立任务，不在当前筛选结果中' : '已新建独立任务'}</p>
+      {createdVisibility === false && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
         onClick={event => selected(event, created.taskId)}>查看</Link>}
       <button aria-label="关闭通知" className="list-plain-button" onClick={() => setCreated(undefined)}><X size={16} /></button>
     </aside>}
