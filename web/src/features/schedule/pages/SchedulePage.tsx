@@ -1,7 +1,7 @@
 import { LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { queryClient } from '../../../app/providers';
-import { EntryPill, UiStatusPill } from '../../../components/common/DesignPills';
+import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
 import { useGetHealth } from '../../settings/api/health';
@@ -58,8 +58,8 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
   const phase = template.phase;
   const busy = phase === 'saving' || template.reading;
   const disabled = suspended || busy || phase !== 'draft';
-  const showSaveBar = !!template.changes || phase !== 'draft';
-  const shouldGuard = showSaveBar || template.cellDirty;
+  const showSaveBar = !!template.changes || template.cellDirty || phase !== 'draft';
+  const shouldGuard = showSaveBar;
   const blocker = useScheduleLeaveConfirmation(shouldGuard);
   const current = template.current;
   const grid = current?.grid;
@@ -85,8 +85,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
               : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
               : phase === 'uncertain' || phase === 'retry' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
               : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
-              : template.changes ? <UiStatusPill kind="dirty">{template.changes} 处未保存</UiStatusPill>
-              : template.cellDirty ? <UiStatusPill kind="dirty">格内有未应用改动</UiStatusPill>
+              : showSaveBar ? null
               : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
               : <UiStatusPill kind="saved">已保存</UiStatusPill>}
           </span>
@@ -99,26 +98,27 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             }}>
             采用建议
           </Button>}
-          {canRestore && <Button variant="pill-neutral" disabled={disabled || template.cellDirty} onClick={() => setPanel('restore')}>恢复整点网格</Button>}
-          <EntryPill tone="tags" disabled={suspended} onClick={() => setPanel('tags')}>活动标签</EntryPill>
-          <EntryPill tone="prefs" disabled={suspended} onClick={() => setPanel('preferences')}>时长与偏好</EntryPill>
+          {canRestore && <Button className="schedule-restore" variant="ghost" disabled={disabled || template.cellDirty} onClick={() => setPanel('restore')}>恢复整点网格</Button>}
+          <Button variant="pill-neutral" disabled={suspended} onClick={() => setPanel('tags')}>活动标签</Button>
+          <Button variant="pill-neutral" disabled={suspended} onClick={() => setPanel('preferences')}>时长与偏好</Button>
         </div>
       </header>
       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
         cellDraft={template.cell} cellDirty={template.cellDirty} editCell={template.editCell} setCell={template.setCell}
         focusForCell={template.focusForCell} rememberCellFocus={template.rememberCellFocus}
-        onChange={template.change} addOverride={template.addOverride}
+        onChange={template.change} applyCell={template.applyCell} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
       {(showSaveBar || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
-        <div className="schedule-save-info">
+        <div className="schedule-save-info" role="status">
           {busy && <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}
           <strong>{phase === 'saving' ? '正在保存'
             : phase === 'uncertain' ? '结果待核实'
             : phase === 'retry' ? '已读回当前数据'
             : phase === 'conflict' ? '作息已在其他位置更新'
-            : template.changes ? `${template.changes} 处未保存` : template.cellDirty ? '格内有未应用改动' : '未配置'}</strong>
+            : <>{template.changes ? `${template.changes} 处未保存` : template.cellDirty ? '格内有未应用改动' : '未配置'}
+              {!!template.changes && template.cellDirty && <small>格内有未应用改动</small>}</>}</strong>
         </div>
         {phase !== 'saving' && <div className="schedule-save-actions">
           {shouldGuard && <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>

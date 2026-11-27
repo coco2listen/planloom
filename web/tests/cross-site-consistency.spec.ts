@@ -62,8 +62,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     const cell = page.getByRole('button', { name: /^基础模板 09:00 –/ })
     await cell.click()
     const editor = page.getByRole('dialog', { name: '编辑作息格子' })
-    await editor.getByRole('checkbox', { name: '固定占用' }).check()
-    await editor.getByRole('button', { name: '完成', exact: true }).click()
+    await editor.getByRole('switch', { name: '固定占用' }).click()
+    await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
     await editor.waitFor({ state: 'hidden' })
     const sent = Promise.withResolvers<number>()
     const release = Promise.withResolvers<void>()
@@ -75,12 +75,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       await route.fulfill({ response: reply })
     })
     const saveBar = page.getByRole('region', { name: '保存作息' })
-    const status = page.locator('.schedule-heading .ui-status-pill')
-    const statusNode = await status.evaluateHandle(pill => pill.closest('[role="status"]'))
-    const announcement = () => status.evaluate((pill, initial) => {
-      const region = pill.closest('[role="status"]')
-      return { sameRegion: region !== null && region === initial, live: region !== null, text: pill.textContent }
-    }, statusNode)
+    const status = page.locator('.schedule-title-group > [role="status"]')
+    const statusNode = await status.elementHandle()
+    const announcement = () => status.evaluate((region, initial) => ({
+      sameRegion: region === initial, live: region.matches('[role="status"]'), text: region.textContent,
+    }), statusNode)
     const save = saveBar.getByRole('button', { name: '保存作息' })
     const preferences = page.getByRole('button', { name: '时长与偏好' })
     async function observeSaving() {
@@ -112,7 +111,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByText('已保存', { exact: true }).waitFor()
     await cell.click()
     const afterSave = {
-      persisted, announcement: await announcement(), fixed: await editor.getByRole('checkbox', { name: '固定占用' }).isChecked(),
+      persisted, announcement: await announcement(), fixed: await editor.getByRole('switch', { name: '固定占用' }).isChecked(),
       dialogs: await page.getByRole('dialog', { name: '编辑作息格子' }).count(), overflow: await overflow(),
     }
     await page.screenshot({ path: info.outputPath('schedule-after-save.png') })

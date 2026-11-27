@@ -1,8 +1,9 @@
 import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
+import { Popover as PopoverPrimitive } from 'radix-ui';
 import { memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
   type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Input } from '../../../components/ui/input';
-import { Popover, PopoverAnchor, PopoverContent } from '../../../components/ui/popover';
+import { Popover, PopoverAnchor } from '../../../components/ui/popover';
 import './ScheduleTimeInput.css';
 
 const hour = { name: '小时', start: 0, max: 23 };
@@ -179,11 +180,12 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   </div>;
 }
 
-export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
+export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayContainer }: {
   label: string;
   focusKey: string;
   value: string;
   onChange: (value: string) => void;
+  overlayContainer?: HTMLElement | null;
 }) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -290,17 +292,19 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
           setOpen(true);
         }} />
     </PopoverAnchor>
-    <PopoverContent id={id} className="ui-theme schedule-time-wheel" aria-label={`${label}滚轮`} data-editor-focus={focusKey}
-      side="bottom" align="start" sideOffset={6} collisionPadding={8}
-      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
-      onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
-      onEscapeKeyDown={event => { event.preventDefault(); closeWheel(); }}
-      onKeyDown={event => {
-        if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
-      }}>
-      {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
-        reducedMotion={reducedMotion} gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
-        onSelect={next => changeWheel(segment, next)} />)}
-    </PopoverContent>
+    <PopoverPrimitive.Portal container={overlayContainer}>
+      <PopoverPrimitive.Content id={id} data-slot="popover-content" className="panel z-50 outline-none ui-theme schedule-time-wheel"
+        aria-label={`${label}滚轮`} data-editor-focus={focusKey} side="bottom" align="start" sideOffset={6} collisionPadding={8}
+        onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+        onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
+        onEscapeKeyDown={event => { event.preventDefault(); closeWheel(); }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
+        }}>
+        {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
+          reducedMotion={reducedMotion} gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
+          onSelect={next => changeWheel(segment, next)} />)}
+      </PopoverPrimitive.Content>
+    </PopoverPrimitive.Portal>
   </Popover>;
 }

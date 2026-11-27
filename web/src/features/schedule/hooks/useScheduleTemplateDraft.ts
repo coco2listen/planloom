@@ -6,7 +6,7 @@ import { readScheduleTemplateResult, saveScheduleTemplate } from '../api/schedul
 import { cellHasChanges, rebaseCellDraft, type CellDraft, type CellFocus, type GridSelection } from '../components/scheduleCellDraft';
 import { saveScheduleTemplateSchema } from '../api/validation';
 import {
-  clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
+  changedCells, clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
   type GridCell, type TemplateGrid,
 } from '../components/templateGrid';
 import type { SaveScheduleTemplateDTO, SchedulePageVO } from '../types/schedule';
@@ -71,7 +71,8 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   const cellFocus = useRef<{ selection: GridSelection; focus: CellFocus }>(undefined);
   const clean = useMemo(() => page && initialDraft(page), [page]);
   const changes = draft ? templateChanges(draft.original, draft.grid) : 0;
-  const current = draft && (changes || cell || phase !== 'draft') ? draft : clean;
+  const canUndo = !!(draft && page && sameBaseline(page, draft) && Object.keys(draft.removed).length);
+  const current = draft && (changes || canUndo || cell || phase !== 'draft') ? draft : clean;
   const cellDirty = cellHasChanges(cell) || !!cell?.conflicts?.length;
   const stale = !!((changes || cell) && draft && page && !sameBaseline(page, draft));
   const visiblePhase = phase === 'draft' && stale ? 'conflict' : phase;
@@ -86,9 +87,9 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   }
 
   useLayoutEffect(() => {
-    const value = changes || cell || phase !== 'draft' ? { draft, cell: cellWithFocus(cell), phase, submission } : undefined;
+    const value = changes || canUndo || cell || phase !== 'draft' ? { draft, cell: cellWithFocus(cell), phase, submission } : undefined;
     storeSessionDraft(storageKey, value);
-  }, [storageKey, changes, draft, cell, phase, submission]);
+  }, [storageKey, changes, canUndo, draft, cell, phase, submission]);
 
   function rememberCellFocus(selection: GridSelection, focus: CellFocus) {
     if (cell?.selection !== selection) return;
@@ -109,7 +110,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
 
   function editCell(next: CellDraft | undefined) {
     setDraft(previous => {
-      if (previous && (templateChanges(previous.original, previous.grid) || (next && cell))) return previous;
+      if (previous && (templateChanges(previous.original, previous.grid) || canUndo || (next && cell))) return previous;
       return next ? current : undefined;
     });
     setCell(next);
@@ -117,7 +118,19 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
 
   function change(grid: TemplateGrid, removed = current?.removed ?? {}) {
     if (!current || phase !== 'draft' || locked.current) return;
-    setDraft(cell || templateChanges(current.original, grid) ? { ...current, grid, removed } : undefined);
+    setDraft(cell || Object.keys(removed).length || templateChanges(current.original, grid)
+      ? { ...current, grid, removed } : undefined);
+  }
+
+  function applyCell(column: number, cells: GridCell[]) {
+    if (!current) return;
+    const previous = current.grid.overrides[column] ?? current.grid.base;
+    if (changedCells(previous, cells)) {
+      const removed = { ...current.removed };
+      delete removed[column];
+      change(setGridColumn(current.grid, column, cells), removed);
+    }
+    setCell(undefined);
   }
 
   function addOverride(column: number) {
@@ -265,5 +278,5 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   }
 
   return { current, changes, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
-    reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
+    reading, save, recover, reset, change, applyCell, addOverride, removeOverride, undoOverride };
 }

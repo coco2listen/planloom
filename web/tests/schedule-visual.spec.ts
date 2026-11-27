@@ -101,7 +101,7 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
     await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
     const editor = page.getByRole('dialog', { name: '编辑作息格子' });
     await editor.getByRole('button', { name: '工作', exact: true }).click();
-    await editor.getByRole('button', { name: '完成' }).click();
+    await editor.getByRole('button', { name: '应用到草稿' }).click();
 
     const keys: string[] = [];
     await page.route('**/api/schedule/template', async route => {
@@ -139,8 +139,10 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
   });
 }
 
-test('作息页头与格子编辑弹层使用胶囊按钮，弹层保留可访问名称', async ({ page, service }) => {
+test('作息格子编辑器在四个窗口尺寸保持活动标签、时间和底栏对齐', async ({ page, service }, info) => {
   await goalTestSession(page, service);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(service.url + '/schedule');
   const suggest = page.getByRole('button', { name: '采用建议', exact: true });
   await suggest.waitFor();
@@ -151,44 +153,87 @@ test('作息页头与格子编辑弹层使用胶囊按钮，弹层保留可访�
   await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).click();
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   await editor.waitFor();
-  const removedCopy = /^(基础模板|生活类时段始终不可分配，不排入任务|改动时间只移动与相邻格的分界)$/;
-  const clear = editor.getByRole('button', { name: '清空为未安排' });
-  const clearAppearance = () => clear.evaluate(button => {
-    const { backgroundColor, color } = getComputedStyle(button);
-    return { backgroundColor, color };
-  });
-  const normal = await clearAppearance();
-  await clear.hover();
-  const hovered = await clearAppearance();
-  expect.soft(JSON.stringify({ editorName: await editor.getAttribute('aria-label'),
-    removedCopy: await editor.getByText(removedCopy).allTextContents(), clear: { normal, hovered },
+  await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
+  const appearance = (name: string) => editor.getByRole('button', { name, exact: true }).evaluate(button => ({
+    pressed: button.getAttribute('aria-pressed'), background: getComputedStyle(button).backgroundColor,
+  }));
+  const selected = await appearance('用餐');
+  const unselected = await appearance('工作');
+  const fixed = editor.getByRole('switch', { name: '固定占用' });
+  const fixedForLifeTag = await fixed.isVisible();
+  const lifeLayout = await timeRowLayout();
+  await editor.getByRole('button', { name: '工作', exact: true }).click();
+  const fixedLabels = await fixed.innerText();
+  const offFill = await fixed.locator('.schedule-editor-fixed-thumb').evaluate(thumb => getComputedStyle(thumb).backgroundColor);
+  await fixed.click();
+  const afterClick = await fixed.getAttribute('aria-checked');
+  await fixed.press('Space');
+  const afterSpace = await fixed.getAttribute('aria-checked');
+  await fixed.press('Enter');
+  const afterEnter = await fixed.getAttribute('aria-checked');
+  const actions = await editor.getByRole('group', { name: '时段操作' }).getByRole('button').allTextContents();
+  expect.soft(JSON.stringify({
+    editorLabel: await editor.getByRole('group', { name: '活动标签' }).count(),
+    baseTemplateHeading: await editor.getByRole('heading', { name: '基础模板' }).count(),
+    selected, unselected, fixedForLifeTag, fixedLabels, offFill, afterClick, afterSpace, afterEnter, actions,
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }, null, 2) + '\n').toMatchSnapshot('schedule-cell-editor-pills.json');
-  await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
 
   async function timeRowLayout() {
-    const start = (await editor.getByLabel('开始时间', { exact: true }).boundingBox())!;
-    const actions = await Promise.all(['拆分', '向上合并', '向下合并'].map(async name =>
-      (await editor.getByRole('button', { name, exact: true }).boundingBox())!));
-    return {
-      actionsOnSameRow: actions.every(button => button.y === actions[0].y),
-      actionsBelowInputs: actions[0].y >= start.y + start.height,
-      editor: await editor.evaluate(element => {
-        const { left, right } = element.getBoundingClientRect();
-        return {
-          overflow: element.scrollWidth - element.clientWidth,
-          fitsViewport: left >= 0 && right <= document.documentElement.clientWidth,
-        };
-      }),
-      pageOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    };
+    return editor.evaluate(element => {
+      const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+      const { left, right, bottom } = element.getBoundingClientRect();
+      const chips = [...element.querySelectorAll('.schedule-chips button')].map(chip => chip.getBoundingClientRect());
+      const chipRight = Math.max(...chips.map(chip => chip.right));
+      const chipBottom = Math.max(...chips.map(chip => chip.bottom));
+      const times = box('.schedule-editor-time-inputs');
+      const start = box('[data-editor-focus="start"]');
+      const end = box('[data-editor-focus="end"]');
+      const actions = box('.schedule-editor-time-actions');
+      const close = box('.schedule-editor-close');
+      const cross = box('.schedule-editor-close svg');
+      const footer = [...element.querySelectorAll('.schedule-editor-actions > button')].map(button => button.getBoundingClientRect());
+      const operationWidths = [...element.querySelectorAll('.schedule-editor-time-actions button')]
+        .map(button => button.getBoundingClientRect().width);
+      const round = (value: number) => Math.round(value * 2) / 2;
+      return {
+        panelPadding: [chips[0].left - left, right - chipRight].map(round),
+        rightEdgeOffsets: [close.right, times.right, actions.right, footer.at(-1)!.right].map(edge => round(edge - chipRight)),
+        closeIconOffset: [cross.x + cross.width / 2 - close.x - close.width / 2,
+          cross.y + cross.height / 2 - close.y - close.height / 2].map(round),
+        sectionGaps: [times.top - chipBottom, actions.top - times.bottom, footer[0].top - actions.bottom].map(round),
+        timesOnSameRow: start.y === end.y && start.x < end.x,
+        operationsWidthDifference: round(Math.max(...operationWidths) - Math.min(...operationWidths)),
+        footerRowOffsets: footer.map(button => round(button.top - footer[0].top)),
+        footerFitsViewport: footer.every(button => button.left >= 0 && button.right <= window.innerWidth
+          && button.top >= 0 && button.bottom <= window.innerHeight),
+        fitsViewport: left >= 0 && right <= document.documentElement.clientWidth,
+        reachesBottom: Math.abs(bottom - window.innerHeight) < 1,
+        editorOverflow: element.scrollWidth - element.clientWidth,
+        pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
   }
-  const wide = await timeRowLayout();
+  const layouts = new Map();
+  for (const [width, height] of [[1280, 720], [768, 620], [390, 620], [320, 430]]) {
+    await page.setViewportSize({ width, height });
+    await editor.waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    layouts.set(`${width}×${height}`, await timeRowLayout());
+    if (width !== 1280) await page.screenshot({ path: info.outputPath(`schedule-cell-editor-${width}.png`), animations: 'disabled' });
+  }
+  const end = editor.getByRole('textbox', { name: '结束时间' });
+  await end.click();
+  const endWheel = page.getByRole('dialog', { name: '结束时间滚轮' });
+  await endWheel.waitFor();
+  const endWheelVisible = await endWheel.isVisible();
+  await end.press('Escape');
   await editor.getByRole('button', { name: '关闭格子编辑' }).click();
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).click();
-  const narrow = await timeRowLayout();
-  expect(JSON.stringify({ wide, narrow }, null, 2) + '\n').toMatchSnapshot('schedule-cell-editor-time-row.json');
+  await editor.waitFor({ state: 'hidden' });
+  const focusedCell = await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).and(page.locator(':focus'))
+    .getAttribute('aria-label');
+  expect(JSON.stringify({ lifeLayout, taskLayouts: Object.fromEntries(layouts), endWheelVisible, focusedCell }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-cell-editor-time-row.json');
 });
 
 test('已配置作息的周矩阵视觉基线', async ({ page, service }) => {
@@ -224,10 +269,10 @@ test('模板读回检测其他更新，并保留不同时间格的改动', async
   const wednesday = page.getByRole('group', { name: '星期三' });
   await wednesday.getByRole('button', { name: '星期三 10:00 – 11:00 未安排' }).click();
   await editor.getByRole('button', { name: '学习', exact: true }).click();
-  await editor.getByRole('button', { name: '完成' }).click();
+  await editor.getByRole('button', { name: '应用到草稿' }).click();
   await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
   await editor.getByRole('button', { name: '工作', exact: true }).click();
-  await editor.getByRole('button', { name: '完成' }).click();
+  await editor.getByRole('button', { name: '应用到草稿' }).click();
 
   await data('PUT', '/schedule/template', { baseSlots: [
     { startTime: '12:00', endTime: '13:00', activityTagId: tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId,
@@ -271,6 +316,7 @@ test('标签停用受阻时定位模板格，并可打开引用该标签的日�
   const reference = await manager.getByText('星期六 · 20:00–21:00', { exact: true }).textContent();
   await manager.getByRole('button', { name: '定位' }).click();
   await manager.waitFor({ state: 'hidden' });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const location = page.getByRole('button', { name: '星期六 20:00 – 21:00 白天研究' });
   const focused = await location.evaluate(button => document.activeElement === button);
   const highlighted = await location.getAttribute('data-highlighted');

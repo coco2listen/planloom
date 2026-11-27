@@ -1,15 +1,24 @@
 {
-  "editorName": "编辑作息格子",
-  "removedCopy": [],
-  "clear": {
-    "normal": {
-      "backgroundColor": "rgb(238, 235, 229)",
-      "color": "rgb(91, 104, 102)"
-    },
-    "hovered": {
-      "backgroundColor": "rgb(246, 235, 211)",
-      "color": "rgb(143, 97, 22)"
-    }
+  "editorLabel": 1,
+  "baseTemplateHeading": 0,
+  "selected": {
+    "pressed": "true",
+    "background": "rgb(246, 234, 221)"
   },
+  "unselected": {
+    "pressed": "false",
+    "background": "rgb(238, 235, 229)"
+  },
+  "fixedForLifeTag": false,
+  "fixedLabels": "固定占用\n未固定占用",
+  "offFill": "rgb(231, 222, 245)",
+  "afterClick": "true",
+  "afterSpace": "false",
+  "afterEnter": "true",
+  "actions": [
+    "拆分",
+    "向上合并",
+    "向下合并"
+  ],
   "overflow": 0
 }

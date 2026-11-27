@@ -67,7 +67,7 @@ test('作息保存响应丢失后读回并按原幂等键重试', async ({ page,
   await page.getByRole('button', { name: /基础模板 16:00 – 17:00/ }).click();
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   await editor.getByRole('button', { name: '工作', exact: true }).click();
-  await editor.getByRole('button', { name: '完成' }).click();
+  await editor.getByRole('button', { name: '应用到草稿' }).click();
   const draft = await saveBar.ariaSnapshot();
   const writeGate = Promise.withResolvers<void>();
   const keys: string[] = [];

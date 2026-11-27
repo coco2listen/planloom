@@ -110,7 +110,7 @@ function sameCell(left: GridCell | undefined, right: GridCell) {
   return left?.end === right.end && activityEqual(left.activity, right.activity);
 }
 
-function changedCells(original: GridCell[], current: GridCell[]) {
+export function changedCells(original: GridCell[], current: GridCell[]) {
   const byStart = new Map(original.map(cell => [cell.start, cell]));
   const currentStarts = new Set(current.map(cell => cell.start));
   return current.filter(cell => {

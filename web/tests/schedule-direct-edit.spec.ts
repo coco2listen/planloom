@@ -114,23 +114,25 @@ test('同一规划空间重连、换进程和重载后保留两层草稿及输�
   const start = editor.getByRole('textbox', { name: '开始时间' })
   const split = editor.getByRole('textbox', { name: '拆分时间' })
   await base.getByRole('button', { name: /^基础模板 10:00 –/ }).click()
-  await editor.getByRole('checkbox', { name: '固定占用' }).check()
-  await editor.getByRole('button', { name: '完成', exact: true }).click()
+  await editor.getByRole('switch', { name: '固定占用' }).click()
+  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
   await cell.click()
   await editor.getByRole('button', { name: '学习', exact: true }).click()
-  await editor.getByRole('checkbox', { name: '固定占用' }).check()
+  await editor.getByRole('switch', { name: '固定占用' }).press('Space')
   await start.fill('09:20')
   await start.press('Escape')
   await editor.getByRole('button', { name: '拆分', exact: true }).click()
+  await split.and(page.locator(':focus')).waitFor()
   await split.fill('09:37')
   await split.press('Escape')
+  await split.press('End')
   await split.press('Shift+ArrowLeft')
   await split.press('Shift+ArrowLeft')
   const draft = async () => ({
     start: await start.inputValue(), split: await split.inputValue(),
     tag: await editor.getByRole('button', { pressed: true }).allTextContents(),
-    fixed: await editor.getByRole('checkbox', { name: '固定占用' }).isChecked(),
-    grid: await bar.getByText('1 处未保存', { exact: true }).textContent(),
+    fixed: await editor.getByRole('switch', { name: '固定占用' }).isChecked(),
+    grid: await bar.getByRole('status').ariaSnapshot(),
     focus: await split.evaluate((input: HTMLInputElement) => ({
       active: input === document.activeElement, selection: [input.selectionStart, input.selectionEnd],
     })),
@@ -183,7 +185,7 @@ test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ pa
   const base = page.getByRole('group', { name: '基础模板', exact: true })
   const cell = (hour: string) => base.getByRole('button', { name: new RegExp('^基础模板 ' + hour + ' –') })
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
-  const selected = () => base.locator('[data-selected="true"]').evaluateAll(nodes =>
+  const selected = () => page.locator('.schedule-matrix [data-selected="true"]').evaluateAll(nodes =>
     nodes.map(node => node.getAttribute('aria-label')?.match(/\d{2}:\d{2}/)?.[0]))
   const center = async (hour: string) => {
     const box = (await cell(hour).boundingBox())!
@@ -228,32 +230,39 @@ test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ pa
     await page.keyboard.press('Shift+ArrowDown')
     await page.keyboard.press('Shift+ArrowDown')
     const viewports: unknown[] = []
-    for (const width of [1201, 1200, 390]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    for (const [width, height] of [[1280, 720], [768, 620], [390, 620]]) {
+      await page.setViewportSize({ width, height })
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      const editorOpen = await editor.isVisible()
       viewports.push({
-        width, axis: await editor.getAttribute('data-side', { timeout: 1000 }).then(
-          side => side === 'top' || side === 'bottom' ? 'vertical' : 'horizontal', () => null),
+        width, height, side: editorOpen ? await editor.getAttribute('data-side') : null,
+        title: editorOpen ? await editor.getByRole('heading', { name: '已选 3 格' }).textContent() : null,
         selected: await selected(),
         overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       })
     }
+    await cell('11:00').press('Enter')
+    await editor.waitFor()
+    const rangeTitle = await editor.getByRole('heading', { name: '已选 3 格' }).textContent()
     await page.keyboard.press('Escape')
     await editor.waitFor({ state: 'hidden' })
     await page.evaluate(() => new Promise(requestAnimationFrame))
     const afterEscape = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
-    result[reducedMotion] = { ranges, viewports, afterEscape }
+    result[reducedMotion] = { ranges, viewports, rangeTitle, afterEscape }
   }
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 390, height: 620 })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
-  const start = await center('09:00')
-  const end = await center('11:00')
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', [x, y]: readonly number[]) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  await touch('touchStart', start)
-  await touch('touchMove', end)
-  await touch('touchEnd', end)
+  await page.getByRole('button', { name: '选择多格', exact: true }).click()
+  async function tap(hour: string) {
+    await cell(hour).scrollIntoViewIfNeeded()
+    const [x, y] = await center(hour)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await tap('09:00')
+  await tap('11:00')
+  await editor.waitFor()
   const touchSelected = await selected()
   const touchOpen = await editor.isVisible()
   let writes = 0
@@ -270,6 +279,97 @@ test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ pa
     .toMatchSnapshot('schedule-matrix-interruption.json')
 })
 
+test('单日可切换到继承的星期，格子草稿与输入焦点跨视口续接', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service)
+  const { items } = await data('GET', '/activity-tags')
+  const work = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK')
+  await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '09:00', endTime: '10:00', activityTagId: work.activityTagId, fixedOccupied: false },
+    { startTime: '11:00', endTime: '12:00', activityTagId: work.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] })
+  for (const index of Array.from({ length: 16 }, (_, index) => index + 1)) {
+    await data('POST', '/activity-tags', { name: `需要集中时间的活动标签 ${index}`, category: 'TASK', colorKey: 'work' })
+  }
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 620 })
+  await page.goto(service.url + '/schedule')
+  const visibleDays = () => page.locator('.schedule-matrix-body [role="group"]:visible').evaluateAll(columns =>
+    columns.map(column => column.getAttribute('aria-label')))
+  const day = page.getByRole('combobox', { name: '显示日期' })
+  const saturdayCell = page.getByRole('button', { name: '星期六 09:00 – 10:00 工作' })
+  await day.waitFor()
+  const initial = { value: await day.inputValue(), days: await visibleDays() }
+  await day.selectOption({ label: '周六' })
+  await saturdayCell.waitFor()
+  const saturday = { value: await day.inputValue(), days: await visibleDays() }
+
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' })
+  const start = editor.getByRole('textbox', { name: '开始时间' })
+  const wheel = page.getByRole('dialog', { name: '开始时间滚轮' })
+  const apply = editor.getByRole('button', { name: '应用到草稿', exact: true })
+  await saturdayCell.press('Enter')
+  const editorTitle = await editor.getByRole('heading', { name: '周六', exact: true }).textContent()
+  await start.fill('09:15')
+  await start.press('End')
+  await start.press('Shift+ArrowLeft')
+  const readInput = () => start.evaluate((input: HTMLInputElement) => ({
+    value: input.value, focused: document.activeElement === input,
+    selection: [input.selectionStart, input.selectionEnd],
+  }))
+  const inSheet = await readInput()
+  async function resize(width: number, height: number) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    await editor.waitFor()
+    return readInput()
+  }
+  const inPopover = await resize(768, 620)
+  const returnedToSheet = await resize(390, 620)
+  await start.press('ArrowRight')
+  await wheel.waitFor()
+  await start.press('Escape')
+  await wheel.waitFor({ state: 'hidden' })
+  const afterClosingWheel = await readInput()
+  const content = editor.locator('.schedule-editor-body')
+  const beforeScroll = (await apply.boundingBox())!
+  const contentScrolled = await content.evaluate(element => {
+    element.scrollTop = element.scrollHeight
+    return element.scrollTop > 0
+  })
+  const afterScroll = (await apply.boundingBox())!
+  const footer = { contentScrolled, staysAtSameHeight: beforeScroll.y === afterScroll.y,
+    withinViewport: afterScroll.y + afterScroll.height <= 620 }
+  await page.keyboard.press('Escape')
+  await editor.waitFor({ state: 'hidden' })
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())))
+  const afterClosingEditor = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+
+  await day.selectOption({ label: '基础模板' })
+  const returnedToBase = await visibleDays()
+  await day.selectOption({ label: '周六' })
+  await saturdayCell.click()
+  await editor.getByRole('button', { name: '清空未安排', exact: true }).click()
+  await editor.waitFor({ state: 'hidden' })
+  const cleared = await page.getByRole('button', { name: '星期六 09:00 – 10:00 未安排' }).getAttribute('aria-label')
+  const getTemplate = async () => (await data('GET', '/schedule')).template
+  const beforeSave = (await getTemplate()).weekdayOverrides.length
+  await page.getByRole('button', { name: '保存作息', exact: true }).click()
+  await page.getByText('已保存', { exact: true }).waitFor()
+  const { baseSlots, weekdayOverrides } = await getTemplate()
+  const times = (slots: { startTime: string, endTime: string }[]) => slots.map(slot => [slot.startTime, slot.endTime])
+  const saved = { base: times(baseSlots), overrides: weekdayOverrides.map(({ weekday, slots }: {
+    weekday: number, slots: { startTime: string, endTime: string }[],
+  }) => [weekday, times(slots)]) }
+  await page.reload()
+  await day.selectOption({ label: '周六' })
+  const reloaded = await page.getByRole('button', { name: '星期六 09:00 – 10:00 未安排' }).getAttribute('aria-label')
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(JSON.stringify({ initial, saturday, editorTitle, inSheet, inPopover, returnedToSheet, afterClosingWheel, afterClosingEditor,
+    footer, returnedToBase, cleared, beforeSave, saved, reloaded, overflow }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-single-day-edit.json')
+})
+
 test('当前格有并发改动时并列显示值，处理后保留另一格和其他字段', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service)
   const { items } = await data('GET', '/activity-tags')
@@ -283,8 +383,8 @@ test('当前格有并发改动时并列显示值，处理后保留另一格和�
   const base = page.getByRole('group', { name: '基础模板', exact: true })
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   await base.getByRole('button', { name: /^基础模板 10:00 –/ }).click()
-  await editor.getByRole('checkbox', { name: '固定占用' }).check()
-  await editor.getByRole('button', { name: '完成', exact: true }).click()
+  await editor.getByRole('switch', { name: '固定占用' }).click()
+  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
   await base.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
   await editor.getByRole('button', { name: '学习', exact: true }).click()
   await editor.getByLabel('开始时间', { exact: true }).fill('09:20')
@@ -298,14 +398,14 @@ test('当前格有并发改动时并列显示值，处理后保留另一格和�
   const conflict = await comparison.innerText({ timeout: 2500 })
     .then(text => text.split('\n').filter(Boolean), () => null)
   const atConflict = conflict && {
-    completeDisabled: await editor.getByRole('button', { name: '完成', exact: true }).isDisabled(),
+    completeDisabled: await editor.getByRole('button', { name: '应用到草稿', exact: true }).isDisabled(),
     otherEnd: await editor.getByLabel('结束时间', { exact: true }).inputValue(),
     otherTag: await editor.getByRole('button', { pressed: true }).allTextContents(),
-    matrix: await page.getByText('1 处未保存', { exact: true }).count(),
+    matrix: await page.getByRole('region', { name: '保存作息' }).getByRole('status').ariaSnapshot(),
   }
   if (conflict) {
     await comparison.getByRole('button', { name: '使用当前值' }).click()
-    await editor.getByRole('button', { name: '完成', exact: true }).click()
+    await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
     await page.getByRole('button', { name: '保存作息', exact: true }).click()
     await page.getByText('已保存', { exact: true }).waitFor()
   }
@@ -323,7 +423,7 @@ test('保存回执存在但读回失败时保留待核实，随后读回确认�
   await page.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   await editor.getByRole('button', { name: '工作', exact: true }).click()
-  await editor.getByRole('button', { name: '完成', exact: true }).click()
+  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
   let puts = 0
   let readsFailed = 0
   await page.route('**/api/schedule/template', async route => {

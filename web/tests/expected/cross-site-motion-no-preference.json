@@ -31,7 +31,7 @@
     "blockedWithoutTask": true
   },
   "busy": {
-    "ax": "- region \"保存作息\":\n  - strong: 正在保存",
+    "ax": "- region \"保存作息\":\n  - status:\n    - strong: 正在保存",
     "announcement": {
       "sameRegion": true,
       "live": true,

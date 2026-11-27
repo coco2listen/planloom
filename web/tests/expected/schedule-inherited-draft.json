@@ -1,24 +1,60 @@
 {
-  "draft": {
-    "header": "周四",
-    "status": "1 处未保存"
+  "opened": {
+    "activeLabel": [
+      "学习"
+    ],
+    "inherited": true,
+    "dirty": []
   },
-  "discarded": {
-    "header": false,
-    "saveBar": false
+  "afterClose": {
+    "inherited": true,
+    "dirty": [],
+    "focusedOnCell": true
+  },
+  "discardedEdit": {
+    "inherited": true,
+    "dirty": []
+  },
+  "unchangedApply": {
+    "inherited": true,
+    "dirty": []
+  },
+  "explicit": {
+    "detached": true,
+    "dirty": [
+      "1 处未保存"
+    ],
+    "sameCell": "星期四 14:00 – 15:00 学习"
+  },
+  "removed": {
+    "undo": true,
+    "dirty": [],
+    "sameCell": "星期四 14:00 – 15:00 学习"
+  },
+  "restored": {
+    "detached": true,
+    "dirty": [
+      "1 处未保存"
+    ]
   },
   "reentry": {
     "activeLabel": [
       "学习"
     ],
-    "header": true,
-    "undo": false
+    "header": false,
+    "undo": true
   },
   "overrides": [
     [
       3,
       [
         "复习"
+      ]
+    ],
+    [
+      4,
+      [
+        "学习"
       ]
     ]
   ]
