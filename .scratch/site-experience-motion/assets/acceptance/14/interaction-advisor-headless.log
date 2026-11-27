@@ -1,0 +1,83 @@
+
+Running 11 tests using 1 worker
+
+(node:18746) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/11] web/tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference
+[2/11] web/tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce
+[3/11] web/tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划
+[4/11] web/tests/goal-pending-review.spec.ts:189:1 › 暂扣单项和多项审核的真实回执时保按键焦点，结果不抢走已转移的焦点
+[5/11] web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke
+[6/11] web/tests/permanent-goal-task.spec.ts:298:1 › 窄屏任务删除先核对内容，取消保留任务且可立即重开
+[7/11] web/tests/permanent-goal-task.spec.ts:471:3 › 正式画板 › 任务删除弹窗对照双视口正式画板
+[8/11] web/tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针
+[9/11] web/tests/schedule-direct-edit.spec.ts:101:1 › 同一规划空间重连、换进程和重载后保留两层草稿及输入焦点
+[10/11] web/tests/settings-sections.spec.ts:225:1 › 数据锚点穿过窄屏断点和上方读回，仍可用滚轮、键盘、指针接管
+[11/11] web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次
+  1) web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 ───────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -4,11 +4,11 @@
+           "offline": {
+             "offset": 0,
+             "focused": true,
+             "cacheMessages": 1,
+             "moveDisabled": true,
+      -      "status": "状态待核实",
+      +      "status": "正常使用",
+             "overflow": 0
+           },
+           "recovered": {
+             "offset": 0,
+             "focused": true,
+      @@ -22,11 +22,11 @@
+           "offline": {
+             "offset": 0,
+             "focused": true,
+             "cacheMessages": 1,
+             "moveDisabled": true,
+      -      "status": "状态待核实",
+      +      "status": "正常使用",
+             "overflow": 0
+           },
+           "recovered": {
+             "offset": 0,
+             "focused": true,
+
+
+      Snapshot: settings-disconnected-position.json
+
+
+      313 |     observations.push({ width: viewport.width, offline, recovered })
+      314 |   }
+    > 315 |   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('settings-disconnected-position.json')
+          |                                                        ^
+      316 | })
+      317 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/settings-sections.spec.ts:315:56
+
+    attachment #1: settings-disconnected-position (application/json) ───────────────────────────────
+    Expected: web/tests/expected/settings-disconnected-position.json
+    Received: ../../../../tmp/planloom-14-interaction.JLzcjm/playwright/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/settings-disconnected-position-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-14-interaction.JLzcjm/playwright/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/attachments/服务日志-e0e72d0b9f7148a5907795c2d7aa5887bdb93b95.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-14-interaction.JLzcjm/playwright/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-14-interaction.JLzcjm/playwright/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-14-interaction.JLzcjm/playwright/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 ────────────────────────
+  10 passed (1.2m)

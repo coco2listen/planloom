@@ -1,0 +1,59 @@
+
+Running 1 test using 1 worker
+
+(node:24624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/1] web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑
+  1) web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑 ─────────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,10 +1,10 @@
+       {
+         "pending": "规则与决策\n1",
+         "after": "规则与决策",
+         "toast": "新规则已生效",
+      -  "focusAfterConfirm": "新规则已生效",
+      +  "focusAfterConfirm": "BODY",
+         "focusAfterTab": "编辑正文",
+         "focus": "编辑正文",
+         "restored": "每周完成两次模拟面试。",
+         "updated": "每周完成两次模拟面试。",
+         "inputFailure": "请输入规则正文。",
+
+
+      Snapshot: rules-browser.json
+
+
+      42 |   expect(JSON.stringify({ pending, after: await nav.innerText(), toast, focusAfterConfirm, focusAfterTab,
+      43 |     focus, restored, updated, inputFailure, invalidSaveBlocked }, null, 2))
+    > 44 |     .toMatchSnapshot('rules-browser.json')
+         |      ^
+      45 | })
+      46 |
+      47 | test('规则页核对适用范围并恢复目标范围已清空的规则', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/rules-browser.spec.ts:44:6
+
+    attachment #1: rules-browser (application/json) ────────────────────────────────────────────────
+    Expected: web/tests/expected/rules-browser.json
+    Received: ../../../../tmp/planloom-14-interaction.JLzcjm/rules-red/rules-browser-规则页就地审核新规则，确认后显示规则与正文编辑/rules-browser-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-14-interaction.JLzcjm/rules-red/rules-browser-规则页就地审核新规则，确认后显示规则与正文编辑/attachments/服务日志-ea5803462d34abfb136115ce4dc39a35208ec7a9.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-14-interaction.JLzcjm/rules-red/rules-browser-规则页就地审核新规则，确认后显示规则与正文编辑/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-14-interaction.JLzcjm/rules-red/rules-browser-规则页就地审核新规则，确认后显示规则与正文编辑/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-14-interaction.JLzcjm/rules-red/rules-browser-规则页就地审核新规则，确认后显示规则与正文编辑/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  1 failed
+    web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑 ──────────────────────────────────

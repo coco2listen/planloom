@@ -1,0 +1,128 @@
+
+Running 2 tests using 1 worker
+
+(node:22974) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后自动核实已永久删除的执行时段并解锁原日期
+  1) tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后自动核实已永久删除的执行时段并解锁原日期 ────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -11,14 +11,14 @@
+             "code": "RESOURCE_DELETED",
+             "sameKey": true,
+             "sameBody": true
+           }
+         ],
+      -  "message": "原执行时段已永久删除。",
+      -  "dialog": false,
+      -  "recovery": false,
+      -  "canStart": true,
+      +  "message": "读取失败：找不到执行时段",
+      +  "dialog": true,
+      +  "recovery": true,
+      +  "canStart": false,
+         "route": "/day/2026-11-20",
+         "plan": {
+           "version": 1,
+           "running": false,
+           "segments": 0
+
+
+      Snapshot: day-timer-deleted-receipt.json
+
+
+      195 |       route: new URL(page.url()).pathname,
+      196 |       plan: { version: plan.formalPlan.versionNo, running: !!plan.runningTimer, segments: plan.items[0].execution.segments.length },
+    > 197 |     }, null, 2) + '\n').toMatchSnapshot(firstReadFails ? 'day-timer-deleted-receipt-retry.json' : 'day-timer-deleted-receipt.json')
+          |                         ^
+      198 |   })
+      199 | }
+      200 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/day-command-recovery.spec.ts:197:25
+
+    attachment #1: day-timer-deleted-receipt (application/json) ────────────────────────────────────
+    Expected: tests/expected/day-timer-deleted-receipt.json
+    Received: ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后自动核实已永久删除的执行时段并解锁原日期/day-timer-deleted-receipt-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后自动核实已永久删除的执行时段并解锁原日期/attachments/服务日志-d4bafffed02f1cbbb4eb0a69008c5b90de4478f5.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后自动核实已永久删除的执行时段并解锁原日期/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后自动核实已永久删除的执行时段并解锁原日期/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后自动核实已永久删除的执行时段并解锁原日期/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:22991) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/2] tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后重试核实已永久删除的执行时段并解锁原日期
+  2) tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后重试核实已永久删除的执行时段并解锁原日期 ────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -16,14 +16,14 @@
+             "code": "RESOURCE_DELETED",
+             "sameKey": true,
+             "sameBody": true
+           }
+         ],
+      -  "message": "原执行时段已永久删除。",
+      -  "dialog": false,
+      -  "recovery": false,
+      -  "canStart": true,
+      +  "message": "读取失败：找不到执行时段",
+      +  "dialog": true,
+      +  "recovery": true,
+      +  "canStart": false,
+         "route": "/day/2026-11-20",
+         "plan": {
+           "version": 1,
+           "running": false,
+           "segments": 0
+
+
+      Snapshot: day-timer-deleted-receipt-retry.json
+
+
+      195 |       route: new URL(page.url()).pathname,
+      196 |       plan: { version: plan.formalPlan.versionNo, running: !!plan.runningTimer, segments: plan.items[0].execution.segments.length },
+    > 197 |     }, null, 2) + '\n').toMatchSnapshot(firstReadFails ? 'day-timer-deleted-receipt-retry.json' : 'day-timer-deleted-receipt.json')
+          |                         ^
+      198 |   })
+      199 | }
+      200 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/day-command-recovery.spec.ts:197:25
+
+    attachment #1: day-timer-deleted-receipt-retry (application/json) ──────────────────────────────
+    Expected: tests/expected/day-timer-deleted-receipt-retry.json
+    Received: ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后重试核实已永久删除的执行时段并解锁原日期/day-timer-deleted-receipt-retry-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后重试核实已永久删除的执行时段并解锁原日期/attachments/服务日志-65053d88c943c59999406bcad501672a55a3a65e.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后重试核实已永久删除的执行时段并解锁原日期/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后重试核实已永久删除的执行时段并解锁原日期/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-ex01-red.PwVoI7/results/day-command-recovery-计时回执丢失后重试核实已永久删除的执行时段并解锁原日期/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  2 failed
+    tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后自动核实已永久删除的执行时段并解锁原日期 ─────────────────────────
+    tests/day-command-recovery.spec.ts:144:3 › 计时回执丢失后重试核实已永久删除的执行时段并解锁原日期 ─────────────────────────

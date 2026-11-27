@@ -1,0 +1,9 @@
+
+Running 2 tests using 1 worker
+
+(node:38784) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/goal-archive-browser.spec.ts:144:1 › 换进程核实同一规划空间时，已提交的归档仍可撤销 (6.0s)
+  ✓  2 web/tests/goal-archive-browser.spec.ts:196:1 › 旧进程预检回执晚到时，撤销按原请求核实后可重试 (6.1s)
+
+  2 passed (12.4s)

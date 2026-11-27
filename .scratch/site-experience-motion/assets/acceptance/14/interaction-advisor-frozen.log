@@ -1,0 +1,15 @@
+26a3b34af73600f8e48e8ee27e8a9765ab12cc75
+73b1e8d6b82f23fbc9622fd732a2bc87c32375834e4144d1ce8ffb371ad543ea  /tmp/planloom-14-interaction.JLzcjm/frozen-26a3b34.jar
+
+Running 6 tests using 1 worker
+
+(node:48635) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/6] web/tests/day-command-recovery.spec.ts:205:3 › 计时重放返回 410 时按原键区分已提交后删除
+[2/6] web/tests/permanent-goal-task.spec.ts:471:3 › 正式画板 › 任务删除弹窗对照双视口正式画板
+[3/6] web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑
+[4/6] web/tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针
+[5/6] web/tests/settings-visual.spec.ts:246:3 › 同一进程拒绝对已被替换的规划空间安排取消更换
+[6/6] web/tests/settings-visual.spec.ts:246:3 › 同一进程拒绝对已被替换的规划空间安排现在重启
+  6 passed (1.2m)

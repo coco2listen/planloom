@@ -1,0 +1,97 @@
+{
+  "jarSHA256": "47e6a4bc26e6e05ff4876a822d2d987a9d3e89219bcbc411d385c3f3662100c4",
+  "oldPid": 37184,
+  "scheduleX": [
+    200,
+    "SUCCESS"
+  ],
+  "xId": "37d64365-a584-47a3-9ed7-22c929f6bb10",
+  "restartForX": [
+    200,
+    "SUCCESS"
+  ],
+  "checkpoint": "PAUSED planloom-restart 1",
+  "cancelX": [
+    200,
+    "SUCCESS"
+  ],
+  "scheduleY": [
+    200,
+    "SUCCESS"
+  ],
+  "yId": "d526c9fe-8877-4d46-a038-b30a86d4f03a",
+  "newPid": 37264,
+  "projection": {
+    "scheduleX": [
+      [
+        200,
+        "SUCCESS"
+      ],
+      [
+        "X",
+        "NEW",
+        false
+      ]
+    ],
+    "restartForX": [
+      200,
+      "SUCCESS"
+    ],
+    "checkpoint": "PAUSED planloom-restart 1",
+    "whilePaused": {
+      "sameOldPid": true,
+      "activeSpace": "原规划空间",
+      "pendingBeforeCancel": [
+        "X",
+        "NEW",
+        false
+      ],
+      "cancelX": [
+        [
+          200,
+          "SUCCESS"
+        ],
+        null
+      ],
+      "scheduleY": [
+        [
+          200,
+          "SUCCESS"
+        ],
+        [
+          "Y",
+          "NEW",
+          false
+        ]
+      ],
+      "pendingReadback": [
+        "Y",
+        "NEW",
+        false
+      ],
+      "differentRelocationIds": true,
+      "yPersisted": true
+    },
+    "afterResume": {
+      "debuggerExit": 0,
+      "differentPid": true,
+      "health": [
+        "planloom",
+        "UP"
+      ],
+      "managedBefore": "MANAGED",
+      "managedAfter": "MANAGED",
+      "launchdPidMatches": true,
+      "ownsLaunchJob": true,
+      "activeSpace": "Y",
+      "databaseIsY": true,
+      "planningSpaceStatus": "AVAILABLE",
+      "pending": null,
+      "persistedWorkspace": "Y",
+      "xExists": false,
+      "sourceDatabaseRetained": true,
+      "yIntegrity": "ok"
+    }
+  },
+  "result": "通过"
+}

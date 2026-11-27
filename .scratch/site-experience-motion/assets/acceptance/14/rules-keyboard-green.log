@@ -1,0 +1,13 @@
+
+Running 6 tests using 1 worker
+
+(node:26394) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/6] web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑
+[2/6] web/tests/rules-browser.spec.ts:47:1 › 规则页核对适用范围并恢复目标范围已清空的规则
+[3/6] web/tests/rules-browser.spec.ts:106:1 › 确认已失效的规则提议时显示真实结果和导航计数
+[4/6] web/tests/rules-browser.spec.ts:133:1 › 业务日切换后在原规则页刷新生效状态并保留显示选项
+[5/6] web/tests/rules-browser.spec.ts:155:1 › 窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本
+[6/6] web/tests/rules-browser.spec.ts:225:1 › 窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围
+  6 passed (29.2s)

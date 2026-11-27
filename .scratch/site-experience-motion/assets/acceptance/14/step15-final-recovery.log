@@ -1,0 +1,17 @@
+
+Running 6 tests using 3 workers
+
+(node:46728) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46730) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46729) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/workspace-recovery.spec.ts:114:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (7.2s)
+  ✓  3 web/tests/goal-archive-browser.spec.ts:144:1 › 换进程核实同一规划空间时，已提交的归档仍可撤销 (7.2s)
+  ✓  5 web/tests/goal-archive-browser.spec.ts:196:1 › 旧进程预检回执晚到时，撤销按原请求核实后可重试 (7.1s)
+  ✓  4 web/tests/workspace-recovery.spec.ts:169:1 › 旧页面在核实新规划空间前不会显示新库任务 (8.6s)
+  ✓  2 web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 (19.5s)
+  ✓  6 web/tests/workspace-recovery.spec.ts:264:1 › 首次设置的引导请求未返回时，旧业务日期也不能写入新规划空间 (6.1s)
+
+  6 passed (22.4s)

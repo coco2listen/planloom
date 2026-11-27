@@ -1,0 +1,71 @@
+
+Running 2 tests using 1 worker
+
+(node:38682) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/goal-archive-browser.spec.ts:144:1 › 换进程核实同一规划空间时，已提交的归档仍可撤销 (7.1s)
+  ✘  2 web/tests/goal-archive-browser.spec.ts:196:1 › 旧进程预检回执晚到时，撤销按原请求核实后可重试 (6.0s)
+
+
+  1) web/tests/goal-archive-browser.spec.ts:196:1 › 旧进程预检回执晚到时，撤销按原请求核实后可重试 ────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,16 +1,7 @@
+       {
+      -  "pending": 1,
+      -  "requests": [
+      -    [
+      -      "/unarchive/result",
+      -      2
+      -    ],
+      -    [
+      -      "/unarchive",
+      -      2
+      -    ]
+      -  ],
+      -  "sameKey": true,
+      -  "archived": false,
+      -  "version": 3
+      +  "pending": 0,
+      +  "requests": [],
+      +  "sameKey": false,
+      +  "archived": true,
+      +  "version": 2
+       }
+
+
+      Snapshot: goal-archive-restart-preflight.json
+
+
+      249 |       sameKey: Boolean(attempts[0]?.key && attempts[0].key === attempts[1]?.key),
+      250 |       archived: Boolean(final.archivedAt), version: final.version }, null, 2) + '\n')
+    > 251 |       .toMatchSnapshot('goal-archive-restart-preflight.json')
+          |        ^
+      252 |   } finally {
+      253 |     releaseOld.resolve()
+      254 |     releaseNew.resolve()
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/goal-archive-browser.spec.ts:251:8
+
+    attachment #1: goal-archive-restart-preflight (application/json) ───────────────────────────────
+    Expected: web/tests/expected/goal-archive-restart-preflight.json
+    Received: ../../../../tmp/planloom-archive-restart-red-r2/goal-archive-browser-旧进程预检回执晚到时，撤销按原请求核实后可重试/goal-archive-restart-preflight-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-archive-restart-red-r2/goal-archive-browser-旧进程预检回执晚到时，撤销按原请求核实后可重试/attachments/服务日志-e33530b5d14eadeccee9c74bacc331fcbc6f18d7.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-archive-restart-red-r2/goal-archive-browser-旧进程预检回执晚到时，撤销按原请求核实后可重试/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-archive-restart-red-r2/goal-archive-browser-旧进程预检回执晚到时，撤销按原请求核实后可重试/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-archive-restart-red-r2/goal-archive-browser-旧进程预检回执晚到时，撤销按原请求核实后可重试/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/goal-archive-browser.spec.ts:196:1 › 旧进程预检回执晚到时，撤销按原请求核实后可重试 ─────────────────────────
+  1 passed (13.4s)

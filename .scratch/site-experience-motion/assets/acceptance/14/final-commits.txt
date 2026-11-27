@@ -1,0 +1,109 @@
+44e2912e 用同一份健康回执核实路由进程归属
+f132cf96 减少切日核实与正式计划渲染的重复工作
+f527c2a6 减少作息选区和滚轮编辑的重复渲染
+46d1b45d 自动核实日计划回执期间保持提交忙态
+26a3b34a 按已确认的安排核实搬迁取消和重启
+6aebdfa3 核对计时重放遇到时段删除后的原回执
+790675c8 绑定欢迎状态读回前的业务请求
+61d2419b 修复全站验收的进程隔离、写入核实和规则焦点
+4ab726a1 保持设置断线前后的区块位置
+6f666a8a 避免冷启动重复核实同一服务进程
+f6508b53 记录作息回执恢复后的单次保存播报（12）
+c4649612 集成全站状态播报、焦点和减少动态（12）
+c7b9127a 保持跨页操作的焦点并尊重减动态（12）
+814dc748 集成本地服务与 MCP 对原规划空间的写入恢复（11）
+801b2386 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-11
+7237ae76 保留 MCP 结果核实的原规划空间（11）
+6d7b58e9 集成规则与决策续作及稳定统计（09）
+a05c65a2 保留统计不可用周期箭头的视觉状态
+7fe09e74 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-09
+24370da5 约束统计长范围名称和尺寸变化时的根溢出
+26e87093 决策重读恢复焦点并补验窄屏规则审核
+35ec08fb 集成设置按组读回与规划空间恢复（10）
+db920602 同步正式计划回执文档及 OpenAPI 检查
+ba5475e4 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-09
+3a137ba4 在历史入口恢复数据区锚点后释放页面滚动
+a1ea9199 补齐正式计划项回执接口的 Javadoc（06）
+5a9d924a 核对可空写入回执及复用的响应定义
+25151c95 保持异常状态的设置入口和标签返回焦点
+721b5931 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-09
+26a16246 同步共用服务进程写入校验
+72b8a7e8 保护历史入口、原进程写入与核实后的焦点
+e7abd511 统计读回后恢复焦点并补齐图表可访问描述
+96a9c510 规则正文冲突保留两值、来源和键盘续作
+193734d9 拒绝切换规划空间后的旧进程写入（10）
+fa63af18 同步 06 日视图与历史集成
+a3ad0613 用原请求核实业务日期与作息偏好写入
+5587410b 保持同空间编辑上下文并核实服务重接
+33b11411 按所选统计周期导航并保留完整读回视图
+26c63212 集成日视图、计划项目读回和复习轮次返程（06）
+2d264453 验证较新草稿重新审核和正式计划版本重读
+6204473b Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-06
+d4076bd0 刷新后按原计划请求收敛并让窄屏复盘长名称换行
+9e6e22f6 归档读回后按已渲染反馈恢复焦点
+4360d673 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-06
+99eb21d6 正式计划项被另端移除后核实旧写入并定位邻项
+a9b304d6 集成执行表单的输入保护和原请求核实（05）
+c80c4627 跨日视图定位复习轮次并返回原入口
+bb3b0f91 保留读回所见干净反馈字段的原文字（05）
+122096fa Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-05
+6dfc744f 核对执行对象删除后的原请求回执（05）
+8371d432 补验执行草稿的选择范围和空间隔离（05）
+bb903ae3 集成目标筛选变化后的键盘衔接（08）
+c1df8701 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-06
+1d8dc582 按原请求核实正式计划写入并恢复计划项附近焦点
+13d93a7d 目标改名移出筛选后恢复列表焦点
+0a78a7a4 同步全站体验集成分支与执行表单标识
+8887cdf6 隔离并恢复执行表单，逐字段保留本地修改（05）
+0aa3a4a6 集成目标任务编辑、审核与历史切片（08）
+366af528 从当日返回任务执行历史并衔接键盘焦点
+bb1e2e90 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-08
+f361e6f1 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-06
+49342543 集成删除影响预览和稳定返程（07）
+1b8e1229 Merge commit 'd4bb481f' into coco8talk/site-experience-08
+f1b72f87 让窄屏草稿的长名称和理由在原位换行（06）
+af4c58a2 目标编辑读回同值后仍保留原请求待重试
+25e17458 跨页保留待核实删除并恢复计划外活动区域焦点
+acb57e4c Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-08
+2bac1a77 保留历史翻页及任务待确认变更的键盘焦点
+02dd803e Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-05
+a1b2fb0d 保护执行备注与反馈草稿并核实原请求（05）
+d4bb481f 删除确认后立即返回原任务列表并保留焦点
+aeb882a3 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-07
+1c5b21c1 集成已验的日计划任务返程切片（06）
+8aac7c61 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-06
+8e03bcfc 从任务返程恢复日计划的原位置和焦点（06）
+04ea7cf0 让目标属性在服务换进程后保稿并更新干净字段
+3529227e Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-07
+3dd07b1d 核对任务永久删除范围，过期重核并读回待核实结果
+8056c60c 集成已验的任务返回、编辑和目标审核切片（08）
+7f1bd321 统一跨旅程按进程读取的规划空间数据
+7f24d839 让任务编辑在服务恢复后续作并更新新建任务提示
+f7bfc281 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-08
+f281b4c4 集成页面入口、首次引导和窄屏导航（04）
+3f343fd5 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-08
+5638cf5c 任务移出筛选列表后保留相邻行焦点
+f7705cd2 同步站点体验集成分支到入口切片（04）
+383957af 集成草稿发布、计时与复盘切片（01）
+838d55da 按规划空间隔离日计划待核实请求
+cc2b778b Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-04
+b77fc9e2 接续首次引导的键盘焦点与双项状态读回（04）
+69302477 稳定首页分流并为无效业务日期提供返程（04）
+2850e7d4 Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-08
+bff3bcaf 保留目标审核忙态及晚到回执的键盘焦点（08）
+cb126079 同步作息编辑切片后的集成分支
+afcea292 集成作息直接编辑与断线续作（03）
+ade3355d 补验作息滚轮快速松手、再按及减少动态
+44c3453a 同步全站体验集成分支进展
+594c8f03 按原请求核实草稿裁决和计时结果
+134f1dac 使作息核实用例名符合项目检查
+03f5cd39 保持格内编辑时周矩阵布局并在视口变化时取消手势
+caa4f5e8 记录作息模板保存和结果核实的接口覆盖
+9aa08bed Merge branch 'coco8talk/site-experience-motion' into coco8talk/site-experience-03
+a298969e 修复作息矩阵与滚轮中断并接续同一空间草稿
+657ca661 集成目标归档与撤销切片（02）
+1e5919d2 让目标归档和撤销跨详情与列表接续
+b35cee52 验证窄屏触点、待确认徽标与断线组合（04）
+2b630ae9 为前端未知路径提供键盘返程（04）
+335a9310 让主导航键盘顺序跟随窄屏视觉布局（04）
+cbf1e28b 为主导航统一启用窄屏布局（04）
