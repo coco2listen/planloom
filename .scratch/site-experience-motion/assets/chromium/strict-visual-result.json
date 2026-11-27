@@ -1,0 +1,10 @@
+{
+  "expected": 0,
+  "unexpected": 1,
+  "flaky": 0,
+  "skipped": 0,
+  "suite": "permanent-goal-task.spec.ts",
+  "case": "任务删除弹窗对照双视口正式画板",
+  "diff": "@@ -2,19 +2,19 @@\n     {\n       \"caseName\": \"task-preview\",\n       \"viewport\": 1440,\n       \"size\": [\n         520,\n  -      284\n  +      268\n       ],\n  -    \"withinTolerance\": true\n  +    \"withinTolerance\": false\n     },\n     {\n       \"caseName\": \"task-preview\",\n       \"viewport\": 1366,\n       \"size\": [\n         520,\n  -      284\n  +      268\n       ],\n  -    \"withinTolerance\": true\n  +    \"withinTolerance\": false\n     }\n   ]",
+  "snapshot": "permanent-goal-task-formal.json"
+}

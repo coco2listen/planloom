@@ -1,0 +1,54 @@
+{
+  "month": {
+    "search": "",
+    "period": "月",
+    "date": "2026年11月",
+    "active": "BODY",
+    "status": [],
+    "chart": {
+      "top": 318,
+      "height": 302,
+      "bucketCount": "30"
+    },
+    "analysisTop": 636,
+    "overflow": 0
+  },
+  "dayWaiting": {
+    "search": "?period=DAY",
+    "period": "日",
+    "date": "2026年11月",
+    "active": "BUTTON",
+    "status": [],
+    "chart": {
+      "top": 318,
+      "height": 302,
+      "bucketCount": "30"
+    },
+    "analysisTop": 636,
+    "overflow": 0
+  },
+  "dayArrived": {
+    "search": "?period=DAY&anchor=2026-10-01",
+    "period": "日",
+    "date": "10月1日 周四",
+    "active": "上一个周期",
+    "status": [],
+    "analysisTop": 318,
+    "overflow": 0
+  },
+  "zoneArrived": {
+    "search": "?period=DAY&anchor=2026-10-01",
+    "period": "日",
+    "date": "10月1日 周四",
+    "active": "上一个周期",
+    "status": [],
+    "chart": {
+      "top": 318,
+      "height": 302,
+      "bucketCount": "6"
+    },
+    "analysisTop": 636,
+    "overflow": 0
+  },
+  "requestedDay": "2026-10-01"
+}

@@ -1,0 +1,62 @@
+{
+  "no-preference": {
+    "atSubmit": {
+      "focus": {
+        "tag": "BODY"
+      },
+      "loading": "true",
+      "closeDisabled": true,
+      "buttonDisabled": true
+    },
+    "reviewShowsBusyText": true,
+    "stillPending": true,
+    "beforeCompletion": {
+      "tag": "A",
+      "label": "设置"
+    },
+    "backend": "APPLIED",
+    "writes": [
+      200
+    ],
+    "result": "已执行「完成订单接口」的里程碑延期",
+    "afterCompletion": {
+      "tag": "DIV",
+      "label": "已执行「完成订单接口」的里程碑延期"
+    },
+    "focusStayed": false,
+    "afterTab": {
+      "tag": "BUTTON",
+      "label": "目标属性"
+    }
+  },
+  "reduce": {
+    "atSubmit": {
+      "focus": {
+        "tag": "BODY"
+      },
+      "loading": "true",
+      "closeDisabled": true,
+      "buttonDisabled": true
+    },
+    "reviewShowsBusyText": true,
+    "stillPending": true,
+    "beforeCompletion": {
+      "tag": "A",
+      "label": "设置"
+    },
+    "backend": "APPLIED",
+    "writes": [
+      200
+    ],
+    "result": "已执行「完成订单接口」的里程碑延期",
+    "afterCompletion": {
+      "tag": "DIV",
+      "label": "已执行「完成订单接口」的里程碑延期"
+    },
+    "focusStayed": false,
+    "afterTab": {
+      "tag": "BUTTON",
+      "label": "目标属性"
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "regression": {
+    "expected": 31,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "suites": {
+      "core-loop.spec.ts": {
+        "expected": 1
+      },
+      "goal-archive-browser.spec.ts": {
+        "expected": 4
+      },
+      "goal-edit-browser.spec.ts": {
+        "expected": 4
+      },
+      "packaged-smoke.spec.ts": {
+        "expected": 3
+      },
+      "schedule-public-states.spec.ts": {
+        "expected": 2
+      },
+      "schedule-visual.spec.ts": {
+        "expected": 10
+      },
+      "settings-sections.spec.ts": {
+        "expected": 3
+      },
+      "welcome.spec.ts": {
+        "expected": 3
+      },
+      "workspace-availability.spec.ts": {
+        "expected": 1
+      }
+    }
+  },
+  "supplemental": {
+    "expected": 82,
+    "skipped": 1,
+    "unexpected": 0,
+    "flaky": 0,
+    "suites": {
+      "day-review.spec.ts": {
+        "expected": 7
+      },
+      "goal-deletion-browser.spec.ts": {
+        "expected": 4
+      },
+      "goal-pending-review.spec.ts": {
+        "expected": 3
+      },
+      "goal-tasks-browser.spec.ts": {
+        "expected": 4
+      },
+      "integration-claude.spec.ts": {
+        "expected": 1
+      },
+      "integrations.spec.ts": {
+        "expected": 10
+      },
+      "permanent-goal-task.spec.ts": {
+        "expected": 4,
+        "skipped": 1
+      },
+      "request-protection.spec.ts": {
+        "expected": 2
+      },
+      "rules-browser.spec.ts": {
+        "expected": 4
+      },
+      "runtime-settings.spec.ts": {
+        "expected": 9
+      },
+      "settings-schedule.spec.ts": {
+        "expected": 7
+      },
+      "settings-visual.spec.ts": {
+        "expected": 6
+      },
+      "stats-core.spec.ts": {
+        "expected": 3
+      },
+      "task-execution-history.spec.ts": {
+        "expected": 1
+      },
+      "task-execution.spec.ts": {
+        "expected": 14
+      },
+      "tasks-browser.spec.ts": {
+        "expected": 2
+      },
+      "unplanned-activity.spec.ts": {
+        "expected": 1
+      }
+    }
+  },
+  "remaining": {
+    "expected": 50,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0,
+    "suites": {
+      "business-day-settings.spec.ts": {
+        "expected": 3
+      },
+      "dayplan-schedule.spec.ts": {
+        "expected": 2
+      },
+      "decisions.spec.ts": {
+        "expected": 3
+      },
+      "draft-task.spec.ts": {
+        "expected": 14
+      },
+      "draft-versions-visual.spec.ts": {
+        "expected": 2
+      },
+      "entity-history.spec.ts": {
+        "expected": 4
+      },
+      "goal-detail-browser.spec.ts": {
+        "expected": 5
+      },
+      "goal-list-browser.spec.ts": {
+        "expected": 2
+      },
+      "permanent-execution-deletion.spec.ts": {
+        "expected": 5
+      },
+      "schedule-dst.spec.ts": {
+        "expected": 1
+      },
+      "schedule-preferences.spec.ts": {
+        "expected": 5
+      },
+      "stats-analysis.spec.ts": {
+        "expected": 4
+      }
+    }
+  }
+}

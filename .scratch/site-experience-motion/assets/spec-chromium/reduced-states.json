@@ -1,0 +1,32 @@
+{
+  "save::no-preference": {
+    "animation": "spin",
+    "duration": "1s",
+    "reduced": false
+  },
+  "save::reduce": {
+    "animation": "spin",
+    "duration": "1s",
+    "reduced": true
+  },
+  "包含已归档::no-preference": {
+    "property": "transform",
+    "duration": "0.12s",
+    "reduced": false
+  },
+  "包含已归档::reduce": {
+    "property": "transform",
+    "duration": "0.12s",
+    "reduced": true
+  },
+  "标记为复习::no-preference": {
+    "property": "transform",
+    "duration": "0.15s",
+    "reduced": false
+  },
+  "标记为复习::reduce": {
+    "property": "transform",
+    "duration": "0.15s",
+    "reduced": true
+  }
+}

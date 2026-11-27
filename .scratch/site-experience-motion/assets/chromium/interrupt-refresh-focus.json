@@ -1,0 +1,67 @@
+{
+  "gestures": {
+    "no-preference": {
+      "during": 2,
+      "afterCancel": {
+        "selected": 0,
+        "editor": false,
+        "override": 0
+      },
+      "editorReopens": true,
+      "before": "09:30",
+      "movedWithPointer": true,
+      "cancelled": "09:30",
+      "returnedToCenter": true,
+      "next": "09:31",
+      "close": {
+        "wheel": false,
+        "focus": "开始时间"
+      },
+      "nearbyRotates": true
+    },
+    "reduce": {
+      "during": 2,
+      "afterCancel": {
+        "selected": 0,
+        "editor": false,
+        "override": 0
+      },
+      "editorReopens": true,
+      "before": "09:30",
+      "movedWithPointer": true,
+      "cancelled": "09:30",
+      "returnedToCenter": true,
+      "next": "09:31",
+      "close": {
+        "wheel": false,
+        "focus": "开始时间"
+      },
+      "nearbyRotates": false
+    }
+  },
+  "inputAfterRefresh": {
+    "status": 200,
+    "retained": {
+      "name": "保留我的名称",
+      "description": "保留我的说明",
+      "descriptionFocused": true
+    },
+    "focusAfterDiscard": {
+      "originalTrigger": true,
+      "activeTag": "BUTTON"
+    }
+  },
+  "deletion": {
+    "shown": {
+      "path": "/tasks/:id",
+      "closeButton": 0,
+      "visible": true
+    },
+    "after": {
+      "path": "/tasks",
+      "focus": "BODY",
+      "query": "覆盖盘点",
+      "toastVisible": false
+    }
+  }
+}

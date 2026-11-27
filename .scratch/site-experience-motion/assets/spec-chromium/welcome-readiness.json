@@ -1,0 +1,5 @@
+{
+  "status": 422,
+  "code": "WELCOME_STEP_INVALID",
+  "detail": "请先为同一个客户端安装 MCP 与 Skill，并检查 AI 集成状态。"
+}
