@@ -1,0 +1,77 @@
+
+Running 1 test using 1 worker
+
+(node:13527) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 (31.4s)
+
+
+  1) web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 ───────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,12 +1,12 @@
+       [
+         {
+           "width": 1440,
+           "offline": {
+      -      "offset": 0,
+      +      "offset": -50,
+             "focused": true,
+      -      "cacheMessages": 1,
+      +      "cacheMessages": 4,
+             "moveDisabled": true,
+             "overflow": 0
+           },
+           "recovered": {
+             "offset": 0,
+      @@ -16,13 +16,13 @@
+           }
+         },
+         {
+           "width": 390,
+           "offline": {
+      -      "offset": 0,
+      +      "offset": -72,
+             "focused": true,
+      -      "cacheMessages": 1,
+      +      "cacheMessages": 4,
+             "moveDisabled": true,
+             "overflow": 0
+           },
+           "recovered": {
+             "offset": 0,
+
+
+      Snapshot: settings-disconnected-position.json
+
+
+      311 |     observations.push({ width: viewport.width, offline, recovered })
+      312 |   }
+    > 313 |   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('settings-disconnected-position.json')
+          |                                                        ^
+      314 | })
+      315 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/settings-sections.spec.ts:313:56
+
+    attachment #1: settings-disconnected-position (application/json) ───────────────────────────────
+    Expected: web/tests/expected/settings-disconnected-position.json
+    Received: ../../../../tmp/planloom-motion-settings-red/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/settings-disconnected-position-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-settings-red/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/attachments/服务日志-7f7730a40538aeee98f9b352c5dcae3b6549225a.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-motion-settings-red/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-settings-red/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-motion-settings-red/settings-sections-设置断线与换进程时原区块位置不跳动，缓存状态只提示一次/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/settings-sections.spec.ts:274:1 › 设置断线与换进程时原区块位置不跳动，缓存状态只提示一次 ────────────────────────

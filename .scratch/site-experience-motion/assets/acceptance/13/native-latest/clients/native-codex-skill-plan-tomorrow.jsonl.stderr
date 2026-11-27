@@ -1,0 +1,3 @@
+Reading additional input from stdin...
+2026-11-26T12:25:11.098564Z ERROR codex_core::session::session: failed to load skill /private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-s4-ONQSY2/用户目录 &/Library/Application Support/Planloom/.program-ugzgle/skills/plan-tomorrow/references/review-scheduler/SKILL.md: missing YAML frontmatter delimited by ---
+2026-11-26T12:25:16.092534Z ERROR codex_models_manager::manager: failed to refresh available models: request timed out

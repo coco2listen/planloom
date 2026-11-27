@@ -1,0 +1,13 @@
+
+Running 6 tests using 1 worker
+
+(node:11134) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/packaged-smoke.spec.ts:13:1 › 打包 JAR 支持首次引导和业务页面的直达与刷新 @packaged-smoke (11.6s)
+  ✓  2 web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke (9.8s)
+  ✓  3 web/tests/packaged-smoke.spec.ts:62:1 › 打包 JAR 提供浏览器标签页图标 @packaged-smoke (9.9s)
+  ✓  4 web/tests/packaged-smoke.spec.ts:73:1 › 隔离夹具在写入前报告测试时钟回拨 @packaged-smoke (8.8s)
+  ✓  5 web/tests/workspace-recovery.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (34.6s)
+  ✓  6 web/tests/workspace-recovery.spec.ts:112:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (21.1s)
+
+  6 passed (1.6m)

@@ -1,0 +1,18 @@
+
+Running 9 tests using 2 workers
+
+(node:38168) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38169) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/packaged-smoke.spec.ts:13:1 › 打包 JAR 支持首次引导和业务页面的直达与刷新 @packaged-smoke (11.9s)
+  ✓  3 web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke (8.5s)
+  ✓  4 web/tests/packaged-smoke.spec.ts:62:1 › 打包 JAR 提供浏览器标签页图标 @packaged-smoke (9.6s)
+  ✓  2 web/tests/workspace-recovery.spec.ts:7:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (37.8s)
+  ✓  5 web/tests/packaged-smoke.spec.ts:73:1 › 隔离夹具在写入前报告测试时钟回拨 @packaged-smoke (9.7s)
+  ✓  6 web/tests/workspace-recovery.spec.ts:114:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (22.4s)
+  ✓  7 web/tests/workspace-recovery.spec.ts:169:1 › 旧页面在核实新规划空间前不会显示新库任务 (20.3s)
+  ✓  8 web/tests/workspace-recovery.spec.ts:213:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (12.8s)
+  ✓  9 web/tests/workspace-recovery.spec.ts:264:1 › 首次设置的引导请求未返回时，旧业务日期也不能写入新规划空间 (11.5s)
+
+  9 passed (1.8m)

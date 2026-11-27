@@ -1,0 +1,17 @@
+node:internal/fs/promises:1571
+  return await PromisePrototypeThen(
+         ^
+
+Error: ENOENT: no such file or directory, mkdir '/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-s4-uWQVw8/用户目录 &/.codex'
+    at async mkdir (node:internal/fs/promises:1571:10)
+    at async Promise.all (index 3)
+    at async file:///Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/13/release-chain.mjs:75:3
+    at async isolatedRoot (file:///Users/silas/workspace/planloom-site-experience-integration/local/evals/instance.ts:22:12)
+    at async file:///Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/13/release-chain.mjs:69:1 {
+  errno: -2,
+  code: 'ENOENT',
+  syscall: 'mkdir',
+  path: '/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-s4-uWQVw8/用户目录 &/.codex'
+}
+
+Node.js v24.22.3

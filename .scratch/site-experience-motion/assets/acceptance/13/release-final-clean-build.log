@@ -1,0 +1,68 @@
+
+> build
+> vite build && tsc --noEmit
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 4380 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.55 kB │ gzip:   0.31 kB
+dist/assets/index--aY768gP.css    243.79 kB │ gzip:  41.23 kB
+dist/assets/index-ChzB3nJr.js   1,825.24 kB │ gzip: 557.14 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 338ms
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------------< com.planloom:planloom >------------------------
+[INFO] Building planloom 0.0.1
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ planloom ---
+[INFO] Copying 25 resources from src/main/resources to target/classes
+[INFO] Copying 10 resources from ../web/dist to target/classes/static
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ planloom ---
+[WARNING]  Parameter 'compilerVersion' (user property 'maven.compiler.compilerVersion') is deprecated: This parameter is no longer evaluated by the underlying compilers, instead the actual version of the javac binary is automatically retrieved.
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 609 source files with javac [debug parameters release 25] to target/classes
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by lombok.permit.Permit
+WARNING: Please consider reporting this to the maintainers of class lombok.permit.Permit
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ planloom ---
+[INFO] Copying 2 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ planloom ---
+[WARNING]  Parameter 'compilerVersion' (user property 'maven.compiler.compilerVersion') is deprecated: This parameter is no longer evaluated by the underlying compilers, instead the actual version of the javac binary is automatically retrieved.
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 12 source files with javac [debug parameters release 25] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ planloom ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ planloom ---
+[INFO] Building jar: /Users/silas/workspace/planloom-site-experience-integration/server/target/planloom-0.0.1.jar
+[INFO] 
+[INFO] --- spring-boot:4.1.3:repackage (repackage) @ planloom ---
+[INFO] Replacing main artifact /Users/silas/workspace/planloom-site-experience-integration/server/target/planloom-0.0.1.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to /Users/silas/workspace/planloom-site-experience-integration/server/target/planloom-0.0.1.jar.original
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  5.380 s
+[INFO] Finished at: 2026-11-26T06:19:27-07:00
+[INFO] ------------------------------------------------------------------------
+
+added 9 packages in 396ms
+
+5 packages are looking for funding
+  run `npm fund` for details
+/Users/silas/workspace/planloom-site-experience-integration/dist/Planloom-0.0.1

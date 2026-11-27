@@ -1,0 +1,6 @@
+operations=185 schemas=513 mcp_tools=51: cancel_goal, cancel_milestone, cancel_task, change_goal_route, change_rule_scope, correct_task_attribution_history, create_decision, create_goal, create_milestone, create_phase, create_rule, create_task, disable_rule, enable_rule, get_business_day_settings, get_day_plan, get_day_review, get_draft, get_effective_schedule, get_goal_detail, get_health, get_pending_change, get_stats, get_task_detail, list_activity_tags, list_decisions, list_draft_revisions, list_due_review_rounds, list_entity_history, list_goals, list_pending_changes, list_rules, list_tasks, pause_goal, pause_milestone, pause_task, replace_draft, restore_task, resume_goal, resume_milestone, resume_task, switch_phase, update_decision, update_goal, update_milestone, update_phase, update_plan_item_disposition, update_rule_text, update_task, update_task_attributions, update_unplanned_activity_disposition
+Traceback (most recent call last):
+  File "/Users/silas/workspace/planloom-site-experience-integration/docs/contracts/contract-checks-mutations.py", line 13, in <module>
+    base = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
+                               ~~~~~~~~^^^
+IndexError: list index out of range

@@ -1,0 +1,54 @@
+
+Running 1 test using 1 worker
+
+(node:9683) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke (8.3s)
+
+
+  1) web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke ────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,5 +1,5 @@
+       {
+      -  "coldStart": 1,
+      +  "coldStart": 2,
+         "tasksVerified": true,
+         "historyVerified": true
+       }
+
+
+      Snapshot: packaged-health-confirmation.json
+
+
+      54 |     await cold.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+      55 |     const observed = { coldStart, tasksVerified: tasksPid === service.pid, historyVerified: historyPid === service.pid }
+    > 56 |     expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('packaged-health-confirmation.json')
+         |                                                      ^
+      57 |   } finally {
+      58 |     await cold.close()
+      59 |   }
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/packaged-smoke.spec.ts:56:54
+
+    attachment #1: packaged-health-confirmation (application/json) ─────────────────────────────────
+    Expected: web/tests/expected/packaged-health-confirmation.json
+    Received: ../../../../tmp/planloom-motion-cold-red/packaged-smoke-冷启动复用刚核实的健康状态，历史返回重新确认同一进程/packaged-health-confirmation-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-cold-red/packaged-smoke-冷启动复用刚核实的健康状态，历史返回重新确认同一进程/attachments/服务日志-5e1423118b7d6cc13eab2b18dd8a55c01b5ef042.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-motion-cold-red/packaged-smoke-冷启动复用刚核实的健康状态，历史返回重新确认同一进程/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-cold-red/packaged-smoke-冷启动复用刚核实的健康状态，历史返回重新确认同一进程/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-motion-cold-red/packaged-smoke-冷启动复用刚核实的健康状态，历史返回重新确认同一进程/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/packaged-smoke.spec.ts:37:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke ─────────────

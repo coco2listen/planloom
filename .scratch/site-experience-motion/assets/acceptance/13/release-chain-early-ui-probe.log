@@ -1,0 +1,18 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('link', { name: 'AI 集成', exact: true })[22m
+
+    at /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/13/release-chain.mjs:155:66
+    at async isolatedRoot (/Users/silas/workspace/planloom-site-experience-integration/local/evals/instance.ts:22:12)
+    at async file:///Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/13/release-chain.mjs:69:1 {
+  log: [
+    "  - waiting for getByRole('link', { name: 'AI 集成', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.3

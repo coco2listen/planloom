@@ -1,0 +1,15 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -----------------------< com.planloom:planloom >------------------------
+[INFO] Building planloom 0.0.1
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- spotless:3.10.4:check (default-cli) @ planloom ---
+[INFO] Spotless.Java is keeping 621 files clean - 0 needs changes to be clean, 1 were already clean, 620 were skipped because caching determined they were already clean
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  0.580 s
+[INFO] Finished at: 2026-11-26T05:23:16-07:00
+[INFO] ------------------------------------------------------------------------

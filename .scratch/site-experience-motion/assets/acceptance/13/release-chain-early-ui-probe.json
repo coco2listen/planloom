@@ -1,0 +1,41 @@
+{
+  "package": {
+    "portConflict": [
+      1,
+      "PORT_IN_USE：端口 <端口> 已有监听进程。"
+    ],
+    "installed": 0,
+    "reinstalled": 0,
+    "releaseReplaced": true,
+    "configPreserved": true,
+    "jarSHA256": "6069cde2e968edbddcd8840a91d47813267e2da5250637bcae1f7d33a26ce4a3",
+    "releaseManifestInstalled": true
+  },
+  "launchd": {
+    "before": [
+      1,
+      "Planloom 已停止。"
+    ],
+    "start": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "status": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "matchesPid": true,
+    "isolatedDb": true,
+    "runtime": [
+      "MANAGED",
+      "MANUAL"
+    ],
+    "logs": true,
+    "productionClock": true
+  },
+  "error": "TimeoutError: locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('link', { name: 'AI 集成', exact: true })\u001b[22m\n",
+  "launchdStop": [
+    0,
+    "Planloom 已停止。"
+  ]
+}

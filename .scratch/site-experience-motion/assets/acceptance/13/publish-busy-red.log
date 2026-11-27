@@ -1,0 +1,73 @@
+
+> test:e2e
+> playwright test day-command-recovery.spec.ts --grep 发布已生效但浏览器丢回执 --workers=1 --update-snapshots=none --output=/tmp/planloom-motion-publish-busy-red
+
+
+Running 1 test using 1 worker
+
+(node:65729) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 (3.3s)
+
+
+  1) tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 ─────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -3,12 +3,12 @@
+           "tag": "BUTTON",
+           "text": "取消"
+         },
+         "recovering": {
+           "busy": true,
+      -    "alert": false,
+      -    "manualRead": false
+      +    "alert": true,
+      +    "manualRead": true
+         },
+         "route": "/day/2026-11-20",
+         "focus": {
+           "tag": "H1",
+           "text": "20日 星期五"
+
+
+      Snapshot: day-publish-recovered.json
+
+
+      90 |     history: versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin]),
+      91 |   }
+    > 92 |   expect(JSON.stringify(report, null, 2) + '\n').toMatchSnapshot('day-publish-recovered.json')
+         |                                                  ^
+      93 | })
+      94 |
+      95 | test('开始和停止已提交但浏览器丢回执时凭执行时段身份收敛', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/day-command-recovery.spec.ts:92:50
+
+    attachment #1: day-publish-recovered (application/json) ────────────────────────────────────────
+    Expected: tests/expected/day-publish-recovered.json
+    Received: ../../../../../tmp/planloom-motion-publish-busy-red/day-command-recovery-发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划/day-publish-recovered-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-motion-publish-busy-red/day-command-recovery-发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划/attachments/服务日志-3d5bb50cb320b8c7710b9975d6fb085f41f36671.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-motion-publish-busy-red/day-command-recovery-发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-motion-publish-busy-red/day-command-recovery-发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-motion-publish-busy-red/day-command-recovery-发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 ──────────────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom-site-experience-integration/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom-site-experience-integration/web
+npm error command failed
+npm error command sh -c playwright test day-command-recovery.spec.ts --grep 发布已生效但浏览器丢回执 --workers=1 --update-snapshots=none --output=/tmp/planloom-motion-publish-busy-red

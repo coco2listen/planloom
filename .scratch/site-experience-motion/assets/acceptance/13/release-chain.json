@@ -1,0 +1,243 @@
+{
+  "package": {
+    "portConflict": [
+      1,
+      "PORT_IN_USE：端口 <端口> 已有监听进程。"
+    ],
+    "installed": 0,
+    "reinstalled": 0,
+    "releaseReplaced": true,
+    "configPreserved": true,
+    "jarSHA256": "232568891f38080a9e353c74e4a19e81505b74d91d9ff1064542e50bcc5b7dc5",
+    "releaseManifestInstalled": true
+  },
+  "launchd": {
+    "before": [
+      1,
+      "Planloom 已停止。"
+    ],
+    "start": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "status": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "matchesPid": true,
+    "isolatedDb": true,
+    "runtime": [
+      "MANAGED",
+      "MANUAL"
+    ],
+    "logs": true,
+    "productionClock": true
+  },
+  "chromeAndWebInstall": {
+    "chrome": "158.0.8127.89",
+    "theme": {
+      "dark": true,
+      "reduce": false,
+      "body": "rgb(248, 247, 246)",
+      "navigation": "rgb(31, 33, 36)",
+      "overflow": 0
+    },
+    "webInstall": [
+      {
+        "status": 200,
+        "items": [
+          [
+            "CODEX",
+            "MCP",
+            "INSTALLED"
+          ],
+          [
+            "CODEX",
+            "SKILL",
+            "INSTALLED"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "items": [
+          [
+            "CLAUDE_CODE",
+            "MCP",
+            "INSTALLED"
+          ],
+          [
+            "CLAUDE_CODE",
+            "SKILL",
+            "INSTALLED"
+          ]
+        ]
+      }
+    ],
+    "beforeTrust": [
+      [
+        "CODEX",
+        "AVAILABLE",
+        "WRITTEN_UNTRUSTED",
+        "INSTALLED",
+        "VERIFIED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "UNVERIFIED"
+      ]
+    ],
+    "afterTrust": [
+      [
+        "CODEX",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "VERIFIED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "UNVERIFIED"
+      ]
+    ],
+    "userApprovalConfigPreserved": true,
+    "createGoalApproval": "prompt",
+    "nativeClients": {
+      "codex": [
+        {
+          "exit": 0,
+          "registered": false
+        },
+        {
+          "exit": 0,
+          "registered": true
+        }
+      ],
+      "claude": {
+        "exit": 0,
+        "connection": "planloom: /Users/silas/.nvm/versions/node/v24.22.3/bin/node <临时目录>/用户目录 &/Library/Application Support/Planloom/local/dist/planloom-mcp.js - ⏸ Pending approval (run `claude` to approve)",
+        "authentication": {
+          "loggedIn": false,
+          "authMethod": "none",
+          "exit": 1
+        }
+      }
+    }
+  },
+  "inspector": {
+    "version": "2.16.0",
+    "count": 51,
+    "status": "UP",
+    "matchesPid": true,
+    "webOnlyToolsAbsent": true
+  },
+  "nativeWindowSwitch": {
+    "front": true,
+    "switched": true,
+    "inactiveDocument": true,
+    "returned": true,
+    "beforeFocus": [
+      true,
+      ""
+    ],
+    "afterFocus": [
+      true,
+      ""
+    ]
+  },
+  "nativeKeyboard": {
+    "name": "待信任目录",
+    "focusVisible": true
+  },
+  "scheduleOnWindowSwitch": {
+    "error": "Error: /schedule/template HTTP 403"
+  },
+  "voiceOver": {
+    "trust": true,
+    "started": false,
+    "reason": "Command-F5 后未发现 VoiceOver 进程"
+  },
+  "voiceOverRestored": true,
+  "terminalProjectInstall": {
+    "exit": 0,
+    "items": [
+      [
+        "CODEX",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CODEX",
+        "SKILL",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "SKILL",
+        "INSTALLED"
+      ]
+    ]
+  },
+  "finderWrapper": {
+    "requestedViaFinder": true,
+    "loginPath": null,
+    "exit": null,
+    "items": []
+  },
+  "codexSkills": {
+    "skills": []
+  },
+  "codexApproval": [
+    {
+      "approvalRequests": [
+        {
+          "server": "planloom",
+          "tool": "create_goal",
+          "accepted": false
+        }
+      ],
+      "modelsAllowed": false,
+      "persisted": 0,
+      "healthRead": true,
+      "writes": [
+        [
+          "failed",
+          null
+        ]
+      ]
+    },
+    {
+      "approvalRequests": [
+        {
+          "server": "planloom",
+          "tool": "create_goal",
+          "accepted": true
+        }
+      ],
+      "modelsAllowed": true,
+      "persisted": 1,
+      "healthRead": true,
+      "writes": [
+        [
+          "completed",
+          "APPLIED"
+        ]
+      ]
+    }
+  ],
+  "launchdStop": [
+    0,
+    "Planloom 已停止。"
+  ]
+}

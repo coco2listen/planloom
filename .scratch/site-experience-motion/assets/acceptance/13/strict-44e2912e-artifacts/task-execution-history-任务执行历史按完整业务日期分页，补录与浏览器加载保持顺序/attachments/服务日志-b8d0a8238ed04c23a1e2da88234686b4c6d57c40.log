@@ -1,0 +1,90 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+2026-11-26T21:34:43.388+08:00  INFO 90758 --- [           main] com.planloom.PlanloomApplication         : Starting PlanloomApplication v0.0.1 using Java 25.0.4.1 with PID 90758 (/Users/silas/workspace/planloom-site-experience-integration/dist/Planloom-0.0.1/server.jar started by silas in /Users/silas/workspace/planloom-site-experience-integration)
+2026-11-26T21:34:43.390+08:00  INFO 90758 --- [           main] com.planloom.PlanloomApplication         : The following 1 profile is active: "test"
+2026-11-26T21:34:44.198+08:00  INFO 90758 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 51049 (http)
+2026-11-26T21:34:44.205+08:00  INFO 90758 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-26T21:34:44.205+08:00  INFO 90758 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-26T21:34:44.219+08:00  INFO 90758 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 797 ms
+2026-11-26T21:34:44.398+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.decision.model.entity.Decision"
+2026-11-26T21:34:44.422+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Goal"
+2026-11-26T21:34:44.467+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.Task"
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.18.1 
+2026-11-26T21:34:44.527+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.audit.model.entity.DeletionRecord"
+2026-11-26T21:34:44.550+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.PlanVersionItem".
+2026-11-26T21:34:44.550+08:00  WARN 90758 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.PlanVersionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T21:34:44.558+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.DraftRevisionItem".
+2026-11-26T21:34:44.558+08:00  WARN 90758 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.DraftRevisionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T21:34:44.687+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.AttributionCorrection"
+2026-11-26T21:34:44.738+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.repetition.model.entity.ReviewSequence"
+2026-11-26T21:34:44.750+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalLink"
+2026-11-26T21:34:44.816+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Milestone"
+2026-11-26T21:34:44.823+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Phase"
+2026-11-26T21:34:44.829+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeCondition"
+2026-11-26T21:34:44.845+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalPeriod"
+2026-11-26T21:34:44.876+08:00  WARN 90758 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeEvidence"
+2026-11-26T21:34:45.136+08:00  INFO 90758 --- [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page: class path resource [static/index.html]
+2026-11-26T21:34:45.186+08:00  INFO 90758 --- [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@362045c0
+2026-11-26T21:34:45.608+08:00  INFO 90758 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-e2e-GbLHiK/workspace/.planloom-workspace-b82c2845-1352-4523-8e6e-b9b085090936/candidate/planloom.db (SQLite 3.53)
+2026-11-26T21:34:45.635+08:00  INFO 90758 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "main"."flyway_schema_history" does not exist yet
+2026-11-26T21:34:45.636+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.007s)
+2026-11-26T21:34:45.637+08:00  INFO 90758 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "main"."flyway_schema_history" ...
+2026-11-26T21:34:45.649+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "main": << Empty Schema >>
+2026-11-26T21:34:45.678+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "1 - initial schema"
+2026-11-26T21:34:45.696+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "2 - schedule base template"
+2026-11-26T21:34:45.705+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "3 - remove planning space name"
+2026-11-26T21:34:45.709+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "4 - welcome progress"
+2026-11-26T21:34:45.711+08:00  INFO 90758 --- [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+2026-11-26T21:34:45.712+08:00  INFO 90758 --- [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+2026-11-26T21:34:45.715+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "5 - remove welcome step"
+2026-11-26T21:34:45.720+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "6 - remove schedule slot activity name"
+2026-11-26T21:34:45.727+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "7 - drop html snapshot state"
+2026-11-26T21:34:45.729+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "8 - business day settings write results"
+2026-11-26T21:34:45.731+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "9 - goal and task soft deletion"
+2026-11-26T21:34:45.735+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 9 migrations to schema "main", now at version v9 (execution time 00:00.033s)
+2026-11-26T21:34:45.740+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T21:34:45.745+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T21:34:45.745+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T21:34:45.745+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T21:34:45.805+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T21:34:45.806+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T21:34:45.806+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T21:34:45.808+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.
+2026-11-26T21:34:45.816+08:00  INFO 90758 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:file:///private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-e2e-GbLHiK/workspace/.planloom-workspace-b82c2845-1352-4523-8e6e-b9b085090936/candidate/planloom.db?mode=ro&readonly_shm=1&immutable=1 (SQLite 3.53)
+2026-11-26T21:34:45.821+08:00  INFO 90758 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.001s)
+2026-11-26T21:34:45.825+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T21:34:45.825+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T21:34:45.825+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T21:34:45.825+08:00  INFO 90758 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T21:34:45.846+08:00  INFO 90758 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 51049 (http) with context path '/'
+2026-11-26T21:34:45.855+08:00  INFO 90758 --- [           main] com.planloom.PlanloomApplication         : Started PlanloomApplication in 2.691 seconds (process running for 2.922)
+2026-11-26T21:34:45.934+08:00  INFO 90758 --- [.1-51049-exec-2] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-26T21:34:45.934+08:00  INFO 90758 --- [.1-51049-exec-2] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-11-26T21:34:45.935+08:00  INFO 90758 --- [.1-51049-exec-2] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-11-26T21:34:47.770+08:00  INFO 90758 --- [ionShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-11-26T21:34:47.773+08:00  INFO 90758 --- [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-11-26T21:34:47.781+08:00  INFO 90758 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T21:34:47.781+08:00  INFO 90758 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T21:34:47.782+08:00  INFO 90758 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T21:34:47.783+08:00  INFO 90758 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.

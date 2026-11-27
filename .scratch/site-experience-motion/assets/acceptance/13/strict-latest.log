@@ -1,0 +1,366 @@
+
+Running 5 tests using 1 worker
+
+(node:42510) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/5] web/tests/entity-history.spec.ts:143:1 › 任务、目标和规则用真实历史浮层读来源并继续加载
+  1) web/tests/entity-history.spec.ts:143:1 › 任务、目标和规则用真实历史浮层读来源并继续加载 ──────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,12 +1,12 @@
+       [
+         {
+           "board": "rules_变体_变更历史",
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "board": "rules_变体_变更历史",
+           "width": 1366,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         }
+       ]
+
+
+      Snapshot: entity-history-formal.json
+
+
+      209 |   expect(JSON.stringify({ observed, overflow }, null, 2) + '\n').toMatchSnapshot('entity-history-browser.json')
+      210 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 211 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('entity-history-formal.json')
+          |                                                    ^
+      212 |   }
+      213 | })
+      214 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/entity-history.spec.ts:211:52
+
+    attachment #1: rules-1440-差异 (image/png) ───────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-差异-f18c2c5d33cd96adae7e31013257df2a4a6353b7.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: rules-1440-浏览器 (image/png) ──────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-浏览器-0425847243487f68cb1ec7fb3443b147884ac7eb.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: rules-1440-正式画板 (image/png) ─────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-正式画板-1c2b1ea4165150170e1e0bbca128b4aad6ce319e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: rules-1440-像素计数 (application/json) ──────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-像素计数-e3e6cceee9d621f0851c28b2ea60c3a442af12d7.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: rules-1366-差异 (image/png) ───────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-差异-03a7aad765120349bd8393f190291d86901574a7.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: rules-1366-浏览器 (image/png) ──────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-浏览器-b12b56dfc58b30c0e7f5cfb0044221ea43032be7.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: rules-1366-正式画板 (image/png) ─────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-正式画板-ba2ead83aea8b1b59ef5c21d72b22b7bd33f572a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: rules-1366-像素计数 (application/json) ──────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-像素计数-bef9e8797cfc5f83b1302b6dd0f041168ba25bdd.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: entity-history-formal (application/json) ────────────────────────────────────────
+    Expected: web/tests/expected/entity-history-formal.json
+    Received: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/entity-history-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/服务日志-46dc1f78807cdf22fbb1d8de1fdbd68b8cefb706.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/error-context.md
+
+    attachment #12: trace (application/zip) ────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/trace.zip
+    Usage:
+
+        npx playwright show-trace ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:43501) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[2/5] web/tests/history-business-sources.spec.ts:80:1 › 作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据
+  2) web/tests/history-business-sources.spec.ts:80:1 › 作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据 ──────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,10 +1,10 @@
+       [
+         {
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "width": 1366,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         }
+       ]
+
+
+      Snapshot: history-deletion-formal.json
+
+
+      149 |   })).toMatchSnapshot('history-deletion-sources.json')
+      150 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 151 |     expect(snapshot(formal)).toMatchSnapshot('history-deletion-formal.json')
+          |                              ^
+      152 |   }
+      153 | })
+      154 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/history-business-sources.spec.ts:151:30
+
+    attachment #1: 任务历史删除占位-1440-差异 (image/png) ────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-差异-390146d501511e612aa160cccb5118b88e49bad4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 任务历史删除占位-1440-正式画板 (image/png) ──────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-正式画板-e9ed52e20d01f9ccdfc0647bf452ec12598b18ca.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 任务历史删除占位-1440-浏览器 (image/png) ───────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-浏览器-0f3c6d40fa7a385acdf6b9765f57f1e2930f89e8.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 任务历史删除占位-1440-像素计数 (application/json) ───────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-像素计数-9172cce704bbe3f11f21b701a1aa7da0aac89bb2.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 任务历史删除占位-1366-差异 (image/png) ────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-差异-a7fc2805fc6bf26341f6190d2ded50eb7a187e5a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 任务历史删除占位-1366-浏览器 (image/png) ───────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-浏览器-c3723e562756b13560ef9ebc15dd332d505d7533.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 任务历史删除占位-1366-正式画板 (image/png) ──────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-正式画板-e38011d263cdedb7e617cfd9a4e938b30b760409.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 任务历史删除占位-1366-像素计数 (application/json) ───────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-像素计数-145b8f8f3d336bbde1db41a50deaa7d8daa49871.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: history-deletion-formal (application/json) ──────────────────────────────────────
+    Expected: web/tests/expected/history-deletion-formal.json
+    Received: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/history-deletion-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/服务日志-c973b9cac528b4122988cbd17517c0515736a14a.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/error-context.md
+
+    attachment #12: trace (application/zip) ────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/trace.zip
+    Usage:
+
+        npx playwright show-trace ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:43657) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[3/5] web/tests/permanent-goal-task.spec.ts:471:3 › 正式画板 › 任务删除弹窗对照双视口正式画板
+[4/5] web/tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序
+  3) web/tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 ──────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,10 +1,10 @@
+       [
+         {
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "width": 1366,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         }
+       ]
+
+
+      Snapshot: s3-task-execution-history-formal.json
+
+
+      141 |   }, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history.json')
+      142 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 143 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history-formal.json')
+          |                                                    ^
+      144 |   }
+      145 | })
+      146 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/task-execution-history.spec.ts:143:52
+
+    attachment #1: 任务执行历史-1440-差异 (image/png) ──────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-差异-f979aaac8ad7b9a11167b8f87553953fa47c83ab.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 任务执行历史-1440-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-浏览器-b8b2250bad3730a0de3f03bd886c7bb15e1d5512.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 任务执行历史-1440-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-正式画板-4be1ccdc06f3be663a76a69e168764f3661d942d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 任务执行历史-1440-像素计数 (application/json) ─────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-像素计数-f135ed368e01a666f1a8a375e3b91c5aebb99d12.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 任务执行历史-1366-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-浏览器-c4dfd7b8b17fa34bd752781e25cdbbbfa551be2a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 任务执行历史-1366-差异 (image/png) ──────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-差异-635a81580c12de230636cf765644b99e7084394d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 任务执行历史-1366-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-正式画板-c5f21ab9b11fde5da2d3ce60e5a5b29d306bc4af.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 任务执行历史-1366-像素计数 (application/json) ─────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-像素计数-3db03c1c543abe36839fb21bd5714547c7e4e3f5.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: s3-task-execution-history-formal (application/json) ─────────────────────────────
+    Expected: web/tests/expected/s3-task-execution-history-formal.json
+    Received: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/s3-task-execution-history-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/服务日志-601e209af39cd833d12a5dee6277b63bf5efa1ac.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/error-context.md
+
+    attachment #12: trace (application/zip) ────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/trace.zip
+    Usage:
+
+        npx playwright show-trace ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+(node:43805) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[5/5] web/tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局
+  4) web/tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 ──────────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,9 +1,9 @@
+       [
+         {
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "width": 1366,
+           "withinTolerance": true
+         }
+
+
+      Snapshot: tasks-list-formal.json
+
+
+      104 |   expect.soft(JSON.stringify({ list, screenshots }, null, 2) + '\n').toMatchSnapshot('tasks-visual.json')
+      105 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 106 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('tasks-list-formal.json')
+          |                                                    ^
+      107 |   }
+      108 | })
+      109 |
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/tasks-visual.spec.ts:106:52
+
+    attachment #1: task-list-1440-差异 (image/png) ───────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-差异-8c220b3e1541bfc2b62765691c9a3829df165515.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: task-list-1440-正式画板 (image/png) ─────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-正式画板-e655fa46a77cabedbe0eaee3839c9c60f0c497b0.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: task-list-1440-浏览器 (image/png) ──────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-浏览器-50af13dcb060ef307b7d9b02e1b43add9e181c2d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: task-list-1440-像素计数 (application/json) ──────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-像素计数-35c7098f13b4c7aa632993c5b24449820f92ca83.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: task-list-1440-校准计数 (application/json) ──────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-校准计数-3d4746c6daabf24dcde5f82ee0da9b8d698fcc1b.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: task-list-1366-差异 (image/png) ───────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-差异-68bce857af7623141b7107142dd1acba89d935dc.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: task-list-1366-浏览器 (image/png) ──────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-浏览器-0d87ae4d6990c3fca1d636ac4fae20c8faa35455.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: task-list-1366-正式画板 (image/png) ────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-正式画板-a2683b5c56933f42aa79c1d6f57a6f0eddd96f9f.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: task-list-1366-像素计数 (application/json) ─────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-像素计数-48427bb0e2080aef328d0c54377e5b08dea64a4a.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: task-list-1366-校准计数 (application/json) ─────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-校准计数-3e9ea56088090ebd5e715bfe8b1932adfd274304.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: tasks-list-formal (application/json) ───────────────────────────────────────────
+    Expected: web/tests/expected/tasks-list-formal.json
+    Received: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/tasks-list-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/服务日志-87eafcbe4185b20b16402826e6ec51a6b6ff412b.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/error-context.md
+
+    attachment #18: trace (application/zip) ────────────────────────────────────────────────────────
+    ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/trace.zip
+    Usage:
+
+        npx playwright show-trace ../planloom/.scratch/site-experience-motion/assets/acceptance/13/strict-latest-artifacts/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+  4 failed
+    web/tests/entity-history.spec.ts:143:1 › 任务、目标和规则用真实历史浮层读来源并继续加载 ───────────────────────────────
+    web/tests/history-business-sources.spec.ts:80:1 › 作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据 ───────────
+    web/tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 ───────────────────
+    web/tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 ───────────────────────────────────
+  1 passed (30.6s)

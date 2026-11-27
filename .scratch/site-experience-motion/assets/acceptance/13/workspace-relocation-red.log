@@ -1,0 +1,40 @@
+
+Running 1 test using 1 worker
+
+(node:25876) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/workspace-recovery.spec.ts:210:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (17.2s)
+
+
+  1) web/tests/workspace-recovery.spec.ts:210:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 ─────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: '已连接，刷新状态', exact: true }) to be visible
+
+
+      246 |     release.resolve()
+      247 |     await dialog.waitFor({ state: 'hidden' })
+    > 248 |     await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+          |                                                                       ^
+      249 |     await data.getByRole('button', { name: '更换位置', exact: true }).click()
+      250 |     const newTarget = await dialog.getByRole('textbox', { name: '新位置', exact: true }).inputValue({ timeout: 2000 })
+      251 |       .catch(() => '<新空间已有搬迁安排>')
+        at /Users/silas/workspace/planloom-site-experience-integration/web/tests/workspace-recovery.spec.ts:248:71
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-setting-relocation-red/workspace-recovery-旧设置页在尚未读到新-PID-时不能为新规划空间安排搬迁/attachments/服务日志-ff19349b2f4381456d4a9d3681d706c266db4959.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-motion-setting-relocation-red/workspace-recovery-旧设置页在尚未读到新-PID-时不能为新规划空间安排搬迁/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-setting-relocation-red/workspace-recovery-旧设置页在尚未读到新-PID-时不能为新规划空间安排搬迁/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-motion-setting-relocation-red/workspace-recovery-旧设置页在尚未读到新-PID-时不能为新规划空间安排搬迁/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/workspace-recovery.spec.ts:210:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 ──────────────────────

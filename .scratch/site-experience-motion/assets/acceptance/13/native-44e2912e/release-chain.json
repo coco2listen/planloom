@@ -1,0 +1,302 @@
+{
+  "package": {
+    "portConflict": [
+      1,
+      "PORT_IN_USE：端口 <端口> 已有监听进程。"
+    ],
+    "installed": 0,
+    "reinstalled": 0,
+    "releaseReplaced": true,
+    "configPreserved": true,
+    "jarSHA256": "37e76768d652aad6ed6ad1eaec1c661961d1f9cc3658b794172b9dcc6faedc51",
+    "releaseManifestInstalled": true
+  },
+  "launchd": {
+    "before": [
+      1,
+      "Planloom 已停止。"
+    ],
+    "start": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "status": [
+      0,
+      "Planloom 运行中（受管进程），PID <进程>。"
+    ],
+    "matchesPid": true,
+    "isolatedDb": true,
+    "runtime": [
+      "MANAGED",
+      "MANUAL"
+    ],
+    "logs": true,
+    "productionClock": true
+  },
+  "chromeAndWebInstall": {
+    "chrome": "158.0.8127.89",
+    "theme": {
+      "dark": true,
+      "reduce": false,
+      "body": "rgb(248, 247, 246)",
+      "navigation": "rgb(31, 33, 36)",
+      "overflow": 0
+    },
+    "webInstall": [
+      {
+        "status": 200,
+        "items": [
+          [
+            "CODEX",
+            "MCP",
+            "INSTALLED"
+          ],
+          [
+            "CODEX",
+            "SKILL",
+            "INSTALLED"
+          ]
+        ]
+      },
+      {
+        "status": 200,
+        "items": [
+          [
+            "CLAUDE_CODE",
+            "MCP",
+            "INSTALLED"
+          ],
+          [
+            "CLAUDE_CODE",
+            "SKILL",
+            "INSTALLED"
+          ]
+        ]
+      }
+    ],
+    "beforeTrust": [
+      [
+        "CODEX",
+        "AVAILABLE",
+        "WRITTEN_UNTRUSTED",
+        "INSTALLED",
+        "VERIFIED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "UNVERIFIED"
+      ]
+    ],
+    "afterTrust": [
+      [
+        "CODEX",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "VERIFIED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "AVAILABLE",
+        "INSTALLED",
+        "INSTALLED",
+        "UNVERIFIED"
+      ]
+    ],
+    "userApprovalConfigPreserved": true,
+    "createGoalApproval": "prompt",
+    "nativeClients": {
+      "codex": [
+        {
+          "exit": 0,
+          "registered": false
+        },
+        {
+          "exit": 0,
+          "registered": true
+        }
+      ],
+      "claude": {
+        "exit": 0,
+        "connection": "planloom: /Users/silas/.nvm/versions/node/v24.22.3/bin/node <临时目录>/用户目录 &/Library/Application Support/Planloom/local/dist/planloom-mcp.js - ⏸ Pending approval (run `claude` to approve)",
+        "authentication": {
+          "loggedIn": false,
+          "authMethod": "none",
+          "exit": 1
+        }
+      }
+    }
+  },
+  "inspector": {
+    "version": "2.16.0",
+    "count": 51,
+    "status": "UP",
+    "matchesPid": true,
+    "webOnlyToolsAbsent": true
+  },
+  "nativeWindowSwitch": {
+    "front": true,
+    "switched": true,
+    "inactiveDocument": true,
+    "returned": true,
+    "beforeFocus": [
+      true,
+      true
+    ],
+    "afterFocus": [
+      true,
+      true
+    ]
+  },
+  "nativeKeyboard": {
+    "name": "待信任目录",
+    "focusVisible": true
+  },
+  "scheduleOnWindowSwitch": {
+    "captured": true,
+    "inactive": false,
+    "before": "09:30",
+    "releasedValue": "09:37",
+    "released": true,
+    "keyboard": "09:38"
+  },
+  "voiceOver": {
+    "trust": true,
+    "started": true,
+    "method": "启动 macOS VoiceOver.app",
+    "nativeTabFocus": "待信任目录",
+    "captions": {}
+  },
+  "voiceOverRestored": true,
+  "terminalProjectInstall": {
+    "exit": 0,
+    "items": [
+      [
+        "CODEX",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CODEX",
+        "SKILL",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "SKILL",
+        "INSTALLED"
+      ]
+    ]
+  },
+  "finderWrapper": {
+    "revealed": true,
+    "finderFront": true,
+    "opened": "Finder Command-O",
+    "loginPath": "/Users/silas/.local/bin:/Users/silas/.nvm/versions/node/v24.22.3/bin:/Users/silas/.local/bin:/Users/silas/.local/bin:/Users/silas/.bun/bin:/Users/silas/.pyenv/shims:/Users/silas/.jenv/shims:/Users/silas/.jenv/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/System/Cryptexes/App/usr/bin:/usr/bin:/bin:/usr/sbin:/sbin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/local/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/bin:/var/run/com.apple.security.cryptexd/codex.system/bootstrap/usr/appleinternal/bin:/pkg/env/global/bin:/Library/Apple/usr/bin:/Library/TeX/texbin:/opt/homebrew/bin:/Users/silas/.local/bin:/Users/silas/.orbstack/bin",
+    "exit": "0",
+    "items": [
+      [
+        "CODEX",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CODEX",
+        "SKILL",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "MCP",
+        "INSTALLED"
+      ],
+      [
+        "CLAUDE_CODE",
+        "SKILL",
+        "INSTALLED"
+      ]
+    ]
+  },
+  "codexSkills": {
+    "skills": [
+      {
+        "name": "goal-planning",
+        "enabled": true,
+        "projectPath": false,
+        "releasePath": true,
+        "source": "repo"
+      },
+      {
+        "name": "plan-tomorrow",
+        "enabled": true,
+        "projectPath": false,
+        "releasePath": true,
+        "source": "repo"
+      }
+    ]
+  },
+  "codexApproval": [
+    {
+      "approvalRequests": [
+        {
+          "server": "planloom",
+          "tool": "create_goal",
+          "accepted": false
+        }
+      ],
+      "modelsAllowed": false,
+      "persisted": 0,
+      "healthRead": true,
+      "writes": [
+        [
+          "failed",
+          null
+        ]
+      ]
+    },
+    {
+      "approvalRequests": [
+        {
+          "server": "planloom",
+          "tool": "create_goal",
+          "accepted": true
+        }
+      ],
+      "modelsAllowed": true,
+      "persisted": 1,
+      "healthRead": true,
+      "writes": [
+        [
+          "completed",
+          "APPLIED"
+        ]
+      ]
+    }
+  ],
+  "codexSkillLoad": [
+    {
+      "name": "goal-planning",
+      "source": "native-injection",
+      "sha256": "91634498d145f012fb839a375a1fbabd9385671e9122f20d1a60e5c635090929",
+      "healthRead": true
+    },
+    {
+      "name": "plan-tomorrow",
+      "source": "native-injection",
+      "sha256": "ec3953a7ffd3138b617bf38b096f296e2465500405182bfaabe06b2d1a1ba84a",
+      "healthRead": true
+    }
+  ],
+  "launchdStop": [
+    0,
+    "Planloom 已停止。"
+  ]
+}
