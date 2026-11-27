@@ -1,5 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
 import { codexInstall, stageCodex } from './integration-fixture';
@@ -27,12 +27,39 @@ function locationForm(page: Page) {
   return page.getByRole('dialog', { name: '更换规划空间位置' });
 }
 
+async function businessDateLayout(panel: Locator) {
+  const controls = await panel.getByRole('combobox').evaluateAll(elements => elements.map(element => {
+    const control = element as HTMLInputElement | HTMLSelectElement;
+    const box = (control.closest('[data-slot="input-group"]') ?? control).getBoundingClientRect();
+    const label = control.labels?.[0];
+    const formTop = control.closest('form')!.getBoundingClientRect().top;
+    return {
+      label: label?.textContent,
+      labelAbove: Boolean(label && label.getBoundingClientRect().bottom <= box.top),
+      width: Math.round(box.width),
+      top: Math.round(box.top - formTop),
+      bottom: Math.round(box.bottom - formTop),
+    };
+  }));
+  const [zone, boundary] = controls;
+  return {
+    controls,
+    sideBySide: zone.top === boundary.top && zone.width > boundary.width,
+    stacked: zone.bottom <= boundary.top,
+    focused: await panel.evaluate(element => element.contains(document.activeElement)),
+    legacyTriggers: await panel.getByRole('button', { name: /^(业务时区|日界)/ }).count(),
+    legacySummary: await panel.getByText('当前业务日', { exact: true }).count(),
+    draftActions: await panel.getByRole('button', { name: /^(取消|保存)$/ }).count(),
+  };
+}
+
 test.describe('当前设置默认画板', () => {
   test.use({ initialClock: '2026-11-23T04:00:00Z' });
 
   test('在两个视口对照 PNG 基线检查默认布局和零横向溢出', async ({ page, service }, info) => {
     const codex = await stageCodex(service);
     await codex.trust();
+    await symlink(resolve(process.env.PLANLOOM_TEST_JAR!), join(service.home, 'server.jar'));
     await writeFile(join(service.home, 'integration-programs.json'),
       JSON.stringify({ node: process.execPath, codex: '/usr/bin/true', claude: '/usr/bin/true' }));
     await prepareWorkspace(page, service.url);
@@ -46,7 +73,10 @@ test.describe('当前设置默认画板', () => {
 
     await page.goto(service.url + '/settings');
     await page.getByRole('navigation', { name: '主导航' }).waitFor();
-    await page.getByRole('button', { name: /^日界/ }).waitFor();
+    const businessDate = page.getByRole('region', { name: '业务日期', exact: true });
+    const timeZone = businessDate.getByRole('combobox', { name: '业务时区', exact: true });
+    await timeZone.and(page.locator(':not([aria-busy="true"])')).waitFor();
+    await businessDate.getByRole('combobox', { name: '日界（整点）', exact: true }).waitFor();
     await page.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor();
     await page.getByRole('radio', { name: '手动启动', exact: true }).waitFor();
     await page.getByRole('button', { name: '更换位置', exact: true }).waitFor();
@@ -64,7 +94,7 @@ test.describe('当前设置默认画板', () => {
 
       // 标题、分类导航和完整业务日期区块不含临时目录或进程状态。
       const left = (width - 1120) / 2 - 8;
-      const region = { left, right: left + 1136, top: 75, bottom: 365 };
+      const region = { left, right: left + 1136, top: 75, bottom: 240 };
       const shiftPixels = 4;
       const toleratedPixels = 100;
       const layout = await componentEvidence(info, label + '-布局', actual, reference, region, region);
@@ -78,9 +108,101 @@ test.describe('当前设置默认画板', () => {
           const style = getComputedStyle(row);
           return style.borderBlockStartWidth !== '0px' || style.borderBlockEndWidth !== '0px';
         }).length),
-        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        businessDate: await businessDateLayout(businessDate) });
     }
     expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('settings-p1-visual.json');
+
+    const responsiveBusinessDate = [];
+    const alignment = [];
+    const integrationSurfaces = [];
+    const integration = page.getByRole('region', { name: 'AI 集成', exact: true });
+    const sharedPanel = integration.locator('.integration-panel');
+    const compatibilityHint = integration.getByRole('button', { name: '兼容性未验证', exact: true });
+    const copy = page.getByRole('button', { name: '复制完整项目目录', exact: true });
+    const edit = page.getByRole('button', { name: /^编辑项目目录/ });
+    const directory = page.getByRole('textbox', { name: '项目目录', exact: true });
+    const actions = {
+      directoryCopy: copy,
+      codexInstall: page.getByRole('button', { name: '重新安装 Codex 集成', exact: true }),
+      claudeInstall: page.getByRole('button', { name: '安装 Claude Code 集成', exact: true }),
+      serviceDiagnostics: page.getByRole('button', { name: '服务诊断', exact: true }),
+      runtime: page.getByRole('radiogroup', { name: '启动方式', exact: true }),
+      changeLocation: page.getByRole('button', { name: '更换位置', exact: true }),
+    };
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url });
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      responsiveBusinessDate.push({ width, ...await businessDateLayout(businessDate) });
+      const edges = await Promise.all(Object.entries(actions).map(async ([name, action]) => [name,
+        await action.evaluate(control => {
+          const panel = control.closest('.integration-panel, .runtime-panel, .settings-space-panel')!;
+          const right = control.getBoundingClientRect().right;
+          const innerBorder = panel.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(panel).borderRightWidth);
+          return { right, innerBorder, inset: innerBorder - right };
+        }),
+      ] as const));
+      const surface = await sharedPanel.evaluate(panel => {
+        const surfaceStyle = (element: Element) => {
+          const style = getComputedStyle(element);
+          return [style.backgroundColor, style.borderBlockStart, style.borderRadius].join(' / ');
+        };
+        const rows = [...panel.querySelectorAll('.integration-directory-row, .integration-client-row')].map(row => {
+          const style = getComputedStyle(row);
+          const statusBorder = getComputedStyle(row, '::before');
+          return {
+            row: row.getAttribute('aria-label') ?? '项目目录',
+            tone: row.getAttribute('data-tone'),
+            borders: [style.borderBlockStartWidth, style.borderBlockEndWidth, style.borderInlineStartWidth, style.borderInlineEndWidth],
+            statusBorder: statusBorder.content === 'none' ? null : statusBorder.borderBlockStart,
+          };
+        });
+        return {
+          surface: surfaceStyle(panel),
+          matchesRuntime: surfaceStyle(panel) === surfaceStyle(document.querySelector('.runtime-panel')!),
+          rows,
+        };
+      });
+      const displayedPath = await edit.innerText();
+      const [hintBox, installBox] = await Promise.all([compatibilityHint.boundingBox(), actions.claudeInstall.boundingBox()]);
+      integrationSurfaces.push({ width, ...surface,
+        shortPath: displayedPath.endsWith('/' + basename(codex.project)) && displayedPath !== codex.project,
+        compatibilityHint: hintBox !== null,
+        claudeActionsInLine: Boolean(hintBox && installBox
+          && hintBox.y < installBox.y + installBox.height && installBox.y < hintBox.y + hintBox.height),
+      });
+      await page.screenshot({ path: info.outputPath(`settings-alignment-${width}.png`), fullPage: true, animations: 'disabled' });
+      await copy.click();
+      await integration.getByText('已复制', { exact: true }).waitFor();
+      const copiedFullPath = await page.evaluate(() => navigator.clipboard.readText()) === codex.project;
+      await edit.press('Enter');
+      const editing = await directory.evaluate(input => {
+        const form = input.closest('form')!;
+        const panel = form.closest('.integration-directory-row')!.getBoundingClientRect();
+        return {
+          controlsFit: [...form.querySelectorAll('input, button')].every(control => {
+            const box = control.getBoundingClientRect();
+            return box.left >= panel.left && box.right <= panel.right && box.top >= panel.top && box.bottom <= panel.bottom;
+          }),
+          inputWidth: Math.round(input.getBoundingClientRect().width),
+          overflow: form.scrollWidth - form.clientWidth,
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      const opensFullPath = await directory.inputValue() === codex.project;
+      await directory.press('Escape');
+      await edit.and(page.locator(':focus')).waitFor();
+      alignment.push({ width,
+        rowInnerEdges: [...new Set(edges.map(([, edge]) => edge.innerBorder))],
+        actionEdges: [...new Set(edges.map(([, edge]) => edge.right))],
+        insets: Object.fromEntries(edges.map(([name, edge]) => [name, edge.inset])),
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        copiedFullPath, opensFullPath, editing,
+      });
+    }
+    expect(JSON.stringify(responsiveBusinessDate, null, 2) + '\n').toMatchSnapshot('settings-business-date-responsive.json');
+    expect(JSON.stringify(alignment, null, 2) + '\n').toMatchSnapshot('settings-action-alignment.json');
+    expect(JSON.stringify(integrationSurfaces, null, 2) + '\n').toMatchSnapshot('settings-integration-panel.json');
   });
 });
 
@@ -90,8 +212,12 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const target = join(service.userHome, 'replacement');
   const form = locationForm(page);
   const change = page.getByRole('button', { name: '更换位置', exact: true });
+  const cancel = form.getByRole('button', { name: '取消', exact: true });
   const submit = form.getByRole('button', { name: '确认更换' });
   await change.click();
+  const actionVariants = await form.getByRole('button', { name: /^(取消|确认更换)$/ }).evaluateAll(buttons =>
+    buttons.map(button => ({ name: button.textContent, variant: button.getAttribute('data-variant'),
+      fill: getComputedStyle(button).backgroundColor })));
   await form.getByRole('textbox', { name: '新位置' }).fill(service.workspace);
   await submit.click();
   const invalidTarget = page.getByRole('alertdialog');
@@ -154,7 +280,13 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   await form.waitFor();
   const afterCancel = { form: await readDialog(form, service.userHome),
     pending: (await service.readWorkspace()).pendingRelocation ?? null };
-  await form.getByRole('button', { name: '取消', exact: true }).click();
+  await form.getByRole('textbox', { name: '新位置' }).focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await cancel.and(page.locator(':focus')).waitFor();
+  const cancelFocusVisible = await cancel.evaluate(button => button.matches(':focus-visible'));
+  await page.keyboard.press('Enter');
+  await change.and(page.locator(':focus')).waitFor();
   await card.getByRole('button', { name: /^查看规划空间本地路径/ }).click();
   const paths = page.getByRole('dialog', { name: '本地路径', exact: true });
   const details = await paths.ariaSnapshot();
@@ -164,7 +296,8 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(JSON.stringify({
     settingsPath: new URL(page.url()).pathname + new URL(page.url()).search,
-    invalid, blockedBeforeConfirmation, cancelFocused, danger, layout, afterEscape, whileSubmitting, prompt, afterLater, reopened,
+    actionVariants, invalid, blockedBeforeConfirmation, cancelFocused, danger, layout, afterEscape, whileSubmitting, prompt, afterLater,
+    reopened, cancelFocusVisible,
     submitted: { mode: submitted.mode, deleteOldDirectory: submitted.deleteOldDirectory,
       targetMatches: submitted.directory === target, fullPathMatches: submitted.confirmation === service.workspace },
     afterCancel, details: details.replaceAll(service.userHome, '<隔离目录>'),

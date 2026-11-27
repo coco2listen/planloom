@@ -14,14 +14,18 @@
   "afterRead": {
     "boundary": "06:00",
     "retry": true,
-    "falselyClosed": false,
-    "focus": "按原请求重试",
+    "focusedRetry": 1,
     "toasts": 0
   },
   "attemptedRetry": {
     "status": 409,
     "sameKey": true,
     "samePayload": true,
-    "message": "设置已在别处修改"
+    "message": "设置已在别处修改",
+    "afterConflictRead": {
+      "boundary": "06:00",
+      "actions": 0,
+      "toasts": 0
+    }
   }
 }

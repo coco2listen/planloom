@@ -305,7 +305,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
 
   return <>
     <h2 className="section-title">AI 集成</h2>
-    <div className="integration-panel">
+    <div className="panel settings-panel integration-panel">
       <div className="integration-project">
         <div className="integration-directory-row" data-missing={!visibleDirectory || undefined}>
           {directoryEdit ? <label htmlFor={directoryId}>项目目录</label> : <span>项目目录</span>}
@@ -341,13 +341,11 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           </div>}
         </div>
         <div className="integration-project-meta">
-          {data && <div className="integration-source">
-            <span className="wrap-anywhere tabular-nums" role="status" aria-label="安装来源">
-              {data.releaseVersion ? 'Planloom ' + data.releaseVersion : '发行版未知'}
-            </span>
-            {!data.releaseVersion && <button type="button" className="integration-text-action"
+          {data && !data.releaseVersion && <div className="integration-source">
+            <span role="status" aria-label="安装来源">发行版未知</span>
+            <button type="button" className="integration-text-action"
               disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"
-              onClick={() => void refresh()}>重新检查</button>}
+              onClick={() => void refresh()}>重新检查</button>
           </div>}
           <div className="integration-directory-feedback" role="status" data-error={Boolean(directoryError) || undefined}>
             {feedback}{!directoryEdit && copiedDirectory?.path === visibleDirectory && <span>{copiedDirectory.status}</span>}
@@ -452,7 +450,8 @@ function ClientRow({ client, status, outcomes, active, canInstall, install, show
   const tone = presentation.kind === 'missing' ? 'missing'
     : unverified ? 'unverified'
     : presentation.kind === 'success' ? 'installed' : undefined;
-  const details = <ClientDetails client={client} checkedAt={status.checkedAt} outcomes={outcomes} />;
+  const details = <ClientDetails client={client} checkedAt={status.checkedAt} releaseVersion={status.releaseVersion}
+    outcomes={outcomes} />;
 
   return <section ref={row} className="integration-client-row" aria-label={name} data-tone={tone} tabIndex={-1}>
     <div className="integration-client-content">
@@ -567,8 +566,9 @@ function CompatibilityPopover({ title, children, focusNext }: {
   </Popover>;
 }
 
-function ClientDetails({ client, checkedAt, outcomes }: {
-  client: IntegrationClientStatusVO; checkedAt: string; outcomes: IntegrationInstallItemVO[];
+function ClientDetails({ client, checkedAt, releaseVersion, outcomes }: {
+  client: IntegrationClientStatusVO; checkedAt: string; releaseVersion: IntegrationStatusVO['releaseVersion'];
+  outcomes: IntegrationInstallItemVO[];
 }) {
   const mcpText = { INSTALLED: '已注册', WRITTEN_UNTRUSTED: '已写入，目录尚未受信任', NOT_INSTALLED: '未注册',
     CONFLICT: '名称冲突', UNKNOWN: '无法确认', PARTIAL: '需更新' };
@@ -576,6 +576,7 @@ function ClientDetails({ client, checkedAt, outcomes }: {
   const skillCount = count === null ? '无法确认' : '已安装 ' + count + ' / ' + client.skills.expectedCount + ' 个';
   return <>
     <FieldRow label="最近检查"><time dateTime={checkedAt}>{checkTime.format(new Date(checkedAt))}</time></FieldRow>
+    {releaseVersion && <FieldRow label="安装来源"><span className="tabular-nums">Planloom {releaseVersion}</span></FieldRow>}
     <FieldRow label="MCP">
       {mcpText[client.mcp.state]} · 项目级配置
       <ItemFeedback kind="MCP" reason={client.mcp.checkFailure} client={client} outcomes={outcomes} />

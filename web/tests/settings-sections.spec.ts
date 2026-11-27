@@ -11,7 +11,7 @@ const sections = [
   {
     category: '业务日期', endpoint: '/api/settings/business-day',
     loading: '正在读取业务日期', failure: '无法读取业务日期设置。',
-    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: /^日界/,
+    loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '日界（整点）', role: 'combobox',
   },
   {
     category: 'AI 集成', endpoint: '/api/integrations',
@@ -130,7 +130,9 @@ test('设置在核对当前进程的规划空间后才读取和修改业务日�
   })
   await page.goto(service.url + '/settings')
   const region = (name: string) => page.getByRole('region', { name, exact: true })
-  const modify = region('业务日期').getByRole('button', { name: /^日界/ })
+  const businessDay = region('业务日期')
+  const boundary = businessDay.getByRole('combobox', { name: '日界（整点）', exact: true })
+  const save = businessDay.getByRole('button', { name: '保存', exact: true })
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const runtime = region('本地服务').getByRole('radio', { name: '手动启动', exact: true })
   const currentPid = await planning.promise
@@ -138,35 +140,28 @@ test('设置在核对当前进程的规划空间后才读取和修改业务日�
   const before = {
     pidVerified: currentPid === service.pid,
     businessReads,
-    canModify: await modify.isVisible() && await modify.isEnabled(),
+    canModify: await boundary.isVisible() && await boundary.isEnabled(),
     localService: await runtime.isVisible(),
     mainNavigation: await nav.count(),
   }
   release.resolve()
 
   await nav.waitFor()
-  await modify.click()
-  const editor = page.getByRole('dialog', { name: '编辑业务日期' })
-  await editor.getByRole('combobox', { name: '业务时区', exact: true, disabled: false }).waitFor()
-  await editor.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
+  await businessDay.getByRole('combobox', { name: '业务时区', exact: true, disabled: false })
+    .and(page.locator('input:not([readonly])')).waitFor()
+  await boundary.selectOption('06:00')
   const writing = page.waitForResponse(response => response.request().method() === 'PUT' &&
     new URL(response.url()).pathname === businessPath)
-  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await save.click()
   const response = await writing
-  const savedBoundary = region('业务日期').getByRole('button', { name: '日界 06:00', exact: true })
-  await savedBoundary.waitFor()
-  const range = region('业务日期').getByRole('group', { name: '当前业务日', exact: true })
+  await save.waitFor({ state: 'hidden' })
   const after = {
     path: new URL(page.url()).pathname,
     sections: await page.getByRole('navigation', { name: '设置分类' }).getByRole('link').allTextContents(),
     guideControls: await page.getByText(/首次引导|设置完成，返回引导/).count(),
     status: response.status(),
     matchedPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
-    boundary: await savedBoundary.getByText('06:00', { exact: true }).textContent(),
-    currentBusinessDay: await range.locator('time').evaluateAll(endpoints => endpoints.map(endpoint => ({
-      instant: endpoint.getAttribute('datetime'),
-      text: endpoint.textContent,
-    }))),
+    boundary: await boundary.inputValue(),
     overflow: await horizontalOverflow(page),
   }
   expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('settings-workspace-admission.json')
@@ -202,7 +197,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   }
 
   const scroll = []
-  for (const viewport of viewports) {
+  // 内联表单缩短了页面，较矮的桌面视口仍可覆盖侧栏吸顶。
+  for (const viewport of [viewports[0], { width: 1366, height: 620 }]) {
     await page.setViewportSize(viewport)
     await page.goto(service.url + '/settings')
     await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })

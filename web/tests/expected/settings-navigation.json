@@ -29,7 +29,7 @@
         "width": 1440,
         "height": 900
       },
-      "maxScroll": 60,
+      "maxScroll": 0,
       "horizontalOverflow": 0,
       "samples": [
         {
@@ -44,29 +44,16 @@
           "contentLeft": 408,
           "contentWidth": 872,
           "columnGap": 40
-        },
-        {
-          "pageY": 60,
-          "navigationTop": 76,
-          "categoryTop": 76,
-          "navigationWithinWorkspace": true,
-          "topbarTop": -60,
-          "navigationInternalScroll": 0,
-          "navigationLeft": 160,
-          "navigationWidth": 208,
-          "contentLeft": 408,
-          "contentWidth": 872,
-          "columnGap": 40
         }
       ],
-      "bottom": "数据存储"
+      "bottom": "业务日期"
     },
     {
       "viewport": {
         "width": 1366,
-        "height": 768
+        "height": 620
       },
-      "maxScroll": 192,
+      "maxScroll": 213,
       "horizontalOverflow": 0,
       "samples": [
         {
@@ -96,11 +83,24 @@
           "columnGap": 40
         },
         {
-          "pageY": 192,
+          "pageY": 200,
           "navigationTop": 16,
-          "categoryTop": -56,
+          "categoryTop": -64,
           "navigationWithinWorkspace": true,
-          "topbarTop": -192,
+          "topbarTop": -200,
+          "navigationInternalScroll": 0,
+          "navigationLeft": 123,
+          "navigationWidth": 208,
+          "contentLeft": 371,
+          "contentWidth": 872,
+          "columnGap": 40
+        },
+        {
+          "pageY": 213,
+          "navigationTop": 16,
+          "categoryTop": -77,
+          "navigationWithinWorkspace": true,
+          "topbarTop": -213,
           "navigationInternalScroll": 0,
           "navigationLeft": 123,
           "navigationWidth": 208,

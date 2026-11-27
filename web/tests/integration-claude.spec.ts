@@ -67,6 +67,21 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   await input.press('Enter')
   await panel.getByRole('button', { name: /^编辑项目目录 / }).waitFor()
 
+  const rowFrame = () => client.evaluate(row => {
+    const border = getComputedStyle(row, '::before')
+    const panel = row.closest('.integration-panel')!
+    const action = row.querySelector('.integration-client-actions > button:last-child')!
+    return {
+      tone: row.getAttribute('data-tone'),
+      hint: row.querySelector('.integration-compatibility')?.textContent?.trim() ?? null,
+      frame: border.content === 'none' ? null : { width: border.borderInlineEndWidth, color: border.borderInlineEndColor },
+      actionInset: panel.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(panel).borderInlineEndWidth)
+        - action.getBoundingClientRect().right,
+    }
+  })
+  await client.getByRole('button', { name: '安装 Claude Code 集成', exact: true }).waitFor()
+  const missingFrame = await rowFrame()
+
   const skill = resolve(project, '.claude/skills/goal-planning')
   const registrationPath = resolve(project, '.mcp.json')
   const install = async (verb: '安装' | '重新安装') => {
@@ -91,12 +106,13 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   await symlink('.program-new', pending)
   await rename(pending, active)
   await page.reload()
-  await panel.getByRole('status', { name: '安装来源' }).filter({ hasText: '0.0.1-local.new' }).waitFor()
   const reinstall = await install('重新安装')
   const repeated = await install('重新安装')
   const after = await readFile(registrationPath, 'utf8')
   const compatibility = client.getByRole('button', { name: '兼容性未验证', exact: true })
   const installedStatus = await client.getByText('已安装', { exact: true }).allTextContents()
+  const inlineVersion = await panel.getByText(/^Planloom /).count()
+  const unverifiedFrame = await rowFrame()
   const details = page.getByRole('dialog', { name: 'Claude Code 诊断', exact: true })
   const close = () => details.waitFor({ state: 'hidden' })
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.trim())
@@ -126,6 +142,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   await compatibility.press('Enter')
   await details.waitFor()
   const approvalHint = await details.getByText(/按提示批准/).allTextContents()
+  const popoverRelease = await details.getByRole('definition').filter({ hasText: /^Planloom / }).textContent()
   await page.keyboard.press('Tab')
   const firstCopyFocused = await focused()
   await page.keyboard.press('Enter')
@@ -166,15 +183,20 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   })
   await page.reload()
   const verifiedEntry = client.getByRole('button', { name: '查看 Claude Code 集成诊断' })
+  await verifiedEntry.waitFor()
+  const verifiedFrame = await rowFrame()
   await verifiedEntry.press('Enter')
   const verified = page.getByRole('dialog', { name: 'Claude Code 集成诊断', exact: true })
   await verified.waitFor()
   const sample = {
     first, reinstall, repeated,
-    installedStatus,
+    installedStatus, inlineVersion,
+    frames: { missing: missingFrame, unverified: unverifiedFrame, verified: verifiedFrame },
     compatibility: {
       firstCopyFocused, copied, restored, afterTab, touch,
+      popoverRelease,
       verifiedDiagnostics: await verified.getByRole('button', { name: '复制程序路径' }).isVisible(),
+      verifiedRelease: await verified.getByRole('definition').filter({ hasText: /^Planloom / }).textContent(),
     },
     approvalHint,
     registered: Object.keys(JSON.parse(after).mcpServers),

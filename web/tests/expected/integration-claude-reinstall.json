@@ -77,13 +77,42 @@
   "installedStatus": [
     "已安装"
   ],
+  "inlineVersion": 0,
+  "frames": {
+    "missing": {
+      "tone": "missing",
+      "hint": "兼容性未验证",
+      "frame": {
+        "width": "1px",
+        "color": "color(srgb 0.899804 0.751569 0.762549)"
+      },
+      "actionInset": 12
+    },
+    "unverified": {
+      "tone": "unverified",
+      "hint": "兼容性未验证",
+      "frame": {
+        "width": "1px",
+        "color": "color(srgb 0.926588 0.785412 0.568)"
+      },
+      "actionInset": 12
+    },
+    "verified": {
+      "tone": "installed",
+      "hint": null,
+      "frame": null,
+      "actionInset": 12
+    }
+  },
   "compatibility": {
     "firstCopyFocused": "复制程序路径",
     "copied": "~/claude-fixture",
     "restored": "兼容性未验证",
     "afterTab": "重新安装 Claude Code 集成",
     "touch": true,
-    "verifiedDiagnostics": true
+    "popoverRelease": "Planloom 0.0.1-local.new",
+    "verifiedDiagnostics": true,
+    "verifiedRelease": "Planloom 0.0.1-local.new"
   },
   "approvalHint": [
     "在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。"

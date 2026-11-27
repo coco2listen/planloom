@@ -445,6 +445,15 @@ async function checkDirectory(page: Page, directory: string) {
   await edit.waitFor()
 }
 
+async function readCodexRelease(page: Page) {
+  await page.getByRole('button', { name: '查看 Codex 集成诊断', exact: true }).click()
+  const details = page.getByRole('dialog', { name: 'Codex 集成诊断', exact: true })
+  const release = await details.getByRole('definition').filter({ hasText: /^Planloom / }).textContent()
+  await details.getByRole('button', { name: '关闭', exact: true }).click()
+  await details.waitFor({ state: 'hidden' })
+  return release
+}
+
 test('从设置页单独安装和重装 Codex，分别核对待信任、发行包切换与重复安装', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   const app = service.home
@@ -473,12 +482,23 @@ test('从设置页单独安装和重装 Codex，分别核对待信任、发行�
 
   await openIntegration(page, service.url)
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
-  const version = panel.getByRole('status', { name: '安装来源' })
-  const shown = async () => (await version.allTextContents())[0] ?? null
-  const unavailable = await shown()
+  const feedback = panel.locator('.integration-project-meta')
+  const version = feedback.getByRole('status', { name: '安装来源' })
+  const retryVersion = feedback.getByRole('button', { name: '重新检查安装来源' })
+  const unavailable = { message: await version.textContent(), retry: await retryVersion.isEnabled() }
   await symlink('.program-old', source)
-  await panel.getByRole('button', { name: '重新检查安装来源' }).click()
-  await version.filter({ hasText: 'Planloom 0.0.1-local.old' }).waitFor()
+  const checkedVersion = page.waitForResponse(response => new URL(response.url()).pathname === '/api/integrations'
+    && response.request().method() === 'GET')
+  await retryVersion.click()
+  const checked = await checkedVersion
+  await retryVersion.waitFor({ state: 'hidden' })
+  const recovered = {
+    http: checked.status(),
+    display: await readCodexRelease(page),
+    inlineVersion: await panel.getByText(/^Planloom /).count(),
+    inlineRetry: await retryVersion.count(),
+    inlineFeedbackHeight: await feedback.evaluate(element => element.getBoundingClientRect().height),
+  }
   await checkDirectory(page, fixture.project)
   const codex = panel.getByRole('region', { name: 'Codex', exact: true })
   const install = page.waitForResponse(response => response.url().endsWith('/api/integrations/install'))
@@ -490,7 +510,7 @@ test('从设置页单独安装和重装 Codex，分别核对待信任、发行�
   const dialog = page.getByRole('alertdialog')
   const waiting = await dialog.ariaSnapshot()
   await dialog.getByRole('button', { name: '关闭' }).click()
-  const initial = { display: await shown(), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8'),
+  const initial = { display: await readCodexRelease(page), receipt: reply.status.releaseVersion, reference: await readFile(installedReference, 'utf8'),
     result: summarize(reply), waiting }
   await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
 
@@ -499,7 +519,7 @@ test('从设置页单独安装和重装 Codex，分别核对待信任、发行�
   await writeFile(resolve(worktree, 'skills', reference), '工作树参考')
   await page.reload()
   await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
-  const withWorktree = { display: await shown(), reference: await readFile(installedReference, 'utf8') }
+  const withWorktree = { display: await readCodexRelease(page), reference: await readFile(installedReference, 'utf8') }
 
   const pending = resolve(app, 'pending')
   await symlink('.program-new', pending)
@@ -515,7 +535,7 @@ test('从设置页单独安装和重装 Codex，分别核对待信任、发行�
     const response = await (await entry).json()
     const result = response.data as IntegrationInstallResultVO
     await reinstall.waitFor()
-    return { display: await shown(), reference: await readFile(installedReference, 'utf8'), result: summarize(result) }
+    return { display: await readCodexRelease(page), reference: await readFile(installedReference, 'utf8'), result: summarize(result) }
   }
   const switched = await revalidate()
   const repeated = await revalidate()
@@ -524,7 +544,7 @@ test('从设置页单独安装和重装 Codex，分别核对待信任、发行�
     await page.setViewportSize({ width, height: 900 })
     layout.push({ width, overflow: await panel.evaluate(node => node.scrollWidth - node.clientWidth) })
   }
-  expect(JSON.stringify({ unavailable, initial, withWorktree, switched, repeated,
+  expect(JSON.stringify({ unavailable, recovered, initial, withWorktree, switched, repeated,
     codexRegistrationStable: configBefore.equals(await readFile(projectMcp)), claudeConfigStable: claudeBytes === await readFile(claudeConfig, 'utf8'),
     layout,
   }, null, 2).replaceAll(service.userHome, '~') + '\n')
@@ -622,7 +642,6 @@ test('分别安装两个客户端并更新发行版，重复操作保持项目�
   await openIntegration(page, service.url)
   await checkDirectory(page, fixture.project)
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
-  const source = panel.getByRole('status', { name: '安装来源' })
   const toast = page.getByRole('status').filter({ hasText: '已安装 Claude Code 的 MCP 与 Skill' })
   const configurations = ['.codex/config.toml', '.mcp.json'].map(path => resolve(fixture.project, path))
   const configBytes = () => Promise.all(configurations.map(path => readFile(path, 'utf8')))
@@ -647,7 +666,7 @@ test('分别安装两个客户端并更新发行版，重复操作保持项目�
       releaseReferences: (await readdir(resolve(directory, reference))).filter(name => ['added.md', 'retired.md'].includes(name)).sort(),
     })))
     const read = await getStatus(page.request, service.url)
-    const state = { source: await source.textContent(), actual: statuses((await read.json()).data), registrations, files }
+    const state = { source: await readCodexRelease(page), actual: statuses((await read.json()).data), registrations, files }
     return { responses, state }
   }
 
@@ -658,7 +677,6 @@ test('分别安装两个客户端并更新发行版，重复操作保持项目�
   await symlink('new', incoming)
   await rename(incoming, current)
   await page.reload()
-  await source.filter({ hasText: 'Planloom 0.0.1-local.new' }).waitFor()
   const updated = await install()
   const updatedBytes = await configBytes()
   const repeat = await install()

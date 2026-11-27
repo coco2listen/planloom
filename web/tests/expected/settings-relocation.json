@@ -1,5 +1,17 @@
 {
   "settingsPath": "/settings?category=data",
+  "actionVariants": [
+    {
+      "name": "取消",
+      "variant": "ghost",
+      "fill": "rgba(0, 0, 0, 0)"
+    },
+    {
+      "name": "确认更换",
+      "variant": "default",
+      "fill": "rgb(239, 234, 249)"
+    }
+  ],
   "invalid": "- alertdialog \"新位置必须与当前规划空间、应用目录和日志目录分开\":\n  - heading \"新位置必须与当前规划空间、应用目录和日志目录分开\" [level=2]\n  - list:\n    - listitem: <隔离目录>/workspace\n  - button \"关闭\"",
   "blockedBeforeConfirmation": true,
   "cancelFocused": true,
@@ -35,6 +47,7 @@
     "visible": "- region \"数据存储\":\n  - heading \"数据存储\" [level=2]\n  - button \"查看规划空间本地路径，~/workspace\"\n  - button \"复制规划空间位置\"\n  - button \"更换位置\""
   },
   "reopened": "- dialog \"已安排更换\":\n  - banner:\n    - heading \"已安排更换\" [level=2]\n  - term: 目标位置\n  - definition: <隔离目录>/replacement\n  - button \"取消更换\"\n  - button \"现在重启\"",
+  "cancelFocusVisible": true,
   "submitted": {
     "mode": "NEW",
     "deleteOldDirectory": true,

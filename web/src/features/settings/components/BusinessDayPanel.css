@@ -1,84 +1,23 @@
-.settings-business-panel { gap: var(--spacing-ui-3); }
-.settings-business-summary { container-type: inline-size; min-inline-size: 0; }
-.settings-business-controls,
-.settings-business-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr);
+.settings-business-panel {
+  container-type: inline-size;
+  min-inline-size: 0;
   gap: var(--spacing-ui-3);
 }
-.settings-business-field {
+.settings-business-editor {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto 1fr;
-  align-items: center;
-  gap: var(--spacing-ui-1) var(--spacing-ui-3);
+  gap: var(--spacing-ui-3);
   min-inline-size: 0;
-  padding: var(--spacing-ui-3) var(--spacing-ui-4);
-  border: 1px solid var(--color-ui-border-default);
-  border-radius: var(--radius-ui-md);
-  background: var(--color-ui-surface);
-  text-align: start;
 }
-.settings-business-field:hover:not(:disabled) { border-color: var(--color-ui-tertiary); }
-.settings-business-field:focus-visible { outline: 2px solid var(--settings-action-ink); outline-offset: 2px; }
-.settings-business-field > svg {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  color: var(--color-ui-secondary);
-}
-.settings-business-field-label,
-.settings-business-zone-id,
-.settings-business-endpoint-date {
-  color: var(--color-ui-secondary);
-  font-size: var(--text-ui-caption);
-}
-.settings-business-field-value {
-  grid-column: 1;
-  align-self: start;
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.settings-business-zone-id { margin-inline-start: var(--spacing-ui-1); font-weight: 400; }
-
-.settings-business-range { display: grid; gap: var(--spacing-ui-2); margin-block-start: var(--spacing-ui-5); }
-.settings-business-range-label { font-size: var(--text-ui-caption); font-weight: 500; }
-.settings-business-endpoints {
-  --business-endpoint-gap: 22px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--business-endpoint-gap);
-}
-.settings-business-endpoints > time {
-  position: relative;
-  display: grid;
-  gap: 1px;
-  min-inline-size: 0;
-  padding: var(--spacing-ui-2) var(--spacing-ui-4);
-  border: 1px solid var(--color-ui-subtle);
-  border-radius: var(--radius-ui-md);
-  background: var(--color-ui-surface);
-}
-.settings-business-endpoints > time + time::before {
-  position: absolute;
-  inset: 50% 100% auto auto;
-  width: calc(var(--business-endpoint-gap) + 2px);
-  height: 1px;
-  background: var(--color-ui-border-default);
-  content: "";
-}
-.settings-business-endpoint-time {
-  font-size: var(--text-ui-dialog-title);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.app-dialog.ui-dialog.settings-business-dialog { width: min(34rem, calc(100% - var(--spacing-ui-8))); }
-.settings-business-dialog:has(.settings-time-zone-positioner) { overflow: visible; }
-.settings-business-editor { display: grid; gap: var(--spacing-ui-5); }
 .settings-business-fields {
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, max-content);
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(7rem, 1fr);
   align-items: end;
+  gap: var(--spacing-ui-3);
+}
+.settings-business-scheduled {
+  flex-wrap: wrap;
+  color: var(--color-ui-secondary);
+  font-size: var(--text-ui-label);
 }
 .settings-business-fields [data-slot="field"] { gap: var(--spacing-ui-1); }
 .settings-business-fields [data-slot="field-label"] {
@@ -92,10 +31,14 @@
   background: var(--color-card);
 }
 .settings-time-zone-input [data-slot="input-group-control"] { border: 0; background: transparent; outline: none; }
+.settings-time-zone-input [data-slot="input-group-addon"] { margin-inline-end: 0; }
 .settings-time-zone-input [data-slot="button"] { min-height: 0; border-color: transparent; background: transparent; }
-.settings-time-zone-positioner { z-index: 50; }
-.settings-time-zone-popup {
-  width: min(var(--anchor-width), var(--available-width));
+.settings-time-zone-results {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  min-block-size: 0;
+  align-self: stretch;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -104,7 +47,8 @@
   box-shadow: var(--shadow-ui-popover);
 }
 .settings-time-zone-list {
-  max-height: min(16rem, var(--available-height));
+  min-block-size: 0;
+  max-block-size: 16rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--spacing-ui-1);
@@ -155,16 +99,10 @@
 .settings-business-segments time { color: var(--color-ui-secondary); font-size: var(--text-ui-caption); }
 .settings-business-editor .settings-business-actions button { min-height: 36px; }
 
-@container (max-width: 370px) {
-  .settings-business-controls,
-  .settings-business-endpoints { grid-template-columns: minmax(0, 1fr); }
-  .settings-business-endpoints { --business-endpoint-gap: 12px; }
-  .settings-business-endpoints > time + time::before {
-    inset: auto auto 100% 19px;
-    width: 1px;
-    height: calc(var(--business-endpoint-gap) + 2px);
-  }
-}
-@media (max-width: 480px) {
+@container (max-width: 28rem) {
   .settings-business-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-height: 520px) {
+  .settings-time-zone-list { max-block-size: clamp(3rem, 20dvh, 6rem); }
 }

@@ -267,9 +267,9 @@ test('设置未读到新 PID 时，旧业务日期表单不能写入新规划空
   const path = '/api/settings/business-day'
   const businessDay = page.getByRole('region', { name: '业务日期', exact: true })
   await page.goto(service.url + '/settings')
-  await businessDay.getByRole('button', { name: /^日界/ }).click()
-  const editor = page.getByRole('dialog', { name: '编辑业务日期' })
-  await editor.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
+  await businessDay.getByRole('combobox', { name: '业务时区', exact: true, disabled: false })
+    .and(page.locator('input:not([readonly])')).waitFor()
+  await businessDay.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
 
   await page.route(service.url + '/api/**', async route => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -285,7 +285,7 @@ test('设置未读到新 PID 时，旧业务日期表单不能写入新规划空
       await next.close()
     }
     const result = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PUT')
-    await editor.getByRole('button', { name: '保存', exact: true }).press('Enter')
+    await businessDay.getByRole('button', { name: '保存', exact: true, disabled: false }).press('Enter')
     const response = await result
     const current = await request.get(service.url + path, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
     expect(JSON.stringify({ status: response.status(), code: (await response.json()).code,

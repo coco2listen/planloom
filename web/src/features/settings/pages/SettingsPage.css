@@ -26,7 +26,10 @@
 }
 .settings-surface :is(a, button):focus-visible { outline-color: var(--settings-action-focus); }
 
-.settings-panel { padding: var(--spacing-ui-4) var(--spacing-ui-5); }
+.settings-panel {
+  padding-block: var(--spacing-ui-4);
+  padding-inline: var(--spacing-ui-5) var(--spacing-ui-3);
+}
 .settings-frame .section-title { font-size: var(--text-lg); line-height: var(--leading-lg); }
 .settings-sections > section { align-content: start; gap: var(--spacing-ui-2); }
 .settings-panel .details-list,
@@ -99,7 +102,7 @@
   .settings-restart-connection + .settings-frame .settings-nav { position: static; }
 }
 @media (max-width: 520px) {
-  .settings-panel { padding-inline: var(--spacing-ui-4); }
+  .settings-panel { padding-inline-start: var(--spacing-ui-4); }
   .settings-panel .details-list > div,
   .settings-diagnostic-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-ui-1); }
 }

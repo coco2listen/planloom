@@ -1,11 +1,11 @@
 {
   "observations": [
     {
-      "state": "打开编辑",
+      "state": "直接呈现",
       "boundary": "04:00",
       "timeZone": "Asia/Shanghai · 中国时间",
-      "focus": true,
-      "noChange": true,
+      "fieldFocused": 0,
+      "actions": 0,
       "boundaryOptions": [
         "00:00",
         "01:00",
@@ -32,67 +32,129 @@
         "22:00",
         "23:00"
       ],
-      "previewActions": 0
+      "dialog": 0,
+      "summary": 0
     },
     {
-      "state": "退出编辑后重新打开",
+      "state": "改回已保存值",
+      "actions": 0,
+      "requests": 0
+    },
+    {
+      "state": "取消草稿",
       "boundary": "04:00",
-      "noChange": true
+      "actions": 0,
+      "savedBoundary": "04:00",
+      "requests": 0
     },
     {
       "state": "立即生效",
       "status": 200,
       "toast": "已保存，立即生效",
-      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，立即生效"
+      "boundary": "05:00",
+      "pendingActions": 0
     },
     {
       "state": "延后生效",
       "status": 200,
       "toast": "已保存，11月20日起生效",
-      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，11月20日起生效"
+      "boundary": "06:00",
+      "pendingActions": 1
     },
     {
-      "state": "回填待生效值",
+      "state": "最近保存的是待生效值",
       "boundary": "06:00",
-      "noChange": true
+      "actions": 0,
+      "pendingStatus": "11月20日起生效",
+      "canCancel": true
     },
     {
       "state": "替换待生效修改",
       "status": 200,
       "toast": "已保存，11月20日起生效",
-      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，11月20日起生效"
+      "boundary": "07:00",
+      "pendingActions": 1
+    },
+    {
+      "state": "暂存取消安排",
+      "boundary": "05:00",
+      "requests": 3,
+      "supersededValue": "07:00"
     },
     {
       "state": "取消待生效修改",
       "status": 200,
       "toast": "已取消 11月20日起的修改",
-      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已取消 11月20日起的修改"
+      "boundary": "05:00",
+      "pendingActions": 0
     }
   ],
-  "overflow": [
+  "layouts": [
     {
       "width": 320,
+      "stacked": true,
+      "zoneWider": false,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     },
     {
       "width": 390,
+      "stacked": true,
+      "zoneWider": false,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     },
     {
       "width": 700,
+      "stacked": false,
+      "zoneWider": true,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     },
     {
       "width": 701,
+      "stacked": false,
+      "zoneWider": true,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     },
     {
       "width": 1024,
+      "stacked": false,
+      "zoneWider": true,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     },
     {
       "width": 1280,
+      "stacked": false,
+      "zoneWider": true,
+      "labelsAbove": [
+        true,
+        true
+      ],
       "horizontalOverflow": 0
     }
+  ],
+  "writes": [
+    "05:00",
+    "06:00",
+    "07:00",
+    "05:00"
   ]
 }

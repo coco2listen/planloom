@@ -294,7 +294,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
           </label>}
         </fieldset>
         <div className="row justify-end">
-          <Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={close}>取消</Button>
           <Button type="submit" ref={confirmationTrigger} disabled={!canSubmit}>确认更换</Button>
         </div>
       </form>}
