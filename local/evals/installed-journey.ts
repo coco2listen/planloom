@@ -83,8 +83,6 @@ await isolatedRoot(async root => {
       console.log('Verified ' + journey)
       return
     }
-    const studyTag = await prepareSchedule(service)
-    await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     if (journey === 'goal-planning-journey') {
       const projection = await goalPlanningJourney(service, working, join(programs, 'codex'), evidence)
       await compareSnapshot(join(evals, 'expected/goal-planning-journey.snap'), evidence, {
@@ -95,6 +93,7 @@ await isolatedRoot(async root => {
       console.log('Verified ' + journey)
       return
     }
+    const studyTag = await prepareSchedule(service)
     const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
       method: 'POST', channel: 'MCP',
       body: {

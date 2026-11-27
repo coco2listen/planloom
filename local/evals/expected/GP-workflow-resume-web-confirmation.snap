@@ -107,7 +107,6 @@
       "mcpProposalStatus": "PENDING",
       "answerLinksWebPath": true,
       "browser": {
-        "officialWelcome": true,
         "openedReturnedPath": true,
         "matchingReview": true,
         "confirmStatus": 200,
