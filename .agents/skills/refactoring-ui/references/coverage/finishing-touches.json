@@ -1,0 +1,707 @@
+{
+  "reference": "finishing-touches.md",
+  "units": [
+    {
+      "id": "finishing-enrich-existing",
+      "kind": "decision",
+      "anchor": "enhance-existing-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 191,
+          "offsets": [
+            2,
+            2
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 192,
+          "offsets": [
+            4,
+            6
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 193,
+          "offsets": [
+            6,
+            8
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 194,
+          "offsets": [
+            2,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-list-icons",
+      "kind": "decision",
+      "anchor": "enhance-existing-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 192,
+          "offsets": [
+            6,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-192-bulleted-lists-with-checkmarks.png",
+              "relation": "Shows a feature list where checks carry the rhythm normally provided by ordinary bullets."
+            },
+            {
+              "path": "images/page-192-security-related-list-with-padlock-icons.png",
+              "relation": "Uses lock icons suited to the security features described."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-testimonial-quotes",
+      "kind": "example",
+      "anchor": "enhance-existing-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 193,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-193-quotation-marks-as-visual-elements.png",
+              "relation": "Shows prominent quote marks associated with the testimonial."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-link-treatment",
+      "kind": "decision",
+      "anchor": "enhance-existing-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 193,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-193-three-different-link-styles.png",
+              "relation": "Compares simple and more expressive link treatments."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-brand-selectables",
+      "kind": "decision",
+      "anchor": "enhance-existing-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 194,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-194-custom-checkboxes-and-radio-buttons.png",
+              "relation": "Shows branded selection cues for both kinds of form control."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-accent-border",
+      "kind": "decision",
+      "anchor": "accent-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 195,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-195-accent-border-across-the-top-of-a-card.png",
+              "relation": "Shows color concentrated in a narrow stripe at the top of a card."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 197,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-accent-navigation",
+      "kind": "example",
+      "anchor": "accent-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 196,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-196-accent-border-on-an-active-navigation-item.png",
+              "relation": "Shows the navigation accent indicating the current item."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-accent-alert",
+      "kind": "example",
+      "anchor": "accent-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 196,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-196-accent-border-on-an-alert-message.png",
+              "relation": "Shows a colored edge associated with an alert panel."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-accent-heading",
+      "kind": "example",
+      "anchor": "accent-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 196,
+          "offsets": [
+            10,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-196-accent-border-underneath-a-headline.png",
+              "relation": "Shows a compact underline accent beneath the heading."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-accent-layout",
+      "kind": "example",
+      "anchor": "accent-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 197,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-197-accent-border-across-the-top-of-a-layout.png",
+              "relation": "Shows a slim color band across the layout as a whole."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-decorate-background",
+      "kind": "condition",
+      "anchor": "background-decoration",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 198,
+          "offsets": [
+            4,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-background-color",
+      "kind": "decision",
+      "anchor": "background-decoration",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 198,
+          "offsets": [
+            10,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-198-background-color-on-a-pricing-panel.png",
+              "relation": "Shows an individual pricing panel emphasized through a different background."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 199,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-199-different-background-colors-on-page-sections.png",
+              "relation": "Shows alternating background colors separating larger page sections."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-background-gradient",
+      "kind": "condition",
+      "anchor": "background-decoration",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 199,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-199-subtle-background-gradient.png",
+              "relation": "The example shifts the background gradually without becoming the focus of the design."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-background-repeat",
+      "kind": "decision",
+      "anchor": "background-decoration",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 200,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-200-repeating-pattern-in-a-background.png",
+              "relation": "Shows repeated texture used across a background."
+            },
+            {
+              "path": "images/page-200-repeating-pattern-along-a-footer-edge.png",
+              "relation": "Limits the repetition to part of the footer edge."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-background-shapes",
+      "kind": "decision",
+      "anchor": "background-decoration",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 201,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-201-decorative-geometric-shapes.png",
+              "relation": "Uses a few distinct shapes in chosen positions."
+            },
+            {
+              "path": "images/page-201-small-section-of-a-repeating-pattern.png",
+              "relation": "Uses just a small part of an otherwise repeating pattern."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 202,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-202-simplified-world-map-background.png",
+              "relation": "Shows a recognizable map used as a quiet background graphic."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-empty-priority",
+      "kind": "condition",
+      "anchor": "empty-states",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 203,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-203-contacts-screen-populated-with-sample-data.png",
+              "relation": "Shows how populated sample data makes the feature appear self-explanatory."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 204,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-204-empty-contacts-screen-without-guidance.png",
+              "relation": "Shows the same screen with neither content nor guidance."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 205,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-empty-next-step",
+      "kind": "decision",
+      "anchor": "empty-states",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 204,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-204-empty-contacts-screen-with-an-illustration-and-action.png",
+              "relation": "Shows the empty screen with a visual focal point and a prominent next action."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-empty-supporting-controls",
+      "kind": "condition",
+      "anchor": "empty-states",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 205,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-205-discounts-empty-state-with-unnecessary-controls-and-simplified-alternative.png",
+              "relation": "Compares an initial empty state full of useless supporting controls with a version focused on the first meaningful action."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-fewer-borders",
+      "kind": "rationale",
+      "anchor": "alternatives-to-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 206,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-206-contacts-dialog-with-too-many-borders.png",
+              "relation": "Shows a contacts dialog with multiple visible boundaries competing for attention."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-separate-shadow",
+      "kind": "condition",
+      "anchor": "alternatives-to-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 207,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-207-box-shadow-instead-of-a-border.png",
+              "relation": "Shows a region separated with a soft cast shadow in place of a rule."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-separate-background",
+      "kind": "decision",
+      "anchor": "alternatives-to-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 208,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-208-different-background-colors-instead-of-borders.png",
+              "relation": "Shows the background tone change providing the boundary on its own."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-separate-spacing",
+      "kind": "decision",
+      "anchor": "alternatives-to-borders",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 209,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-209-extra-spacing-instead-of-borders.png",
+              "relation": "Shows extra air around groups where the earlier version used a border."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-question-component-default",
+      "kind": "decision",
+      "anchor": "rethink-familiar-components",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 210,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-210-traditional-dropdown-menu.png",
+              "relation": "Shows a simple stacked-link menu as the familiar starting point."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 214,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-rich-dropdown",
+      "kind": "example",
+      "anchor": "rethink-familiar-components",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 211,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-211-dropdown-with-sections-and-multiple-columns.png",
+              "relation": "Shows grouping, supporting copy and multiple columns inside a dropdown."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-table-group-related",
+      "kind": "condition",
+      "anchor": "rethink-familiar-components",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 212,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-212-traditional-table-columns.png",
+              "relation": "Shows the conventional set of single-purpose columns."
+            },
+            {
+              "path": "images/page-212-related-table-columns-combined.png",
+              "relation": "Shows related values grouped with visual hierarchy inside a cell."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-table-visual-data",
+      "kind": "example",
+      "anchor": "rethink-familiar-components",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 213,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-213-table-with-images-and-color.png",
+              "relation": "Shows relevant images and color used within table rows."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finishing-radio-choice-cards",
+      "kind": "condition",
+      "anchor": "rethink-familiar-components",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 213,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-213-traditional-radio-buttons.png",
+              "relation": "Shows the conventional radio-label arrangement."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 214,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-214-selectable-cards-instead-of-radio-buttons.png",
+              "relation": "Shows selectable cards presenting the important options."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

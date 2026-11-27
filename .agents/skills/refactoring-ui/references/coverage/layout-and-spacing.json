@@ -1,0 +1,791 @@
+{
+  "reference": "layout-and-spacing.md",
+  "units": [
+    {
+      "id": "space-changes-the-reading",
+      "kind": "rationale",
+      "anchor": "decide-how-dense-the-task-should-be",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-31-60/Refactoring-UI-pages-31-60.md",
+          "page": 56,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-056-white-space-comparison.png",
+              "relation": "The side-by-side comparison keeps the design comparable while changing its breathing room."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "incremental-space-trap",
+      "kind": "rationale",
+      "anchor": "decide-how-dense-the-task-should-be",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-31-60/Refactoring-UI-pages-31-60.md",
+          "page": 57,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-057-adding-white-space.png",
+              "relation": "The additive approach starts compact and introduces room only where the design feels crowded."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "start-with-more-space",
+      "kind": "decision",
+      "anchor": "decide-how-dense-the-task-should-be",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-31-60/Refactoring-UI-pages-31-60.md",
+          "page": 58,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-058-removing-white-space.png",
+              "relation": "The subtractive approach starts spacious and reduces gaps while preserving the visual relationships."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "density-for-the-task",
+      "kind": "condition",
+      "anchor": "decide-how-dense-the-task-should-be",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-31-60/Refactoring-UI-pages-31-60.md",
+          "page": 59,
+          "offsets": [
+            2,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-059-dense-dashboard.png",
+              "relation": "A dashboard packs many related values into view where simultaneous access makes compactness useful."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spacing-choice-cost",
+      "kind": "rationale",
+      "anchor": "choose-a-spacing-and-size-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-31-60/Refactoring-UI-pages-31-60.md",
+          "page": 60,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-060-inconsistent-spacing.png",
+              "relation": "Neighboring parts of the same design use many almost-equal gap values."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "relative-size-steps",
+      "kind": "rationale",
+      "anchor": "choose-a-spacing-and-size-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 61,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-061-small-size-relative-difference.png",
+              "relation": "The small-size example makes a few pixels visibly consequential."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 62,
+          "offsets": [
+            2,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-062-large-size-relative-difference.png",
+              "relation": "The larger widths appear almost identical even though the absolute change is greater."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "steps-distinct-enough-to-compare",
+      "kind": "condition",
+      "anchor": "choose-a-spacing-and-size-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 62,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scale-base-and-increments",
+      "kind": "decision",
+      "anchor": "choose-a-spacing-and-size-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 62,
+          "offsets": [
+            8,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 63,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-063-spacing-and-sizing-scale.png",
+              "relation": "Small values are tightly spaced in absolute terms and larger values have wider gaps. The base and end values belong to the example."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "choose-from-the-spacing-scale",
+      "kind": "decision",
+      "anchor": "choose-a-spacing-and-size-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 63,
+          "offsets": [
+            10,
+            10
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 64,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-064-consistent-spacing-system.png",
+              "relation": "The composition reuses 12 and 24 px in recurring relationships, reducing the number of different gaps."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "width-follows-content",
+      "kind": "decision",
+      "anchor": "fit-the-content-to-the-space-it-needs",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 65,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-065-unnecessarily-wide-checkout.png",
+              "relation": "Checkout content spreads across a wide screen, separating pieces the user needs to consider together."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 66,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-066-appropriately-sized-checkout.png",
+              "relation": "The narrower version keeps the checkout focused and leaves unused space around it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "width-by-region",
+      "kind": "condition",
+      "anchor": "fit-the-content-to-the-space-it-needs",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 66,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-066-narrow-login-form.png",
+              "relation": "A compact login form uses a small portion of a wide shell."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 67,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "narrow-first",
+      "kind": "decision",
+      "anchor": "fit-the-content-to-the-space-it-needs",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 67,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-067-mobile-first-podcast-layout.png",
+              "relation": "The podcast layout makes artwork and episode information fit a narrow column."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 68,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "redistribute-on-wide-screens",
+      "kind": "condition",
+      "anchor": "fit-the-content-to-the-space-it-needs",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 68,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-068-desktop-podcast-layout.png",
+              "relation": "The desktop podcast layout rearranges content into columns instead of simply stretching the narrow pieces."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 69,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-069-narrow-settings-form.png",
+              "relation": "The narrow settings form shows usable controls within a limited width."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 70,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-070-two-column-settings-form.png",
+              "relation": "The two-column layout uses side space for its separate descriptions while the form stays compact."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "use-width-when-it-helps",
+      "kind": "condition",
+      "anchor": "fit-the-content-to-the-space-it-needs",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 71,
+          "offsets": [
+            4,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grid-for-relative-layout",
+      "kind": "decision",
+      "anchor": "use-grids-where-the-dimensions-cooperate",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 72,
+          "offsets": [
+            4,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-072-twelve-column-grid.png",
+              "relation": "The column guide makes it possible to align elements with a common division of the canvas."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 73,
+          "offsets": [
+            0,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-073-grid-column-percentages.png",
+              "relation": "Blocks spanning one, three, and six columns illustrate shared proportional widths."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "avoid-proportional-sidebars",
+      "kind": "condition",
+      "anchor": "use-grids-where-the-dimensions-cooperate",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 73,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-073-percentage-sidebar-layout.png",
+              "relation": "The 3-of-12-column sidebar spans a quarter of the initial layout."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 74,
+          "offsets": [
+            2,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-074-wide-percentage-sidebar.png",
+              "relation": "At a wider size the sidebar takes more width than its contents need."
+            },
+            {
+              "path": "images/page-074-narrow-percentage-sidebar.png",
+              "relation": "At a narrower size the sidebar loses width despite having the same content to fit."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 75,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-075-fixed-sidebar-width.png",
+              "relation": "A fixed-width sidebar stays suited to its contents while the main region responds to available width."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "size-component-parts-for-role",
+      "kind": "decision",
+      "anchor": "use-grids-where-the-dimensions-cooperate",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 75,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-075-fixed-image-width.png",
+              "relation": "The image retains its width while the companion region flexes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grid-breakpoint-jump",
+      "kind": "example",
+      "anchor": "use-grids-where-the-dimensions-cooperate",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 76,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-076-six-column-login-card.png",
+              "relation": "The desktop grid centers the card at six column widths."
+            },
+            {
+              "path": "images/page-076-eight-column-login-card.png",
+              "relation": "The medium grid switches to eight column widths."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 77,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-077-inconsistent-login-card-width.png",
+              "relation": "The width comparison reveals the card's non-monotonic size across the breakpoint."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shrink-when-constrained",
+      "kind": "decision",
+      "anchor": "use-grids-where-the-dimensions-cooperate",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 77,
+          "offsets": [
+            6,
+            8
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 78,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-078-max-width-login-card.png",
+              "relation": "The card keeps its preferred width with room available, then gives way to a narrower container."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "proportional-layout-limits",
+      "kind": "rationale",
+      "anchor": "scale-sizes-independently",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 79,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-079-proportional-desktop-headline.png",
+              "relation": "The desktop heading looks workable at 2.5 times the body size."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 80,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-080-oversized-mobile-headline.png",
+              "relation": "The same ratio makes the heading too dominant on a narrow screen even after the body size falls."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "responsive-size-relationships",
+      "kind": "decision",
+      "anchor": "scale-sizes-independently",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 80,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-080-independently-sized-mobile-headline.png",
+              "relation": "The narrower design uses a 24 px heading and a 14 px body instead of preserving the desktop ratio."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 81,
+          "offsets": [
+            2,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scale-component-padding-separately",
+      "kind": "decision",
+      "anchor": "scale-sizes-independently",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 81,
+          "offsets": [
+            8,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-081-button-font-size-and-padding.png",
+              "relation": "The default establishes independently chosen vertical and horizontal padding around 16 px type."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 82,
+          "offsets": [
+            2,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-082-proportionally-scaled-buttons.png",
+              "relation": "Proportional variants preserve the type-to-padding ratio and look like reduced copies of one button."
+            },
+            {
+              "path": "images/page-082-independently-scaled-buttons.png",
+              "relation": "The compact variants have visibly tighter padding, while the large controls use more room around the label."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spacing-communicates-groups",
+      "kind": "rationale",
+      "anchor": "group-related-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 83,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-083-explicitly-separated-groups.png",
+              "relation": "Explicit surfaces and borders show which parts belong together."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "form-field-proximity",
+      "kind": "decision",
+      "anchor": "group-related-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 84,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-084-ambiguous-form-spacing.png",
+              "relation": "A repeated 20 px gap between every item gives weak evidence of field boundaries."
+            },
+            {
+              "path": "images/page-084-clear-form-group-spacing.png",
+              "relation": "The 10 px gap inside each group and the 20 px gap between groups make the relationships visually clear."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heading-proximity",
+      "kind": "example",
+      "anchor": "group-related-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 85,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-085-article-heading-spacing.png",
+              "relation": "The larger gap before a heading and smaller gap after it link the heading to the following text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "list-item-proximity",
+      "kind": "example",
+      "anchor": "group-related-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 85,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-085-bulleted-list-spacing.png",
+              "relation": "Equal within-item and between-item distances blur boundaries. A larger between-item separation makes line membership easier to infer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "horizontal-proximity",
+      "kind": "example",
+      "anchor": "group-related-elements",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 86,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-086-horizontal-group-spacing.png",
+              "relation": "The larger gap between pairs and tighter gap within pairs make each number's meaning clearer."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

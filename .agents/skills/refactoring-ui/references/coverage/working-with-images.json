@@ -1,0 +1,643 @@
+{
+  "reference": "working-with-images.md",
+  "units": [
+    {
+      "id": "images-photo-quality",
+      "kind": "rationale",
+      "anchor": "photography-quality",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 173,
+          "offsets": [
+            2,
+            2
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 174,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-174-poor-and-high-quality-photography-comparison.png",
+              "relation": "Compares the visual result of poor and well-executed photography in a similar interface."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "images-bespoke-photography",
+      "kind": "condition",
+      "anchor": "photography-quality",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 174,
+          "offsets": [
+            8,
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "images-stock-photography",
+      "kind": "condition",
+      "anchor": "photography-quality",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 174,
+          "offsets": [
+            8,
+            8
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 175,
+          "offsets": [
+            2,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "images-placeholder-quality",
+      "kind": "decision",
+      "anchor": "photography-quality",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 175,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-variable-background",
+      "kind": "rationale",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 176,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-176-poor-text-contrast-on-a-background-photo.png",
+              "relation": "The hero text crosses bright and dark portions of the photo and becomes hard to read."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 177,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-177-light-and-dark-text-on-the-same-background.png",
+              "relation": "Light and dark text fail on opposite regions of the same image."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-overlay",
+      "kind": "decision",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 177,
+          "offsets": [
+            8,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-177-dark-overlay-for-white-text.png",
+              "relation": "Shows an overall darkening layer and its effect behind white text."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 178,
+          "offsets": [
+            2,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-lower-image-contrast",
+      "kind": "decision",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 178,
+          "offsets": [
+            6,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-178-reduced-image-contrast-and-increased-brightness.png",
+              "relation": "Shows the edited background and labels the example brightness and contrast adjustments."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-colorize",
+      "kind": "decision",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 179,
+          "offsets": [
+            4,
+            16
+          ],
+          "figures": [
+            {
+              "path": "images/page-179-colorized-background-image.png",
+              "relation": "Shows a monochrome image integrated into the surrounding brand color."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-shadow",
+      "kind": "condition",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 180,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-180-text-shadow-over-a-background-image.png",
+              "relation": "Shows a diffused glow concentrated around text with a zero-offset example."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-text-shadow-combine",
+      "kind": "decision",
+      "anchor": "text-over-photography",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-151-180/Refactoring-UI-pages-151-180.md",
+          "page": 180,
+          "offsets": [
+            10,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-180-text-shadow-over-a-background-image.png",
+              "relation": "The hero illustration gives context for retaining some image variation behind the text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-bitmap-enlargement",
+      "kind": "condition",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 181,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-181-bitmap-logo-at-original-and-enlarged-sizes.png",
+              "relation": "Compares a bitmap logo at its original size and when enlarged."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-icon-enlargement",
+      "kind": "condition",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 181,
+          "offsets": [
+            12,
+            16
+          ],
+          "figures": [
+            {
+              "path": "images/page-181-oversized-icons-in-a-features-section.png",
+              "relation": "Shows feature icons oversized relative to the surrounding feature content."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 182,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-182-icons-at-original-and-enlarged-sizes.png",
+              "relation": "Compares an icon at the scale it was drawn for and at larger scales."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-icon-colored-shape",
+      "kind": "decision",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 182,
+          "offsets": [
+            6,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-182-large-icon-compared-with-icon-in-a-colored-shape.png",
+              "relation": "Compares an enlarged icon with a smaller glyph contained in a colored shape."
+            },
+            {
+              "path": "images/page-182-features-section-with-icons-at-their-intended-size.png",
+              "relation": "Applies the contained-icons treatment throughout the feature section."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-screenshot-small-type",
+      "kind": "condition",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 183,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-183-excessively-scaled-down-application-screenshot.png",
+              "relation": "Shows the tiny labels and excessive detail in a scaled-down full UI capture."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-screenshot-smaller-viewport",
+      "kind": "decision",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 183,
+          "offsets": [
+            12,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 184,
+          "offsets": [
+            0,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-184-screenshot-at-a-smaller-screen-size.png",
+              "relation": "Shows a version captured at a smaller viewport."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-screenshot-crop",
+      "kind": "decision",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 184,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-184-partial-screenshot-emphasizing-a-specific-area.png",
+              "relation": "Shows a partial capture concentrated on the meaningful feature."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-screenshot-simplify",
+      "kind": "decision",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 185,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-185-simplified-application-screenshot.png",
+              "relation": "Shows a simplified interface silhouette with details and tiny glyphs replaced by basic shapes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-icon-reduce",
+      "kind": "condition",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 185,
+          "offsets": [
+            10,
+            14
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 186,
+          "offsets": [
+            0,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-186-original-logo-and-scaled-down-favicon.png",
+              "relation": "Shows a larger logo beside the tiny version obtained by scaling it down."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-icon-redraw",
+      "kind": "decision",
+      "anchor": "assets-at-their-intended-size",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 186,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-186-redrawn-logo-at-favicon-size.png",
+              "relation": "Shows a simplified redraw deliberately balanced for the favicon-size square."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-upload-uncontrolled",
+      "kind": "condition",
+      "anchor": "user-supplied-image-framing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 187,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-187-uneven-cards-with-user-uploaded-images.png",
+              "relation": "Shows uneven cards caused by directly rendering uploads of different proportions."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-upload-fixed-cover",
+      "kind": "decision",
+      "anchor": "user-supplied-image-framing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 188,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-188-consistent-cards-with-cropped-images.png",
+              "relation": "Shows consistent card proportions after cropping uploaded imagery."
+            },
+            {
+              "path": "images/page-188-cover-sizing-for-user-uploaded-images.png",
+              "relation": "Shows the cover sizing that fills each slot while keeping the image proportional."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-edge-background-blend",
+      "kind": "condition",
+      "anchor": "image-edges",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 189,
+          "offsets": [
+            4,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-189-profile-images-blending-into-the-background.png",
+              "relation": "Shows profile photos losing their outline where image and surface colors coincide."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-edge-inner-shadow",
+      "kind": "decision",
+      "anchor": "image-edges",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 189,
+          "offsets": [
+            8,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-189-image-border-compared-with-a-subtle-inner-shadow.png",
+              "relation": "Contrasts a pronounced fixed edge with a quieter soft inner shadow."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-edge-border-contrast",
+      "kind": "rationale",
+      "anchor": "image-edges",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 189,
+          "offsets": [
+            8,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-189-image-border-compared-with-a-subtle-inner-shadow.png",
+              "relation": "Shows the stronger ring against varying colors and the alternative soft interior edge."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 190,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-edge-comparison-values",
+      "kind": "example",
+      "anchor": "image-edges",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 189,
+          "offsets": [
+            8,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-189-image-border-compared-with-a-subtle-inner-shadow.png",
+              "relation": "Labels the fixed border and soft inset shadow with their example parameters."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "image-edge-translucent-border",
+      "kind": "condition",
+      "anchor": "image-edges",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-180-218/Refactoring-UI-pages-180-218.md",
+          "page": 190,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-190-semi-transparent-inner-border-on-profile-images.png",
+              "relation": "Shows an inside stroke that separates the picture while admitting the image colors underneath."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1156 @@
+{
+  "reference": "designing-text.md",
+  "units": [
+    {
+      "id": "type-scale-unstructured-sizes",
+      "kind": "example",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 88,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-088-inconsistent-font-sizes.png",
+              "relation": "The product detail comparison starts with many nearly adjacent role sizes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-consistency",
+      "kind": "rationale",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 88,
+          "offsets": [
+            8,
+            11
+          ],
+          "figures": [
+            {
+              "path": "images/page-088-inconsistent-font-sizes.png",
+              "relation": "Small inconsistent choices recur across unrelated roles."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 92,
+          "offsets": [
+            2,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-092-consistent-font-sizes.png",
+              "relation": "The revised screen repeats a few sizes across roles.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-proportional-steps",
+      "kind": "decision",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 89,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-modular-ratios",
+      "kind": "example",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 89,
+          "offsets": [
+            8,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-089-modular-type-scale.png",
+              "relation": "The specimen uses the golden ratio on either side of a 16px base."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-rounding",
+      "kind": "condition",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 90,
+          "offsets": [
+            4,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-density",
+      "kind": "condition",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 90,
+          "offsets": [
+            10,
+            16
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-hand-picked",
+      "kind": "decision",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-61-90/Refactoring-UI-pages-61-90.md",
+          "page": 90,
+          "offsets": [
+            18,
+            20
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 91,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-091-hand-crafted-type-scale.png",
+              "relation": "Shows the book's example scale as text specimens."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 92,
+          "offsets": [
+            2,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-092-consistent-font-sizes.png",
+              "relation": "Applies a constrained scale to the earlier product screen.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-nested-em",
+      "kind": "rationale",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 92,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-092-em-based-type-scale.png",
+              "relation": "Displays candidate em multipliers of .75, .875, 1, 1.25, and 1.5."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 93,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "type-scale-fixed-units",
+      "kind": "decision",
+      "anchor": "choosing-type-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 93,
+          "offsets": [
+            4,
+            4
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 99,
+          "offsets": [
+            10,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-selection-shortcuts",
+      "kind": "rationale",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 94,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-094-typeface-selection.png",
+              "relation": "Shows the breadth of candidate families, weights, and variants."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-neutral-ui",
+      "kind": "decision",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 94,
+          "offsets": [
+            10,
+            18
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 95,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-weight-breadth",
+      "kind": "condition",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 95,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-095-font-weight-filter.png",
+              "relation": "Shows a sans-serif catalogue with the number-of-styles filter set to 10+."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-catalogue-example",
+      "kind": "example",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 96,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-optical-role",
+      "kind": "rationale",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 96,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-096-typeface-legibility.png",
+              "relation": "Futura PT and Proxima Nova compare x-height and spacing.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-main-text-legibility",
+      "kind": "decision",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 96,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-096-typeface-legibility.png",
+              "relation": "Compares the lowercase proportions and tracking that affect smaller text.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-popularity",
+      "kind": "condition",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 96,
+          "offsets": [
+            12,
+            16
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 97,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-097-popular-typefaces.png",
+              "relation": "The catalogue sorts a serif selection by popularity."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-observe-sites",
+      "kind": "decision",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 97,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-097-inspect-website-font.png",
+              "relation": "Developer tools reveal a custom family and its fallbacks in the heading's computed styling."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 98,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typeface-practice-judgment",
+      "kind": "rationale",
+      "anchor": "selecting-typefaces",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 98,
+          "offsets": [
+            4,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paragraph-measure",
+      "kind": "decision",
+      "anchor": "paragraph-measure",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 99,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-099-excessively-long-lines.png",
+              "relation": "A roughly 120-character line shows an overextended reading measure.",
+              "pdf_ordinal": 1
+            },
+            {
+              "path": "images/page-099-line-length-45-55.png",
+              "relation": "The 45–55-character example shows the narrower end of the recommendation."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 100,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-100-line-length-55-75.png",
+              "relation": "Side-by-side ranges of 55–65 and 65–75 show usable measures."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paragraph-wider-exception",
+      "kind": "condition",
+      "anchor": "paragraph-measure",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 100,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paragraph-width-independent",
+      "kind": "decision",
+      "anchor": "paragraph-measure",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 100,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-100-unconstrained-paragraph-width.png",
+              "relation": "The intro runs across an area made wide for other components."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 101,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-101-constrained-paragraph-width.png",
+              "relation": "The intro uses max-width 34em while the wider components retain their width."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-text-baseline",
+      "kind": "decision",
+      "anchor": "aligning-mixed-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 102,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-102-center-aligned-mixed-font-sizes.png",
+              "relation": "Larger title and smaller actions share a vertically centered row.",
+              "pdf_ordinal": 1
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 103,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-103-close-center-aligned-text.png",
+              "relation": "Bringing the title and actions closer makes the baseline offset conspicuous.",
+              "pdf_ordinal": 1
+            },
+            {
+              "path": "images/page-103-typographic-baseline.png",
+              "relation": "Shows the line that letterforms rest on.",
+              "pdf_ordinal": 2
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 104,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-104-baseline-aligned-text.png",
+              "relation": "The revised row aligns text on what the eye reads as a shared line.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mixed-text-gap",
+      "kind": "condition",
+      "anchor": "aligning-mixed-sizes",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 102,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-102-center-aligned-mixed-font-sizes.png",
+              "relation": "A large gap makes the centered alignment less conspicuous.",
+              "pdf_ordinal": 1
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 103,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-103-close-center-aligned-text.png",
+              "relation": "A tighter gap reveals the competing baselines.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line-height-starting-point",
+      "kind": "condition",
+      "anchor": "choosing-line-height",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 105,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-105-line-height-example.png",
+              "relation": "Illustrates a 24px line box at a 1.5 ratio.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line-height-reading-return",
+      "kind": "rationale",
+      "anchor": "choosing-line-height",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 105,
+          "offsets": [
+            10,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 106,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-106-insufficient-line-height.png",
+              "relation": "The return from the right edge is hard to place among tightly spaced lines.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line-height-by-measure",
+      "kind": "decision",
+      "anchor": "choosing-line-height",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 106,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-106-line-height-by-line-length.png",
+              "relation": "Compares spacing for narrower and wider columns.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line-height-small-type",
+      "kind": "condition",
+      "anchor": "choosing-line-height",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 107,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-107-small-text-line-height.png",
+              "relation": "The small-type comparison uses 1.25 and 1.75 to illustrate the benefit of additional line spacing.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line-height-large-type",
+      "kind": "condition",
+      "anchor": "choosing-line-height",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 107,
+          "offsets": [
+            10,
+            10
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 108,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-108-large-heading-line-height.png",
+              "relation": "A tighter line height keeps the stacked large headline together.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prose-link-discoverability",
+      "kind": "decision",
+      "anchor": "emphasizing-links",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 109,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-109-links-in-paragraph-text.png",
+              "relation": "A few links stand out within an otherwise continuous paragraph."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dense-link-hierarchy",
+      "kind": "condition",
+      "anchor": "emphasizing-links",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 109,
+          "offsets": [
+            8,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-109-overemphasized-links.png",
+              "relation": "Highly colored labels across a linked gallery compete for attention."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 110,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-110-subtle-link-emphasis.png",
+              "relation": "Quieter treatments support scanning the gallery's hierarchy.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ancillary-link-emphasis",
+      "kind": "condition",
+      "anchor": "emphasizing-links",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 110,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-110-link-hover-emphasis.png",
+              "relation": "A secondary link gains emphasis on hover without leading the default gallery view.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "text-direction-alignment",
+      "kind": "decision",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 111,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-111-left-aligned-text.png",
+              "relation": "A left-aligned English paragraph provides a consistent starting edge.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-short-centered-text",
+      "kind": "condition",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 111,
+          "offsets": [
+            10,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-111-short-centered-text.png",
+              "relation": "Short independent blocks can share a centered composition.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-long-text",
+      "kind": "condition",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 112,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-112-long-centered-vs-left-aligned-text.png",
+              "relation": "Long centered and left-aligned samples compare uneven and consistent starting edges.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-shorten-centered-copy",
+      "kind": "decision",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 112,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-112-shortened-centered-copy.png",
+              "relation": "A longer centered block is edited to fit its neighboring blocks more consistently.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-numerical-columns",
+      "kind": "decision",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 113,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-113-right-aligned-numbers.png",
+              "relation": "Right-aligned values offer a common edge for scanning amounts and changes.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-justified-context",
+      "kind": "condition",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 113,
+          "offsets": [
+            10,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-113-justified-text-without-hyphenation.png",
+              "relation": "A justified sample without word breaks has uneven spaces.",
+              "pdf_ordinal": 2
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 114,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alignment-justify-hyphenation",
+      "kind": "decision",
+      "anchor": "aligning-for-reading",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 113,
+          "offsets": [
+            12,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-113-justified-text-without-hyphenation.png",
+              "relation": "The no-hyphenation example shows large inter-word gaps.",
+              "pdf_ordinal": 2
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 114,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-114-justified-text-with-hyphenation.png",
+              "relation": "Automatic hyphenation reduces those gaps.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-typeface-default",
+      "kind": "decision",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 115,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-115-letter-spacing-comparison.png",
+              "relation": "The comparison changes spacing while holding paragraph content constant.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-headline-face",
+      "kind": "rationale",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 116,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-116-headline-font-letter-spacing.png",
+              "relation": "A large Open Sans specimen reads wider than the headline-oriented Oswald specimen.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-tighten-headlines",
+      "kind": "condition",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 116,
+          "offsets": [
+            10,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-116-tightened-headline-letter-spacing.png",
+              "relation": "Shows the same Open Sans headline with its default spacing and a −0.05em adjustment.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-display-font-small-text",
+      "kind": "condition",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 116,
+          "offsets": [
+            14,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-case-and-glyph-shape",
+      "kind": "rationale",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 117,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-117-lowercase-letter-anatomy.png",
+              "relation": "The specimen marks x-height, ascenders, descenders, and the baseline.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tracking-capital-labels",
+      "kind": "condition",
+      "anchor": "letter-spacing",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 117,
+          "offsets": [
+            10,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-117-all-caps-letter-spacing.png",
+              "relation": "Compares the same all-caps label at default spacing and +0.05em.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1206 @@
+{
+  "reference": "working-with-color.md",
+  "units": [
+    {
+      "id": "hsl-readable-relationships",
+      "kind": "rationale",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 119,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-119-hex-color-representation.png",
+              "relation": "Similar swatches have dissimilar hex codes."
+            },
+            {
+              "path": "images/page-119-hsl-color-representation.png",
+              "relation": "The equivalent HSL swatches visibly share a hue of 220°."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-hue-angle",
+      "kind": "decision",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 119,
+          "offsets": [
+            12,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 120,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-120-hue-color-wheel.png",
+              "relation": "Shows the angle around the hue wheel.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-saturation-scale",
+      "kind": "condition",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 120,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-120-saturation-scale.png",
+              "relation": "Isolates saturation at H 210° and L 50% in 25-point steps.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-saturation-hue-independence",
+      "kind": "condition",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-91-120/Refactoring-UI-pages-91-120.md",
+          "page": 120,
+          "offsets": [
+            10,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-120-zero-saturation-hue.png",
+              "relation": "Different hues converge on the same gray at zero saturation and equal lightness.",
+              "pdf_ordinal": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-lightness-scale",
+      "kind": "condition",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 121,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-121-lightness-scale.png",
+              "relation": "Isolates lightness at H 210° and S 100% through 0%, 25%, 50%, 75%, and 100%."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-hsb-distinction",
+      "kind": "condition",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 121,
+          "offsets": [
+            6,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-121-comparison-of-hsb-and-hsl.png",
+              "relation": "Compares how fully bright HSB and the same nominal end of HSL differ across saturation.",
+              "pdf_ordinal": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hsl-web-workflow",
+      "kind": "decision",
+      "anchor": "reasoning-about-hsl",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 122,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-coverage-by-role",
+      "kind": "decision",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 123,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-123-five-color-palette.png",
+              "relation": "Shows a compact set of generated colors."
+            },
+            {
+              "path": "images/page-123-interface-constrained-to-five-colors.png",
+              "relation": "Shows the visual limitations of assigning only the five colors."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 124,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-124-interface-using-a-comprehensive-color-palette.png",
+              "relation": "The same app gains clearer surfaces, type roles, accents, and a connection warning with a broader palette."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-neutral-jobs",
+      "kind": "rationale",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 124,
+          "offsets": [
+            10,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 125,
+          "offsets": [
+            2,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-125-grey-shades-in-an-interface.png",
+              "relation": "Points out the different neutrals across text, field outlines, surfaces, and the surrounding background."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-neutral-count",
+      "kind": "decision",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 125,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-125-grey-color-scale.png",
+              "relation": "The neutral ramp shows enough stops to pick intermediate shades."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-neutral-endpoints",
+      "kind": "decision",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 125,
+          "offsets": [
+            10,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-125-grey-color-scale.png",
+              "relation": "The ramp progresses steadily from dark gray toward white."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-primary-roles",
+      "kind": "decision",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 126,
+          "offsets": [
+            2,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-126-primary-color-shades-in-an-interface.png",
+              "relation": "Uses the primary family's lighter and darker shades across component roles."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-feature-accent",
+      "kind": "condition",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 126,
+          "offsets": [
+            12,
+            18
+          ],
+          "figures": [
+            {
+              "path": "images/page-126-accent-color-shades-for-a-new-feature.png",
+              "relation": "A small colored badge calls attention to a feature in a navigation list."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-semantic-accents",
+      "kind": "condition",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 127,
+          "offsets": [
+            2,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-127-red-shades-for-destructive-actions.png",
+              "relation": "The red accent supports confirmation of a destructive action."
+            },
+            {
+              "path": "images/page-127-yellow-shades-for-warnings.png",
+              "relation": "Yellow marks a warning message."
+            },
+            {
+              "path": "images/page-127-green-shades-for-positive-trends.png",
+              "relation": "Green highlights a positive trend."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 128,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-categorical-accents",
+      "kind": "condition",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 128,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "palette-complex-system-count",
+      "kind": "example",
+      "anchor": "choosing-palette-roles",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 128,
+          "offsets": [
+            6,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-defined-upfront",
+      "kind": "decision",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 129,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-129-predefined-primary-neutral-and-accent-color-shades.png",
+              "relation": "Displays defined primary, neutral, and accent ramps available to the UI."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-choose-base",
+      "kind": "condition",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 129,
+          "offsets": [
+            12,
+            14
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 130,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-130-choosing-a-base-color-using-buttons.png",
+              "relation": "Compares primary and accent base shades as button fills."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-endpoint-roles",
+      "kind": "decision",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 130,
+          "offsets": [
+            8,
+            16
+          ],
+          "figures": [
+            {
+              "path": "images/page-130-choosing-lightest-and-darkest-shades-using-an-alert.png",
+              "relation": "A single alert pairs the darkest shade as text with the lightest shade as a tint."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 131,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-count",
+      "kind": "condition",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 131,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-131-base-and-endpoint-color-shades.png",
+              "relation": "Shows the base and both endpoint swatches as the starting anchors."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 132,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-bisection",
+      "kind": "decision",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 131,
+          "offsets": [
+            10,
+            20
+          ],
+          "figures": [
+            {
+              "path": "images/page-131-base-and-endpoint-color-shades.png",
+              "relation": "Starts from 900, 500, and 100."
+            },
+            {
+              "path": "images/page-131-filling-in-the-middle-shades.png",
+              "relation": "Adds 700 and 300 at the visually intermediate positions."
+            },
+            {
+              "path": "images/page-131-complete-nine-shade-color-scale.png",
+              "relation": "Completes the missing four stops."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-neutral-method",
+      "kind": "condition",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 132,
+          "offsets": [
+            4,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-132-grey-color-scale.png",
+              "relation": "Shows a nine-shade neutral scale with swatches numbered from 900 to 100."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-in-context",
+      "kind": "condition",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 132,
+          "offsets": [
+            12,
+            18
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-scale-restrain-new-stops",
+      "kind": "condition",
+      "anchor": "building-a-shade-scale",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 132,
+          "offsets": [
+            20,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-lightness-compresses-saturation",
+      "kind": "rationale",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 133,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-133-color-scale-with-constant-saturation.png",
+              "relation": "The same saturation across lightness steps produces swatches that appear less colorful near black and white."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shade-saturation-at-ends",
+      "kind": "condition",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 133,
+          "offsets": [
+            8,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-133-color-scale-with-increased-saturation-at-the-extremes.png",
+              "relation": "Higher saturation near both ends makes the blue ramp read more consistently."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 134,
+          "offsets": [
+            2,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-perceptual-brightness",
+      "kind": "rationale",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 134,
+          "offsets": [
+            6,
+            16
+          ],
+          "figures": [
+            {
+              "path": "images/page-134-perceived-brightness-of-yellow-and-blue.png",
+              "relation": "Yellow appears brighter than blue in the sample."
+            },
+            {
+              "path": "images/page-134-yellow-and-blue-with-identical-hsl-lightness.png",
+              "relation": "The two samples have H 60° and 240° with the same S 100% and L 50%."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-brightness-formula",
+      "kind": "example",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 134,
+          "offsets": [
+            18,
+            20
+          ],
+          "figures": [
+            {
+              "path": "images/page-134-formula-for-perceived-brightness.png",
+              "relation": "Prints the RGB-weighted perceived brightness formula with 255 as the divisor."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-brightness-peaks-and-troughs",
+      "kind": "example",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 135,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-135-perceived-brightness-across-the-hue-wheel.png",
+              "relation": "The curve has three local peaks and three troughs across hue samples.",
+              "pdf_ordinal": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-lightness-tradeoff",
+      "kind": "rationale",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 136,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-136-blue-shades-with-different-lightness.png",
+              "relation": "Shows blue swatches at H 210° and S 100% with L 25%, 50%, and 75%."
+            },
+            {
+              "path": "images/page-136-gradient-using-changes-in-lightness.png",
+              "relation": "The blue gradient whitens toward its higher-lightness end."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-rotate-brighter",
+      "kind": "decision",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 135,
+          "offsets": [
+            8,
+            10
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 136,
+          "offsets": [
+            6,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-136-gradient-using-hue-rotation.png",
+              "relation": "A blue gradient holds saturation and lightness fixed while rotating closer to cyan."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-rotate-darker",
+      "kind": "decision",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 137,
+          "offsets": [
+            2,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-137-darkening-a-color-by-rotating-hue.png",
+              "relation": "A saturated yellow at H 50° becomes more orange at H 32° while retaining S 100% and L 50%."
+            },
+            {
+              "path": "images/page-137-yellow-palettes-with-and-without-hue-rotation.png",
+              "relation": "Compares a yellow ramp darkened without hue rotation to a warmer ramp using it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-combine-adjustments",
+      "kind": "condition",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 137,
+          "offsets": [
+            10,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-137-combining-hue-and-lightness-adjustments.png",
+              "relation": "The same design surface is shown with gradient stops that vary hue and lightness together."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hue-rotation-family-limit",
+      "kind": "condition",
+      "anchor": "adjusting-saturation-and-hue",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 138,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neutral-gray-and-tint",
+      "kind": "rationale",
+      "anchor": "tinting-neutrals",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 139,
+          "offsets": [
+            4,
+            12
+          ],
+          "figures": [
+            {
+              "path": "images/page-139-true-greys-with-zero-saturation.png",
+              "relation": "S 0% produces a grayscale ramp even with a hue value."
+            },
+            {
+              "path": "images/page-139-saturated-greys-in-an-interface.png",
+              "relation": "Color values for several surfaces and labels are more saturated than their neutral appearance might suggest."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neutral-temperature-hue",
+      "kind": "decision",
+      "anchor": "tinting-neutrals",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 140,
+          "offsets": [
+            2,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-140-neutral-and-cool-grey-palettes.png",
+              "relation": "Pairs neutral and cooler blue-tinted ramps at the same lightness stops."
+            },
+            {
+              "path": "images/page-140-warm-grey-palette.png",
+              "relation": "A warm ramp uses yellow-orange hues at those stops."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neutral-temperature-at-ends",
+      "kind": "condition",
+      "anchor": "tinting-neutrals",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 140,
+          "offsets": [
+            8,
+            14
+          ],
+          "figures": [
+            {
+              "path": "images/page-140-neutral-and-cool-grey-palettes.png",
+              "relation": "The cool ramp uses more saturation at its light and dark ends."
+            },
+            {
+              "path": "images/page-140-warm-grey-palette.png",
+              "relation": "The warm ramp uses the same differing saturations at five lightness stops."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 141,
+          "offsets": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "neutral-temperature-strength",
+      "kind": "condition",
+      "anchor": "tinting-neutrals",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 141,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-text-thresholds",
+      "kind": "condition",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 142,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-142-contrast-ratios-for-normal-and-large-text.png",
+              "relation": "Uses the same gray at 3.45:1 to show why its outcome differs between normal and large text."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-colored-surfaces",
+      "kind": "rationale",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 142,
+          "offsets": [
+            8,
+            8
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 143,
+          "offsets": [
+            4,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-143-insufficient-contrast-in-status-badges.png",
+              "relation": "Shows white type on colored badges whose foreground and background pairs fail."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-intensity-hierarchy",
+      "kind": "rationale",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 143,
+          "offsets": [
+            8,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-143-status-badges-with-darker-backgrounds.png",
+              "relation": "Darkens the colored badge backgrounds enough to meet the stated target but increases their visual weight."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-flip-light-tints",
+      "kind": "decision",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 144,
+          "offsets": [
+            2,
+            6
+          ],
+          "figures": [
+            {
+              "path": "images/page-144-dark-colored-text-on-light-colored-backgrounds.png",
+              "relation": "Uses dark tinted labels on pale badge fills, maintaining a color cue with less visual weight."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-secondary-text-roles",
+      "kind": "rationale",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 144,
+          "offsets": [
+            8,
+            12
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 145,
+          "offsets": [
+            2,
+            4
+          ],
+          "figures": [
+            {
+              "path": "images/page-145-secondary-text-with-low-saturation.png",
+              "relation": "Shows a pale color for small text on a dark panel after changing saturation and lightness."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contrast-secondary-hue",
+      "kind": "decision",
+      "anchor": "text-contrast-on-color",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 145,
+          "offsets": [
+            6,
+            10
+          ],
+          "figures": [
+            {
+              "path": "images/page-145-secondary-text-using-a-rotated-hue.png",
+              "relation": "Pairs the same dark panel with a more vivid cyan-leaning secondary label that the book annotates with 8.71:1."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color-status-noncolor",
+      "kind": "decision",
+      "anchor": "non-color-cues",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 146,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color-metric-red-green",
+      "kind": "example",
+      "anchor": "non-color-cues",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 146,
+          "offsets": [
+            6,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-146-metric-cards-relying-only-on-red-and-green.png",
+              "relation": "Compares ordinary and simulated red-green color vision for two metric cards that depend on color to signal change direction."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color-metric-direction",
+      "kind": "decision",
+      "anchor": "non-color-cues",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 146,
+          "offsets": [
+            10,
+            10
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 147,
+          "offsets": [
+            2,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-147-metric-cards-with-directional-icons.png",
+              "relation": "Adds directional icons to the metric cards."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color-chart-contrast",
+      "kind": "decision",
+      "anchor": "non-color-cues",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 147,
+          "offsets": [
+            4,
+            8
+          ],
+          "figures": [
+            {
+              "path": "images/page-147-chart-with-colors-difficult-to-distinguish.png",
+              "relation": "A chart's colors are hard to associate with legend categories in simulated blue-yellow color vision."
+            }
+          ]
+        },
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 148,
+          "offsets": [
+            0,
+            2
+          ],
+          "figures": [
+            {
+              "path": "images/page-148-chart-using-shades-with-different-contrast.png",
+              "relation": "The revised chart uses shades separated by lightness to improve matching."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color-redundancy-in-meaning",
+      "kind": "rationale",
+      "anchor": "non-color-cues",
+      "review": "independently-verified",
+      "sources": [
+        {
+          "markdown": "refactoring-ui-pages-121-150/Refactoring-UI-pages-121-150.md",
+          "page": 148,
+          "offsets": [
+            4,
+            4
+          ]
+        }
+      ]
+    }
+  ]
+}
