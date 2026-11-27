@@ -20,6 +20,10 @@ Create a new file under `.scratch/<feature-slug>/` (creating the directory if ne
 
 Read the file at the referenced path. The user will normally pass the path or the issue number directly.
 
+## Find current behavior and prior decisions
+
+Start with the affected implementation, tests, and API contract. If a term has many matches, use `rg -l` in those areas before reading the relevant passages. For prior decisions, open the feature's spec and issues first. Search historical logs, snapshots, and evidence when checking a specific claim.
+
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.

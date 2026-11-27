@@ -10,7 +10,7 @@ Default five canonical roles, each label string equal to its role name. See `doc
 
 ### Domain docs
 
-Single-context layout: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Use the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md` when clarifying or revising an approved requirement.
 
 ## Language conventions
 

@@ -44,6 +44,10 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
+## Revisit an approved requirement
+
+Read the latest accepted spec and relevant ADR before recommending a change. When a short request could apply to different features, name the specific routes or behaviors it could change and state which one the approved scope covers. Ask for clarification when the interpretations would materially change scope. Once confirmed, update the affected decision and acceptance criteria together.
+
 ## Flag ADR conflicts
 
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
