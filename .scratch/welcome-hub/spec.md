@@ -2,6 +2,8 @@
 
 Status: resolved
 
+2026-11-26。[ADR 0018](../../docs/adr/0018-remove-first-run-guide.md) 已确认移除首次引导，待实施。本规格作为原有行为记录。
+
 ## Problem Statement
 
 第一次打开 Planloom 时，我要走一个五步向导：总览 → 业务日期 → 作息 → AI 集成 → 完成。可是业务日期、作息、AI 集成各自已经有完整的功能页（`/settings` 的业务日期与 AI 集成分类、`/schedule`），向导又把同样的编辑器嵌了一遍，两处的行为和外观都要维护。
