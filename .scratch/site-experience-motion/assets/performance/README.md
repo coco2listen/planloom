@@ -2,6 +2,20 @@
 
 第三步保存 `main@94a5f253f599697163be4d1829959e9121fe52f1` 的前态。`planloom-main-94a5f253.jar` 的 SHA-256 为 `a6baa4bdc2e4b143a56a01af9e5b29e033472db942a9751463d2b6d2dcf57db7`，与第一、二步相同。JAR 和轨迹是原工作区的本地证据。后续用同一台设备、脚本和参数，将 `PLANLOOM_TEST_JAR` 指向候选打包 JAR，并输出到单独目录。
 
+## 首个旅程试跑
+
+在首个实施切片测量前，准备基线和切片候选的打包 JAR。暂停同机的构建和浏览器回归，运行现有采集脚本的试跑模式。它以窄屏用户的正常站内入口操作切日、目标列表和筛选，每端先暖机一次，再采一份常速轨迹。默认使用无头 Chromium，可以在后台验证采集方法。
+
+```sh
+perf_dir="$PWD/.scratch/site-experience-motion/assets/performance"
+PLANLOOM_TRACE_HEADED=0 PLANLOOM_TRACE_BASELINE_JAR=/实际基线/server.jar \
+  zsh "$perf_dir/acceptance-13/collect-focused.zsh" /实际候选/server.jar /新的试跑目录 --pilot
+```
+
+采集脚本会检查已在运行的采集、构建和测试，并保存负载、设备设置及包摘要。检查 `comparison.json` 中的 `comparable` 和 `issues`，确认两端实测样本、环境与夹具一致，实际页面日期与筛选结果一致，操作分段齐全，且计划帧归并得到实际呈现。`presentations.json` 另外记录实际提交与呈现配对。失败时先修正采集入口或等待条件再试跑。试跑通过只确认可比性，性能门槛用完整版配对样本判定。
+
+正式配对需要前台参与时，先预留桌面，再显式设置 `PLANLOOM_TRACE_HEADED=1`。此选项会打开 Chrome for Testing 窗口，采集期间保持窗口前台并暂停其他测量或构建。将同一选项用于基线和候选，报告会区分无头试跑与前台样本。历史性能证据均来自前台采集。
+
 ## 环境与方法
 
 - [环境清单](environment-before.txt)记录了硬件、macOS、AC 电源、120 Hz 显示模式和 Chromium revision。每份样本另记录可见/焦点状态、视口、DPR、页面字体栈、偏好、种子数量和实际参数。用锁定的 Chromium `headless: false`，单 worker，网络无节流，常速和固定 4× CPU，截图关闭。每组先实际执行一次暖机，再采五份。采集期间同机有其他工单的构建和 headless 回归任务，系统负载未锁定。若两端指标逼近门槛或出现非稳定差异，应用相同的空闲环境重新配对采样。
@@ -32,14 +46,15 @@
 
 ## 复现
 
-在仍持有原规格和证据的工作区运行。设置 `PLANLOOM_TRACE_RATES` 可选取节流组，`PLANLOOM_TRACE_RUNS` 包含第一轮暖机。用 `--grep` 可重采单一场景。产物尽量留在独立目录以保留先前实测。
+在仍持有原规格和证据的工作区运行。设置 `PLANLOOM_TRACE_RATES` 可选取节流组，`PLANLOOM_TRACE_RUNS` 包含第一轮暖机。用 `--grep` 可重采单一场景。以下前台复现命令打开 Chrome for Testing，并将新采集结果写入独立目录。
 
 ```sh
 export JAVA_HOME="$(/usr/libexec/java_home -v 25)"
 perf_dir="$PWD/.scratch/site-experience-motion/assets/performance"
+trace_run=$(mktemp -d "${TMPDIR:-/tmp}/planloom-performance.XXXXXX")
 export PLANLOOM_TEST_JAR="$perf_dir/planloom-main-94a5f253.jar"
-export PLANLOOM_TRACE_DIR="$perf_dir/before"
-node_modules/.bin/playwright test --config="$perf_dir/playwright.config.ts" \
-  --output=/tmp/planloom-site-performance-before --update-snapshots=none
-python3 "$perf_dir/summarize.py" "$PLANLOOM_TRACE_DIR" > "$perf_dir/before-summary.json"
+export PLANLOOM_TRACE_DIR="$trace_run/before"
+PLANLOOM_TRACE_HEADED=1 node_modules/.bin/playwright test --config="$perf_dir/playwright.config.ts" \
+  --output="$trace_run/playwright" --update-snapshots=none
+python3 "$perf_dir/summarize.py" "$PLANLOOM_TRACE_DIR" > "$trace_run/before-summary.json"
 ```

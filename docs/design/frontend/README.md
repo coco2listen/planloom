@@ -26,4 +26,5 @@
 
 - [页面布局与滚动](page-layout.md)、[状态徽标](status-badge.md)、[执行时段冲突](execution-segment-conflict.md)
 - [PNG 视觉测试基线](exports/)与[浏览器测试约定](../../adr/0010-test-baseline.md)
+- 涉及交互或动效性能对比时，在首个端到端切片试跑采集，再扩展到完整场景。[性能采集与配对试跑](../../../.scratch/site-experience-motion/assets/performance/README.md)
 - [旧版全站设计](planloom.fig)与[历史页面设计索引](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/README.md)

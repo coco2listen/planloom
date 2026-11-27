@@ -34,8 +34,12 @@ def medians(group):
 
 def same_environment(left, right):
     keys = ('browser', 'settings', 'seed', 'categories', 'screenshots', 'networkThrottle')
-    return [key for key in keys if json.dumps(left['sample'].get(key), sort_keys=True)
-            != json.dumps(right['sample'].get(key), sort_keys=True)]
+    return [key for key in keys if left['sample'].get(key) != right['sample'].get(key)]
+
+
+def browser_modes(group):
+    # 历史采集配置固定打开前台窗口，样本尚无 browserMode 字段。
+    return {run['sample'].get('browserMode', 'headed') for run in group['runs']}
 
 
 def change(before, after):
@@ -119,15 +123,57 @@ def inspect_group(before, after):
     }
 
 
+def pilot_issues(before, after, before_cadence, after_cadence):
+    expected_group = 'narrow-date-filter 1x'
+    expected_steps = {'previous-day', 'next-day', 'goals-navigation', 'goal-filter-open', 'goal-filter-apply'}
+    expected_boundaries = {'initial', 'previousDay', 'nextDay', 'goalList', 'filterBefore', 'appliedFilter', 'filteredList'}
+    issues = []
+    pair = []
+    for side, summary, cadence in (('before', before, before_cadence), ('after', after, after_cadence)):
+        if set(summary) != {expected_group} or len(summary[expected_group]['runs']) != 1:
+            issues.append(f'{side}: 应有一份窄屏切日与筛选的常速实测样本')
+            continue
+        run, = summary[expected_group]['runs']
+        sample = run['sample']
+        if run.get('gap') or run.get('gaps') or sample.get('error') or sample['dataLossOccurred']:
+            issues.append(f'{side}: 轨迹不完整 {run.get("gap") or run.get("gaps") or sample.get("error") or "CDP trace data loss"}')
+        if set(run.get('steps', {})) != expected_steps:
+            issues.append(f'{side}: 缺少完整的正常站内操作分段')
+        actual = (sample.get('observation') or {}).get('boundaries', {})
+        if set(actual) != expected_boundaries or not all(actual.values()):
+            issues.append(f'{side}: DOM 观测缺少实际起止状态')
+        frame_counts = cadence.get(run['trace'], {}).get('scenario', {}).get('uniqueScheduledFrameClassifications', {})
+        if not (frame_counts.get('presented', 0) or frame_counts.get('partial', 0)):
+            issues.append(f'{side}: 无法按计划帧归并出页面呈现')
+        pair.append((run, actual))
+    if len(pair) == 2:
+        (before_run, before_dom), (after_run, after_dom) = pair
+        if differences := same_environment(before_run, after_run):
+            issues.append('两端采集条件不一致：' + '、'.join(differences))
+        if before_dom != after_dom:
+            issues.append('两端实际 DOM 起止状态不一致')
+    return issues
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('before', type=Path)
     parser.add_argument('after', type=Path)
+    parser.add_argument('--pilot', nargs=2, type=Path, metavar=('BEFORE_CADENCE', 'AFTER_CADENCE'))
     args = parser.parse_args()
     before = json.loads(args.before.read_text())
     after = json.loads(args.after.read_text())
-    print(json.dumps({key: inspect_group(before[key], after[key]) for key in sorted(before.keys() & after.keys())},
-                     indent=2, ensure_ascii=False))
+    common = sorted(before.keys() & after.keys())
+    modes = {mode for key in common for side in (before, after) for mode in browser_modes(side[key])}
+    if len(modes) > 1:
+        parser.error('两端必须分别使用同一种浏览器模式采集，当前含 ' + '、'.join(sorted(modes)))
+    comparison = {key: inspect_group(before[key], after[key]) for key in common}
+    if args.pilot:
+        issues = pilot_issues(before, after, *(json.loads(path.read_text()) for path in args.pilot))
+        print(json.dumps({'comparable': not issues, 'browserMode': next(iter(modes), None), 'issues': issues,
+                          'comparison': comparison}, indent=2, ensure_ascii=False))
+        raise SystemExit(1 if issues else 0)
+    print(json.dumps(comparison, indent=2, ensure_ascii=False))
 
 
 if __name__ == '__main__':

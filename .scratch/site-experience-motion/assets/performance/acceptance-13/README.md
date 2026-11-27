@@ -70,11 +70,12 @@
 
 ## 复现
 
-从原工作树执行。每端 1 次暖机和 5 次原始样本，输出路径可改为新目录以保留本轮。以下 JAR 是验收时的同包文件，环境清单中有提交、JDK、包哈希和采集选项。
+从原工作树执行。以下命令复现归档的前台采集，会打开 Chrome for Testing 窗口。先预留桌面和空闲采样时段。每端 1 次暖机和 5 次原始样本，输出路径可改为新目录以保留本轮。以下 JAR 是验收时的同包文件，环境清单中有提交、JDK、包哈希和采集选项。
 
 ```sh
 perf="$PWD/.scratch/site-experience-motion/assets/performance/acceptance-13"
 jar=/Users/silas/workspace/planloom-site-experience-integration/dist/Planloom-0.0.1/server.jar
+export PLANLOOM_TRACE_HEADED=1
 zsh "$perf/collect-final.zsh" "$jar" 44e2912eade831ae0c81bc73ea9ad6d2e7dd873f "$perf/final-reproduce"
 zsh "$perf/collect-publish-split.zsh" "$jar" "$perf/publish-reproduce"
 PLANLOOM_TRACE_FILTER='disconnect-readback|narrow-date-filter|stats-switch|version-reopen' PLANLOOM_TRACE_RATES=1 \

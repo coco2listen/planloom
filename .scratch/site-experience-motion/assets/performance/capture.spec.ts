@@ -93,6 +93,7 @@ async function collect(page: Page, name: string, rate: number, run: number, seed
     await writeFile(prefix + '.json.gz', gzipSync(Buffer.concat(trace)))
     await writeFile(prefix + '.sample.json', JSON.stringify({
       name, rate, run, browser: browser.version(), settings, seed, categories,
+      browserMode: test.info().project.use.headless === false ? 'headed' : 'headless',
       screenshots: false, networkThrottle: null, elapsedMs, dataLossOccurred, observation,
       ...(problem ? { error: String(problem) } : {}),
     }, null, 2) + '\n')
@@ -415,25 +416,47 @@ for (const rate of requestedRates) {
       const previous = page.getByRole('button', { name: '前一天', exact: true })
       await previous.waitFor()
       const directInput = process.env.PLANLOOM_TRACE_DIRECT_INPUT_BOUNDARIES === '1'
+      const pilot = process.env.PLANLOOM_TRACE_PILOT === '1'
+      const dayHeading = (day: number) => page.getByRole('heading', { level: 1, name: new RegExp(`^${day}日`) })
+      const boundaries: Record<string, string> = {}
+      if (pilot) {
+        await dayHeading(19).waitFor()
+        boundaries.initial = await dayHeading(19).innerText()
+      }
+      const goalList = page.getByRole('region', { name: '目标列表', exact: true })
+      const includeArchived = page.getByRole('checkbox', { name: '包含已归档', exact: true })
       await collect(page, 'narrow-date-filter', rate, run, { goals: 32, tasks: 32, date: today,
-        ...(directInput && { navigation: 'in-app link, then visible goals' }) }, async () => {
-        await interaction(page, 'previous-day', async () => { await previous.press('Enter'); await page.waitForURL('**/day/2026-11-18') })
+        ...(directInput && { navigation: 'in-app link, then visible goals' }),
+        ...(pilot && { boundaries: 'rendered DOM' }) }, async () => {
+        await interaction(page, 'previous-day', async () => {
+          await previous.press('Enter')
+          await page.waitForURL('**/day/2026-11-18')
+          if (pilot) boundaries.previousDay = await dayHeading(18).innerText()
+        })
         await interaction(page, 'next-day', async () => {
           await page.getByRole('button', { name: '后一天', exact: true }).press('Enter')
           await page.waitForURL('**/day/' + today)
+          if (pilot) boundaries.nextDay = await dayHeading(19).innerText()
         })
         const dayOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
         if (directInput) {
           await interaction(page, 'goals-navigation', async () => {
             await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '目标', exact: true }).click()
-            await page.getByRole('region', { name: '目标列表', exact: true }).locator('.goal-card-link').first().waitFor()
+            await goalList.locator('.goal-card-link').first().waitFor()
+            if (pilot) boundaries.goalList = await goalList.getByRole('status').innerText()
           })
         } else {
           await page.goto(service.url + '/goals')
         }
         const filters = page.getByRole('button', { name: '筛选目标', exact: true })
-        await interaction(page, 'goal-filter-open', () => filters.click())
-        await page.getByRole('checkbox', { name: '包含已归档', exact: true }).check()
+        await interaction(page, 'goal-filter-open', async () => {
+          await filters.click()
+          if (pilot) {
+            await includeArchived.waitFor()
+            boundaries.filterBefore = String(await includeArchived.isChecked())
+          }
+        })
+        await includeArchived.check()
         await interaction(page, 'goal-filter-apply', async () => {
           if (!directInput) return page.getByRole('button', { name: '应用筛选', exact: true }).click()
           const readback = page.waitForResponse(response => {
@@ -443,8 +466,16 @@ for (const rate of requestedRates) {
           await page.getByRole('button', { name: '应用筛选', exact: true }).click()
           await readback
           await page.locator('.goal-list[aria-busy="false"] .goal-card-link').first().waitFor()
+          if (pilot) {
+            await includeArchived.waitFor({ state: 'hidden' })
+            const chip = page.getByRole('group', { name: '已应用筛选', exact: true })
+              .getByRole('button', { name: '移除归档筛选，包含已归档', exact: true })
+            await chip.waitFor()
+            boundaries.appliedFilter = await chip.innerText()
+            boundaries.filteredList = await goalList.getByRole('status').innerText()
+          }
         })
-        return { dayOverflow }
+        return { dayOverflow, ...(pilot && { boundaries }) }
       })
     })
 

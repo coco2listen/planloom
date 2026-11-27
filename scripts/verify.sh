@@ -12,27 +12,14 @@ stage() {
   printf '\n== %s ==\n' "$1"
 }
 
-# macOS 上的交互式 shell 可能由 jenv 选中了其他 JDK。
-jdk=${PLANLOOM_VERIFY_JAVA_HOME:-}
-if [[ -z "$jdk" && -x /usr/libexec/java_home ]]; then
-  jdk=$(/usr/libexec/java_home -v 25 2>/dev/null) || jdk=
-fi
-export JAVA_HOME=${jdk:-${JAVA_HOME:-}}
-[[ -n "$JAVA_HOME" && -x "$JAVA_HOME/bin/java" && -x "$JAVA_HOME/bin/javac" ]] ||
-  fail '验证需要 JDK 25。请安装 JDK 25 或设置 PLANLOOM_VERIFY_JAVA_HOME。'
-jdk_version=$("$JAVA_HOME/bin/javac" -version 2>&1)
-[[ "$jdk_version" =~ ^javac[[:space:]]25([.+-]|$) ]] ||
-  fail "验证需要 JDK 25，当前为 ${jdk_version}。请检查 PLANLOOM_VERIFY_JAVA_HOME。"
-export PATH="$JAVA_HOME/bin:$PATH"
+# shellcheck source=scripts/toolchain.sh
+source scripts/toolchain.sh
+planloom_prepare_toolchain
 
-maven=$(command -v mvn) || fail '找不到 Maven。'
-if command -v jenv >/dev/null && [[ "$maven" = "$(jenv root)/shims/mvn" ]]; then
-  maven=$(jenv which mvn)
+if [[ "${1:-}" == --preflight ]]; then
+  swift .github/scripts/ci-visual-font.swift
+  exit 0
 fi
-maven_version=$("$maven" --version)
-[[ "$maven_version" =~ Java[[:space:]]version:[[:space:]]25([.+,-]|$) ]] ||
-  fail "Maven 需要使用 JDK 25。当前环境：$maven_version"
-printf '%s\n' "$jdk_version"
 
 verify_home=$(mktemp -d "${TMPDIR:-/tmp}/planloom-verify.XXXXXXXX")
 trap 'rm -rf -- "$verify_home"' EXIT
@@ -44,7 +31,7 @@ npm run test:e2e:list -w web
 
 stage '构建 Web 并验证后端'
 npm run build -w web
-"$maven" -f server/pom.xml clean verify
+"$PLANLOOM_MAVEN" -f server/pom.xml clean verify
 jars=("$PWD"/server/target/planloom-*.jar)
 [[ "${#jars[@]}" -eq 1 && -f "${jars[0]}" ]] || fail '无法唯一确定本次打包的服务 JAR。'
 export PLANLOOM_TEST_JAR="${jars[0]}"
@@ -61,7 +48,10 @@ stage '打包 JAR 的页面直达和刷新'
 npm run test:e2e -w web -- --grep @packaged-smoke --update-snapshots=none
 
 stage 'Chromium 回归'
-npm run test:e2e -w web -- --grep-invert @packaged-smoke --update-snapshots=none
+npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
+
+stage '任务永久删除弹窗双视口严格视觉'
+PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
 
 stage '隔离 launchd CLI 和启动恢复'
 npm exec -w local -- vitest run --maxWorkers=1 test/planloom-cli-launchd.test.mjs

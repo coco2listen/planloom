@@ -16,8 +16,11 @@ if [[ -e "$output" ]]; then
   exit 1
 fi
 
+source scripts/toolchain.sh
+planloom_prepare_toolchain
+
 npm run build --workspace web
-mvn -f server/pom.xml "-Drevision=$version" -DskipTests package
+"$PLANLOOM_MAVEN" -f server/pom.xml "-Drevision=$version" -DskipTests package
 npm exec --workspace local -- tsc -p tsconfig.json
 
 mkdir -p "$root/dist"

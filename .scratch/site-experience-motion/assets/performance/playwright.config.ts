@@ -11,7 +11,7 @@ export default defineConfig({
   use: {
     ...project.use,
     trace: 'off',
-    headless: false,
+    headless: process.env.PLANLOOM_TRACE_HEADED !== '1',
     colorScheme: 'light',
     reducedMotion: 'no-preference',
     launchOptions: { args: ['--window-position=0,0', '--window-size=1512,982'] },

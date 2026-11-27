@@ -34,11 +34,12 @@
 
 `199a3c44` 的正序和反序配对均通过。4× 窄屏全程完整掉帧分别为 24.14% → 20.69%、25.00% → 23.33%。候选两轮的「后一天」均为零次完整掉帧，整段实际绘制 p95 分别为 20.588 → 20.797 ms 和 20.654 → 20.682 ms。应用筛选在一轮下降、另一轮中位比例上升；两轮的实际绘制均在预算内。提交前核对生产源码差异、两个新快照与采样包记录。 [正序整组](step15-render-first/4x/cadence-comparison.json) · [反序整组](step15-render-first-repeat-4x/cadence-comparison.json) · [反序实际绘制](step15-render-first-repeat-4x/draw-narrow-date-filter.json) · [包与源摘要](step15-render-first/candidate.sha256)
 
-复现时从主工作树执行，保留两端各一次暖机和五次有效测量。
+复现时从主工作树执行。先为 Chrome for Testing 预留前台窗口和空闲采样时段，保留两端各一次暖机和五次有效测量。
 
 ```sh
 perf="$PWD/.scratch/site-experience-motion/assets/performance/acceptance-13"
 jar="$perf/step15-render-first/server.jar"
+export PLANLOOM_TRACE_HEADED=1
 PLANLOOM_TRACE_DIRECT_INPUT_BOUNDARIES=1 PLANLOOM_TRACE_FILTER=narrow-date-filter PLANLOOM_TRACE_RATES=4 \
   zsh "$perf/collect-focused.zsh" "$jar" "$perf/reproduce-narrow"
 PLANLOOM_TRACE_ORDER='after before' PLANLOOM_TRACE_DIRECT_INPUT_BOUNDARIES=1 \

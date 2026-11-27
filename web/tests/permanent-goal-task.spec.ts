@@ -468,7 +468,7 @@ test('删除回执晚到时只在新页面播报，保留用户已经选择的�
 test.describe('正式画板', () => {
   test.skip(process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL !== '1', '只在严格视觉门禁核对正式画板');
 
-  test('任务删除弹窗对照双视口正式画板', async ({ page, service }, info) => {
+  test('任务删除弹窗对照双视口正式画板', { tag: '@formal-task-deletion-visual' }, async ({ page, service }, info) => {
     const { createTask } = await goalTestSession(page, service);
     const taskId = await createTask({ name: '整理电脑文件' });
     const visual = [];

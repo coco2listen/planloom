@@ -6,9 +6,11 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 - One feature per directory: `.scratch/<feature-slug>/`
 - The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01`, never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
-- Comments and conversation history append to the bottom of the file under a `## Comments` heading
+- Write one implementation issue per file at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order.
+- Record the state in a `Status:` line near the top of each issue file (see `triage-labels.md` for the triage role strings).
+- For implementation issues, put `## 当前结论` directly below the status and blocking lines. Update it in place when the outcome or next step changes. State the latest result, any remaining action or condition, and link to the evidence. Include the candidate SHA when the result applies to a specific build.
+- Append earlier observations and conversation history under `## Comments`. Identify the candidate or baseline when preserving a result tied to one.
+- When handing off an implementation issue to a new chat, link to the issue and name the worktree and next action. Use the issue for the current conclusion and evidence links.
 
 ## When a skill says "publish to the issue tracker"
 

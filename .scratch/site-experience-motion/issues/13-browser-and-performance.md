@@ -3,6 +3,12 @@
 Status: resolved
 Blocked by: 12
 
+## 当前结论
+
+放行候选 `199a3c44a16c9d48ccdb74fbe1fb57b84a968c84` 已通过相对性能复测。常速换 PID 读回的掉帧中位数为 6.67% → 4.17%，4× 窄屏站内旅程两轮均在预算内，设置滚轮、版本历史和作息的复测也已收口。浏览器逐行验收与正式候选的双视口结果见证据。 [性能补验](../assets/performance/acceptance-13/step15-investigation.md) · [浏览器与视觉](../assets/acceptance/13/README.md) · [62 行验收](../assets/acceptance/13/coverage.md) · [最终增量复审](14-independent-review.md#当前结论)
+
+真实 Chrome 已补验活动拖动时的系统窗口失焦，切回后松手保留值，键盘仍可调整。VoiceOver 实际播报、实体触点、原脚本 Finder 直接双击、已登录 Claude Code 的真实审批保留待验证和复测条件。 [实机证据](../assets/acceptance/13/native.md)
+
 正式验收。[共用规格](../spec.md) · [依赖与覆盖](../delivery.md)
 
 ## 交付结果
@@ -22,21 +28,23 @@ Blocked by: 12
 
 [验收与性能](../spec.md#验收与性能)、[历史严格失败](../assets/chromium/strict-visual-result.json)、[覆盖索引](../delivery.md#逐行验收索引)。
 
-## Answer
-
-最终冻结候选为 `44e2912eade831ae0c81bc73ea9ad6d2e7dd873f`。`npm run verify` 退出 0，核验 JAR 与实际发行 JAR 字节一致。185 个 OpenAPI operation 及契约反向用例有通过记录。正式 TA06 删除弹窗在两个视口均为 0 像素差异，根和弹窗横溢出均为 0。扩展严格检查保留冻结 main 可复现的四组历史差异。逐行对账包含 56 行 Web 和 6 行本地／MCP。 [浏览器和视觉](../assets/acceptance/13/README.md) · [62 行记录](../assets/acceptance/13/coverage.md)
-
-候选在真实 Mac 的 Chrome、隔离 launchd、Web 安装两类客户端、真实 Codex 授权／拒绝及业务交接、Inspector 的 51 个工具及 Web 读回已验证。VoiceOver 实际播报、实体触点、拖动时系统失焦、原脚本 Finder 双击和已登录 Claude Code 的真实会话授权各自保留未验证及复测条件。[实机结果](../assets/acceptance/13/native.md)
-
-最终常速、固定 4× 共 22 组 110 份原始轨迹，另存两端发布分段 20 份，以及相对疑点的 80 份有效追加轨迹。常速绝对指标通过。相对指标未通过，常速换 PID 读回和 4× 窄屏组合的完整掉帧中位数分别为 6.82%→13.33%、15.15%→18.75%，两轮均触线。4× 作息矩阵、设置滚轮和版本历史重开的共同段亦重复超出 p95 门槛。 [最终各组数据](../assets/performance/acceptance-13/final/metrics.md) · [相对门槛、分段及复现命令](../assets/performance/acceptance-13/README.md#最终相对门槛复测)
-
 ## Comments
 
-工单 15 补验后的放行提交为 `199a3c44a16c9d48ccdb74fbe1fb57b84a968c84`。常速换 PID 在双方设置页均就绪、按实际 DOM 状态记录的配对中为 6.67% → 4.17%，实际绘制 p95 19.985 → 20.750 ms。4× 窄屏站内旅程两轮为 24.14% → 20.69% 和 25.00% → 23.33%，候选两轮的后一天均为零完整掉帧。设置滚轮、版本历史和作息重算与复测见报告。历史触线样本均保留。 [性能补验](../assets/performance/acceptance-13/step15-investigation.md)
+### 第四步候选 `44e2912e`
 
-实机增加了真实 Chrome 活动拖动期间的系统窗口失焦。切回松手后值保持，随后键盘可改；失焦时 Chromium 已释放捕获。持续待验证的是 VoiceOver 实际播报、实体触点、原脚本 Finder 直接双击及已登录 Claude Code 的真实审批。 [设备与替代验收](../assets/acceptance/13/native.md)
+第四步冻结候选为 `44e2912eade831ae0c81bc73ea9ad6d2e7dd873f`。`npm run verify` 退出 0，核验 JAR 与实际发行 JAR 字节一致。185 个 OpenAPI operation 及契约反向用例有通过记录。正式 TA06 删除弹窗在两个视口均为 0 像素差异，根和弹窗横溢出均为 0。扩展严格检查保留冻结 main 可复现的四组历史差异。逐行对账包含 56 行 Web 和 6 行本地／MCP。 [浏览器和视觉](../assets/acceptance/13/README.md) · [62 行记录](../assets/acceptance/13/coverage.md)
 
-第三步已保留 `main@94a5f253` 的原 JAR、环境、采集脚本和 110 份前态轨迹。11 个场景均有常速及 4× CPU 组，每组 1 次暖机、5 次原始测量。一次连接自动恢复抢先与一次版本历史活动帧数不足均已补采，原样本仍保留。采集时存在同设备的并行构建和无头回归，后续发现配对波动时在一致的空闲环境重采两端。after、正式性能门槛、真实输入和正式安装仍待本工单验收。[采集与差异记录](../assets/performance/README.md) · [逐次汇总](../assets/performance/before-summary.json)。
+该候选在真实 Mac 的 Chrome、隔离 launchd、Web 安装两类客户端、真实 Codex 授权／拒绝及业务交接、Inspector 的 51 个工具及 Web 读回已验证。当时 VoiceOver 实际播报、实体触点、拖动时系统失焦、原脚本 Finder 双击和已登录 Claude Code 的真实会话授权各自保留未验证及复测条件。 [实机结果](../assets/acceptance/13/native.md)
+
+该候选常速、固定 4× 共 22 组 110 份原始轨迹，另存两端发布分段 20 份，以及相对疑点的 80 份有效追加轨迹。常速绝对指标通过，相对指标在该次复测未通过。常速换 PID 读回和 4× 窄屏组合的完整掉帧中位数分别为 6.82% → 13.33%、15.15% → 18.75%，两轮均触线。4× 作息矩阵、设置滚轮和版本历史重开的共同段亦重复超出 p95 门槛。 [该候选各组数据](../assets/performance/acceptance-13/final/metrics.md) · [相对门槛、分段及复现命令](../assets/performance/acceptance-13/README.md#最终相对门槛复测)
+
+### 放行候选 `199a3c44`
+
+常速换 PID 在双方设置页均就绪、按实际 DOM 状态记录的配对中，实际绘制 p95 为 19.985 → 20.750 ms。4× 窄屏站内旅程两轮的完整掉帧中位数为 24.14% → 20.69% 和 25.00% → 23.33%，候选两轮的「后一天」均为零完整掉帧。真实 Chrome 窗口失焦时 Chromium 已释放捕获。 [性能补验](../assets/performance/acceptance-13/step15-investigation.md) · [设备与替代验收](../assets/acceptance/13/native.md)
+
+### 基线 `94a5f253` 与历史画板
+
+第三步保留了 `main@94a5f253` 的原 JAR、环境、采集脚本和 110 份前态轨迹。11 个场景均有常速及 4× CPU 组，每组 1 次暖机、5 次原始测量。一次连接自动恢复抢先与一次版本历史活动帧数不足均已补采，原样本仍保留。采集时存在同设备的并行构建和无头回归，有配对波动的场景随后在空闲环境重采两端。 [采集与差异记录](../assets/performance/README.md) · [逐次汇总](../assets/performance/before-summary.json)
 
 07 的 TA06 两视口严格门禁已通过，根溢出 0。扩展强制视觉时另外观察到三处历史画板失败，分别为规则变更历史、删除任务占位及执行历史加载更多，使用相同锁定 Chromium 与冻结 main 包逐一复现。保留正式复验边界和历史门槛差异。[07 证据](../assets/implementation/07/review.md)。
 

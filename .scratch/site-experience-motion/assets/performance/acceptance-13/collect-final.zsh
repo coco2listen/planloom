@@ -1,17 +1,22 @@
 #!/bin/zsh -f
 setopt errexit nounset pipefail
+if [[ ${PLANLOOM_TRACE_HEADED:-} != 1 ]]; then
+  print -u2 -- '正式采集与已归档的前台样本配对。预留桌面后，用 PLANLOOM_TRACE_HEADED=1 显式启动。'
+  exit 2
+fi
 accept=${0:A:h}
 perf=${accept:h}
 root=${perf:h:h:h:h}
 cd "$root"
 export JAVA_HOME=$(/usr/libexec/java_home -v 25)
 export PATH="$JAVA_HOME/bin:$PATH"
+export PYTHONDONTWRITEBYTECODE=1
 candidate=${1:A}
 revision=$2
 out=${3:A}
 mkdir -p "$out"
 {
-  printf 'before %s\nafter %s\n' 94a5f253f599697163be4d1829959e9121fe52f1 "$revision"
+  printf 'before %s\nafter %s\nbrowser headed\n' 94a5f253f599697163be4d1829959e9121fe52f1 "$revision"
   shasum -a 256 "$perf/planloom-main-94a5f253.jar" "$candidate" "$perf/capture.spec.ts" "$perf/playwright.config.ts"
   sw_vers
   sysctl -n hw.model hw.memsize machdep.cpu.brand_string
