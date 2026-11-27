@@ -1,0 +1,1090 @@
+{
+  "disconnect-readback 1x": {
+    "offline-indicator": {
+      "before": {
+        "runs": 5,
+        "active": [
+          21,
+          23,
+          23,
+          18,
+          21
+        ],
+        "dropped": [
+          2,
+          3,
+          4,
+          1,
+          2
+        ],
+        "partial": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ],
+        "droppedPctMedian": 9.52381,
+        "droppedPctPooled": 11.320755,
+        "drawIntervalP95MedianMs": 15.072,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          18,
+          18,
+          19,
+          16,
+          18
+        ],
+        "dropped": [
+          1,
+          2,
+          2,
+          1,
+          3
+        ],
+        "partial": [
+          0,
+          1,
+          1,
+          0,
+          0
+        ],
+        "droppedPctMedian": 10.526316,
+        "droppedPctPooled": 10.11236,
+        "drawIntervalP95MedianMs": 13.91,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "recovery-readback": {
+      "before": {
+        "runs": 5,
+        "active": [
+          24,
+          23,
+          22,
+          23,
+          25
+        ],
+        "dropped": [
+          2,
+          1,
+          1,
+          1,
+          2
+        ],
+        "partial": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "droppedPctMedian": 4.545455,
+        "droppedPctPooled": 5.982906,
+        "drawIntervalP95MedianMs": 14.127,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          9,
+          8,
+          9,
+          9,
+          9
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          6,
+          4,
+          0,
+          6,
+          7
+        ],
+        "droppedPctMedian": 11.111111,
+        "droppedPctPooled": 11.363636,
+        "drawIntervalP95MedianMs": 8.917,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "scenario": {
+      "before": {
+        "runs": 5,
+        "active": [
+          45,
+          46,
+          45,
+          41,
+          46
+        ],
+        "dropped": [
+          4,
+          4,
+          5,
+          2,
+          4
+        ],
+        "partial": [
+          8,
+          8,
+          8,
+          7,
+          8
+        ],
+        "droppedPctMedian": 8.695652,
+        "droppedPctPooled": 8.520179,
+        "drawIntervalP95MedianMs": 15.587,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          27,
+          26,
+          28,
+          25,
+          27
+        ],
+        "dropped": [
+          2,
+          3,
+          3,
+          2,
+          4
+        ],
+        "partial": [
+          6,
+          5,
+          1,
+          6,
+          7
+        ],
+        "droppedPctMedian": 10.714286,
+        "droppedPctPooled": 10.526316,
+        "drawIntervalP95MedianMs": 13.867,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    }
+  },
+  "narrow-date-filter 1x": {
+    "goal-filter-apply": {
+      "before": {
+        "runs": 5,
+        "active": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 5.93,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 6.7,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "goal-filter-open": {
+      "before": {
+        "runs": 5,
+        "active": [
+          6,
+          4,
+          6,
+          6,
+          6
+        ],
+        "dropped": [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          0,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 16.666667,
+        "droppedPctPooled": 10.714286,
+        "drawIntervalP95MedianMs": 11.804,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          7,
+          7,
+          5,
+          6,
+          7
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 14.285714,
+        "droppedPctPooled": 15.625,
+        "drawIntervalP95MedianMs": 12.029,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "next-day": {
+      "before": {
+        "runs": 5,
+        "active": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": null,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": null,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "previous-day": {
+      "before": {
+        "runs": 5,
+        "active": [
+          2,
+          2,
+          3,
+          2,
+          3
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 8.612,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 7.177,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "scenario": {
+      "before": {
+        "runs": 5,
+        "active": [
+          14,
+          12,
+          15,
+          14,
+          15
+        ],
+        "dropped": [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          0,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 6.666667,
+        "droppedPctPooled": 4.285714,
+        "drawIntervalP95MedianMs": 11.345,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          15,
+          15,
+          14,
+          14,
+          15
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 6.666667,
+        "droppedPctPooled": 6.849315,
+        "drawIntervalP95MedianMs": 11.65,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    }
+  },
+  "schedule-motion 1x": {
+    "matrix-drag-select": {
+      "before": {
+        "runs": 5,
+        "active": [
+          6,
+          7,
+          7,
+          10,
+          9
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          2,
+          1
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 7.692308,
+        "drawIntervalP95MedianMs": 7.861,
+        "maxConsecutiveFullDrops": 2,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 12.5,
+        "droppedPctPooled": 12.5,
+        "drawIntervalP95MedianMs": 6.06,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "scenario": {
+      "before": {
+        "runs": 5,
+        "active": [
+          48,
+          50,
+          48,
+          49,
+          47
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          2,
+          1
+        ],
+        "partial": [
+          20,
+          21,
+          0,
+          18,
+          1
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 1.239669,
+        "drawIntervalP95MedianMs": 10.138,
+        "maxConsecutiveFullDrops": 2,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          46,
+          46,
+          48,
+          45,
+          46
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          18,
+          39,
+          1,
+          18
+        ],
+        "droppedPctMedian": 2.173913,
+        "droppedPctPooled": 2.164502,
+        "drawIntervalP95MedianMs": 9.826,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "time-wheel-open": {
+      "before": {
+        "runs": 5,
+        "active": [
+          10,
+          11,
+          10,
+          7,
+          6
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          9,
+          10,
+          0,
+          6,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 9.939,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          7,
+          6,
+          7,
+          6,
+          6
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          6,
+          6,
+          0,
+          6
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 9.649,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "wheel-escape": {
+      "before": {
+        "runs": 5,
+        "active": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": null,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          1,
+          1,
+          2,
+          1,
+          1
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 8.397,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "wheel-keyboard-takeover": {
+      "before": {
+        "runs": 5,
+        "active": [
+          17,
+          17,
+          17,
+          17,
+          18
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 10.053,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          17,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 9.386,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "wheel-native-lost-capture": {
+      "before": {
+        "runs": 5,
+        "active": [
+          14,
+          14,
+          13,
+          14,
+          13
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          11,
+          11,
+          0,
+          11,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 9.906,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          13,
+          14,
+          14,
+          13,
+          14
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          11,
+          14,
+          0,
+          11
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 9.549,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    }
+  },
+  "settings-anchor 1x": {
+    "scenario": {
+      "before": {
+        "runs": 5,
+        "active": [
+          9,
+          7,
+          8,
+          9,
+          9
+        ],
+        "dropped": [
+          1,
+          0,
+          1,
+          1,
+          2
+        ],
+        "partial": [
+          2,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 11.111111,
+        "droppedPctPooled": 11.904762,
+        "drawIntervalP95MedianMs": 7.796,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          9,
+          9,
+          8,
+          9,
+          9
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          2,
+          2
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 12.5,
+        "droppedPctPooled": 15.909091,
+        "drawIntervalP95MedianMs": 7.903,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "settings-release-readback": {
+      "before": {
+        "runs": 5,
+        "active": [
+          3,
+          1,
+          1,
+          1,
+          1
+        ],
+        "dropped": [
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "partial": [
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 28.571429,
+        "drawIntervalP95MedianMs": null,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          2,
+          1,
+          0,
+          2,
+          2
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 14.285714,
+        "drawIntervalP95MedianMs": null,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "settings-resize": {
+      "before": {
+        "runs": 5,
+        "active": [
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 7.239,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ],
+        "dropped": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "partial": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 0.0,
+        "drawIntervalP95MedianMs": 6.0355,
+        "maxConsecutiveFullDrops": 0,
+        "longTasksMs": []
+      }
+    },
+    "settings-user-scroll": {
+      "before": {
+        "runs": 5,
+        "active": [
+          4,
+          4,
+          5,
+          5,
+          5
+        ],
+        "dropped": [
+          0,
+          0,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 20.0,
+        "droppedPctPooled": 13.043478,
+        "drawIntervalP95MedianMs": 7.766,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          5,
+          5,
+          5,
+          5,
+          5
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "droppedPctMedian": 20.0,
+        "droppedPctPooled": 20.0,
+        "drawIntervalP95MedianMs": 7.612,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    }
+  }
+}

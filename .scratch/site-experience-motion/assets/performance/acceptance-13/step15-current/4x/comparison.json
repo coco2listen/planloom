@@ -1,0 +1,1630 @@
+{
+  "narrow-date-filter 4x": {
+    "sampleCounts": [
+      5,
+      5
+    ],
+    "beginFrameIntervalsMs": [
+      {
+        "8.333": 236
+      },
+      {
+        "8.333": 243
+      }
+    ],
+    "environmentMismatches": {},
+    "instrumentationGaps": [
+      [],
+      []
+    ],
+    "before": {
+      "actionMs:goal-filter-apply": 65.034,
+      "actionMs:goal-filter-open": 156.731,
+      "actionMs:next-day": 34.527,
+      "actionMs:previous-day": 41.169,
+      "dropped": 9,
+      "droppedPct": 23.684,
+      "elapsedMs": 420.679,
+      "frameP50Ms": 20.102,
+      "frameP95Ms": 36.719,
+      "input_delayMs_p95": 3.91,
+      "input_presentationMs_p95": 64.596,
+      "input_processingMs_p95": 9.415,
+      "input_totalMs_p95": 66.301,
+      "layoutCount": 15,
+      "layoutMs": 13.126,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 4,
+      "paintCount": 17,
+      "paintMs": 6.608,
+      "partial": 5,
+      "partialPct": 12.5,
+      "recalculateStyleCount": 47,
+      "recalculateStyleMs": 31.427
+    },
+    "after": {
+      "actionMs:goal-filter-apply": 63.778,
+      "actionMs:goal-filter-open": 164.773,
+      "actionMs:next-day": 34.261,
+      "actionMs:previous-day": 43.358,
+      "dropped": 12,
+      "droppedPct": 30.769,
+      "elapsedMs": 434.623,
+      "frameP50Ms": 20.34,
+      "frameP95Ms": 37.239,
+      "input_delayMs_p95": 3.947,
+      "input_presentationMs_p95": 59.504,
+      "input_processingMs_p95": 13.501,
+      "input_totalMs_p95": 61.578,
+      "layoutCount": 15,
+      "layoutMs": 13.305,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 4,
+      "paintCount": 17,
+      "paintMs": 7.537,
+      "partial": 4,
+      "partialPct": 10.256,
+      "recalculateStyleCount": 46,
+      "recalculateStyleMs": 31.65
+    },
+    "delta": {
+      "actionMs:goal-filter-apply": -1.256,
+      "actionMs:goal-filter-open": 8.042,
+      "actionMs:next-day": -0.266,
+      "actionMs:previous-day": 2.189,
+      "dropped": 3,
+      "droppedPct": 7.085,
+      "elapsedMs": 13.944,
+      "frameP50Ms": 0.238,
+      "frameP95Ms": 0.52,
+      "input_delayMs_p95": 0.037,
+      "input_presentationMs_p95": -5.092,
+      "input_processingMs_p95": 4.086,
+      "input_totalMs_p95": -4.723,
+      "layoutCount": 0,
+      "layoutMs": 0.179,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 0,
+      "paintMs": 0.929,
+      "partial": -1,
+      "partialPct": -2.244,
+      "recalculateStyleCount": -1,
+      "recalculateStyleMs": 0.223
+    },
+    "scenarioSignals": [
+      "scenario-drop-rate"
+    ],
+    "steps": {
+      "goal-filter-apply": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 27,
+          "pipelineP50Ms": 19.385,
+          "pipelineP95Ms": 34.706,
+          "p95ByRun": [
+            34.706,
+            37.142,
+            32.549,
+            33.77,
+            37.325
+          ],
+          "dropPct": 25.0,
+          "droppedByRun": [
+            2,
+            2,
+            2,
+            2,
+            3
+          ],
+          "maxDropRun": 1,
+          "partialPct": 12.5,
+          "observedMs": 65.034,
+          "observedP95Ms": 70.801,
+          "inputP95": {
+            "delayMs": 17.534,
+            "processingMs": 0.837,
+            "presentationMs": 40.384,
+            "totalMs": 41.293
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 23,
+          "pipelineP50Ms": 23.858,
+          "pipelineP95Ms": 37.161,
+          "p95ByRun": [
+            34.917,
+            34.318,
+            41.457,
+            44.106,
+            37.161
+          ],
+          "dropPct": 42.857,
+          "droppedByRun": [
+            2,
+            3,
+            3,
+            3,
+            3
+          ],
+          "maxDropRun": 2,
+          "partialPct": 14.286,
+          "observedMs": 63.778,
+          "observedP95Ms": 72.361,
+          "inputP95": {
+            "delayMs": 17.391,
+            "processingMs": 0.711,
+            "presentationMs": 47.929,
+            "totalMs": 49.076
+          }
+        },
+        "comparisonSignals": [
+          "step-drop-rate"
+        ]
+      },
+      "goal-filter-open": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 56,
+          "pipelineP50Ms": 19.396,
+          "pipelineP95Ms": 52.652,
+          "p95ByRun": [
+            52.652,
+            53.558,
+            53.398,
+            49.503,
+            51.341
+          ],
+          "dropPct": 31.25,
+          "droppedByRun": [
+            5,
+            5,
+            5,
+            5,
+            4
+          ],
+          "maxDropRun": 4,
+          "partialPct": 18.75,
+          "observedMs": 156.731,
+          "observedP95Ms": 157.494,
+          "inputP95": {
+            "delayMs": 4.406,
+            "processingMs": 0.876,
+            "presentationMs": 65.283,
+            "totalMs": 67.897
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 57,
+          "pipelineP50Ms": 20.321,
+          "pipelineP95Ms": 49.527,
+          "p95ByRun": [
+            47.894,
+            49.7,
+            43.799,
+            56.647,
+            49.527
+          ],
+          "dropPct": 31.25,
+          "droppedByRun": [
+            5,
+            5,
+            6,
+            6,
+            5
+          ],
+          "maxDropRun": 4,
+          "partialPct": 17.647,
+          "observedMs": 164.773,
+          "observedP95Ms": 169.286,
+          "inputP95": {
+            "delayMs": 4.097,
+            "processingMs": 1.199,
+            "presentationMs": 65.045,
+            "totalMs": 66.931
+          }
+        },
+        "comparisonSignals": []
+      },
+      "next-day": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 11,
+          "pipelineP50Ms": 23.72,
+          "pipelineP95Ms": 27.884,
+          "p95ByRun": [
+            27.884,
+            27.056,
+            26.504,
+            28.223,
+            28.056
+          ],
+          "dropPct": 33.333,
+          "droppedByRun": [
+            0,
+            1,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 34.527,
+          "observedP95Ms": 37.661,
+          "inputP95": {
+            "delayMs": 2.632,
+            "processingMs": 13.12,
+            "presentationMs": 31.445,
+            "totalMs": 33.844
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 10,
+          "pipelineP50Ms": 23.91,
+          "pipelineP95Ms": 28.485,
+          "p95ByRun": [
+            28.628,
+            35.646,
+            26.777,
+            28.485,
+            26.922
+          ],
+          "dropPct": 33.333,
+          "droppedByRun": [
+            1,
+            2,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 34.261,
+          "observedP95Ms": 39.068,
+          "inputP95": {
+            "delayMs": 2.542,
+            "processingMs": 14.788,
+            "presentationMs": 32.34,
+            "totalMs": 35.096
+          }
+        },
+        "comparisonSignals": []
+      },
+      "previous-day": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 24,
+          "pipelineP50Ms": 20.591,
+          "pipelineP95Ms": 28.775,
+          "p95ByRun": [
+            28.739,
+            29.122,
+            29.071,
+            26.357,
+            28.775
+          ],
+          "dropPct": 16.667,
+          "droppedByRun": [
+            1,
+            1,
+            0,
+            0,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 41.169,
+          "observedP95Ms": 44.444,
+          "inputP95": {
+            "delayMs": 2.973,
+            "processingMs": 9.624,
+            "presentationMs": 28.483,
+            "totalMs": 31.545
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 20,
+          "pipelineP50Ms": 19.635,
+          "pipelineP95Ms": 27.462,
+          "p95ByRun": [
+            28.933,
+            26.425,
+            26.489,
+            27.462,
+            34.589
+          ],
+          "dropPct": 20.0,
+          "droppedByRun": [
+            2,
+            2,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 2,
+          "partialPct": 0.0,
+          "observedMs": 43.358,
+          "observedP95Ms": 44.253,
+          "inputP95": {
+            "delayMs": 2.156,
+            "processingMs": 14.41,
+            "presentationMs": 34.798,
+            "totalMs": 38.033
+          }
+        },
+        "comparisonSignals": [
+          "step-drop-rate"
+        ]
+      }
+    },
+    "beforeObservations": [
+      {
+        "dayOverflow": 152
+      },
+      {
+        "dayOverflow": 152
+      },
+      {
+        "dayOverflow": 152
+      },
+      {
+        "dayOverflow": 152
+      },
+      {
+        "dayOverflow": 152
+      }
+    ],
+    "afterObservations": [
+      {
+        "dayOverflow": 0
+      },
+      {
+        "dayOverflow": 0
+      },
+      {
+        "dayOverflow": 0
+      },
+      {
+        "dayOverflow": 0
+      },
+      {
+        "dayOverflow": 0
+      }
+    ]
+  },
+  "schedule-motion 4x": {
+    "sampleCounts": [
+      5,
+      5
+    ],
+    "beginFrameIntervalsMs": [
+      {
+        "8.333": 481
+      },
+      {
+        "8.333": 467
+      }
+    ],
+    "environmentMismatches": {},
+    "instrumentationGaps": [
+      [],
+      []
+    ],
+    "before": {
+      "actionMs:matrix-drag-select": 183.482,
+      "actionMs:time-wheel-open": 208.315,
+      "actionMs:wheel-escape": 38.167,
+      "actionMs:wheel-keyboard-takeover": 181.678,
+      "actionMs:wheel-native-lost-capture": 136.96,
+      "dropped": 13,
+      "droppedPct": 10.833,
+      "elapsedMs": 795.885,
+      "frameP50Ms": 19.143,
+      "frameP95Ms": 28.022,
+      "input_delayMs_p95": 10.541,
+      "input_presentationMs_p95": 44.423,
+      "input_processingMs_p95": 1.078,
+      "input_totalMs_p95": 47.258,
+      "layoutCount": 15,
+      "layoutMs": 10.203,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 5,
+      "paintCount": 211,
+      "paintMs": 35.489,
+      "partial": 50,
+      "partialPct": 38.06,
+      "recalculateStyleCount": 96,
+      "recalculateStyleMs": 38.148
+    },
+    "after": {
+      "actionMs:matrix-drag-select": 174.359,
+      "actionMs:time-wheel-open": 208.584,
+      "actionMs:wheel-escape": 40.074,
+      "actionMs:wheel-keyboard-takeover": 171.648,
+      "actionMs:wheel-native-lost-capture": 137.352,
+      "dropped": 11,
+      "droppedPct": 10.476,
+      "elapsedMs": 777.549,
+      "frameP50Ms": 19.167,
+      "frameP95Ms": 23.509,
+      "input_delayMs_p95": 26.648,
+      "input_presentationMs_p95": 38.1,
+      "input_processingMs_p95": 1.03,
+      "input_totalMs_p95": 58.609,
+      "layoutCount": 23,
+      "layoutMs": 11.763,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 4,
+      "paintCount": 223,
+      "paintMs": 30.658,
+      "partial": 28,
+      "partialPct": 27.184,
+      "recalculateStyleCount": 95,
+      "recalculateStyleMs": 41.559
+    },
+    "delta": {
+      "actionMs:matrix-drag-select": -9.123,
+      "actionMs:time-wheel-open": 0.269,
+      "actionMs:wheel-escape": 1.907,
+      "actionMs:wheel-keyboard-takeover": -10.03,
+      "actionMs:wheel-native-lost-capture": 0.392,
+      "dropped": -2,
+      "droppedPct": -0.357,
+      "elapsedMs": -18.336,
+      "frameP50Ms": 0.024,
+      "frameP95Ms": -4.513,
+      "input_delayMs_p95": 16.107,
+      "input_presentationMs_p95": -6.323,
+      "input_processingMs_p95": -0.048,
+      "input_totalMs_p95": 11.351,
+      "layoutCount": 8,
+      "layoutMs": 1.56,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": -1,
+      "paintCount": 12,
+      "paintMs": -4.831,
+      "partial": -22,
+      "partialPct": -10.876,
+      "recalculateStyleCount": -1,
+      "recalculateStyleMs": 3.411
+    },
+    "scenarioSignals": [],
+    "steps": {
+      "matrix-drag-select": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 44,
+          "pipelineP50Ms": 19.997,
+          "pipelineP95Ms": 39.791,
+          "p95ByRun": [
+            39.785,
+            34.724,
+            45.135,
+            43.326,
+            39.791
+          ],
+          "dropPct": 27.273,
+          "droppedByRun": [
+            4,
+            3,
+            3,
+            3,
+            4
+          ],
+          "maxDropRun": 3,
+          "partialPct": 0.0,
+          "observedMs": 183.482,
+          "observedP95Ms": 189.111,
+          "inputP95": {
+            "delayMs": 32.468,
+            "processingMs": 2.482,
+            "presentationMs": 25.339,
+            "totalMs": 58.214
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 37,
+          "pipelineP50Ms": 19.932,
+          "pipelineP95Ms": 42.751,
+          "p95ByRun": [
+            42.751,
+            35.57,
+            45.596,
+            42.987,
+            35.642
+          ],
+          "dropPct": 30.0,
+          "droppedByRun": [
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "maxDropRun": 2,
+          "partialPct": 0.0,
+          "observedMs": 174.359,
+          "observedP95Ms": 177.253,
+          "inputP95": {
+            "delayMs": 34.278,
+            "processingMs": 1.498,
+            "presentationMs": 26.316,
+            "totalMs": 58.943
+          }
+        },
+        "comparisonSignals": [
+          "step-drop-rate"
+        ]
+      },
+      "time-wheel-open": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 143,
+          "pipelineP50Ms": 19.119,
+          "pipelineP95Ms": 35.438,
+          "p95ByRun": [
+            34.602,
+            35.438,
+            38.148,
+            32.294,
+            38.137
+          ],
+          "dropPct": 21.622,
+          "droppedByRun": [
+            9,
+            7,
+            8,
+            8,
+            8
+          ],
+          "maxDropRun": 5,
+          "partialPct": 35.135,
+          "observedMs": 208.315,
+          "observedP95Ms": 211.07,
+          "inputP95": {
+            "delayMs": 3.888,
+            "processingMs": 1.099,
+            "presentationMs": 46.441,
+            "totalMs": 48.577
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 143,
+          "pipelineP50Ms": 18.853,
+          "pipelineP95Ms": 33.633,
+          "p95ByRun": [
+            33.633,
+            32.472,
+            33.15,
+            34.048,
+            37.901
+          ],
+          "dropPct": 20.588,
+          "droppedByRun": [
+            8,
+            7,
+            8,
+            7,
+            7
+          ],
+          "maxDropRun": 5,
+          "partialPct": 35.294,
+          "observedMs": 208.584,
+          "observedP95Ms": 210.554,
+          "inputP95": {
+            "delayMs": 4.524,
+            "processingMs": 1.309,
+            "presentationMs": 42.328,
+            "totalMs": 47.412
+          }
+        },
+        "comparisonSignals": []
+      },
+      "wheel-escape": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 15,
+          "pipelineP50Ms": 20.306,
+          "pipelineP95Ms": 28.049,
+          "p95ByRun": [
+            19.946,
+            28.066,
+            28.209,
+            27.698,
+            28.049
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 33.333,
+          "observedMs": 38.167,
+          "observedP95Ms": 41.638,
+          "inputP95": {
+            "delayMs": 1.37,
+            "processingMs": 9.535,
+            "presentationMs": 21.506,
+            "totalMs": 28.777
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 14,
+          "pipelineP50Ms": 12.064,
+          "pipelineP95Ms": 19.423,
+          "p95ByRun": [
+            19.423,
+            19.939,
+            18.127,
+            19.103,
+            28.11
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 33.333,
+          "observedMs": 40.074,
+          "observedP95Ms": 42.235,
+          "inputP95": {
+            "delayMs": 0.842,
+            "processingMs": 7.578,
+            "presentationMs": 16.97,
+            "totalMs": 25.111
+          }
+        },
+        "comparisonSignals": []
+      },
+      "wheel-keyboard-takeover": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 181,
+          "pipelineP50Ms": 19.155,
+          "pipelineP95Ms": 20.814,
+          "p95ByRun": [
+            21.146,
+            20.814,
+            20.761,
+            28.85,
+            20.753
+          ],
+          "dropPct": 2.439,
+          "droppedByRun": [
+            1,
+            1,
+            1,
+            0,
+            1
+          ],
+          "maxDropRun": 1,
+          "partialPct": 46.341,
+          "observedMs": 181.678,
+          "observedP95Ms": 190.223,
+          "inputP95": {
+            "delayMs": 10.705,
+            "processingMs": 6.821,
+            "presentationMs": 24.907,
+            "totalMs": 32.425
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 131,
+          "pipelineP50Ms": 19.529,
+          "pipelineP95Ms": 20.792,
+          "p95ByRun": [
+            20.755,
+            24.704,
+            20.772,
+            20.792,
+            20.807
+          ],
+          "dropPct": 3.448,
+          "droppedByRun": [
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          "maxDropRun": 1,
+          "partialPct": 27.586,
+          "observedMs": 171.648,
+          "observedP95Ms": 183.867,
+          "inputP95": {
+            "delayMs": 7.573,
+            "processingMs": 0.655,
+            "presentationMs": 25.212,
+            "totalMs": 27.183
+          }
+        },
+        "comparisonSignals": []
+      },
+      "wheel-native-lost-capture": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 146,
+          "pipelineP50Ms": 18.907,
+          "pipelineP95Ms": 20.766,
+          "p95ByRun": [
+            20.766,
+            20.816,
+            20.557,
+            20.825,
+            20.361
+          ],
+          "dropPct": 3.125,
+          "droppedByRun": [
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 43.75,
+          "observedMs": 136.96,
+          "observedP95Ms": 139.326,
+          "inputP95": {
+            "delayMs": 8.43,
+            "processingMs": 0.707,
+            "presentationMs": 23.946,
+            "totalMs": 29.0
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 123,
+          "pipelineP50Ms": 19.003,
+          "pipelineP95Ms": 20.775,
+          "p95ByRun": [
+            20.716,
+            20.775,
+            20.805,
+            20.758,
+            20.805
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 41.379,
+          "observedMs": 137.352,
+          "observedP95Ms": 143.511,
+          "inputP95": {
+            "delayMs": 6.353,
+            "processingMs": 0.709,
+            "presentationMs": 23.817,
+            "totalMs": 27.652
+          }
+        },
+        "comparisonSignals": []
+      }
+    },
+    "beforeObservations": [
+      {
+        "value": "09:24",
+        "captured": "true"
+      },
+      {
+        "value": "09:26",
+        "captured": "true"
+      },
+      {
+        "value": "09:26",
+        "captured": "true"
+      },
+      {
+        "value": "09:27",
+        "captured": "true"
+      },
+      {
+        "value": "09:24",
+        "captured": "true"
+      }
+    ],
+    "afterObservations": [
+      {
+        "value": "09:31",
+        "captured": "true"
+      },
+      {
+        "value": "09:31",
+        "captured": "true"
+      },
+      {
+        "value": "09:31",
+        "captured": "true"
+      },
+      {
+        "value": "09:31",
+        "captured": "true"
+      },
+      {
+        "value": "09:31",
+        "captured": "true"
+      }
+    ]
+  },
+  "settings-anchor 4x": {
+    "sampleCounts": [
+      5,
+      5
+    ],
+    "beginFrameIntervalsMs": [
+      {
+        "8.333": 84
+      },
+      {
+        "8.333": 85
+      }
+    ],
+    "environmentMismatches": {},
+    "instrumentationGaps": [
+      [],
+      []
+    ],
+    "before": {
+      "actionMs:settings-release-readback": 42.176,
+      "actionMs:settings-resize": 27.752,
+      "actionMs:settings-user-scroll": 42.729,
+      "dropped": 2,
+      "droppedPct": 18.182,
+      "elapsedMs": 153.997,
+      "frameP50Ms": 20.034,
+      "frameP95Ms": 28.8,
+      "input_delayMs_p95": 1.823,
+      "input_presentationMs_p95": 18.885,
+      "input_processingMs_p95": 0.325,
+      "input_totalMs_p95": 19.334,
+      "layoutCount": 4,
+      "layoutMs": 5.189,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 6,
+      "paintMs": 2.521,
+      "partial": 0,
+      "partialPct": 0.0,
+      "recalculateStyleCount": 4,
+      "recalculateStyleMs": 7.966
+    },
+    "after": {
+      "actionMs:settings-release-readback": 40.889,
+      "actionMs:settings-resize": 24.583,
+      "actionMs:settings-user-scroll": 41.128,
+      "dropped": 2,
+      "droppedPct": 18.182,
+      "elapsedMs": 154.888,
+      "frameP50Ms": 20.465,
+      "frameP95Ms": 28.826,
+      "input_delayMs_p95": 1.597,
+      "input_presentationMs_p95": 18.662,
+      "input_processingMs_p95": 0.444,
+      "input_totalMs_p95": 19.322,
+      "layoutCount": 4,
+      "layoutMs": 4.854,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 6,
+      "paintMs": 2.115,
+      "partial": 0,
+      "partialPct": 0.0,
+      "recalculateStyleCount": 4,
+      "recalculateStyleMs": 8.924
+    },
+    "delta": {
+      "actionMs:settings-release-readback": -1.287,
+      "actionMs:settings-resize": -3.169,
+      "actionMs:settings-user-scroll": -1.601,
+      "dropped": 0,
+      "droppedPct": 0.0,
+      "elapsedMs": 0.891,
+      "frameP50Ms": 0.431,
+      "frameP95Ms": 0.026,
+      "input_delayMs_p95": -0.226,
+      "input_presentationMs_p95": -0.223,
+      "input_processingMs_p95": 0.119,
+      "input_totalMs_p95": -0.012,
+      "layoutCount": 0,
+      "layoutMs": -0.335,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 0,
+      "paintMs": -0.406,
+      "partial": 0,
+      "partialPct": 0.0,
+      "recalculateStyleCount": 0,
+      "recalculateStyleMs": 0.958
+    },
+    "scenarioSignals": [],
+    "steps": {
+      "settings-release-readback": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 10,
+          "pipelineP50Ms": 24.573,
+          "pipelineP95Ms": 28.618,
+          "p95ByRun": [
+            36.074,
+            28.591,
+            28.635,
+            28.332,
+            28.618
+          ],
+          "dropPct": 33.333,
+          "droppedByRun": [
+            1,
+            2,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 42.176,
+          "observedP95Ms": 44.343,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 10,
+          "pipelineP50Ms": 24.768,
+          "pipelineP95Ms": 28.66,
+          "p95ByRun": [
+            28.009,
+            28.642,
+            28.66,
+            35.843,
+            36.035
+          ],
+          "dropPct": 33.333,
+          "droppedByRun": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 40.889,
+          "observedP95Ms": 46.934,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "comparisonSignals": []
+      },
+      "settings-resize": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 9,
+          "pipelineP50Ms": 19.398,
+          "pipelineP95Ms": 19.753,
+          "p95ByRun": [
+            19.753,
+            18.821,
+            18.91,
+            20.49,
+            26.912
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 27.752,
+          "observedP95Ms": 29.654,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 8,
+          "pipelineP50Ms": 20.398,
+          "pipelineP95Ms": 20.696,
+          "p95ByRun": [
+            26.98,
+            28.056,
+            19.117,
+            20.366,
+            20.696
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 24.583,
+          "observedP95Ms": 28.061,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "comparisonSignals": []
+      },
+      "settings-user-scroll": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 26,
+          "pipelineP50Ms": 19.243,
+          "pipelineP95Ms": 27.137,
+          "p95ByRun": [
+            27.137,
+            28.192,
+            28.066,
+            20.464,
+            20.686
+          ],
+          "dropPct": 16.667,
+          "droppedByRun": [
+            1,
+            1,
+            0,
+            1,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 42.729,
+          "observedP95Ms": 43.473,
+          "inputP95": {
+            "delayMs": 2.484,
+            "processingMs": 0.499,
+            "presentationMs": 25.618,
+            "totalMs": 26.159
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 25,
+          "pipelineP50Ms": 19.163,
+          "pipelineP95Ms": 26.086,
+          "p95ByRun": [
+            26.157,
+            26.086,
+            20.478,
+            27.874,
+            20.496
+          ],
+          "dropPct": 16.667,
+          "droppedByRun": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 41.128,
+          "observedP95Ms": 43.624,
+          "inputP95": {
+            "delayMs": 2.324,
+            "processingMs": 0.519,
+            "presentationMs": 26.773,
+            "totalMs": 27.696
+          }
+        },
+        "comparisonSignals": []
+      }
+    },
+    "beforeObservations": [
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      }
+    ],
+    "afterObservations": [
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      },
+      {
+        "beforeTop": 589,
+        "afterTop": 589
+      }
+    ]
+  },
+  "version-reopen 4x": {
+    "sampleCounts": [
+      5,
+      5
+    ],
+    "beginFrameIntervalsMs": [
+      {
+        "8.333": 102
+      },
+      {
+        "8.333": 99
+      }
+    ],
+    "environmentMismatches": {},
+    "instrumentationGaps": [
+      [],
+      []
+    ],
+    "before": {
+      "actionMs:versions-escape": 32.537,
+      "actionMs:versions-open": 45.358,
+      "actionMs:versions-readback": 48.745,
+      "actionMs:versions-reopen": 40.412,
+      "dropped": 5,
+      "droppedPct": 35.714,
+      "elapsedMs": 186.809,
+      "frameP50Ms": 19.853,
+      "frameP95Ms": 32.991,
+      "input_delayMs_p95": 2.958,
+      "input_presentationMs_p95": 33.564,
+      "input_processingMs_p95": 16.64,
+      "input_totalMs_p95": 36.718,
+      "layoutCount": 4,
+      "layoutMs": 4.715,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 1,
+      "paintCount": 10,
+      "paintMs": 6.018,
+      "partial": 1,
+      "partialPct": 7.143,
+      "recalculateStyleCount": 9,
+      "recalculateStyleMs": 3.505
+    },
+    "after": {
+      "actionMs:versions-escape": 32.408,
+      "actionMs:versions-open": 42.906,
+      "actionMs:versions-readback": 39.777,
+      "actionMs:versions-reopen": 32.479,
+      "dropped": 0,
+      "droppedPct": 0.0,
+      "elapsedMs": 170.17,
+      "frameP50Ms": 19.908,
+      "frameP95Ms": 32.802,
+      "input_delayMs_p95": 3.01,
+      "input_presentationMs_p95": 29.697,
+      "input_processingMs_p95": 11.027,
+      "input_totalMs_p95": 36.451,
+      "layoutCount": 4,
+      "layoutMs": 4.978,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 10,
+      "paintMs": 6.081,
+      "partial": 1,
+      "partialPct": 12.5,
+      "recalculateStyleCount": 9,
+      "recalculateStyleMs": 4.044
+    },
+    "delta": {
+      "actionMs:versions-escape": -0.129,
+      "actionMs:versions-open": -2.452,
+      "actionMs:versions-readback": -8.968,
+      "actionMs:versions-reopen": -7.933,
+      "dropped": -5,
+      "droppedPct": -35.714,
+      "elapsedMs": -16.639,
+      "frameP50Ms": 0.055,
+      "frameP95Ms": -0.189,
+      "input_delayMs_p95": 0.052,
+      "input_presentationMs_p95": -3.867,
+      "input_processingMs_p95": -5.613,
+      "input_totalMs_p95": -0.267,
+      "layoutCount": 0,
+      "layoutMs": 0.263,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": -1,
+      "paintCount": 0,
+      "paintMs": 0.063,
+      "partial": 0,
+      "partialPct": 5.357,
+      "recalculateStyleCount": 0,
+      "recalculateStyleMs": 0.539
+    },
+    "scenarioSignals": [],
+    "steps": {
+      "versions-escape": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 10,
+          "pipelineP50Ms": 24.571,
+          "pipelineP95Ms": 28.55,
+          "p95ByRun": [
+            28.27,
+            35.105,
+            28.698,
+            28.55,
+            27.679
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 32.537,
+          "observedP95Ms": 37.873,
+          "inputP95": {
+            "delayMs": 2.877,
+            "processingMs": 14.999,
+            "presentationMs": 21.781,
+            "totalMs": 36.244
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 8,
+          "pipelineP50Ms": 20.545,
+          "pipelineP95Ms": 20.545,
+          "p95ByRun": [
+            19.169,
+            20.545,
+            28.613,
+            28.258,
+            19.922
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 32.408,
+          "observedP95Ms": 34.39,
+          "inputP95": {
+            "delayMs": 2.951,
+            "processingMs": 9.865,
+            "presentationMs": 22.801,
+            "totalMs": 33.121
+          }
+        },
+        "comparisonSignals": []
+      },
+      "versions-open": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 14,
+          "pipelineP50Ms": 20.377,
+          "pipelineP95Ms": 34.04,
+          "p95ByRun": [
+            26.386,
+            34.111,
+            27.106,
+            34.04,
+            34.988
+          ],
+          "dropPct": 25.0,
+          "droppedByRun": [
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "maxDropRun": 1,
+          "partialPct": 25.0,
+          "observedMs": 45.358,
+          "observedP95Ms": 49.112,
+          "inputP95": {
+            "delayMs": 3.345,
+            "processingMs": 19.499,
+            "presentationMs": 34.546,
+            "totalMs": 40.259
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 18,
+          "pipelineP50Ms": 19.096,
+          "pipelineP95Ms": 34.071,
+          "p95ByRun": [
+            35.818,
+            34.775,
+            27.871,
+            28.819,
+            34.071
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 25.0,
+          "observedMs": 42.906,
+          "observedP95Ms": 44.338,
+          "inputP95": {
+            "delayMs": 3.145,
+            "processingMs": 11.274,
+            "presentationMs": 34.273,
+            "totalMs": 37.153
+          }
+        },
+        "comparisonSignals": []
+      },
+      "versions-readback": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 8,
+          "pipelineP50Ms": 19.721,
+          "pipelineP95Ms": 19.721,
+          "p95ByRun": [
+            19.775,
+            19.207,
+            19.721,
+            28.655,
+            19.353
+          ],
+          "dropPct": 33.333,
+          "droppedByRun": [
+            1,
+            2,
+            0,
+            1,
+            1
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 48.745,
+          "observedP95Ms": 51.18,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 6,
+          "pipelineP50Ms": 20.374,
+          "pipelineP95Ms": 20.374,
+          "p95ByRun": [
+            20.537,
+            20.195,
+            28.465,
+            20.374,
+            20.284
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 39.777,
+          "observedP95Ms": 40.667,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "comparisonSignals": []
+      },
+      "versions-reopen": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 7,
+          "pipelineP50Ms": 19.523,
+          "pipelineP95Ms": 20.545,
+          "p95ByRun": [
+            27.245,
+            12.408,
+            18.858,
+            20.545,
+            27.275
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            2,
+            0,
+            0,
+            0,
+            2
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 40.412,
+          "observedP95Ms": 41.012,
+          "inputP95": {
+            "delayMs": 0.966,
+            "processingMs": 11.762,
+            "presentationMs": 32.76,
+            "totalMs": 34.889
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 10,
+          "pipelineP50Ms": 23.203,
+          "pipelineP95Ms": 26.765,
+          "p95ByRun": [
+            26.765,
+            26.766,
+            20.145,
+            20.335,
+            26.941
+          ],
+          "dropPct": 0.0,
+          "droppedByRun": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "maxDropRun": 0,
+          "partialPct": 0.0,
+          "observedMs": 32.479,
+          "observedP95Ms": 34.077,
+          "inputP95": {
+            "delayMs": 2.167,
+            "processingMs": 6.775,
+            "presentationMs": 26.2,
+            "totalMs": 27.979
+          }
+        },
+        "comparisonSignals": [
+          "step-frame-p95"
+        ]
+      }
+    },
+    "beforeObservations": [
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      }
+    ],
+    "afterObservations": [
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      },
+      {
+        "reads": 2,
+        "panels": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,2457 @@
+{
+  "settings-user-scroll": {
+    "before": {
+      "samples": 5,
+      "reporterCount": 26,
+      "matchedSubmissionCount": 20,
+      "unmatchedSubmissionCount": 0,
+      "reporterP95MedianMs": 40.915,
+      "drawMatchedP95MedianMs": 27.508,
+      "perTrace": {
+        "settings-anchor-4x-1.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 41.25,
+          "drawMatchedP95Ms": 28.697,
+          "presentations": [
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140423,
+              "submitMs": 8.482,
+              "presentedMs": 36.089,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 1198179318161140401,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 7.212,
+                  "inWindow": true,
+                  "pipelineMs": 28.877,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140443,
+              "submitMs": 16.824,
+              "presentedMs": 44.422,
+              "reporters": [
+                {
+                  "sequence": 345,
+                  "surface": 1198179318161140427,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 16.745,
+                  "inWindow": true,
+                  "pipelineMs": 27.677,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140459,
+              "submitMs": 44.219,
+              "presentedMs": 61.088,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 1198179318161140461,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 40.694,
+                  "inWindow": true,
+                  "pipelineMs": 20.394,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 345,
+                  "surface": 1198179318161140427,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 16.745,
+                  "inWindow": true,
+                  "pipelineMs": 44.343,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140477,
+              "submitMs": 51.865,
+              "presentedMs": 69.422,
+              "reporters": [
+                {
+                  "sequence": 349,
+                  "surface": 1198179318161140455,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 48.787,
+                  "inWindow": true,
+                  "pipelineMs": 20.635,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-2.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 40.881,
+          "drawMatchedP95Ms": 27.508,
+          "presentations": [
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136455,
+              "submitMs": 10.825,
+              "presentedMs": 37.577,
+              "reporters": [
+                {
+                  "sequence": 330,
+                  "surface": 1198179318161136433,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 10.292,
+                  "inWindow": true,
+                  "pipelineMs": 27.285,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136475,
+              "submitMs": 18.44,
+              "presentedMs": 45.91,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161136459,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 18.363,
+                  "inWindow": true,
+                  "pipelineMs": 27.547,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136491,
+              "submitMs": 46.73,
+              "presentedMs": 62.577,
+              "reporters": [
+                {
+                  "sequence": 334,
+                  "surface": 1198179318161136493,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 42.129,
+                  "inWindow": true,
+                  "pipelineMs": 20.448,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161136459,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 18.363,
+                  "inWindow": true,
+                  "pipelineMs": 44.214,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136509,
+              "submitMs": 55.44,
+              "presentedMs": 70.91,
+              "reporters": [
+                {
+                  "sequence": 335,
+                  "surface": 1198179318161136487,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 52.069,
+                  "inWindow": true,
+                  "pipelineMs": 18.841,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-3.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 40.915,
+          "drawMatchedP95Ms": 26.528,
+          "presentations": [
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131538,
+              "submitMs": 10.181,
+              "presentedMs": 28.454,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161131550,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 9.628,
+                  "inWindow": true,
+                  "pipelineMs": 18.826,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131558,
+              "submitMs": 17.623,
+              "presentedMs": 45.121,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161131536,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 17.539,
+                  "inWindow": true,
+                  "pipelineMs": 27.582,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131579,
+              "submitMs": 44.366,
+              "presentedMs": 61.787,
+              "reporters": [
+                {
+                  "sequence": 335,
+                  "surface": 1198179318161131582,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 42.867,
+                  "inWindow": true,
+                  "pipelineMs": 18.92,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161131536,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 17.539,
+                  "inWindow": true,
+                  "pipelineMs": 44.248,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131571,
+              "submitMs": 52.867,
+              "presentedMs": 70.121,
+              "reporters": [
+                {
+                  "sequence": 336,
+                  "surface": 1198179318161131574,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 49.563,
+                  "inWindow": true,
+                  "pipelineMs": 20.558,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-4.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 35.597,
+          "drawMatchedP95Ms": 27.474,
+          "presentations": [
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127606,
+              "submitMs": 10.868,
+              "presentedMs": 28.722,
+              "reporters": [
+                {
+                  "sequence": 327,
+                  "surface": 1198179318161127586,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 9.503,
+                  "inWindow": true,
+                  "pipelineMs": 19.219,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127626,
+              "submitMs": 16.547,
+              "presentedMs": 45.388,
+              "reporters": [
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161127604,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 16.457,
+                  "inWindow": true,
+                  "pipelineMs": 28.931,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127642,
+              "submitMs": 42.472,
+              "presentedMs": 53.721,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161127646,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 41.576,
+                  "inWindow": true,
+                  "pipelineMs": 12.145,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161127604,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 16.457,
+                  "inWindow": true,
+                  "pipelineMs": 37.264,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127660,
+              "submitMs": 54.122,
+              "presentedMs": 70.388,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161127632,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 51.557,
+                  "inWindow": true,
+                  "pipelineMs": 18.831,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-5.json.gz": {
+          "reporterCount": 6,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 42.12,
+          "drawMatchedP95Ms": 27.516,
+          "presentations": [
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123692,
+              "submitMs": 9.269,
+              "presentedMs": 35.824,
+              "reporters": [
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161123678,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 8.661,
+                  "inWindow": true,
+                  "pipelineMs": 27.163,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123680,
+              "submitMs": 16.662,
+              "presentedMs": 44.157,
+              "reporters": [
+                {
+                  "sequence": 329,
+                  "surface": 1198179318161123664,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 16.579,
+                  "inWindow": true,
+                  "pipelineMs": 27.578,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123696,
+              "submitMs": 44.358,
+              "presentedMs": 60.823,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161123706,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 40.756,
+                  "inWindow": true,
+                  "pipelineMs": 20.067,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 329,
+                  "surface": 1198179318161123664,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 16.579,
+                  "inWindow": true,
+                  "pipelineMs": 44.244,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123723,
+              "submitMs": 51.023,
+              "presentedMs": 69.157,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 1198179318161123724,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 48.401,
+                  "inWindow": true,
+                  "pipelineMs": 20.756,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161123682,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 33.411,
+                  "inWindow": true,
+                  "pipelineMs": 35.746,
+                  "actualDraw": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "after": {
+      "samples": 5,
+      "reporterCount": 25,
+      "matchedSubmissionCount": 20,
+      "unmatchedSubmissionCount": 0,
+      "reporterP95MedianMs": 40.828,
+      "drawMatchedP95MedianMs": 27.78,
+      "perTrace": {
+        "settings-anchor-4x-1.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 35.468,
+          "drawMatchedP95Ms": 28.941,
+          "presentations": [
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841462,
+              "submitMs": 6.025,
+              "presentedMs": 34.018,
+              "reporters": [
+                {
+                  "sequence": 329,
+                  "surface": 8551801344627841466,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 5.044,
+                  "inWindow": true,
+                  "pipelineMs": 28.974,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841410,
+              "submitMs": 13.66,
+              "presentedMs": 42.351,
+              "reporters": [
+                {
+                  "sequence": 330,
+                  "surface": 8551801344627841456,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 13.594,
+                  "inWindow": true,
+                  "pipelineMs": 28.757,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841426,
+              "submitMs": 39.676,
+              "presentedMs": 50.685,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627841438,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 38.479,
+                  "inWindow": true,
+                  "pipelineMs": 12.206,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 330,
+                  "surface": 8551801344627841456,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 13.594,
+                  "inWindow": true,
+                  "pipelineMs": 37.091,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841128,
+              "submitMs": 50.192,
+              "presentedMs": 67.351,
+              "reporters": [
+                {
+                  "sequence": 334,
+                  "surface": 8551801344627841428,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 47.074,
+                  "inWindow": true,
+                  "pipelineMs": 20.277,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-2.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 40.828,
+          "drawMatchedP95Ms": 27.78,
+          "presentations": [
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845330,
+              "submitMs": 9.409,
+              "presentedMs": 36.744,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 8551801344627845312,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 8.898,
+                  "inWindow": true,
+                  "pipelineMs": 27.846,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845294,
+              "submitMs": 17.754,
+              "presentedMs": 45.077,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627845342,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 17.67,
+                  "inWindow": true,
+                  "pipelineMs": 27.407,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845310,
+              "submitMs": 44.31,
+              "presentedMs": 61.744,
+              "reporters": [
+                {
+                  "sequence": 336,
+                  "surface": 8551801344627845284,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 42.904,
+                  "inWindow": true,
+                  "pipelineMs": 18.84,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627845342,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 17.67,
+                  "inWindow": true,
+                  "pipelineMs": 44.074,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845300,
+              "submitMs": 54.061,
+              "presentedMs": 70.077,
+              "reporters": [
+                {
+                  "sequence": 337,
+                  "surface": 8551801344627845298,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 50.831,
+                  "inWindow": true,
+                  "pipelineMs": 19.246,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-3.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 40.828,
+          "drawMatchedP95Ms": 28.467,
+          "presentations": [
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627849989,
+              "submitMs": 9.993,
+              "presentedMs": 35.883,
+              "reporters": [
+                {
+                  "sequence": 343,
+                  "surface": 8551801344627849993,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 7.192,
+                  "inWindow": true,
+                  "pipelineMs": 28.691,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850001,
+              "submitMs": 17.101,
+              "presentedMs": 44.216,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627849991,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 17.021,
+                  "inWindow": true,
+                  "pipelineMs": 27.195,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850209,
+              "submitMs": 45.21,
+              "presentedMs": 60.883,
+              "reporters": [
+                {
+                  "sequence": 347,
+                  "surface": 8551801344627850221,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 40.357,
+                  "inWindow": true,
+                  "pipelineMs": 20.526,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627849991,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 17.021,
+                  "inWindow": true,
+                  "pipelineMs": 43.862,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850239,
+              "submitMs": 51.261,
+              "presentedMs": 69.216,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 8551801344627850235,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 48.646,
+                  "inWindow": true,
+                  "pipelineMs": 20.57,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-4.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 42.414,
+          "drawMatchedP95Ms": 27.77,
+          "presentations": [
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853884,
+              "submitMs": 8.011,
+              "presentedMs": 27.399,
+              "reporters": [
+                {
+                  "sequence": 345,
+                  "surface": 8551801344627853856,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 7.313,
+                  "inWindow": true,
+                  "pipelineMs": 20.086,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853832,
+              "submitMs": 15.059,
+              "presentedMs": 44.065,
+              "reporters": [
+                {
+                  "sequence": 346,
+                  "surface": 8551801344627853886,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 14.985,
+                  "inWindow": true,
+                  "pipelineMs": 29.08,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853849,
+              "submitMs": 42.863,
+              "presentedMs": 60.732,
+              "reporters": [
+                {
+                  "sequence": 349,
+                  "surface": 8551801344627853828,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 41.638,
+                  "inWindow": true,
+                  "pipelineMs": 19.094,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 346,
+                  "surface": 8551801344627853886,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 14.985,
+                  "inWindow": true,
+                  "pipelineMs": 45.747,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853841,
+              "submitMs": 51.727,
+              "presentedMs": 69.065,
+              "reporters": [
+                {
+                  "sequence": 350,
+                  "surface": 8551801344627853852,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 48.717,
+                  "inWindow": true,
+                  "pipelineMs": 20.348,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-5.json.gz": {
+          "reporterCount": 5,
+          "matchedSubmissionCount": 4,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 35.69,
+          "drawMatchedP95Ms": 27.719,
+          "presentations": [
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860858,
+              "submitMs": 10.156,
+              "presentedMs": 28.185,
+              "reporters": [
+                {
+                  "sequence": 343,
+                  "surface": 8551801344627860840,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 7.858,
+                  "inWindow": true,
+                  "pipelineMs": 20.327,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860854,
+              "submitMs": 15.903,
+              "presentedMs": 44.852,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627860838,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 15.828,
+                  "inWindow": true,
+                  "pipelineMs": 29.024,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860806,
+              "submitMs": 42.832,
+              "presentedMs": 53.185,
+              "reporters": [
+                {
+                  "sequence": 347,
+                  "surface": 8551801344627860812,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 42.607,
+                  "inWindow": true,
+                  "pipelineMs": 10.578,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627860838,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 15.828,
+                  "inWindow": true,
+                  "pipelineMs": 37.357,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860828,
+              "submitMs": 53.098,
+              "presentedMs": 69.852,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 8551801344627860826,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 50.181,
+                  "inWindow": true,
+                  "pipelineMs": 19.671,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "relativeRegression": {
+      "reporterP95MedianMs": false,
+      "drawMatchedP95MedianMs": false
+    }
+  },
+  "scenario": {
+    "before": {
+      "samples": 5,
+      "reporterCount": 49,
+      "matchedSubmissionCount": 34,
+      "unmatchedSubmissionCount": 0,
+      "reporterP95MedianMs": 37.467,
+      "drawMatchedP95MedianMs": 27.453,
+      "perTrace": {
+        "settings-anchor-4x-1.json.gz": {
+          "reporterCount": 10,
+          "matchedSubmissionCount": 7,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 37.467,
+          "drawMatchedP95Ms": 28.517,
+          "presentations": [
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140350,
+              "submitMs": 18.612,
+              "presentedMs": 29.766,
+              "reporters": [
+                {
+                  "sequence": 335,
+                  "surface": 1198179318161140320,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 18.134,
+                  "inWindow": true,
+                  "pipelineMs": 11.632,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140330,
+              "submitMs": 15.114,
+              "presentedMs": 29.766,
+              "reporters": [
+                {
+                  "sequence": 334,
+                  "surface": 1198179318161140307,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 10.928,
+                  "inWindow": true,
+                  "pipelineMs": 18.838,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 333,
+                  "surface": 1198179318161140313,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 0.975,
+                  "inWindow": true,
+                  "pipelineMs": 28.791,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140370,
+              "submitMs": 63.299,
+              "presentedMs": 79.766,
+              "reporters": [
+                {
+                  "sequence": 340,
+                  "surface": 1198179318161140373,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 59.285,
+                  "inWindow": true,
+                  "pipelineMs": 20.481,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 339,
+                  "surface": 1198179318161140379,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 50.704,
+                  "inWindow": true,
+                  "pipelineMs": 29.062,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140423,
+              "submitMs": 93.826,
+              "presentedMs": 121.433,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 1198179318161140401,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 92.556,
+                  "inWindow": true,
+                  "pipelineMs": 28.877,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140443,
+              "submitMs": 102.168,
+              "presentedMs": 129.766,
+              "reporters": [
+                {
+                  "sequence": 345,
+                  "surface": 1198179318161140427,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 102.089,
+                  "inWindow": true,
+                  "pipelineMs": 27.677,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140459,
+              "submitMs": 129.563,
+              "presentedMs": 146.432,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 1198179318161140461,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 126.038,
+                  "inWindow": true,
+                  "pipelineMs": 20.394,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 345,
+                  "surface": 1198179318161140427,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.089,
+                  "inWindow": true,
+                  "pipelineMs": 44.343,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39594,
+              "layer": 4,
+              "display": 1198179318161140477,
+              "submitMs": 137.209,
+              "presentedMs": 154.766,
+              "reporters": [
+                {
+                  "sequence": 349,
+                  "surface": 1198179318161140455,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 134.131,
+                  "inWindow": true,
+                  "pipelineMs": 20.635,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-2.json.gz": {
+          "reporterCount": 10,
+          "matchedSubmissionCount": 7,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 37.222,
+          "drawMatchedP95Ms": 27.468,
+          "presentations": [
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136381,
+              "submitMs": 15.098,
+              "presentedMs": 29.702,
+              "reporters": [
+                {
+                  "sequence": 320,
+                  "surface": 1198179318161136342,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 9.02,
+                  "inWindow": true,
+                  "pipelineMs": 20.682,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 319,
+                  "surface": 1198179318161136349,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 1.026,
+                  "inWindow": true,
+                  "pipelineMs": 28.676,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136374,
+              "submitMs": 18.822,
+              "presentedMs": 38.036,
+              "reporters": [
+                {
+                  "sequence": 321,
+                  "surface": 1198179318161136358,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 18.044,
+                  "inWindow": true,
+                  "pipelineMs": 19.992,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136402,
+              "submitMs": 62.791,
+              "presentedMs": 79.702,
+              "reporters": [
+                {
+                  "sequence": 326,
+                  "surface": 1198179318161136405,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 59.058,
+                  "inWindow": true,
+                  "pipelineMs": 20.644,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 325,
+                  "surface": 1198179318161136415,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 52.422,
+                  "inWindow": true,
+                  "pipelineMs": 27.28,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136455,
+              "submitMs": 94.617,
+              "presentedMs": 121.369,
+              "reporters": [
+                {
+                  "sequence": 330,
+                  "surface": 1198179318161136433,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 94.084,
+                  "inWindow": true,
+                  "pipelineMs": 27.285,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136475,
+              "submitMs": 102.232,
+              "presentedMs": 129.702,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161136459,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 102.155,
+                  "inWindow": true,
+                  "pipelineMs": 27.547,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136491,
+              "submitMs": 130.522,
+              "presentedMs": 146.369,
+              "reporters": [
+                {
+                  "sequence": 334,
+                  "surface": 1198179318161136493,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 125.921,
+                  "inWindow": true,
+                  "pipelineMs": 20.448,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161136459,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.155,
+                  "inWindow": true,
+                  "pipelineMs": 44.214,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39711,
+              "layer": 4,
+              "display": 1198179318161136509,
+              "submitMs": 139.232,
+              "presentedMs": 154.702,
+              "reporters": [
+                {
+                  "sequence": 335,
+                  "surface": 1198179318161136487,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 135.861,
+                  "inWindow": true,
+                  "pipelineMs": 18.841,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-3.json.gz": {
+          "reporterCount": 8,
+          "matchedSubmissionCount": 6,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 38.426,
+          "drawMatchedP95Ms": 25.826,
+          "presentations": [
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161132474,
+              "submitMs": 14.797,
+              "presentedMs": 29.839,
+              "reporters": [
+                {
+                  "sequence": 320,
+                  "surface": 1198179318161132448,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 10.906,
+                  "inWindow": true,
+                  "pipelineMs": 18.933,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161132537,
+              "submitMs": 75.321,
+              "presentedMs": 88.172,
+              "reporters": [
+                {
+                  "sequence": 327,
+                  "surface": 1198179318161132514,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 69.038,
+                  "inWindow": true,
+                  "pipelineMs": 19.134,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 326,
+                  "surface": 1198179318161132518,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 60.558,
+                  "inWindow": true,
+                  "pipelineMs": 27.614,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131538,
+              "submitMs": 103.232,
+              "presentedMs": 121.505,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161131550,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.679,
+                  "inWindow": true,
+                  "pipelineMs": 18.826,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131558,
+              "submitMs": 110.674,
+              "presentedMs": 138.172,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161131536,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 110.59,
+                  "inWindow": true,
+                  "pipelineMs": 27.582,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131579,
+              "submitMs": 137.417,
+              "presentedMs": 154.838,
+              "reporters": [
+                {
+                  "sequence": 335,
+                  "surface": 1198179318161131582,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 135.918,
+                  "inWindow": true,
+                  "pipelineMs": 18.92,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161131536,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 110.59,
+                  "inWindow": true,
+                  "pipelineMs": 44.248,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 39908,
+              "layer": 4,
+              "display": 1198179318161131571,
+              "submitMs": 145.918,
+              "presentedMs": 163.172,
+              "reporters": [
+                {
+                  "sequence": 336,
+                  "surface": 1198179318161131574,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 142.614,
+                  "inWindow": true,
+                  "pipelineMs": 20.558,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-4.json.gz": {
+          "reporterCount": 10,
+          "matchedSubmissionCount": 7,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 33.514,
+          "drawMatchedP95Ms": 26.409,
+          "presentations": [
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127529,
+              "submitMs": 21.638,
+              "presentedMs": 31.67,
+              "reporters": [
+                {
+                  "sequence": 318,
+                  "surface": 1198179318161127533,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 21.103,
+                  "inWindow": true,
+                  "pipelineMs": 10.567,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127508,
+              "submitMs": 14.54,
+              "presentedMs": 31.67,
+              "reporters": [
+                {
+                  "sequence": 317,
+                  "surface": 1198179318161127519,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 11.147,
+                  "inWindow": true,
+                  "pipelineMs": 20.523,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 316,
+                  "surface": 1198179318161127492,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 4.511,
+                  "inWindow": true,
+                  "pipelineMs": 27.159,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127581,
+              "submitMs": 63.534,
+              "presentedMs": 81.67,
+              "reporters": [
+                {
+                  "sequence": 323,
+                  "surface": 1198179318161127558,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 61.274,
+                  "inWindow": true,
+                  "pipelineMs": 20.396,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 322,
+                  "surface": 1198179318161127562,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 52.791,
+                  "inWindow": true,
+                  "pipelineMs": 28.879,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127606,
+              "submitMs": 97.15,
+              "presentedMs": 115.004,
+              "reporters": [
+                {
+                  "sequence": 327,
+                  "surface": 1198179318161127586,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 95.785,
+                  "inWindow": true,
+                  "pipelineMs": 19.219,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127626,
+              "submitMs": 102.829,
+              "presentedMs": 131.67,
+              "reporters": [
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161127604,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 102.739,
+                  "inWindow": true,
+                  "pipelineMs": 28.931,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127642,
+              "submitMs": 128.754,
+              "presentedMs": 140.003,
+              "reporters": [
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161127646,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 127.858,
+                  "inWindow": true,
+                  "pipelineMs": 12.145,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161127604,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.739,
+                  "inWindow": true,
+                  "pipelineMs": 37.264,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40109,
+              "layer": 4,
+              "display": 1198179318161127660,
+              "submitMs": 140.404,
+              "presentedMs": 156.67,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161127632,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 137.839,
+                  "inWindow": true,
+                  "pipelineMs": 18.831,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-5.json.gz": {
+          "reporterCount": 11,
+          "matchedSubmissionCount": 7,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 39.995,
+          "drawMatchedP95Ms": 27.453,
+          "presentations": [
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123591,
+              "submitMs": 19.509,
+              "presentedMs": 30.133,
+              "reporters": [
+                {
+                  "sequence": 319,
+                  "surface": 1198179318161123593,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 19.306,
+                  "inWindow": true,
+                  "pipelineMs": 10.827,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123570,
+              "submitMs": 15.868,
+              "presentedMs": 30.133,
+              "reporters": [
+                {
+                  "sequence": 318,
+                  "surface": 1198179318161123573,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 10.973,
+                  "inWindow": true,
+                  "pipelineMs": 19.16,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 317,
+                  "surface": 1198179318161123559,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 2.638,
+                  "inWindow": true,
+                  "pipelineMs": 27.495,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123643,
+              "submitMs": 63.909,
+              "presentedMs": 80.133,
+              "reporters": [
+                {
+                  "sequence": 324,
+                  "surface": 1198179318161123618,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 61.307,
+                  "inWindow": true,
+                  "pipelineMs": 18.826,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 323,
+                  "surface": 1198179318161123616,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 51.065,
+                  "inWindow": true,
+                  "pipelineMs": 29.068,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123692,
+              "submitMs": 95.245,
+              "presentedMs": 121.8,
+              "reporters": [
+                {
+                  "sequence": 328,
+                  "surface": 1198179318161123678,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 94.637,
+                  "inWindow": true,
+                  "pipelineMs": 27.163,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123680,
+              "submitMs": 102.638,
+              "presentedMs": 130.133,
+              "reporters": [
+                {
+                  "sequence": 329,
+                  "surface": 1198179318161123664,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 102.555,
+                  "inWindow": true,
+                  "pipelineMs": 27.578,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123696,
+              "submitMs": 130.334,
+              "presentedMs": 146.799,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 1198179318161123706,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 126.732,
+                  "inWindow": true,
+                  "pipelineMs": 20.067,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 329,
+                  "surface": 1198179318161123664,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.555,
+                  "inWindow": true,
+                  "pipelineMs": 44.244,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40266,
+              "layer": 4,
+              "display": 1198179318161123723,
+              "submitMs": 136.999,
+              "presentedMs": 155.133,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 1198179318161123724,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 134.377,
+                  "inWindow": true,
+                  "pipelineMs": 20.756,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 331,
+                  "surface": 1198179318161123682,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 119.387,
+                  "inWindow": true,
+                  "pipelineMs": 35.746,
+                  "actualDraw": false
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "after": {
+      "samples": 5,
+      "reporterCount": 41,
+      "matchedSubmissionCount": 31,
+      "unmatchedSubmissionCount": 0,
+      "reporterP95MedianMs": 38.552,
+      "drawMatchedP95MedianMs": 27.736,
+      "perTrace": {
+        "settings-anchor-4x-1.json.gz": {
+          "reporterCount": 9,
+          "matchedSubmissionCount": 7,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 33.886,
+          "drawMatchedP95Ms": 28.909,
+          "presentations": [
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841517,
+              "submitMs": 15.709,
+              "presentedMs": 27.695,
+              "reporters": [
+                {
+                  "sequence": 320,
+                  "surface": 8551801344627841515,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 15.504,
+                  "inWindow": true,
+                  "pipelineMs": 12.191,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841296,
+              "submitMs": 14.967,
+              "presentedMs": 27.695,
+              "reporters": [
+                {
+                  "sequence": 319,
+                  "surface": 8551801344627841311,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 8.807,
+                  "inWindow": true,
+                  "pipelineMs": 18.888,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 318,
+                  "surface": 8551801344627841293,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": -0.882,
+                  "inWindow": false,
+                  "pipelineMs": 28.577,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841497,
+              "submitMs": 60.113,
+              "presentedMs": 77.695,
+              "reporters": [
+                {
+                  "sequence": 325,
+                  "surface": 8551801344627841478,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 57.602,
+                  "inWindow": true,
+                  "pipelineMs": 20.093,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 324,
+                  "surface": 8551801344627841474,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 48.617,
+                  "inWindow": true,
+                  "pipelineMs": 29.078,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841462,
+              "submitMs": 91.369,
+              "presentedMs": 119.362,
+              "reporters": [
+                {
+                  "sequence": 329,
+                  "surface": 8551801344627841466,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 90.388,
+                  "inWindow": true,
+                  "pipelineMs": 28.974,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841410,
+              "submitMs": 99.004,
+              "presentedMs": 127.695,
+              "reporters": [
+                {
+                  "sequence": 330,
+                  "surface": 8551801344627841456,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 98.938,
+                  "inWindow": true,
+                  "pipelineMs": 28.757,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841426,
+              "submitMs": 125.02,
+              "presentedMs": 136.029,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627841438,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 123.823,
+                  "inWindow": true,
+                  "pipelineMs": 12.206,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 330,
+                  "surface": 8551801344627841456,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 98.938,
+                  "inWindow": true,
+                  "pipelineMs": 37.091,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40546,
+              "layer": 4,
+              "display": 8551801344627841128,
+              "submitMs": 135.536,
+              "presentedMs": 152.695,
+              "reporters": [
+                {
+                  "sequence": 334,
+                  "surface": 8551801344627841428,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 132.418,
+                  "inWindow": true,
+                  "pipelineMs": 20.277,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-2.json.gz": {
+          "reporterCount": 8,
+          "matchedSubmissionCount": 6,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 38.832,
+          "drawMatchedP95Ms": 27.736,
+          "presentations": [
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845178,
+              "submitMs": 15.814,
+              "presentedMs": 30.078,
+              "reporters": [
+                {
+                  "sequence": 321,
+                  "surface": 8551801344627845166,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 11.201,
+                  "inWindow": true,
+                  "pipelineMs": 18.877,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845349,
+              "submitMs": 72.334,
+              "presentedMs": 88.411,
+              "reporters": [
+                {
+                  "sequence": 328,
+                  "surface": 8551801344627845356,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 69.586,
+                  "inWindow": true,
+                  "pipelineMs": 18.825,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 327,
+                  "surface": 8551801344627845358,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 59.315,
+                  "inWindow": true,
+                  "pipelineMs": 29.096,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845330,
+              "submitMs": 102.743,
+              "presentedMs": 130.078,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 8551801344627845312,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 102.232,
+                  "inWindow": true,
+                  "pipelineMs": 27.846,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845294,
+              "submitMs": 111.088,
+              "presentedMs": 138.411,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627845342,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 111.004,
+                  "inWindow": true,
+                  "pipelineMs": 27.407,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845310,
+              "submitMs": 137.644,
+              "presentedMs": 155.078,
+              "reporters": [
+                {
+                  "sequence": 336,
+                  "surface": 8551801344627845284,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 136.238,
+                  "inWindow": true,
+                  "pipelineMs": 18.84,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627845342,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 111.004,
+                  "inWindow": true,
+                  "pipelineMs": 44.074,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40684,
+              "layer": 4,
+              "display": 8551801344627845300,
+              "submitMs": 147.395,
+              "presentedMs": 163.411,
+              "reporters": [
+                {
+                  "sequence": 337,
+                  "surface": 8551801344627845298,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 144.165,
+                  "inWindow": true,
+                  "pipelineMs": 19.246,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-3.json.gz": {
+          "reporterCount": 8,
+          "matchedSubmissionCount": 6,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 38.552,
+          "drawMatchedP95Ms": 28.317,
+          "presentations": [
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850081,
+              "submitMs": 14.994,
+              "presentedMs": 27.87,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 8551801344627850089,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 8.781,
+                  "inWindow": true,
+                  "pipelineMs": 19.089,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850024,
+              "submitMs": 69.712,
+              "presentedMs": 86.203,
+              "reporters": [
+                {
+                  "sequence": 339,
+                  "surface": 8551801344627850069,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 67.066,
+                  "inWindow": true,
+                  "pipelineMs": 19.137,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 338,
+                  "surface": 8551801344627850065,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 58.603,
+                  "inWindow": true,
+                  "pipelineMs": 27.6,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627849989,
+              "submitMs": 101.979,
+              "presentedMs": 127.869,
+              "reporters": [
+                {
+                  "sequence": 343,
+                  "surface": 8551801344627849993,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 99.178,
+                  "inWindow": true,
+                  "pipelineMs": 28.691,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850001,
+              "submitMs": 109.087,
+              "presentedMs": 136.202,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627849991,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 109.007,
+                  "inWindow": true,
+                  "pipelineMs": 27.195,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850209,
+              "submitMs": 137.196,
+              "presentedMs": 152.869,
+              "reporters": [
+                {
+                  "sequence": 347,
+                  "surface": 8551801344627850221,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 132.343,
+                  "inWindow": true,
+                  "pipelineMs": 20.526,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627849991,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 109.007,
+                  "inWindow": true,
+                  "pipelineMs": 43.862,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 40818,
+              "layer": 4,
+              "display": 8551801344627850239,
+              "submitMs": 143.247,
+              "presentedMs": 161.202,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 8551801344627850235,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 140.632,
+                  "inWindow": true,
+                  "pipelineMs": 20.57,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-4.json.gz": {
+          "reporterCount": 8,
+          "matchedSubmissionCount": 6,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 39.914,
+          "drawMatchedP95Ms": 26.944,
+          "presentations": [
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627854209,
+              "submitMs": 15.97,
+              "presentedMs": 29.905,
+              "reporters": [
+                {
+                  "sequence": 333,
+                  "surface": 8551801344627854216,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 9.37,
+                  "inWindow": true,
+                  "pipelineMs": 20.535,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853895,
+              "submitMs": 77.586,
+              "presentedMs": 88.239,
+              "reporters": [
+                {
+                  "sequence": 341,
+                  "surface": 8551801344627853900,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 77.327,
+                  "inWindow": true,
+                  "pipelineMs": 10.912,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 339,
+                  "surface": 8551801344627853936,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 61.083,
+                  "inWindow": true,
+                  "pipelineMs": 27.156,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853884,
+              "submitMs": 110.517,
+              "presentedMs": 129.905,
+              "reporters": [
+                {
+                  "sequence": 345,
+                  "surface": 8551801344627853856,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 109.819,
+                  "inWindow": true,
+                  "pipelineMs": 20.086,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853832,
+              "submitMs": 117.565,
+              "presentedMs": 146.571,
+              "reporters": [
+                {
+                  "sequence": 346,
+                  "surface": 8551801344627853886,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 117.491,
+                  "inWindow": true,
+                  "pipelineMs": 29.08,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853849,
+              "submitMs": 145.369,
+              "presentedMs": 163.238,
+              "reporters": [
+                {
+                  "sequence": 349,
+                  "surface": 8551801344627853828,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 144.144,
+                  "inWindow": true,
+                  "pipelineMs": 19.094,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 346,
+                  "surface": 8551801344627853886,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 117.491,
+                  "inWindow": true,
+                  "pipelineMs": 45.747,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41013,
+              "layer": 4,
+              "display": 8551801344627853841,
+              "submitMs": 154.233,
+              "presentedMs": 171.571,
+              "reporters": [
+                {
+                  "sequence": 350,
+                  "surface": 8551801344627853852,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 151.223,
+                  "inWindow": true,
+                  "pipelineMs": 20.348,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        },
+        "settings-anchor-4x-5.json.gz": {
+          "reporterCount": 8,
+          "matchedSubmissionCount": 6,
+          "unmatchedSubmissionCount": 0,
+          "reporterP95Ms": 34.44,
+          "drawMatchedP95Ms": 26.937,
+          "presentations": [
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627858138,
+              "submitMs": 15.648,
+              "presentedMs": 28.009,
+              "reporters": [
+                {
+                  "sequence": 332,
+                  "surface": 8551801344627858164,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 7.333,
+                  "inWindow": true,
+                  "pipelineMs": 20.676,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627858061,
+              "submitMs": 72.218,
+              "presentedMs": 86.342,
+              "reporters": [
+                {
+                  "sequence": 339,
+                  "surface": 8551801344627858100,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 66.714,
+                  "inWindow": true,
+                  "pipelineMs": 19.628,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 338,
+                  "surface": 8551801344627858102,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 57.69,
+                  "inWindow": true,
+                  "pipelineMs": 28.652,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860858,
+              "submitMs": 101.646,
+              "presentedMs": 119.675,
+              "reporters": [
+                {
+                  "sequence": 343,
+                  "surface": 8551801344627860840,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 99.348,
+                  "inWindow": true,
+                  "pipelineMs": 20.327,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860854,
+              "submitMs": 107.393,
+              "presentedMs": 136.342,
+              "reporters": [
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627860838,
+                  "state": "STATE_PRESENTED_PARTIAL",
+                  "startMs": 107.318,
+                  "inWindow": true,
+                  "pipelineMs": 29.024,
+                  "actualDraw": true
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860806,
+              "submitMs": 134.322,
+              "presentedMs": 144.675,
+              "reporters": [
+                {
+                  "sequence": 347,
+                  "surface": 8551801344627860812,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 134.097,
+                  "inWindow": true,
+                  "pipelineMs": 10.578,
+                  "actualDraw": true
+                },
+                {
+                  "sequence": 344,
+                  "surface": 8551801344627860838,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 107.318,
+                  "inWindow": true,
+                  "pipelineMs": 37.357,
+                  "actualDraw": false
+                }
+              ]
+            },
+            {
+              "renderer": 41136,
+              "layer": 4,
+              "display": 8551801344627860828,
+              "submitMs": 144.588,
+              "presentedMs": 161.342,
+              "reporters": [
+                {
+                  "sequence": 348,
+                  "surface": 8551801344627860826,
+                  "state": "STATE_PRESENTED_ALL",
+                  "startMs": 141.671,
+                  "inWindow": true,
+                  "pipelineMs": 19.671,
+                  "actualDraw": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "relativeRegression": {
+      "reporterP95MedianMs": false,
+      "drawMatchedP95MedianMs": false
+    }
+  }
+}

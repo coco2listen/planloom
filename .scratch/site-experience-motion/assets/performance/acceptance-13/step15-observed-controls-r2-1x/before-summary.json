@@ -1,0 +1,2537 @@
+{
+  "disconnect-readback 1x": {
+    "runs": [
+      {
+        "trace": "disconnect-readback-1x-1.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 1,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6156.102417,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 25.841541000001598,
+            "restartMs": 2339.060208000001
+          }
+        },
+        "elapsedMs": 6006.653,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 29.157,
+          "connection-dom-unavailable": 2926.667,
+          "offline-indicator:observed": 2949.791,
+          "recovery-readback:input": 2950.882,
+          "connection-dom-connected": 5973.983,
+          "recovery-readback:observed": 5990.533,
+          "scenario:stable": 6006.653
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2920.634,
+          "recovery-readback": 3039.651
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2920.634,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 11,
+                "STATE_PRESENTED_ALL": 17
+              },
+              "presentedPipelineMs": {
+                "count": 17,
+                "p50": 19.163,
+                "p95": 29.157
+              },
+              "active": 19,
+              "dropped": 2,
+              "droppedPct": 10.526,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 2929.79,
+                "score": 0.07245306069958847,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      816,
+                      178,
+                      1744,
+                      618
+                    ],
+                    "node_id": 19,
+                    "old_rect": [
+                      816,
+                      94,
+                      1744,
+                      536
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      876,
+                      1744,
+                      486
+                    ],
+                    "node_id": 11,
+                    "old_rect": [
+                      816,
+                      710,
+                      1744,
+                      402
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1442,
+                      1744,
+                      358
+                    ],
+                    "node_id": 12,
+                    "old_rect": [
+                      816,
+                      1192,
+                      1744,
+                      414
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      864,
+                      0,
+                      1648,
+                      70
+                    ],
+                    "node_id": 18,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "node_id": 34,
+                    "old_rect": [
+                      864,
+                      1506,
+                      1648,
+                      66
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3039.651,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 11,
+                "STATE_PRESENTED_ALL": 21
+              },
+              "presentedPipelineMs": {
+                "count": 21,
+                "p50": 18.823,
+                "p95": 19.783
+              },
+              "active": 22,
+              "dropped": 1,
+              "droppedPct": 4.545,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 5936.332,
+                "score": 0.140462962962963,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 7,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1386,
+                      1744,
+                      318
+                    ],
+                    "node_id": 14,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "atMs": 5974.936,
+                "score": 0.06566358024691357,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 7,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1558
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 3,
+            "STATE_NO_UPDATE_DESIRED": 23,
+            "STATE_PRESENTED_ALL": 38
+          },
+          "presentedPipelineMs": {
+            "count": 38,
+            "p50": 19.156,
+            "p95": 27.395
+          },
+          "active": 41,
+          "dropped": 3,
+          "droppedPct": 7.317,
+          "partial": 0,
+          "partialPct": 0.0,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 61
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2919.882,
+            "durationMs": 1.528,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5923.332,
+            "durationMs": 6.924,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5933.886,
+            "durationMs": 9.859,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5932.913,
+            "durationMs": 28.789,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5932.403,
+            "durationMs": 29.354,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5933.196,
+            "durationMs": 38.951,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5973.812,
+            "durationMs": 11.684,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5933.425,
+            "durationMs": 59.083,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 8,
+            "totalMs": 2.414
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.698
+          },
+          "paint": {
+            "count": 9,
+            "totalMs": 0.895
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0.27857960390946507,
+        "layoutShifts": [
+          {
+            "atMs": 2929.79,
+            "score": 0.07245306069958847,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  816,
+                  178,
+                  1744,
+                  618
+                ],
+                "node_id": 19,
+                "old_rect": [
+                  816,
+                  94,
+                  1744,
+                  536
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  876,
+                  1744,
+                  486
+                ],
+                "node_id": 11,
+                "old_rect": [
+                  816,
+                  710,
+                  1744,
+                  402
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1442,
+                  1744,
+                  358
+                ],
+                "node_id": 12,
+                "old_rect": [
+                  816,
+                  1192,
+                  1744,
+                  414
+                ]
+              },
+              {
+                "new_rect": [
+                  864,
+                  0,
+                  1648,
+                  70
+                ],
+                "node_id": 18,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "new_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "node_id": 34,
+                "old_rect": [
+                  864,
+                  1506,
+                  1648,
+                  66
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5936.332,
+            "score": 0.140462962962963,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 7,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1386,
+                  1744,
+                  318
+                ],
+                "node_id": 14,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5974.936,
+            "score": 0.06566358024691357,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 7,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1558
+                ]
+              }
+            ]
+          }
+        ],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-2.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 2,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6158.910165999998,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 25.305958000000828,
+            "restartMs": 2325.385416000001
+          }
+        },
+        "elapsedMs": 6031.666,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 28.466,
+          "connection-dom-unavailable": 2948.075,
+          "offline-indicator:observed": 2965.749,
+          "recovery-readback:input": 2966.616,
+          "connection-dom-connected": 6002.491,
+          "recovery-readback:observed": 6015.265,
+          "scenario:stable": 6031.666
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2937.283,
+          "recovery-readback": 3048.649
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2937.283,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 12,
+                "STATE_PRESENTED_ALL": 16
+              },
+              "presentedPipelineMs": {
+                "count": 16,
+                "p50": 19.161,
+                "p95": 29.909
+              },
+              "active": 18,
+              "dropped": 2,
+              "droppedPct": 11.111,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 2951.304,
+                "score": 0.0731829775377229,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      816,
+                      1276,
+                      1744,
+                      514
+                    ],
+                    "node_id": 28,
+                    "old_rect": [
+                      816,
+                      1026,
+                      1744,
+                      414
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      710,
+                      1744,
+                      486
+                    ],
+                    "node_id": 12,
+                    "old_rect": [
+                      816,
+                      544,
+                      1744,
+                      402
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      12,
+                      1744,
+                      618
+                    ],
+                    "node_id": 8,
+                    "old_rect": [
+                      816,
+                      0,
+                      1744,
+                      464
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      2388,
+                      12,
+                      172,
+                      72
+                    ],
+                    "node_id": 16,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3048.649,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 24,
+                "STATE_PRESENTED_PARTIAL": 5
+              },
+              "presentedPipelineMs": {
+                "count": 29,
+                "p50": 11.487,
+                "p95": 24.454
+              },
+              "active": 31,
+              "dropped": 2,
+              "droppedPct": 6.452,
+              "partial": 5,
+              "partialPct": 16.129,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 5966.673,
+                "score": 0.140462962962963,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 42,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1386,
+                      1744,
+                      318
+                    ],
+                    "node_id": 7,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "atMs": 6006.773,
+                "score": 0.06566358024691357,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 42,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1558
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 4,
+            "STATE_NO_UPDATE_DESIRED": 23,
+            "STATE_PRESENTED_ALL": 40,
+            "STATE_PRESENTED_PARTIAL": 5
+          },
+          "presentedPipelineMs": {
+            "count": 45,
+            "p50": 19.146,
+            "p95": 27.471
+          },
+          "active": 49,
+          "dropped": 4,
+          "droppedPct": 8.163,
+          "partial": 5,
+          "partialPct": 10.204,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 62
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2940.482,
+            "durationMs": 2.201,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5946.619,
+            "durationMs": 10.445,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5962.578,
+            "durationMs": 12.549,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5960.345,
+            "durationMs": 30.951,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5961.17,
+            "durationMs": 30.176,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5961.609,
+            "durationMs": 39.087,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 6002.325,
+            "durationMs": 9.7,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5961.945,
+            "durationMs": 57.846,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 9,
+            "totalMs": 2.98
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 2.032
+          },
+          "paint": {
+            "count": 9,
+            "totalMs": 1.046
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0.2793095207475995,
+        "layoutShifts": [
+          {
+            "atMs": 2951.304,
+            "score": 0.0731829775377229,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  816,
+                  1276,
+                  1744,
+                  514
+                ],
+                "node_id": 28,
+                "old_rect": [
+                  816,
+                  1026,
+                  1744,
+                  414
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  710,
+                  1744,
+                  486
+                ],
+                "node_id": 12,
+                "old_rect": [
+                  816,
+                  544,
+                  1744,
+                  402
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  12,
+                  1744,
+                  618
+                ],
+                "node_id": 8,
+                "old_rect": [
+                  816,
+                  0,
+                  1744,
+                  464
+                ]
+              },
+              {
+                "new_rect": [
+                  2388,
+                  12,
+                  172,
+                  72
+                ],
+                "node_id": 16,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5966.673,
+            "score": 0.140462962962963,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 42,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1386,
+                  1744,
+                  318
+                ],
+                "node_id": 7,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 6006.773,
+            "score": 0.06566358024691357,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 42,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1558
+                ]
+              }
+            ]
+          }
+        ],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-3.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 3,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6147.692957999996,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 27.09362500000134,
+            "restartMs": 2331.6772090000013
+          }
+        },
+        "elapsedMs": 6030.483,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 30.206,
+          "connection-dom-unavailable": 2951.912,
+          "offline-indicator:observed": 2973.342,
+          "recovery-readback:input": 2974.643,
+          "connection-dom-connected": 5995.489,
+          "recovery-readback:observed": 6014.346,
+          "scenario:stable": 6030.483
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2943.136,
+          "recovery-readback": 3039.703
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2943.136,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 18
+              },
+              "presentedPipelineMs": {
+                "count": 18,
+                "p50": 19.163,
+                "p95": 31.376
+              },
+              "active": 19,
+              "dropped": 1,
+              "droppedPct": 5.263,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 2955.033,
+                "score": 0.07245306069958847,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      816,
+                      178,
+                      1744,
+                      618
+                    ],
+                    "node_id": 6,
+                    "old_rect": [
+                      816,
+                      94,
+                      1744,
+                      536
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      876,
+                      1744,
+                      486
+                    ],
+                    "node_id": 10,
+                    "old_rect": [
+                      816,
+                      710,
+                      1744,
+                      402
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1442,
+                      1744,
+                      358
+                    ],
+                    "node_id": 11,
+                    "old_rect": [
+                      816,
+                      1192,
+                      1744,
+                      414
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      864,
+                      0,
+                      1648,
+                      70
+                    ],
+                    "node_id": 17,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "node_id": 32,
+                    "old_rect": [
+                      864,
+                      1506,
+                      1648,
+                      66
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3039.703,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 11,
+                "STATE_PRESENTED_ALL": 20,
+                "STATE_PRESENTED_PARTIAL": 4
+              },
+              "presentedPipelineMs": {
+                "count": 24,
+                "p50": 15.608,
+                "p95": 26.476
+              },
+              "active": 26,
+              "dropped": 2,
+              "droppedPct": 7.692,
+              "partial": 4,
+              "partialPct": 15.385,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 5963.374,
+                "score": 0.140462962962963,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 42,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1386,
+                      1744,
+                      318
+                    ],
+                    "node_id": 13,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "atMs": 5997.293,
+                "score": 0.06566358024691357,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 42,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1558
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 3,
+            "STATE_NO_UPDATE_DESIRED": 23,
+            "STATE_PRESENTED_ALL": 38,
+            "STATE_PRESENTED_PARTIAL": 4
+          },
+          "presentedPipelineMs": {
+            "count": 42,
+            "p50": 19.156,
+            "p95": 29.07
+          },
+          "active": 45,
+          "dropped": 3,
+          "droppedPct": 6.667,
+          "partial": 4,
+          "partialPct": 8.889,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 60
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2944.064,
+            "durationMs": 2.042,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5950.066,
+            "durationMs": 7.274,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5961.042,
+            "durationMs": 9.554,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5960.124,
+            "durationMs": 27.695,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5959.651,
+            "durationMs": 28.215,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5960.402,
+            "durationMs": 33.565,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5995.341,
+            "durationMs": 10.224,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5960.616,
+            "durationMs": 51.952,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 7,
+            "totalMs": 2.198
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.556
+          },
+          "paint": {
+            "count": 9,
+            "totalMs": 0.908
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0.27857960390946507,
+        "layoutShifts": [
+          {
+            "atMs": 2955.033,
+            "score": 0.07245306069958847,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  816,
+                  178,
+                  1744,
+                  618
+                ],
+                "node_id": 6,
+                "old_rect": [
+                  816,
+                  94,
+                  1744,
+                  536
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  876,
+                  1744,
+                  486
+                ],
+                "node_id": 10,
+                "old_rect": [
+                  816,
+                  710,
+                  1744,
+                  402
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1442,
+                  1744,
+                  358
+                ],
+                "node_id": 11,
+                "old_rect": [
+                  816,
+                  1192,
+                  1744,
+                  414
+                ]
+              },
+              {
+                "new_rect": [
+                  864,
+                  0,
+                  1648,
+                  70
+                ],
+                "node_id": 17,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "new_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "node_id": 32,
+                "old_rect": [
+                  864,
+                  1506,
+                  1648,
+                  66
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5963.374,
+            "score": 0.140462962962963,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 42,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1386,
+                  1744,
+                  318
+                ],
+                "node_id": 13,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5997.293,
+            "score": 0.06566358024691357,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 42,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1558
+                ]
+              }
+            ]
+          }
+        ],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-4.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 4,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6142.834125000001,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.188249999999243,
+            "restartMs": 2336.794541999996
+          }
+        },
+        "elapsedMs": 6020.989,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.325,
+          "connection-dom-unavailable": 2939.322,
+          "offline-indicator:observed": 2955.152,
+          "recovery-readback:input": 2956.162,
+          "connection-dom-connected": 5992.558,
+          "recovery-readback:observed": 6004.892,
+          "scenario:stable": 6020.989
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2927.827,
+          "recovery-readback": 3048.73
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2927.827,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 3,
+                "STATE_NO_UPDATE_DESIRED": 8,
+                "STATE_PRESENTED_ALL": 19
+              },
+              "presentedPipelineMs": {
+                "count": 19,
+                "p50": 19.153,
+                "p95": 35.812
+              },
+              "active": 22,
+              "dropped": 3,
+              "droppedPct": 13.636,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 2941.94,
+                "score": 0.07245306069958847,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      816,
+                      178,
+                      1744,
+                      618
+                    ],
+                    "node_id": 8,
+                    "old_rect": [
+                      816,
+                      94,
+                      1744,
+                      536
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      876,
+                      1744,
+                      486
+                    ],
+                    "node_id": 12,
+                    "old_rect": [
+                      816,
+                      710,
+                      1744,
+                      402
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1442,
+                      1744,
+                      358
+                    ],
+                    "node_id": 13,
+                    "old_rect": [
+                      816,
+                      1192,
+                      1744,
+                      414
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      864,
+                      0,
+                      1648,
+                      70
+                    ],
+                    "node_id": 19,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "node_id": 34,
+                    "old_rect": [
+                      864,
+                      1506,
+                      1648,
+                      66
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3048.73,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 11,
+                "STATE_PRESENTED_ALL": 21,
+                "STATE_PRESENTED_PARTIAL": 5
+              },
+              "presentedPipelineMs": {
+                "count": 26,
+                "p50": 18.942,
+                "p95": 26.212
+              },
+              "active": 28,
+              "dropped": 2,
+              "droppedPct": 7.143,
+              "partial": 5,
+              "partialPct": 17.857,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 5956.122,
+                "score": 0.140462962962963,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 6,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1386,
+                      1744,
+                      318
+                    ],
+                    "node_id": 15,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "atMs": 5995.019,
+                "score": 0.06566358024691357,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 6,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1558
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 5,
+            "STATE_NO_UPDATE_DESIRED": 21,
+            "STATE_PRESENTED_ALL": 40,
+            "STATE_PRESENTED_PARTIAL": 5
+          },
+          "presentedPipelineMs": {
+            "count": 45,
+            "p50": 19.143,
+            "p95": 34.36
+          },
+          "active": 50,
+          "dropped": 5,
+          "droppedPct": 10.0,
+          "partial": 5,
+          "partialPct": 10.0,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 61
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2931.937,
+            "durationMs": 1.92,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5937.289,
+            "durationMs": 11.295,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5953.26,
+            "durationMs": 11.798,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5951.638,
+            "durationMs": 28.957,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5952.211,
+            "durationMs": 28.434,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5952.525,
+            "durationMs": 38.137,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5992.391,
+            "durationMs": 10.885,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5952.779,
+            "durationMs": 58.511,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 8,
+            "totalMs": 2.28
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.593
+          },
+          "paint": {
+            "count": 9,
+            "totalMs": 0.898
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0.27857960390946507,
+        "layoutShifts": [
+          {
+            "atMs": 2941.94,
+            "score": 0.07245306069958847,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  816,
+                  178,
+                  1744,
+                  618
+                ],
+                "node_id": 8,
+                "old_rect": [
+                  816,
+                  94,
+                  1744,
+                  536
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  876,
+                  1744,
+                  486
+                ],
+                "node_id": 12,
+                "old_rect": [
+                  816,
+                  710,
+                  1744,
+                  402
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1442,
+                  1744,
+                  358
+                ],
+                "node_id": 13,
+                "old_rect": [
+                  816,
+                  1192,
+                  1744,
+                  414
+                ]
+              },
+              {
+                "new_rect": [
+                  864,
+                  0,
+                  1648,
+                  70
+                ],
+                "node_id": 19,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "new_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "node_id": 34,
+                "old_rect": [
+                  864,
+                  1506,
+                  1648,
+                  66
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5956.122,
+            "score": 0.140462962962963,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 6,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1386,
+                  1744,
+                  318
+                ],
+                "node_id": 15,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5995.019,
+            "score": 0.06566358024691357,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 6,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1558
+                ]
+              }
+            ]
+          }
+        ],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-5.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 5,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6162.726583999996,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.49491699999635,
+            "restartMs": 2338.2558750000026
+          }
+        },
+        "elapsedMs": 6040.524,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.977,
+          "connection-dom-unavailable": 2950.542,
+          "offline-indicator:observed": 2972.079,
+          "recovery-readback:input": 2973.036,
+          "connection-dom-connected": 6004.621,
+          "recovery-readback:observed": 6020.068,
+          "scenario:stable": 6040.524
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2944.102,
+          "recovery-readback": 3047.032
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2944.102,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 4,
+                "STATE_NO_UPDATE_DESIRED": 9,
+                "STATE_PRESENTED_ALL": 20
+              },
+              "presentedPipelineMs": {
+                "count": 20,
+                "p50": 19.163,
+                "p95": 35.818
+              },
+              "active": 24,
+              "dropped": 4,
+              "droppedPct": 16.667,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 2953.664,
+                "score": 0.07245306069958847,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      816,
+                      178,
+                      1744,
+                      618
+                    ],
+                    "node_id": 14,
+                    "old_rect": [
+                      816,
+                      94,
+                      1744,
+                      536
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      876,
+                      1744,
+                      486
+                    ],
+                    "node_id": 9,
+                    "old_rect": [
+                      816,
+                      710,
+                      1744,
+                      402
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1442,
+                      1744,
+                      358
+                    ],
+                    "node_id": 10,
+                    "old_rect": [
+                      816,
+                      1192,
+                      1744,
+                      414
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      864,
+                      0,
+                      1648,
+                      70
+                    ],
+                    "node_id": 22,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "node_id": 33,
+                    "old_rect": [
+                      864,
+                      1506,
+                      1648,
+                      66
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3047.032,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 22,
+                "STATE_PRESENTED_PARTIAL": 4
+              },
+              "presentedPipelineMs": {
+                "count": 26,
+                "p50": 12.442,
+                "p95": 20.812
+              },
+              "active": 27,
+              "dropped": 1,
+              "droppedPct": 3.704,
+              "partial": 4,
+              "partialPct": 14.815,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": [
+              {
+                "atMs": 5968.953,
+                "score": 0.140462962962963,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 12,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ]
+                  },
+                  {
+                    "new_rect": [
+                      816,
+                      1386,
+                      1744,
+                      318
+                    ],
+                    "node_id": 43,
+                    "old_rect": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                ]
+              },
+              {
+                "atMs": 6011.503,
+                "score": 0.06566358024691357,
+                "hadRecentInput": false,
+                "impactedNodes": [
+                  {
+                    "new_rect": [
+                      256,
+                      0,
+                      2368,
+                      1800
+                    ],
+                    "node_id": 12,
+                    "old_rect": [
+                      256,
+                      0,
+                      2368,
+                      1558
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 5,
+            "STATE_NO_UPDATE_DESIRED": 21,
+            "STATE_PRESENTED_ALL": 42,
+            "STATE_PRESENTED_PARTIAL": 4
+          },
+          "presentedPipelineMs": {
+            "count": 46,
+            "p50": 19.151,
+            "p95": 29.003
+          },
+          "active": 51,
+          "dropped": 5,
+          "droppedPct": 9.804,
+          "partial": 4,
+          "partialPct": 7.843,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 63
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2943.441,
+            "durationMs": 1.962,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5949.491,
+            "durationMs": 11.03,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5965.939,
+            "durationMs": 10.781,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5963.797,
+            "durationMs": 27.876,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5964.659,
+            "durationMs": 27.059,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5965.075,
+            "durationMs": 37.694,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 6004.451,
+            "durationMs": 11.673,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5965.353,
+            "durationMs": 58.805,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 8,
+            "totalMs": 2.53
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.669
+          },
+          "paint": {
+            "count": 9,
+            "totalMs": 1.037
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0.27857960390946507,
+        "layoutShifts": [
+          {
+            "atMs": 2953.664,
+            "score": 0.07245306069958847,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  816,
+                  178,
+                  1744,
+                  618
+                ],
+                "node_id": 14,
+                "old_rect": [
+                  816,
+                  94,
+                  1744,
+                  536
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  876,
+                  1744,
+                  486
+                ],
+                "node_id": 9,
+                "old_rect": [
+                  816,
+                  710,
+                  1744,
+                  402
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1442,
+                  1744,
+                  358
+                ],
+                "node_id": 10,
+                "old_rect": [
+                  816,
+                  1192,
+                  1744,
+                  414
+                ]
+              },
+              {
+                "new_rect": [
+                  864,
+                  0,
+                  1648,
+                  70
+                ],
+                "node_id": 22,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "new_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "node_id": 33,
+                "old_rect": [
+                  864,
+                  1506,
+                  1648,
+                  66
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 5968.953,
+            "score": 0.140462962962963,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 12,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ]
+              },
+              {
+                "new_rect": [
+                  816,
+                  1386,
+                  1744,
+                  318
+                ],
+                "node_id": 43,
+                "old_rect": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "atMs": 6011.503,
+            "score": 0.06566358024691357,
+            "hadRecentInput": false,
+            "impactedNodes": [
+              {
+                "new_rect": [
+                  256,
+                  0,
+                  2368,
+                  1800
+                ],
+                "node_id": 12,
+                "old_rect": [
+                  256,
+                  0,
+                  2368,
+                  1558
+                ]
+              }
+            ]
+          }
+        ],
+        "gaps": []
+      }
+    ],
+    "medians": {
+      "actionMs:offline-indicator": {
+        "median": 2937.283,
+        "samples": 5
+      },
+      "actionMs:recovery-readback": {
+        "median": 3047.032,
+        "samples": 5
+      },
+      "dropped": {
+        "median": 4,
+        "samples": 5
+      },
+      "droppedPct": {
+        "median": 8.163,
+        "samples": 5
+      },
+      "elapsedMs": {
+        "median": 6030.483,
+        "samples": 5
+      },
+      "frameP50Ms": {
+        "median": 19.151,
+        "samples": 5
+      },
+      "frameP95Ms": {
+        "median": 29.003,
+        "samples": 5
+      },
+      "layoutCount": {
+        "median": 4,
+        "samples": 5
+      },
+      "layoutMs": {
+        "median": 1.669,
+        "samples": 5
+      },
+      "layoutShiftWithoutRecentInput": {
+        "median": 0.27858,
+        "samples": 5
+      },
+      "longTaskCount": {
+        "median": 0,
+        "samples": 5
+      },
+      "longTaskMaxMs": {
+        "median": 0,
+        "samples": 5
+      },
+      "maxConsecutiveDrops": {
+        "median": 1,
+        "samples": 5
+      },
+      "paintCount": {
+        "median": 9,
+        "samples": 5
+      },
+      "paintMs": {
+        "median": 0.908,
+        "samples": 5
+      },
+      "partial": {
+        "median": 4,
+        "samples": 5
+      },
+      "partialPct": {
+        "median": 8.889,
+        "samples": 5
+      },
+      "recalculateStyleCount": {
+        "median": 8,
+        "samples": 5
+      },
+      "recalculateStyleMs": {
+        "median": 2.414,
+        "samples": 5
+      }
+    }
+  }
+}

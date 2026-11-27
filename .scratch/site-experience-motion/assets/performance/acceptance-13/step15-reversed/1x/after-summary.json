@@ -1,0 +1,1181 @@
+{
+  "disconnect-readback 1x": {
+    "runs": [
+      {
+        "trace": "disconnect-readback-1x-1.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 1,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "initialView": "all settings initially read",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6132.986459,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.203125,
+            "restartMs": 2726.323125000001
+          }
+        },
+        "elapsedMs": 6008.29,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.633,
+          "connection-dom-unavailable": 2920.616,
+          "offline-indicator:observed": 2942.131,
+          "recovery-readback:input": 2943.03,
+          "connection-dom-verifying": 5932.052,
+          "connection-dom-connected": 5968.42,
+          "recovery-readback:observed": 5983.646,
+          "scenario:stable": 6008.29
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2914.498,
+          "recovery-readback": 3040.616
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2914.498,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 3,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 18
+              },
+              "presentedPipelineMs": {
+                "count": 18,
+                "p50": 19.809,
+                "p95": 23.165
+              },
+              "active": 21,
+              "dropped": 3,
+              "droppedPct": 14.286,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3040.616,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 6,
+                "STATE_PRESENTED_PARTIAL": 3
+              },
+              "presentedPipelineMs": {
+                "count": 9,
+                "p50": 19.899,
+                "p95": 30.229
+              },
+              "active": 10,
+              "dropped": 1,
+              "droppedPct": 10.0,
+              "partial": 3,
+              "partialPct": 30.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 4,
+            "STATE_NO_UPDATE_DESIRED": 13,
+            "STATE_PRESENTED_ALL": 25,
+            "STATE_PRESENTED_PARTIAL": 3
+          },
+          "presentedPipelineMs": {
+            "count": 28,
+            "p50": 19.887,
+            "p95": 31.01
+          },
+          "active": 32,
+          "dropped": 4,
+          "droppedPct": 12.5,
+          "partial": 3,
+          "partialPct": 9.375,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 38
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2914.742,
+            "durationMs": 1.5,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5919.199,
+            "durationMs": 9.986,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5931.051,
+            "durationMs": 9.71,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5930.709,
+            "durationMs": 25.169,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5931.225,
+            "durationMs": 33.939,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5968.289,
+            "durationMs": 3.2,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5967.481,
+            "durationMs": 19.614,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5967.712,
+            "durationMs": 31.027,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5968.146,
+            "durationMs": 37.384,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 8,
+            "totalMs": 2.011
+          },
+          "layout": {
+            "count": 5,
+            "totalMs": 1.769
+          },
+          "paint": {
+            "count": 11,
+            "totalMs": 1.729
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-2.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 2,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "initialView": "all settings initially read",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6119.9389169999995,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.40679099999761,
+            "restartMs": 2416.3886669999993
+          }
+        },
+        "elapsedMs": 6012.918,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.655,
+          "connection-dom-unavailable": 2925.683,
+          "offline-indicator:observed": 2946.542,
+          "recovery-readback:input": 2947.28,
+          "connection-dom-verifying": 5935.95,
+          "connection-dom-connected": 5968.729,
+          "recovery-readback:observed": 5979.953,
+          "scenario:stable": 6012.918
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2918.887,
+          "recovery-readback": 3032.673
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2918.887,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 17
+              },
+              "presentedPipelineMs": {
+                "count": 17,
+                "p50": 19.875,
+                "p95": 23.99
+              },
+              "active": 18,
+              "dropped": 1,
+              "droppedPct": 5.556,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3032.673,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 1,
+                "STATE_PRESENTED_ALL": 6,
+                "STATE_PRESENTED_PARTIAL": 5
+              },
+              "presentedPipelineMs": {
+                "count": 11,
+                "p50": 19.9,
+                "p95": 32.407
+              },
+              "active": 12,
+              "dropped": 1,
+              "droppedPct": 8.333,
+              "partial": 5,
+              "partialPct": 41.667,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 2,
+            "STATE_NO_UPDATE_DESIRED": 13,
+            "STATE_PRESENTED_ALL": 25,
+            "STATE_PRESENTED_PARTIAL": 6
+          },
+          "presentedPipelineMs": {
+            "count": 31,
+            "p50": 19.895,
+            "p95": 32.407
+          },
+          "active": 33,
+          "dropped": 2,
+          "droppedPct": 6.061,
+          "partial": 6,
+          "partialPct": 18.182,
+          "maxConsecutiveDropsOnLayerSource": 0,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 38
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2922.404,
+            "durationMs": 0.976,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5925.452,
+            "durationMs": 6.849,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5934.778,
+            "durationMs": 9.224,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5934.396,
+            "durationMs": 20.932,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5935.023,
+            "durationMs": 30.882,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5968.611,
+            "durationMs": 3.223,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5967.771,
+            "durationMs": 18.314,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5968.069,
+            "durationMs": 30.166,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5968.491,
+            "durationMs": 37.25,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 9,
+            "totalMs": 1.837
+          },
+          "layout": {
+            "count": 6,
+            "totalMs": 1.695
+          },
+          "paint": {
+            "count": 14,
+            "totalMs": 1.341
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-3.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 3,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "initialView": "all settings initially read",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6136.751457999999,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.33716600000116,
+            "restartMs": 2530.347750000001
+          }
+        },
+        "elapsedMs": 6030.929,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.655,
+          "connection-dom-unavailable": 2937.974,
+          "offline-indicator:observed": 2956.354,
+          "recovery-readback:input": 2957.432,
+          "connection-dom-verifying": 5948.075,
+          "connection-dom-connected": 5988.436,
+          "recovery-readback:observed": 6005.355,
+          "scenario:stable": 6030.929
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2928.699,
+          "recovery-readback": 3047.923
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2928.699,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 16
+              },
+              "presentedPipelineMs": {
+                "count": 16,
+                "p50": 19.855,
+                "p95": 22.666
+              },
+              "active": 17,
+              "dropped": 1,
+              "droppedPct": 5.882,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3047.923,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 3,
+                "STATE_PRESENTED_ALL": 6
+              },
+              "presentedPipelineMs": {
+                "count": 6,
+                "p50": 19.866,
+                "p95": 26.836
+              },
+              "active": 6,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 1,
+            "STATE_NO_UPDATE_DESIRED": 15,
+            "STATE_PRESENTED_ALL": 23
+          },
+          "presentedPipelineMs": {
+            "count": 23,
+            "p50": 19.85,
+            "p95": 27.482
+          },
+          "active": 24,
+          "dropped": 1,
+          "droppedPct": 4.167,
+          "partial": 0,
+          "partialPct": 0.0,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 39
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2931.713,
+            "durationMs": 2.075,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5935.976,
+            "durationMs": 7.822,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5946.506,
+            "durationMs": 11.587,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5946.054,
+            "durationMs": 25.14,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5946.823,
+            "durationMs": 38.136,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5988.302,
+            "durationMs": 4.025,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5987.357,
+            "durationMs": 21.458,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5987.659,
+            "durationMs": 32.607,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5988.145,
+            "durationMs": 39.623,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 10,
+            "totalMs": 2.287
+          },
+          "layout": {
+            "count": 5,
+            "totalMs": 1.849
+          },
+          "paint": {
+            "count": 11,
+            "totalMs": 1.423
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-4.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 4,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "initialView": "all settings initially read",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6149.357000000004,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 24.141457999998238,
+            "restartMs": 2313.075791999996
+          }
+        },
+        "elapsedMs": 6046.674,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 27.343,
+          "connection-dom-unavailable": 2948.21,
+          "offline-indicator:observed": 2963.687,
+          "recovery-readback:input": 2964.26,
+          "connection-dom-verifying": 5963.813,
+          "connection-dom-connected": 6001.028,
+          "recovery-readback:observed": 6013.73,
+          "scenario:stable": 6046.674
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2936.344,
+          "recovery-readback": 3049.47
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2936.344,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 11,
+                "STATE_PRESENTED_ALL": 16
+              },
+              "presentedPipelineMs": {
+                "count": 16,
+                "p50": 19.872,
+                "p95": 20.635
+              },
+              "active": 17,
+              "dropped": 1,
+              "droppedPct": 5.882,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3049.47,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 1,
+                "STATE_PRESENTED_ALL": 7,
+                "STATE_PRESENTED_PARTIAL": 6
+              },
+              "presentedPipelineMs": {
+                "count": 13,
+                "p50": 19.899,
+                "p95": 31.567
+              },
+              "active": 15,
+              "dropped": 2,
+              "droppedPct": 13.333,
+              "partial": 6,
+              "partialPct": 40.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 3,
+            "STATE_NO_UPDATE_DESIRED": 14,
+            "STATE_PRESENTED_ALL": 25,
+            "STATE_PRESENTED_PARTIAL": 7
+          },
+          "presentedPipelineMs": {
+            "count": 32,
+            "p50": 19.872,
+            "p95": 24.142
+          },
+          "active": 35,
+          "dropped": 3,
+          "droppedPct": 8.571,
+          "partial": 7,
+          "partialPct": 20.0,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 40
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2945.788,
+            "durationMs": 0.739,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5948.255,
+            "durationMs": 10.424,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5961.632,
+            "durationMs": 11.231,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5961.199,
+            "durationMs": 26.036,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5962.106,
+            "durationMs": 35.876,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 6000.896,
+            "durationMs": 3.358,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5999.995,
+            "durationMs": 18.248,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 6000.281,
+            "durationMs": 29.701,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 6000.759,
+            "durationMs": 35.741,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 10,
+            "totalMs": 2.034
+          },
+          "layout": {
+            "count": 6,
+            "totalMs": 1.715
+          },
+          "paint": {
+            "count": 14,
+            "totalMs": 1.233
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      },
+      {
+        "trace": "disconnect-readback-1x-5.json.gz",
+        "sample": {
+          "name": "disconnect-readback",
+          "rate": 1,
+          "run": 5,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "date": "2026-11-19",
+            "mode": "real service restart",
+            "initialView": "all settings initially read",
+            "statusWait": "attribute observer"
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 6141.239000000001,
+          "dataLossOccurred": false,
+          "observation": {
+            "changedPid": true,
+            "stopMs": 25.720792000000074,
+            "restartMs": 2311.7324169999993
+          }
+        },
+        "elapsedMs": 6038.389,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "offline-indicator:input": 28.639,
+          "connection-dom-unavailable": 2947.364,
+          "offline-indicator:observed": 2964.147,
+          "recovery-readback:input": 2965.079,
+          "connection-dom-verifying": 5962.025,
+          "connection-dom-connected": 5998.13,
+          "recovery-readback:observed": 6013.852,
+          "scenario:stable": 6038.389
+        },
+        "scriptedActionUntilObservedMs": {
+          "offline-indicator": 2935.508,
+          "recovery-readback": 3048.773
+        },
+        "steps": {
+          "offline-indicator": {
+            "untilObservedMs": 2935.508,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 1,
+                "STATE_NO_UPDATE_DESIRED": 10,
+                "STATE_PRESENTED_ALL": 17
+              },
+              "presentedPipelineMs": {
+                "count": 17,
+                "p50": 19.835,
+                "p95": 22.301
+              },
+              "active": 18,
+              "dropped": 1,
+              "droppedPct": 5.556,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          },
+          "recovery-readback": {
+            "untilObservedMs": 3048.773,
+            "frames": {
+              "states": {
+                "STATE_DROPPED": 2,
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 7,
+                "STATE_PRESENTED_PARTIAL": 5
+              },
+              "presentedPipelineMs": {
+                "count": 12,
+                "p50": 19.745,
+                "p95": 27.411
+              },
+              "active": 14,
+              "dropped": 2,
+              "droppedPct": 14.286,
+              "partial": 5,
+              "partialPct": 35.714,
+              "maxConsecutiveDropsOnLayerSource": 1,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_DROPPED": 3,
+            "STATE_NO_UPDATE_DESIRED": 14,
+            "STATE_PRESENTED_ALL": 25,
+            "STATE_PRESENTED_PARTIAL": 5
+          },
+          "presentedPipelineMs": {
+            "count": 30,
+            "p50": 19.745,
+            "p95": 24.896
+          },
+          "active": 33,
+          "dropped": 3,
+          "droppedPct": 9.091,
+          "partial": 5,
+          "partialPct": 15.152,
+          "maxConsecutiveDropsOnLayerSource": 1,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 39
+        },
+        "inputs": [],
+        "network": [
+          {
+            "path": "health",
+            "atMs": 2940.425,
+            "durationMs": 1.953,
+            "failed": true
+          },
+          {
+            "path": "health",
+            "atMs": 5945.267,
+            "durationMs": 10.934,
+            "failed": false
+          },
+          {
+            "path": "settings/planning-space",
+            "atMs": 5959.997,
+            "durationMs": 11.888,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5959.355,
+            "durationMs": 23.678,
+            "failed": false
+          },
+          {
+            "path": "welcome",
+            "atMs": 5960.357,
+            "durationMs": 34.512,
+            "failed": false
+          },
+          {
+            "path": "integrations",
+            "atMs": 5998.005,
+            "durationMs": 3.019,
+            "failed": false
+          },
+          {
+            "path": "settings/runtime",
+            "atMs": 5997.106,
+            "durationMs": 18.332,
+            "failed": false
+          },
+          {
+            "path": "app-shell",
+            "atMs": 5997.381,
+            "durationMs": 29.486,
+            "failed": false
+          },
+          {
+            "path": "settings/business-day",
+            "atMs": 5997.853,
+            "durationMs": 35.526,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 9,
+            "totalMs": 2.136
+          },
+          "layout": {
+            "count": 6,
+            "totalMs": 1.845
+          },
+          "paint": {
+            "count": 13,
+            "totalMs": 1.443
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      }
+    ],
+    "medians": {
+      "actionMs:offline-indicator": {
+        "median": 2928.699,
+        "samples": 5
+      },
+      "actionMs:recovery-readback": {
+        "median": 3047.923,
+        "samples": 5
+      },
+      "dropped": {
+        "median": 3,
+        "samples": 5
+      },
+      "droppedPct": {
+        "median": 8.571,
+        "samples": 5
+      },
+      "elapsedMs": {
+        "median": 6030.929,
+        "samples": 5
+      },
+      "frameP50Ms": {
+        "median": 19.872,
+        "samples": 5
+      },
+      "frameP95Ms": {
+        "median": 27.482,
+        "samples": 5
+      },
+      "layoutCount": {
+        "median": 6,
+        "samples": 5
+      },
+      "layoutMs": {
+        "median": 1.769,
+        "samples": 5
+      },
+      "layoutShiftWithoutRecentInput": {
+        "median": 0,
+        "samples": 5
+      },
+      "longTaskCount": {
+        "median": 0,
+        "samples": 5
+      },
+      "longTaskMaxMs": {
+        "median": 0,
+        "samples": 5
+      },
+      "maxConsecutiveDrops": {
+        "median": 1,
+        "samples": 5
+      },
+      "paintCount": {
+        "median": 13,
+        "samples": 5
+      },
+      "paintMs": {
+        "median": 1.423,
+        "samples": 5
+      },
+      "partial": {
+        "median": 5,
+        "samples": 5
+      },
+      "partialPct": {
+        "median": 15.152,
+        "samples": 5
+      },
+      "recalculateStyleCount": {
+        "median": 9,
+        "samples": 5
+      },
+      "recalculateStyleMs": {
+        "median": 2.034,
+        "samples": 5
+      }
+    }
+  }
+}

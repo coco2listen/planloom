@@ -1,0 +1,686 @@
+{
+  "disconnect-readback-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 36,
+        "dropped": 3,
+        "idle": 20,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 4,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 11.667,
+        "p95": 15.022
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 18,
+        "dropped": 2,
+        "idle": 9,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 1,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 12.99,
+        "p95": 14.612
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 10,
+        "presented": 18,
+        "dropped": 1,
+        "partial": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 3,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 10.607,
+        "p95": 14.18
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 22,
+        "presented": 33,
+        "dropped": 2,
+        "partial": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 4,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 11.625,
+        "p95": 16.276
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "dropped": 1,
+        "idle": 9,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 1,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 12.43,
+        "p95": 15.823
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "presented": 17,
+        "partial": 4,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 3,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 11.277,
+        "p95": 15.307
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 23,
+        "presented": 35,
+        "dropped": 4,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 4,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 10.6,
+        "p95": 15.201
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 12,
+        "presented": 18,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 1,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 11.825,
+        "p95": 14.862
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "presented": 17,
+        "dropped": 2,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 3,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 9.487,
+        "p95": 14.649
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 20,
+        "presented": 35,
+        "dropped": 2,
+        "partial": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 4,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 10.65,
+        "p95": 15.427
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 19,
+        "dropped": 1,
+        "idle": 8,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 1,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 12.024,
+        "p95": 13.755
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 10,
+        "presented": 16,
+        "partial": 6,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 3,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 10.619,
+        "p95": 15.619
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 33,
+        "dropped": 3,
+        "idle": 19,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 1,
+        "totalMs": 0.12
+      },
+      "documentPaintEvents": {
+        "count": 6,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 17,
+        "p50": 10.337,
+        "p95": 14.115
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 15,
+        "dropped": 2,
+        "idle": 8,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 0,
+        "totalMs": 0.0
+      },
+      "documentPaintEvents": {
+        "count": 1,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2774,
+            0,
+            2774
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 11.035,
+        "p95": 13.617
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 10,
+        "presented": 18,
+        "dropped": 1,
+        "partial": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "maxConsecutiveFullyDroppedScheduledFrames": 1,
+      "synchronousLayoutsInScript": {
+        "count": 1,
+        "totalMs": 0.12
+      },
+      "documentPaintEvents": {
+        "count": 5,
+        "clips": [
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2182,
+            0,
+            2182
+          ],
+          [
+            0,
+            0,
+            2880,
+            0,
+            2880,
+            2424,
+            0,
+            2424
+          ]
+        ]
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 10.151,
+        "p95": 14.03
+      },
+      "longTasks": []
+    }
+  }
+}

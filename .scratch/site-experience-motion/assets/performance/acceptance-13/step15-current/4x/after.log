@@ -1,0 +1,31 @@
+
+Running 24 tests using 1 worker
+
+(node:32156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x warm-up] (3.9s)
+  ✓   2 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x warm-up] (3.7s)
+  ✓   3 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x warm-up] (3.1s)
+  ✓   4 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x warm-up] (3.2s)
+  ✓   5 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x 1] (4.1s)
+  ✓   6 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x 1] (4.0s)
+  ✓   7 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x 1] (3.2s)
+  ✓   8 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x 1] (3.3s)
+  ✓   9 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x 2] (4.3s)
+  ✓  10 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x 2] (4.0s)
+  ✓  11 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x 2] (3.3s)
+  ✓  12 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x 2] (3.3s)
+  ✓  13 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x 3] (4.2s)
+  ✓  14 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x 3] (4.0s)
+  ✓  15 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x 3] (3.3s)
+  ✓  16 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x 3] (3.4s)
+  ✓  17 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x 4] (4.0s)
+  ✓  18 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x 4] (4.0s)
+  ✓  19 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x 4] (3.2s)
+  ✓  20 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x 4] (3.3s)
+  ✓  21 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [4x 5] (4.0s)
+  ✓  22 .scratch/site-experience-motion/assets/performance/capture.spec.ts:402:5 › narrow-date-filter [4x 5] (4.0s)
+  ✓  23 .scratch/site-experience-motion/assets/performance/capture.spec.ts:445:5 › settings-anchor [4x 5] (3.2s)
+  ✓  24 .scratch/site-experience-motion/assets/performance/capture.spec.ts:524:5 › version-reopen [4x 5] (3.3s)
+
+  24 passed (1.5m)

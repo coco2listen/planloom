@@ -1,0 +1,19 @@
+
+Running 12 tests using 1 worker
+
+(node:41242) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x warm-up] (3.3s)
+  ✓   2 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x warm-up] (9.1s)
+  ✓   3 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x 1] (3.6s)
+  ✓   4 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 1] (9.5s)
+  ✓   5 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x 2] (3.6s)
+  ✓   6 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 2] (9.7s)
+  ✓   7 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x 3] (3.6s)
+  ✓   8 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 3] (9.3s)
+  ✓   9 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x 4] (3.7s)
+  ✓  10 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 4] (9.3s)
+  ✓  11 .scratch/site-experience-motion/assets/performance/capture.spec.ts:281:5 › schedule-motion [1x 5] (3.6s)
+  ✓  12 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 5] (9.3s)
+
+  12 passed (1.3m)

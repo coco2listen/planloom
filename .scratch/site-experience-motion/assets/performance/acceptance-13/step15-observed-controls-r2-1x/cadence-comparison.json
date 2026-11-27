@@ -1,0 +1,184 @@
+{
+  "disconnect-readback 1x": {
+    "offline-indicator": {
+      "before": {
+        "runs": 5,
+        "active": [
+          18,
+          17,
+          18,
+          20,
+          22
+        ],
+        "dropped": [
+          1,
+          1,
+          0,
+          1,
+          2
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          2,
+          2
+        ],
+        "droppedPctMedian": 5.555556,
+        "droppedPctPooled": 5.263158,
+        "drawIntervalP95MedianMs": 14.287,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          21,
+          20,
+          19,
+          18,
+          19
+        ],
+        "dropped": [
+          2,
+          2,
+          2,
+          1,
+          2
+        ],
+        "partial": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "droppedPctMedian": 10.0,
+        "droppedPctPooled": 9.278351,
+        "drawIntervalP95MedianMs": 14.308,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "recovery-readback": {
+      "before": {
+        "runs": 5,
+        "active": [
+          22,
+          25,
+          21,
+          22,
+          22
+        ],
+        "dropped": [
+          1,
+          1,
+          1,
+          1,
+          0
+        ],
+        "partial": [
+          0,
+          6,
+          5,
+          6,
+          5
+        ],
+        "droppedPctMedian": 4.545455,
+        "droppedPctPooled": 3.571429,
+        "drawIntervalP95MedianMs": 12.189,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          8,
+          5,
+          8,
+          7,
+          6
+        ],
+        "dropped": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        "partial": [
+          2,
+          0,
+          4,
+          4,
+          0
+        ],
+        "droppedPctMedian": 0.0,
+        "droppedPctPooled": 5.882353,
+        "drawIntervalP95MedianMs": 9.329,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    },
+    "scenario": {
+      "before": {
+        "runs": 5,
+        "active": [
+          40,
+          42,
+          39,
+          42,
+          44
+        ],
+        "dropped": [
+          2,
+          2,
+          1,
+          2,
+          2
+        ],
+        "partial": [
+          1,
+          7,
+          6,
+          8,
+          7
+        ],
+        "droppedPctMedian": 4.761905,
+        "droppedPctPooled": 4.347826,
+        "drawIntervalP95MedianMs": 14.45,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      },
+      "after": {
+        "runs": 5,
+        "active": [
+          30,
+          26,
+          28,
+          26,
+          26
+        ],
+        "dropped": [
+          2,
+          2,
+          3,
+          2,
+          2
+        ],
+        "partial": [
+          3,
+          1,
+          5,
+          5,
+          0
+        ],
+        "droppedPctMedian": 7.692308,
+        "droppedPctPooled": 8.088235,
+        "drawIntervalP95MedianMs": 13.584,
+        "maxConsecutiveFullDrops": 1,
+        "longTasksMs": []
+      }
+    }
+  }
+}

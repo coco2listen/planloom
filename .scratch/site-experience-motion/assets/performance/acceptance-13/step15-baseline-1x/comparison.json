@@ -1,0 +1,280 @@
+{
+  "disconnect-readback 1x": {
+    "sampleCounts": [
+      5,
+      5
+    ],
+    "beginFrameIntervalsMs": [
+      {
+        "8.333": 359
+      },
+      {
+        "8.333": 232
+      }
+    ],
+    "environmentMismatches": {},
+    "instrumentationGaps": [
+      [],
+      []
+    ],
+    "before": {
+      "actionMs:offline-indicator": 3326.216,
+      "actionMs:recovery-readback": 3115.29,
+      "dropped": 3,
+      "droppedPct": 6.977,
+      "elapsedMs": 6488.053,
+      "frameP50Ms": 19.812,
+      "frameP95Ms": 21.563,
+      "layoutCount": 5,
+      "layoutMs": 1.825,
+      "layoutShiftWithoutRecentInput": 0.27931,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 1,
+      "paintCount": 10,
+      "paintMs": 1.064,
+      "partial": 3,
+      "partialPct": 6.818,
+      "recalculateStyleCount": 13,
+      "recalculateStyleMs": 2.731
+    },
+    "after": {
+      "actionMs:offline-indicator": 3321.294,
+      "actionMs:recovery-readback": 3107.818,
+      "dropped": 3,
+      "droppedPct": 11.111,
+      "elapsedMs": 6470.072,
+      "frameP50Ms": 19.817,
+      "frameP95Ms": 27.12,
+      "layoutCount": 6,
+      "layoutMs": 1.791,
+      "layoutShiftWithoutRecentInput": 0,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 1,
+      "paintCount": 13,
+      "paintMs": 1.433,
+      "partial": 4,
+      "partialPct": 13.333,
+      "recalculateStyleCount": 10,
+      "recalculateStyleMs": 2.107
+    },
+    "delta": {
+      "actionMs:offline-indicator": -4.922,
+      "actionMs:recovery-readback": -7.472,
+      "dropped": 0,
+      "droppedPct": 4.134,
+      "elapsedMs": -17.981,
+      "frameP50Ms": 0.005,
+      "frameP95Ms": 5.557,
+      "layoutCount": 1,
+      "layoutMs": -0.034,
+      "layoutShiftWithoutRecentInput": -0.27931,
+      "longTaskCount": 0,
+      "longTaskMaxMs": 0,
+      "maxConsecutiveDrops": 0,
+      "paintCount": 3,
+      "paintMs": 0.369,
+      "partial": 1,
+      "partialPct": 6.515,
+      "recalculateStyleCount": -3,
+      "recalculateStyleMs": -0.624
+    },
+    "scenarioSignals": [
+      "scenario-frame-p95",
+      "scenario-drop-rate"
+    ],
+    "steps": {
+      "offline-indicator": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 88,
+          "pipelineP50Ms": 19.873,
+          "pipelineP95Ms": 23.936,
+          "p95ByRun": [
+            22.531,
+            23.936,
+            30.167,
+            29.432,
+            22.478
+          ],
+          "dropPct": 10.0,
+          "droppedByRun": [
+            0,
+            3,
+            2,
+            3,
+            0
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 3326.216,
+          "observedP95Ms": 3330.071,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 87,
+          "pipelineP50Ms": 19.832,
+          "pipelineP95Ms": 30.646,
+          "p95ByRun": [
+            21.886,
+            30.646,
+            31.431,
+            31.418,
+            23.152
+          ],
+          "dropPct": 14.286,
+          "droppedByRun": [
+            0,
+            4,
+            2,
+            3,
+            3
+          ],
+          "maxDropRun": 1,
+          "partialPct": 0.0,
+          "observedMs": 3321.294,
+          "observedP95Ms": 3326.034,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "comparisonSignals": [
+          "step-frame-p95",
+          "step-drop-rate"
+        ]
+      },
+      "recovery-readback": {
+        "before": {
+          "runs": 5,
+          "presentedFrames": 118,
+          "pipelineP50Ms": 11.576,
+          "pipelineP95Ms": 20.491,
+          "p95ByRun": [
+            20.056,
+            20.822,
+            19.908,
+            20.491,
+            20.813
+          ],
+          "dropPct": 6.897,
+          "droppedByRun": [
+            3,
+            0,
+            2,
+            0,
+            2
+          ],
+          "maxDropRun": 1,
+          "partialPct": 11.111,
+          "observedMs": 3115.29,
+          "observedP95Ms": 3122.013,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "after": {
+          "runs": 5,
+          "presentedFrames": 52,
+          "pipelineP50Ms": 19.741,
+          "pipelineP95Ms": 26.352,
+          "p95ByRun": [
+            28.242,
+            26.58,
+            19.906,
+            25.528,
+            26.352
+          ],
+          "dropPct": 11.765,
+          "droppedByRun": [
+            2,
+            2,
+            0,
+            2,
+            0
+          ],
+          "maxDropRun": 1,
+          "partialPct": 30.769,
+          "observedMs": 3107.818,
+          "observedP95Ms": 3113.826,
+          "inputP95": {
+            "delayMs": null,
+            "processingMs": null,
+            "presentationMs": null,
+            "totalMs": null
+          }
+        },
+        "comparisonSignals": [
+          "step-frame-p95",
+          "step-drop-rate"
+        ]
+      }
+    },
+    "beforeObservations": [
+      {
+        "changedPid": true,
+        "stopMs": 24.478166999999303,
+        "restartMs": 2313.1979170000013
+      },
+      {
+        "changedPid": true,
+        "stopMs": 25.992624999998952,
+        "restartMs": 2419.3378329999978
+      },
+      {
+        "changedPid": true,
+        "stopMs": 25.181750000003376,
+        "restartMs": 2311.6909589999996
+      },
+      {
+        "changedPid": true,
+        "stopMs": 24.020917000001646,
+        "restartMs": 2514.8048329999947
+      },
+      {
+        "changedPid": true,
+        "stopMs": 25.773542000002635,
+        "restartMs": 2312.864625000002
+      }
+    ],
+    "afterObservations": [
+      {
+        "changedPid": true,
+        "stopMs": 25.64350000000013,
+        "restartMs": 2313.604959000002
+      },
+      {
+        "changedPid": true,
+        "stopMs": 26.179791999998997,
+        "restartMs": 2427.743374999998
+      },
+      {
+        "changedPid": true,
+        "stopMs": 24.469084000000294,
+        "restartMs": 2312.531292000007
+      },
+      {
+        "changedPid": true,
+        "stopMs": 24.675415999998222,
+        "restartMs": 2312.5835000000006
+      },
+      {
+        "changedPid": true,
+        "stopMs": 24.62879200000316,
+        "restartMs": 2412.4247909999976
+      }
+    ]
+  }
+}

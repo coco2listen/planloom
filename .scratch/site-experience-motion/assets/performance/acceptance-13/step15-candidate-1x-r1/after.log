@@ -1,0 +1,13 @@
+
+Running 6 tests using 1 worker
+
+(node:28130) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x warm-up] (9.2s)
+  ✓  2 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 1] (9.4s)
+  ✓  3 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 2] (9.1s)
+  ✓  4 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 3] (9.1s)
+  ✓  5 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 4] (9.1s)
+  ✓  6 .scratch/site-experience-motion/assets/performance/capture.spec.ts:349:5 › disconnect-readback [1x 5] (9.1s)
+
+  6 passed (55.6s)
