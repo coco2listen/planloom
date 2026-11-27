@@ -16,7 +16,9 @@ class WorkspaceStartupFixture {
         try (Connection connection = DriverManager.getConnection(url);
             Statement statement = connection.createStatement()) {
             statement.executeUpdate("INSERT INTO goal(id,name,created_at,updated_at) VALUES(11,'旧目标',1,1)");
-            statement.executeUpdate("INSERT INTO snapshot_state(id,updated_at) VALUES(1,1)");
+            if (Integer.parseInt(args[1]) < 7) {
+                statement.executeUpdate("INSERT INTO snapshot_state(id,updated_at) VALUES(1,1)");
+            }
         }
     }
 

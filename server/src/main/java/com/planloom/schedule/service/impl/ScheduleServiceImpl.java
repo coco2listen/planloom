@@ -206,11 +206,6 @@ public class ScheduleServiceImpl implements ScheduleService {
         return preferences.selectById(1).getRestMinutes();
     }
 
-    @Override
-    public boolean hasSavedTemplate() {
-        return latestTemplate() != null;
-    }
-
     private List<EffectiveScheduleDayVO> effectiveWindow(LocalDate from, LocalDate to) {
         List<EffectiveScheduleDayVO> days = effectiveDays(businessDays.days(from.minusDays(1), to.plusDays(1)));
         List<EffectiveScheduleDayVO> requested = new ArrayList<>();

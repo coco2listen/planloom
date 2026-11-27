@@ -715,33 +715,21 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_idempotency_record_created ON idempotency_record (created_at)`
 
 
-### `setup`：初始化与规划空间
+### `setup`：规划空间
 
 #### `planning_space`
 
-> 已被取代（2026-11-21）：本节的初始化、接续、接入已有规划空间、需确认的升级与「名称」列，已由 [ADR 0015](../../adr/0015-planning-space-auto-provisioning.md) 取代：服务启动时幂等自动建库与自动升级，删除 `planloom-setup.json` 与 `name`；`setup_completed_at` 保留为初始配置已写入的幂等标记。以下保留原设计供追溯。
-
-首次引导的持久状态由 `welcome_ai_skipped`（可空的 0 或 1）与 `welcome_completed_at`（可空的 UTC 毫秒时间戳）记录。完成时间为空表示引导尚未完成。V5 迁移删除 `welcome_step` 并保留这两个字段。
-
-规划空间单行记录；`setup_completed_at` 为空表示初始化未完成、可接续。
-
-初始化与接入（[契约草案：setup、settings、snapshot 与 integration](../../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q15、Q16）：
-
-- 恢复依据：应用目录的本地配置记录本次初始化的位置；规划空间内的 `planloom-setup.json` 记录名称、业务时区、日界、开始时间与已确认的升级版本（不含令牌或其他秘密）。进度标记可靠写入；恢复时以真实目录、数据库、Flyway 迁移历史与初始化数据为准，不只依赖标记。
-- 「写入初始配置」在一个写事务中提交：本行（含 `setup_completed_at`）、一条 `operation_record`（`START_SETUP` 或 `RESUME_SETUP`，记实际渠道）、首条 `day_boundary_setting`（自当前业务日期起生效）、默认十类 `activity_tag` 及其创建修订、`schedule_setting`（50/10）、`repetition_setting`（1/3/7/14/30）。已存在 `setup_completed_at` 时不重复执行；事务已提交而数据源尚未切换时进程退出，重启后识别为已完成。只有数据源切换且数据库可用后才开放业务 API。
-- 位置检查不创建任何文件；读取已有数据库时使用经实测不产生 WAL、SHM 文件且能读到已提交 WAL 内容的只读方式。
-- 接入需要升级的已有规划空间：用户确认绑定位置、当前与目标迁移版本；升级前重新检查，期间阻止其他写入；用 `VACUUM INTO` 在规划空间内生成唯一命名的临时备份并做完整性检查，成功后才运行 Flyway（只 `validate` 与 `migrate`，不 `clean`、`repair` 或改写历史）；迁移后做 `integrity_check`、`foreign_key_check` 与结构检查；成功后移除临时备份，移除失败时不把空间标记为可用并报告路径；升级失败时保留恢复文件并报告位置，不覆盖原数据库。这只是迁移保护，不是备份功能。
-- 临时备份移除失败（ticket 52 第三轮）：持久化已完成的升级与校验步骤，状态为 `FAILED`（`REMOVE_BACKUP`、`BACKUP_REMOVAL_FAILED`），不开放业务 API，健康检查、`getSetupState` 与 `resumeSetup` 仍可用；页面提示「数据库已升级成功，临时备份尚未清理」，显示备份路径、失败原因与手动处理方法。重试复用 `resumeSetup`：核实数据库版本、完整性与临时备份状态，只继续未完成的清理；用户已手动移除备份时核实后完成接入；异常退出后可恢复该状态，不重复备份或迁移。不提供忽略残留强制进入的入口；只清理本次升级生成、记录在 `planloom-setup.json` 且文件名可可靠识别的临时备份，不删除用户自建的备份文件。
+规划空间的单行记录。服务启动时按 [ADR 0015](../../adr/0015-planning-space-auto-provisioning.md) 补齐结构和初始配置。初始配置事务写入 `setup_completed_at`、日界和业务时区、活动标签、作息及复习设置。重启时按标记识别已提交的初始配置。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
-| `name` | TEXT | 是 |  |  |  |
-| `setup_completed_at` | INTEGER |  |  |  | NULL：初始化未完成，可接续 |
+| `setup_completed_at` | INTEGER |  |  |  | 初始配置写入时刻（UTC 毫秒）；NULL 时启动补齐初始配置 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
 
+Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级沿用临时备份、迁移后完整性和外键检查及中断恢复机制。V1–V9 作为历史迁移保留。旧程序会将 V10 识别为版本过新。升级成功后服务清理本次临时备份，回退旧程序需恢复升级前另行保留的数据库备份，恢复后的业务数据回到备份时的状态。参见 [ADR 0018](../../adr/0018-remove-first-run-guide.md)。
 
 ### `settings`：日界、业务时区与业务日固化
 

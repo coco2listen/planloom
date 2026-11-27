@@ -18,8 +18,6 @@ export const s1ChannelCases = [
   ['getDraft', 'GET', '/api/days/{businessDate}/draft', 'shared'],
   ['getEffectiveSchedule', 'GET', '/api/schedule/effective', 'shared'],
   ['getHealth', 'GET', '/api/health', 'shared'],
-  ['getWelcomeProgress', 'GET', '/api/welcome', 'web'],
-  ['completeWelcome', 'POST', '/api/welcome/complete', 'web'],
   ['schedulePlanningSpaceRelocation', 'POST', '/api/settings/planning-space/relocation', 'web'],
   ['cancelPlanningSpaceRelocation', 'DELETE', '/api/settings/planning-space/relocation', 'web'],
   ['getPlanningSpace', 'GET', '/api/settings/planning-space', 'web'],
