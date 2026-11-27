@@ -1,6 +1,6 @@
 # 删除首次引导
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 

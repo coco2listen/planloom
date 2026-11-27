@@ -9,4 +9,4 @@
 | 缺少作息时继续规划 | `getDayPlan` 仍返回可用性和操作限制。作息页复用 `getSchedulePage`、`saveScheduleTemplate`。排程和发布条件继续由相应的业务接口校验。参照[作息请求](../../../../web/src/features/schedule/api/schedule.ts)。 |
 | 设置业务日期、AI 集成，或数据库降级时恢复 | 业务日期复用 `getBusinessDaySettings`、`updateBusinessDaySettings` 和 `listTimeZones`。时区候选描述以业务日期设置为使用场景，数据库不可用时仍可读取。AI 集成复用 `getIntegrationStatus`、`installIntegrations`。数据区块复用规划空间读取和搬迁接口。参照[设置请求](../../../../web/src/features/settings/api/settings.ts)和[AI 集成请求](../../../../web/src/features/integration/api/integration.ts)。 |
 
-[最新数据库设计](../../../../docs/design/database/schema.md#planning_space)及 [ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md)约束本次结构升级。新迁移删除两个引导字段，保留初始配置标记和现有启动升级保护。旧库业务数据的可读性、升级中断恢复与两个旧请求的 HTTP 状态均待运行时验收。
+[最新数据库设计](../../../../docs/design/database/schema.md#planning_space)及 [ADR 0015](../../../../docs/adr/0015-planning-space-auto-provisioning.md)约束本次结构升级。新迁移删除两个引导字段，保留初始配置标记和现有启动升级保护。候选 `6f776f36` 的隔离启动及打包 HTTP 验证均通过。两个合规旧 Web 请求为 HTTP 404，旧库业务读回与升级中断恢复通过。 [工单验收](../../../remove-first-run-guide/issues/02-retire-welcome-api-and-state.md#验收证据)

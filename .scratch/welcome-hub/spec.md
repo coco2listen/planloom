@@ -2,7 +2,7 @@
 
 Status: resolved
 
-2026-11-26。[ADR 0018](../../docs/adr/0018-remove-first-run-guide.md) 已确认移除首次引导，待实施。本规格作为原有行为记录。
+2026-11-26。首次引导已按 [ADR 0018](../../docs/adr/0018-remove-first-run-guide.md) 移除。本规格作为原有行为记录。
 
 ## Problem Statement
 
