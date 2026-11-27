@@ -4,7 +4,6 @@ import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { codexInstall, stageCodex } from './integration-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -41,8 +40,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
     await page.setViewportSize({ width: 1440, height: 900 })
   }
 
-  await page.goto(service.url + '/welcome')
-  await measure('首次引导')
+  await page.goto(service.url)
+  await page.waitForURL('**/day/2026-11-19')
+  await page.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+  await measure('首页日计划')
   const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!xsrfCookie) throw new Error('缺少隔离浏览器 CSRF Cookie')
   async function write(method: 'PATCH' | 'PUT' | 'POST', path: string, input: object) {
@@ -61,10 +62,6 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] })
-  const codex = await stageCodex(service)
-  await codex.trust()
-  await write('POST', '/api/integrations/install', codexInstall(codex.project))
-  await write('POST', '/api/welcome/complete', { aiSkipped: false })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
   await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()

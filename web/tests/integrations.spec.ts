@@ -8,7 +8,7 @@ import type { InstallIntegrationsDTO, IntegrationInstallItemVO, IntegrationInsta
 import { prepareWorkspace, test } from './isolated-server'
 import { stageInstallerFiles } from './integration-fixture'
 
-test('无需完成首次引导即可读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误', async ({ request, service }) => {
+test('从空规划空间读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误', async ({ request, service }) => {
   const origin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' }
   const status = await request.get(service.url + '/api/integrations', { headers: origin })
   const token = (await request.storageState()).cookies.find(cookie => cookie.name === 'XSRF-TOKEN')

@@ -23,22 +23,6 @@
   font: var(--font-weight-semibold) var(--text-ui-page-title)/var(--leading-ui-page-title) var(--font-sans);
 }
 
-.schedule-welcome-breadcrumb {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-ui-1);
-  min-height: 32px;
-  padding-inline: var(--spacing-ui-3);
-  border: 1px solid var(--color-ui-border-default);
-  border-radius: var(--radius-ui-pill);
-  background: var(--color-ui-surface);
-  font-size: var(--text-ui-label);
-}
-
-.schedule-welcome-breadcrumb a {
-  color: var(--color-ui-accent-strong);
-}
-
 .schedule-matrix {
   --schedule-columns: clamp(44px, 4.4vw, 62px) repeat(8, minmax(0, 1fr));
   padding: 0 var(--spacing-ui-2) var(--spacing-ui-2);

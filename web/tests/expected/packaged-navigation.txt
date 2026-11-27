@@ -1,7 +1,5 @@
-/welcome | 200 text/html | 欢迎使用 Planloom
-/welcome | 200 text/html | 欢迎使用 Planloom
-/day/2026-11-19 | 200 text/html | 19日 星期四
-/day/2026-11-19 | 200 text/html | 19日 星期四
+/day/2026-11-18 | 200 text/html | 18日 星期三
+/day/2026-11-18 | 200 text/html | 18日 星期三
 /schedule | 200 text/html | 作息
 /schedule | 200 text/html | 作息
 /settings?category=data | 200 text/html | 设置
@@ -14,3 +12,10 @@
 /rules | 200 text/html | 规则与决策
 /stats | 200 text/html | 统计
 /stats | 200 text/html | 统计
+日计划 | /day/2026-11-19
+作息 | /schedule
+设置 | /settings
+目标 | /goals
+任务 | /tasks
+规则与决策 | /rules
+统计 | /stats

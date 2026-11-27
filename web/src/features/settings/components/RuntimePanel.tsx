@@ -47,7 +47,7 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
 });
 const timeLabel = (date: string | null) => date ? timeFormat.format(new Date(date)) : '—';
 
-export function RuntimePanel({ connected, onboarding }: { connected: boolean; onboarding: boolean }) {
+export function RuntimePanel({ connected }: { connected: boolean }) {
   const read = useGetRuntimeStatus(true);
   const [unverified, setUnverified] = useState(false);
   const [notice, setNotice] = useState<LaunchNotice>();
@@ -169,7 +169,7 @@ export function RuntimePanel({ connected, onboarding }: { connected: boolean; on
               {!connected ? '无法确认' : data.processKind === 'UNMANAGED' ? '运行中（非受管进程）' : '运行中'}
             </UiStatusPill>
           </FieldRow>
-          {!onboarding && <FieldRow label="启动方式">
+          <FieldRow label="启动方式">
             <div className="runtime-launch-controls">
               <Segmented label="启动方式" options={choices}
                 value={!unverified && (mode === 'MANUAL' || mode === 'LOGIN') ? mode : undefined}
@@ -179,12 +179,12 @@ export function RuntimePanel({ connected, onboarding }: { connected: boolean; on
                 pending={pending ? { value: pending, label: `正在切换为${modeNames[pending]}` } : undefined} />
               {modePill}
             </div>
-          </FieldRow>}
+          </FieldRow>
         </dl>
         <RuntimeDetails data={data} />
       </>}
     </section>
-    {!onboarding && confirmation && <Dialog title="恢复启动配置？" design showDesignClose={false}
+    {confirmation && <Dialog title="恢复启动配置？" design showDesignClose={false}
       className="runtime-recovery-dialog" close={() => setConfirmation(undefined)}>
       <p>将按「{modeNames[confirmation.mode]}」重写系统启动配置。当前服务继续运行。</p>
       <div className="row justify-end">
@@ -192,7 +192,7 @@ export function RuntimePanel({ connected, onboarding }: { connected: boolean; on
         <Button disabled={disabled} onClick={() => submit(confirmation)}>确认恢复</Button>
       </div>
     </Dialog>}
-    {!onboarding && notice && <DesignAlert kind={notice.kind} title={notice.title}
+    {notice && <DesignAlert kind={notice.kind} title={notice.title}
       objects={noticeObject ? <li>{noticeObject}</li> : undefined}
       onClose={() => setNotice(undefined)} action={notice.action?.label}
       fallbackFocus={() => {

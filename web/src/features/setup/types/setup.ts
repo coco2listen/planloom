@@ -29,27 +29,3 @@ export interface PlanningSpaceVO {
   logDirectory: LocalPath;
   cloudSync: CloudSyncVO;
 }
-
-export interface WelcomeProgressVO {
-  aiSkipped: boolean | null;
-  completedAt: string | null;
-}
-
-export const welcomeDestinations = {
-  settings: {
-    id: 'settings',
-    title: '设置',
-    destination: { to: '/settings', search: {} },
-  },
-  schedule: {
-    id: 'schedule',
-    title: '作息',
-    destination: { to: '/schedule', search: {} },
-  },
-} as const;
-
-export type WelcomeTask = Omit<(typeof welcomeDestinations)[keyof typeof welcomeDestinations], 'title'> & {
-  title: string;
-  value?: string;
-  state: 'done' | 'todo';
-};

@@ -27,7 +27,7 @@ test('日计划备注遇到另一端同字段更新时保留本地文字、选�
   const other = await page.context().browser()!.newContext()
   try {
     const otherPage = await other.newPage()
-    await otherPage.goto(service.url + '/welcome')
+    await otherPage.goto(service.url + '/')
     const csrf = (await other.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
     await page.goto(service.url + '/day/' + date)
     await page.getByRole('button', { name: '核对记录', exact: true }).click()
@@ -340,12 +340,12 @@ test('计划外活动表单只在原规划空间和日期恢复', async ({ page,
   await original.data('POST', '/settings/planning-space/relocation', {
     mode: 'NEW', directory: join(service.userHome, 'execution-editor-space'), deleteOldDirectory: false,
   })
+  await service.stopProcess()
+  await page.locator('button[aria-label="服务不可用，刷新状态"]').waitFor({ timeout: 25_000 })
   await service.restartInitialized()
-  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  await page.locator('button[aria-label="已连接，刷新状态"]').waitFor({ timeout: 25_000 })
   const setup = await page.context().newPage()
   const newSpace = await goalTestSession(setup, service)
-  await page.waitForURL(service.url + '/goals')
-  await page.getByRole('link', { name: '日计划', exact: true }).click()
   await page.waitForURL(dayPage)
   const oldFormVisibleInNewSpace = await dialog.isVisible()
   const differentSpace = (await service.readWorkspace()).database.path !== originalSpace.database.path

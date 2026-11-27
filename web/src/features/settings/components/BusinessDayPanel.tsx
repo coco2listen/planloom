@@ -53,8 +53,10 @@ function mergeConfiguration(edit: Edit, latest: BusinessDaySettingsVO): Edit {
   return fields.length ? { base, value, conflict: { latest, fields, choices: {} } } : { base: latest, value };
 }
 
-export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; degraded: boolean }) {
-  const read = useGetBusinessDaySettings({ refetchInterval: 15_000 });
+export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
+  workspaceReady: boolean; canChange: boolean; degraded: boolean;
+}) {
+  const read = useGetBusinessDaySettings({ enabled: workspaceReady, refetchInterval: 15_000 });
   const data = read.data?.data.data;
   const [edit, setEdit] = useState<Edit>();
   const [notice, setNotice] = useState<Notice>();
@@ -137,9 +139,8 @@ export function BusinessDayPanel({ canChange, degraded }: { canChange: boolean; 
         }}>修改</Button>}
     </div>
     <section className="panel stack settings-panel settings-business-panel">
-      <SettingsReadState read={read} label="正在读取业务日期" rows={3}
-        failure={degraded ? '数据库暂时不可用，无法读取业务日期设置。' : '无法读取业务日期设置。'}
-        stale="保留上次读取的业务日期配置。" />
+      {!degraded && <SettingsReadState read={read} label="正在读取业务日期" rows={3}
+        failure="无法读取业务日期设置。" stale="保留上次读取的业务日期配置。" />}
       {data && <>
         {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
           retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
