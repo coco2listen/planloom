@@ -157,15 +157,15 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
   const directory = panel.getByRole('textbox', { name: '项目目录' })
   const edit = panel.getByRole('button', { name: /^编辑项目目录/ })
   const requests: string[] = []
-  const late = Promise.withResolvers<void>()
+  const late = Promise.withResolvers<{ status: number; code: string }>()
   const release = Promise.withResolvers<void>()
   const finished = Promise.withResolvers<void>()
   await page.route(url => url.pathname === '/api/integrations' && url.searchParams.has('directory'), async route => {
     const input = new URL(route.request().url()).searchParams.get('directory')!
     requests.push(input.replace(service.userHome, '~'))
     if (input !== '过期的相对路径') return route.continue()
-    const response = await route.fetch()
-    late.resolve()
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'Sec-Fetch-Site': 'same-origin' } })
+    late.resolve({ status: response.status(), code: (await response.json()).code })
     await release.promise
     await route.fulfill({ response })
     finished.resolve()
@@ -198,7 +198,7 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     const invalid = await capture()
     await directory.fill('过期的相对路径')
     await directory.press('Enter')
-    await late.promise
+    const lateReply = await late.promise
     const checking = await capture()
     await directory.fill(fixture.project)
     await directory.press('Shift+Tab')
@@ -206,7 +206,7 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     release.resolve()
     await finished.promise
     expect(JSON.stringify({
-      available, shownPath, copiedPath, initialEdit, editing, invalid, checking, afterLateReply: await capture(), requests,
+      available, shownPath, copiedPath, initialEdit, editing, invalid, checking, lateReply, afterLateReply: await capture(), requests,
       recordedDirectory: (await (await getStatus(page.request, service.url)).json()).data.recordedDirectory,
     }, null, 2) + '\n').toMatchSnapshot('integration-directory-check.json')
   } finally {
@@ -349,7 +349,7 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   const compatibilityTrigger = claude.getByRole('button', { name: '兼容性未验证', exact: true })
   await compatibilityTrigger.hover()
   await diagnostic.waitFor()
-  const compatibility = await compatibilityTrigger.textContent()
+  const compatibility = (await compatibilityTrigger.innerText()).trim()
   await page.keyboard.press('Escape')
   await diagnostic.waitFor({ state: 'hidden' })
   await codex.getByRole('button', { name: '有冲突' }).click()
@@ -393,14 +393,20 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
     await route.continue()
   })
   let failureAfterEdit: string
+  let directoryAfterEdit: string
   try {
     await panel.getByRole('button', { name: /^编辑项目目录/ }).click()
     await panel.getByRole('textbox', { name: '项目目录' }).fill(otherProject)
     await claude.getByRole('button', { name: '部分失败' }).click()
+    await dialog.waitFor()
     release.resolve()
-    await panel.getByRole('button', { name: /^编辑项目目录/ }).waitFor({ state: 'attached' })
+    // 模态会把设置页移出可访问性树，等目录读回时直接检查后台 DOM。
+    await page.locator('.integration-directory-row button.integration-directory-path')
+      .filter({ hasText: /\/另一个项目$/ }).waitFor({ state: 'attached' })
     failureAfterEdit = await dialog.ariaSnapshot()
     await dialog.getByRole('button', { name: '关闭' }).click()
+    directoryAfterEdit = (await panel.getByRole('button', { name: /^编辑项目目录 .*\/另一个项目$/ }).innerText())
+      .replace(basename(service.userHome), '临时目录')
   } finally {
     release.resolve()
   }
@@ -416,7 +422,7 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   expect(JSON.stringify({
     compatibility, conflict, partial, unconfirmed,
     failed: [failed.status(), summarize(JSON.parse(failedText).data as IntegrationInstallResultVO)],
-    failure, persistentFailure, failureAfterEdit, unknown, details,
+    failure, persistentFailure, failureAfterEdit, directoryAfterEdit, unknown, details,
     projectConfigPreserved: conflictConfig === await readFile(resolve(projectCodex, 'config.toml'), 'utf8'),
     userConfigPreserved: configBefore.equals(await readFile(fixture.codexConfig)),
     disclosure: /PRIVATE_VALUE|isolated-client-secret|mcp_servers/.test(responseTexts.join('') + failedText + await panel.innerText()),

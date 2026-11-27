@@ -177,7 +177,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const focusReturned = await page.getByRole('button', { name: '版本历史', exact: true })
     .evaluate(button => button === document.activeElement)
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await page.getByRole('heading', { name: '业务日界与业务时区', exact: true }).waitFor()
+  await page.getByRole('button', { name: /^日界/ }).waitFor()
   await measure('业务日期设置')
   const dataCategory = page.getByRole('link', { name: '数据存储', exact: true })
   await dataCategory.focus()
@@ -187,6 +187,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const settingsKeyboardFocus = await settingsRegion.evaluate(section => section === document.activeElement)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
   await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).click()
+  await settingsRegion.getByRole('status').filter({ hasText: '已复制' }).waitFor()
   const clipboard = await page.evaluate(() => navigator.clipboard.readText())
   const after = await service.health()
   const projection = {

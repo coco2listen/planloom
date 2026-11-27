@@ -7,11 +7,10 @@
     ],
     "installation": [
       false,
-      false,
       false
     ],
     "feedback": [
-      "可用"
+      ""
     ]
   },
   "shownPath": "…/临时目录/项目 & 对话",
@@ -24,7 +23,6 @@
       "Claude Code"
     ],
     "installation": [
-      true,
       true,
       true
     ],
@@ -40,11 +38,10 @@
     ],
     "installation": [
       true,
-      true,
       true
     ],
     "feedback": [
-      "需绝对路径请输入有效的目录绝对路径。"
+      "需绝对路径"
     ]
   },
   "checking": {
@@ -55,12 +52,15 @@
     ],
     "installation": [
       true,
-      true,
       true
     ],
     "feedback": [
       "正在检查目录"
     ]
+  },
+  "lateReply": {
+    "status": 400,
+    "code": "INTEGRATION_DIRECTORY_INVALID"
   },
   "afterLateReply": {
     "invalid": null,
@@ -70,11 +70,10 @@
     ],
     "installation": [
       false,
-      false,
       false
     ],
     "feedback": [
-      "可用"
+      ""
     ]
   },
   "requests": [

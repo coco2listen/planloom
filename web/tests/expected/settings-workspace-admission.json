@@ -12,12 +12,22 @@
       "业务日期",
       "AI 集成",
       "本地服务",
-      "数据"
+      "数据存储"
     ],
     "guideControls": 0,
     "status": 200,
     "matchedPid": true,
     "boundary": "06:00",
+    "currentBusinessDay": [
+      {
+        "instant": "2026-11-19T06:00:00+08:00",
+        "text": "开始11月19日06:00"
+      },
+      {
+        "instant": "2026-11-20T06:00:00+08:00",
+        "text": "结束11月20日06:00"
+      }
+    ],
     "overflow": 0
   }
 }

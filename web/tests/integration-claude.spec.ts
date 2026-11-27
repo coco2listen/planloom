@@ -4,7 +4,8 @@ import { resolve } from 'node:path'
 import { expect } from '@playwright/test'
 import { stageInstallerFiles } from './integration-fixture'
 import { prepareWorkspace, test } from './isolated-server'
-import type { IntegrationInstallResultVO } from '../src/features/integration/types/integration'
+import type { IntegrationInstallResultVO, IntegrationStatusVO } from '../src/features/integration/types/integration'
+import type { Result } from '../src/types/api'
 
 test('设置页单独安装和重装 Claude Code，读回当前发行版并提示会话内批准 MCP', async ({ browser, page, service }, info) => {
   const project = await stageInstallerFiles(service)
@@ -95,6 +96,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   const repeated = await install('重新安装')
   const after = await readFile(registrationPath, 'utf8')
   const compatibility = client.getByRole('button', { name: '兼容性未验证', exact: true })
+  const installedStatus = await client.getByText('已安装', { exact: true }).allTextContents()
   const details = page.getByRole('dialog', { name: 'Claude Code 诊断', exact: true })
   const close = () => details.waitFor({ state: 'hidden' })
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.trim())
@@ -155,11 +157,11 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
 
   // 兼容性已验证的回执也必须有诊断入口。
   await page.route(url => url.pathname === '/api/integrations', async route => {
-    const response = await route.fetch()
-    const json = await response.json()
-    for (const state of json.data.clients) {
-      if (state.client === 'CLAUDE_CODE') state.compatibility = 'VERIFIED'
-    }
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'Sec-Fetch-Site': 'same-origin' } })
+    const json = await response.json() as Result<IntegrationStatusVO>
+    const status = json.data?.clients.find(state => state.client === 'CLAUDE_CODE')
+    if (!response.ok() || !status) throw new Error(`无法取得 Claude Code 集成状态：HTTP ${response.status()} ${json.code}`)
+    status.compatibility = 'VERIFIED'
     await route.fulfill({ response, json })
   })
   await page.reload()
@@ -169,6 +171,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   await verified.waitFor()
   const sample = {
     first, reinstall, repeated,
+    installedStatus,
     compatibility: {
       firstCopyFocused, copied, restored, afterTab, touch,
       verifiedDiagnostics: await verified.getByRole('button', { name: '复制程序路径' }).isVisible(),

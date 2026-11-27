@@ -20,6 +20,7 @@ test('业务日期直接保存，待生效时以最近保存的值继续编辑�
 
   await dayTrigger.click();
   await timeZone.and(editor.locator(':not([aria-busy])')).waitFor();
+  await boundary.and(page.locator(':focus')).waitFor();
   observations.push({ state: '打开编辑', boundary: await boundary.inputValue(), timeZone: await timeZone.inputValue(),
     focus: await boundary.evaluate(field => field === document.activeElement),
     noChange: await save.isDisabled(), boundaryOptions: await boundary.locator('option').allTextContents(),
@@ -78,6 +79,7 @@ test('按中文和 IANA 标识搜索时区，从地区分组用键盘选择', as
   await zoneTrigger.click();
   const zone = editor.getByRole('combobox', { name: '业务时区', exact: true });
   const list = editor.getByRole('listbox');
+  await zone.and(page.locator(':focus')).waitFor();
   const initialFocus = await zone.evaluate(field => field === document.activeElement);
 
   await zone.fill('中欧');
@@ -99,7 +101,7 @@ test('按中文和 IANA 标识搜索时区，从地区分组用键盘选择', as
   const editorKeptOpen = await editor.isVisible();
   await zone.press('Escape');
   await editor.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() => document.activeElement?.textContent?.includes('业务时区'));
+  await zoneTrigger.and(page.locator(':focus')).waitFor();
   const focusRestored = await zoneTrigger.evaluate(trigger => trigger === document.activeElement);
 
   expect(JSON.stringify({ initialFocus, chinese, iana, selected, overflow, editorKeptOpen, focusRestored }, null, 2) + '\n').toMatchSnapshot('business-day-time-zone-search.json');
@@ -107,6 +109,7 @@ test('按中文和 IANA 标识搜索时区，从地区分组用键盘选择', as
 
 test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安全的重试键', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Tokyo');
+  await page.clock.install();
   await page.goto(service.url + '/settings');
   const panel = page.getByRole('region', { name: '业务日期', exact: true });
   const dayTrigger = panel.getByRole('button', { name: /^日界/ });
@@ -123,14 +126,16 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   await boundary.selectOption('06:00');
   await selectTimeZone(page, zone, 'Asia/Shanghai');
   await write('PUT', endpoint, { zoneId: 'Asia/Tokyo', boundaryTime: '07:00', baseVersion: original.version });
-  const refreshedVersion = (await read<BusinessDaySettingsVO>(endpoint)).version;
+  const refreshed = waitForSettings(page, 'GET');
+  await page.clock.fastForward(15_001);
+  const refreshedVersion = (await (await refreshed).json()).data.version;
   const conflict = waitForSettings(page, 'PUT');
   await save.click();
   await dialog.waitFor();
   const response = await conflict;
   const conflictObservation = {
     capturedVersionUsed: response.request().postDataJSON().baseVersion === original.version,
-    currentVersionChanged: refreshedVersion !== original.version,
+    listHadRefreshed: refreshedVersion !== original.version,
     status: response.status(), dialog: await dialog.ariaSnapshot(),
   };
   await readBack.click();

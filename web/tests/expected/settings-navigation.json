@@ -3,7 +3,7 @@
     "业务日期",
     "AI 集成",
     "本地服务",
-    "数据"
+    "数据存储"
   ],
   "keyboard": [
     {
@@ -19,8 +19,8 @@
       "selected": "本地服务"
     },
     {
-      "focusedLink": "数据",
-      "selected": "数据"
+      "focusedLink": "数据存储",
+      "selected": "数据存储"
     }
   ],
   "scroll": [
@@ -29,7 +29,7 @@
         "width": 1440,
         "height": 900
       },
-      "maxScroll": 30,
+      "maxScroll": 60,
       "horizontalOverflow": 0,
       "samples": [
         {
@@ -46,11 +46,11 @@
           "columnGap": 40
         },
         {
-          "pageY": 30,
-          "navigationTop": 106,
-          "categoryTop": 106,
+          "pageY": 60,
+          "navigationTop": 76,
+          "categoryTop": 76,
           "navigationWithinWorkspace": true,
-          "topbarTop": -30,
+          "topbarTop": -60,
           "navigationInternalScroll": 0,
           "navigationLeft": 160,
           "navigationWidth": 208,
@@ -59,14 +59,14 @@
           "columnGap": 40
         }
       ],
-      "bottom": "数据"
+      "bottom": "数据存储"
     },
     {
       "viewport": {
         "width": 1366,
         "height": 768
       },
-      "maxScroll": 162,
+      "maxScroll": 192,
       "horizontalOverflow": 0,
       "samples": [
         {
@@ -96,11 +96,11 @@
           "columnGap": 40
         },
         {
-          "pageY": 162,
+          "pageY": 192,
           "navigationTop": 16,
-          "categoryTop": -26,
+          "categoryTop": -56,
           "navigationWithinWorkspace": true,
-          "topbarTop": -162,
+          "topbarTop": -192,
           "navigationInternalScroll": 0,
           "navigationLeft": 123,
           "navigationWidth": 208,
@@ -109,7 +109,7 @@
           "columnGap": 40
         }
       ],
-      "bottom": "数据"
+      "bottom": "数据存储"
     }
   ],
   "entries": [
@@ -139,7 +139,7 @@
     },
     {
       "category": "data",
-      "selected": "数据",
+      "selected": "数据存储",
       "position": {
         "scrolled": true,
         "inViewport": true
@@ -147,11 +147,61 @@
     },
     {
       "category": "data-snapshot",
-      "selected": "数据",
+      "selected": "数据存储",
       "position": {
         "scrolled": true,
         "inViewport": true
       }
+    }
+  ],
+  "responsive": [
+    {
+      "width": 320,
+      "navigation": "顶部",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
+    },
+    {
+      "width": 390,
+      "navigation": "顶部",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
+    },
+    {
+      "width": 700,
+      "navigation": "顶部",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
+    },
+    {
+      "width": 701,
+      "navigation": "顶部",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1024,
+      "navigation": "侧栏",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
+    },
+    {
+      "width": 1280,
+      "navigation": "侧栏",
+      "selected": "location",
+      "color": "rgb(239, 234, 249)",
+      "rowOverflow": 0,
+      "overflow": 0
     }
   ]
 }

@@ -4,7 +4,14 @@
 
 .runtime-panel .details-list > div:first-child dt { position: absolute; }
 .runtime-panel .ui-field-action { flex-wrap: wrap; gap: var(--spacing-ui-1); }
-.runtime-launch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-ui-2); }
+.runtime-panel .ui-field-value:has(> .runtime-launch-controls) { margin-inline-start: auto; }
+.runtime-launch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-2);
+}
 .runtime-launch-segments {
   display: inline-flex;
   flex-wrap: wrap;

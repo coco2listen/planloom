@@ -74,14 +74,17 @@
     "entry": "# 新入口",
     "reference": "新参考"
   },
-  "status": [
-    [
-      "已安装"
-    ],
-    [
-      "未验证"
-    ]
+  "installedStatus": [
+    "已安装"
   ],
+  "compatibility": {
+    "firstCopyFocused": "复制程序路径",
+    "copied": "~/claude-fixture",
+    "restored": "兼容性未验证",
+    "afterTab": "重新安装 Claude Code 集成",
+    "touch": true,
+    "verifiedDiagnostics": true
+  },
   "approvalHint": [
     "在该项目打开新的 Claude Code 会话，并按提示批准 Planloom MCP。"
   ],
@@ -110,17 +113,51 @@
   "views": [
     {
       "viewport": {
-        "width": 1440,
-        "height": 900
+        "width": 320,
+        "height": 844
       },
-      "overflow": 0
+      "overflow": 0,
+      "popoverFits": true
     },
     {
       "viewport": {
         "width": 390,
         "height": 844
       },
-      "overflow": 0
+      "overflow": 0,
+      "popoverFits": true
+    },
+    {
+      "viewport": {
+        "width": 700,
+        "height": 844
+      },
+      "overflow": 0,
+      "popoverFits": true
+    },
+    {
+      "viewport": {
+        "width": 701,
+        "height": 844
+      },
+      "overflow": 0,
+      "popoverFits": true
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 844
+      },
+      "overflow": 0,
+      "popoverFits": true
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 844
+      },
+      "overflow": 0,
+      "popoverFits": true
     }
   ]
 }

@@ -65,6 +65,7 @@ test('用键盘切换启动方式并等待实际配置写入', async ({ page, se
       const selected = group.querySelector('[aria-checked="true"]')
       return {
         overflow: group.scrollWidth - group.clientWidth,
+        rightGap: Math.round(group.closest('dd')!.getBoundingClientRect().right - group.getBoundingClientRect().right),
         outerRadius: getComputedStyle(group).borderRadius,
         selectedRadius: selected && getComputedStyle(selected).borderRadius,
         selectedFill: selected && getComputedStyle(selected).backgroundColor,

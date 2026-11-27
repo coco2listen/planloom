@@ -1,15 +1,14 @@
 {
   "first": {
     "requests": 1,
-    "allDisabled": true
+    "otherClientDisabled": true
   },
   "second": {
     "requests": 2,
-    "codex": "- region \"Codex\":\n  - term:\n    - heading \"Codex\" [level=3]\n  - definition:\n    - button \"部分失败\"\n    - button \"查看 Codex 集成诊断\": 诊断",
-    "dialogs": 0
+    "codex": "- region \"Codex\":\n  - heading \"Codex\" [level=3]\n  - button \"部分失败\"\n  - button \"查看 Codex 集成诊断\": 诊断"
   },
-  "failure": "- alertdialog \"AI 集成安装失败\":\n  - heading \"AI 集成安装失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Codex · Skill\n      - code: .agents/skills/\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n  - button \"关闭\"\n  - button \"重试\"",
-  "failureCount": 1,
+  "codexFailure": "- alertdialog \"Codex 的 Skill 写入失败\":\n  - heading \"Codex 的 Skill 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Codex · Skill\n      - code: .agents/skills/\n  - button \"关闭\"\n  - button \"重试\"",
+  "claudeFailure": "- alertdialog \"Claude Code 的 MCP 写入失败\":\n  - heading \"Claude Code 的 MCP 写入失败\" [level=2]\n  - list:\n    - listitem:\n      - text: Claude Code · MCP\n      - code: .mcp.json\n  - button \"关闭\"\n  - button \"重试\"",
   "requests": [
     {
       "directory": "~/项目 & 对话",
@@ -57,10 +56,10 @@
     }
   ],
   "outcome": [
-    "- region \"Codex\":\n  - term:\n    - heading \"Codex\" [level=3]\n  - definition:\n    - text: 已安装\n    - button \"查看 Codex 集成诊断\": 诊断\n    - button \"重新安装 Codex 集成\": 重新安装",
-    "- region \"Claude Code\":\n  - term:\n    - heading \"Claude Code\" [level=3]\n  - definition:\n    - button \"结果待核实\"\n    - text: 未验证\n  - group: 详情"
+    "- region \"Codex\":\n  - heading \"Codex\" [level=3]\n  - text: 已安装\n  - button \"查看 Codex 集成诊断\": 诊断\n  - button \"重新安装 Codex 集成\": 重新安装",
+    "- region \"Claude Code\":\n  - heading \"Claude Code\" [level=3]\n  - button \"结果待核实\"\n  - button \"兼容性未验证\""
   ],
   "toasts": [
-    "已安装 Codex 的 Skill、Claude Code 的 MCP"
+    "已安装 Claude Code 的 MCP"
   ]
 }

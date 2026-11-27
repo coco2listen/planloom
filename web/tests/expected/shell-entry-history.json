@@ -12,6 +12,6 @@
   "forward": "/day/2026-11-19",
   "degradedBack": {
     "location": "/settings?category=data",
-    "notice": "数据库暂时不可用，依赖数据库的设置无法读取或修改。"
+    "notice": "数据库不可用"
   }
 }

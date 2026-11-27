@@ -299,7 +299,7 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
       <span className="sr-only">正在检查目录</span></>;
   } else if (directoryError) {
     feedback = <span id={directoryId + '-error'}>{directoryError.label}</span>;
-  } else if (selected && currentCheck && (latest || read.isError)) {
+  } else if (selected && currentCheck && !directory && !activeClient && (latest || read.isError)) {
     feedback = <span>无法检查</span>;
   }
 

@@ -4,6 +4,7 @@
       "state": "打开编辑",
       "boundary": "04:00",
       "timeZone": "Asia/Shanghai · 中国时间",
+      "focus": true,
       "noChange": true,
       "boundaryOptions": [
         "00:00",
@@ -42,13 +43,13 @@
       "state": "立即生效",
       "status": 200,
       "toast": "已保存，立即生效",
-      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，立即生效"
     },
     {
       "state": "延后生效",
       "status": 200,
       "toast": "已保存，11月20日起生效",
-      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，11月20日起生效"
     },
     {
       "state": "回填待生效值",
@@ -59,26 +60,38 @@
       "state": "替换待生效修改",
       "status": 200,
       "toast": "已保存，11月20日起生效",
-      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已保存，11月20日起生效"
     },
     {
       "state": "取消待生效修改",
       "status": 200,
       "toast": "已取消 11月20日起的修改",
-      "card": "- term: 日界\n- definition: 05:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 05:00 — 11月20日 05:00"
+      "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 05:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 05:00\n    - time: 结束 11月20日 05:00\n  - status:\n    - strong: 已取消 11月20日起的修改"
     }
   ],
   "overflow": [
     {
-      "width": 1440,
+      "width": 320,
       "horizontalOverflow": 0
     },
     {
-      "width": 1366,
+      "width": 390,
       "horizontalOverflow": 0
     },
     {
-      "width": 735,
+      "width": 700,
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 701,
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 1280,
       "horizontalOverflow": 0
     }
   ]

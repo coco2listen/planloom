@@ -62,9 +62,9 @@ test.describe('当前设置默认画板', () => {
       const full = { right: width, bottom: height };
       await componentEvidence(info, label, actual, reference, full, full);
 
-      // 标题、目录和业务日期区块不含临时目录或进程状态，两张画板使用相同内容尺寸。
+      // 标题、分类导航和完整业务日期区块不含临时目录或进程状态。
       const left = (width - 1120) / 2 - 8;
-      const region = { left, right: left + 1136, top: 75, bottom: 285 };
+      const region = { left, right: left + 1136, top: 75, bottom: 365 };
       const shiftPixels = 4;
       const toleratedPixels = 100;
       const layout = await componentEvidence(info, label + '-布局', actual, reference, region, region);
@@ -114,9 +114,10 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const layout = await overflow(page, '完整路径确认', [...viewports, { width: 390, height: 844 }]);
   await page.keyboard.press('Escape');
   await removal.waitFor({ state: 'hidden' });
+  await submit.and(form.locator(':focus')).waitFor();
   const afterEscape = {
     pending: (await service.readWorkspace()).pendingRelocation ?? null,
-    focus: await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    focus: await submit.and(form.locator(':focus')).textContent(),
   };
   await submit.click();
   await confirmation.fill(service.workspace);

@@ -20,7 +20,7 @@
   "committedWriteRecovery": {
     "accepted": 200,
     "reusedKey": true,
-    "card": "- term: 日界\n- definition: 06:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 06:00 — 11月20日 06:00",
+    "card": "- region \"业务日期\":\n  - heading \"业务日期\" [level=2]\n  - button \"业务时区 中国时间 Asia/Shanghai\"\n  - button \"日界 06:00\"\n  - group \"当前业务日\":\n    - time: 开始 11月19日 06:00\n    - time: 结束 11月20日 06:00\n  - status:\n    - strong: 已保存，立即生效",
     "successToasts": 1
   }
 }

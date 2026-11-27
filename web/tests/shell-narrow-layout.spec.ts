@@ -127,7 +127,7 @@ test('原设置入口、品牌和浏览器历史继续打开相应业务页面',
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const brand = page.getByRole('link', { name: 'Planloom 首页', exact: true })
   const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
-  const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: /^数据(?: |$)/ })
+  const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: '数据存储', exact: true })
   await page.goto(service.url + '/setup')
   await page.waitForURL('**/settings?category=data')
   await data.waitFor()
@@ -148,7 +148,7 @@ test('原设置入口、品牌和浏览器历史继续打开相应业务页面',
   const degradedBack = await service.withoutDatabase(async () => {
     await page.goBack()
     await page.waitForURL('**/settings?category=data')
-    const unavailable = page.getByText('数据库暂时不可用，依赖数据库的设置无法读取或修改。', { exact: true })
+    const unavailable = page.getByRole('main').getByRole('status').filter({ hasText: /^数据库不可用$/ })
     await unavailable.waitFor()
     return { location: location(), notice: await unavailable.textContent() }
   })

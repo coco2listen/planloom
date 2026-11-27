@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { stageCodex } from './integration-fixture'
 import { prepareWorkspace, test } from './isolated-server'
 
 const sections = [
@@ -77,14 +78,23 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
     }))),
   }
   await expect.soft(actions).toHaveScreenshot('topbar-connection-connected.png', { maxDiffPixels: 8 })
-  await page.route('**/api/integrations', route => route.abort(), { times: 1 })
-  await connection.click()
   const ai = page.getByRole('region', { name: 'AI 集成', exact: true })
-  await ai.getByRole('alert').filter({ hasText: '无法读取客户端安装状态。' }).waitFor()
+  const { project } = await stageCodex(service)
+  await ai.getByRole('button', { name: '编辑项目目录', exact: true }).click()
+  const directory = ai.getByRole('textbox', { name: '项目目录', exact: true })
+  await directory.fill(project)
+  await directory.press('Enter')
+  await ai.getByRole('button', { name: '安装 Codex 集成', exact: true, disabled: false }).waitFor()
   const installActions = ai.getByRole('button', { name: /^(?:重新)?安装 .* 集成$/ })
+  const beforeRefresh = await installActions.count()
+  await page.route(url => url.pathname === '/api/integrations' && url.searchParams.get('directory') === project,
+    route => route.abort(), { times: 1 })
+  await connection.click()
+  await ai.getByRole('alert').filter({ hasText: '无法读取客户端安装状态。' }).waitFor()
   const stale = {
     clients: await ai.getByRole('heading', { level: 3 }).allTextContents(),
     previouslyRead: await ai.getByText('缓存数据', { exact: true }).count(),
+    beforeRefresh,
     availableActions: await installActions.count(),
     installEnabled: await installActions.evaluateAll(
       buttons => buttons.some(button => !(button as HTMLButtonElement).disabled)),
@@ -143,14 +153,20 @@ test('设置在核对当前进程的规划空间后才读取和修改业务日�
     new URL(response.url()).pathname === businessPath)
   await editor.getByRole('button', { name: '保存', exact: true }).click()
   const response = await writing
-  await region('业务日期').getByText('06:00', { exact: true }).waitFor()
+  const savedBoundary = region('业务日期').getByRole('button', { name: '日界 06:00', exact: true })
+  await savedBoundary.waitFor()
+  const range = region('业务日期').getByRole('group', { name: '当前业务日', exact: true })
   const after = {
     path: new URL(page.url()).pathname,
     sections: await page.getByRole('navigation', { name: '设置分类' }).getByRole('link').allTextContents(),
     guideControls: await page.getByText(/首次引导|设置完成，返回引导/).count(),
     status: response.status(),
     matchedPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
-    boundary: await region('业务日期').getByText('06:00', { exact: true }).textContent(),
+    boundary: await savedBoundary.getByText('06:00', { exact: true }).textContent(),
+    currentBusinessDay: await range.locator('time').evaluateAll(endpoints => endpoints.map(endpoint => ({
+      instant: endpoint.getAttribute('datetime'),
+      text: endpoint.textContent,
+    }))),
     overflow: await horizontalOverflow(page),
   }
   expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('settings-workspace-admission.json')
