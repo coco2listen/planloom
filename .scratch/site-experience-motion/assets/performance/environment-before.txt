@@ -1,0 +1,19 @@
+94a5f253f599697163be4d1829959e9121fe52f1
+a6baa4bdc2e4b143a56a01af9e5b29e033472db942a9751463d2b6d2dcf57db7  .scratch/site-experience-motion/assets/performance/planloom-main-94a5f253.jar
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+Mac17,9
+25769803776
+Apple M5 Pro
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=23724131)	80%; AC attached; not charging present: true
+Matching Java Virtual Machines (2):
+    25.0.4.1 (arm64) "Microsoft" - "OpenJDK 25.0.4.1" /Users/silas/Library/Java/JavaVirtualMachines/ms-25.0.4.1/Contents/Home
+    21.0.11 (arm64) "Microsoft" - "OpenJDK 21.0.11" /Users/silas/Library/Java/JavaVirtualMachines/ms-21.0.11/Contents/Home
+/Users/silas/Library/Java/JavaVirtualMachines/ms-25.0.4.1/Contents/Home
+v24.22.3
+11.19.1
+Version 1.65.1
+display=1 active=1 refresh=120.0 logical=1512x982 pixel=3024x1964
+{"name":"chromium","revision":"1255","installByDefault":true,"browserVersion":"159.0.8154.6","title":"Chrome for Testing"}
