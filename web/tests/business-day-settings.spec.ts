@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import type { BusinessDaySettingsVO } from '../src/features/settings/types/settings';
 import { goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
@@ -18,7 +18,7 @@ test('业务日期直接保存，待生效时以最近保存的值继续编辑�
   const observations = [];
 
   await modify.click();
-  await timeZone.locator('option[value="UTC"]').waitFor({ state: 'attached' });
+  await panel.getByRole('combobox', { name: '业务时区', exact: true, disabled: false }).waitFor();
   observations.push({ state: '打开编辑', boundary: await boundary.inputValue(), timeZone: await timeZone.inputValue(),
     noChange: await save.isDisabled(), boundaryOptions: await boundary.locator('option').allTextContents(),
     previewActions: await panel.getByRole('button', { name: /预览/ }).count() });
@@ -63,6 +63,30 @@ test('业务日期直接保存，待生效时以最近保存的值继续编辑�
   }
 });
 
+test('按中文和 IANA 标识搜索时区，从地区分组用键盘选择', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + '/settings');
+  const panel = page.getByRole('region', { name: '业务日期', exact: true });
+  await panel.getByRole('button', { name: '修改', exact: true }).click();
+  const zone = panel.getByRole('combobox', { name: '业务时区', exact: true });
+  const list = page.getByRole('listbox');
+
+  await zone.fill('中欧');
+  const european = list.getByRole('group', { name: '欧洲', exact: true });
+  const chinese = await european.getByRole('option', { name: /^Europe\/Paris/ }).textContent();
+  await zone.fill('Pacific/Honolulu');
+  await list.getByRole('option', { name: /^Pacific\/Honolulu/ }).waitFor();
+  const iana = await list.getByRole('option').allTextContents();
+  await zone.press('ArrowDown');
+  await zone.press('Enter');
+  await list.waitFor({ state: 'hidden' });
+  const selected = await zone.inputValue();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  expect(JSON.stringify({ chinese, iana, selected, overflow }, null, 2) + '\n').toMatchSnapshot('business-day-time-zone-search.json');
+});
+
 test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安全的重试键', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Tokyo');
   await page.goto(service.url + '/settings');
@@ -78,7 +102,7 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
 
   await modify.click();
   await boundary.selectOption('06:00');
-  await zone.selectOption('Asia/Shanghai');
+  await selectTimeZone(page, zone, 'Asia/Shanghai');
   await write('PUT', endpoint, { zoneId: 'Asia/Tokyo', boundaryTime: '07:00', baseVersion: original.version });
   const refreshed = waitForSettings(page, 'GET');
   await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).click();
@@ -94,13 +118,13 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   };
   await readBack.click();
   await dialog.waitFor({ state: 'hidden' });
-  const comparison = panel.getByRole('group', { name: '日界冲突', exact: true });
+  const comparison = panel.getByRole('radiogroup', { name: '日界冲突', exact: true });
   const versionRecovery = {
     comparison: await comparison.count() ? await comparison.ariaSnapshot() : null,
-    zoneConflict: await panel.getByRole('group', { name: '业务时区冲突', exact: true }).count(),
+    zoneConflict: await panel.getByRole('radiogroup', { name: '业务时区冲突', exact: true }).count(),
     boundary: await boundary.inputValue(), zone: await zone.inputValue(), disabled: await save.isDisabled(),
   };
-  if (versionRecovery.comparison) await comparison.getByRole('button', { name: '保留我的修改' }).press('Enter');
+  if (versionRecovery.comparison) await comparison.getByRole('radio', { name: /^我的修改/ }).press('Space');
 
   let droppedKey: string | undefined;
   let retriedKey: string | undefined;
@@ -160,7 +184,7 @@ test('日界和业务时区同时冲突时逐项裁决，以读回的新版本�
   const original = await read<BusinessDaySettingsVO>(endpoint);
   await modify.click();
   await boundary.selectOption('06:00');
-  await zone.selectOption('Asia/Tokyo');
+  await selectTimeZone(page, zone, 'Asia/Tokyo');
   await write('PUT', endpoint, { zoneId: 'Asia/Taipei', boundaryTime: '07:00', baseVersion: original.version });
   const concurrent = await read<BusinessDaySettingsVO>(endpoint);
 
@@ -168,8 +192,8 @@ test('日界和业务时区同时冲突时逐项裁决，以读回的新版本�
   const alert = page.getByRole('alertdialog');
   await alert.getByRole('button', { name: '读回当前配置' }).press('Enter');
   await alert.waitFor({ state: 'hidden' });
-  const zoneConflict = panel.getByRole('group', { name: '业务时区冲突', exact: true });
-  const boundaryConflict = panel.getByRole('group', { name: '日界冲突', exact: true });
+  const zoneConflict = panel.getByRole('radiogroup', { name: '业务时区冲突', exact: true });
+  const boundaryConflict = panel.getByRole('radiogroup', { name: '日界冲突', exact: true });
   const initial = {
     zone: await zoneConflict.count() ? await zoneConflict.ariaSnapshot() : null,
     boundary: await boundaryConflict.count() ? await boundaryConflict.ariaSnapshot() : null,
@@ -178,11 +202,10 @@ test('日界和业务时区同时冲突时逐项裁决，以读回的新版本�
   };
   let resolved: unknown = null;
   if (initial.zone && initial.boundary) {
-    const useCurrent = zoneConflict.getByRole('button', { name: '使用当前值' });
-    const keepMine = boundaryConflict.getByRole('button', { name: '保留我的修改' });
+    const useCurrent = zoneConflict.getByRole('radio', { name: /^当前值/ });
     await useCurrent.press('Enter');
     const afterOne = { zone: await zone.inputValue(), saveDisabled: await save.isDisabled() };
-    await keepMine.press('Enter');
+    await boundaryConflict.getByRole('radio', { name: /^当前值/ }).press('ArrowRight');
     const pending = waitForSettings(page, 'PUT');
     await save.press('Enter');
     const response = await pending;
@@ -311,9 +334,9 @@ test('作息例外冲突只列日期，历史非整点日界只在取消待生�
   await modify.click();
   const canCancel = { option: await fractional.textContent(), fractionalDisabled: await fractional.isDisabled() };
   await boundary.selectOption('04:30');
-  await timeZone.selectOption('UTC');
+  await selectTimeZone(page, timeZone, 'UTC');
   const differentZone = { fractionalDisabled: await fractional.isDisabled(), saveDisabled: await save.isDisabled() };
-  await timeZone.selectOption('Asia/Shanghai');
+  await selectTimeZone(page, timeZone, 'Asia/Shanghai');
   await save.click();
   await modify.waitFor();
   const { current, lastSaved } = await read<BusinessDaySettingsVO>(endpoint);
@@ -321,6 +344,12 @@ test('作息例外冲突只列日期，历史非整点日界只在取消待生�
   expect(JSON.stringify({ whenUnchanged, conflict, inputAfterConflict, canCancel, differentZone, afterCancel }, null, 2) + '\n')
     .toMatchSnapshot('business-day-settings-legacy.json');
 });
+
+async function selectTimeZone(page: Page, field: Locator, zoneId: string) {
+  await field.fill(zoneId);
+  const result = page.getByRole('listbox').getByRole('option', { name: new RegExp('^' + RegExp.escape(zoneId) + ' ·') });
+  await result.click();
+}
 
 function waitForSettings(page: Page, method: 'GET' | 'PUT') {
   return page.waitForResponse(response => new URL(response.url()).pathname === endpoint && response.request().method() === method);

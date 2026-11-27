@@ -3,7 +3,6 @@ import { useMutation } from '@tanstack/react-query';
 import { queryClient } from '../../../app/providers';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
-import { DetailList } from '../../../components/common/DetailList';
 import { Dialog } from '../../../components/common/Dialog';
 import { FieldRow } from '../../../components/common/FieldRow';
 import { Segmented } from '../../../components/common/Segmented';
@@ -50,6 +49,7 @@ const timeLabel = (date: string | null) => date ? timeFormat.format(new Date(dat
 export function RuntimePanel({ connected }: { connected: boolean }) {
   const read = useGetRuntimeStatus(true);
   const [unverified, setUnverified] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [notice, setNotice] = useState<LaunchNotice>();
   const [confirmation, setConfirmation] = useState<UpdateLaunchModeDTO>();
   const requestLocked = useRef(false);
@@ -158,16 +158,16 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
     <h2 className="section-title">本地服务</h2>
     <section ref={panel} tabIndex={-1} className="panel stack settings-panel runtime-panel">
       <SettingsReadState read={read} onRetry={() => void refresh()} label="正在读取运行配置" rows={3} lastRowHeight={41}
-        failure="无法读取运行配置。" stale="保留上次读取的运行配置。" />
+        failure="无法读取运行配置。" stale />
       {data && <>
         <dl className="details-list">
-          <FieldRow label="运行状态" action={
-            <button type="button" className="runtime-refresh" onClick={() => void refresh()}
-              disabled={busy || !connected}>刷新</button>
-          }>
-            <UiStatusPill kind={!connected ? 'missing' : data.processKind === 'UNMANAGED' ? 'warning' : 'success'}>
-              {!connected ? '无法确认' : data.processKind === 'UNMANAGED' ? '运行中（非受管进程）' : '运行中'}
-            </UiStatusPill>
+          <FieldRow label={<span className="sr-only">运行状态</span>} action={<>
+            <Button type="button" variant="ghost" size="sm" className="runtime-refresh"
+              disabled={busy || !connected} onClick={() => void refresh()}>刷新</Button>
+            <Button type="button" variant="ghost" size="sm" aria-haspopup="dialog"
+              onClick={() => setDetailsOpen(true)}>服务诊断</Button>
+          </>}>
+            {connected ? '运行中' : '无法确认运行状态'}
           </FieldRow>
           <FieldRow label="启动方式">
             <div className="runtime-launch-controls">
@@ -181,12 +181,17 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
             </div>
           </FieldRow>
         </dl>
-        <RuntimeDetails data={data} />
+        {detailsOpen && <Dialog title="服务诊断" design className="settings-diagnostic-dialog"
+          close={() => setDetailsOpen(false)}>
+          <RuntimeDetails data={data} />
+        </Dialog>}
       </>}
     </section>
-    {confirmation && <Dialog title="恢复启动配置？" design showDesignClose={false}
+    {confirmation && <Dialog title="重写系统启动配置？" design showDesignClose={false}
       className="runtime-recovery-dialog" close={() => setConfirmation(undefined)}>
-      <p>将按「{modeNames[confirmation.mode]}」重写系统启动配置。当前服务继续运行。</p>
+      <dl className="details-list settings-diagnostic-list">
+        <FieldRow label="启动方式">{modeNames[confirmation.mode]}</FieldRow>
+      </dl>
       <div className="row justify-end">
         <Button variant="outline" onClick={() => setConfirmation(undefined)}>取消</Button>
         <Button disabled={disabled} onClick={() => submit(confirmation)}>确认恢复</Button>
@@ -208,7 +213,7 @@ function RuntimeDetails({ data }: { data: RuntimeStatusVO }) {
   const log = read.data?.data.data.logDirectory;
   const exit = data.lastExit;
 
-  return <DetailList expandLabel="查看服务详情" collapseLabel="收起服务详情">
+  return <dl className="details-list settings-diagnostic-list">
     <FieldRow label="最近检查">{timeLabel(data.checkedAt)}</FieldRow>
     <FieldRow label="服务地址">{data.serviceUrl}</FieldRow>
     <FieldRow label="进程来源">{origins[data.processKind]}</FieldRow>
@@ -219,5 +224,5 @@ function RuntimeDetails({ data }: { data: RuntimeStatusVO }) {
     {log
       ? <SettingsPathRow label="日志目录" value={log} />
       : <FieldRow label="日志目录">{read.isPending ? '正在读取' : '无法读取日志目录'}</FieldRow>}
-  </DetailList>;
+  </dl>;
 }

@@ -6,14 +6,16 @@
       "focused": true,
       "cacheMessages": 1,
       "moveDisabled": true,
-      "status": "状态待核实",
+      "status": [
+        "状态待核实"
+      ],
       "overflow": 0
     },
     "recovered": {
       "offset": 0,
       "focused": true,
       "cacheMessages": 0,
-      "status": "正常使用",
+      "status": [],
       "overflow": 0
     }
   },
@@ -24,14 +26,16 @@
       "focused": true,
       "cacheMessages": 1,
       "moveDisabled": true,
-      "status": "状态待核实",
+      "status": [
+        "状态待核实"
+      ],
       "overflow": 0
     },
     "recovered": {
       "offset": 0,
       "focused": true,
       "cacheMessages": 0,
-      "status": "正常使用",
+      "status": [],
       "overflow": 0
     }
   }

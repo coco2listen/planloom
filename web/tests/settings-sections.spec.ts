@@ -4,7 +4,7 @@ import { prepareWorkspace, test } from './isolated-server'
 const sections = [
   {
     category: '数据', endpoint: '/api/settings/planning-space',
-    loading: '正在读取规划空间', failure: '无法读取规划空间。',
+    loading: '正在读取规划空间', failure: '无法读取规划空间',
     loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
   },
   {
@@ -83,7 +83,7 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   await ai.getByRole('alert').filter({ hasText: '无法读取客户端安装状态。' }).waitFor()
   const stale = {
     clients: await ai.getByRole('heading', { level: 3 }).allTextContents(),
-    previouslyRead: await ai.getByText('保留上次读取的客户端安装状态。', { exact: true }).count(),
+    previouslyRead: await ai.getByText('缓存数据', { exact: true }).count(),
     availableActions: await ai.getByRole('button', { name: '全部安装', exact: true }).count(),
     installEnabled: await ai.getByRole('button', { name: '全部安装', exact: true }).evaluateAll(
       buttons => buttons.some(button => !(button as HTMLButtonElement).disabled)),
@@ -135,8 +135,7 @@ test('设置在核对当前进程的规划空间后才读取和修改业务日�
 
   await nav.waitFor()
   await modify.click()
-  await region('业务日期').getByRole('combobox', { name: '业务时区', exact: true })
-    .locator('option[value="Asia/Shanghai"]').waitFor({ state: 'attached' })
+  await region('业务日期').getByRole('combobox', { name: '业务时区', exact: true, disabled: false }).waitFor()
   await region('业务日期').getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
   const writing = page.waitForResponse(response => response.request().method() === 'PUT' &&
     new URL(response.url()).pathname === businessPath)
@@ -187,8 +186,9 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
   const scroll = []
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
-    await page.keyboard.press('Home')
-    await page.waitForFunction(() => scrollY === 0)
+    await page.goto(service.url + '/settings')
+    await Promise.all(sections.map(section => page.getByRole('region', { name: section.category, exact: true })
+      .getByRole('button', { name: section.ready, exact: true }).waitFor()))
     await page.mouse.move(viewport.width / 2, viewport.height / 2)
     const samples = [await inspectLayout()]
     const maxScroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
@@ -199,7 +199,9 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
       await page.waitForFunction(y => Math.abs(window.scrollY - y) <= 1, position)
       samples.push(await inspectLayout())
     }
-    await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    if (maxScroll > 0) {
+      await nav.getByRole('link', { name: '数据', exact: true }).and(nav.locator('[aria-current="location"]')).waitFor()
+    }
     const bottom = await nav.locator('[aria-current="location"]').textContent()
     await page.keyboard.press('Home')
     await page.waitForFunction(() => scrollY === 0)
@@ -321,7 +323,7 @@ test('设置断线与换进程时原区块位置不跳动，缓存状态只提�
       focused: await data.evaluate(element => document.activeElement === element),
       cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
       moveDisabled: await change.isDisabled(),
-      status: await data.getByText(/^(正常使用|状态待核实)$/).textContent(),
+      status: await data.getByText('状态待核实', { exact: true }).allTextContents(),
       overflow: await horizontalOverflow(page),
     }
     await service.restartInitialized()
@@ -331,7 +333,7 @@ test('设置断线与换进程时原区块位置不跳动，缓存状态只提�
       offset: await position() - before,
       focused: await data.evaluate(element => document.activeElement === element),
       cacheMessages: await page.getByRole('main').getByText(/^缓存数据(?:可能已过期。)?$/).count(),
-      status: await data.getByText(/^(正常使用|状态待核实)$/).textContent(),
+      status: await data.getByText('状态待核实', { exact: true }).allTextContents(),
       overflow: await horizontalOverflow(page),
     }
     observations.push({ width: viewport.width, offline, recovered })

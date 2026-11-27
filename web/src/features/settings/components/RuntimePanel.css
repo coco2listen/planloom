@@ -1,21 +1,9 @@
-.runtime-panel { gap: 0; }
-.runtime-panel > .ui-detail-list {
-  border-top: 1px solid var(--color-divider);
-  padding-block-start: var(--spacing-ui-2);
+.runtime-panel .details-list > div:first-child {
+  grid-template-columns: minmax(0, 1fr);
 }
-.runtime-panel .ui-detail-list > .details-list { margin-top: var(--spacing-ui-2); }
-.runtime-panel .ui-detail-list .details-list > div { min-height: 30px; padding-block: 2px; }
-.runtime-panel button.runtime-refresh { color: var(--color-ui-accent-strong); }
-.runtime-panel .runtime-refresh:not(:disabled):hover { text-decoration: underline; }
-.runtime-panel .runtime-refresh:disabled { opacity: .58; }
-.runtime-panel .settings-read-failure { margin-block: 8px 0; }
-.runtime-panel .settings-read-failure:only-child { margin-block: 0; padding-block: 12px; }
+
+.runtime-panel .details-list > div:first-child dt { position: absolute; }
+.runtime-panel .ui-field-action { flex-wrap: wrap; gap: var(--spacing-ui-1); }
 .runtime-launch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-ui-2); }
 .runtime-panel .ui-segmented > button { min-height: 26px; padding-block: 2px; }
-.runtime-panel .ui-status-pill { min-height: 28px; }
 .app-dialog.ui-dialog.runtime-recovery-dialog { width: min(400px, calc(100% - var(--spacing-ui-8))); }
-
-@media (max-width: 520px) {
-  .settings-panel.runtime-panel .details-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-ui-1); }
-  .runtime-panel .ui-detail-list .ui-field-row > dd { flex-wrap: wrap; }
-}

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, readFile, readdir, readlink, realpath, rename, symlink, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 import { parse } from 'smol-toml'
@@ -155,6 +155,7 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
   await openIntegration(page, service.url)
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
   const directory = panel.getByRole('textbox', { name: '项目目录' })
+  const edit = panel.getByRole('button', { name: /^编辑项目目录/ })
   const requests: string[] = []
   const late = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
@@ -172,18 +173,25 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
   const buttons = panel.getByRole('button', { name: /^(全部安装|安装 .* 集成)$/ })
   async function capture() {
     return {
-      invalid: await directory.getAttribute('aria-invalid'),
+      invalid: await directory.count() ? await directory.getAttribute('aria-invalid') : null,
       clients: await panel.getByRole('heading', { level: 3 }).allTextContents(),
       installation: await buttons.evaluateAll(items => items.map(item => (item as HTMLButtonElement).disabled)),
-      feedback: await panel.locator('.integration-project-input [role="status"]').allTextContents(),
+      feedback: await panel.locator('.integration-directory-feedback').allTextContents(),
     }
   }
   try {
+    await edit.press('Enter')
     await directory.fill(fixture.project)
     await directory.press('Enter')
-    await directory.press('Tab')
     await panel.getByText('可用', { exact: true }).waitFor()
+    await edit.waitFor()
     const available = await capture()
+    const shownPath = (await edit.innerText()).replace(basename(service.userHome), '临时目录')
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
+    await panel.getByRole('button', { name: '复制完整项目目录' }).click()
+    const copiedPath = (await page.evaluate(() => navigator.clipboard.readText())).replace(service.userHome, '~')
+    await edit.press('Enter')
+    const initialEdit = (await directory.inputValue()).replace(service.userHome, '~')
     await directory.fill('相对路径')
     const editing = await capture()
     await directory.press('Enter')
@@ -194,12 +202,13 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     await late.promise
     const checking = await capture()
     await directory.fill(fixture.project)
-    await directory.press('Tab')
+    await directory.press('Shift+Tab')
     await panel.getByText('可用', { exact: true }).waitFor()
+    await edit.waitFor()
     release.resolve()
     await finished.promise
     expect(JSON.stringify({
-      available, editing, invalid, checking, afterLateReply: await capture(), requests,
+      available, shownPath, copiedPath, initialEdit, editing, invalid, checking, afterLateReply: await capture(), requests,
       recordedDirectory: (await (await getStatus(page.request, service.url)).json()).data.recordedDirectory,
     }, null, 2) + '\n').toMatchSnapshot('integration-directory-check.json')
   } finally {
@@ -211,9 +220,7 @@ test('单行安装期间仅该行显示进度，详情可展开，读回成功�
   const fixture = await stageInstaller(service)
   await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
   await openIntegration(page, service.url)
-  await page.getByRole('textbox', { name: '项目目录' }).fill(fixture.project)
-  await page.getByRole('textbox', { name: '项目目录' }).press('Enter')
-  await page.getByText('可用', { exact: true }).waitFor()
+  await checkDirectory(page, fixture.project)
   const request = Promise.withResolvers<unknown>()
   const release = Promise.withResolvers<void>()
   await page.route('**/api/integrations/install', async route => {
@@ -222,25 +229,26 @@ test('单行安装期间仅该行显示进度，详情可展开，读回成功�
     await route.continue()
   })
   const codex = page.getByRole('region', { name: 'Codex', exact: true })
-  const claude = page.getByRole('region', { name: 'Claude Code', exact: true })
   try {
     await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
     const sent = await request.promise
     await codex.getByRole('button', { name: '安装中…' }).waitFor()
-    await claude.getByText('详情', { exact: true }).click()
     const pending = {
       codex: await codex.ariaSnapshot(),
-      claudeCanInstall: !await claude.getByRole('button', { name: '安装 Claude Code 集成' }).isDisabled(),
-      details: await claude.locator('details').evaluate(node => (node as HTMLDetailsElement).open),
       allDisabled: await page.getByRole('button', { name: '全部安装' }).isDisabled(),
-      inputDisabled: await page.getByRole('textbox', { name: '项目目录' }).isDisabled(),
+      inputDisabled: await page.getByRole('button', { name: /^编辑项目目录/ }).isDisabled(),
     }
+    const openDiagnostics = codex.getByRole('button', { name: '查看 Codex 集成诊断' })
+    await openDiagnostics.press('Enter')
+    const diagnostics = page.getByRole('dialog', { name: 'Codex 集成诊断' })
+    const details = await diagnostics.ariaSnapshot()
+    await diagnostics.getByRole('button', { name: '关闭' }).click()
     release.resolve()
     await codex.getByText('已安装', { exact: true }).waitFor()
     const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 MCP 与 Skill' })
     await toast.waitFor()
     expect(JSON.stringify({
-      request: sent, pending, result: await codex.ariaSnapshot(), toast: await toast.allTextContents(),
+      request: sent, pending: { ...pending, details }, result: await codex.ariaSnapshot(), toast: await toast.allTextContents(),
       recorded: (await (await getStatus(page.request, service.url)).json()).data.recordedDirectory.displayPath,
     }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-single-install.json')
   } finally {
@@ -373,6 +381,7 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   })
   let failureAfterEdit: string
   try {
+    await panel.getByRole('button', { name: /^编辑项目目录/ }).click()
     await panel.getByRole('textbox', { name: '项目目录' }).fill(otherProject)
     await claude.getByRole('button', { name: '部分失败' }).click()
     release.resolve()
@@ -408,10 +417,13 @@ async function openIntegration(page: Page, url: string) {
 }
 
 async function checkDirectory(page: Page, directory: string) {
+  const edit = page.getByRole('button', { name: /^编辑项目目录/ })
+  await edit.click()
   const input = page.getByRole('textbox', { name: '项目目录' })
   await input.fill(directory)
   await input.press('Enter')
   await page.getByText('可用', { exact: true }).waitFor()
+  await edit.waitFor()
 }
 
 test('从设置页单独安装和重装 Codex，分别核对待信任、发行包切换与重复安装', async ({ page, service }) => {
@@ -519,7 +531,7 @@ test('Codex 写入后显示待信任，重新检查已信任目录，两个视�
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await info.attach('目录待信任-' + viewport.width, { body: await page.screenshot({
       animations: 'disabled', path: info.outputPath('目录待信任-' + viewport.width + '.png'),
-      style: '.integration-project-input input { color: transparent }',
+      style: '.integration-directory-path { color: transparent }',
     }), contentType: 'image/png' })
     measured.push({
       viewport,
@@ -529,14 +541,14 @@ test('Codex 写入后显示待信任，重新检查已信任目录，两个视�
   await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
   await dialog.getByRole('button', { name: '重新检查' }).click()
   await codex.getByText('已安装', { exact: true }).waitFor()
-  await codex.getByText('详情', { exact: true }).click()
-  const details = codex.locator('details')
+  await codex.getByRole('button', { name: '查看 Codex 集成诊断' }).click()
+  const details = page.getByRole('dialog', { name: 'Codex 集成诊断' })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
   await details.getByRole('button', { name: '复制Skill 目录' }).click()
   await details.getByRole('status').filter({ hasText: '已复制' }).waitFor()
   const clipboard = await page.evaluate(() => navigator.clipboard.readText())
   expect(JSON.stringify({
-    before, feedback, measured, after: await codex.ariaSnapshot(), clipboard,
+    before, feedback, measured, after: await details.ariaSnapshot(), clipboard,
   }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-project-page.json')
 })
 

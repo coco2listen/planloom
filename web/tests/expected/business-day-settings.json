@@ -3,7 +3,7 @@
     {
       "state": "打开编辑",
       "boundary": "04:00",
-      "timeZone": "Asia/Shanghai",
+      "timeZone": "Asia/Shanghai · 中国时间",
       "noChange": true,
       "boundaryOptions": [
         "00:00",

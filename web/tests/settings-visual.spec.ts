@@ -9,9 +9,9 @@ import type { RelocationVO } from '../src/features/setup/types/setup';
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 
-async function overflow(page: Page, state: string) {
+async function overflow(page: Page, state: string, sizes = viewports) {
   const results = [];
-  for (const viewport of viewports) {
+  for (const viewport of sizes) {
     await page.setViewportSize(viewport);
     results.push({ state, width: viewport.width,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
@@ -64,9 +64,9 @@ test.describe('当前设置默认画板', () => {
 
       // 标题、目录和业务日期区块不含临时目录或进程状态，两张画板使用相同内容尺寸。
       const left = (width - 1120) / 2 - 8;
-      const region = { left, right: left + 1136, top: 75, bottom: 380 };
+      const region = { left, right: left + 1136, top: 75, bottom: 285 };
       const shiftPixels = 4;
-      const toleratedPixels = 9_700;
+      const toleratedPixels = 100;
       const layout = await componentEvidence(info, label + '-布局', actual, reference, region, region);
       const shifted = await componentEvidence(info, label + '-偏移校准', actual, reference,
         { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, region);
@@ -74,6 +74,10 @@ test.describe('当前设置默认画板', () => {
         pixels: layout.differingPixels, totalPixels: layout.totalPixels,
         withinTolerance: layout.differingPixels <= toleratedPixels,
         shiftedPixels: shifted.differingPixels, deliberateShiftRejected: shifted.differingPixels > toleratedPixels,
+        dividerRows: await page.locator('.settings-sections .details-list > div').evaluateAll(rows => rows.filter(row => {
+          const style = getComputedStyle(row);
+          return style.borderBlockStartWidth !== '0px' || style.borderBlockEndWidth !== '0px';
+        }).length),
         overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
     }
     expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('settings-p1-visual.json');
@@ -97,12 +101,40 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   await form.getByRole('textbox', { name: '新位置' }).fill(target);
   await form.getByRole('radio', { name: '在新位置新建空规划空间' }).check();
   await form.getByRole('checkbox', { name: '同时删除旧目录' }).check();
-  const danger = await readDialog(form, service.userHome);
-  const blockedBeforeConfirmation = await submit.isDisabled();
-  const layout = await overflow(page, '完整路径确认');
-  await form.getByLabel('输入旧目录完整路径确认').fill(service.workspace);
-  const response = page.waitForResponse(response => response.url().endsWith('/relocation') && response.request().method() === 'POST');
   await submit.click();
+  const removal = page.getByRole('alertdialog', { name: '将永久删除旧目录', exact: true });
+  await removal.waitFor();
+  const danger = await readDialog(removal, service.userHome);
+  const cancelFocused = await removal.getByRole('button', { name: '取消', exact: true })
+    .evaluate(button => document.activeElement === button);
+  const deleteButton = removal.getByRole('button', { name: '永久删除', exact: true });
+  const confirmation = removal.getByRole('textbox', { name: '旧目录完整路径', exact: true });
+  await confirmation.fill(service.workspace + '/');
+  const blockedBeforeConfirmation = await deleteButton.isDisabled();
+  const layout = await overflow(page, '完整路径确认', [...viewports, { width: 390, height: 844 }]);
+  await page.keyboard.press('Escape');
+  await removal.waitFor({ state: 'hidden' });
+  const afterEscape = {
+    pending: (await service.readWorkspace()).pendingRelocation ?? null,
+    focus: await page.evaluate(() => document.activeElement?.textContent?.trim()),
+  };
+  await submit.click();
+  await confirmation.fill(service.workspace);
+  const release = Promise.withResolvers<void>();
+  await page.route('**/api/settings/planning-space/relocation', async route => {
+    if (route.request().method() === 'POST') await release.promise;
+    await route.continue();
+  });
+  const response = page.waitForResponse(response => response.url().endsWith('/relocation') && response.request().method() === 'POST');
+  await deleteButton.click();
+  let whileSubmitting: { visible: boolean; confirmDisabled: boolean };
+  try {
+    await page.keyboard.press('Escape');
+    await removal.locator('form[aria-busy="true"]').waitFor();
+    whileSubmitting = { visible: await removal.isVisible(), confirmDisabled: await deleteButton.isDisabled() };
+  } finally {
+    release.resolve();
+  }
   const restartPrompt = page.getByRole('dialog', { name: '现在重启 Planloom？' });
   await restartPrompt.waitFor();
   const prompt = await readDialog(restartPrompt, service.userHome);
@@ -122,15 +154,16 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const afterCancel = { form: await readDialog(form, service.userHome),
     pending: (await service.readWorkspace()).pendingRelocation ?? null };
   await form.getByRole('button', { name: '取消', exact: true }).click();
-  await card.getByText('查看本地路径', { exact: true }).click();
-  const details = await card.getByRole('group').ariaSnapshot();
+  await card.getByRole('button', { name: '本地路径', exact: true }).click();
+  const paths = page.getByRole('dialog', { name: '本地路径', exact: true });
+  const details = await paths.ariaSnapshot();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url });
-  await card.getByRole('button', { name: '复制数据库文件', exact: true }).click();
-  await card.getByRole('status').filter({ hasText: '已复制' }).waitFor();
+  await paths.getByRole('button', { name: '复制数据库文件', exact: true }).click();
+  await paths.getByRole('status').filter({ hasText: '已复制' }).waitFor();
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(JSON.stringify({
     settingsPath: new URL(page.url()).pathname + new URL(page.url()).search,
-    invalid, blockedBeforeConfirmation, danger, layout, prompt, afterLater, reopened,
+    invalid, blockedBeforeConfirmation, cancelFocused, danger, layout, afterEscape, whileSubmitting, prompt, afterLater, reopened,
     submitted: { mode: submitted.mode, deleteOldDirectory: submitted.deleteOldDirectory,
       targetMatches: submitted.directory === target, fullPathMatches: submitted.confirmation === service.workspace },
     afterCancel, details: details.replaceAll(service.userHome, '<隔离目录>'),

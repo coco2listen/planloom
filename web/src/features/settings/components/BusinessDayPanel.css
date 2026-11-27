@@ -1,41 +1,116 @@
 .settings-business-title { min-height: 30px; }
 .settings-business-title button { min-height: 30px; padding: 4px 12px; }
-.settings-business-panel { gap: 0; }
-.settings-business-panel .details-list { border-bottom: 1px solid var(--color-divider); }
-.settings-business-panel dt { color: var(--color-ui-secondary); }
-.settings-business-panel:has(.settings-business-editor) .details-list { border-top: 1px solid var(--color-divider); }
+.settings-business-panel { gap: var(--spacing-ui-3); }
+.settings-business-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-ui-2) var(--spacing-ui-4);
+  margin: 0;
+}
+.settings-business-summary .ui-field-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-ui-2);
+  min-width: 0;
+}
+.settings-business-summary .ui-field-row dd { margin: 0; }
+.settings-business-summary .ui-field-row:last-child {
+  flex-basis: 100%;
+  color: var(--color-ui-secondary);
+  font-variant-numeric: tabular-nums;
+}
 .settings-business-editor {
   display: grid;
-  grid-template-columns: minmax(0, 360px) 120px minmax(max-content, 1fr);
+  grid-template-columns: minmax(0, 480px) minmax(max-content, 1fr);
   align-items: end;
-  gap: 12px;
-  padding-block: 7px 16px;
+  gap: var(--spacing-ui-3);
 }
-.settings-business-editor .field > span:first-child {
+.settings-business-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(6rem, 1fr);
+  align-items: end;
+  gap: var(--spacing-ui-3);
+}
+.settings-business-fields [data-slot="field"] { gap: var(--spacing-ui-1); }
+.settings-business-fields [data-slot="field-label"] {
   color: var(--color-ui-secondary);
   font-size: var(--text-ui-caption);
-  font-weight: 400;
 }
-.settings-business-select { position: relative; min-width: 0; }
-.settings-business-select > select { width: 100%; min-height: 36px; padding-inline-end: 26px; appearance: none; text-overflow: ellipsis; }
-.settings-business-select > svg { position: absolute; inset: 50% 10px auto auto; translate: 0 -50%; color: var(--color-ui-secondary); pointer-events: none; }
-.settings-business-conflicts { grid-column: 1 / -1; display: grid; gap: 12px; }
-.settings-business-conflict { min-inline-size: 0; padding: 8px 12px 12px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
-.settings-business-conflict legend { padding-inline: 4px; font-weight: 600; }
-.settings-business-conflict-values { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; overflow-wrap: anywhere; }
-.settings-business-conflict-actions { flex-wrap: wrap; margin-top: 8px; }
-.settings-business-conflict-actions button[aria-pressed="true"] {
-  border-color: var(--color-primary);
+.settings-business-fields [data-slot="native-select"] { min-height: 36px; }
+.settings-time-zone-input {
+  min-height: 36px;
+  border-color: var(--color-border-strong);
+  background: var(--color-card);
+}
+.settings-time-zone-input [data-slot="input-group-control"] { border: 0; background: transparent; outline: none; }
+.settings-time-zone-input [data-slot="button"] { min-height: 0; border-color: transparent; background: transparent; }
+.settings-time-zone-positioner { z-index: 50; }
+.settings-time-zone-popup {
+  width: min(var(--anchor-width), var(--available-width));
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  color: var(--color-foreground);
+  box-shadow: var(--shadow-ui-popover);
+}
+.settings-time-zone-list {
+  max-height: min(16rem, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-ui-1);
+}
+.settings-time-zone-group, .settings-time-zone-empty { padding: var(--spacing-ui-2); color: var(--color-ui-secondary); }
+.settings-time-zone-group { font-size: var(--text-ui-caption); }
+.settings-time-zone-empty:empty { display: none; }
+.settings-time-zone-empty + .settings-time-zone-list[data-empty] { padding: 0; }
+.settings-time-zone-option {
+  position: relative;
+  border-radius: var(--radius-md);
+  padding: var(--spacing-ui-1) var(--spacing-ui-6) var(--spacing-ui-1) var(--spacing-ui-2);
+  overflow-wrap: anywhere;
+  cursor: default;
+}
+.settings-time-zone-option[data-highlighted] { background: var(--color-accent); color: var(--color-accent-foreground); }
+.settings-time-zone-indicator { position: absolute; inset: 50% var(--spacing-ui-2) auto auto; translate: 0 -50%; }
+.settings-time-zone-indicator svg { width: 1rem; height: 1rem; }
+
+.settings-business-conflicts { grid-column: 1 / -1; display: grid; gap: var(--spacing-ui-3); }
+.settings-business-conflict { display: grid; gap: var(--spacing-ui-1); }
+.settings-business-conflict > span { font-weight: 500; }
+.settings-business-segments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-ui-1);
+  padding: var(--spacing-ui-1);
+  border-radius: var(--radius-lg);
+  background: var(--color-muted);
+}
+.settings-business-segments button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--spacing-ui-1) var(--spacing-ui-2);
+  min-width: 0;
+  padding-inline: var(--spacing-ui-2);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.settings-business-segments button:hover:not(:disabled) { background: var(--color-secondary); }
+.settings-business-segments button[aria-checked="true"] {
   background: var(--color-accent);
   color: var(--color-accent-foreground);
 }
+.settings-business-segments time { color: var(--color-ui-secondary); font-size: var(--text-ui-caption); }
 .settings-business-conflicts + .settings-business-actions { grid-column: 1 / -1; }
 .settings-business-editor .settings-business-actions button { min-height: 36px; }
+
 @media (max-width: 940px) {
-  .settings-business-editor { grid-template-columns: minmax(0, 360px) 120px; }
-  .settings-business-actions { grid-column: 1 / -1; }
+  .settings-business-editor { grid-template-columns: minmax(0, 480px); }
 }
 @media (max-width: 420px) {
-  .settings-business-editor { grid-template-columns: minmax(0, 1fr); }
-  .settings-business-panel .details-list > div { grid-template-columns: minmax(80px, auto) minmax(0, 1fr); }
+  .settings-business-fields { grid-template-columns: minmax(0, 1fr); }
 }

@@ -8,15 +8,16 @@
       "left": 152,
       "right": 1288,
       "top": 75,
-      "bottom": 380
+      "bottom": 285
     },
-    "toleratedPixels": 9700,
+    "toleratedPixels": 100,
     "shiftPixels": 4,
-    "pixels": 9639,
-    "totalPixels": 346480,
+    "pixels": 0,
+    "totalPixels": 238560,
     "withinTolerance": true,
-    "shiftedPixels": 10155,
+    "shiftedPixels": 4478,
     "deliberateShiftRejected": true,
+    "dividerRows": 0,
     "overflow": 0
   },
   {
@@ -28,15 +29,16 @@
       "left": 115,
       "right": 1251,
       "top": 75,
-      "bottom": 380
+      "bottom": 285
     },
-    "toleratedPixels": 9700,
+    "toleratedPixels": 100,
     "shiftPixels": 4,
-    "pixels": 9639,
-    "totalPixels": 346480,
+    "pixels": 0,
+    "totalPixels": 238560,
     "withinTolerance": true,
-    "shiftedPixels": 10155,
+    "shiftedPixels": 4478,
     "deliberateShiftRejected": true,
+    "dividerRows": 0,
     "overflow": 0
   }
 ]

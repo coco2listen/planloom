@@ -1,14 +1,18 @@
-import { ChevronDown, LoaderCircle } from 'lucide-react';
-import { useRef, useState, type Ref } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { useId, useRef, useState, type Ref, type RefObject } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { FieldRow } from '../../../components/common/FieldRow';
 import { Button } from '../../../components/ui/button';
+import { Field, FieldGroup, FieldLabel } from '../../../components/ui/field';
+import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { readBusinessDaySettingsResult, updateBusinessDaySettings, useGetBusinessDaySettings, useListTimeZones } from '../api/settings';
 import type { BusinessDaySettingsVO, BusinessDaySettingsOutcomeVO, UpdateBusinessDaySettingsDTO } from '../types/settings';
+import { BusinessDayConflictSegments } from './BusinessDayConflictSegments';
+import { BusinessTimeZonePicker } from './BusinessTimeZonePicker';
 import { SettingsReadState } from './SettingsReadState';
 import './BusinessDayPanel.css';
 
@@ -140,7 +144,7 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
     </div>
     <section className="panel stack settings-panel settings-business-panel">
       {!degraded && <SettingsReadState read={read} label="正在读取业务日期" rows={3}
-        failure="无法读取业务日期设置。" stale="保留上次读取的业务日期配置。" />}
+        failure="无法读取业务日期设置。" stale />}
       {data && <>
         {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
           retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
@@ -153,12 +157,12 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
               save.mutate(retry ?? { payload, ...key.headers(payload) });
             }
           }} />}
-        <dl className="details-list">
+        <dl className="settings-business-summary">
           {!edit && <>
             <FieldRow label="日界">{data.current.boundaryTime}</FieldRow>
-            <FieldRow label="业务时区">{zoneLabel(data.current)}</FieldRow>
+            <FieldRow label={<span className="sr-only">业务时区</span>}>{zoneLabel(data.current)}</FieldRow>
           </>}
-          <FieldRow label="当前业务日">{intervalText(data)}</FieldRow>
+          <FieldRow label={<span className="sr-only">当前业务日</span>}>{intervalText(data)}</FieldRow>
         </dl>
       </>}
     </section>
@@ -176,11 +180,12 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
 
 function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, firstChoiceRef, change, choose, cancel, submit }: {
   edit: Edit; canChange: boolean; busy: boolean; retry: boolean; locked: boolean;
-  submitRef: Ref<HTMLButtonElement>; firstChoiceRef: Ref<HTMLButtonElement>;
+  submitRef: Ref<HTMLButtonElement>; firstChoiceRef: RefObject<HTMLButtonElement | null>;
   change: (field: ConfigurationField, value: string) => void;
   choose: (field: ConfigurationField, choice: Choice) => void;
   cancel: () => void; submit: () => void;
 }) {
+  const boundaryId = useId();
   const zones = useListTimeZones();
   const items = zones.data?.data.data.items ?? [];
   const { conflict } = edit;
@@ -200,52 +205,37 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, fi
       event.preventDefault();
       if (canSave) submit();
     }}>
-      <label className="field">
-        <span>业务时区</span>
-        <span className="settings-business-select">
-          <select value={zoneId} disabled={locked || busy || conflict?.fields.includes('zoneId') || zones.isPending || zones.isError}
-            onChange={event => change('zoneId', event.target.value)}>
-            {!hasZone && <option value={zoneId} disabled>{zoneId}</option>}
-            {items.map(zone => <option key={zone.zoneId} value={zone.zoneId}>{zone.zoneId} · {zone.displayName}</option>)}
-          </select>
-          {zones.isPending ? <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-            : <ChevronDown size={14} aria-hidden="true" />}
-        </span>
-      </label>
-      <label className="field">
-        <span>日界（整点）</span>
-        <span className="settings-business-select">
-          <select autoFocus value={boundaryTime} disabled={locked || busy || conflict?.fields.includes('boundaryTime')}
+      <FieldGroup className="settings-business-fields">
+        <BusinessTimeZonePicker items={items} value={zoneId} loading={zones.isPending}
+          disabled={locked || busy || conflict?.fields.includes('zoneId') === true || zones.isPending || zones.isError}
+          onChange={value => change('zoneId', value)} />
+        <Field>
+          <FieldLabel htmlFor={boundaryId}>日界</FieldLabel>
+          <NativeSelect id={boundaryId} className="w-full" aria-label="日界（整点）" autoFocus
+            value={boundaryTime} disabled={locked || busy || conflict?.fields.includes('boundaryTime')}
             onChange={event => change('boundaryTime', event.target.value)}>
-            {!validBoundary && <option value={boundaryTime} disabled>{boundaryTime}</option>}
-            {fractionalCurrent && <option value={fractionalCurrent}>{fractionalCurrent}（当前值）</option>}
-            {wholeHours.map(hour => <option key={hour}>{hour}</option>)}
-          </select>
-          <ChevronDown size={14} aria-hidden="true" />
-        </span>
-      </label>
+            {!validBoundary && <NativeSelectOption value={boundaryTime} disabled>{boundaryTime}</NativeSelectOption>}
+            {fractionalCurrent && <NativeSelectOption value={fractionalCurrent}>{fractionalCurrent}（当前值）</NativeSelectOption>}
+            {wholeHours.map(hour => <NativeSelectOption key={hour}>{hour}</NativeSelectOption>)}
+          </NativeSelect>
+        </Field>
+      </FieldGroup>
       {conflict && <div className="settings-business-conflicts">
-        <p className="muted">请逐项选择要保留的值。当前值自 <time dateTime={lastSaved.effectiveFromDate}>
-          {effectiveLabel(lastSaved.effectiveFromDate)}</time>起生效。</p>
-        {conflict.fields.map((field, index) => <fieldset key={field} className="settings-business-conflict">
-          <legend>{fieldLabels[field]}冲突</legend>
-          <dl className="settings-business-conflict-values">
-            <dt>当前值</dt><dd>{lastSaved[field]}</dd>
-            <dt>我的修改</dt><dd>{edit.value[field]}</dd>
-          </dl>
-          <div className="row settings-business-conflict-actions">
-            <Button ref={index === 0 ? firstChoiceRef : undefined} type="button" variant="outline"
-              aria-pressed={conflict.choices[field] === 'current'} disabled={locked || busy}
-              onClick={() => choose(field, 'current')}>使用当前值</Button>
-            <Button type="button" variant="outline" aria-pressed={conflict.choices[field] === 'mine'} disabled={locked || busy}
-              onClick={() => choose(field, 'mine')}>保留我的修改</Button>
-          </div>
-        </fieldset>)}
+        {conflict.fields.map((field, index) => <div key={field} className="settings-business-conflict">
+          <span>{fieldLabels[field]}冲突</span>
+          <BusinessDayConflictSegments<Choice> label={fieldLabels[field] + '冲突'} value={conflict.choices[field]}
+            disabled={locked || busy} firstChoiceRef={index === 0 ? firstChoiceRef : undefined}
+            onChange={choice => choose(field, choice)} options={[
+              { value: 'current', label: <><span>当前值</span> <strong>{lastSaved[field]}</strong>
+                {' '}<time dateTime={lastSaved.effectiveFromDate}>{effectiveLabel(lastSaved.effectiveFromDate)}起生效</time></> },
+              { value: 'mine', label: <><span>我的修改</span> <strong>{edit.value[field]}</strong></> },
+            ]} />
+        </div>)}
       </div>}
       <div className="row justify-end settings-business-actions">
         <Button type="button" variant="outline" disabled={busy} onClick={cancel}>取消</Button>
         <Button type="submit" ref={submitRef} disabled={!canSave}>
-          {busy && <LoaderCircle size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{retry ? '按原请求重试' : '保存'}
+          {busy && <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{retry ? '按原请求重试' : '保存'}
         </Button>
       </div>
     </form>

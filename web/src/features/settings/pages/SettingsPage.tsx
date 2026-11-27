@@ -99,13 +99,14 @@ export function SettingsPage() {
         scrollY,
         documentHeight: document.documentElement.scrollHeight,
         viewportHeight: window.innerHeight,
+        categoryOffset: sectionNodes.length ? Number.parseFloat(getComputedStyle(sectionNodes[0].node).scrollMarginTop) : 0,
         positions: sectionNodes.map(({ category, node }) => ({ category, top: node.getBoundingClientRect().top + scrollY })),
       };
     }
     let layout = readLayout();
     function updateActive(scrollY: number) {
       const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight;
-      const current = layout.positions.findLast(({ top }) => top <= scrollY + 32);
+      const current = layout.positions.findLast(({ top }) => top <= scrollY + layout.categoryOffset + 16);
       setActive(atBottom ? 'data' : current?.category ?? 'business-day');
     }
     function updateLayout() {
@@ -159,11 +160,11 @@ export function SettingsPage() {
       <header className="settings-title">
         <h1 className="page-title">设置</h1>
         <div role="status" className={cached ? undefined : 'sr-only'}>
-          {cached && <><UiStatusPill kind="warning">缓存数据</UiStatusPill><span className="sr-only">可能已过期。</span></>}
+          {cached && <UiStatusPill kind="warning">缓存数据</UiStatusPill>}
         </div>
       </header>
       {degraded && <div className="settings-problem" role="status">
-        <TriangleAlert size={16} aria-hidden="true" />数据库暂时不可用，依赖数据库的设置无法读取或修改。
+        <TriangleAlert size={16} aria-hidden="true" />数据库不可用
       </div>}
       <div className="settings-grid">
         <nav className="sticky-sidebar settings-nav" aria-label="设置分类">

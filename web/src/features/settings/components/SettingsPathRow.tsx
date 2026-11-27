@@ -1,22 +1,35 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { FieldRow } from '../../../components/common/FieldRow';
 import type { LocalPath } from '../../setup/types/setup';
 
-export function SettingsPathRow({ label, value, displayLabel = label }: {
-  label: string; value: LocalPath; displayLabel?: string;
+export function shortSettingsPath(path: string) {
+  const segments = path.split('/').filter(Boolean);
+  return segments.length > 2 ? '…/' + segments.slice(-2).join('/') : path;
+}
+
+export function SettingsPathRow({ label, value, displayLabel = label, short = false, status }: {
+  label: string;
+  value: LocalPath;
+  displayLabel?: ReactNode;
+  short?: boolean;
+  status?: ReactNode;
 }) {
-  const [status, setStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
+  const path = short ? shortSettingsPath(value.displayPath) : value.displayPath;
   return <FieldRow label={displayLabel} action={<>
     <button type="button" className="ui-field-copy" aria-label={`复制${label}`} onClick={async () => {
       try {
         await navigator.clipboard.writeText(value.path);
-        setStatus('已复制');
+        setCopyStatus('已复制');
       } catch {
-        setStatus('复制失败');
+        setCopyStatus('复制失败');
       }
     }}>复制</button>
-    {status && <span role="status" className="ui-field-copy-status">{status}</span>}
+    {copyStatus && <span role="status" className="ui-field-copy-status">{copyStatus}</span>}
   </>}>
-    {value.displayPath}
+    {status ? <span className="settings-path-with-status">
+      <span className="settings-path-value">{path}</span>
+      {status}
+    </span> : path}
   </FieldRow>;
 }

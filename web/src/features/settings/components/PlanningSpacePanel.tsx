@@ -1,12 +1,15 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, Trash2 } from 'lucide-react';
 import { queryClient } from '../../../app/providers';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
-import { DetailList } from '../../../components/common/DetailList';
 import { Dialog } from '../../../components/common/Dialog';
 import { FieldRow } from '../../../components/common/FieldRow';
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogMedia, AlertDialogTitle,
+} from '../../../components/ui/alert-dialog';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { ProblemError } from '../../../lib/http';
@@ -18,6 +21,7 @@ import type { HealthVO } from '../types/health';
 import type { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { SettingsPathRow } from './SettingsPathRow';
 import { SettingsReadState } from './SettingsReadState';
+import './PlanningSpacePanel.css';
 
 type SpaceNotice = { label: string; title: string; path?: string; kind: 'error' | 'warning'; changeLocation?: boolean };
 type PendingRelocation = NonNullable<PlanningSpaceVO['pendingRelocation']>;
@@ -81,7 +85,8 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   const currentData = current.data?.data.data;
   const data = currentData ?? read.data?.data.data;
   const owner = data && data.appDirectory.path + '\n' + data.database.path;
-  const [dialog, setDialog] = useState<{ kind: 'change'; owner: string } | { kind: 'restart'; owner: string; relocation: PendingRelocation }>();
+  const [dialog, setDialog] = useState<{ kind: 'change' | 'details'; owner: string }
+    | { kind: 'restart'; owner: string; relocation: PendingRelocation }>();
   const [restartTarget, setRestartTarget] = useState<PendingRelocation>();
   const [notice, setNotice] = useState<SpaceNotice>();
   const enabled = verified && !restart.busy;
@@ -109,7 +114,7 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   return <>
     <div className="row between settings-section-heading">
       <h2 className="section-title">数据</h2>
-      {data && <Button variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
+      {data && <Button type="button" variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
         {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
         更换位置
       </Button>}
@@ -118,31 +123,32 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
       <SettingsReadState read={current.isError ? current : read} onRetry={() => {
         void read.refetch({ cancelRefetch: false });
         if (pid !== undefined) void current.refetch({ cancelRefetch: false });
-      }} label="正在读取规划空间" rows={2}
-        failure="无法读取规划空间。" stale="保留上次读取的规划空间。" />
+      }} label="正在读取规划空间" rows={2} failure="无法读取规划空间" stale />
       {data && <>
-        <dl className="details-list">
-          <SettingsPathRow label="规划空间位置" displayLabel="位置" value={data.location} />
-          <FieldRow label="状态">
-            <div className="row settings-space-status">
-              {notices.length === 0 && <UiStatusPill kind={verified ? 'success' : 'missing'}>
-                {verified ? '正常使用' : '状态待核实'}
-              </UiStatusPill>}
-              {notices.map(item => <UiStatusPill key={item.label + item.path}
-                kind={item.kind} onClick={() => setNotice(item)}>
-                {item.label}
-              </UiStatusPill>)}
-            </div>
-          </FieldRow>
+        <dl className="details-list settings-space-location">
+          <SettingsPathRow label="规划空间位置" displayLabel={<span className="sr-only">位置</span>} value={data.location} short
+            status={!verified && notices.length === 0 && <UiStatusPill kind="missing">状态待核实</UiStatusPill>} />
         </dl>
-        <DetailList expandLabel="查看本地路径" collapseLabel="收起本地路径">
+        {notices.length > 0 && <div className="row settings-space-status">
+          {notices.map(item => <UiStatusPill key={item.label + item.path}
+            kind={item.kind} onClick={() => setNotice(item)}>
+            {item.label}
+          </UiStatusPill>)}
+        </div>}
+        <button type="button" className="ui-field-copy justify-self-start" aria-haspopup="dialog" onClick={() => {
+          if (owner) setDialog({ kind: 'details', owner });
+        }}>本地路径</button>
+      </>}
+    </div>
+    {activeDialog?.kind === 'details' && data && <Dialog title="本地路径" design
+      className="settings-space-details-dialog" close={() => setDialog(undefined)}>
+        <dl className="details-list settings-diagnostic-list">
           <FieldRow label="云同步检测">{cloudStatus(data)}</FieldRow>
           <SettingsPathRow label="数据库文件" value={data.database} />
           <SettingsPathRow label="应用目录" value={data.appDirectory} />
           <SettingsPathRow label="日志目录" value={data.logDirectory} />
-        </DetailList>
-      </>}
-    </div>
+        </dl>
+    </Dialog>}
     {activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
       degraded={degraded || data.status !== 'AVAILABLE'}
       close={() => setDialog(undefined)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
@@ -150,8 +156,8 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
     {activeDialog?.kind === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-restart-dialog" design showDesignClose={false}
       close={() => setDialog(undefined)}>
       <div className="row justify-end">
-        <Button variant="outline" onClick={() => setDialog(undefined)}>稍后</Button>
-        <Button disabled={!enabled} onClick={() => startRestart(activeDialog.relocation)}>现在重启</Button>
+        <Button type="button" variant="outline" onClick={() => setDialog(undefined)}>稍后</Button>
+        <Button type="button" disabled={!enabled} onClick={() => startRestart(activeDialog.relocation)}>现在重启</Button>
       </div>
     </Dialog>}
     {notice && <DesignAlert kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
@@ -178,9 +184,12 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
   restart: (relocation: PendingRelocation) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const confirmationTrigger = useRef<HTMLButtonElement>(null);
+  const deletionPending = useRef(false);
   const [directory, setDirectory] = useState('');
   const [mode, setMode] = useState<RelocationVO['mode']>(degraded ? 'NEW' : 'MOVE');
   const [remove, setRemove] = useState(false);
+  const [removalOpen, setRemovalOpen] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [problem, setProblem] = useState<{ title: string; path?: string }>();
   const schedule = useMutation({
@@ -191,9 +200,11 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
       if (await cachePlanningSpace(response, operation.servicePid) && relocation) scheduled(relocation);
     },
     onError: async (error, request) => {
+      setRemovalOpen(false);
       setProblem({ title: error instanceof ProblemError ? error.message : '无法确认更换结果', path: request.input.directory });
       await queryClient.refetchQueries({ queryKey: planningSpaceQueryKey, type: 'active' });
     },
+    onSettled: () => { deletionPending.current = false; },
   });
   const cancel = useMutation({
     mutationFn: ({ servicePid, relocation }: { servicePid: number; relocation: PendingRelocation }) =>
@@ -211,37 +222,53 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
   const busy = schedule.isPending || cancel.isPending;
   const activeMode = degraded ? 'NEW' : mode;
   const confirmRemoval = !degraded && activeMode === 'NEW' && remove;
-  const canSubmit = enabled && !busy && directory.trim() !== '' && (!confirmRemoval || confirmation === data.directory);
+  const canSubmit = enabled && !busy && !pending && directory.trim() !== '';
+  const canDelete = canSubmit && confirmRemoval && confirmation === data.directory;
+  const showRemoval = removalOpen && confirmRemoval && !pending && !problem;
 
   useLayoutEffect(() => {
     if (degraded) {
       setMode('NEW');
       setRemove(false);
+      setRemovalOpen(false);
       setConfirmation('');
     }
   }, [degraded]);
 
   useLayoutEffect(() => {
-    if (!pending && !busy && !problem) input.current?.focus({ preventScroll: true });
-  }, [pending, busy, problem]);
+    if (pending && removalOpen) setRemovalOpen(false);
+    if (!pending && !busy && !problem && !removalOpen) input.current?.focus({ preventScroll: true });
+  }, [pending, busy, problem, removalOpen]);
+
+  function scheduleChange(deleteOldDirectory: boolean) {
+    if (deletionPending.current) return;
+    deletionPending.current = deleteOldDirectory;
+    schedule.mutate({ servicePid: pid, input: {
+      directory: directory.trim(), mode: activeMode, deleteOldDirectory,
+      confirmation: deleteOldDirectory ? confirmation : undefined,
+    } });
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit || pending) return;
-    schedule.mutate({ servicePid: pid, input: {
-      directory: directory.trim(), mode: activeMode, deleteOldDirectory: confirmRemoval,
-      confirmation: confirmRemoval ? confirmation : undefined,
-    } });
+    if (!canSubmit) return;
+    if (confirmRemoval) {
+      setConfirmation('');
+      setRemovalOpen(true);
+      return;
+    }
+    scheduleChange(false);
   }
 
   return <>
     <Dialog title={pending ? '已安排更换' : '更换规划空间位置'} design showDesignClose={false}
-      close={close} busy={busy} initialFocus={() => input.current} className={pending ? 'settings-restart-dialog' : 'settings-relocation-dialog'}>
+      close={close} busy={busy} initialFocus={() => input.current}
+      className={pending ? 'settings-restart-dialog' : `settings-relocation-dialog${showRemoval ? ' invisible' : ''}`}>
       {pending ? <>
         <dl className="settings-relocation-target"><FieldRow label="目标位置">{pending.directory}</FieldRow></dl>
         <div className="row justify-end">
-          <Button variant="outline" disabled={!enabled || busy} onClick={() => cancel.mutate({ servicePid: pid, relocation: pending })}>取消更换</Button>
-          <Button disabled={!enabled || busy} onClick={() => restart(pending)}>现在重启</Button>
+          <Button type="button" variant="outline" disabled={!enabled || busy} onClick={() => cancel.mutate({ servicePid: pid, relocation: pending })}>取消更换</Button>
+          <Button type="button" disabled={!enabled || busy} onClick={() => restart(pending)}>现在重启</Button>
         </div>
       </> : <form className="stack" onSubmit={submit}>
         <fieldset className="stack settings-relocation-fields" disabled={!enabled || busy}>
@@ -249,31 +276,57 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
             <Input ref={input} value={directory} required maxLength={4096} onChange={event => setDirectory(event.target.value)} />
           </label>
           <fieldset className="settings-relocation-options">
-            <legend>更换方式</legend>
+            <legend className="sr-only">更换方式</legend>
             <label className="row"><input type="radio" name="relocation-mode" checked={activeMode === 'MOVE'}
               disabled={degraded} onChange={() => setMode('MOVE')} />搬迁当前数据</label>
             <label className="row"><input type="radio" name="relocation-mode" checked={activeMode === 'NEW'}
               onChange={() => setMode('NEW')} />在新位置新建空规划空间</label>
           </fieldset>
           {!degraded && activeMode === 'NEW' && <label className="row">
-            <input type="checkbox" checked={remove} onChange={event => {
-              setRemove(event.target.checked);
-              setConfirmation('');
-            }} />同时删除旧目录
+            <input type="checkbox" checked={remove} onChange={event => setRemove(event.target.checked)} />同时删除旧目录
           </label>}
-          {confirmRemoval && <div className="settings-relocation-danger">
-            <strong>将永久删除旧目录</strong>
-            <code>{data.directory}</code>
-            <Input aria-label="输入旧目录完整路径确认" placeholder="输入旧目录完整路径确认"
-              value={confirmation} required maxLength={4096} onChange={event => setConfirmation(event.target.value)} />
-          </div>}
         </fieldset>
         <div className="row justify-end">
           <Button type="button" variant="outline" disabled={busy} onClick={close}>取消</Button>
-          <Button type="submit" variant={degraded ? 'default' : 'destructive'} disabled={!canSubmit}>确认更换</Button>
+          <Button type="submit" ref={confirmationTrigger} disabled={!canSubmit}>确认更换</Button>
         </div>
       </form>}
     </Dialog>
+    {showRemoval && <AlertDialog open onOpenChange={open => {
+      if (!open && !busy && !deletionPending.current) setRemovalOpen(false);
+    }}>
+      <AlertDialogContent size="sm" className="ui-theme settings-relocation-delete" overlayClassName="ui-alert-scrim"
+        onEscapeKeyDown={event => { if (busy || deletionPending.current) event.preventDefault(); }}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          if (!busy && !problem) confirmationTrigger.current?.focus({ preventScroll: true });
+        }}>
+        <AlertDialogHeader>
+          <AlertDialogMedia className="bg-destructive/10 text-destructive"><Trash2 aria-hidden="true" /></AlertDialogMedia>
+          <AlertDialogTitle>将永久删除旧目录</AlertDialogTitle>
+          <AlertDialogDescription asChild><code className="wrap-anywhere">{data.directory}</code></AlertDialogDescription>
+        </AlertDialogHeader>
+        <form className="grid gap-4" aria-busy={busy} onSubmit={event => {
+          event.preventDefault();
+          if (canDelete) scheduleChange(true);
+        }}>
+          <dl className="settings-relocation-target">
+            <FieldRow label="新位置">{directory.trim()}</FieldRow>
+          </dl>
+          <label className="field"><span>旧目录完整路径</span>
+            <Input value={confirmation} disabled={!enabled || busy} required maxLength={4096}
+              autoComplete="off" spellCheck={false} onChange={event => setConfirmation(event.target.value)} />
+          </label>
+          <AlertDialogFooter className="border-t-0 bg-transparent">
+            <AlertDialogCancel type="button" variant="ghost" disabled={busy}>取消</AlertDialogCancel>
+            <Button type="submit" variant="destructive" disabled={!canDelete}>
+              {busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
+              永久删除
+            </Button>
+          </AlertDialogFooter>
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>}
     {problem && <DesignAlert kind="error" title={problem.title} onClose={() => setProblem(undefined)}
       objects={problem.path ? <li>{problem.path}</li> : undefined} />}
   </>;

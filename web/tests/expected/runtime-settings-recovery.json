@@ -14,7 +14,7 @@
       "关闭"
     ]
   },
-  "confirmation": "- dialog \"恢复启动配置？\":\n  - banner:\n    - heading \"恢复启动配置？\" [level=2]\n  - paragraph: 将按「手动启动」重写系统启动配置。当前服务继续运行。\n  - button \"取消\"\n  - button \"确认恢复\"",
+  "confirmation": "- dialog \"重写系统启动配置？\":\n  - banner:\n    - heading \"重写系统启动配置？\" [level=2]\n  - term: 启动方式\n  - definition: 手动启动\n  - button \"取消\"\n  - button \"确认恢复\"",
   "afterCancel": {
     "unchangedPlist": "invalid plist",
     "manualFocused": true,

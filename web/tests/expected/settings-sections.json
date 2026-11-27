@@ -31,7 +31,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - alert:\n    - text: 无法读取规划空间。\n    - button \"重试\""
+        "aria": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - alert:\n    - text: 无法读取规划空间\n    - button \"重试\""
       },
       "recovered": 200,
       "retryAfterRecovery": 0
@@ -87,7 +87,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - textbox \"项目目录\":\n      - /placeholder: 输入目录的绝对路径\n    - status\n  - status \"正在读取客户端安装状态\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - button \"编辑项目目录\": 设置\n    - status\n  - status \"正在读取客户端安装状态\""
       },
       "controlsWhileLoading": 0,
       "failed": {
@@ -103,7 +103,7 @@
             "overflow": 0
           }
         ],
-        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - textbox \"项目目录\":\n      - /placeholder: 输入目录的绝对路径\n    - status\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
+        "aria": "- region \"AI 集成\":\n  - heading \"AI 集成\" [level=2]\n  - term: 项目目录\n  - definition:\n    - button \"编辑项目目录\": 设置\n    - status\n  - alert:\n    - text: 无法读取客户端安装状态。\n    - button \"重试\""
       },
       "recovered": 200,
       "retryAfterRecovery": 0

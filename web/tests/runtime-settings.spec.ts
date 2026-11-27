@@ -235,7 +235,7 @@ test('冲突直接显示实际启动方式，确认后才恢复损坏的配置',
     actions: await warning.getByRole('button').allTextContents(),
   }
   await warning.getByRole('button', { name: '关闭' }).click()
-  const recovery = page.getByRole('dialog', { name: '恢复启动配置？' })
+  const recovery = page.getByRole('dialog', { name: '重写系统启动配置？' })
   await manual.click()
   const confirmation = await recovery.ariaSnapshot()
   await recovery.getByRole('button', { name: '取消' }).click()
@@ -331,15 +331,15 @@ test('写入失败、launchctl 失败和超时各自显示原因与实际方式'
     .toMatchSnapshot('runtime-settings-failure-reasons.json')
 })
 
-test('用键盘展开和收起服务详情，复制日志目录的绝对路径', async ({ page, service }) => {
+test('用键盘打开和关闭服务诊断，复制日志目录的绝对路径', async ({ page, service }) => {
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const details = panel.locator('details')
-  const summary = details.locator('summary')
+  const trigger = panel.getByRole('button', { name: '服务诊断', exact: true })
+  const details = page.getByRole('dialog', { name: '服务诊断', exact: true })
   const log = (await service.readWorkspace()).logDirectory
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
-  const collapsed = await details.ariaSnapshot()
-  await summary.press('Enter')
+  const entry = await trigger.ariaSnapshot()
+  await trigger.press('Enter')
   await details.getByText(log.displayPath, { exact: true }).waitFor()
   const expanded = (await details.ariaSnapshot())
     .replaceAll(/\d{1,2}月\d{1,2}日\s+\d{2}:\d{2}/g, '<时间>')
@@ -357,9 +357,12 @@ test('用键盘展开和收起服务详情，复制日志目录的绝对路径',
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     })
   }
-  await summary.press('Space')
-  expect(JSON.stringify({ collapsed, expanded, copiedAbsolutePath: clipboard === log.path, sizes,
-    collapsedAgain: await details.ariaSnapshot() }, null, 2) + '\n')
+  await page.keyboard.press('Escape')
+  await details.waitFor({ state: 'hidden' })
+  await trigger.and(page.locator(':focus')).waitFor()
+  expect(JSON.stringify({ entry, expanded, copiedAbsolutePath: clipboard === log.path, sizes,
+    dialogAfterClose: await details.count(), restoredFocus: await trigger.evaluate(
+      element => element === document.activeElement) }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-details.json')
 })
 

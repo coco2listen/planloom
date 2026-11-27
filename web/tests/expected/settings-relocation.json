@@ -2,7 +2,8 @@
   "settingsPath": "/settings?category=data",
   "invalid": "- alertdialog \"新位置必须与当前规划空间、应用目录和日志目录分开\":\n  - heading \"新位置必须与当前规划空间、应用目录和日志目录分开\" [level=2]\n  - list:\n    - listitem: <隔离目录>/workspace\n  - button \"关闭\"",
   "blockedBeforeConfirmation": true,
-  "danger": "- dialog \"更换规划空间位置\":\n  - banner:\n    - heading \"更换规划空间位置\" [level=2]\n  - group:\n    - text: 新位置\n    - textbox \"新位置\": <隔离目录>/replacement\n    - group \"更换方式\":\n      - text: 更换方式\n      - radio \"搬迁当前数据\"\n      - text: 搬迁当前数据\n      - radio \"在新位置新建空规划空间\" [checked]\n      - text: 在新位置新建空规划空间\n    - checkbox \"同时删除旧目录\" [checked]\n    - text: 同时删除旧目录\n    - strong: 将永久删除旧目录\n    - code: <隔离目录>/workspace\n    - textbox \"输入旧目录完整路径确认\"\n  - button \"取消\"\n  - button \"确认更换\" [disabled]",
+  "cancelFocused": true,
+  "danger": "- alertdialog \"将永久删除旧目录\":\n  - heading \"将永久删除旧目录\" [level=2]\n  - code: <隔离目录>/workspace\n  - term: 新位置\n  - definition: <隔离目录>/replacement\n  - text: 旧目录完整路径\n  - textbox \"旧目录完整路径\"\n  - button \"取消\"\n  - button \"永久删除\" [disabled]",
   "layout": [
     {
       "state": "完整路径确认",
@@ -13,12 +14,25 @@
       "state": "完整路径确认",
       "width": 1366,
       "overflow": 0
+    },
+    {
+      "state": "完整路径确认",
+      "width": 390,
+      "overflow": 0
     }
   ],
+  "afterEscape": {
+    "pending": null,
+    "focus": "确认更换"
+  },
+  "whileSubmitting": {
+    "visible": true,
+    "confirmDisabled": true
+  },
   "prompt": "- dialog \"现在重启 Planloom？\":\n  - banner:\n    - heading \"现在重启 Planloom？\" [level=2]\n  - button \"稍后\"\n  - button \"现在重启\"",
   "afterLater": {
     "pendingStillOnServer": true,
-    "visible": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - button \"更换位置\"\n  - term: 位置\n  - definition:\n    - text: ~/workspace\n    - button \"复制规划空间位置\": 复制\n  - term: 状态\n  - definition: 正常使用\n  - group: 查看本地路径"
+    "visible": "- region \"数据\":\n  - heading \"数据\" [level=2]\n  - button \"更换位置\"\n  - term: 位置\n  - definition:\n    - text: ~/workspace\n    - button \"复制规划空间位置\": 复制\n  - button \"本地路径\""
   },
   "reopened": "- dialog \"已安排更换\":\n  - banner:\n    - heading \"已安排更换\" [level=2]\n  - term: 目标位置\n  - definition: <隔离目录>/replacement\n  - button \"取消更换\"\n  - button \"现在重启\"",
   "submitted": {
@@ -31,6 +45,6 @@
     "form": "- dialog \"更换规划空间位置\":\n  - banner:\n    - heading \"更换规划空间位置\" [level=2]\n  - group:\n    - text: 新位置\n    - textbox \"新位置\"\n    - group \"更换方式\":\n      - text: 更换方式\n      - radio \"搬迁当前数据\" [checked]\n      - text: 搬迁当前数据\n      - radio \"在新位置新建空规划空间\"\n      - text: 在新位置新建空规划空间\n  - button \"取消\"\n  - button \"确认更换\" [disabled]",
     "pending": null
   },
-  "details": "- group:\n  - text: 收起本地路径\n  - term: 云同步检测\n  - definition: 未检测到已知同步目录\n  - term: 数据库文件\n  - definition:\n    - text: ~/workspace/planloom.db\n    - button \"复制数据库文件\": 复制\n  - term: 应用目录\n  - definition:\n    - text: ~/app\n    - button \"复制应用目录\": 复制\n  - term: 日志目录\n  - definition:\n    - text: ~/app/logs\n    - button \"复制日志目录\": 复制",
+  "details": "- dialog \"本地路径\":\n  - banner:\n    - heading \"本地路径\" [level=2]\n    - button \"关闭\"\n  - term: 云同步检测\n  - definition: 未检测到已知同步目录\n  - term: 数据库文件\n  - definition:\n    - text: ~/workspace/planloom.db\n    - button \"复制数据库文件\": 复制\n  - term: 应用目录\n  - definition:\n    - text: ~/app\n    - button \"复制应用目录\": 复制\n  - term: 日志目录\n  - definition:\n    - text: ~/app/logs\n    - button \"复制日志目录\": 复制",
   "copiedDatabasePath": true
 }
