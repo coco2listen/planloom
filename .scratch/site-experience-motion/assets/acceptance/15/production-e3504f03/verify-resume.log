@@ -1,0 +1,17 @@
+Planloom 运行中（受管进程），PID 78987。
+task 真实详情与安装前一致
+goal 安装前无可抽读记录
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('main h1').first() to be visible[22m
+
+    at /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/15/browser-current.mjs:23:45 {
+  log: [ "  - waiting for locator('main h1').first() to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.3

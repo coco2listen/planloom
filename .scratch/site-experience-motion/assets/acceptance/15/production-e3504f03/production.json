@@ -1,0 +1,23 @@
+{
+  "app": "/Users/silas/Library/Application Support/Planloom",
+  "database": "/Users/silas/Planloom/planloom.db",
+  "backup": "/Users/silas/Library/Application Support/.planloom-release-backup.qzDz3nH0",
+  "port": 18080,
+  "merge": "e3504f038c6c8be505078d2a2d91fd2a9237e627",
+  "version": "0.0.1-local.e3504f03",
+  "release": "/Users/silas/workspace/planloom-release-e3504f03/dist/Planloom-0.0.1-local.e3504f03",
+  "jarSHA256": "0eab861668b87b9bcfba7b83152e21f3e9884ca24206f0f7503c87ba14712893",
+  "fallback": "/Users/silas/workspace/planloom-release-fallback-94a5f253/dist/Planloom-0.0.1-local.94a5f253",
+  "fallbackJarSHA256": "e8ac418b2e84c886a47497d45e0ce1aa16dc0ce45f392d7277dd04a1a449b699",
+  "schemaBefore": 9,
+  "runtime": {
+    "processKind": "MANAGED",
+    "pid": 80148,
+    "launchMode": "MANUAL"
+  },
+  "cliPid": 80148,
+  "health": "UP",
+  "schemaAfter": 9,
+  "integrity": "ok",
+  "restoredManualStopped": true
+}

@@ -1,0 +1,46 @@
+{
+  "packages": {
+    "old": {
+      "version": "0.0.1-local.3b9d1cca",
+      "sha256": "4cdd6f578c043c6e3eda62b6a1c15a6c931672dee7af03070759ae9698b45ac0"
+    },
+    "next": {
+      "version": "0.0.1-step15.rehearsal",
+      "sha256": "80ef870d1cae8394c779aca8e9e4eb74e726f136af390c1246b34fc7148a7b6b"
+    }
+  },
+  "before": {
+    "installed": {
+      "version": "0.0.1-local.3b9d1cca",
+      "sha256": "4cdd6f578c043c6e3eda62b6a1c15a6c931672dee7af03070759ae9698b45ac0",
+      "generation": ".program-dQqq2f"
+    },
+    "observed": {
+      "health": {
+        "status": "UP",
+        "service": "planloom",
+        "pid": 44697
+      },
+      "runtime": {
+        "pid": 44697,
+        "processKind": "MANAGED",
+        "launchMode": "MANUAL"
+      },
+      "launchdPid": 44697,
+      "cliPid": 44697,
+      "isolatedJob": true,
+      "space": {
+        "status": "AVAILABLE",
+        "sameDatabase": true
+      },
+      "releaseVersion": null
+    },
+    "task": {
+      "sameId": true,
+      "name": "发行升级保留任务",
+      "description": "从隔离 V8 版写入，核实升级后仍可读。"
+    }
+  },
+  "result": "失败",
+  "error": "Error: /usr/bin/sqlite3 执行失败（1）：Error: unable to open database file"
+}

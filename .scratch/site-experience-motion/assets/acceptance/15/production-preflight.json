@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1-local.3b9d1cca",
+  "jarSHA256": "4cdd6f578c043c6e3eda62b6a1c15a6c931672dee7af03070759ae9698b45ac0",
+  "app": "/Users/silas/Library/Application Support/Planloom",
+  "database": "/Users/silas/Planloom/planloom.db",
+  "launchd": "gui/501/com.planloom.local",
+  "state": "unloaded",
+  "port": 18080,
+  "sqliteVersion": "9",
+  "integrity": "ok",
+  "pendingRelocation": false
+}

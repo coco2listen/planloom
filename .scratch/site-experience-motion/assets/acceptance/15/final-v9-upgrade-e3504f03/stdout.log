@@ -1,0 +1,200 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+2026-11-26T09:01:24.578-07:00  INFO 73900 --- [           main] com.planloom.PlanloomApplication         : Starting PlanloomApplication v0.0.1-local.94a5f253 using Java 25.0.4.1 with PID 73900 (/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom/.program-coOLr3/server.jar started by silas in /private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom)
+2026-11-26T09:01:24.580-07:00  INFO 73900 --- [           main] com.planloom.PlanloomApplication         : The following 1 profile is active: "prod"
+2026-11-26T09:01:25.290-07:00  INFO 73900 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 50418 (http)
+2026-11-26T09:01:25.296-07:00  INFO 73900 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-26T09:01:25.296-07:00  INFO 73900 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-26T09:01:25.309-07:00  INFO 73900 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 702 ms
+2026-11-26T09:01:25.472-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.decision.model.entity.Decision"
+2026-11-26T09:01:25.489-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Goal"
+2026-11-26T09:01:25.529-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.Task"
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.18.1 
+2026-11-26T09:01:25.578-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.audit.model.entity.DeletionRecord"
+2026-11-26T09:01:25.597-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.PlanVersionItem".
+2026-11-26T09:01:25.597-07:00  WARN 73900 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.PlanVersionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:25.602-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.DraftRevisionItem".
+2026-11-26T09:01:25.602-07:00  WARN 73900 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.DraftRevisionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:25.714-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.AttributionCorrection"
+2026-11-26T09:01:25.764-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.repetition.model.entity.ReviewSequence"
+2026-11-26T09:01:25.774-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalLink"
+2026-11-26T09:01:25.830-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Milestone"
+2026-11-26T09:01:25.835-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Phase"
+2026-11-26T09:01:25.841-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeCondition"
+2026-11-26T09:01:25.851-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalPeriod"
+2026-11-26T09:01:25.876-07:00  WARN 73900 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeEvidence"
+2026-11-26T09:01:26.082-07:00  INFO 73900 --- [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page: class path resource [static/index.html]
+2026-11-26T09:01:26.121-07:00  INFO 73900 --- [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@31d0e481
+2026-11-26T09:01:26.513-07:00  INFO 73900 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/workspace/.planloom-workspace-d2f9c6d4-6e8b-4e18-b5a7-1e48775a0964/candidate/planloom.db (SQLite 3.53)
+2026-11-26T09:01:26.533-07:00  INFO 73900 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "main"."flyway_schema_history" does not exist yet
+2026-11-26T09:01:26.534-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.005s)
+2026-11-26T09:01:26.534-07:00  INFO 73900 --- [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "main"."flyway_schema_history" ...
+2026-11-26T09:01:26.541-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "main": << Empty Schema >>
+2026-11-26T09:01:26.560-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "1 - initial schema"
+2026-11-26T09:01:26.570-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "2 - schedule base template"
+2026-11-26T09:01:26.575-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "3 - remove planning space name"
+2026-11-26T09:01:26.578-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "4 - welcome progress"
+2026-11-26T09:01:26.579-07:00  INFO 73900 --- [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+2026-11-26T09:01:26.580-07:00  INFO 73900 --- [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+2026-11-26T09:01:26.581-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "5 - remove welcome step"
+2026-11-26T09:01:26.584-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "6 - remove schedule slot activity name"
+2026-11-26T09:01:26.589-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "7 - drop html snapshot state"
+2026-11-26T09:01:26.590-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "8 - business day settings write results"
+2026-11-26T09:01:26.590-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "main" to version "9 - goal and task soft deletion"
+2026-11-26T09:01:26.593-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 9 migrations to schema "main", now at version v9 (execution time 00:00.018s)
+2026-11-26T09:01:26.597-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T09:01:26.599-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T09:01:26.599-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T09:01:26.599-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T09:01:26.638-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T09:01:26.638-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T09:01:26.638-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T09:01:26.659-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.
+2026-11-26T09:01:26.664-07:00  INFO 73900 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:file:///private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/workspace/.planloom-workspace-d2f9c6d4-6e8b-4e18-b5a7-1e48775a0964/candidate/planloom.db?mode=ro&readonly_shm=1&immutable=1 (SQLite 3.53)
+2026-11-26T09:01:26.668-07:00  INFO 73900 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.001s)
+2026-11-26T09:01:26.671-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T09:01:26.671-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T09:01:26.671-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T09:01:26.671-07:00  INFO 73900 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T09:01:26.690-07:00  INFO 73900 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 50418 (http) with context path '/'
+2026-11-26T09:01:26.698-07:00  INFO 73900 --- [           main] com.planloom.PlanloomApplication         : Started PlanloomApplication in 2.293 seconds (process running for 2.57)
+2026-11-26T09:01:26.831-07:00  INFO 73900 --- [.1-50418-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-26T09:01:26.832-07:00  INFO 73900 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-11-26T09:01:26.832-07:00  INFO 73900 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-11-26T09:01:27.180-07:00  INFO 73900 --- [ionShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-11-26T09:01:27.183-07:00  INFO 73900 --- [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-11-26T09:01:27.194-07:00  INFO 73900 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T09:01:27.194-07:00  INFO 73900 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T09:01:27.194-07:00  INFO 73900 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T09:01:27.195-07:00  INFO 73900 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+2026-11-26T09:01:28.447-07:00  INFO 74034 --- [           main] com.planloom.PlanloomApplication         : Starting PlanloomApplication v0.0.1-local.e3504f03 using Java 25.0.4.1 with PID 74034 (/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom/.program-LGYXEN/server.jar started by silas in /private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom)
+2026-11-26T09:01:28.449-07:00  INFO 74034 --- [           main] com.planloom.PlanloomApplication         : The following 1 profile is active: "prod"
+2026-11-26T09:01:29.110-07:00  INFO 74034 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 50418 (http)
+2026-11-26T09:01:29.117-07:00  INFO 74034 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-26T09:01:29.117-07:00  INFO 74034 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-26T09:01:29.130-07:00  INFO 74034 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 655 ms
+2026-11-26T09:01:29.296-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.decision.model.entity.Decision"
+2026-11-26T09:01:29.312-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Goal"
+2026-11-26T09:01:29.350-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.Task"
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.18.1 
+2026-11-26T09:01:29.397-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.audit.model.entity.DeletionRecord"
+2026-11-26T09:01:29.414-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.PlanVersionItem".
+2026-11-26T09:01:29.414-07:00  WARN 74034 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.PlanVersionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:29.420-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.DraftRevisionItem".
+2026-11-26T09:01:29.420-07:00  WARN 74034 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.DraftRevisionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:29.530-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.AttributionCorrection"
+2026-11-26T09:01:29.570-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.repetition.model.entity.ReviewSequence"
+2026-11-26T09:01:29.579-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalLink"
+2026-11-26T09:01:29.630-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Milestone"
+2026-11-26T09:01:29.635-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Phase"
+2026-11-26T09:01:29.641-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeCondition"
+2026-11-26T09:01:29.651-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalPeriod"
+2026-11-26T09:01:29.675-07:00  WARN 74034 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeEvidence"
+2026-11-26T09:01:29.889-07:00  INFO 74034 --- [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page: class path resource [static/index.html]
+2026-11-26T09:01:29.928-07:00  INFO 74034 --- [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@31d0e481
+2026-11-26T09:01:30.508-07:00  INFO 74034 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:file:///private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/workspace/planloom.db?mode=ro&readonly_shm=1&immutable=1 (SQLite 3.53)
+2026-11-26T09:01:30.531-07:00  INFO 74034 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.007s)
+2026-11-26T09:01:30.534-07:00  INFO 74034 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T09:01:30.537-07:00  INFO 74034 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T09:01:30.537-07:00  INFO 74034 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T09:01:30.537-07:00  INFO 74034 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T09:01:30.556-07:00  INFO 74034 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 50418 (http) with context path '/'
+2026-11-26T09:01:30.563-07:00  INFO 74034 --- [           main] com.planloom.PlanloomApplication         : Started PlanloomApplication in 2.283 seconds (process running for 2.489)
+2026-11-26T09:01:30.606-07:00  INFO 74034 --- [.1-50418-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-26T09:01:30.607-07:00  INFO 74034 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-11-26T09:01:30.607-07:00  INFO 74034 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-11-26T09:01:30.956-07:00  INFO 74034 --- [ionShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-11-26T09:01:30.958-07:00  INFO 74034 --- [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-11-26T09:01:30.970-07:00  INFO 74034 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T09:01:30.970-07:00  INFO 74034 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T09:01:30.970-07:00  INFO 74034 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T09:01:30.971-07:00  INFO 74034 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.3)
+
+2026-11-26T09:01:32.228-07:00  INFO 74164 --- [           main] com.planloom.PlanloomApplication         : Starting PlanloomApplication v0.0.1-local.94a5f253 using Java 25.0.4.1 with PID 74164 (/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom/.program-GuppgX/server.jar started by silas in /private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/用户目录 &/Library/Application Support/Planloom)
+2026-11-26T09:01:32.230-07:00  INFO 74164 --- [           main] com.planloom.PlanloomApplication         : The following 1 profile is active: "prod"
+2026-11-26T09:01:32.890-07:00  INFO 74164 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 50418 (http)
+2026-11-26T09:01:32.896-07:00  INFO 74164 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-11-26T09:01:32.896-07:00  INFO 74164 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-11-26T09:01:32.906-07:00  INFO 74164 --- [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 653 ms
+2026-11-26T09:01:33.069-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.decision.model.entity.Decision"
+2026-11-26T09:01:33.086-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Goal"
+2026-11-26T09:01:33.124-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.Task"
+ _ _   |_  _ _|_. ___ _ |    _ 
+| | |\/|_)(_| | |_\  |_)||_|_\ 
+     /               |         
+                        3.5.18.1 
+2026-11-26T09:01:33.171-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.audit.model.entity.DeletionRecord"
+2026-11-26T09:01:33.190-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.PlanVersionItem".
+2026-11-26T09:01:33.190-07:00  WARN 74164 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.PlanVersionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:33.195-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : Can not find table primary key in Class: "com.planloom.dayplan.model.entity.DraftRevisionItem".
+2026-11-26T09:01:33.195-07:00  WARN 74164 --- [           main] c.b.m.core.injector.DefaultSqlInjector   : class com.planloom.dayplan.model.entity.DraftRevisionItem Not found @TableId annotation, Cannot use Mybatis-Plus 'xxById' Method.
+2026-11-26T09:01:33.310-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.AttributionCorrection"
+2026-11-26T09:01:33.346-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.repetition.model.entity.ReviewSequence"
+2026-11-26T09:01:33.358-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalLink"
+2026-11-26T09:01:33.408-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Milestone"
+2026-11-26T09:01:33.413-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.Phase"
+2026-11-26T09:01:33.421-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeCondition"
+2026-11-26T09:01:33.431-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.task.model.entity.TaskGoalPeriod"
+2026-11-26T09:01:33.456-07:00  WARN 74164 --- [           main] c.b.m.core.metadata.TableInfoHelper      : This primary key of "id" is primitive !不建议如此请使用包装类 in Class: "com.planloom.goal.model.entity.OutcomeEvidence"
+2026-11-26T09:01:33.669-07:00  INFO 74164 --- [           main] o.s.b.w.a.WelcomePageHandlerMapping      : Adding welcome page: class path resource [static/index.html]
+2026-11-26T09:01:33.707-07:00  INFO 74164 --- [           main] b.m.s.MybatisPlusApplicationContextAware : Register ApplicationContext instances org.springframework.boot.web.server.servlet.context.AnnotationConfigServletWebServerApplicationContext@31d0e481
+2026-11-26T09:01:34.098-07:00  INFO 74164 --- [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:sqlite:file:///private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-upgrade-Tb95eS/workspace/planloom.db?mode=ro&readonly_shm=1&immutable=1 (SQLite 3.53)
+2026-11-26T09:01:34.122-07:00  INFO 74164 --- [           main] o.f.core.internal.command.DbValidate     : Successfully validated 9 migrations (execution time 00:00.008s)
+2026-11-26T09:01:34.126-07:00  INFO 74164 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Starting...
+2026-11-26T09:01:34.128-07:00  INFO 74164 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-read - Start completed.
+2026-11-26T09:01:34.128-07:00  INFO 74164 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Starting...
+2026-11-26T09:01:34.128-07:00  INFO 74164 --- [           main] com.zaxxer.hikari.HikariDataSource       : planloom-write - Start completed.
+2026-11-26T09:01:34.149-07:00  INFO 74164 --- [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 50418 (http) with context path '/'
+2026-11-26T09:01:34.156-07:00  INFO 74164 --- [           main] com.planloom.PlanloomApplication         : Started PlanloomApplication in 2.096 seconds (process running for 2.312)
+2026-11-26T09:01:34.224-07:00  INFO 74164 --- [.1-50418-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-11-26T09:01:34.224-07:00  INFO 74164 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-11-26T09:01:34.225-07:00  INFO 74164 --- [.1-50418-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-11-26T09:01:34.552-07:00  INFO 74164 --- [ionShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-11-26T09:01:34.555-07:00  INFO 74164 --- [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-11-26T09:01:34.564-07:00  INFO 74164 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown initiated...
+2026-11-26T09:01:34.565-07:00  INFO 74164 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-read - Shutdown completed.
+2026-11-26T09:01:34.565-07:00  INFO 74164 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown initiated...
+2026-11-26T09:01:34.565-07:00  INFO 74164 --- [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : planloom-write - Shutdown completed.
