@@ -167,13 +167,6 @@ public interface ScheduleService {
     public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request);
 
     /**
-     * 检查是否已保存过作息基础模板。
-     *
-     * @return 有已保存的模板时为 true，包括空模板
-     */
-    public boolean hasSavedTemplate();
-
-    /**
      * 创建类别固定的自定义活动标签，并记录字段初始值。
      *
      * @param key 幂等键

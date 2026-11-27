@@ -1,5 +1,9 @@
 {
-  "unconfigured": "- region \"保存作息\":\n  - strong: 未配置\n  - button \"保存作息\"",
+  "unconfigured": {
+    "path": "/schedule",
+    "guideControls": 0,
+    "saveBar": "- region \"保存作息\":\n  - strong: 未配置\n  - button \"保存作息\""
+  },
   "draft": "- region \"保存作息\":\n  - strong: 1 处未保存\n  - button \"放弃\"\n  - button \"保存作息\"",
   "saving": "- region \"保存作息\":\n  - strong: 正在保存",
   "uncertain": "- region \"保存作息\":\n  - strong: 结果待核实\n  - button \"取消\"\n  - button \"按原请求重试\" [disabled]\n  - button \"读回作息\"",

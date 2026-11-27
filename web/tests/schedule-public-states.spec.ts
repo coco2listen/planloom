@@ -56,10 +56,14 @@ test('作息首次读取失败显示重试，放弃未保存草稿前确认', as
 
 test('作息保存响应丢失后读回并按原幂等键重试', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service);
-  await page.goto(service.url + '/schedule');
+  await page.getByRole('link', { name: '前往作息配置', exact: true }).click();
   const saveBar = page.getByRole('region', { name: '保存作息' });
   await saveBar.waitFor();
-  const unconfigured = await saveBar.ariaSnapshot();
+  const unconfigured = {
+    path: new URL(page.url()).pathname,
+    guideControls: await page.getByText(/首次引导|返回引导/).count(),
+    saveBar: await saveBar.ariaSnapshot(),
+  };
   await page.getByRole('button', { name: /基础模板 16:00 – 17:00/ }).click();
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   await editor.getByRole('button', { name: '工作', exact: true }).click();

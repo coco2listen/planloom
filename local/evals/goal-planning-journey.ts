@@ -270,10 +270,13 @@ async function readBrowser(service: IsolatedInstance, detail: Goal, list: TaskLi
     const page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai', viewport: { width: 1440, height: 900 } })
     const readUrl = (path: string) => page.waitForResponse(response => response.url() === service.url + path)
     const goalDetailRequest = readUrl('/api/goals/' + goalId)
-    const isTaskList = (url: URL) => url.origin === service.url && url.pathname === '/api/tasks' &&
-      url.searchParams.get('goalIds') === goalId
-    const goalRequest = page.waitForResponse(response => isTaskList(new URL(response.url())) &&
-      new URL(response.url()).searchParams.get('includeUnmetPredecessors') === 'true')
+    const readTaskList = () => page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return response.request().method() === 'GET' && url.origin === service.url && url.pathname === '/api/tasks' &&
+        url.searchParams.get('goalIds') === goalId && url.searchParams.get('status') === 'ALL' &&
+        url.searchParams.get('includeArchived') === 'true' && url.searchParams.get('includeUnmetPredecessors') === 'true'
+    })
+    const goalRequest = readTaskList()
     await page.goto(service.url + '/goals/' + goalId)
     const area = page.getByRole('region', { name: '关联任务', exact: true })
     const goalHeading = await page.getByRole('heading', { level: 1 }).innerText()
@@ -311,11 +314,10 @@ async function readBrowser(service: IsolatedInstance, detail: Goal, list: TaskLi
     if (!refPath) throw new Error('被阻塞任务缺少目标详情入口')
     const openedFromGoal = await readTask(refPath, () => refLink.click())
     const search = new URLSearchParams({ goalIds: JSON.stringify(goalId), status: 'all', includeArchived: 'true' })
-    const taskRequest = page.waitForResponse(response => isTaskList(new URL(response.url())) &&
-      !new URL(response.url()).searchParams.has('includeUnmetPredecessors'))
+    const taskRequest = readTaskList()
     await page.goto(service.url + '/tasks?' + search)
     const taskResponse = await taskRequest
-    const { data: ordinaryTaskList } = await taskResponse.json() as { data: TaskList }
+    const { data: taskPageList } = await taskResponse.json() as { data: TaskList }
     const rows = page.locator('.task-row-link')
     await rows.first().waitFor()
     const taskRows = await rows.evaluateAll(items => items.map(item => ({
@@ -333,13 +335,14 @@ async function readBrowser(service: IsolatedInstance, detail: Goal, list: TaskLi
       }
     }
     const query = (url: string) => new URL(url).searchParams
-    const ordinaryRows = list.items.map(({ unmetPredecessors, ...item }) => item)
+    const sameTaskList = (observed: TaskList) => observed.total === list.total &&
+      orderedJson(sorted(observed.items)) === orderedJson(sorted(list.items))
     return {
       goalHeading, goalFields, progress, goalRows, openedFromGoal: openedFromGoal.href, taskDetails, taskRows,
       sameApiReads: {
         goal: orderedJson(goalData) === orderedJson(detail),
-        goalTaskList: goalTaskList.total === list.total && orderedJson(sorted(goalTaskList.items)) === orderedJson(sorted(list.items)),
-        taskPageList: ordinaryTaskList.total === list.total && orderedJson(sorted(ordinaryTaskList.items)) === orderedJson(sorted(ordinaryRows)),
+        goalTaskList: sameTaskList(goalTaskList),
+        taskPageList: sameTaskList(taskPageList),
       },
       reads: [goalResponse, taskResponse].map(response => ({
         status: response.status(), goal: query(response.url()).get('goalIds') === goalId,

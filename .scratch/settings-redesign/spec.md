@@ -2,7 +2,7 @@
 
 Status: resolved
 
-2026-11-26。本规格中关于首次引导的要求由 [ADR 0018](../../docs/adr/0018-remove-first-run-guide.md) 取代，待实施。
+2026-11-26。本规格中关于首次引导的要求已由 [ADR 0018](../../docs/adr/0018-remove-first-run-guide.md) 取代。
 
 来源：2026-11-23 的 grilling 会话。依据是截图包 `Planloom-settings-HRcc5t`（54 张，43 个状态）、当前代码，以及 `schedule.figcraft` 的组织方式。问题 Q1–Q9、R2、R3、R4 全部确认。对照页：
 

@@ -524,7 +524,7 @@
         "goal": true,
         "statusFilter": "ALL",
         "includeArchived": "true",
-        "includeUnmetPredecessors": null
+        "includeUnmetPredecessors": "true"
       }
     ]
   }

@@ -70,21 +70,20 @@ async function cachePlanningSpace(response: ApiResponse<PlanningSpaceVO>, pid: n
   return true;
 }
 
-export function PlanningSpacePanel({ read, current, pid, verified, degraded, onboarding, restart }: {
+export function PlanningSpacePanel({ read, current, pid, verified, degraded, restart }: {
   read: ReturnType<typeof useGetPlanningSpace>;
-  current?: PlanningSpaceVO;
+  current: ReturnType<typeof useGetPlanningSpace>;
   pid?: number;
   verified: boolean;
   degraded: boolean;
-  onboarding: boolean;
   restart: ReturnType<typeof useRestartLocalService>;
 }) {
-  const data = current ?? read.data?.data.data;
+  const currentData = current.data?.data.data;
+  const data = currentData ?? read.data?.data.data;
   const owner = data && data.appDirectory.path + '\n' + data.database.path;
   const [dialog, setDialog] = useState<{ kind: 'change'; owner: string } | { kind: 'restart'; owner: string; relocation: PendingRelocation }>();
   const [restartTarget, setRestartTarget] = useState<PendingRelocation>();
   const [notice, setNotice] = useState<SpaceNotice>();
-  const canRelocate = !onboarding || degraded;
   const enabled = verified && !restart.busy;
   const notices = data ? spaceNotices(data, degraded) : [];
   const activeDialog = dialog?.owner === owner ? dialog : undefined;
@@ -110,13 +109,16 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, onb
   return <>
     <div className="row between settings-section-heading">
       <h2 className="section-title">数据</h2>
-      {canRelocate && data && <Button variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
+      {data && <Button variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
         {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
         更换位置
       </Button>}
     </div>
     <div className="panel stack settings-panel settings-space-panel">
-      <SettingsReadState read={read} label="正在读取规划空间" rows={2}
+      <SettingsReadState read={current.isError ? current : read} onRetry={() => {
+        void read.refetch({ cancelRefetch: false });
+        if (pid !== undefined) void current.refetch({ cancelRefetch: false });
+      }} label="正在读取规划空间" rows={2}
         failure="无法读取规划空间。" stale="保留上次读取的规划空间。" />
       {data && <>
         <dl className="details-list">
@@ -141,7 +143,7 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, onb
         </DetailList>
       </>}
     </div>
-    {canRelocate && activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
+    {activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
       degraded={degraded || data.status !== 'AVAILABLE'}
       close={() => setDialog(undefined)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
       restart={startRestart} />}
@@ -154,12 +156,12 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, onb
     </Dialog>}
     {notice && <DesignAlert kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
       objects={notice.path ? <li>{notice.path}</li> : undefined}
-      action={notice.changeLocation && canRelocate && enabled ? '更换位置' : undefined}
+      action={notice.changeLocation && enabled ? '更换位置' : undefined}
       confirm={() => { setNotice(undefined); openDialog(); }} />}
     {restart.state === 'failed' && restartTarget && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissNotice}
       action={enabled ? '重试' : undefined} confirm={() => startRestart(restartTarget)} />}
     {restart.state === 'relocation-changed' && <DesignAlert kind="warning" title="规划空间更换安排已变更，请核对当前安排。"
-      objects={current?.pendingRelocation ? <li>{current.pendingRelocation.directory}</li> : undefined}
+      objects={currentData?.pendingRelocation ? <li>{currentData.pendingRelocation.directory}</li> : undefined}
       onClose={restart.dismissNotice} action={enabled ? '查看更换安排' : undefined}
       confirm={() => { restart.dismissNotice(); openDialog(); }} />}
     {restart.state === 'incomplete' && <DesignAlert kind="warning" title="本地服务尚未重启" onClose={restart.dismissNotice} />}

@@ -196,16 +196,16 @@ export const test = base.extend<{
   },
 })
 
-// 普通业务页面回归使用既有业务日配置；首次引导本身由独立浏览器用例验证。
-export async function prepareWorkspace(page: Page, url: string, zoneId = 'Asia/Shanghai', boundaryTime = '04:00') {
-  await page.goto(url + '/welcome')
+// 在隔离数据库中设置业务时区和日界，供固定业务日期的用例使用。
+export async function prepareWorkspace(page: Page, url: string, zoneId = 'Asia/Shanghai', boundaryTime = '04:00',
+  entry: '/day' | '/settings' = '/day') {
   const origin = { Origin: url, 'Sec-Fetch-Site': 'same-origin' }
   const response = await page.request.get(url + '/api/settings/planning-space', { headers: origin })
   if (!response.ok()) throw new Error(await response.text())
   const { database, appDirectory } = (await response.json()).data as PlanningSpaceVO
   const temporaryRoot = await realpath(tmpdir())
   if (!database.path.startsWith(temporaryRoot + '/planloom-e2e-') || !appDirectory.path.startsWith(temporaryRoot + '/planloom-e2e-')) {
-    throw new Error('首次引导测试数据必须属于隔离规划空间')
+    throw new Error('业务日期测试数据必须属于隔离规划空间')
   }
   const clock = JSON.parse(await readFile(resolve(appDirectory.path, 'test-clock.json'), 'utf8')) as { instant: string }
   const local = new Intl.DateTimeFormat('en-CA', {
@@ -220,12 +220,11 @@ export async function prepareWorkspace(page: Page, url: string, zoneId = 'Asia/S
     db.exec('PRAGMA busy_timeout=2000')
     db.prepare('UPDATE day_boundary_setting SET zone_id=?, boundary_time=?, effective_from_date=? WHERE id=(SELECT MIN(id) FROM day_boundary_setting)')
       .run(zoneId, boundaryTime, effectiveFrom)
-    db.exec("UPDATE planning_space SET welcome_ai_skipped=1, welcome_completed_at=setup_completed_at WHERE id=1")
   } finally {
     db.close()
   }
-  await page.goto(url + '/day')
-  await page.waitForURL(/\/day\/\d{4}-\d{2}-\d{2}$/)
+  await page.goto(url + entry)
+  if (entry === '/day') await page.waitForURL(/\/day\/\d{4}-\d{2}-\d{2}$/)
 }
 
 export function templateFromLegacy(slots: { weekday: number; start: string; end: string; activityTagId: string; fixedOccupied: boolean }[]) {

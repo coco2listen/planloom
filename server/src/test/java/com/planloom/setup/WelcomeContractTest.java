@@ -9,7 +9,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -22,10 +21,9 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * 从 Web HTTP 入口核对首次引导的完成条件与持久化进度。
+ * 核对符合 Web 请求约定的旧首次引导接口均已退役。
  *
  * @author silas
  * @since 2026-11-21
@@ -60,72 +58,15 @@ class WelcomeContractTest {
     }
 
     @Test
-    void newCompletionRequiresTemplateAndVerifiedAiEvenWithLegacySkipFlag() throws Exception {
-        String initial = observe(send(get(WELCOME)));
-        String rejected = observe(complete("{\"aiSkipped\":true}"));
-        String after = observe(send(get(WELCOME)));
-        int saved = send(put("/api/schedule/template").header("Idempotency-Key", "welcome-template")
-            .contentType(MediaType.APPLICATION_JSON).content("""
-                {"baseSlots":[],"weekdayOverrides":[]}
-                """)).getResponse().getStatus();
-        String aiRequired = observe(complete("{\"aiSkipped\":true}"));
-        String readback = observe(send(get(WELCOME)));
+    void retiredWelcomeRoutesReturnNotFoundForWeb() throws Exception {
+        send(get("/api/health"));
+        String progress = observe(send(get(WELCOME)));
+        String complete = observe(send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"aiSkipped\":false}")));
 
-        assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, aiRequired, readback)).isEqualTo("""
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
-            422 application/problem+json WELCOME_STEP_INVALID
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
-            模板 201
-            422 application/problem+json WELCOME_STEP_INVALID
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}""");
-    }
-
-    @Test
-    void rejectsMissingNullExtraAndCoercedInput() throws Exception {
-        send(get(WELCOME));
-        String missing = observe(complete("{}"));
-        String explicitNull = observe(complete("{\"aiSkipped\":null}"));
-        String extra = observe(complete("{\"aiSkipped\":true,\"step\":\"FINISH\"}"));
-        String string = observe(complete("{\"aiSkipped\":\"true\"}"));
-        String number = observe(complete("{\"aiSkipped\":0}"));
-
-        assertThat(String.join("\n", missing, explicitNull, extra, string, number)).isEqualTo("""
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json MALFORMED_REQUEST
-            400 application/problem+json MALFORMED_REQUEST""");
-    }
-
-    @Test
-    void restrictsCompletionToWebWithCsrf() throws Exception {
-        String body = "{\"aiSkipped\":true}";
-        String withoutCsrf = observe(complete(body));
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        String mcpRead = observe(send(get(WELCOME).header("Authorization", "Bearer " + bearer)));
-        String mcpWrite = observe(send(post(COMPLETE).header("Authorization", "Bearer " + bearer)
-            .contentType(MediaType.APPLICATION_JSON).content(body)));
-
-        assertThat(String.join("\n", withoutCsrf, mcpRead, mcpWrite)).isEqualTo("""
-            403 application/problem+json;charset=UTF-8 REQUEST_REJECTED
-            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN
-            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN""");
-    }
-
-    @Test
-    void removedRoutesReturnNotFound() throws Exception {
-        send(get(WELCOME));
-        String step = observe(send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"step\":\"FINISH\"}")));
-        String replay = observe(send(post(WELCOME + "/replay")));
-
-        assertThat(String.join("\n", step, replay)).isEqualTo("""
+        assertThat(String.join("\n", progress, complete)).isEqualTo("""
             404 application/problem+json NOT_FOUND
             404 application/problem+json NOT_FOUND""");
-    }
-
-    private MvcResult complete(String body) throws Exception {
-        return send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request) throws Exception {
@@ -142,12 +83,8 @@ class WelcomeContractTest {
     }
 
     private String observe(MvcResult result) throws IOException {
-        int status = result.getResponse().getStatus();
         JsonNode body = json.readTree(result.getResponse().getContentAsString());
-        String outcome = status + " " + result.getResponse().getContentType() + " " + body.path("code").asString();
-        if (status != HttpStatus.OK.value()) {
-            return outcome;
-        }
-        return outcome + " " + body.path("data");
+        return result.getResponse().getStatus() + " " + result.getResponse().getContentType() + " "
+            + body.path("code").asString();
     }
 }

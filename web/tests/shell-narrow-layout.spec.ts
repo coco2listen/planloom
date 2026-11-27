@@ -56,9 +56,9 @@ test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', asy
   expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
 })
 
-test('已转交前端的未知路径可键盘返程，服务未匹配路径仍返回 Problem', async ({ page, service }) => {
+test('已转交前端的未知路径可键盘返程，服务旧书签返回 HTTP 404', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
-  const unknown = await page.request.get(service.url + '/unknown-workbench', { headers: { Accept: 'text/html' } })
+  const retired = await page.request.get(service.url + '/welcome', { headers: { Accept: 'text/html' } })
   const unmatched = await page.goto(service.url + '/day/2026-11-19/unmatched-view')
   const message = page.getByText(/^(Not Found|找不到这个页面)$/)
   await message.waitFor()
@@ -71,7 +71,7 @@ test('已转交前端的未知路径可键盘返程，服务未匹配路径仍�
     await page.waitForURL('**/day/2026-11-19')
     await message.waitFor({ state: 'hidden' })
   }
-  expect(JSON.stringify({ http: [unknown.status(), unknown.headers()['content-type'], (await unknown.json()).code],
+  expect(JSON.stringify({ http: [retired.status(), retired.headers()['content-type'], (await retired.json()).code],
     spa: [unmatched?.status(), await message.count(), focus, canReturn, new URL(page.url()).pathname],
   }) + '\n').toMatchSnapshot('shell-error-return.json')
 })
@@ -119,7 +119,7 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
   } finally { await context.close() }
 })
 
-test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面', async ({ page, service }) => {
+test('原设置入口、品牌和浏览器历史继续打开相应业务页面', async ({ page, service }) => {
   const location = () => {
     const { pathname, search } = new URL(page.url())
     return pathname + search
@@ -128,27 +128,10 @@ test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确�
   const brand = page.getByRole('link', { name: 'Planloom 首页', exact: true })
   const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
   const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: /^数据(?: |$)/ })
-  await page.goto(service.url + '/')
-  await page.getByRole('heading', { name: '欢迎使用 Planloom', exact: true }).waitFor()
-  const fresh = { location: location(), navigation: await nav.count() }
   await page.goto(service.url + '/setup')
   await page.waitForURL('**/settings?category=data')
   await data.waitFor()
-  const initial = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
-
-  await prepareWorkspace(page, service.url)
-  const progress = await page.request.get(service.url + '/api/welcome',
-    { headers: { 'Sec-Fetch-Site': 'same-origin', Origin: service.url } })
-  await page.goto(service.url + '/')
-  await day.waitFor()
-  const root = { location: location(), legacy: (await progress.json()).data }
-  await page.goto(service.url + '/welcome')
-  await page.getByRole('heading', { name: '目标', exact: true }).waitFor()
   await nav.waitFor()
-  const replay = location()
-  await page.goto(service.url + '/setup')
-  await page.waitForURL('**/settings?category=data')
-  await data.waitFor()
   const old = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
   await brand.focus()
   await page.keyboard.press('Enter')
@@ -170,7 +153,7 @@ test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确�
     return { location: location(), notice: await unavailable.textContent() }
   })
 
-  expect(JSON.stringify({ fresh, initial, root, replay, old, home, back, forward, degradedBack }, null, 2) + '\n')
+  expect(JSON.stringify({ old, home, back, forward, degradedBack }, null, 2) + '\n')
     .toMatchSnapshot('shell-entry-history.json')
 })
 

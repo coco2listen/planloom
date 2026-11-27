@@ -1,8 +1,5 @@
 import { chromium } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
-import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import type { z } from 'zod/v4'
 import type { goalDetailResponse, routeChangeResponse } from '../../../src/mcp/goal-responses.ts'
 import type { WorkflowCase, WorkflowTrace } from '../../goal-workflow-cases.ts'
@@ -51,25 +48,7 @@ function readBeforeWrite(trace: WorkflowTrace, write: Call | undefined, reads: s
     completed.has(starts[index].id))
 }
 
-async function startWelcome(service: IsolatedInstance, evidence: string) {
-  const repo = fileURLToPath(new URL('../../../../', import.meta.url))
-  const project = join(service.home, 'web-review')
-  await mkdir(project)
-  await service.prepareIntegrationRelease(repo)
-  const codex = execFileSync('/usr/bin/which', [process.env.PLANLOOM_EVAL_CODEX ?? 'codex'], { encoding: 'utf8' }).trim()
-  await writeFile(join(service.app, 'integration-programs.json'), JSON.stringify({ node: process.execPath, codex }), { mode: 0o600 })
-  await appendFile(join(service.env.CODEX_HOME!, 'config.toml'),
-    '\n[projects.' + JSON.stringify(project) + ']\ntrust_level = "trusted"\n')
-  const installed = await service.data('/api/integrations/install', {
-    method: 'POST', body: { directory: project, items: [{ client: 'CODEX', kind: 'MCP' }, { client: 'CODEX', kind: 'SKILL' }] },
-  })
-  await writeFile(join(evidence, 'web-review-install.json'), JSON.stringify(installed, null, 2) + '\n', { mode: 0o600 })
-  await service.data('/api/schedule/template', { method: 'PUT', body: { baseSlots: [], weekdayOverrides: [] } })
-  return service.data<{ completedAt: string | null }>('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
-}
-
 async function confirmInChromium(service: IsolatedInstance, proposal: Proposal, evidence: string) {
-  const welcome = await startWelcome(service, evidence)
   const browser = await chromium.launch({ env: service.env })
   try {
     const context = await browser.newContext({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
@@ -90,7 +69,6 @@ async function confirmInChromium(service: IsolatedInstance, proposal: Proposal, 
       const notice = page.getByRole('status').filter({ hasText: /已执行/ })
       await notice.waitFor()
       return {
-        officialWelcome: Boolean(welcome.completedAt),
         openedReturnedPath: new URL(page.url()).pathname === proposal.webPath,
         matchingReview: shown === proposal.pendingChangeId,
         confirmStatus: response.status(),

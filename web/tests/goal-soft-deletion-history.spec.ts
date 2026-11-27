@@ -21,7 +21,8 @@ const retainedName = '已另行归属的任务';
 test.use({ initialJar: legacyJar, initialClock: '2026-11-19T04:00:00Z' });
 
 test('升级后可从 Web 删除有历史的目标并查看原计划、执行和投入，既有幂等请求仍可重放', async ({ page, service }, info) => {
-  const { data, request, mcp } = await goalTestSession(page, service);
+  // 在旧版本通过设置页面建立 Web 会话，当前版本重启后再验证业务路由。
+  const { data, request, mcp } = await goalTestSession(page, service, undefined, undefined, legacyJar ? '/settings' : '/day');
   const response = (reply: Awaited<ReturnType<typeof request>>) => [reply.status, reply.body.code];
   const targetInput = { name: targetName };
   const targetKey = 'legacy-create-target';
@@ -231,10 +232,16 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   await scope.getByText(targetName, { exact: true }).waitFor();
   const scopedKpi = await page.getByRole('term').filter({ hasText: '总实际投入' }).locator('..').innerText();
   const statsOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const reloaded = await scope.innerText();
   const screenshot = info.outputPath('historical-goal-stats.png');
   await page.screenshot({ path: screenshot, animations: 'disabled' });
   await info.attach('已删除目标的历史统计', { path: screenshot, contentType: 'image/png' });
-  expect(JSON.stringify({ historyNotice, taskImpact, plan, linkedRecord, dayOverflow,
-    group: group.split('\n'), label, activeScope, reloaded: await scope.innerText(), scopedKpi, statsOverflow }, null, 2) + '\n')
+  // 本地自然日已进入 22 日，升级前的 04:00 日界仍使首页进入 21 日。
+  await service.setClock('2026-11-21T17:00:00Z');
+  await page.goto(service.url);
+  await page.getByRole('heading', { name: '21日 星期六', exact: true }).waitFor();
+  const home = new URL(page.url()).pathname;
+  expect(JSON.stringify({ home, historyNotice, taskImpact, plan, linkedRecord, dayOverflow,
+    group: group.split('\n'), label, activeScope, reloaded, scopedKpi, statsOverflow }, null, 2) + '\n')
     .toMatchSnapshot('goal-soft-deletion-history-browser.json');
 });

@@ -129,13 +129,13 @@ public class SettingsController {
     }
 
     /**
-     * 列出首次引导和设置表单可选的业务时区。
+     * 列出业务日期设置表单可选的业务时区。
      *
      * @return 时区标识、中文显示名称及查询时刻的偏移
      */
     @Operation(
         summary = "列出业务时区候选",
-        description = "Time zone candidates for the welcome guide and the business day settings dialog, from java.time "
+        description = "Time zone candidates for the business day settings dialog, from java.time "
             + "ZoneId.getAvailableZoneIds(). offsetMinutes is the offset at the server current time for"
             + " display only and is not a fixed yearly offset; displayName is the Chinese display name."
             + " Clients submit and the backend computes with zoneId only, never with a display name or "

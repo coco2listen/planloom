@@ -1,12 +1,10 @@
-import { Link } from '@tanstack/react-router';
-import { ChevronRight, House, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { EntryPill, UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
 import { useGetHealth } from '../../settings/api/health';
-import { useWelcomeProgress } from '../../setup/api/setup';
 import { schedulePageQueryKey, useGetSchedulePage } from '../api/schedule';
 import { SchedulePreferencesDialog } from '../components/SchedulePreferencesDialog';
 import { ScheduleWeekMatrix } from '../components/ScheduleWeekMatrix';
@@ -27,8 +25,6 @@ export function SchedulePage() {
   const data = schedule.data?.data.data;
   const health = useGetHealth(undefined, false);
   const status = health.data?.data.data;
-  const welcome = useWelcomeProgress(status?.status === 'UP' && !health.isError, status?.pid);
-  const onboarding = welcome.data && !welcome.data.completedAt;
 
   async function readLatest() {
     const latest = await schedule.refetch({ throwOnError: true, cancelRefetch: false });
@@ -44,17 +40,16 @@ export function SchedulePage() {
     <ScheduleReadState pending={schedule.isPending || (!!data && !space && !identityError)} fetching={schedule.isFetching}
       error={!data ? schedule.error ?? undefined : identityError ?? undefined} retry={() => void retry().catch(() => {})} />
     {space && <ScheduleWorkspace key={space} space={space} pid={status?.pid} data={data} readLatest={readLatest}
-      suspended={suspended} onboarding={!!onboarding} />}
+      suspended={suspended} />}
   </main>;
 }
 
-function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding }: {
+function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
   space: string;
   pid?: number;
   data: SchedulePageVO | undefined;
   readLatest: () => Promise<SchedulePageVO>;
   suspended: boolean;
-  onboarding: boolean;
 }) {
   const [panel, setPanel] = useState<'tags' | 'preferences' | 'restore'>();
   const [highlighted, setHighlighted] = useState<GridLocation>();
@@ -95,10 +90,6 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
               : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
               : <UiStatusPill kind="saved">已保存</UiStatusPill>}
           </span>
-          {onboarding && <nav className="schedule-welcome-breadcrumb" aria-label="首次引导 › 作息">
-            <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
-            <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">作息</span>
-          </nav>}
         </div>
         <div className="schedule-page-actions">
           {suggestions.length > 0 && <Button variant="pill-primary" disabled={disabled || template.cellDirty}

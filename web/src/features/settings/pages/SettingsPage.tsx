@@ -1,14 +1,9 @@
-import { Link } from '@tanstack/react-router';
-import { Check, ChevronRight, House, TriangleAlert } from 'lucide-react';
+import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
-import { Feedback } from '../../../components/common/Feedback';
-import { Button } from '../../../components/ui/button';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
-import { useGetPlanningSpace, useWelcomeProgress } from '../../setup/api/setup';
-import { useCompleteWelcome } from '../../setup/hooks/useCompleteWelcome';
-import { useWelcomeSettings } from '../../setup/hooks/useWelcomeSettings';
+import { useGetPlanningSpace } from '../../setup/api/setup';
 import { useGetHealth, useServiceUnavailable, WorkspaceAdmissionContext } from '../api/health';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
@@ -47,11 +42,9 @@ export function SettingsPage() {
   const cached = useServiceUnavailable() && planningSpace.data !== undefined && restart.state !== 'offline';
   const pid = health.data?.data.data.pid;
   const currentPlanning = useGetPlanningSpace({ pid, enabled: connected && pid !== undefined });
-  const planningVerified = connected && currentPlanning.isSuccess && (degraded || !workspace.readOnly);
-  const progress = useWelcomeProgress(connected && !degraded, pid);
-  const onboarding = !(progress.data?.completedAt || (workspace.readOnly && workspace.admitted));
-  const settings = useWelcomeSettings(onboarding, health, planningSpace);
-  const finish = useCompleteWelcome(pid);
+  const workspaceReady = workspace.workspace !== undefined && !workspace.readOnly;
+  const unavailableWorkspace = currentPlanning.data?.data.data.status === 'UNAVAILABLE';
+  const planningVerified = connected && currentPlanning.isSuccess && (workspaceReady || degraded || unavailableWorkspace);
   const [active, setActive] = useState<SettingsCategory>(degraded ? 'data' : category ?? 'business-day');
   const content = useRef<HTMLDivElement>(null);
   const wasDegraded = useRef(false);
@@ -168,17 +161,7 @@ export function SettingsPage() {
         <div role="status" className={cached ? undefined : 'sr-only'}>
           {cached && <><UiStatusPill kind="warning">缓存数据</UiStatusPill><span className="sr-only">可能已过期。</span></>}
         </div>
-        {onboarding && (settings.passed === 4
-          ? <Button variant="pill-primary" disabled={!progress.data || progress.isError || restart.busy || finish.isPending}
-              onClick={() => finish.mutate(true, { onError: () => void settings.refresh() })}>
-              设置完成，返回引导
-            </Button>
-          : <nav className="settings-welcome-breadcrumb" aria-label={`首次引导 › 设置 ${settings.passed}/4`}>
-              <House size={13} aria-hidden="true" /><Link to="/welcome" search={{}} state={{ welcomeReturn: true }}>首次引导</Link>
-              <ChevronRight size={12} aria-hidden="true" /><span aria-current="page">设置 {settings.passed}/4</span>
-            </nav>)}
       </header>
-      {onboarding && <Feedback error={finish.error ?? progress.error} retry={!degraded && progress.isError ? () => void progress.refetch() : undefined} />}
       {degraded && <div className="settings-problem" role="status">
         <TriangleAlert size={16} aria-hidden="true" />数据库暂时不可用，依赖数据库的设置无法读取或修改。
       </div>}
@@ -191,20 +174,18 @@ export function SettingsPage() {
               jumpTo(key, true);
             }}>
             <span>{title}</span>
-            {onboarding && <span className="settings-check" data-passed={settings.issues[key] === null}>
-              {settings.issues[key] ?? <Check size={15} role="img" aria-label="通过" />}
-            </span>}
             {key === active && <ChevronRight className="settings-active-chevron" size={14} aria-hidden="true" />}
           </a>)}
         </nav>
         <div className="settings-sections" ref={content}>
           {sections.map(({ category: key, title }) => <section key={key} id={sectionId(key)} tabIndex={-1}
             aria-label={title} className="stack">
-            {key === 'business-day' && <BusinessDayPanel key={workspace.generation} canChange={connected && !degraded && !restart.busy && !workspace.readOnly} degraded={degraded} />}
+            {key === 'business-day' && <BusinessDayPanel key={workspace.generation} workspaceReady={workspaceReady}
+              canChange={workspaceReady && !restart.busy} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}
-            {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} onboarding={onboarding} />}
-            {key === 'data' && <PlanningSpacePanel read={planningSpace} current={currentPlanning.data?.data.data}
-              pid={pid} verified={planningVerified} degraded={degraded} onboarding={onboarding} restart={restart} />}
+            {key === 'local-service' && <RuntimePanel connected={connected && !restart.busy} />}
+            {key === 'data' && <PlanningSpacePanel read={planningSpace} current={currentPlanning}
+              pid={pid} verified={planningVerified} degraded={degraded} restart={restart} />}
           </section>)}
         </div>
       </div>

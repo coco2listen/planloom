@@ -141,7 +141,6 @@ await isolatedRoot(async root => {
       baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: tag.activityTagId, fixedOccupied: false }],
       weekdayOverrides: [],
     } })
-    await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     const reviewTask = await read<{ outcome: string; data: { taskId: string } }>('create_task', {
       name: '数列独立回忆', activityTagId: tag.activityTagId, needsReview: true,
       executionScope: '数列两章公式、例题与模拟实践', completionCriteria: '闭卷回忆并独立完成两章、例题与实践', estimatedMinutes: 30,
