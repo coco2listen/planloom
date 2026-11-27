@@ -1,6 +1,6 @@
 import { Combobox } from '@base-ui/react/combobox';
 import { Check, ChevronDown, LoaderCircle } from 'lucide-react';
-import { useId, useMemo, useRef } from 'react';
+import { useId, useMemo, useRef, type RefObject } from 'react';
 import { Field, FieldLabel } from '../../../components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '../../../components/ui/input-group';
 import type { TimeZoneListVO } from '../types/settings';
@@ -29,8 +29,10 @@ function groupTimeZones(items: TimeZone[]) {
 }
 
 // ReUI c-combobox-6 按地区组织结果，时区标识仍用作保存值。
-export function BusinessTimeZonePicker({ items, value, disabled, loading, onChange }: {
-  items: TimeZone[]; value: string; disabled: boolean; loading: boolean; onChange: (zoneId: string) => void;
+export function BusinessTimeZonePicker({ items, value, disabled, loading, inputRef, portalRef, open, onOpenChange, onChange }: {
+  items: TimeZone[]; value: string; disabled: boolean; loading: boolean;
+  inputRef: RefObject<HTMLInputElement | null>; portalRef: RefObject<HTMLFormElement | null>;
+  open: boolean; onOpenChange: (open: boolean) => void; onChange: (zoneId: string) => void;
 }) {
   const id = useId();
   const anchor = useRef<HTMLDivElement>(null);
@@ -40,19 +42,20 @@ export function BusinessTimeZonePicker({ items, value, disabled, loading, onChan
 
   return <Field>
     <FieldLabel htmlFor={id}>业务时区</FieldLabel>
-    <Combobox.Root items={groups} value={zone} disabled={disabled} itemToStringLabel={timeZoneLabel}
+    <Combobox.Root items={groups} value={zone} disabled={disabled} open={open && !loading}
+      onOpenChange={onOpenChange} itemToStringLabel={timeZoneLabel}
       isItemEqualToValue={(item, selected) => item.zoneId === selected.zoneId}
       onValueChange={item => { if (item) onChange(item.zoneId); }}>
       <InputGroup ref={anchor} className="settings-time-zone-input">
-        <Combobox.Input id={id} render={<InputGroupInput />} aria-busy={loading || undefined}
+        <Combobox.Input id={id} ref={inputRef} render={<InputGroupInput />} readOnly={loading} aria-busy={loading || undefined}
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
         <InputGroupAddon align="inline-end">
-          <Combobox.Trigger aria-label="展开业务时区" render={<InputGroupButton variant="ghost" size="icon-sm" />}>
+          <Combobox.Trigger disabled={loading} aria-label="展开业务时区" render={<InputGroupButton variant="ghost" size="icon-sm" />}>
             <Icon aria-hidden="true" className={loading ? 'animate-spin motion-reduce:animate-none' : undefined} />
           </Combobox.Trigger>
         </InputGroupAddon>
       </InputGroup>
-      <Combobox.Portal>
+      <Combobox.Portal container={portalRef}>
         <Combobox.Positioner anchor={anchor} className="settings-time-zone-positioner" sideOffset={6}>
           <Combobox.Popup className="settings-time-zone-popup">
             <Combobox.Empty className="settings-time-zone-empty">没有匹配的时区</Combobox.Empty>

@@ -216,7 +216,7 @@ test('旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁
   await page.goto(service.url + '/settings?category=data')
   const firstSpace = await service.readWorkspace()
   const target = await mkdtemp(join(service.userHome, 'relocate-target-'))
-  const data = page.getByRole('region', { name: '数据', exact: true })
+  const data = page.getByRole('region', { name: '数据存储', exact: true })
   await data.getByRole('button', { name: '更换位置', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '更换规划空间位置', exact: true })
   await dialog.getByRole('textbox', { name: '新位置', exact: true }).fill(target)
@@ -267,8 +267,9 @@ test('设置未读到新 PID 时，旧业务日期表单不能写入新规划空
   const path = '/api/settings/business-day'
   const businessDay = page.getByRole('region', { name: '业务日期', exact: true })
   await page.goto(service.url + '/settings')
-  await businessDay.getByRole('button', { name: '修改', exact: true }).click()
-  await businessDay.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
+  await businessDay.getByRole('button', { name: /^日界/ }).click()
+  const editor = page.getByRole('dialog', { name: '编辑业务日期' })
+  await editor.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
 
   await page.route(service.url + '/api/**', async route => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -284,7 +285,7 @@ test('设置未读到新 PID 时，旧业务日期表单不能写入新规划空
       await next.close()
     }
     const result = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PUT')
-    await businessDay.getByRole('button', { name: '保存', exact: true }).press('Enter')
+    await editor.getByRole('button', { name: '保存', exact: true }).press('Enter')
     const response = await result
     const current = await request.get(service.url + path, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
     expect(JSON.stringify({ status: response.status(), code: (await response.json()).code,
@@ -310,7 +311,7 @@ test('数据库降级时从设置恢复，重启后同一设置页可进入新�
   const degraded = await service.withoutDatabase(async () => {
     await page.goto(service.url + '/schedule')
     await page.waitForURL('**/settings?category=data')
-    const data = page.getByRole('region', { name: '数据', exact: true })
+    const data = page.getByRole('region', { name: '数据存储', exact: true })
     await data.getByRole('button', { name: '数据库不可用', exact: true }).waitFor()
     const entry = { path: path(), mainNavigation: await nav.count() }
     await change.click()

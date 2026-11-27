@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { LoaderCircle } from 'lucide-react';
+import { ToggleGroup } from 'radix-ui';
 import { queryClient } from '../../../app/providers';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
 import { FieldRow } from '../../../components/common/FieldRow';
-import { Segmented } from '../../../components/common/Segmented';
 import { Button } from '../../../components/ui/button';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
@@ -171,24 +172,34 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
           </FieldRow>
           <FieldRow label="启动方式">
             <div className="runtime-launch-controls">
-              <Segmented label="启动方式" options={choices}
-                value={!unverified && (mode === 'MANUAL' || mode === 'LOGIN') ? mode : undefined}
-                disabled={disabled} onChange={target => {
-                  if (mode && mode !== 'UNKNOWN') choose(target, mode);
-                }}
-                pending={pending ? { value: pending, label: `正在切换为${modeNames[pending]}` } : undefined} />
+              <ToggleGroup.Root type="single" role="radiogroup" aria-label="启动方式" orientation="horizontal"
+                className="runtime-launch-segments" aria-busy={pending ? true : undefined}
+                value={!unverified && (mode === 'MANUAL' || mode === 'LOGIN') ? mode : ''}
+                disabled={disabled && !pending} onValueChange={target => {
+                  if (!disabled && mode && (target === 'MANUAL' || target === 'LOGIN')) {
+                    choose(target, mode);
+                  }
+                }}>
+                {choices.map(option => <ToggleGroup.Item key={option.value} value={option.value}
+                  aria-disabled={pending ? true : undefined}>
+                  {option.value === pending && <LoaderCircle size={14} aria-hidden="true"
+                    className="animate-spin motion-reduce:animate-none" />}
+                  {option.label}
+                </ToggleGroup.Item>)}
+              </ToggleGroup.Root>
+              {pending && <span role="status" className="sr-only" aria-label={`正在切换为${modeNames[pending]}`} />}
               {modePill}
             </div>
           </FieldRow>
         </dl>
-        {detailsOpen && <Dialog title="服务诊断" design className="settings-diagnostic-dialog"
+        {detailsOpen && <Dialog title="服务诊断" design className="settings-surface settings-diagnostic-dialog"
           close={() => setDetailsOpen(false)}>
           <RuntimeDetails data={data} />
         </Dialog>}
       </>}
     </section>
     {confirmation && <Dialog title="重写系统启动配置？" design showDesignClose={false}
-      className="runtime-recovery-dialog" close={() => setConfirmation(undefined)}>
+      className="settings-surface runtime-recovery-dialog" close={() => setConfirmation(undefined)}>
       <dl className="details-list settings-diagnostic-list">
         <FieldRow label="启动方式">{modeNames[confirmation.mode]}</FieldRow>
       </dl>
@@ -197,7 +208,7 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
         <Button disabled={disabled} onClick={() => submit(confirmation)}>确认恢复</Button>
       </div>
     </Dialog>}
-    {notice && <DesignAlert kind={notice.kind} title={notice.title}
+    {notice && <DesignAlert kind={notice.kind} title={notice.title} className="settings-surface"
       objects={noticeObject ? <li>{noticeObject}</li> : undefined}
       onClose={() => setNotice(undefined)} action={notice.action?.label}
       fallbackFocus={() => {
@@ -222,7 +233,7 @@ function RuntimeDetails({ data }: { data: RuntimeStatusVO }) {
     {exit?.kind === 'ABNORMAL' &&
       <FieldRow label="最近异常退出">{exit.terminatingSignal ?? exit.exitCode ?? '原因未知'}</FieldRow>}
     {log
-      ? <SettingsPathRow label="日志目录" value={log} />
+      ? <SettingsPathRow label="日志目录" value={log} short />
       : <FieldRow label="日志目录">{read.isPending ? '正在读取' : '无法读取日志目录'}</FieldRow>}
   </dl>;
 }

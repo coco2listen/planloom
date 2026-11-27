@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, Unplug, X } from 'lucide-react';
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
@@ -6,7 +7,7 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from '../ui/alert-dialog';
 
-type DesignAlertProps = { title: string; fallbackFocus?: () => void } & (
+type DesignAlertProps = { title: string; fallbackFocus?: () => void; className?: string } & (
   | {
     kind: 'error' | 'warning';
     objects?: ReactNode;
@@ -40,7 +41,7 @@ export function DesignAlert(props: DesignAlertProps) {
   const Icon = kind ? TriangleAlert : !props.kind && props.showIcon ? CircleAlert : undefined;
 
   return <AlertDialog open onOpenChange={open => { if (!open) close?.(); }}>
-    <AlertDialogContent className="ui-theme ui-alert" overlayClassName="ui-alert-scrim" data-kind={kind}
+    <AlertDialogContent className={cn("ui-theme ui-alert", props.className)} overlayClassName="ui-alert-scrim" data-kind={kind}
       {...(!objects && !children ? { 'aria-describedby': undefined } : {})}
       onEscapeKeyDown={event => { if (!close || busy) event.preventDefault(); }}
       onOpenAutoFocus={event => {

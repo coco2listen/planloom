@@ -1,8 +1,8 @@
-import { LoaderCircle } from 'lucide-react';
+import { ChevronRight, LoaderCircle } from 'lucide-react';
 import { useId, useRef, useState, type Ref, type RefObject } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
-import { FieldRow } from '../../../components/common/FieldRow';
+import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '../../../components/ui/field';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
@@ -24,7 +24,7 @@ type Configuration = Pick<UpdateBusinessDaySettingsDTO, 'zoneId' | 'boundaryTime
 type ConfigurationField = keyof Configuration;
 type Choice = 'current' | 'mine';
 type Conflict = { latest: BusinessDaySettingsVO; fields: ConfigurationField[]; choices: Partial<Record<ConfigurationField, Choice>> };
-type Edit = { base: BusinessDaySettingsVO; value: Configuration; conflict?: Conflict };
+type Edit = { initialField: ConfigurationField; base: BusinessDaySettingsVO; value: Configuration; conflict?: Conflict };
 type Notice = { title: string; dates?: string[]; readBack?: 'receipt' | 'conflict' };
 type Operation = { payload: UpdateBusinessDaySettingsDTO; headers: HeadersInit };
 const configurationFields = ['zoneId', 'boundaryTime'] as const;
@@ -54,7 +54,9 @@ function mergeConfiguration(edit: Edit, latest: BusinessDaySettingsVO): Edit {
   for (const field of configurationFields) {
     if (value[field] === previous[field]) value[field] = next[field];
   }
-  return fields.length ? { base, value, conflict: { latest, fields, choices: {} } } : { base: latest, value };
+  return fields.length
+    ? { ...edit, base, value, conflict: { latest, fields, choices: {} } }
+    : { ...edit, base: latest, value, conflict: undefined };
 }
 
 export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
@@ -67,7 +69,6 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [readingBack, setReadingBack] = useState(false);
   const [retry, setRetry] = useState<Operation>();
-  const modify = useRef<HTMLButtonElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const reading = useRef(false);
@@ -94,7 +95,6 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
     setNoticeOpen(false);
     setRetry(undefined);
     key.clear();
-    window.requestAnimationFrame(() => modify.current?.focus({ preventScroll: true }));
   }
 
   async function readBack() {
@@ -134,39 +134,27 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
   }
 
   return <>
-    <div className="row between settings-business-title">
-      <h2 className="section-title" aria-label="业务日界与业务时区">业务日期</h2>
-      {!edit && data?.allowedActions.includes('CHANGE') && <Button type="button" variant="outline" ref={modify}
-        disabled={!editable} onClick={() => {
-          dismissToast();
-          setEdit({ base: data, value: { boundaryTime: data.lastSaved.boundaryTime, zoneId: data.lastSaved.zoneId } });
-        }}>修改</Button>}
-    </div>
-    <section className="panel stack settings-panel settings-business-panel">
+    <h2 className="section-title">业务日期</h2>
+    <section className="stack settings-business-panel">
       {!degraded && <SettingsReadState read={read} label="正在读取业务日期" rows={3}
         failure="无法读取业务日期设置。" stale />}
-      {data && <>
-        {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
-          retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
-          change={(field, value) => setEdit({ ...edit, value: { ...edit.value, [field]: value } })}
-          choose={choose} cancel={closeEditor}
-          submit={() => {
-            if (notice?.readBack) setNoticeOpen(true);
-            else {
-              const payload = { ...selectedConfiguration(edit), baseVersion: (edit.conflict?.latest ?? edit.base).version };
-              save.mutate(retry ?? { payload, ...key.headers(payload) });
-            }
-          }} />}
-        <dl className="settings-business-summary">
-          {!edit && <>
-            <FieldRow label="日界">{data.current.boundaryTime}</FieldRow>
-            <FieldRow label={<span className="sr-only">业务时区</span>}>{zoneLabel(data.current)}</FieldRow>
-          </>}
-          <FieldRow label={<span className="sr-only">当前业务日</span>}>{intervalText(data)}</FieldRow>
-        </dl>
-      </>}
+      {data && <BusinessDaySummary data={data} editable={editable} beginEdit={initialField => {
+        dismissToast();
+        setEdit({ initialField, base: data, value: { boundaryTime: data.lastSaved.boundaryTime, zoneId: data.lastSaved.zoneId } });
+      }} />}
     </section>
-    {notice && noticeOpen && <DesignAlert kind="error" title={notice.title}
+    {edit && <BusinessDayEditor edit={edit} canChange={editable} busy={save.isPending || readingBack}
+      retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
+      change={(field, value) => setEdit({ ...edit, value: { ...edit.value, [field]: value } })}
+      choose={choose} cancel={closeEditor}
+      submit={() => {
+        if (notice?.readBack) setNoticeOpen(true);
+        else {
+          const payload = { ...selectedConfiguration(edit), baseVersion: (edit.conflict?.latest ?? edit.base).version };
+          save.mutate(retry ?? { payload, ...key.headers(payload) });
+        }
+      }} />}
+    {notice && noticeOpen && <DesignAlert kind="error" className="settings-surface" title={notice.title}
       objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{effectiveLabel(date)}</time></li>)}
       onClose={() => setNoticeOpen(false)}
       fallbackFocus={() => {
@@ -186,6 +174,10 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, fi
   cancel: () => void; submit: () => void;
 }) {
   const boundaryId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const zoneInput = useRef<HTMLInputElement>(null);
+  const boundaryInput = useRef<HTMLSelectElement>(null);
+  const [zoneListOpen, setZoneListOpen] = useState(false);
   const zones = useListTimeZones();
   const items = zones.data?.data.data.items ?? [];
   const { conflict } = edit;
@@ -200,18 +192,25 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, fi
   const canSave = canChange && !busy && !awaitingChoice
     && (retry || (!zones.isError && hasZone && validBoundary && !sameConfig(value, lastSaved)));
 
-  return <>
-    <form className="settings-business-editor" onSubmit={event => {
+  return <Dialog title="编辑业务日期" close={cancel} busy={busy} design className="settings-surface settings-business-dialog"
+    initialFocus={() => edit.initialField === 'zoneId' ? zoneInput.current : boundaryInput.current}
+    onEscapeKeyDown={event => {
+      if (!zoneListOpen) return;
+      event.preventDefault();
+      setZoneListOpen(false);
+    }}>
+    <form ref={form} className="settings-business-editor" onSubmit={event => {
       event.preventDefault();
       if (canSave) submit();
     }}>
       <FieldGroup className="settings-business-fields">
-        <BusinessTimeZonePicker items={items} value={zoneId} loading={zones.isPending}
-          disabled={locked || busy || conflict?.fields.includes('zoneId') === true || zones.isPending || zones.isError}
+        <BusinessTimeZonePicker items={items} value={zoneId} loading={zones.isPending} inputRef={zoneInput} portalRef={form}
+          open={zoneListOpen} onOpenChange={setZoneListOpen}
+          disabled={locked || busy || conflict?.fields.includes('zoneId') === true || zones.isError}
           onChange={value => change('zoneId', value)} />
         <Field>
           <FieldLabel htmlFor={boundaryId}>日界</FieldLabel>
-          <NativeSelect id={boundaryId} className="w-full" aria-label="日界（整点）" autoFocus
+          <NativeSelect id={boundaryId} ref={boundaryInput} className="w-full" aria-label="日界（整点）"
             value={boundaryTime} disabled={locked || busy || conflict?.fields.includes('boundaryTime')}
             onChange={event => change('boundaryTime', event.target.value)}>
             {!validBoundary && <NativeSelectOption value={boundaryTime} disabled>{boundaryTime}</NativeSelectOption>}
@@ -240,7 +239,7 @@ function BusinessDayEditor({ edit, canChange, busy, retry, locked, submitRef, fi
       </div>
     </form>
     {zones.isError && <SettingsReadState read={zones} label="正在读取时区" rows={1} failure="无法读取时区列表。" />}
-  </>;
+  </Dialog>;
 }
 
 function saveFailure(error: unknown): Notice {
@@ -267,14 +266,46 @@ function outcomeMessage(result: BusinessDaySettingsOutcomeVO) {
   }
 }
 
-function zoneLabel(config: BusinessDaySettingsVO['current']) {
-  const name = config.zoneDisplayName.split(' · ')[1];
-  return name ? `${config.zoneId} · ${name}` : config.zoneId;
-}
-
-function intervalText({ current, currentBusinessDay }: BusinessDaySettingsVO) {
-  const format = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: current.zoneId, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+function BusinessDaySummary({ data, editable, beginEdit }: {
+  data: BusinessDaySettingsVO; editable: boolean; beginEdit: (field: ConfigurationField) => void;
+}) {
+  const { current, currentBusinessDay } = data;
+  const zoneName = current.zoneDisplayName.split(' · ')[1];
+  const date = new Intl.DateTimeFormat('zh-CN', { timeZone: current.zoneId, month: 'long', day: 'numeric' });
+  const clock = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: current.zoneId, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
-  return format.format(new Date(currentBusinessDay.startAt)) + ' — ' + format.format(new Date(currentBusinessDay.endAt));
+  const endpoints = [
+    { label: '开始', instant: currentBusinessDay.startAt },
+    { label: '结束', instant: currentBusinessDay.endAt },
+  ];
+
+  return <div className="settings-business-summary">
+    <div className="settings-business-controls">
+      <button type="button" className="settings-business-field" aria-haspopup="dialog" disabled={!editable}
+        onClick={() => beginEdit('zoneId')}>
+        <span className="settings-business-field-label">业务时区</span>
+        <span className="settings-business-field-value">{zoneName && <>{zoneName}{' '}</>}
+          <span className={zoneName ? 'settings-business-zone-id' : undefined}>{current.zoneId}</span>
+        </span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+      <button type="button" className="settings-business-field" aria-haspopup="dialog" disabled={!editable}
+        onClick={() => beginEdit('boundaryTime')}>
+        <span className="settings-business-field-label">日界</span>
+        <span className="settings-business-field-value">{current.boundaryTime}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+    <div className="settings-business-range" role="group" aria-label="当前业务日">
+      <span className="settings-business-range-label" aria-hidden="true">当前业务日</span>
+      <div className="settings-business-endpoints">
+        {endpoints.map(({ label, instant }) => <time key={label} dateTime={instant}>
+          <span className="sr-only">{label}</span>
+          <span className="settings-business-endpoint-date">{date.format(new Date(instant))}</span>
+          <span className="settings-business-endpoint-time">{clock.format(new Date(instant))}</span>
+        </time>)}
+      </div>
+    </div>
+  </div>;
 }

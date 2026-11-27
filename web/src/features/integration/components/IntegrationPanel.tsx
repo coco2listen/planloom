@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy, LoaderCircle, Pencil } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, Copy, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { DesignAlert, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
-import { UiStatusPill } from '../../../components/common/DesignPills';
-import { DetailList } from '../../../components/common/DetailList';
 import { Dialog } from '../../../components/common/Dialog';
 import { FieldRow } from '../../../components/common/FieldRow';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { useOnServiceRecovery } from '../../settings/api/health';
 import { SettingsPathRow, shortSettingsPath } from '../../settings/components/SettingsPathRow';
@@ -151,7 +150,6 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
   const checking = currentCheck && read.isFetching && !activeClient && (selected !== undefined || data !== undefined);
   const canInstall = connected && directory !== undefined && !activeClient && !blocked;
   const outcomes = data?.directory ? reports[data.directory.path] ?? [] : [];
-  const allItems = data?.clients.flatMap(client => installationSelection(client, outcomes)) ?? [];
 
   useEffect(() => {
     const finish = directoryEdit?.finish;
@@ -300,73 +298,61 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
     feedback = <><LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
       <span className="sr-only">正在检查目录</span></>;
   } else if (directoryError) {
-    feedback = <><UiStatusPill kind="error">{directoryError.label}</UiStatusPill>
-      <span className="sr-only" id={directoryId + '-error'}>{directoryError.message}</span></>;
-  } else if (directory || (activeClient && data?.directory)) {
-    feedback = <span>可用</span>;
+    feedback = <span id={directoryId + '-error'}>{directoryError.label}</span>;
   } else if (selected && currentCheck && (latest || read.isError)) {
-    feedback = <UiStatusPill kind="warning">无法检查</UiStatusPill>;
+    feedback = <span>无法检查</span>;
   }
 
   return <>
-    <div className="row between settings-section-heading">
-      <h2 className="section-title">AI 集成</h2>
-      {data && <Button variant="outline" size="sm" disabled={!canInstall || allItems.length === 0}
-        onClick={() => void submit(allItems)}>全部安装</Button>}
-    </div>
-    <div className="panel integration-panel">
+    <h2 className="section-title">AI 集成</h2>
+    <div className="integration-panel">
       <div className="integration-project">
-        <dl className="details-list">
-          <FieldRow label={directoryEdit ? <label htmlFor={directoryId}>项目目录</label> : '项目目录'}>
-            {directoryEdit ? <form ref={directoryForm} className="integration-project-input"
-              onSubmit={event => { event.preventDefault(); finishDirectory(true); }}
-              onBlur={event => {
-                if (!event.currentTarget.contains(event.relatedTarget)) finishDirectory(false);
-              }}
-              onKeyDown={event => {
-                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                cancelDirectory();
+        <div className="integration-directory-row" data-missing={!visibleDirectory || undefined}>
+          {directoryEdit ? <label htmlFor={directoryId}>项目目录</label> : <span>项目目录</span>}
+          {directoryEdit ? <form ref={directoryForm} className="integration-directory-controls"
+            onSubmit={event => { event.preventDefault(); finishDirectory(true); }}
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) finishDirectory(false);
+            }}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              cancelDirectory();
+            }}>
+            <Input id={directoryId} autoFocus value={directoryInput} maxLength={4096} className="integration-directory-path"
+              disabled={!connected || Boolean(activeClient)} aria-invalid={directoryError !== undefined}
+              aria-describedby={directoryError ? directoryId + '-error' : undefined}
+              onChange={event => setDraft({ input: event.target.value, revision: ++revision.current })} />
+            <Button type="button" variant="ghost" size="sm" onClick={cancelDirectory}>取消</Button>
+            <Button type="submit" size="sm" disabled={!connected || Boolean(activeClient) || checking}>校验</Button>
+          </form> : <div className="integration-directory-controls">
+            <button ref={editDirectoryButton} type="button" className="integration-directory-path"
+              aria-label={visibleDirectory ? '编辑项目目录 ' + shortSettingsPath(visibleDirectory) : '编辑项目目录'}
+              disabled={!connected || Boolean(activeClient)} onClick={() => {
+                setCopiedDirectory(undefined);
+                setDirectoryEdit({ initialDraft: draft, initialSelection: selected });
               }}>
-              <Input id={directoryId} autoFocus value={directoryInput} maxLength={4096}
-                disabled={!connected || Boolean(activeClient)} aria-invalid={directoryError !== undefined}
-                aria-describedby={directoryError ? directoryId + '-error' : undefined}
-                onChange={event => setDraft({ input: event.target.value, revision: ++revision.current })} />
-              <div className="integration-directory-actions">
-                <Button type="button" variant="outline" size="sm" onClick={cancelDirectory}>取消</Button>
-                <Button type="submit" size="sm" disabled={!connected || Boolean(activeClient) || checking}>校验</Button>
-              </div>
-            </form> : <div className="integration-directory-actions">
-              <Button ref={editDirectoryButton} type="button" variant="ghost" size="sm"
-                className="integration-directory-edit" aria-label={visibleDirectory
-                  ? '编辑项目目录 ' + shortSettingsPath(visibleDirectory) : '编辑项目目录'}
-                disabled={!connected || Boolean(activeClient)} onClick={() => {
-                  setCopiedDirectory(undefined);
-                  setDirectoryEdit({ initialDraft: draft, initialSelection: selected });
-                }}>
-                <span className="integration-directory-path">{visibleDirectory ? shortSettingsPath(visibleDirectory) : '设置'}</span>
-                <Pencil data-icon="inline-end" className="size-4" aria-hidden="true" />
-              </Button>
-              {visibleDirectory && <Button type="button" variant="ghost" size="icon-sm" aria-label="复制完整项目目录"
-                onClick={() => void copyDirectory()}>
-                <Copy className="size-4" aria-hidden="true" />
-              </Button>}
-            </div>}
-            <div className="integration-project-meta">
-              <div className="integration-directory-feedback" role="status">
-                {feedback}{!directoryEdit && copiedDirectory?.path === visibleDirectory && <span>{copiedDirectory.status}</span>}
-              </div>
-              {data && <div className="integration-source">
-                <span className="wrap-anywhere tabular-nums" role="status" aria-label="安装来源">
-                  {data.releaseVersion ? 'Planloom ' + data.releaseVersion : '发行版未知'}
-                </span>
-                {!data.releaseVersion && <Button type="button" variant="outline" size="sm"
-                  disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"
-                  onClick={() => void refresh()}>重新检查</Button>}
-              </div>}
-            </div>
-          </FieldRow>
-        </dl>
+              <span>{visibleDirectory ? shortSettingsPath(visibleDirectory) : '设置目录'}</span>
+            </button>
+            {visibleDirectory && <button type="button" className="integration-directory-copy" aria-label="复制完整项目目录"
+              onClick={() => void copyDirectory()}>
+              <Copy size={16} aria-hidden="true" />
+            </button>}
+          </div>}
+        </div>
+        <div className="integration-project-meta">
+          {data && <div className="integration-source">
+            <span className="wrap-anywhere tabular-nums" role="status" aria-label="安装来源">
+              {data.releaseVersion ? 'Planloom ' + data.releaseVersion : '发行版未知'}
+            </span>
+            {!data.releaseVersion && <button type="button" className="integration-text-action"
+              disabled={!connected || read.isFetching || Boolean(activeClient)} aria-label="重新检查安装来源"
+              onClick={() => void refresh()}>重新检查</button>}
+          </div>}
+          <div className="integration-directory-feedback" role="status" data-error={Boolean(directoryError) || undefined}>
+            {feedback}{!directoryEdit && copiedDirectory?.path === visibleDirectory && <span>{copiedDirectory.status}</span>}
+          </div>
+        </div>
       </div>
       <SettingsReadState read={{ ...read, data, dataUpdatedAt: confirmed ? read.dataUpdatedAt : lastRead?.updatedAt ?? 0,
         isPending: !data && read.isPending && !selected, isError: currentCheck && read.isError && (!directoryError || !data), refetch: refresh }}
@@ -379,14 +365,14 @@ export function IntegrationPanel({ connected }: { connected: boolean }) {
           canInstall={canInstall && selection.length > 0} install={() => void submit(selection)} show={setDialog} />;
       })}
     </div>
-    {dialog?.type === 'failures' && <DesignAlert kind="error" title={dialog.items.length === 1
+    {dialog?.type === 'failures' && <DesignAlert className="settings-surface" kind="error" title={dialog.items.length === 1
       ? clientNames[dialog.items[0].client] + ' 的 ' + kindLabel[dialog.items[0].kind] + ' 写入失败'
       : 'AI 集成安装失败'} objects={dialog.items.map(item => <li key={item.client + item.kind}>
         {clientNames[item.client]} · {kindLabel[item.kind]}<br />
         <code>{failurePath(item)}</code>
       </li>)} onClose={() => setDialog(undefined)} action={canInstall && dialog.directory === directory ? '重试' : undefined}
       confirm={() => void submit(dialog.items.map(({ client, kind }) => ({ client, kind })))} />}
-    {dialog?.type === 'check' && <DesignAlert kind={dialog.error ? 'error' : 'warning'} title={dialog.title}
+    {dialog?.type === 'check' && <DesignAlert className="settings-surface" kind={dialog.error ? 'error' : 'warning'} title={dialog.title}
       objects={dialog.objects?.length ? dialog.objects.map(object => <li key={object}><code>{object}</code></li>) : undefined}
       onClose={() => setDialog(undefined)} action={connected && !activeClient ? '重新检查' : undefined}
       confirm={() => { setDialog(undefined); void refresh(); }} />}
@@ -452,45 +438,133 @@ function ClientRow({ client, status, outcomes, active, canInstall, install, show
   install: () => void;
   show: (dialog: DialogState) => void;
 }) {
-  const tooltipId = useId();
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const actionButton = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLElement>(null);
   const name = clientNames[client.client];
-  const hasDiagnosticsDialog = client.client === 'CODEX';
+  const unverified = client.compatibility === 'UNVERIFIED';
   const presentation = clientPresentation(client, outcomes, status);
   const dialog = 'dialog' in presentation ? presentation.dialog : undefined;
   const action = 'action' in presentation ? presentation.action
     : canInstall && presentation.kind === 'conflict' ? '安装'
     : canInstall && client.mcp.state === 'WRITTEN_UNTRUSTED' ? '重新安装'
     : undefined;
-  return <section className="integration-client" aria-label={name} data-action={Boolean(action || active)}>
-    <dl className="details-list integration-client-row">
-      <FieldRow label={<h3>{name}</h3>} action={<>
-        {hasDiagnosticsDialog && <Button type="button" variant="ghost" size="sm"
-          aria-label="查看 Codex 集成诊断" aria-haspopup="dialog" onClick={() => setDiagnosticsOpen(true)}>诊断</Button>}
-        {(action || active) && <Button type="button" variant="outline" size="sm"
-          className="integration-install" disabled={!canInstall}
-          aria-label={active ? undefined : action + ' ' + name + ' 集成'} onClick={install}>
-          {active && <LoaderCircle data-icon="inline-start" className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {active ? '安装中…' : action}
-        </Button>}
-      </>}>
-        <div className="integration-badges">
-          <UiStatusPill kind={presentation.kind} onClick={dialog ? () => show(dialog) : undefined}>{presentation.label}</UiStatusPill>
-          {client.compatibility === 'UNVERIFIED' && <span className="integration-compatibility" tabIndex={0} aria-describedby={tooltipId}>
-            <UiStatusPill kind="warning">未验证</UiStatusPill>
-            <span id={tooltipId} className="integration-tooltip" role="tooltip">兼容性未验证</span>
-          </span>}
-        </div>
-      </FieldRow>
-    </dl>
-    {hasDiagnosticsDialog ? diagnosticsOpen && <Dialog title="Codex 集成诊断" close={() => setDiagnosticsOpen(false)} design>
-      <dl className="details-list settings-diagnostic-list">
-        <ClientDetails client={client} checkedAt={status.checkedAt} outcomes={outcomes} />
-      </dl>
-    </Dialog> : <DetailList expandLabel="详情" collapseLabel="收起">
-      <ClientDetails client={client} checkedAt={status.checkedAt} outcomes={outcomes} />
-    </DetailList>}
+  const tone = presentation.kind === 'missing' ? 'missing'
+    : unverified ? 'unverified'
+    : presentation.kind === 'success' ? 'installed' : undefined;
+  const details = <ClientDetails client={client} checkedAt={status.checkedAt} outcomes={outcomes} />;
+
+  return <section ref={row} className="integration-client-row" aria-label={name} data-tone={tone} tabIndex={-1}>
+    <div className="integration-client-content">
+      <h3>{name}</h3>
+      {presentation.kind === 'success' && !unverified && <Check size={15} className="integration-installed" aria-hidden="true" />}
+      {dialog ? <button type="button" className="integration-issue" data-kind={presentation.kind}
+        onClick={() => show(dialog)}>{presentation.label}</button>
+        : <span className={presentation.kind === 'warning' ? 'integration-issue' : 'sr-only'}>{presentation.label}</span>}
+      {unverified && <CompatibilityPopover title={name + ' 诊断'} focusNext={() => {
+        const next = actionButton.current;
+        if (next && !next.disabled) next.focus();
+        else row.current?.focus();
+      }}>{details}</CompatibilityPopover>}
+    </div>
+    <div className="integration-client-actions">
+      {!unverified && <button type="button" className="integration-text-action"
+        aria-label={'查看 ' + name + ' 集成诊断'} aria-haspopup="dialog" onClick={() => setDiagnosticsOpen(true)}>诊断</button>}
+      {(action || active) && <Button ref={actionButton} type="button" size="sm" disabled={!canInstall}
+        aria-label={active ? undefined : action + ' ' + name + ' 集成'} onClick={install}>
+        {active && <LoaderCircle data-icon="inline-start" className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+        {active ? '安装中…' : action}
+      </Button>}
+    </div>
+    {diagnosticsOpen && <Dialog title={name + ' 集成诊断'} close={() => setDiagnosticsOpen(false)} className="settings-surface" design>
+      <dl className="details-list settings-diagnostic-list">{details}</dl>
+    </Dialog>}
   </section>;
+}
+
+function CompatibilityPopover({ title, children, focusNext }: {
+  title: string;
+  children: ReactNode;
+  focusNext: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  function cancelClose() {
+    window.clearTimeout(closeTimer.current);
+  }
+
+  function openPopover() {
+    cancelClose();
+    setOpen(true);
+  }
+
+  function closeAfterPointerLeaves() {
+    cancelClose();
+    // 给指针跨越触发器和浮层之间的距离，进入浮层后取消关闭。
+    closeTimer.current = window.setTimeout(() => {
+      if (trigger.current?.matches(':focus-visible') || popup.current?.contains(document.activeElement)) return;
+      setOpen(false);
+    }, 180);
+  }
+
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger ref={trigger} className="integration-compatibility"
+      onPointerEnter={event => { if (event.pointerType !== 'touch') openPopover(); }}
+      onPointerLeave={closeAfterPointerLeaves}
+      onClick={event => { event.preventDefault(); openPopover(); }}
+      onFocus={event => { if (event.currentTarget.matches(':focus-visible')) openPopover(); }}
+      onBlur={event => {
+        if (!popup.current?.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openPopover();
+        }
+        if (event.key !== 'Tab' || event.shiftKey || !open) return;
+        const first = popup.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+        if (first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }}>
+      <TriangleAlert size={14} aria-hidden="true" /> 兼容性未验证
+    </PopoverTrigger>
+    <PopoverContent ref={popup} className="settings-surface integration-diagnostic-popover" align="start" sideOffset={6} collisionPadding={12}
+      aria-labelledby={titleId}
+      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+      onEscapeKeyDown={event => {
+        event.preventDefault();
+        if (popup.current?.contains(document.activeElement)) trigger.current?.focus();
+        setOpen(false);
+      }}
+      onPointerEnter={cancelClose} onPointerLeave={closeAfterPointerLeaves}
+      onBlur={event => {
+        if (event.relatedTarget !== trigger.current && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Tab') return;
+        const controls = event.currentTarget.querySelectorAll('button:not(:disabled)');
+        if (event.shiftKey && event.target === controls[0]) {
+          event.preventDefault();
+          trigger.current?.focus();
+        }
+        if (!event.shiftKey && event.target === controls[controls.length - 1]) {
+          event.preventDefault();
+          focusNext();
+          setOpen(false);
+        }
+      }}>
+      <h3 id={titleId}>{title}</h3>
+      <dl className="integration-diagnostic-readout">{children}</dl>
+    </PopoverContent>
+  </Popover>;
 }
 
 function ClientDetails({ client, checkedAt, outcomes }: {
@@ -510,9 +584,9 @@ function ClientDetails({ client, checkedAt, outcomes }: {
       {skillCount}
       <ItemFeedback kind="SKILL" reason={client.skills.checkFailure} client={client} outcomes={outcomes} />
     </FieldRow>
-    {client.programPath ? <SettingsPathRow label="程序路径" value={client.programPath} />
+    {client.programPath ? <SettingsPathRow label="程序路径" value={client.programPath} short />
       : <FieldRow label="程序路径">{programLabels[client.program]}</FieldRow>}
-    {client.skills.directory && <SettingsPathRow label="Skill 目录" value={client.skills.directory} />}
+    {client.skills.directory && <SettingsPathRow label="Skill 目录" value={client.skills.directory} short />}
   </>;
 }
 

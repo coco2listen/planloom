@@ -170,7 +170,7 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     await route.fulfill({ response })
     finished.resolve()
   })
-  const buttons = panel.getByRole('button', { name: /^(全部安装|安装 .* 集成)$/ })
+  const buttons = panel.getByRole('button', { name: /^(?:重新)?安装 .* 集成$/ })
   async function capture() {
     return {
       invalid: await directory.count() ? await directory.getAttribute('aria-invalid') : null,
@@ -183,7 +183,6 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     await edit.press('Enter')
     await directory.fill(fixture.project)
     await directory.press('Enter')
-    await panel.getByText('可用', { exact: true }).waitFor()
     await edit.waitFor()
     const available = await capture()
     const shownPath = (await edit.innerText()).replace(basename(service.userHome), '临时目录')
@@ -203,7 +202,6 @@ test('回车和失焦自动检查目录，过期响应无法覆盖最新目录',
     const checking = await capture()
     await directory.fill(fixture.project)
     await directory.press('Shift+Tab')
-    await panel.getByText('可用', { exact: true }).waitFor()
     await edit.waitFor()
     release.resolve()
     await finished.promise
@@ -235,7 +233,7 @@ test('单行安装期间仅该行显示进度，详情可展开，读回成功�
     await codex.getByRole('button', { name: '安装中…' }).waitFor()
     const pending = {
       codex: await codex.ariaSnapshot(),
-      allDisabled: await page.getByRole('button', { name: '全部安装' }).isDisabled(),
+      otherClientDisabled: await page.getByRole('button', { name: '安装 Claude Code 集成' }).isDisabled(),
       inputDisabled: await page.getByRole('button', { name: /^编辑项目目录/ }).isDisabled(),
     }
     const openDiagnostics = codex.getByRole('button', { name: '查看 Codex 集成诊断' })
@@ -244,7 +242,7 @@ test('单行安装期间仅该行显示进度，详情可展开，读回成功�
     const details = await diagnostics.ariaSnapshot()
     await diagnostics.getByRole('button', { name: '关闭' }).click()
     release.resolve()
-    await codex.getByText('已安装', { exact: true }).waitFor()
+    await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
     const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 MCP 与 Skill' })
     await toast.waitFor()
     expect(JSON.stringify({
@@ -256,7 +254,7 @@ test('单行安装期间仅该行显示进度，详情可展开，读回成功�
   }
 })
 
-test('全部安装逐行提交，合并报错，并仅重试两个明确失败的子项', async ({ page, service }) => {
+test('分别安装两个客户端，逐次打开结果，仅重试各自明确失败的子项', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   await openIntegration(page, service.url)
   await checkDirectory(page, fixture.project)
@@ -293,28 +291,38 @@ test('全部安装逐行提交，合并报错，并仅重试两个明确失败�
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
   const codex = panel.getByRole('region', { name: 'Codex', exact: true })
   const claude = panel.getByRole('region', { name: 'Claude Code', exact: true })
-  const all = panel.getByRole('button', { name: '全部安装' })
+  const codexInstall = codex.getByRole('button', { name: '安装 Codex 集成' })
+  const claudeInstall = claude.getByRole('button', { name: '安装 Claude Code 集成' })
   const dialog = page.getByRole('alertdialog')
   try {
-    await all.click()
+    await codexInstall.click()
     await entered[0].promise
     await codex.getByRole('button', { name: '安装中…' }).waitFor()
-    const first = { requests: requests.length, allDisabled: await all.isDisabled() }
+    const first = { requests: requests.length, otherClientDisabled: await claudeInstall.isDisabled() }
     release[0].resolve()
+    await dialog.waitFor()
+    const codexFailure = await dialog.ariaSnapshot()
+    await dialog.getByRole('button', { name: '关闭' }).click()
+
+    await claudeInstall.click()
     await entered[1].promise
     await claude.getByRole('button', { name: '安装中…' }).waitFor()
-    const second = { requests: requests.length, codex: await codex.ariaSnapshot(), dialogs: await dialog.count() }
+    const second = { requests: requests.length, codex: await codex.ariaSnapshot() }
     release[1].resolve()
     await dialog.waitFor()
-    const failure = await dialog.ariaSnapshot()
-    const failureCount = await dialog.count()
+    const claudeFailure = await dialog.ariaSnapshot()
+    await dialog.getByRole('button', { name: '关闭' }).click()
+
+    await codex.getByRole('button', { name: '部分失败' }).click()
     await dialog.getByRole('button', { name: '重试' }).click()
-    await codex.getByText('已安装', { exact: true }).waitFor()
+    await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
+    await claude.getByRole('button', { name: '部分失败' }).click()
+    await dialog.getByRole('button', { name: '重试' }).click()
     await claude.getByRole('button', { name: '结果待核实' }).waitFor()
-    const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 Skill、Claude Code 的 MCP' })
+    const toast = page.getByRole('status').filter({ hasText: '已安装 Claude Code 的 MCP' })
     await toast.waitFor()
     expect(JSON.stringify({
-      first, second, failure, failureCount, requests,
+      first, second, codexFailure, claudeFailure, requests,
       outcome: [await codex.ariaSnapshot(), await claude.ariaSnapshot()],
       toasts: await page.locator('.ui-toast').allTextContents(),
     }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-install-retry.json')
@@ -337,17 +345,22 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   const codex = panel.getByRole('region', { name: 'Codex', exact: true })
   const claude = panel.getByRole('region', { name: 'Claude Code', exact: true })
   const dialog = page.getByRole('alertdialog')
-  const tooltip = page.getByRole('tooltip', { name: '兼容性未验证' })
-  await claude.getByText('未验证', { exact: true }).hover()
-  await tooltip.waitFor()
-  const compatibility = await tooltip.textContent()
+  const diagnostic = page.getByRole('dialog', { name: 'Claude Code 诊断', exact: true })
+  const compatibilityTrigger = claude.getByRole('button', { name: '兼容性未验证', exact: true })
+  await compatibilityTrigger.hover()
+  await diagnostic.waitFor()
+  const compatibility = await compatibilityTrigger.textContent()
+  await page.keyboard.press('Escape')
+  await diagnostic.waitFor({ state: 'hidden' })
   await codex.getByRole('button', { name: '有冲突' }).click()
   const conflict = await dialog.ariaSnapshot()
   await dialog.getByRole('button', { name: '关闭' }).click()
 
   const partialReplies = ['CODEX', 'CLAUDE_CODE'].map(client => page.waitForResponse(response =>
     response.url().endsWith('/api/integrations/install') && response.request().postDataJSON().items[0].client === client))
-  await panel.getByRole('button', { name: '全部安装' }).click()
+  await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
+  await partialReplies[0]
+  await claude.getByRole('button', { name: '安装 Claude Code 集成' }).click()
   const responses = await Promise.all(partialReplies)
   const responseTexts = await Promise.all(responses.map(response => response.text()))
   const partial = responseTexts.map((text, index) => {
@@ -385,7 +398,7 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
     await panel.getByRole('textbox', { name: '项目目录' }).fill(otherProject)
     await claude.getByRole('button', { name: '部分失败' }).click()
     release.resolve()
-    await page.getByText('可用', { exact: true }).waitFor()
+    await panel.getByRole('button', { name: /^编辑项目目录/ }).waitFor({ state: 'attached' })
     failureAfterEdit = await dialog.ariaSnapshot()
     await dialog.getByRole('button', { name: '关闭' }).click()
   } finally {
@@ -397,8 +410,9 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
   await claude.getByRole('button', { name: '无法确认' }).click()
   const unknown = await dialog.ariaSnapshot()
   await dialog.getByRole('button', { name: '关闭' }).click()
-  await claude.getByText('详情', { exact: true }).click()
-  const details = await claude.locator('details').ariaSnapshot()
+  await compatibilityTrigger.click()
+  await diagnostic.waitFor()
+  const details = await diagnostic.ariaSnapshot()
   expect(JSON.stringify({
     compatibility, conflict, partial, unconfirmed,
     failed: [failed.status(), summarize(JSON.parse(failedText).data as IntegrationInstallResultVO)],
@@ -413,7 +427,7 @@ async function openIntegration(page: Page, url: string) {
   await prepareWorkspace(page, url, 'Asia/Shanghai', '04:00')
   await page.goto(url + '/settings')
   await page.getByRole('link', { name: 'AI 集成', exact: true }).click()
-  await page.getByRole('button', { name: '全部安装', exact: true }).waitFor()
+  await page.getByRole('button', { name: '查看 Codex 集成诊断', exact: true }).waitFor()
 }
 
 async function checkDirectory(page: Page, directory: string) {
@@ -422,7 +436,6 @@ async function checkDirectory(page: Page, directory: string) {
   const input = page.getByRole('textbox', { name: '项目目录' })
   await input.fill(directory)
   await input.press('Enter')
-  await page.getByText('可用', { exact: true }).waitFor()
   await edit.waitFor()
 }
 
@@ -540,7 +553,7 @@ test('Codex 写入后显示待信任，重新检查已信任目录，两个视�
   }
   await writeFile(fixture.codexConfig, '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n')
   await dialog.getByRole('button', { name: '重新检查' }).click()
-  await codex.getByText('已安装', { exact: true }).waitFor()
+  await codex.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor()
   await codex.getByRole('button', { name: '查看 Codex 集成诊断' }).click()
   const details = page.getByRole('dialog', { name: 'Codex 集成诊断' })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
@@ -552,23 +565,26 @@ test('Codex 写入后显示待信任，重新检查已信任目录，两个视�
   }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-project-page.json')
 })
 
-async function observeIntegrationInstall(page: Page, button: Locator, clients: string[]) {
-  const replies = clients.map(client => page.waitForResponse(response => response.url().endsWith('/api/integrations/install')
-    && response.request().postDataJSON().items[0].client === client))
+async function observeIntegrationInstall(page: Page, button: Locator, client: string) {
+  const reply = page.waitForResponse(response => response.url().endsWith('/api/integrations/install')
+    && response.request().postDataJSON().items[0].client === client)
   await button.click()
-  return Promise.all(replies.map(async pending => {
-    const response = await pending
-    const { data } = await response.json() as { data: IntegrationInstallResultVO }
-    return {
-      http: response.status(),
-      selection: (response.request().postDataJSON() as InstallIntegrationsDTO).items.map(item => item.client + ' ' + item.kind),
-      outcomes: summarize(data),
-      source: data.status.releaseVersion,
-    }
-  }))
+  const response = await reply
+  const { data } = await response.json() as { data: IntegrationInstallResultVO }
+  return {
+    http: response.status(),
+    selection: (response.request().postDataJSON() as InstallIntegrationsDTO).items.map(item => item.client + ' ' + item.kind),
+    outcomes: summarize(data),
+    source: data.status.releaseVersion,
+  }
 }
 
-test('全部安装经过真实安装器更新两个客户端，同一发行版重复执行保持项目文件稳定', async ({ page, service }) => {
+function installClientButton(panel: Locator, client: 'Codex' | 'Claude Code') {
+  return panel.getByRole('region', { name: client, exact: true })
+    .getByRole('button', { name: new RegExp('^(?:重新)?安装 ' + client + ' 集成$') })
+}
+
+test('分别安装两个客户端并更新发行版，重复操作保持项目文件稳定', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   await writeFile(fixture.mode, 'install')
   const userConfig = '[projects.' + JSON.stringify(fixture.project) + ']\ntrust_level = "trusted"\n'
@@ -601,8 +617,7 @@ test('全部安装经过真实安装器更新两个客户端，同一发行版�
   await checkDirectory(page, fixture.project)
   const panel = page.getByRole('region', { name: 'AI 集成', exact: true })
   const source = panel.getByRole('status', { name: '安装来源' })
-  const all = panel.getByRole('button', { name: '全部安装' })
-  const toast = page.getByRole('status').filter({ hasText: '已安装 Codex 的 MCP 与 Skill、Claude Code 的 MCP 与 Skill' })
+  const toast = page.getByRole('status').filter({ hasText: '已安装 Claude Code 的 MCP 与 Skill' })
   const configurations = ['.codex/config.toml', '.mcp.json'].map(path => resolve(fixture.project, path))
   const configBytes = () => Promise.all(configurations.map(path => readFile(path, 'utf8')))
   const directories = ['.agents/skills', '.claude/skills'].map(path => resolve(fixture.project, path))
@@ -610,7 +625,10 @@ test('全部安装经过真实安装器更新两个客户端，同一发行版�
   await writeFile(note, '项目文件\n')
 
   async function install() {
-    const responses = await observeIntegrationInstall(page, all, ['CODEX', 'CLAUDE_CODE'])
+    const responses = [
+      await observeIntegrationInstall(page, installClientButton(panel, 'Codex'), 'CODEX'),
+      await observeIntegrationInstall(page, installClientButton(panel, 'Claude Code'), 'CLAUDE_CODE'),
+    ]
     await toast.waitFor()
     const [codexConfig, claudeConfig] = await configBytes()
     const registrations = [parse(codexConfig).mcp_servers, JSON.parse(claudeConfig).mcpServers].map(servers =>
@@ -650,7 +668,7 @@ test('全部安装经过真实安装器更新两个客户端，同一发行版�
   }, null, 2).replaceAll(service.userHome, '~') + '\n').toMatchSnapshot('integration-all-install.json')
 })
 
-test('全部安装的一项明确失败后，重试只恢复这一项，成功项与冲突项保持原样', async ({ page, service }) => {
+test('逐客户端安装的一项明确失败后，重试只恢复这一项，成功项与冲突项保持原样', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   await writeFile(fixture.mode, 'failed')
   const codexPath = resolve(fixture.project, '.codex/config.toml')
@@ -677,7 +695,10 @@ test('全部安装的一项明确失败后，重试只恢复这一项，成功�
       requests.push(items.map(item => item.client + ' ' + item.kind))
     }
   })
-  const initial = await observeIntegrationInstall(page, panel.getByRole('button', { name: '全部安装' }), ['CODEX', 'CLAUDE_CODE'])
+  const initial = [
+    await observeIntegrationInstall(page, installClientButton(panel, 'Codex'), 'CODEX'),
+    await observeIntegrationInstall(page, installClientButton(panel, 'Claude Code'), 'CLAUDE_CODE'),
+  ]
   await dialog.waitFor()
   const failure = await dialog.ariaSnapshot()
   const skills = () => Promise.all(['.agents', '.claude'].map(async client => {
@@ -687,8 +708,8 @@ test('全部安装的一项明确失败后，重试只恢复这一项，成功�
   const successful = await skills()
   const unchangedAfterFailure = await readFile(claudePath, 'utf8') === initialClaude
   await writeFile(fixture.mode, 'install')
-  const retry = await observeIntegrationInstall(page, dialog.getByRole('button', { name: '重试' }), ['CLAUDE_CODE'])
-  await claude.getByText('已安装', { exact: true }).waitFor()
+  const retry = [await observeIntegrationInstall(page, dialog.getByRole('button', { name: '重试' }), 'CLAUDE_CODE')]
+  await claude.getByRole('button', { name: '重新安装 Claude Code 集成' }).waitFor()
   await codex.getByRole('button', { name: '有冲突' }).click()
   const existingConflict = await dialog.ariaSnapshot()
   const read = await getStatus(page.request, service.url)

@@ -16,7 +16,7 @@ const sections: ReadonlyArray<{ category: SettingsCategory; title: string }> = [
   { category: 'business-day', title: '业务日期' },
   { category: 'ai', title: 'AI 集成' },
   { category: 'local-service', title: '本地服务' },
-  { category: 'data', title: '数据' },
+  { category: 'data', title: '数据存储' },
 ];
 
 const sectionId = (category: SettingsCategory) => `settings-${category}`;
@@ -156,7 +156,7 @@ export function SettingsPage() {
       <DesignConnectionBanner state={{ kind: 'offline', dataUpdatedAt: planningSpace.dataUpdatedAt,
         retry: () => void restart.checkConnection(), retrying: restart.checking }} />
     </div>}
-    <main className="page-frame settings-frame stack">
+    <main className="page-frame settings-frame settings-surface stack">
       <header className="settings-title">
         <h1 className="page-title">设置</h1>
         <div role="status" className={cached ? undefined : 'sr-only'}>

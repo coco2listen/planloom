@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 
-export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, design = false, showDesignClose = true }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, onEscapeKeyDown, design = false, showDesignClose = true }: {
   title: string;
   close: () => void;
   children: ReactNode;
@@ -12,6 +12,7 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
   initialFocus?: () => HTMLElement | null;
   restoreFocus?: () => boolean;
   className?: string;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
   design?: boolean;
   showDesignClose?: boolean;
 }) {
@@ -20,6 +21,7 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
   return <DialogRoot open onOpenChange={(open) => { if (!open && !busy) close(); }}>
     <DialogContent className={cn(design && 'ui-theme ui-dialog', className)} showCloseButton={false} aria-describedby={undefined}
       overlayClassName={design ? 'ui-dialog-scrim' : undefined}
+      onEscapeKeyDown={onEscapeKeyDown}
       onOpenAutoFocus={(event) => {
         trigger.current = document.activeElement;
         const target = initialFocus?.();

@@ -6,7 +6,7 @@ import { stageInstallerFiles } from './integration-fixture'
 import { prepareWorkspace, test } from './isolated-server'
 import type { IntegrationInstallResultVO } from '../src/features/integration/types/integration'
 
-test('设置页单独安装和重装 Claude Code，读回当前发行版并提示会话内批准 MCP', async ({ page, service }, info) => {
+test('设置页单独安装和重装 Claude Code，读回当前发行版并提示会话内批准 MCP', async ({ browser, page, service }, info) => {
   const project = await stageInstallerFiles(service)
   const claude = resolve(service.userHome, 'claude-fixture')
   await writeFile(claude, `#!/usr/bin/env node
@@ -64,7 +64,7 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   const input = panel.getByRole('textbox', { name: '项目目录' })
   await input.fill(project)
   await input.press('Enter')
-  await panel.getByText('可用', { exact: true }).waitFor()
+  await panel.getByRole('button', { name: /^编辑项目目录 / }).waitFor()
 
   const skill = resolve(project, '.claude/skills/goal-planning')
   const registrationPath = resolve(project, '.mcp.json')
@@ -94,21 +94,86 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   const reinstall = await install('重新安装')
   const repeated = await install('重新安装')
   const after = await readFile(registrationPath, 'utf8')
-  await client.getByText('详情', { exact: true }).click()
-  const details = client.locator('details')
+  const compatibility = client.getByRole('button', { name: '兼容性未验证', exact: true })
+  const details = page.getByRole('dialog', { name: 'Claude Code 诊断', exact: true })
+  const close = () => details.waitFor({ state: 'hidden' })
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.trim())
   const views = []
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  for (const width of [320, 390, 700, 701, 1024, 1280]) {
+    const viewport = { width, height: 844 }
     await page.setViewportSize(viewport)
-    await info.attach('Claude Code 安装详情 ' + viewport.width, {
-      body: await client.screenshot({ animations: 'disabled', path: info.outputPath('claude-' + viewport.width + '.png') }), contentType: 'image/png',
+    await compatibility.hover()
+    await details.waitFor()
+    await details.hover()
+    const copy = details.getByRole('button', { name: '复制程序路径', exact: true })
+    await copy.waitFor()
+    const popover = await details.boundingBox()
+    if (!popover) throw new Error('无法读取 Claude Code 诊断浮层位置')
+    views.push({
+      viewport,
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      popoverFits: popover.x >= 0 && popover.x + popover.width <= width,
     })
-    views.push({ viewport, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) })
+    if (width === 390) await info.attach('窄屏 Claude Code 安装诊断', {
+      body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+    })
+    await page.mouse.move(0, 0)
+    await close()
   }
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
+  await compatibility.press('Enter')
+  await details.waitFor()
+  const approvalHint = await details.getByText(/按提示批准/).allTextContents()
+  await page.keyboard.press('Tab')
+  const firstCopyFocused = await focused()
+  await page.keyboard.press('Enter')
+  await details.getByText('已复制', { exact: true }).waitFor()
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replace(service.userHome, '~')
+  await page.keyboard.press('Escape')
+  await close()
+  const restored = await focused()
+  await compatibility.press('Enter')
+  await details.waitFor()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await close()
+  const afterTab = await focused()
+
+  const touchContext = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  let touch
+  try {
+    const touchPage = await touchContext.newPage()
+    await touchPage.goto(service.url + '/settings?category=ai')
+    await touchPage.getByRole('button', { name: '兼容性未验证' }).tap()
+    const touchDetails = touchPage.getByRole('dialog', { name: 'Claude Code 诊断', exact: true })
+    await touchDetails.waitFor()
+    touch = await touchDetails.getByRole('button', { name: '复制程序路径' }).isVisible()
+  } finally {
+    await touchContext.close()
+  }
+
+  // 兼容性已验证的回执也必须有诊断入口。
+  await page.route(url => url.pathname === '/api/integrations', async route => {
+    const response = await route.fetch()
+    const json = await response.json()
+    for (const state of json.data.clients) {
+      if (state.client === 'CLAUDE_CODE') state.compatibility = 'VERIFIED'
+    }
+    await route.fulfill({ response, json })
+  })
+  await page.reload()
+  const verifiedEntry = client.getByRole('button', { name: '查看 Claude Code 集成诊断' })
+  await verifiedEntry.press('Enter')
+  const verified = page.getByRole('dialog', { name: 'Claude Code 集成诊断', exact: true })
+  await verified.waitFor()
   const sample = {
     first, reinstall, repeated,
-    status: [await client.getByText('已安装', { exact: true }).allTextContents(),
-      await client.getByText('未验证', { exact: true }).allTextContents()],
-    approvalHint: await details.getByText(/按提示批准/).allTextContents(),
+    compatibility: {
+      firstCopyFocused, copied, restored, afterTab, touch,
+      verifiedDiagnostics: await verified.getByRole('button', { name: '复制程序路径' }).isVisible(),
+    },
+    approvalHint,
     registered: Object.keys(JSON.parse(after).mcpServers),
     stableRegistration: after === before,
     stableSkill: (await readlink(skill)) === resolve(service.home, 'skills/goal-planning'),

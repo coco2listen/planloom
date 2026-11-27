@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { LoaderCircle, Trash2 } from 'lucide-react';
+import { ChevronRight, LoaderCircle, Trash2 } from 'lucide-react';
 import { queryClient } from '../../../app/providers';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
@@ -19,7 +19,7 @@ import type { ApiResponse } from '../../../types/api';
 import { healthQueryKey } from '../api/health';
 import type { HealthVO } from '../types/health';
 import type { useRestartLocalService } from '../hooks/useRestartLocalService';
-import { SettingsPathRow } from './SettingsPathRow';
+import { SettingsPathCopy, SettingsPathRow, shortSettingsPath } from './SettingsPathRow';
 import { SettingsReadState } from './SettingsReadState';
 import './PlanningSpacePanel.css';
 
@@ -112,65 +112,72 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   }
 
   return <>
-    <div className="row between settings-section-heading">
-      <h2 className="section-title">数据</h2>
-      {data && <Button type="button" variant="outline" size="sm" disabled={!enabled} onClick={openDialog}>
-        {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
-        更换位置
-      </Button>}
-    </div>
+    <h2 className="section-title">数据存储</h2>
     <div className="panel stack settings-panel settings-space-panel">
       <SettingsReadState read={current.isError ? current : read} onRetry={() => {
         void read.refetch({ cancelRefetch: false });
         if (pid !== undefined) void current.refetch({ cancelRefetch: false });
       }} label="正在读取规划空间" rows={2} failure="无法读取规划空间" stale />
       {data && <>
-        <dl className="details-list settings-space-location">
-          <SettingsPathRow label="规划空间位置" displayLabel={<span className="sr-only">位置</span>} value={data.location} short
-            status={!verified && notices.length === 0 && <UiStatusPill kind="missing">状态待核实</UiStatusPill>} />
-        </dl>
+        <div className="settings-space-location">
+          <Button type="button" variant="ghost" size="sm" className="settings-space-path" aria-haspopup="dialog"
+            aria-label={`查看规划空间本地路径，${shortSettingsPath(data.location.displayPath)}`} onClick={() => {
+              if (owner) setDialog({ kind: 'details', owner });
+            }}>
+            <span className="settings-space-path-regular">{shortSettingsPath(data.location.displayPath)}</span>
+            <span className="settings-space-path-compact" aria-hidden="true">
+              {data.location.path === '/' ? '/' : '…/' + data.location.path.split('/').filter(Boolean).at(-1)}
+            </span>
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Button>
+          {!verified && notices.length === 0 && <UiStatusPill kind="missing">状态待核实</UiStatusPill>}
+          <div className="settings-space-actions">
+            <SettingsPathCopy key={data.location.path} label="规划空间位置" path={data.location.path} />
+            <Button type="button" variant="outline" size="sm" aria-haspopup="dialog" disabled={!enabled} onClick={openDialog}>
+              {restart.busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" data-icon="inline-start" aria-hidden="true" />}
+              更换位置
+            </Button>
+          </div>
+        </div>
         {notices.length > 0 && <div className="row settings-space-status">
           {notices.map(item => <UiStatusPill key={item.label + item.path}
             kind={item.kind} onClick={() => setNotice(item)}>
             {item.label}
           </UiStatusPill>)}
         </div>}
-        <button type="button" className="ui-field-copy justify-self-start" aria-haspopup="dialog" onClick={() => {
-          if (owner) setDialog({ kind: 'details', owner });
-        }}>本地路径</button>
       </>}
     </div>
     {activeDialog?.kind === 'details' && data && <Dialog title="本地路径" design
-      className="settings-space-details-dialog" close={() => setDialog(undefined)}>
+      className="settings-surface settings-space-details-dialog" close={() => setDialog(undefined)}>
         <dl className="details-list settings-diagnostic-list">
           <FieldRow label="云同步检测">{cloudStatus(data)}</FieldRow>
-          <SettingsPathRow label="数据库文件" value={data.database} />
-          <SettingsPathRow label="应用目录" value={data.appDirectory} />
-          <SettingsPathRow label="日志目录" value={data.logDirectory} />
+          <SettingsPathRow label="数据库文件" value={data.database} short />
+          <SettingsPathRow label="应用目录" value={data.appDirectory} short />
+          <SettingsPathRow label="日志目录" value={data.logDirectory} short />
         </dl>
     </Dialog>}
     {activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
       degraded={degraded || data.status !== 'AVAILABLE'}
       close={() => setDialog(undefined)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
       restart={startRestart} />}
-    {activeDialog?.kind === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-restart-dialog" design showDesignClose={false}
+    {activeDialog?.kind === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-surface settings-restart-dialog" design showDesignClose={false}
       close={() => setDialog(undefined)}>
       <div className="row justify-end">
         <Button type="button" variant="outline" onClick={() => setDialog(undefined)}>稍后</Button>
         <Button type="button" disabled={!enabled} onClick={() => startRestart(activeDialog.relocation)}>现在重启</Button>
       </div>
     </Dialog>}
-    {notice && <DesignAlert kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
+    {notice && <DesignAlert className="settings-surface" kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
       objects={notice.path ? <li>{notice.path}</li> : undefined}
       action={notice.changeLocation && enabled ? '更换位置' : undefined}
       confirm={() => { setNotice(undefined); openDialog(); }} />}
-    {restart.state === 'failed' && restartTarget && <DesignAlert kind="error" title="重启失败" onClose={restart.dismissNotice}
+    {restart.state === 'failed' && restartTarget && <DesignAlert className="settings-surface" kind="error" title="重启失败" onClose={restart.dismissNotice}
       action={enabled ? '重试' : undefined} confirm={() => startRestart(restartTarget)} />}
-    {restart.state === 'relocation-changed' && <DesignAlert kind="warning" title="规划空间更换安排已变更，请核对当前安排。"
+    {restart.state === 'relocation-changed' && <DesignAlert className="settings-surface" kind="warning" title="规划空间更换安排已变更，请核对当前安排。"
       objects={currentData?.pendingRelocation ? <li>{currentData.pendingRelocation.directory}</li> : undefined}
       onClose={restart.dismissNotice} action={enabled ? '查看更换安排' : undefined}
       confirm={() => { restart.dismissNotice(); openDialog(); }} />}
-    {restart.state === 'incomplete' && <DesignAlert kind="warning" title="本地服务尚未重启" onClose={restart.dismissNotice} />}
+    {restart.state === 'incomplete' && <DesignAlert className="settings-surface" kind="warning" title="本地服务尚未重启" onClose={restart.dismissNotice} />}
   </>;
 }
 
@@ -263,7 +270,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
   return <>
     <Dialog title={pending ? '已安排更换' : '更换规划空间位置'} design showDesignClose={false}
       close={close} busy={busy} initialFocus={() => input.current}
-      className={pending ? 'settings-restart-dialog' : `settings-relocation-dialog${showRemoval ? ' invisible' : ''}`}>
+      className={pending ? 'settings-surface settings-restart-dialog' : `settings-surface settings-relocation-dialog${showRemoval ? ' invisible' : ''}`}>
       {pending ? <>
         <dl className="settings-relocation-target"><FieldRow label="目标位置">{pending.directory}</FieldRow></dl>
         <div className="row justify-end">
@@ -295,7 +302,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
     {showRemoval && <AlertDialog open onOpenChange={open => {
       if (!open && !busy && !deletionPending.current) setRemovalOpen(false);
     }}>
-      <AlertDialogContent size="sm" className="ui-theme settings-relocation-delete" overlayClassName="ui-alert-scrim"
+      <AlertDialogContent size="sm" className="ui-theme settings-surface settings-relocation-delete" overlayClassName="ui-alert-scrim"
         onEscapeKeyDown={event => { if (busy || deletionPending.current) event.preventDefault(); }}
         onCloseAutoFocus={event => {
           event.preventDefault();
@@ -327,7 +334,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
         </form>
       </AlertDialogContent>
     </AlertDialog>}
-    {problem && <DesignAlert kind="error" title={problem.title} onClose={() => setProblem(undefined)}
+    {problem && <DesignAlert className="settings-surface" kind="error" title={problem.title} onClose={() => setProblem(undefined)}
       objects={problem.path ? <li>{problem.path}</li> : undefined} />}
   </>;
 }

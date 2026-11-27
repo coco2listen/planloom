@@ -46,9 +46,9 @@ test.describe('当前设置默认画板', () => {
 
     await page.goto(service.url + '/settings');
     await page.getByRole('navigation', { name: '主导航' }).waitFor();
-    await page.getByRole('button', { name: '修改', exact: true }).waitFor();
+    await page.getByRole('button', { name: /^日界/ }).waitFor();
     await page.getByRole('button', { name: '重新安装 Codex 集成' }).waitFor();
-    await page.getByRole('button', { name: '手动启动', exact: true }).waitFor();
+    await page.getByRole('radio', { name: '手动启动', exact: true }).waitFor();
     await page.getByRole('button', { name: '更换位置', exact: true }).waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
@@ -140,7 +140,7 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const prompt = await readDialog(restartPrompt, service.userHome);
   const submitted = (await response).request().postDataJSON() as RelocationVO & { confirmation: string };
   await restartPrompt.getByRole('button', { name: '稍后' }).click();
-  const card = page.getByRole('region', { name: '数据', exact: true });
+  const card = page.getByRole('region', { name: '数据存储', exact: true });
   const afterLater = {
     pendingStillOnServer: (await service.readWorkspace()).pendingRelocation?.directory === target,
     visible: (await card.ariaSnapshot()).replaceAll(service.userHome, '<隔离目录>'),
@@ -154,7 +154,7 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const afterCancel = { form: await readDialog(form, service.userHome),
     pending: (await service.readWorkspace()).pendingRelocation ?? null };
   await form.getByRole('button', { name: '取消', exact: true }).click();
-  await card.getByRole('button', { name: '本地路径', exact: true }).click();
+  await card.getByRole('button', { name: /^查看规划空间本地路径/ }).click();
   const paths = page.getByRole('dialog', { name: '本地路径', exact: true });
   const details = await paths.ariaSnapshot();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url });

@@ -1,11 +1,22 @@
 .settings-space-panel { gap: var(--spacing-ui-2); }
-.settings-space-panel .settings-space-location > .ui-field-row {
-  position: relative;
-  grid-template-columns: minmax(0, 1fr);
+.settings-space-location, .settings-space-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-ui-2);
+  min-width: 0;
 }
-.settings-space-location dt { position: absolute; }
-.settings-path-with-status { display: flex; align-items: center; gap: var(--spacing-ui-2); }
-.settings-path-value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.settings-space-actions { margin-inline-start: auto; flex: none; }
+.settings-space-path { min-width: 0; }
+.settings-space-path > span { color: var(--color-ui-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-space-path > svg { flex: none; color: var(--color-ui-tertiary); }
+.settings-space-path-compact { display: none; }
+
+@media (max-width: 420px) {
+  .settings-space-location, .settings-space-actions { gap: var(--spacing-ui-1); }
+  .settings-space-path { padding-inline: var(--spacing-ui-1); }
+  .settings-space-path-regular { display: none; }
+  .settings-space-path-compact { display: inline; }
+}
 .settings-space-status { gap: var(--spacing-ui-2); }
 
 .app-dialog.ui-dialog.settings-space-details-dialog,

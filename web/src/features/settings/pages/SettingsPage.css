@@ -1,3 +1,31 @@
+/* 设置页浮层会通过 Portal 挂载，各自声明设置页配色。 */
+.settings-surface {
+  --settings-action-fill: var(--color-settings-action-fill);
+  --settings-action-ink: var(--color-settings-action-ink);
+  --settings-action-hover: var(--color-settings-action-hover);
+  --settings-action-border: var(--color-settings-action-border);
+  --settings-action-focus: var(--color-settings-action-focus);
+}
+
+.settings-surface :is([data-variant="default"], [data-variant="outline"])[data-slot="button"] {
+  color: var(--settings-action-ink);
+  background: var(--settings-action-fill);
+  border-color: var(--settings-action-border);
+}
+.settings-surface :is([data-variant="default"], [data-variant="outline"])[data-slot="button"]:hover:not(:disabled) {
+  background: var(--settings-action-hover);
+}
+.settings-surface [data-variant="ghost"][data-slot="button"],
+.settings-surface .ui-field-copy {
+  color: var(--settings-action-ink);
+  background: transparent;
+  border-color: transparent;
+}
+.settings-surface :is([data-variant="ghost"][data-slot="button"], .ui-field-copy):hover:not(:disabled) {
+  background: var(--settings-action-hover);
+}
+.settings-surface :is(a, button):focus-visible { outline-color: var(--settings-action-focus); }
+
 .settings-panel { padding: var(--spacing-ui-4) var(--spacing-ui-5); }
 .settings-frame .section-title { font-size: var(--text-lg); line-height: var(--leading-lg); }
 .settings-sections > section { align-content: start; gap: var(--spacing-ui-2); }
@@ -37,8 +65,8 @@
 }
 .settings-active-chevron { margin-inline-start: auto; flex: none; }
 .settings-nav a[aria-current="location"] {
-  background: var(--color-accent);
-  color: var(--color-accent-foreground);
+  background: var(--settings-action-fill);
+  color: var(--settings-action-ink);
   font-weight: 500;
 }
 .settings-problem {
@@ -54,8 +82,8 @@
 .settings-restart-connection { position: sticky; top: 0; z-index: 2; }
 .settings-restart-connection + .settings-frame .settings-nav { top: 56px; }
 
-@media (max-width: 700px) {
-  .settings-frame { --settings-anchor-top: 52px; }
+@media (width < 64rem) {
+  .settings-frame { --settings-anchor-top: 58px; padding-inline: var(--spacing-ui-4); }
   .settings-grid { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-ui-4); }
   .settings-nav {
     position: sticky;
@@ -65,7 +93,7 @@
     padding-block: var(--spacing-ui-1);
     background: var(--color-background);
   }
-  .settings-nav a { justify-content: center; padding-inline: var(--spacing-ui-1); }
+  .settings-nav a { justify-content: center; padding-inline: 3px; text-align: center; }
   .settings-active-chevron { display: none; }
   .settings-restart-connection + .settings-frame { --settings-anchor-top: 16px; }
   .settings-restart-connection + .settings-frame .settings-nav { position: static; }

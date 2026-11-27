@@ -24,8 +24,8 @@ test('用键盘切换启动方式并等待实际配置写入', async ({ page, se
   const plist = await launchAgentPath(service.home)
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true })
-  const login = panel.getByRole('button', { name: '登录后自动启动', exact: true })
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true })
+  const login = panel.getByRole('radio', { name: '登录后自动启动', exact: true })
   const requestBodies = []
   let release = () => {}
   const responseGate = new Promise<void>(resolve => { release = resolve })
@@ -38,28 +38,43 @@ test('用键盘切换启动方式并等待实际配置写入', async ({ page, se
   let pending
   try {
     await manual.focus()
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowRight')
+    await login.and(page.locator(':focus')).waitFor()
     const keyboardTarget = await panel.locator(':focus').textContent()
     await page.keyboard.press('Space')
     await panel.getByRole('status', { name: '正在切换为登录后自动启动' }).waitFor()
     const animation = () => login.locator('svg').evaluate(icon => getComputedStyle(icon).animationName)
     const moving = await animation()
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    pending = { keyboardTarget, manualSelected: await manual.getAttribute('aria-pressed'),
-      loginSelected: await login.getAttribute('aria-pressed'), manualDisabled: await manual.isDisabled(),
+    pending = { keyboardTarget, manualSelected: await manual.getAttribute('aria-checked'),
+      loginSelected: await login.getAttribute('aria-checked'), manualDisabled: await manual.isDisabled(),
       loginDisabled: await login.isDisabled(), dialogs: await page.getByRole('alertdialog').count(),
       animation: [moving, await animation()] }
   } finally {
     release()
   }
-  await login.and(page.locator('[aria-pressed=true]')).waitFor()
+  await login.and(page.locator('[aria-checked=true]')).waitFor()
   await login.press('Enter')
   const realMode = await readLaunchMode(page)
   const configuration = await readFile(plist, 'utf8')
+  const layouts = []
+  const modes = panel.getByRole('radiogroup', { name: '启动方式' })
+  for (const width of [320, 390, 700, 701, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    layouts.push({ width, ...await modes.evaluate(group => {
+      const selected = group.querySelector('[aria-checked="true"]')
+      return {
+        overflow: group.scrollWidth - group.clientWidth,
+        outerRadius: getComputedStyle(group).borderRadius,
+        selectedRadius: selected && getComputedStyle(selected).borderRadius,
+        selectedFill: selected && getComputedStyle(selected).backgroundColor,
+      }
+    }) })
+  }
   expect(JSON.stringify({ pending, requestBodies, realMode, loginFocused: await login.evaluate(
     element => document.activeElement === element),
   runAtLoad: /<key>RunAtLoad<\/key>\s*<true\s*\/>/.test(configuration),
-  processStillRunning: (await service.health()).pid === service.pid }, null, 2) + '\n')
+  processStillRunning: (await service.health()).pid === service.pid, layouts }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-success.json')
 })
 
@@ -67,9 +82,9 @@ test('响应丢失后仅重新读回，失败和 UNKNOWN 都保留待核实状�
   await launchAgentPath(service.home)
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true, includeHidden: true })
-  const login = panel.getByRole('button', { name: '登录后自动启动', exact: true, includeHidden: true })
-  await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true, includeHidden: true })
+  const login = panel.getByRole('radio', { name: '登录后自动启动', exact: true, includeHidden: true })
+  await manual.and(page.locator('[aria-checked=true]')).waitFor()
   let writes = 0
   await page.route('**/api/settings/runtime/launch-mode', async route => {
     writes++
@@ -108,13 +123,13 @@ test('响应丢失后仅重新读回，失败和 UNKNOWN 都保留待核实状�
     await recheck.and(page.locator(':enabled')).waitFor()
     attempts.push({
       httpStatus: status, pending: await pill.isVisible(),
-      manual: { selected: await manual.getAttribute('aria-pressed'), disabled: await manual.isDisabled() },
-      login: { selected: await login.getAttribute('aria-pressed'), disabled: await login.isDisabled() },
+      manual: { selected: await manual.getAttribute('aria-checked'), disabled: await manual.isDisabled() },
+      login: { selected: await login.getAttribute('aria-checked'), disabled: await login.isDisabled() },
     })
   }
   await dialog.getByRole('button', { name: '关闭' }).click()
   await panel.getByRole('button', { name: '刷新', exact: true }).click()
-  await login.and(page.locator('[aria-pressed=true]')).waitFor()
+  await login.and(page.locator('[aria-checked=true]')).waitFor()
   expect(JSON.stringify({ warning, attempts, reads, writes, pendingAfterReadback: await pill.count(),
     loginEnabled: await login.isEnabled(), realMode: await readLaunchMode(page) }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-uncertain.json')
@@ -132,7 +147,7 @@ test('本地服务分别显示加载、读取失败和重试恢复', async ({ pa
   }, { times: 1 })
   await page.goto(service.url + '/settings?category=local-service')
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true })
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true })
   const captures = []
   try {
     await panel.getByLabel('正在读取运行配置', { exact: true }).waitFor()
@@ -141,7 +156,7 @@ test('本地服务分别显示加载、读取失败和重试恢复', async ({ pa
     await panel.getByRole('alert').filter({ hasText: '无法读取运行配置。' }).waitFor()
     await capture('本地服务读取失败')
     await panel.getByRole('button', { name: '重试', exact: true }).click()
-    await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+    await manual.and(page.locator('[aria-checked=true]')).waitFor()
     await capture('本地服务')
   } finally {
     rejectRead()
@@ -166,9 +181,9 @@ test('权限失败直接显示配置路径，实际方式读回后才能重试',
   const agents = join(service.home, 'LaunchAgents')
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true, includeHidden: true })
-  const login = panel.getByRole('button', { name: '登录后自动启动', exact: true, includeHidden: true })
-  await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true, includeHidden: true })
+  const login = panel.getByRole('radio', { name: '登录后自动启动', exact: true, includeHidden: true })
+  await manual.and(page.locator('[aria-checked=true]')).waitFor()
   const writes = []
   page.on('request', request => {
     if (request.url().endsWith('/api/settings/runtime/launch-mode')) writes.push(request.postDataJSON())
@@ -189,7 +204,7 @@ test('权限失败直接显示配置路径，实际方式读回后才能重试',
     failure = {
       title: await dialog.getByRole('heading').textContent(),
       correctPath: (await dialog.getByRole('listitem').textContent()) === '~/' + relative(service.userHome, plist),
-      manualSelected: await manual.getAttribute('aria-pressed'),
+      manualSelected: await manual.getAttribute('aria-checked'),
       loginDisabled: await login.isDisabled(),
       retryDisabled: await retry.isDisabled(),
     }
@@ -198,7 +213,7 @@ test('权限失败直接显示配置路径，实际方式读回后才能重试',
     release()
   }
   await retry.click()
-  await login.and(page.locator('[aria-pressed=true]')).waitFor()
+  await login.and(page.locator('[aria-checked=true]')).waitFor()
   expect(JSON.stringify({ failure, writes, realMode: await readLaunchMode(page),
     processStillRunning: (await service.health()).pid === service.pid }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-switch.json')
@@ -208,9 +223,9 @@ test('冲突直接显示实际启动方式，确认后才恢复损坏的配置',
   const plist = await launchAgentPath(service.home)
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true, includeHidden: true })
-  const login = panel.getByRole('button', { name: '登录后自动启动', exact: true, includeHidden: true })
-  await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true, includeHidden: true })
+  const login = panel.getByRole('radio', { name: '登录后自动启动', exact: true, includeHidden: true })
+  await manual.and(page.locator('[aria-checked=true]')).waitFor()
   await writeFile(plist, 'invalid plist')
   const writes = []
   page.on('request', request => {
@@ -224,7 +239,7 @@ test('冲突直接显示实际启动方式，确认后才恢复损坏的配置',
   const reported = await (await conflictResponse).json()
   const conflictResult = {
     dialog: await conflict.ariaSnapshot(), realMode: reported.actualLaunchMode,
-    selected: [await manual.getAttribute('aria-pressed'), await login.getAttribute('aria-pressed')],
+    selected: [await manual.getAttribute('aria-checked'), await login.getAttribute('aria-checked')],
   }
   await conflict.getByRole('button', { name: '关闭' }).click()
   await panel.getByRole('button', { name: '无法识别', exact: true }).click()
@@ -244,7 +259,7 @@ test('冲突直接显示实际启动方式，确认后才恢复损坏的配置',
     element => document.activeElement === element), writes: writes.length }
   await manual.press('Enter')
   await recovery.getByRole('button', { name: '确认恢复' }).click()
-  await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+  await manual.and(page.locator('[aria-checked=true]')).waitFor()
   expect(JSON.stringify({ conflictResult, issue, confirmation, afterCancel, writes, realMode: await readLaunchMode(page),
     processStillRunning: (await service.health()).pid === service.pid }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-recovery.json')
@@ -267,13 +282,13 @@ test('UNKNOWN 禁用两个选项，刷新只读取现有启动方式', async ({ 
   const panel = runtimePanel(page)
   const pill = panel.getByRole('button', { name: '无法确认', exact: true })
   await pill.waitFor()
-  const before = await panel.getByRole('group', { name: '启动方式' }).ariaSnapshot()
+  const before = await panel.getByRole('radiogroup', { name: '启动方式' }).ariaSnapshot()
   await pill.click()
   const dialog = page.getByRole('alertdialog', { name: '无法确认启动方式' })
   const warning = await dialog.ariaSnapshot()
   await dialog.getByRole('button', { name: '刷新' }).click()
   await dialog.waitFor({ state: 'hidden' })
-  const recovered = panel.getByRole('button', { name: '手动启动', exact: true }).and(page.locator('[aria-pressed=true]'))
+  const recovered = panel.getByRole('radio', { name: '手动启动', exact: true }).and(page.locator('[aria-checked=true]'))
   await recovered.waitFor()
   const refresh = panel.getByRole('button', { name: '刷新', exact: true })
   await refresh.and(page.locator(':focus')).waitFor()
@@ -285,10 +300,10 @@ test('UNKNOWN 禁用两个选项，刷新只读取现有启动方式', async ({ 
 test('写入失败、launchctl 失败和超时各自显示原因与实际方式', async ({ page, service }) => {
   await openRuntime(page, service.url)
   const panel = runtimePanel(page)
-  const manual = panel.getByRole('button', { name: '手动启动', exact: true, includeHidden: true })
-  const login = panel.getByRole('button', { name: '登录后自动启动', exact: true, includeHidden: true })
+  const manual = panel.getByRole('radio', { name: '手动启动', exact: true, includeHidden: true })
+  const login = panel.getByRole('radio', { name: '登录后自动启动', exact: true, includeHidden: true })
   const refresh = panel.getByRole('button', { name: '刷新', exact: true })
-  await manual.and(page.locator('[aria-pressed=true]')).waitFor()
+  await manual.and(page.locator('[aria-checked=true]')).waitFor()
   const configFile = { path: join(service.home, 'test.plist'), displayPath: '~/app/test.plist' }
   const cases = [
     { reason: 'WRITE_FAILED', actualMode: 'LOGIN' },
@@ -312,8 +327,8 @@ test('写入失败、launchctl 失败和超时各自显示原因与实际方式'
     const retry = dialog.getByRole('button', { name: '重试' })
     await retry.and(page.locator(':enabled')).waitFor()
     observations.push({
-      reason, dialog: await dialog.ariaSnapshot(), manualSelected: await manual.getAttribute('aria-pressed'),
-      loginSelected: await login.getAttribute('aria-pressed'),
+      reason, dialog: await dialog.ariaSnapshot(), manualSelected: await manual.getAttribute('aria-checked'),
+      loginSelected: await login.getAttribute('aria-checked'),
     })
     if (actualMode === 'UNKNOWN') {
       const readFailed = page.waitForEvent('requestfailed', { predicate: request =>
@@ -325,7 +340,7 @@ test('写入失败、launchctl 失败和超时各自显示原因与实际方式'
     await page.unroute('**/api/settings/runtime', stopReadBack)
     await page.unroute('**/api/settings/runtime/launch-mode')
     await refresh.click()
-    await manual.and(page.locator('[aria-pressed=true]')).and(page.locator(':enabled')).waitFor()
+    await manual.and(page.locator('[aria-checked=true]')).and(page.locator(':enabled')).waitFor()
   }
   expect(JSON.stringify({ observations, writes }, null, 2) + '\n')
     .toMatchSnapshot('runtime-settings-failure-reasons.json')
@@ -340,12 +355,11 @@ test('用键盘打开和关闭服务诊断，复制日志目录的绝对路径',
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
   const entry = await trigger.ariaSnapshot()
   await trigger.press('Enter')
-  await details.getByText(log.displayPath, { exact: true }).waitFor()
+  const copy = details.getByRole('button', { name: '复制日志目录' })
+  await copy.waitFor()
   const expanded = (await details.ariaSnapshot())
     .replaceAll(/\d{1,2}月\d{1,2}日\s+\d{2}:\d{2}/g, '<时间>')
     .replaceAll(service.url, '<服务地址>')
-    .replaceAll(log.displayPath, '<日志目录>')
-  const copy = details.getByRole('button', { name: '复制日志目录' })
   await copy.press('Enter')
   await details.getByText('已复制', { exact: true }).waitFor()
   const clipboard = await page.evaluate(() => navigator.clipboard.readText())

@@ -1,6 +1,6 @@
 {
   "entry": "- button \"服务诊断\"",
-  "expanded": "- dialog \"服务诊断\":\n  - banner:\n    - heading \"服务诊断\" [level=2]\n    - button \"关闭\"\n  - term: 最近检查\n  - definition: <时间>\n  - term: 服务地址\n  - definition: <服务地址>\n  - term: 进程来源\n  - definition: 非受管进程\n  - term: 最近启动\n  - definition: <时间>\n  - term: 上次正常停止\n  - definition: —\n  - term: 日志目录\n  - definition:\n    - text: <日志目录>\n    - button \"复制日志目录\": 复制",
+  "expanded": "- dialog \"服务诊断\":\n  - banner:\n    - heading \"服务诊断\" [level=2]\n    - button \"关闭\"\n  - term: 最近检查\n  - definition: <时间>\n  - term: 服务地址\n  - definition: <服务地址>\n  - term: 进程来源\n  - definition: 非受管进程\n  - term: 最近启动\n  - definition: <时间>\n  - term: 上次正常停止\n  - definition: —\n  - term: 日志目录\n  - definition:\n    - text: …/app/logs\n    - button \"复制日志目录\"",
   "copiedAbsolutePath": true,
   "sizes": [
     {

@@ -1,5 +1,5 @@
 {
-  "before": "- group \"启动方式\":\n  - button \"手动启动\" [disabled]\n  - button \"登录后自动启动\" [disabled]",
+  "before": "- radiogroup \"启动方式\":\n  - radio \"手动启动\" [disabled]\n  - radio \"登录后自动启动\" [disabled]",
   "warning": "- alertdialog \"无法确认启动方式\":\n  - heading \"无法确认启动方式\" [level=2]\n  - button \"关闭\"\n  - button \"刷新\"",
   "manualEnabled": true,
   "focusAfterRefresh": "刷新",

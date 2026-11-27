@@ -70,6 +70,11 @@
   --color-label-rest-accent: #95AD7B;
   --color-label-free: #F4F1ED;
   --color-label-free-accent: #A79B8E;
+  --color-settings-action-fill: #EFEAF9;
+  --color-settings-action-ink: #493478;
+  --color-settings-action-hover: #E6DBF6;
+  --color-settings-action-border: #CBBCE6;
+  --color-settings-action-focus: #61479E;
   --color-page-day-background: #FAF9F6;
   --color-page-day-border: #E5E8E7;
   --font-sans: "PingFang SC", -apple-system, sans-serif;
