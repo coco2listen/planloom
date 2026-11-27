@@ -1,0 +1,25 @@
+{
+  "degraded": {
+    "path": "/settings?category=data",
+    "mainNavigation": 0,
+    "options": {
+      "moveDisabled": true,
+      "newSelected": true,
+      "deleteOld": 0
+    },
+    "write": [
+      200,
+      "NEW",
+      false
+    ]
+  },
+  "recovered": {
+    "path": "/settings?category=data",
+    "updatedPid": true,
+    "mainNavigation": 1,
+    "sameSettingsPage": true,
+    "canRelocate": true,
+    "retained": "用户文件"
+  },
+  "currentDay": "/day/2026-11-19"
+}

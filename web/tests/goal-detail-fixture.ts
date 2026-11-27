@@ -15,8 +15,9 @@ type CompletionPreview = {
   todoTasks: { name: string }[]
 }
 
-export async function goalTestSession(page: Page, service: GoalTestService, setupDate = '2026-11-19', boundary?: string) {
-  await prepareWorkspace(page, service.url, 'Asia/Shanghai', boundary)
+export async function goalTestSession(page: Page, service: GoalTestService, setupDate = '2026-11-19', boundary?: string,
+  entry?: '/day' | '/settings') {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', boundary, entry)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }

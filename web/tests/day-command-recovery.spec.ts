@@ -858,11 +858,10 @@ test('新规划空间同日期可以独立发布，回到原空间才接续原�
     mode: 'NEW', directory: join(service.userHome, 'independent-workspace'), deleteOldDirectory: false,
   })
   await service.restartInitialized()
-  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  await page.getByText('此业务日期没有待审核草稿。', { exact: true }).waitFor({ timeout: 25_000 })
   const setupTab = await page.context().newPage()
   const secondSession = await goalTestSession(setupTab, service)
   const secondDraft = await seedDraft(secondSession)
-  await page.waitForURL(service.url + '/goals')
   await page.getByRole('link', { name: '日计划', exact: true }).click()
   await page.getByRole('button', { name: '后一天', exact: true }).click()
   await page.getByRole('link', { name: '审阅草稿', exact: true }).click()

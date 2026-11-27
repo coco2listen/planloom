@@ -3,6 +3,11 @@ import { prepareWorkspace, test } from './isolated-server'
 
 const sections = [
   {
+    category: '数据', endpoint: '/api/settings/planning-space',
+    loading: '正在读取规划空间', failure: '无法读取规划空间。',
+    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
+  },
+  {
     category: '业务日期', endpoint: '/api/settings/business-day',
     loading: '正在读取业务日期', failure: '无法读取业务日期设置。',
     loadingBoard: '加载中', failureBoard: '业务日期读取失败', ready: '修改',
@@ -16,11 +21,6 @@ const sections = [
     category: '本地服务', endpoint: '/api/settings/runtime',
     loading: '正在读取运行配置', failure: '无法读取运行配置。',
     loadingBoard: '本地服务加载中', failureBoard: '本地服务读取失败', ready: '手动启动',
-  },
-  {
-    category: '数据', endpoint: '/api/settings/planning-space',
-    loading: '正在读取规划空间', failure: '无法读取规划空间。',
-    loadingBoard: '规划空间加载中', failureBoard: '规划空间读取失败', ready: '复制规划空间位置',
   },
 ] as const
 
@@ -45,6 +45,7 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
   await page.goto(service.url + '/settings')
   try {
+    // 先恢复规划空间核验，再观察依赖数据库的业务日期设置。
     for (const section of sections) {
       const panel = page.getByRole('region', { name: section.category, exact: true })
       const ready = panel.getByRole('button', { name: section.ready, exact: true })
@@ -99,36 +100,59 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
   }
 })
 
-test('直接打开设置时引导进度读取失败，四块内容仍能读取并可单独重试引导状态', async ({ page, service }) => {
-  await prepareWorkspace(page, service.url)
-  await page.route('**/api/welcome', route => route.fulfill({
-    status: 500, contentType: 'application/problem+json', json: { code: 'INTERNAL_ERROR', detail: '无法读取首次引导状态。' },
-  }))
+test('设置在核对当前进程的规划空间后才读取和修改业务日期', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const planning = Promise.withResolvers<number>()
+  const release = Promise.withResolvers<void>()
+  await page.route('**/api/settings/planning-space', async route => {
+    const pid = Number(route.request().headers()['x-planloom-service-pid'])
+    if (pid) {
+      planning.resolve(pid)
+      await release.promise
+    }
+    await route.continue()
+  })
+  const businessPath = '/api/settings/business-day'
+  let businessReads = 0
+  page.on('request', request => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname === businessPath) businessReads++
+  })
   await page.goto(service.url + '/settings')
-  const main = page.getByRole('main')
-  await main.getByRole('heading', { name: '设置', exact: true }).waitFor({ timeout: 5000 })
-  const warning = main.getByRole('alert').filter({ hasText: '无法读取首次引导状态。' })
-  await warning.waitFor()
-  const visible = await Promise.all([
-    ['业务日期', '04:00'], ['AI 集成', 'Codex'], ['本地服务', '运行状态'], ['数据', '正常使用'],
-  ].map(async ([section, text]) => {
-    const panel = main.getByRole('region', { name: section, exact: true })
-    await panel.getByText(text, { exact: true }).first().waitFor()
-    return section
-  }))
-  const actions = {
-    mainNavigation: await page.getByRole('navigation', { name: '主导航' }).count(),
-    launchMode: await main.getByRole('button', { name: '手动启动', exact: true }).count(),
-    relocate: await main.getByRole('button', { name: '更换位置', exact: true }).count(),
+  const region = (name: string) => page.getByRole('region', { name, exact: true })
+  const modify = region('业务日期').getByRole('button', { name: '修改', exact: true })
+  const nav = page.getByRole('navigation', { name: '主导航', exact: true })
+  const runtime = region('本地服务').getByRole('button', { name: '手动启动', exact: true })
+  const currentPid = await planning.promise
+  await runtime.waitFor()
+  const before = {
+    pidVerified: currentPid === service.pid,
+    businessReads,
+    canModify: await modify.isVisible() && await modify.isEnabled(),
+    localService: await runtime.isVisible(),
+    mainNavigation: await nav.count(),
   }
-  const failure = await warning.ariaSnapshot()
-  await page.unroute('**/api/welcome')
-  await warning.getByRole('button', { name: '重新读取' }).click()
-  await page.getByRole('navigation', { name: '主导航' }).waitFor()
-  await main.getByRole('button', { name: '更换位置', exact: true }).waitFor()
-  expect(JSON.stringify({ visible, actions, failure,
-    recovered: { warning: await warning.count(), route: new URL(page.url()).pathname },
-  }, null, 2) + '\n').toMatchSnapshot('settings-welcome-read-failure.json')
+  release.resolve()
+
+  await nav.waitFor()
+  await modify.click()
+  await region('业务日期').getByRole('combobox', { name: '业务时区', exact: true })
+    .locator('option[value="Asia/Shanghai"]').waitFor({ state: 'attached' })
+  await region('业务日期').getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
+  const writing = page.waitForResponse(response => response.request().method() === 'PUT' &&
+    new URL(response.url()).pathname === businessPath)
+  await region('业务日期').getByRole('button', { name: '保存', exact: true }).click()
+  const response = await writing
+  await region('业务日期').getByText('06:00', { exact: true }).waitFor()
+  const after = {
+    path: new URL(page.url()).pathname,
+    sections: await page.getByRole('navigation', { name: '设置分类' }).getByRole('link').allTextContents(),
+    guideControls: await page.getByText(/首次引导|设置完成，返回引导/).count(),
+    status: response.status(),
+    matchedPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+    boundary: await region('业务日期').getByText('06:00', { exact: true }).textContent(),
+    overflow: await horizontalOverflow(page),
+  }
+  expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('settings-workspace-admission.json')
 })
 
 function horizontalOverflow(page: Page) {

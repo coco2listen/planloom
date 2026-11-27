@@ -8,9 +8,8 @@ export { healthQueryKey } from '../../../lib/http';
 export const WorkspaceAdmissionContext = createContext<{
   generation: number;
   readOnly: boolean;
-  admitted: boolean;
   workspace?: { pid: number; path: string };
-}>({ generation: 0, readOnly: false, admitted: false });
+}>({ generation: 0, readOnly: false });
 
 export function getHealth(signal?: AbortSignal) {
   return request<HealthVO>(healthQueryKey[0], { signal });
