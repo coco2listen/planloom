@@ -1,0 +1,51 @@
+{
+  "name": "publish-lost-receipt",
+  "rate": 1,
+  "run": 2,
+  "browser": "159.0.8154.6",
+  "settings": {
+    "visibility": "visible",
+    "focused": true,
+    "viewport": [
+      1440,
+      900
+    ],
+    "dpr": 1,
+    "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+    "pingFangAvailable": true,
+    "colorScheme": "light",
+    "reducedMotion": false
+  },
+  "seed": {
+    "draftItems": 20,
+    "date": "2026-11-20"
+  },
+  "categories": [
+    "-*",
+    "devtools.timeline",
+    "toplevel",
+    "blink.user_timing",
+    "loading",
+    "input",
+    "latencyInfo",
+    "benchmark",
+    "cc",
+    "viz",
+    "disabled-by-default-devtools.timeline",
+    "disabled-by-default-devtools.timeline.frame",
+    "disabled-by-default-devtools.timeline.inputs"
+  ],
+  "screenshots": false,
+  "networkThrottle": null,
+  "elapsedMs": 179.5079170000099,
+  "dataLossOccurred": false,
+  "observation": {
+    "readback": false,
+    "replay": false,
+    "statuses": [
+      201
+    ],
+    "keysIdentical": false,
+    "bodiesIdentical": false
+  }
+}

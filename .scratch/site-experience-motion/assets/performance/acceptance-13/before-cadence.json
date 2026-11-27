@@ -1,0 +1,8098 @@
+{
+  "archive-undo-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 14,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 9.221,
+        "p95": 10.147
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 9.664,
+        "p95": 10.002
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.221,
+        "p95": 9.221
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.148,
+        "p95": 9.143
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.211,
+        "p95": 7.973
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.411,
+        "p95": 9.776
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.411,
+        "p95": 9.515
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.835,
+        "p95": 9.835
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.278,
+        "p95": 8.894
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 12,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 8.12,
+        "p95": 9.626
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.738,
+        "p95": 9.739
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.017,
+        "p95": 9.017
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.524,
+        "p95": 9.259
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 14,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 8.546,
+        "p95": 10.648
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 9.828,
+        "p95": 10.686
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.053,
+        "p95": 8.053
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.588,
+        "p95": 8.903
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.546,
+        "p95": 8.923
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 9.059,
+        "p95": 10.101
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.059,
+        "p95": 10.063
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.93,
+        "p95": 9.93
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.589,
+        "p95": 9.12
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.105,
+        "p95": 8.105
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17,
+        "partial": 8,
+        "dropped": 1,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 17,
+        "p50": 7.159,
+        "p95": 13.509
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 6,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 6.071,
+        "p95": 15.184
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.759,
+        "p95": 12.143
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.426,
+        "p95": 10.966
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.544,
+        "p95": 9.1
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "partial": 10,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 12,
+        "p50": 8.566,
+        "p95": 14.174
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "partial": 5,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 7.555,
+        "p95": 15.104
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.966,
+        "p95": 9.241
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "partial": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.447,
+        "p95": 6.447
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 11.547,
+        "p95": 12.583
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17,
+        "dropped": 4,
+        "partial": 10,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 7.734,
+        "p95": 14.036
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "dropped": 2,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 7.734,
+        "p95": 14.516
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.597,
+        "p95": 10.27
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "dropped": 2,
+        "partial": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.406,
+        "p95": 4.406
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 4,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 10.961,
+        "p95": 11.324
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "partial": 7,
+        "dropped": 2,
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 12,
+        "p50": 9.688,
+        "p95": 13.493
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 5,
+        "dropped": 1,
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 7.947,
+        "p95": 14.763
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.909,
+        "p95": 9.909
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.751,
+        "p95": 11.086
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "presented": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.237,
+        "p95": 10.789
+      },
+      "longTasks": []
+    }
+  },
+  "archive-undo-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "partial": 9,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 8.825,
+        "p95": 14.954
+      },
+      "longTasks": []
+    },
+    "goal-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "partial": 5,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 6.484,
+        "p95": 14.877
+      },
+      "longTasks": []
+    },
+    "goal-archive": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.458,
+        "p95": 14.082
+      },
+      "longTasks": []
+    },
+    "goal-return": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.628,
+        "p95": 10.182
+      },
+      "longTasks": []
+    },
+    "archive-baseline-ordinary-reverse": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 4,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.331,
+        "p95": 9.731
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.959,
+        "p95": 12.445
+      },
+      "longTasks": []
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.959,
+        "p95": 12.445
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.642,
+        "p95": 12.701
+      },
+      "longTasks": []
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.642,
+        "p95": 12.701
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.983,
+        "p95": 12.378
+      },
+      "longTasks": []
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.983,
+        "p95": 12.378
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "presented": 5,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 11.393,
+        "p95": 14.696
+      },
+      "longTasks": []
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "presented": 5,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 11.393,
+        "p95": 14.696
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.136,
+        "p95": 11.672
+      },
+      "longTasks": []
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.136,
+        "p95": 11.672
+      },
+      "longTasks": []
+    }
+  },
+  "cold-day-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "dropped": 6,
+        "presented": 7,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.042,
+        "p95": 7.042
+      },
+      "longTasks": [
+        {
+          "atMs": 46.149,
+          "durationMs": 171.087,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.212,
+            "EventDispatch": 0.013,
+            "UpdateLayoutTree": 3.652,
+            "Layout": 0.879
+          }
+        }
+      ]
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "dropped": 6,
+        "presented": 7,
+        "idle": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.042,
+        "p95": 7.042
+      },
+      "longTasks": [
+        {
+          "atMs": 46.149,
+          "durationMs": 171.087,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.212,
+            "EventDispatch": 0.013,
+            "UpdateLayoutTree": 3.652,
+            "Layout": 0.879
+          }
+        }
+      ]
+    }
+  },
+  "cold-day-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 9,
+        "partial": 4,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.113,
+        "p95": 8.113
+      },
+      "longTasks": [
+        {
+          "atMs": 48.612,
+          "durationMs": 178.414,
+          "inclusiveChildMs": {
+            "FunctionCall": 5.884,
+            "EventDispatch": 0.012
+          }
+        }
+      ]
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 8,
+        "partial": 4,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.113,
+        "p95": 8.113
+      },
+      "longTasks": [
+        {
+          "atMs": 48.612,
+          "durationMs": 178.414,
+          "inclusiveChildMs": {
+            "FunctionCall": 5.884,
+            "EventDispatch": 0.012
+          }
+        }
+      ]
+    }
+  },
+  "cold-day-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 6,
+        "idle": 10,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 53.16,
+          "durationMs": 177.989,
+          "inclusiveChildMs": {
+            "FunctionCall": 5.871,
+            "EventDispatch": 0.012
+          }
+        }
+      ]
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 6,
+        "idle": 9,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 53.16,
+          "durationMs": 177.989,
+          "inclusiveChildMs": {
+            "FunctionCall": 5.871,
+            "EventDispatch": 0.012
+          }
+        }
+      ]
+    }
+  },
+  "cold-day-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 5,
+        "idle": 10,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.512,
+        "p95": 13.512
+      },
+      "longTasks": [
+        {
+          "atMs": 51.428,
+          "durationMs": 191.958,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.828,
+            "EventDispatch": 0.013
+          }
+        }
+      ]
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 5,
+        "idle": 9,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.512,
+        "p95": 13.512
+      },
+      "longTasks": [
+        {
+          "atMs": 51.428,
+          "durationMs": 191.958,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.828,
+            "EventDispatch": 0.013
+          }
+        }
+      ]
+    }
+  },
+  "cold-day-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 5,
+        "idle": 9,
+        "dropped": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.683,
+        "p95": 13.683
+      },
+      "longTasks": [
+        {
+          "atMs": 47.867,
+          "durationMs": 176.725,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.208,
+            "EventDispatch": 0.013
+          }
+        }
+      ]
+    },
+    "first-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 5,
+        "idle": 8,
+        "dropped": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.683,
+        "p95": 13.683
+      },
+      "longTasks": [
+        {
+          "atMs": 47.867,
+          "durationMs": 176.725,
+          "inclusiveChildMs": {
+            "FunctionCall": 6.208,
+            "EventDispatch": 0.013
+          }
+        }
+      ]
+    }
+  },
+  "disconnect-readback-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 31,
+        "presented": 32,
+        "partial": 5,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 12.354,
+        "p95": 15.179
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 15,
+        "presented": 16,
+        "partial": 1,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 12.549,
+        "p95": 14.821
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 15,
+        "presented": 16,
+        "partial": 4,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 10.922,
+        "p95": 15.181
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 32,
+        "presented": 33,
+        "dropped": 3,
+        "partial": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 18,
+        "p50": 10.645,
+        "p95": 15.191
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "dropped": 2,
+        "idle": 14
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 12.969,
+        "p95": 15.181
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 17,
+        "partial": 7,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 10.025,
+        "p95": 14.953
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 28,
+        "presented": 32,
+        "dropped": 5,
+        "partial": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 10.051,
+        "p95": 14.681
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17,
+        "dropped": 3,
+        "idle": 12,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 11.346,
+        "p95": 14.182
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 14,
+        "presented": 15,
+        "partial": 6,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 9.27,
+        "p95": 14.638
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 33,
+        "presented": 34,
+        "dropped": 1,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 10.618,
+        "p95": 15.901
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 16,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 14.372,
+        "p95": 17.136
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 14,
+        "presented": 18,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 8.373,
+        "p95": 14.107
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 32,
+        "presented": 40,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 10.555,
+        "p95": 15.171
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17,
+        "idle": 14
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 12.972,
+        "p95": 14.99
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 23,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 9.452,
+        "p95": 14.048
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 36,
+        "idle": 29,
+        "dropped": 3,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 12.694,
+        "p95": 15.891
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 18,
+        "idle": 12,
+        "dropped": 1,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 12.187,
+        "p95": 14.401
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 18,
+        "partial": 5,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 14.299,
+        "p95": 16.034
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 29,
+        "presented": 33,
+        "partial": 6,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 17,
+        "p50": 10.982,
+        "p95": 14.157
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "idle": 12,
+        "partial": 1,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 10.982,
+        "p95": 12.858
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 15,
+        "presented": 17,
+        "partial": 5,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 11.561,
+        "p95": 15.253
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 28,
+        "presented": 40,
+        "partial": 7,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 15,
+        "p50": 10.981,
+        "p95": 16.025
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 13,
+        "presented": 19,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 14.803,
+        "p95": 16.234
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 13,
+        "partial": 6,
+        "presented": 21,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 10.314,
+        "p95": 14.007
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 28,
+        "presented": 34,
+        "partial": 7,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 11.2,
+        "p95": 14.838
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "idle": 13,
+        "partial": 1,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 13.18,
+        "p95": 14.998
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 13,
+        "presented": 18,
+        "dropped": 2,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 8.875,
+        "p95": 11.956
+      },
+      "longTasks": []
+    }
+  },
+  "disconnect-readback-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 30,
+        "presented": 34,
+        "partial": 7,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 17,
+        "p50": 11.358,
+        "p95": 15.535
+      },
+      "longTasks": []
+    },
+    "offline-indicator": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "idle": 13,
+        "partial": 1,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 12.044,
+        "p95": 13.851
+      },
+      "longTasks": []
+    },
+    "recovery-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 15,
+        "partial": 6,
+        "presented": 18,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 10.522,
+        "p95": 15.732
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 14,
+        "idle": 6,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 8.148,
+        "p95": 11.982
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.701,
+        "p95": 8.963
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 11.742,
+        "p95": 12.102
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.097,
+        "p95": 6.097
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 12,
+        "idle": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 8.096,
+        "p95": 10.911
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.634,
+        "p95": 7.634
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.526,
+        "p95": 11.22
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.336,
+        "p95": 6.336
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 12,
+        "idle": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 8.405,
+        "p95": 11.387
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.582,
+        "p95": 7.582
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 11.204,
+        "p95": 11.533
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.778,
+        "p95": 6.778
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "idle": 11,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 8.091,
+        "p95": 14.087
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.587,
+        "p95": 10.587
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "partial": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 10.764,
+        "p95": 14.274
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.625,
+        "p95": 7.942
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.608,
+        "p95": 12.036
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.401,
+        "p95": 8.401
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 11.68,
+        "p95": 12.114
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.939,
+        "p95": 6.939
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 9,
+        "partial": 11,
+        "presented": 15,
+        "idle": 15
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 6,
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 8.783,
+        "p95": 13.967
+      },
+      "longTasks": [
+        {
+          "atMs": 284.812,
+          "durationMs": 53.913,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 14.842,
+            "EventDispatch": 49.216,
+            "FunctionCall": 37.889,
+            "Layout": 1.188
+          }
+        }
+      ]
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.857,
+        "p95": 10.857
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 5,
+        "partial": 5,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 6
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 6.859,
+        "p95": 15.104
+      },
+      "longTasks": [
+        {
+          "atMs": 284.812,
+          "durationMs": 53.913,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 14.842,
+            "EventDispatch": 49.216,
+            "FunctionCall": 37.889,
+            "Layout": 1.188
+          }
+        }
+      ]
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 3,
+        "dropped": 2,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 0.266,
+        "p95": 0.266
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 17,
+        "idle": 14,
+        "dropped": 8
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 5
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.444,
+        "p95": 15.547
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 15.157,
+        "p95": 15.157
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "partial": 1,
+        "idle": 2,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "partial": 5,
+        "idle": 4,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 5
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 5.657,
+        "p95": 14.843
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 2,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 14,
+        "partial": 12,
+        "idle": 16,
+        "dropped": 11
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 7
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.008,
+        "p95": 15.424
+      },
+      "longTasks": [
+        {
+          "atMs": 268.508,
+          "durationMs": 59.554,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 19.824,
+            "EventDispatch": 56.923,
+            "FunctionCall": 42.883,
+            "Layout": 2.44
+          }
+        }
+      ]
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 14.38,
+        "p95": 14.38
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 4,
+        "partial": 5,
+        "dropped": 8
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 7
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.71,
+        "p95": 14.692
+      },
+      "longTasks": [
+        {
+          "atMs": 268.508,
+          "durationMs": 59.554,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 19.824,
+            "EventDispatch": 56.923,
+            "FunctionCall": 42.883,
+            "Layout": 2.44
+          }
+        }
+      ]
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 3,
+        "dropped": 2,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "dropped": 7,
+        "idle": 17,
+        "partial": 9
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 4
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 7.339,
+        "p95": 13.786
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4,
+        "partial": 5,
+        "dropped": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 4
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.217,
+        "p95": 14.378
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "dropped": 2,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "narrow-date-filter-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 8,
+        "presented": 18,
+        "idle": 12,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 7.87,
+        "p95": 14.134
+      },
+      "longTasks": []
+    },
+    "previous-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.714,
+        "p95": 13.714
+      },
+      "longTasks": []
+    },
+    "next-day": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "goal-filter-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "dropped": 5,
+        "partial": 4,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 6.563,
+        "p95": 13.493
+      },
+      "longTasks": []
+    },
+    "goal-filter-apply": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.87,
+        "p95": 8.317
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 12,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 7.886,
+        "p95": 9.553
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.77,
+        "p95": 6.77
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 8.007,
+        "p95": 9.735
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.116,
+        "p95": 8.544
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 7.536,
+        "p95": 8.796
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.633,
+        "p95": 6.633
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 7.59,
+        "p95": 8.894
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.68,
+        "p95": 8.175
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 8.135,
+        "p95": 8.776
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.935,
+        "p95": 4.935
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 8.191,
+        "p95": 8.877
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.917,
+        "p95": 8.326
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 15,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 7.885,
+        "p95": 13.056
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.612,
+        "p95": 7.858
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 10,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.399,
+        "p95": 14.194
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.535,
+        "p95": 4.535
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "idle": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 7.982,
+        "p95": 8.725
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.825,
+        "p95": 6.825
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 8.332,
+        "p95": 8.731
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.298,
+        "p95": 7.914
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 20,
+        "idle": 9,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 8.011,
+        "p95": 9.089
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.405,
+        "p95": 5.405
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "presented": 13
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 8.473,
+        "p95": 9.098
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.094,
+        "p95": 6.094
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "dropped": 2,
+        "presented": 19,
+        "idle": 11
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 9.668,
+        "p95": 12.142
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.027,
+        "p95": 11.765
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 13
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 9.668,
+        "p95": 11.67
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17,
+        "idle": 11,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 8.276,
+        "p95": 11.514
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.183,
+        "p95": 13.586
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 12
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 9,
+        "p50": 8.276,
+        "p95": 8.833
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 18,
+        "idle": 9,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 12,
+        "p50": 7.864,
+        "p95": 13.759
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.047,
+        "p95": 15.382
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 12
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 10,
+        "p50": 7.864,
+        "p95": 10.66
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "pending-confirm-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 17,
+        "presented": 20,
+        "dropped": 2,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 11.297,
+        "p95": 12.594
+      },
+      "longTasks": []
+    },
+    "pending-enter-to-busy": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.492,
+        "p95": 6.492
+      },
+      "longTasks": []
+    },
+    "pending-tab-to-focus": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "presented": 13,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 12.524,
+        "p95": 12.598
+      },
+      "longTasks": []
+    },
+    "pending-release-to-result": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 6,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 8.22,
+        "p95": 9.112
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.043,
+        "p95": 6.043
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.098,
+        "p95": 9.113
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.22,
+        "p95": 8.22
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 6,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.423,
+        "p95": 10.399
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.63,
+        "p95": 10.307
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.423,
+        "p95": 10.004
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.743,
+        "p95": 7.743
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 14,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 8.365,
+        "p95": 9.285
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.365,
+        "p95": 8.365
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.087,
+        "p95": 9.384
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 5,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.707,
+        "p95": 7.707
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 13,
+        "idle": 11,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.74,
+        "p95": 12.87
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.74,
+        "p95": 13.825
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.753,
+        "p95": 9.267
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 4,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.875,
+        "p95": 7.875
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 10,
+        "idle": 6,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 8.502,
+        "p95": 14.626
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 11.34,
+        "p95": 15.731
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.798,
+        "p95": 9.741
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.206,
+        "p95": 8.206
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 16,
+        "partial": 3,
+        "idle": 10,
+        "dropped": 6
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 6.694,
+        "p95": 12.813
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "partial": 2,
+        "idle": 3,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.016,
+        "p95": 5.016
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 10.395,
+        "p95": 13.297
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "idle": 4,
+        "partial": 1,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.148,
+        "p95": 4.148
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 15,
+        "idle": 12,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 10.427,
+        "p95": 13.105
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 3,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.427,
+        "p95": 10.427
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 11.532,
+        "p95": 13.301
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 5,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.275,
+        "p95": 9.275
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 15,
+        "dropped": 7,
+        "idle": 13,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.747,
+        "p95": 11.112
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "presented": 3,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 2.506,
+        "p95": 2.506
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "dropped": 1,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.642,
+        "p95": 11.206
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 4,
+        "idle": 4,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.591,
+        "p95": 9.591
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 3,
+        "dropped": 6,
+        "presented": 14,
+        "idle": 9
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.595,
+        "p95": 14.087
+      },
+      "longTasks": []
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "partial": 1,
+        "presented": 3,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.836,
+        "p95": 10.547
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 9.325,
+        "p95": 15.134
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 4,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.054,
+        "p95": 7.58
+      },
+      "longTasks": []
+    }
+  },
+  "publish-lost-receipt-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 12,
+        "partial": 1,
+        "presented": 17,
+        "dropped": 7
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 9.712,
+        "p95": 12.719
+      },
+      "longTasks": [
+        {
+          "atMs": 255.208,
+          "durationMs": 51.755,
+          "inclusiveChildMs": {
+            "FunctionCall": 47.227,
+            "EventDispatch": 0.008,
+            "UpdateLayoutTree": 6.779,
+            "Layout": 7.664
+          }
+        }
+      ]
+    },
+    "publish-withheld-response": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 3,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.405,
+        "p95": 10.405
+      },
+      "longTasks": []
+    },
+    "publish-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 10.487,
+        "p95": 13.165
+      },
+      "longTasks": []
+    },
+    "publish-baseline-replay": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 4,
+        "dropped": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 6.194,
+        "p95": 8.736
+      },
+      "longTasks": [
+        {
+          "atMs": 255.208,
+          "durationMs": 51.755,
+          "inclusiveChildMs": {
+            "FunctionCall": 47.227,
+            "EventDispatch": 0.008,
+            "UpdateLayoutTree": 6.779,
+            "Layout": 7.664
+          }
+        }
+      ]
+    }
+  },
+  "publish-timer-review-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 41,
+        "presented": 26,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 6.276,
+        "p95": 11.125
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 3.232,
+        "p95": 3.232
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 4,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.009,
+        "p95": 11.221
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.0,
+        "p95": 6.0
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.451,
+        "p95": 5.451
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 39,
+        "presented": 25,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 6.161,
+        "p95": 9.168
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 3.713,
+        "p95": 3.713
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 4,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.394,
+        "p95": 9.394
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.212,
+        "p95": 8.158
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.645,
+        "p95": 5.645
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 41,
+        "presented": 26,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 6,
+        "p50": 6.842,
+        "p95": 11.325
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 3.289,
+        "p95": 3.289
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 4,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.215,
+        "p95": 11.443
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.943,
+        "p95": 6.943
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.831,
+        "p95": 4.831
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 41,
+        "presented": 27,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 5.264,
+        "p95": 11.12
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 1.593,
+        "p95": 1.593
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 11.163,
+        "p95": 11.163
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.264,
+        "p95": 5.264
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 4.161,
+        "p95": 5.392
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.011,
+        "p95": 5.011
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 41,
+        "presented": 27,
+        "partial": 2,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 5,
+        "p50": 4.779,
+        "p95": 8.888
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 2.15,
+        "p95": 2.15
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 7,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.508,
+        "p95": 9.508
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 5.381,
+        "p95": 6.304
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "presented": 2,
+        "partial": 1,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.779,
+        "p95": 4.779
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 55,
+        "partial": 20,
+        "dropped": 20,
+        "presented": 24
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 6.603,
+        "p95": 7.909
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 3,
+        "dropped": 4,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.218,
+        "p95": 6.218
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 3,
+        "presented": 3,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "presented": 6,
+        "partial": 3,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "partial": 4,
+        "dropped": 2,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.53,
+        "p95": 8.018
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 1,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "partial": 2,
+        "presented": 2,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 4,
+        "dropped": 3,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 3.756,
+        "p95": 3.756
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 56,
+        "partial": 19,
+        "dropped": 21,
+        "presented": 25
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 6.12,
+        "p95": 9.458
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 3,
+        "dropped": 4,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.008,
+        "p95": 6.008
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "partial": 3,
+        "presented": 3,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "presented": 6,
+        "partial": 3,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 3,
+        "dropped": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.04,
+        "p95": 9.835
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 1,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "partial": 2,
+        "presented": 2,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "partial": 4,
+        "dropped": 2,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.195,
+        "p95": 6.195
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 55,
+        "partial": 22,
+        "dropped": 24,
+        "presented": 24
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 3,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 5.905,
+        "p95": 11.256
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 3,
+        "dropped": 5,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.718,
+        "p95": 7.718
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 3,
+        "presented": 3,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 5,
+        "idle": 11,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 4,
+        "dropped": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.72,
+        "p95": 11.464
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 1,
+        "dropped": 1,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "partial": 2,
+        "dropped": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 4,
+        "dropped": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 4.092,
+        "p95": 4.092
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 56,
+        "partial": 17,
+        "dropped": 28,
+        "presented": 25
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2,
+        "dropped": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.585,
+        "p95": 10.455
+      },
+      "longTasks": [
+        {
+          "atMs": 33.358,
+          "durationMs": 50.842,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 7.876,
+            "EventDispatch": 55.966,
+            "FunctionCall": 45.368,
+            "Layout": 1.366
+          }
+        }
+      ]
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 3,
+        "dropped": 5,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.331,
+        "p95": 8.331
+      },
+      "longTasks": [
+        {
+          "atMs": 33.358,
+          "durationMs": 50.842,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 7.876,
+            "EventDispatch": 55.966,
+            "FunctionCall": 45.368,
+            "Layout": 1.366
+          }
+        }
+      ]
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 2,
+        "dropped": 6,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 12,
+        "presented": 6,
+        "partial": 3,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "partial": 3,
+        "dropped": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.834,
+        "p95": 10.63
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 1,
+        "dropped": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "partial": 2,
+        "presented": 2,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 3,
+        "dropped": 3,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 2.284,
+        "p95": 2.284
+      },
+      "longTasks": []
+    }
+  },
+  "publish-timer-review-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 51,
+        "partial": 17,
+        "dropped": 18,
+        "presented": 24
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 5.914,
+        "p95": 6.251
+      },
+      "longTasks": []
+    },
+    "open-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "dropped": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.947,
+        "p95": 5.947
+      },
+      "longTasks": []
+    },
+    "confirm-publish": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "presented": 3,
+        "partial": 2,
+        "dropped": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-start": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 4,
+        "presented": 6,
+        "dropped": 3,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "timer-switch": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "partial": 3,
+        "dropped": 2,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 5.865,
+        "p95": 6.261
+      },
+      "longTasks": []
+    },
+    "timer-stop": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 9,
+        "partial": 1,
+        "dropped": 1,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-enter": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 6,
+        "partial": 2,
+        "presented": 2,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "review-confirm": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 8,
+        "presented": 4,
+        "dropped": 2,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.881,
+        "p95": 5.881
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 30,
+        "idle": 14,
+        "partial": 21
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 44,
+        "p50": 8.319,
+        "p95": 9.199
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.748,
+        "p95": 8.16
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 1,
+        "partial": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.333,
+        "p95": 8.865
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.32,
+        "p95": 8.799
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.33,
+        "p95": 8.92
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 29,
+        "idle": 13,
+        "partial": 20
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 42,
+        "p50": 8.259,
+        "p95": 9.336
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.912,
+        "p95": 8.357
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 1,
+        "partial": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.32,
+        "p95": 9.224
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.338,
+        "p95": 9.346
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.2,
+        "p95": 9.171
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 30,
+        "idle": 13,
+        "partial": 21
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 44,
+        "p50": 8.338,
+        "p95": 8.914
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.69,
+        "p95": 8.16
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 1,
+        "partial": 10
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.374,
+        "p95": 8.673
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.33,
+        "p95": 8.953
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.389,
+        "p95": 8.762
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 29,
+        "idle": 13,
+        "partial": 22
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 43,
+        "p50": 8.338,
+        "p95": 9.073
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 7.963,
+        "p95": 8.172
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 1,
+        "partial": 10
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 8,
+        "p50": 8.341,
+        "p95": 8.867
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.326,
+        "p95": 9.168
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.412,
+        "p95": 8.687
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 29,
+        "idle": 13,
+        "partial": 20
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 42,
+        "p50": 8.338,
+        "p95": 9.442
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 6.521,
+        "p95": 7.326
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 1,
+        "partial": 9
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 7,
+        "p50": 8.308,
+        "p95": 8.459
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.368,
+        "p95": 9.371
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 17
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.393,
+        "p95": 9.314
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 25,
+        "idle": 17,
+        "partial": 44,
+        "dropped": 9
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 56,
+        "p50": 8.215,
+        "p95": 10.762
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 10,
+        "partial": 2,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.028,
+        "p95": 9.96
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 14,
+        "dropped": 6,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 8.304,
+        "p95": 10.184
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 8.181,
+        "p95": 10.848
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "partial": 13
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 21,
+        "p50": 8.151,
+        "p95": 10.473
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 12.76,
+        "p95": 12.76
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 25,
+        "idle": 17,
+        "partial": 51,
+        "dropped": 12
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 3,
+        "dropped": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 60,
+        "p50": 8.322,
+        "p95": 11.659
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 10,
+        "partial": 2,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.911,
+        "p95": 10.45
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 16,
+        "dropped": 8,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 13,
+        "p50": 8.379,
+        "p95": 9.975
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 8,
+        "presented": 10,
+        "idle": 1,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 8.252,
+        "p95": 11.533
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 19,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 21,
+        "p50": 8.293,
+        "p95": 12.245
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 9.224,
+        "p95": 9.906
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 27,
+        "idle": 18,
+        "partial": 46,
+        "dropped": 11
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2,
+        "dropped": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 59,
+        "p50": 8.457,
+        "p95": 11.059
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 8,
+        "idle": 11,
+        "partial": 2,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 9.586,
+        "p95": 10.181
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 14,
+        "dropped": 8,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 8.457,
+        "p95": 10.067
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 12,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 7.992,
+        "p95": 10.413
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 12,
+        "idle": 1,
+        "partial": 11
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 19,
+        "p50": 8.479,
+        "p95": 10.075
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 2,
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.502,
+        "p95": 11.865
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 35,
+        "idle": 21,
+        "partial": 40,
+        "dropped": 14
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1,
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 58,
+        "p50": 8.16,
+        "p95": 10.503
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 9,
+        "idle": 12,
+        "partial": 1,
+        "dropped": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 6.174,
+        "p95": 7.454
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 16,
+        "dropped": 10,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 12,
+        "p50": 8.162,
+        "p95": 9.365
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 5,
+        "presented": 13,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 16,
+        "p50": 8.454,
+        "p95": 10.812
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 11,
+        "idle": 1,
+        "partial": 12
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 19,
+        "p50": 7.796,
+        "p95": 10.122
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 11.607,
+        "p95": 11.607
+      },
+      "longTasks": []
+    }
+  },
+  "schedule-motion-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 38,
+        "idle": 18,
+        "partial": 31,
+        "dropped": 7
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 55,
+        "p50": 8.169,
+        "p95": 10.944
+      },
+      "longTasks": []
+    },
+    "matrix-drag-select": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "presented": 8,
+        "partial": 1,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.645,
+        "p95": 8.423
+      },
+      "longTasks": []
+    },
+    "time-wheel-open": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 15,
+        "dropped": 5,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 11,
+        "p50": 8.293,
+        "p95": 9.243
+      },
+      "longTasks": []
+    },
+    "wheel-native-lost-capture": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 11,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 14,
+        "p50": 8.318,
+        "p95": 10.223
+      },
+      "longTasks": []
+    },
+    "wheel-keyboard-takeover": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 22
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 21,
+        "p50": 7.416,
+        "p95": 13.865
+      },
+      "longTasks": []
+    },
+    "wheel-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 6,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.829,
+        "p95": 8.636
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.811,
+        "p95": 6.811
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 1,
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.9,
+        "p95": 8.679
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 7,
+        "idle": 5,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.049,
+        "p95": 8.469
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.681,
+        "p95": 6.681
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 1,
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.28,
+        "p95": 8.48
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 7,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 7.848,
+        "p95": 8.739
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.8,
+        "p95": 5.8
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 1,
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.861,
+        "p95": 8.791
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 8,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.395,
+        "p95": 8.482
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.49,
+        "p95": 8.49
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 1,
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.351,
+        "p95": 8.429
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 7,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.11,
+        "p95": 8.386
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.514,
+        "p95": 5.514
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 1,
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 8.328,
+        "p95": 8.389
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "idle": 9,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 8.236,
+        "p95": 10.925
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 11.317,
+        "p95": 11.317
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.766,
+        "p95": 8.613
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 6,
+        "partial": 3,
+        "idle": 8
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.875,
+        "p95": 9.539
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.875,
+        "p95": 9.539
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "partial": 3,
+        "presented": 5,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.975,
+        "p95": 11.856
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.975,
+        "p95": 11.856
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 8,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.781,
+        "p95": 7.957
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.781,
+        "p95": 7.957
+      },
+      "longTasks": []
+    }
+  },
+  "settings-anchor-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 7,
+        "presented": 7,
+        "partial": 3,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 4,
+        "p50": 6.994,
+        "p95": 9.967
+      },
+      "longTasks": []
+    },
+    "settings-resize": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 6.051,
+        "p95": 6.051
+      },
+      "longTasks": []
+    },
+    "settings-release-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "settings-user-scroll": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 3,
+        "partial": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 3,
+        "p50": 7.874,
+        "p95": 10.09
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 13,
+        "presented": 11,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.221,
+        "p95": 13.221
+      },
+      "longTasks": []
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.221,
+        "p95": 13.221
+      },
+      "longTasks": []
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 14,
+        "presented": 11,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 11.125,
+        "p95": 13.493
+      },
+      "longTasks": []
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.495,
+        "p95": 8.495
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.756,
+        "p95": 13.756
+      },
+      "longTasks": []
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 13,
+        "presented": 11,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 10.622,
+        "p95": 12.921
+      },
+      "longTasks": []
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.066,
+        "p95": 8.066
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 13.177,
+        "p95": 13.177
+      },
+      "longTasks": []
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 10,
+        "partial": 4,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 12.764,
+        "p95": 12.764
+      },
+      "longTasks": []
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "presented": 4,
+        "dropped": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 12.764,
+        "p95": 12.764
+      },
+      "longTasks": []
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "presented": 2,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 12,
+        "presented": 10,
+        "partial": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 2,
+        "p50": 8.773,
+        "p95": 9.688
+      },
+      "longTasks": []
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 7.756,
+        "p95": 7.756
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 9.79,
+        "p95": 9.79
+      },
+      "longTasks": []
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "stats-switch-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "partial": 6,
+        "dropped": 34,
+        "presented": 11
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 3,
+        "dropped": 15
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 106.519,
+          "durationMs": 69.953,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.612,
+            "EventDispatch": 67.238,
+            "FunctionCall": 64.832,
+            "Layout": 0.556
+          }
+        },
+        {
+          "atMs": 183.683,
+          "durationMs": 51.692,
+          "inclusiveChildMs": {
+            "FunctionCall": 51.655,
+            "UpdateLayoutTree": 0.129,
+            "Layout": 1.977
+          }
+        },
+        {
+          "atMs": 271.589,
+          "durationMs": 54.083,
+          "inclusiveChildMs": {
+            "EventDispatch": 52.194,
+            "FunctionCall": 51.102,
+            "UpdateLayoutTree": 1.492,
+            "Layout": 0.06
+          }
+        },
+        {
+          "atMs": 477.703,
+          "durationMs": 63.17,
+          "inclusiveChildMs": {
+            "FunctionCall": 63.13,
+            "UpdateLayoutTree": 3.216,
+            "Layout": 2.91
+          }
+        }
+      ]
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "dropped": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 12,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 7
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 106.519,
+          "durationMs": 69.953,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.612,
+            "EventDispatch": 67.238,
+            "FunctionCall": 64.832,
+            "Layout": 0.556
+          }
+        },
+        {
+          "atMs": 183.683,
+          "durationMs": 51.692,
+          "inclusiveChildMs": {
+            "FunctionCall": 51.655,
+            "UpdateLayoutTree": 0.129,
+            "Layout": 1.977
+          }
+        }
+      ]
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 1,
+        "dropped": 12,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 5
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 271.589,
+          "durationMs": 54.083,
+          "inclusiveChildMs": {
+            "EventDispatch": 52.194,
+            "FunctionCall": 51.102,
+            "UpdateLayoutTree": 1.492,
+            "Layout": 0.06
+          }
+        }
+      ]
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "dropped": 8,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 3,
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 477.703,
+          "durationMs": 63.17,
+          "inclusiveChildMs": {
+            "FunctionCall": 63.13,
+            "UpdateLayoutTree": 3.216,
+            "Layout": 2.91
+          }
+        }
+      ]
+    }
+  },
+  "stats-switch-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 15,
+        "partial": 6,
+        "dropped": 42,
+        "presented": 11
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 2,
+        "dropped": 9
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.054,
+        "p95": 10.054
+      },
+      "longTasks": [
+        {
+          "atMs": 113.102,
+          "durationMs": 77.338,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 2.845,
+            "EventDispatch": 73.584,
+            "FunctionCall": 71.726,
+            "Layout": 1.14
+          }
+        },
+        {
+          "atMs": 200.512,
+          "durationMs": 60.144,
+          "inclusiveChildMs": {
+            "FunctionCall": 60.097,
+            "UpdateLayoutTree": 0.151,
+            "Layout": 1.427
+          }
+        },
+        {
+          "atMs": 304.143,
+          "durationMs": 64.03,
+          "inclusiveChildMs": {
+            "EventDispatch": 61.061,
+            "FunctionCall": 60.745,
+            "UpdateLayoutTree": 1.458,
+            "Layout": 0.433
+          }
+        },
+        {
+          "atMs": 419.729,
+          "durationMs": 54.494,
+          "inclusiveChildMs": {
+            "FunctionCall": 54.452,
+            "UpdateLayoutTree": 4.572,
+            "Layout": 2.754
+          }
+        },
+        {
+          "atMs": 539.851,
+          "durationMs": 64.905,
+          "inclusiveChildMs": {
+            "FunctionCall": 64.266,
+            "UpdateLayoutTree": 3.194,
+            "Layout": 3.428
+          }
+        }
+      ]
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "dropped": 3,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 10.054,
+        "p95": 10.054
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "dropped": 14,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 113.102,
+          "durationMs": 77.338,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 2.845,
+            "EventDispatch": 73.584,
+            "FunctionCall": 71.726,
+            "Layout": 1.14
+          }
+        },
+        {
+          "atMs": 200.512,
+          "durationMs": 60.144,
+          "inclusiveChildMs": {
+            "FunctionCall": 60.097,
+            "UpdateLayoutTree": 0.151,
+            "Layout": 1.427
+          }
+        }
+      ]
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "dropped": 15,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 6
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 304.143,
+          "durationMs": 64.03,
+          "inclusiveChildMs": {
+            "EventDispatch": 61.061,
+            "FunctionCall": 60.745,
+            "UpdateLayoutTree": 1.458,
+            "Layout": 0.433
+          }
+        },
+        {
+          "atMs": 419.729,
+          "durationMs": 54.494,
+          "inclusiveChildMs": {
+            "FunctionCall": 54.452,
+            "UpdateLayoutTree": 4.572,
+            "Layout": 2.754
+          }
+        }
+      ]
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 10,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 539.851,
+          "durationMs": 64.905,
+          "inclusiveChildMs": {
+            "FunctionCall": 64.266,
+            "UpdateLayoutTree": 3.194,
+            "Layout": 3.428
+          }
+        }
+      ]
+    }
+  },
+  "stats-switch-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 17,
+        "presented": 11,
+        "dropped": 45,
+        "partial": 6
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 21,
+        "partial": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 133.44,
+          "durationMs": 82.1,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.169,
+            "EventDispatch": 79.483,
+            "FunctionCall": 78.133,
+            "Layout": 0.743
+          }
+        },
+        {
+          "atMs": 224.1,
+          "durationMs": 59.63,
+          "inclusiveChildMs": {
+            "FunctionCall": 59.587,
+            "UpdateLayoutTree": 0.587,
+            "Layout": 1.511
+          }
+        },
+        {
+          "atMs": 308.657,
+          "durationMs": 69.657,
+          "inclusiveChildMs": {
+            "EventDispatch": 67.743,
+            "FunctionCall": 65.727,
+            "UpdateLayoutTree": 2.517,
+            "Layout": 0.073
+          }
+        },
+        {
+          "atMs": 433.334,
+          "durationMs": 54.612,
+          "inclusiveChildMs": {
+            "FunctionCall": 53.679,
+            "UpdateLayoutTree": 2.547,
+            "Layout": 2.199
+          }
+        },
+        {
+          "atMs": 553.813,
+          "durationMs": 72.427,
+          "inclusiveChildMs": {
+            "FunctionCall": 72.383,
+            "UpdateLayoutTree": 4.07,
+            "Layout": 2.611
+          }
+        }
+      ]
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3,
+        "dropped": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "dropped": 16,
+        "partial": 2,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 10,
+        "partial": 1
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 133.44,
+          "durationMs": 82.1,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.169,
+            "EventDispatch": 79.483,
+            "FunctionCall": 78.133,
+            "Layout": 0.743
+          }
+        },
+        {
+          "atMs": 224.1,
+          "durationMs": 59.63,
+          "inclusiveChildMs": {
+            "FunctionCall": 59.587,
+            "UpdateLayoutTree": 0.587,
+            "Layout": 1.511
+          }
+        }
+      ]
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 2,
+        "dropped": 15,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 8
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 308.657,
+          "durationMs": 69.657,
+          "inclusiveChildMs": {
+            "EventDispatch": 67.743,
+            "FunctionCall": 65.727,
+            "UpdateLayoutTree": 2.517,
+            "Layout": 0.073
+          }
+        },
+        {
+          "atMs": 433.334,
+          "durationMs": 54.612,
+          "inclusiveChildMs": {
+            "FunctionCall": 53.679,
+            "UpdateLayoutTree": 2.547,
+            "Layout": 2.199
+          }
+        }
+      ]
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 2,
+        "dropped": 10,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 553.813,
+          "durationMs": 72.427,
+          "inclusiveChildMs": {
+            "FunctionCall": 72.383,
+            "UpdateLayoutTree": 4.07,
+            "Layout": 2.611
+          }
+        }
+      ]
+    }
+  },
+  "stats-switch-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 16,
+        "presented": 12,
+        "dropped": 32,
+        "partial": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 3,
+        "dropped": 14
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.52,
+        "p95": 8.52
+      },
+      "longTasks": [
+        {
+          "atMs": 96.823,
+          "durationMs": 67.209,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 1.327,
+            "EventDispatch": 65.573,
+            "FunctionCall": 64.531,
+            "Layout": 1.111
+          }
+        },
+        {
+          "atMs": 247.471,
+          "durationMs": 54.759,
+          "inclusiveChildMs": {
+            "EventDispatch": 50.96,
+            "FunctionCall": 49.408,
+            "UpdateLayoutTree": 1.615,
+            "Layout": 0.062
+          }
+        },
+        {
+          "atMs": 448.985,
+          "durationMs": 57.035,
+          "inclusiveChildMs": {
+            "FunctionCall": 57.003,
+            "UpdateLayoutTree": 2.08,
+            "Layout": 3.061
+          }
+        }
+      ]
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3,
+        "dropped": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 8.52,
+        "p95": 8.52
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 11,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 7
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 96.823,
+          "durationMs": 67.209,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 1.327,
+            "EventDispatch": 65.573,
+            "FunctionCall": 64.531,
+            "Layout": 1.111
+          }
+        }
+      ]
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 11,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 5
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 247.471,
+          "durationMs": 54.759,
+          "inclusiveChildMs": {
+            "EventDispatch": 50.96,
+            "FunctionCall": 49.408,
+            "UpdateLayoutTree": 1.615,
+            "Layout": 0.062
+          }
+        }
+      ]
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "dropped": 8,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 2
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 448.985,
+          "durationMs": 57.035,
+          "inclusiveChildMs": {
+            "FunctionCall": 57.003,
+            "UpdateLayoutTree": 2.08,
+            "Layout": 3.061
+          }
+        }
+      ]
+    }
+  },
+  "stats-switch-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 17,
+        "presented": 12,
+        "dropped": 42,
+        "partial": 5
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 21,
+        "partial": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 14.117,
+        "p95": 14.117
+      },
+      "longTasks": [
+        {
+          "atMs": 123.552,
+          "durationMs": 77.953,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.479,
+            "EventDispatch": 74.68,
+            "FunctionCall": 73.397,
+            "Layout": 0.803
+          }
+        },
+        {
+          "atMs": 210.745,
+          "durationMs": 58.079,
+          "inclusiveChildMs": {
+            "FunctionCall": 57.1,
+            "UpdateLayoutTree": 0.842,
+            "Layout": 1.718
+          }
+        },
+        {
+          "atMs": 308.243,
+          "durationMs": 64.388,
+          "inclusiveChildMs": {
+            "EventDispatch": 61.078,
+            "FunctionCall": 59.546,
+            "UpdateLayoutTree": 2.069,
+            "Layout": 0.069
+          }
+        },
+        {
+          "atMs": 428.029,
+          "durationMs": 54.903,
+          "inclusiveChildMs": {
+            "FunctionCall": 54.862,
+            "UpdateLayoutTree": 4.407,
+            "Layout": 2.752
+          }
+        },
+        {
+          "atMs": 550.811,
+          "durationMs": 73.623,
+          "inclusiveChildMs": {
+            "FunctionCall": 73.576,
+            "UpdateLayoutTree": 3.62,
+            "Layout": 3.101
+          }
+        }
+      ]
+    },
+    "open-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 3,
+        "dropped": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "dropped": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 14.117,
+        "p95": 14.117
+      },
+      "longTasks": []
+    },
+    "choose-stats-scope": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "dropped": 14,
+        "presented": 3
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 9
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 123.552,
+          "durationMs": 77.953,
+          "inclusiveChildMs": {
+            "UpdateLayoutTree": 3.479,
+            "EventDispatch": 74.68,
+            "FunctionCall": 73.397,
+            "Layout": 0.803
+          }
+        },
+        {
+          "atMs": 210.745,
+          "durationMs": 58.079,
+          "inclusiveChildMs": {
+            "FunctionCall": 57.1,
+            "UpdateLayoutTree": 0.842,
+            "Layout": 1.718
+          }
+        }
+      ]
+    },
+    "stats-day": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 2,
+        "dropped": 15,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 6
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 308.243,
+          "durationMs": 64.388,
+          "inclusiveChildMs": {
+            "EventDispatch": 61.078,
+            "FunctionCall": 59.546,
+            "UpdateLayoutTree": 2.069,
+            "Layout": 0.069
+          }
+        },
+        {
+          "atMs": 428.029,
+          "durationMs": 54.903,
+          "inclusiveChildMs": {
+            "FunctionCall": 54.862,
+            "UpdateLayoutTree": 4.407,
+            "Layout": 2.752
+          }
+        }
+      ]
+    },
+    "stats-month": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 5,
+        "partial": 2,
+        "dropped": 10,
+        "presented": 2
+      },
+      "classificationsAffectingSmoothness": {
+        "partial": 1,
+        "dropped": 3
+      },
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": [
+        {
+          "atMs": 550.811,
+          "durationMs": 73.623,
+          "inclusiveChildMs": {
+            "FunctionCall": 73.576,
+            "UpdateLayoutTree": 3.62,
+            "Layout": 3.101
+          }
+        }
+      ]
+    }
+  },
+  "version-reopen-1x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-1x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 10
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 1,
+        "p50": 5.363,
+        "p95": 5.363
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-1x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 4,
+        "idle": 12,
+        "partial": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 3
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-1x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-1x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 5,
+        "idle": 7
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 1,
+        "idle": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-4x-1.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 3,
+        "dropped": 2,
+        "presented": 4,
+        "idle": 13
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 2,
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-4x-2.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 14,
+        "partial": 2,
+        "dropped": 1,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 1,
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-4x-3.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 3,
+        "dropped": 1,
+        "idle": 12,
+        "presented": 5
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 1,
+        "partial": 1,
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-4x-4.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 3,
+        "dropped": 2,
+        "presented": 5,
+        "idle": 12
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "dropped": 2,
+        "partial": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "presented": 2,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 4,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  },
+  "version-reopen-4x-5.json.gz": {
+    "scenario": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 11,
+        "partial": 4,
+        "dropped": 4,
+        "presented": 4
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-open": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 2,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-escape": {
+      "uniqueScheduledFrameClassifications": {
+        "partial": 1,
+        "dropped": 1,
+        "presented": 1,
+        "idle": 2
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-reopen": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 3,
+        "partial": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    },
+    "versions-readback": {
+      "uniqueScheduledFrameClassifications": {
+        "idle": 2,
+        "partial": 1,
+        "dropped": 1,
+        "presented": 1
+      },
+      "classificationsAffectingSmoothness": {},
+      "consecutiveDrawIntervalMs": {
+        "count": 0,
+        "p50": null,
+        "p95": null
+      },
+      "longTasks": []
+    }
+  }
+}

@@ -1,0 +1,40 @@
+
+Running 1 test using 1 worker
+
+(node:11333) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 .scratch/site-experience-motion/assets/performance/acceptance-13/settings-geometry.spec.ts:4:1 › 记录连接变化时设置区块的位置和局部状态 (20.2s)
+
+
+  1) .scratch/site-experience-motion/assets/performance/acceptance-13/settings-geometry.spec.ts:4:1 › 记录连接变化时设置区块的位置和局部状态 
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: '本地服务', exact: true }).getByText('日志', { exact: true }) to be visible
+
+
+       9 |   await connected.waitFor()
+      10 |   await page.getByRole('button', { name: '更换位置', exact: true }).waitFor()
+    > 11 |   await page.getByRole('region', { name: '本地服务', exact: true }).getByText('日志', { exact: true }).waitFor()
+         |                                                                                                  ^
+      12 |   await page.evaluate(() => {
+      13 |     const out: object[] = []
+      14 |     Object.assign(window, { geometryShifts: out })
+        at /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/acceptance-13/settings-geometry.spec.ts:11:98
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-settings-geometry/settings-geometry-记录连接变化时设置区块的位置和局部状态/attachments/服务日志-3ca99ab033aad9d85084c27c8d2ae1bd3c39da2d.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-motion-settings-geometry/settings-geometry-记录连接变化时设置区块的位置和局部状态/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-motion-settings-geometry/settings-geometry-记录连接变化时设置区块的位置和局部状态/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-motion-settings-geometry/settings-geometry-记录连接变化时设置区块的位置和局部状态/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    .scratch/site-experience-motion/assets/performance/acceptance-13/settings-geometry.spec.ts:4:1 › 记录连接变化时设置区块的位置和局部状态 

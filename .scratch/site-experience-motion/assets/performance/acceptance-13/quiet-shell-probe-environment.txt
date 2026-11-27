@@ -1,0 +1,23 @@
+before 94a5f253f599697163be4d1829959e9121fe52f1
+after 26a3b34af73600f8e48e8ee27e8a9765ab12cc75
+a6baa4bdc2e4b143a56a01af9e5b29e033472db942a9751463d2b6d2dcf57db7  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/planloom-main-94a5f253.jar
+73b1e8d6b82f23fbc9622fd732a2bc87c32375834e4144d1ce8ffb371ad543ea  /Users/silas/workspace/planloom-site-experience-integration/dist/Planloom-0.0.1/server.jar
+6c8259842cdbc85afb2f240ae68e9de7253ab7ac3c89e978610f33f3b4fda5a6  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/capture.spec.ts
+aaca8386cc1b6ef6f9574087e42ae9b0e0309f08cb3e5892d230639be88034e2  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/playwright.config.ts
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+Mac17,9
+25769803776
+Apple M5 Pro
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=23724131)	80%; AC attached; not charging present: true
+/Users/silas/Library/Java/JavaVirtualMachines/ms-25.0.4.1/Contents/Home
+v24.22.3
+Version 1.65.1
+{"name":"chromium","revision":"1255","installByDefault":true,"browserVersion":"159.0.8154.6","title":"Chrome for Testing"}
+120 1512 982 3024 1964
+before 1x begin 2026-11-26T12:38:26Z
+ 5:38  up 1 day, 10:02, 3 users, load averages: 5.85 17.50 17.68
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=23724131)	80%; AC attached; not charging present: true

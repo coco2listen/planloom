@@ -1,0 +1,914 @@
+{
+  "version-reopen 1x": {
+    "runs": [
+      {
+        "trace": "version-reopen-1x-1.json.gz",
+        "sample": {
+          "name": "version-reopen",
+          "rate": 1,
+          "run": 1,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "planVersions": 1,
+            "planItems": 20
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 173.16150000000016,
+          "dataLossOccurred": false,
+          "observation": {
+            "reads": 2,
+            "panels": 1
+          }
+        },
+        "elapsedMs": 111.196,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "versions-open:input": 0.818,
+          "versions-open:observed": 29.971,
+          "versions-escape:input": 30.486,
+          "versions-escape:observed": 43.447,
+          "versions-reopen:input": 43.959,
+          "versions-reopen:observed": 61.512,
+          "versions-readback:input": 62.022,
+          "versions-readback:observed": 93.703,
+          "scenario:stable": 111.196
+        },
+        "scriptedActionUntilObservedMs": {
+          "versions-open": 29.153,
+          "versions-escape": 12.961,
+          "versions-reopen": 17.553,
+          "versions-readback": 31.681
+        },
+        "steps": {
+          "versions-open": {
+            "untilObservedMs": 29.153,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 2
+              },
+              "presentedPipelineMs": {
+                "count": 2,
+                "p50": 20.08,
+                "p95": 20.595
+              },
+              "active": 2,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 3.526,
+                "type": "keydown",
+                "interactionId": 1626,
+                "delayMs": 0.301,
+                "processingMs": 0.16,
+                "presentationMs": 25.589,
+                "totalMs": 26.05
+              },
+              {
+                "atMs": 3.526,
+                "type": "keypress",
+                "interactionId": 1626,
+                "delayMs": 0.462,
+                "processingMs": 3.759,
+                "presentationMs": 21.829,
+                "totalMs": 26.05
+              },
+              {
+                "atMs": 3.526,
+                "type": "click",
+                "interactionId": 1626,
+                "delayMs": 0.485,
+                "processingMs": 3.735,
+                "presentationMs": 21.83,
+                "totalMs": 26.05
+              },
+              {
+                "atMs": 7.938,
+                "type": "keyup",
+                "interactionId": 1626,
+                "delayMs": 0.052,
+                "processingMs": 0.028,
+                "presentationMs": 21.558,
+                "totalMs": 21.638
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-escape": {
+            "untilObservedMs": 12.961,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 1,
+                "STATE_PRESENTED_ALL": 1
+              },
+              "presentedPipelineMs": {
+                "count": 1,
+                "p50": 19.791,
+                "p95": 19.791
+              },
+              "active": 1,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 30.877,
+                "type": "keydown",
+                "interactionId": 1633,
+                "delayMs": 0.087,
+                "processingMs": 3.642,
+                "presentationMs": 19.97,
+                "totalMs": 23.699
+              },
+              {
+                "atMs": 34.763,
+                "type": "keyup",
+                "interactionId": 1633,
+                "delayMs": 0.055,
+                "processingMs": 0.034,
+                "presentationMs": 19.724,
+                "totalMs": 19.813
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-reopen": {
+            "untilObservedMs": 17.553,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 1,
+                "STATE_PRESENTED_ALL": 1
+              },
+              "presentedPipelineMs": {
+                "count": 1,
+                "p50": 20.618,
+                "p95": 20.618
+              },
+              "active": 1,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 45.971,
+                "type": "keydown",
+                "interactionId": 1640,
+                "delayMs": 0.079,
+                "processingMs": 0.064,
+                "presentationMs": 25.129,
+                "totalMs": 25.272
+              },
+              {
+                "atMs": 45.971,
+                "type": "keypress",
+                "interactionId": 1640,
+                "delayMs": 0.145,
+                "processingMs": 2.63,
+                "presentationMs": 22.497,
+                "totalMs": 25.272
+              },
+              {
+                "atMs": 45.971,
+                "type": "click",
+                "interactionId": 1640,
+                "delayMs": 0.16,
+                "processingMs": 2.614,
+                "presentationMs": 22.498,
+                "totalMs": 25.272
+              },
+              {
+                "atMs": 48.922,
+                "type": "keyup",
+                "interactionId": 1640,
+                "delayMs": 0.05,
+                "processingMs": 0.018,
+                "presentationMs": 22.253,
+                "totalMs": 22.321
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-readback": {
+            "untilObservedMs": 31.681,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 2
+              },
+              "presentedPipelineMs": {
+                "count": 2,
+                "p50": 23.36,
+                "p95": 27.152
+              },
+              "active": 2,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_NO_UPDATE_DESIRED": 7,
+            "STATE_PRESENTED_ALL": 6
+          },
+          "presentedPipelineMs": {
+            "count": 6,
+            "p50": 20.204,
+            "p95": 25.843
+          },
+          "active": 6,
+          "dropped": 0,
+          "droppedPct": 0.0,
+          "partial": 0,
+          "partialPct": 0.0,
+          "maxConsecutiveDropsOnLayerSource": 0,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 14
+        },
+        "inputs": [
+          {
+            "atMs": 3.526,
+            "type": "keydown",
+            "interactionId": 1626,
+            "delayMs": 0.301,
+            "processingMs": 0.16,
+            "presentationMs": 25.589,
+            "totalMs": 26.05
+          },
+          {
+            "atMs": 3.526,
+            "type": "keypress",
+            "interactionId": 1626,
+            "delayMs": 0.462,
+            "processingMs": 3.759,
+            "presentationMs": 21.829,
+            "totalMs": 26.05
+          },
+          {
+            "atMs": 3.526,
+            "type": "click",
+            "interactionId": 1626,
+            "delayMs": 0.485,
+            "processingMs": 3.735,
+            "presentationMs": 21.83,
+            "totalMs": 26.05
+          },
+          {
+            "atMs": 7.938,
+            "type": "keyup",
+            "interactionId": 1626,
+            "delayMs": 0.052,
+            "processingMs": 0.028,
+            "presentationMs": 21.558,
+            "totalMs": 21.638
+          },
+          {
+            "atMs": 30.877,
+            "type": "keydown",
+            "interactionId": 1633,
+            "delayMs": 0.087,
+            "processingMs": 3.642,
+            "presentationMs": 19.97,
+            "totalMs": 23.699
+          },
+          {
+            "atMs": 34.763,
+            "type": "keyup",
+            "interactionId": 1633,
+            "delayMs": 0.055,
+            "processingMs": 0.034,
+            "presentationMs": 19.724,
+            "totalMs": 19.813
+          },
+          {
+            "atMs": 45.971,
+            "type": "keydown",
+            "interactionId": 1640,
+            "delayMs": 0.079,
+            "processingMs": 0.064,
+            "presentationMs": 25.129,
+            "totalMs": 25.272
+          },
+          {
+            "atMs": 45.971,
+            "type": "keypress",
+            "interactionId": 1640,
+            "delayMs": 0.145,
+            "processingMs": 2.63,
+            "presentationMs": 22.497,
+            "totalMs": 25.272
+          },
+          {
+            "atMs": 45.971,
+            "type": "click",
+            "interactionId": 1640,
+            "delayMs": 0.16,
+            "processingMs": 2.614,
+            "presentationMs": 22.498,
+            "totalMs": 25.272
+          },
+          {
+            "atMs": 48.922,
+            "type": "keyup",
+            "interactionId": 1640,
+            "delayMs": 0.05,
+            "processingMs": 0.018,
+            "presentationMs": 22.253,
+            "totalMs": 22.321
+          }
+        ],
+        "network": [
+          {
+            "path": "days/2026-11-20/plan-versions",
+            "atMs": 7.017,
+            "durationMs": 30.343,
+            "failed": true
+          },
+          {
+            "path": "days/2026-11-20/plan-versions",
+            "atMs": 48.251,
+            "durationMs": 25.706,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 9,
+            "totalMs": 0.97
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.146
+          },
+          "paint": {
+            "count": 10,
+            "totalMs": 1.356
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      },
+      {
+        "trace": "version-reopen-1x-2.json.gz",
+        "sample": {
+          "name": "version-reopen",
+          "rate": 1,
+          "run": 2,
+          "browser": "159.0.8154.6",
+          "settings": {
+            "visibility": "visible",
+            "focused": true,
+            "viewport": [
+              1440,
+              900
+            ],
+            "dpr": 1,
+            "fonts": "\"PingFang SC\", -apple-system, sans-serif",
+            "pingFangAvailable": true,
+            "colorScheme": "light",
+            "reducedMotion": false
+          },
+          "seed": {
+            "planVersions": 1,
+            "planItems": 20
+          },
+          "categories": [
+            "-*",
+            "devtools.timeline",
+            "toplevel",
+            "blink.user_timing",
+            "loading",
+            "input",
+            "latencyInfo",
+            "benchmark",
+            "cc",
+            "viz",
+            "disabled-by-default-devtools.timeline",
+            "disabled-by-default-devtools.timeline.frame",
+            "disabled-by-default-devtools.timeline.inputs"
+          ],
+          "screenshots": false,
+          "networkThrottle": null,
+          "elapsedMs": 153.92820800000118,
+          "dataLossOccurred": false,
+          "observation": {
+            "reads": 2,
+            "panels": 1
+          }
+        },
+        "elapsedMs": 114.461,
+        "marksMs": {
+          "scenario:start": 0.0,
+          "versions-open:input": 0.692,
+          "versions-open:observed": 23.447,
+          "versions-escape:input": 23.979,
+          "versions-escape:observed": 46.884,
+          "versions-reopen:input": 47.354,
+          "versions-reopen:observed": 62.334,
+          "versions-readback:input": 62.9,
+          "versions-readback:observed": 97.231,
+          "scenario:stable": 114.461
+        },
+        "scriptedActionUntilObservedMs": {
+          "versions-open": 22.755,
+          "versions-escape": 22.905,
+          "versions-reopen": 14.98,
+          "versions-readback": 34.331
+        },
+        "steps": {
+          "versions-open": {
+            "untilObservedMs": 22.755,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 1
+              },
+              "presentedPipelineMs": {
+                "count": 1,
+                "p50": 19.617,
+                "p95": 19.617
+              },
+              "active": 1,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 3.148,
+                "type": "keydown",
+                "interactionId": 9943,
+                "delayMs": 0.159,
+                "processingMs": 0.17,
+                "presentationMs": 20.151,
+                "totalMs": 20.48
+              },
+              {
+                "atMs": 3.148,
+                "type": "keypress",
+                "interactionId": 9943,
+                "delayMs": 0.331,
+                "processingMs": 3.806,
+                "presentationMs": 16.343,
+                "totalMs": 20.48
+              },
+              {
+                "atMs": 3.148,
+                "type": "click",
+                "interactionId": 9943,
+                "delayMs": 0.356,
+                "processingMs": 3.78,
+                "presentationMs": 16.344,
+                "totalMs": 20.48
+              },
+              {
+                "atMs": 7.477,
+                "type": "keyup",
+                "interactionId": 9943,
+                "delayMs": 0.476,
+                "processingMs": 0.021,
+                "presentationMs": 4.787,
+                "totalMs": 5.284
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-escape": {
+            "untilObservedMs": 22.905,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 1
+              },
+              "presentedPipelineMs": {
+                "count": 1,
+                "p50": 19.183,
+                "p95": 19.183
+              },
+              "active": 1,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 24.406,
+                "type": "keydown",
+                "interactionId": 9950,
+                "delayMs": 0.107,
+                "processingMs": 3.602,
+                "presentationMs": 20.513,
+                "totalMs": 24.222
+              },
+              {
+                "atMs": 28.337,
+                "type": "keyup",
+                "interactionId": 9950,
+                "delayMs": 0.441,
+                "processingMs": 0.033,
+                "presentationMs": 19.817,
+                "totalMs": 20.291
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-reopen": {
+            "untilObservedMs": 14.98,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 1,
+                "STATE_PRESENTED_ALL": 1
+              },
+              "presentedPipelineMs": {
+                "count": 1,
+                "p50": 20.079,
+                "p95": 20.079
+              },
+              "active": 1,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [
+              {
+                "atMs": 49.546,
+                "type": "keydown",
+                "interactionId": 9957,
+                "delayMs": 0.089,
+                "processingMs": 0.066,
+                "presentationMs": 23.927,
+                "totalMs": 24.082
+              },
+              {
+                "atMs": 49.546,
+                "type": "keypress",
+                "interactionId": 9957,
+                "delayMs": 0.157,
+                "processingMs": 2.699,
+                "presentationMs": 21.226,
+                "totalMs": 24.082
+              },
+              {
+                "atMs": 49.546,
+                "type": "click",
+                "interactionId": 9957,
+                "delayMs": 0.173,
+                "processingMs": 2.682,
+                "presentationMs": 21.227,
+                "totalMs": 24.082
+              },
+              {
+                "atMs": 52.605,
+                "type": "keyup",
+                "interactionId": 9957,
+                "delayMs": 0.045,
+                "processingMs": 0.014,
+                "presentationMs": 20.964,
+                "totalMs": 21.023
+              }
+            ],
+            "layoutShifts": []
+          },
+          "versions-readback": {
+            "untilObservedMs": 34.331,
+            "frames": {
+              "states": {
+                "STATE_NO_UPDATE_DESIRED": 2,
+                "STATE_PRESENTED_ALL": 2
+              },
+              "presentedPipelineMs": {
+                "count": 2,
+                "p50": 23.581,
+                "p95": 27.632
+              },
+              "active": 2,
+              "dropped": 0,
+              "droppedPct": 0.0,
+              "partial": 0,
+              "partialPct": 0.0,
+              "maxConsecutiveDropsOnLayerSource": 0,
+              "unpairedTraceEvents": 0
+            },
+            "inputs": [],
+            "layoutShifts": []
+          }
+        },
+        "frames": {
+          "states": {
+            "STATE_NO_UPDATE_DESIRED": 8,
+            "STATE_PRESENTED_ALL": 5
+          },
+          "presentedPipelineMs": {
+            "count": 5,
+            "p50": 19.617,
+            "p95": 26.481
+          },
+          "active": 5,
+          "dropped": 0,
+          "droppedPct": 0.0,
+          "partial": 0,
+          "partialPct": 0.0,
+          "maxConsecutiveDropsOnLayerSource": 0,
+          "unpairedTraceEvents": 0
+        },
+        "rendererBeginFrameIntervalMs": {
+          "8.333": 14
+        },
+        "inputs": [
+          {
+            "atMs": 3.148,
+            "type": "keydown",
+            "interactionId": 9943,
+            "delayMs": 0.159,
+            "processingMs": 0.17,
+            "presentationMs": 20.151,
+            "totalMs": 20.48
+          },
+          {
+            "atMs": 3.148,
+            "type": "keypress",
+            "interactionId": 9943,
+            "delayMs": 0.331,
+            "processingMs": 3.806,
+            "presentationMs": 16.343,
+            "totalMs": 20.48
+          },
+          {
+            "atMs": 3.148,
+            "type": "click",
+            "interactionId": 9943,
+            "delayMs": 0.356,
+            "processingMs": 3.78,
+            "presentationMs": 16.344,
+            "totalMs": 20.48
+          },
+          {
+            "atMs": 7.477,
+            "type": "keyup",
+            "interactionId": 9943,
+            "delayMs": 0.476,
+            "processingMs": 0.021,
+            "presentationMs": 4.787,
+            "totalMs": 5.284
+          },
+          {
+            "atMs": 24.406,
+            "type": "keydown",
+            "interactionId": 9950,
+            "delayMs": 0.107,
+            "processingMs": 3.602,
+            "presentationMs": 20.513,
+            "totalMs": 24.222
+          },
+          {
+            "atMs": 28.337,
+            "type": "keyup",
+            "interactionId": 9950,
+            "delayMs": 0.441,
+            "processingMs": 0.033,
+            "presentationMs": 19.817,
+            "totalMs": 20.291
+          },
+          {
+            "atMs": 49.546,
+            "type": "keydown",
+            "interactionId": 9957,
+            "delayMs": 0.089,
+            "processingMs": 0.066,
+            "presentationMs": 23.927,
+            "totalMs": 24.082
+          },
+          {
+            "atMs": 49.546,
+            "type": "keypress",
+            "interactionId": 9957,
+            "delayMs": 0.157,
+            "processingMs": 2.699,
+            "presentationMs": 21.226,
+            "totalMs": 24.082
+          },
+          {
+            "atMs": 49.546,
+            "type": "click",
+            "interactionId": 9957,
+            "delayMs": 0.173,
+            "processingMs": 2.682,
+            "presentationMs": 21.227,
+            "totalMs": 24.082
+          },
+          {
+            "atMs": 52.605,
+            "type": "keyup",
+            "interactionId": 9957,
+            "delayMs": 0.045,
+            "processingMs": 0.014,
+            "presentationMs": 20.964,
+            "totalMs": 21.023
+          }
+        ],
+        "network": [
+          {
+            "path": "days/2026-11-20/plan-versions",
+            "atMs": 6.541,
+            "durationMs": 23.665,
+            "failed": true
+          },
+          {
+            "path": "days/2026-11-20/plan-versions",
+            "atMs": 51.901,
+            "durationMs": 23.804,
+            "failed": false
+          }
+        ],
+        "rendering": {
+          "recalculateStyle": {
+            "count": 9,
+            "totalMs": 0.982
+          },
+          "layout": {
+            "count": 4,
+            "totalMs": 1.128
+          },
+          "paint": {
+            "count": 8,
+            "totalMs": 1.142
+          }
+        },
+        "longTasks": {
+          "count": 0,
+          "maxMs": 0
+        },
+        "layoutShiftWithoutRecentInput": 0,
+        "layoutShifts": [],
+        "gaps": []
+      }
+    ],
+    "medians": {
+      "actionMs:versions-escape": {
+        "median": 17.933,
+        "samples": 2
+      },
+      "actionMs:versions-open": {
+        "median": 25.954,
+        "samples": 2
+      },
+      "actionMs:versions-readback": {
+        "median": 33.006,
+        "samples": 2
+      },
+      "actionMs:versions-reopen": {
+        "median": 16.2665,
+        "samples": 2
+      },
+      "dropped": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "droppedPct": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "elapsedMs": {
+        "median": 112.8285,
+        "samples": 2
+      },
+      "frameP50Ms": {
+        "median": 19.9105,
+        "samples": 2
+      },
+      "frameP95Ms": {
+        "median": 26.162,
+        "samples": 2
+      },
+      "input_delayMs_p95": {
+        "median": 0.4675,
+        "samples": 2
+      },
+      "input_presentationMs_p95": {
+        "median": 24.047,
+        "samples": 2
+      },
+      "input_processingMs_p95": {
+        "median": 3.771,
+        "samples": 2
+      },
+      "input_totalMs_p95": {
+        "median": 25.1045,
+        "samples": 2
+      },
+      "layoutCount": {
+        "median": 4.0,
+        "samples": 2
+      },
+      "layoutMs": {
+        "median": 1.137,
+        "samples": 2
+      },
+      "layoutShiftWithoutRecentInput": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "longTaskCount": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "longTaskMaxMs": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "maxConsecutiveDrops": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "paintCount": {
+        "median": 9.0,
+        "samples": 2
+      },
+      "paintMs": {
+        "median": 1.249,
+        "samples": 2
+      },
+      "partial": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "partialPct": {
+        "median": 0.0,
+        "samples": 2
+      },
+      "recalculateStyleCount": {
+        "median": 9.0,
+        "samples": 2
+      },
+      "recalculateStyleMs": {
+        "median": 0.976,
+        "samples": 2
+      }
+    }
+  }
+}

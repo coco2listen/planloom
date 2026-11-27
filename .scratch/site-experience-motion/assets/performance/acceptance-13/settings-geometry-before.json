@@ -1,0 +1,236 @@
+{
+  "before": {
+    "y": 312,
+    "documentHeight": 1212,
+    "sections": [
+      [
+        "settings-business-day",
+        -172,
+        228,
+        null
+      ],
+      [
+        "settings-ai",
+        96,
+        268,
+        null
+      ],
+      [
+        "settings-local-service",
+        404,
+        201,
+        null
+      ],
+      [
+        "settings-data",
+        645,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "offline": {
+    "y": 487,
+    "documentHeight": 1387,
+    "sections": [
+      [
+        "settings-business-day",
+        -347,
+        270,
+        "缓存数据可能已过期。"
+      ],
+      [
+        "settings-ai",
+        -37,
+        309,
+        "缓存数据可能已过期。"
+      ],
+      [
+        "settings-local-service",
+        312,
+        243,
+        "缓存数据可能已过期。"
+      ],
+      [
+        "settings-data",
+        595,
+        257,
+        "缓存数据可能已过期。"
+      ]
+    ],
+    "onboarding": false
+  },
+  "reconnect": {
+    "y": 312,
+    "documentHeight": 1212,
+    "sections": [
+      [
+        "settings-business-day",
+        -172,
+        228,
+        null
+      ],
+      [
+        "settings-ai",
+        96,
+        268,
+        null
+      ],
+      [
+        "settings-local-service",
+        404,
+        201,
+        null
+      ],
+      [
+        "settings-data",
+        645,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "shifts": [
+    {
+      "value": 0.07245306069958847,
+      "hadRecentInput": false,
+      "sources": [
+        {
+          "node": "settings-ai",
+          "previous": [
+            47,
+            268
+          ],
+          "current": [
+            89,
+            309
+          ]
+        },
+        {
+          "node": "settings-local-service",
+          "previous": [
+            355,
+            201
+          ],
+          "current": [
+            438,
+            243
+          ]
+        },
+        {
+          "node": "settings-data",
+          "previous": [
+            596,
+            207
+          ],
+          "current": [
+            721,
+            179
+          ]
+        },
+        {
+          "node": "details-list",
+          "previous": [
+            0,
+            0
+          ],
+          "current": [
+            0,
+            35
+          ]
+        },
+        {
+          "node": "ui-detail-list",
+          "previous": [
+            753,
+            33
+          ],
+          "current": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "value": 0.009692459705075446,
+      "hadRecentInput": false,
+      "sources": [
+        {
+          "node": "settings-data",
+          "previous": [
+            660,
+            240
+          ],
+          "current": [
+            607,
+            245
+          ]
+        },
+        {
+          "node": "ui-detail-list",
+          "previous": [
+            575,
+            31
+          ],
+          "current": [
+            522,
+            31
+          ]
+        }
+      ]
+    },
+    {
+      "value": 0.05159465020576131,
+      "hadRecentInput": false,
+      "sources": [
+        {
+          "node": "settings-ai",
+          "previous": [
+            138,
+            309
+          ],
+          "current": [
+            96,
+            268
+          ]
+        },
+        {
+          "node": "settings-local-service",
+          "previous": [
+            487,
+            190
+          ],
+          "current": [
+            404,
+            201
+          ]
+        },
+        {
+          "node": "settings-data",
+          "previous": [
+            717,
+            183
+          ],
+          "current": [
+            645,
+            207
+          ]
+        },
+        {
+          "node": "details-list",
+          "previous": [
+            0,
+            84
+          ],
+          "current": [
+            0,
+            42
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "before": {
+    "y": 688,
+    "documentHeight": 1488,
+    "sections": [
+      [
+        "settings-business-day",
+        -414,
+        254,
+        null
+      ],
+      [
+        "settings-ai",
+        -120,
+        332,
+        null
+      ],
+      [
+        "settings-local-service",
+        252,
+        253,
+        null
+      ],
+      [
+        "settings-data",
+        545,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "offline": {
+    "y": 688,
+    "documentHeight": 1488,
+    "sections": [
+      [
+        "settings-business-day",
+        -414,
+        254,
+        null
+      ],
+      [
+        "settings-ai",
+        -120,
+        332,
+        null
+      ],
+      [
+        "settings-local-service",
+        252,
+        253,
+        null
+      ],
+      [
+        "settings-data",
+        545,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "reconnect": {
+    "y": 688,
+    "documentHeight": 1488,
+    "sections": [
+      [
+        "settings-business-day",
+        -414,
+        254,
+        null
+      ],
+      [
+        "settings-ai",
+        -120,
+        332,
+        null
+      ],
+      [
+        "settings-local-service",
+        252,
+        253,
+        null
+      ],
+      [
+        "settings-data",
+        545,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "shifts": [
+    {
+      "value": 0.000681,
+      "hadRecentInput": false,
+      "sources": [
+        {
+          "node": "A",
+          "previous": [
+            218,
+            40
+          ],
+          "current": [
+            218,
+            40
+          ]
+        },
+        {
+          "node": "A",
+          "previous": [
+            218,
+            40
+          ],
+          "current": [
+            218,
+            40
+          ]
+        },
+        {
+          "node": "A",
+          "previous": [
+            218,
+            40
+          ],
+          "current": [
+            218,
+            40
+          ]
+        }
+      ]
+    }
+  ]
+}

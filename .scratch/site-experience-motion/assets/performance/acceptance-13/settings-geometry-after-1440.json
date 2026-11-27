@@ -1,0 +1,96 @@
+{
+  "before": {
+    "y": 312,
+    "documentHeight": 1212,
+    "sections": [
+      [
+        "settings-business-day",
+        -172,
+        228,
+        null
+      ],
+      [
+        "settings-ai",
+        96,
+        268,
+        null
+      ],
+      [
+        "settings-local-service",
+        404,
+        201,
+        null
+      ],
+      [
+        "settings-data",
+        645,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "offline": {
+    "y": 312,
+    "documentHeight": 1212,
+    "sections": [
+      [
+        "settings-business-day",
+        -172,
+        228,
+        null
+      ],
+      [
+        "settings-ai",
+        96,
+        268,
+        null
+      ],
+      [
+        "settings-local-service",
+        404,
+        201,
+        null
+      ],
+      [
+        "settings-data",
+        645,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "reconnect": {
+    "y": 312,
+    "documentHeight": 1212,
+    "sections": [
+      [
+        "settings-business-day",
+        -172,
+        228,
+        null
+      ],
+      [
+        "settings-ai",
+        96,
+        268,
+        null
+      ],
+      [
+        "settings-local-service",
+        404,
+        201,
+        null
+      ],
+      [
+        "settings-data",
+        645,
+        207,
+        null
+      ]
+    ],
+    "onboarding": false
+  },
+  "shifts": []
+}

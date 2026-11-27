@@ -1,0 +1,15 @@
+a6baa4bdc2e4b143a56a01af9e5b29e033472db942a9751463d2b6d2dcf57db7  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/planloom-main-94a5f253.jar
+3623c0bdc77f8646e5020f6eba15d47262dfddc00bb5a1e6ee41211db236ed81  /Users/silas/workspace/planloom-site-experience-integration/dist/Planloom-0.0.1/server.jar
+aac65f55d3152c000c9e38fb10759429dd1333f2f6524e3c1ca6b076fd2e21ef  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/capture.spec.ts
+aaca8386cc1b6ef6f9574087e42ae9b0e0309f08cb3e5892d230639be88034e2  /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/performance/playwright.config.ts
+rates 4
+scenarios schedule-motion|narrow-date-filter|publish-timer-review
+Now drawing from 'AC Power'
+ -InternalBattery-0 (id=23724131)	80%; AC attached; not charging present: true
+120 1512 982
+before begin 2026-11-26T13:19:30Z
+ 6:19  up 1 day, 10:43, 3 users, load averages: 5.55 7.56 11.42
+before end 2026-11-26T13:20:53Z
+after begin 2026-11-26T13:20:53Z
+ 6:20  up 1 day, 10:44, 3 users, load averages: 7.03 7.55 11.04
+after end 2026-11-26T13:22:16Z

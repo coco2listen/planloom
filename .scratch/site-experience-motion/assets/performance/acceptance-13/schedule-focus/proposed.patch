@@ -1,0 +1,142 @@
+diff --git a/web/src/features/schedule/components/ScheduleWeekMatrix.tsx b/web/src/features/schedule/components/ScheduleWeekMatrix.tsx
+index a2f14126..d5387f63 100644
+--- a/web/src/features/schedule/components/ScheduleWeekMatrix.tsx
++++ b/web/src/features/schedule/components/ScheduleWeekMatrix.tsx
+@@ -40,7 +40,7 @@ function blocks(cells: GridCell[]) {
+ }
+ 
+ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled, highlighted,
+-  removedOverrides, cellDraft, cellDirty, editCell, setCell, onChange, addOverride, removeOverride, undoOverride }: {
++  removedOverrides, cellDraft, cellDirty, editCell, setCell, focusForCell, rememberCellFocus, onChange, addOverride, removeOverride, undoOverride }: {
+   grid: TemplateGrid;
+   boundary: number;
+   tags: ActivityTagVO[];
+@@ -52,6 +52,8 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
+   cellDirty: boolean;
+   editCell: (cell: CellDraft | undefined) => void;
+   setCell: Dispatch<SetStateAction<CellDraft | undefined>>;
++  focusForCell: (cell: CellDraft) => CellDraft['focus'];
++  rememberCellFocus: (selection: GridSelection, focus: NonNullable<CellDraft['focus']>) => void;
+   onChange: (grid: TemplateGrid) => void;
+   addOverride: (weekday: number) => void;
+   removeOverride: (weekday: number) => void;
+@@ -94,11 +96,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
+     if (input?.selectionStart != null && input.selectionEnd != null) {
+       focus.selection = [input.selectionStart, input.selectionEnd, input.selectionDirection ?? 'none'];
+     }
+-    setCell(previous => {
+-      if (previous?.selection !== active) return previous;
+-      if (previous.focus?.key === key && previous.focus.selection?.join() === focus.selection?.join()) return previous;
+-      return { ...previous, focus };
+-    });
++    rememberCellFocus(active, focus);
+   }
+ 
+   const rememberSelection = useEffectEvent(() => {
+@@ -117,12 +115,13 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
+       event.preventDefault();
+       return;
+     }
+-    if (!active || !cellDraft?.focus) return;
++    const remembered = cellDraft && focusForCell(cellDraft);
++    if (!active || !remembered) return;
+     event.preventDefault();
+     const focused = document.activeElement;
+     const anchor = cellButton({ column: active.anchor.column, start: active.end });
+     if (focused && focused !== document.body && focused !== anchor && !editor.current?.contains(focused)) return;
+-    const { key, selection } = cellDraft.focus;
++    const { key, selection } = remembered;
+     const target = key === 'grid' ? anchor
+       : editor.current?.querySelector<HTMLElement>(`[data-editor-focus="${CSS.escape(key)}"]:not(:disabled)`);
+     (target ?? anchor)?.focus({ preventScroll: true });
+diff --git a/web/src/features/schedule/hooks/useScheduleTemplateDraft.ts b/web/src/features/schedule/hooks/useScheduleTemplateDraft.ts
+index c52f30d9..1e5a1307 100644
+--- a/web/src/features/schedule/hooks/useScheduleTemplateDraft.ts
++++ b/web/src/features/schedule/hooks/useScheduleTemplateDraft.ts
+@@ -3,7 +3,7 @@ import { queryClient } from '../../../app/providers';
+ import { ProblemError } from '../../../lib/http';
+ import { isUncertainWrite } from '../../../lib/useWriteReadBack';
+ import { readScheduleTemplateResult, saveScheduleTemplate } from '../api/schedule';
+-import { cellHasChanges, rebaseCellDraft, type CellDraft } from '../components/scheduleCellDraft';
++import { cellHasChanges, rebaseCellDraft, type CellDraft, type CellFocus, type GridSelection } from '../components/scheduleCellDraft';
+ import { saveScheduleTemplateSchema } from '../api/validation';
+ import {
+   clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
+@@ -68,6 +68,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
+     ? (saved.submission ? 'uncertain' : 'draft') : saved.phase ?? 'draft');
+   const [reading, setReading] = useState(false);
+   const locked = useRef(false);
++  const cellFocus = useRef<{ selection: GridSelection; focus: CellFocus }>(undefined);
+   const clean = useMemo(() => page && initialDraft(page), [page]);
+   const changes = draft ? templateChanges(draft.original, draft.grid) : 0;
+   const current = draft && (changes || cell || phase !== 'draft') ? draft : clean;
+@@ -75,11 +76,29 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
+   const stale = !!((changes || cell) && draft && page && !sameBaseline(page, draft));
+   const visiblePhase = phase === 'draft' && stale ? 'conflict' : phase;
+ 
++  function focusForCell(currentCell: CellDraft) {
++    const remembered = cellFocus.current;
++    return remembered?.selection === currentCell.selection ? remembered.focus : currentCell.focus;
++  }
++
++  function cellWithFocus(currentCell: CellDraft | undefined) {
++    return currentCell && { ...currentCell, focus: focusForCell(currentCell) };
++  }
++
+   useLayoutEffect(() => {
+-    const value = changes || cell || phase !== 'draft' ? { draft, cell, phase, submission } : undefined;
++    const value = changes || cell || phase !== 'draft' ? { draft, cell: cellWithFocus(cell), phase, submission } : undefined;
+     storeSessionDraft(storageKey, value);
+   }, [storageKey, changes, draft, cell, phase, submission]);
+ 
++  function rememberCellFocus(selection: GridSelection, focus: CellFocus) {
++    if (cell?.selection !== selection) return;
++    const previous = focusForCell(cell);
++    if (previous?.key === focus.key && previous.selection?.join() === focus.selection?.join()) return;
++    // 光标和选区只供恢复使用，持久化时无需重新渲染矩阵。
++    cellFocus.current = { selection, focus };
++    storeSessionDraft(storageKey, { draft, cell: { ...cell, focus }, phase, submission });
++  }
++
+   function reset() {
+     storeSessionDraft(storageKey);
+     setDraft(undefined);
+@@ -153,7 +172,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
+       }
+       const sent = retry && submission ? submission : { payload: parsed.data, key: crypto.randomUUID() };
+       // 浏览器可能在收到回执前重载，发出写入前即保留原请求身份。
+-      storeSessionDraft(storageKey, { draft: snapshot, cell, phase: 'saving', submission: sent });
++      storeSessionDraft(storageKey, { draft: snapshot, cell: cellWithFocus(cell), phase: 'saving', submission: sent });
+       setSubmission(sent);
+       let versionId: string;
+       try {
+@@ -231,7 +250,8 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
+         grid = setGridColumn(grid, weekday, cells);
+         if (!cells && latest && current.removed[weekday]) removed[weekday] = latest;
+       }
+-      if (cell) setCell(rebaseCellDraft(cell, { grid: current.grid, original: current.original, boundary: current.boundary },
++      if (cell) setCell(rebaseCellDraft({ ...cell, focus: focusForCell(cell) },
++        { grid: current.grid, original: current.original, boundary: current.boundary },
+         { grid, original: refreshed.original, boundary: refreshed.boundary }));
+       setDraft(cell || templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
+       setPhase('draft');
+@@ -244,5 +264,6 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
+     }
+   }
+ 
+-  return { current, changes, cell, cellDirty, setCell, editCell, phase: visiblePhase, reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
++  return { current, changes, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
++    reading, save, recover, reset, change, addOverride, removeOverride, undoOverride };
+ }
+diff --git a/web/src/features/schedule/pages/SchedulePage.tsx b/web/src/features/schedule/pages/SchedulePage.tsx
+index 91e4cf34..74b25252 100644
+--- a/web/src/features/schedule/pages/SchedulePage.tsx
++++ b/web/src/features/schedule/pages/SchedulePage.tsx
+@@ -116,6 +116,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended, onboarding
+       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
+         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
+         cellDraft={template.cell} cellDirty={template.cellDirty} editCell={template.editCell} setCell={template.setCell}
++        focusForCell={template.focusForCell} rememberCellFocus={template.rememberCellFocus}
+         onChange={template.change} addOverride={template.addOverride}
+         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
+       {(showSaveBar || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
