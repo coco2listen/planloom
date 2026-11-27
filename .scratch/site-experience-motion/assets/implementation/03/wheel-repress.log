@@ -1,0 +1,18 @@
+
+> test:e2e
+> playwright test schedule-direct-edit --grep 滚轮丢捕获 --repeat-each=3 --update-snapshots=none --workers=2 --output=/tmp/planloom-03-evidence/wheel-repress
+
+
+Running 3 tests using 2 workers
+
+(node:3820) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3819) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针 (6.8s)
+  ✓  1 tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针 (6.9s)
+(node:3927) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针 (6.6s)
+
+  3 passed (14.0s)

@@ -1,0 +1,11 @@
+{
+  "destinationWasOriginalDate": true,
+  "sameTask": true,
+  "sameLoadedDates": true,
+  "afterReturn": {
+    "scrolled": true,
+    "sameScroll": true,
+    "focused": false,
+    "visible": true
+  }
+}

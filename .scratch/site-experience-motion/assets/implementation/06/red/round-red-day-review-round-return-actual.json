@@ -1,0 +1,53 @@
+[
+  {
+    "breadcrumb": "日计划 · 11月16日",
+    "task": {
+      "path": "/tasks/1",
+      "anchor": "",
+      "focus": "BODY",
+      "scroll": false,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/day/2026-11-16",
+      "anchor": "",
+      "focus": "MySQL 索引原理",
+      "scroll": true,
+      "overflow": 0
+    }
+  },
+  {
+    "breadcrumb": "任务",
+    "task": {
+      "path": "/tasks/1",
+      "anchor": "",
+      "focus": "BODY",
+      "scroll": false,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/tasks",
+      "anchor": "",
+      "focus": "BODY",
+      "scroll": false,
+      "overflow": 0
+    }
+  },
+  {
+    "breadcrumb": "任务",
+    "task": {
+      "path": "/tasks/8",
+      "anchor": "",
+      "focus": "BODY",
+      "scroll": false,
+      "overflow": 0
+    },
+    "returned": {
+      "path": "/tasks",
+      "anchor": "",
+      "focus": "BODY",
+      "scroll": false,
+      "overflow": 0
+    }
+  }
+]

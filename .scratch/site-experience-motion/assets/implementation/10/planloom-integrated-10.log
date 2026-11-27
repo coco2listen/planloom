@@ -1,0 +1,41 @@
+
+Running 28 tests using 4 workers
+
+(node:60352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60353) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60354) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60355) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 web/tests/schedule-preferences.spec.ts:5:1 › 时长与偏好显示组内校验，只保存修改过的组 (4.5s)
+  ✓   3 web/tests/goal-pending-review.spec.ts:5:1 › 普通目标入口先展示路线，单条待确认入口直接打开同一条变更 (4.6s)
+  ✓   2 web/tests/business-day-settings.spec.ts:9:1 › 业务日期直接保存，待生效时以最近保存的值继续编辑或取消 (5.2s)
+  ✓   5 web/tests/schedule-preferences.spec.ts:41:1 › 时长与偏好冲突后采用最新版本，保留自己改过的复习间隔 (3.8s)
+  ✓   6 web/tests/goal-pending-review.spec.ts:44:1 › 多条提议按服务端顺序列出，处理后按变更标识刷新摘要、结果与历史 (4.3s)
+  ✓   7 web/tests/business-day-settings.spec.ts:66:1 › 版本冲突和响应丢失通过读回恢复，草稿保留并沿用安全的重试键 (4.2s)
+  ✓   4 web/tests/execution-in-progress.spec.ts:18:1 › 日计划备注遇到另一端同字段更新时保留本地文字、选区和焦点 (9.6s)
+  ✓   8 web/tests/schedule-preferences.spec.ts:74:1 › 作息设置冲突可以先保存复习间隔，读回显示其他位置保存的时长 (4.5s)
+  ✓  10 web/tests/business-day-settings.spec.ts:142:1 › 另一请求写入相同日界时，按原键读回不会认作自己的保存 (4.5s)
+  ✓   9 web/tests/goal-pending-review.spec.ts:126:1 › 重大路线变更与取消提议分别展示当前对象、路线差异及失效影响 (5.0s)
+  ✓  12 web/tests/schedule-preferences.spec.ts:116:40 › 部分成功后读回已提交的复习间隔免去重试 (4.2s)
+  ✓  13 web/tests/business-day-settings.spec.ts:197:1 › 设置三组的核实只读取当前空间中的原键，拒绝异体与 MCP 渠道 (3.7s)
+  ✓  14 web/tests/goal-pending-review.spec.ts:189:1 › 暂扣单项和多项审核的真实回执时保按键焦点，结果不抢走已转移的焦点 (4.3s)
+  ✓  15 web/tests/schedule-preferences.spec.ts:116:40 › 部分成功后按原请求只重试未提交的复习间隔 (4.3s)
+  ✓  16 web/tests/business-day-settings.spec.ts:224:1 › 作息例外冲突只列日期，历史非整点日界只在取消待生效修改时可选 (4.5s)
+  ✓  17 web/tests/settings-sections.spec.ts:29:1 › 设置读取分别显示加载、失败和重试恢复，AI 刷新失败保留上次读取结果 (5.3s)
+  ✓  18 web/tests/schedule-preferences.spec.ts:175:1 › 时长与偏好写入成功但读回失败，重新打开仍显示确认值 (7.8s)
+  ✓  20 web/tests/settings-sections.spec.ts:102:1 › 直接打开设置时引导进度读取失败，四块内容仍能读取并可单独重试引导状态 (7.9s)
+  ✓  11 web/tests/execution-in-progress.spec.ts:54:1 › 日计划及复盘的计划内外备注按字段裁决，并允许用空值清除 (25.1s)
+  ✓  19 web/tests/workspace-availability.spec.ts:4:1 › 数据库不可用时设置仍能显示原因，连接恢复后读回业务设置，服务停止后显示断连 (14.0s)
+  ✓  22 web/tests/settings-sections.spec.ts:138:1 › 四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中吸顶 (8.4s)
+  ✓  23 web/tests/execution-in-progress.spec.ts:125:1 › 复盘备注丢回执后用原请求归因，首次读取失败时保留原稿 (6.5s)
+  ✓  24 web/tests/settings-sections.spec.ts:225:1 › 数据锚点穿过窄屏断点和上方读回，仍可用滚轮、键盘、指针接管 (5.7s)
+  ✓  25 web/tests/execution-in-progress.spec.ts:186:1 › 执行反馈逐字段解决冲突，干净字段读回后保留另一端修改 (10.7s)
+  ✓  21 web/tests/workspace-recovery.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (28.2s)
+  ✓  26 web/tests/execution-in-progress.spec.ts:231:1 › 跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回 (15.4s)
+  ✓  27 web/tests/workspace-recovery.spec.ts:112:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (11.9s)
+  ✓  28 web/tests/execution-in-progress.spec.ts:329:1 › 计划外活动表单只在原规划空间和日期恢复 (36.2s)
+
+  28 passed (1.7m)

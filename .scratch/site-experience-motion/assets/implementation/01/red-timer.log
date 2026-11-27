@@ -1,0 +1,43 @@
+
+Running 2 tests using 1 worker
+
+(node:84225) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/day-command-recovery.spec.ts:33:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 (4.0s)
+  ✘  2 web/tests/day-command-recovery.spec.ts:74:1 › 开始和停止已提交但浏览器丢回执时凭执行时段身份收敛 (9.1s)
+
+
+  1) web/tests/day-command-recovery.spec.ts:74:1 › 开始和停止已提交但浏览器丢回执时凭执行时段身份收敛 ───────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 5000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: /^现在停止$/ }) to be visible
+
+
+      94 |     })
+      95 |     await page.getByRole('button', { name: actionName, exact: true }).click()
+    > 96 |     await page.getByRole('button', { name: nextName }).waitFor({ timeout: 5_000 })
+         |                                                        ^
+      97 |     await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5_000 })
+      98 |     const day = await session.data('GET', target)
+      99 |     const execution = day.items[0].execution
+        at loseReceipt (/Users/silas/workspace/planloom-site-experience-01/web/tests/day-command-recovery.spec.ts:96:56)
+        at /Users/silas/workspace/planloom-site-experience-01/web/tests/day-command-recovery.spec.ts:120:19
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-timer/day-command-recovery-开始和停止已提交但浏览器丢回执时凭执行时段身份收敛/attachments/服务日志-96352cdc846a314e582742594b4ed8c9b0a42004.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-timer/day-command-recovery-开始和停止已提交但浏览器丢回执时凭执行时段身份收敛/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-timer/day-command-recovery-开始和停止已提交但浏览器丢回执时凭执行时段身份收敛/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-timer/day-command-recovery-开始和停止已提交但浏览器丢回执时凭执行时段身份收敛/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/day-command-recovery.spec.ts:74:1 › 开始和停止已提交但浏览器丢回执时凭执行时段身份收敛 ────────────────────────
+  1 passed (13.5s)

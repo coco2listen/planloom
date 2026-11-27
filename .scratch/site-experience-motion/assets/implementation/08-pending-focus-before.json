@@ -1,0 +1,42 @@
+[
+  {
+    "count": 1,
+    "atSubmit": {
+      "focusInside": false,
+      "busy": "true"
+    },
+    "afterKeys": {
+      "focusInside": false,
+      "stillOpen": true
+    },
+    "deliberatelyLeft": true,
+    "committed": "APPLIED",
+    "writes": [
+      200
+    ],
+    "afterCompletion": {
+      "focusOnSettings": false,
+      "remaining": 0
+    }
+  },
+  {
+    "count": 2,
+    "atSubmit": {
+      "focusInside": false,
+      "busy": "true"
+    },
+    "afterKeys": {
+      "focusInside": false,
+      "stillOpen": true
+    },
+    "deliberatelyLeft": true,
+    "committed": "APPLIED",
+    "writes": [
+      200
+    ],
+    "afterCompletion": {
+      "focusOnSettings": false,
+      "remaining": 1
+    }
+  }
+]

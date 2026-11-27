@@ -1,0 +1,48 @@
+
+> test:e2e
+> playwright test execution-in-progress.spec.ts --grep 跨业务日的活动 --output /tmp/planloom-ticket05-restart-red
+
+
+Running 1 test using 1 worker
+
+(node:26732) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/execution-in-progress.spec.ts:216:1 › 跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回 (26.4s)
+
+
+  1) tests/execution-in-progress.spec.ts:216:1 › 跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回 ─────────────────
+
+    TimeoutError: page.waitForFunction: Timeout 12000ms exceeded.
+
+      248 |   await service.restartInitialized()
+      249 |   await page.locator('button[aria-label="已连接，刷新状态"]').waitFor({ timeout: 15_000 })
+    > 250 |   await page.waitForFunction(() => {
+          |              ^
+      251 |     const button = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(node => node.textContent === '保存')
+      252 |     return button && !button.disabled
+      253 |   }, undefined, { timeout: 12_000 })
+        at /Users/silas/workspace/planloom-site-experience-05/web/tests/execution-in-progress.spec.ts:250:14
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ticket05-restart-red/execution-in-progress-跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回/attachments/服务日志-788f3be34fba38e802d5930100d0c89d33c09015.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-ticket05-restart-red/execution-in-progress-跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-ticket05-restart-red/execution-in-progress-跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-ticket05-restart-red/execution-in-progress-跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/execution-in-progress.spec.ts:216:1 › 跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回 ──────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom-site-experience-05/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom-site-experience-05/web
+npm error command failed
+npm error command sh -c playwright test execution-in-progress.spec.ts --grep 跨业务日的活动 --output /tmp/planloom-ticket05-restart-red

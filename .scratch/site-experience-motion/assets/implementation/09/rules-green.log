@@ -1,0 +1,29 @@
+
+Running 18 tests using 3 workers
+
+(node:51515) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51517) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51516) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 web/tests/decisions.spec.ts:48:1 › 决策依赖、对象关联和分组通过打包服务保存并读回 (4.1s)
+  ✓   2 web/tests/rule-history.spec.ts:19:1 › 规则内容版本按完整操作历史计算，提议和无关状态写入不移动 (4.2s)
+  ✓   1 web/tests/pending-change-browser.spec.ts:7:1 › 目标变动后重新校验，失效保留原值，待核实经读回恢复或确认实际结果 (5.0s)
+  ✓   4 web/tests/decisions.spec.ts:103:1 › 决策更新按照字段修订合并，保留结论的清空语义 (3.9s)
+  ✓   5 web/tests/rule-history.spec.ts:64:1 › 清空范围后的规则恢复写入新生效版本，并保留目标提议的原始来源 (4.2s)
+  ✓   6 web/tests/pending-change-browser.spec.ts:112:1 › 阶段切换审核显示每条当前退出条件，补齐证明后可以确认 (4.2s)
+  ✓   8 web/tests/rule-history.spec.ts:115:1 › 规则历史浮层标记当前范围并保留较新的已拒绝提议 (4.8s)
+  ✓   7 web/tests/decisions.spec.ts:141:3 › 决策画板 › 规则页按实际画板只读显示决策分组、关联及依赖 (5.1s)
+  ✓   9 web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑 (4.3s)
+  ✓  10 web/tests/rules-http.spec.ts:32:1 › 长期规则在 Web 确认后才进入规划匹配 (3.5s)
+  ✓  11 web/tests/rules-browser.spec.ts:39:1 › 规则页核对适用范围并恢复目标范围已清空的规则 (4.2s)
+  ✓  12 web/tests/rules-http.spec.ts:54:1 › 规则的日期、目标交集、启停状态和字段修订均来自正式入口 (3.7s)
+  ✓  13 web/tests/rules-browser.spec.ts:98:1 › 确认已失效的规则提议时显示真实结果和导航计数 (3.9s)
+  ✓  14 web/tests/rules-http.spec.ts:128:1 › 范围清空的规则仅可带新目标恢复，提议不会成为生效版本 (3.7s)
+  ✓  16 web/tests/rules-http.spec.ts:169:1 › 规则 operation 区分认证、渠道与重大操作必填字段 (3.1s)
+  ✓  15 web/tests/rules-browser.spec.ts:125:1 › 业务日切换后在原规则页刷新生效状态并保留显示选项 (7.0s)
+  ✓  17 web/tests/rules-http.spec.ts:201:1 › 新规则提议独立取代，读取当前引用并对相关目标状态重新校验 (3.3s)
+  ✓  18 web/tests/rules-browser.spec.ts:147:1 › 窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本 (3.6s)
+
+  18 passed (32.7s)

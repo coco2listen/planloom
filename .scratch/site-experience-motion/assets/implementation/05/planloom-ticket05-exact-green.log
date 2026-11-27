@@ -1,0 +1,13 @@
+
+> test:e2e
+> playwright test execution-in-progress.spec.ts --grep 逐字段|丢回执 --update-snapshots=none --output /tmp/planloom-ticket05-exact-green
+
+
+Running 2 tests using 1 worker
+
+(node:37381) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/execution-in-progress.spec.ts:125:1 › 复盘备注丢回执后用原请求归因，首次读取失败时保留原稿 (3.8s)
+  ✓  2 tests/execution-in-progress.spec.ts:186:1 › 执行反馈逐字段解决冲突，干净字段读回后保留另一端修改 (8.8s)
+
+  2 passed (13.0s)

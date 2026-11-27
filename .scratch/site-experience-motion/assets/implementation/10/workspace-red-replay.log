@@ -1,0 +1,106 @@
+
+Running 1 test using 1 worker
+
+(node:38447) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/workspace-recovery.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (24.9s)
+
+
+  1) web/tests/workspace-recovery.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 ────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -37,46 +37,36 @@
+               ]
+             }
+           }
+         },
+         "degraded": {
+      -    "inPlace": true,
+      -    "samePath": true,
+      -    "draft": {
+      -      "notes": "保留阶段证明草稿",
+      -      "link": "https://example.test/proof",
+      -      "focus": {
+      -        "active": true,
+      -        "selection": [
+      -          6,
+      -          8
+      -        ]
+      -      }
+      -    },
+      -    "blocked": true
+      +    "inPlace": false,
+      +    "samePath": false,
+      +    "draft": null,
+      +    "blocked": false
+         },
+         "duringAdmission": {
+           "samePath": true,
+      -    "readingScreen": false,
+      -    "originalMounted": true,
+      -    "blocked": true
+      +    "readingScreen": true,
+      +    "originalMounted": false,
+      +    "blocked": false
+         },
+         "changedProcess": true,
+         "sameWorkspace": true,
+         "afterRestart": {
+      -    "openAfterRestart": true,
+      +    "openAfterRestart": false,
+           "draft": {
+      -      "notes": "保留阶段证明草稿",
+      -      "link": "https://example.test/proof",
+      +      "notes": "",
+      +      "link": null,
+             "focus": {
+               "active": true,
+               "selection": [
+      -          6,
+      -          8
+      +          0,
+      +          0
+               ]
+             }
+           },
+      -    "canSave": true,
+      +    "canSave": false,
+           "overflow": 0
+         },
+         "writes": []
+       }
+
+
+      Snapshot: workspace-evidence-recovery.json
+
+
+       98 |   expect(JSON.stringify({ first, offline, firstReturn, degraded, duringAdmission,
+       99 |     changedProcess: (await service.health()).pid !== pid, sameWorkspace: (await service.readWorkspace()).database.path === workspace,
+    > 100 |     afterRestart, writes }, null, 2) + '\n').toMatchSnapshot('workspace-evidence-recovery.json')
+          |                                              ^
+      101 | })
+      102 |
+        at /Users/silas/workspace/planloom-site-experience-10/web/tests/workspace-recovery.spec.ts:100:46
+
+    attachment #1: workspace-evidence-recovery (application/json) ──────────────────────────────────
+    Expected: web/tests/expected/workspace-evidence-recovery.json
+    Received: ../../../../tmp/planloom-10-evidence/workspace-red-replay/workspace-recovery-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/workspace-evidence-recovery-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-10-evidence/workspace-red-replay/workspace-recovery-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/attachments/服务日志-146f80d673164d2e26bb83d88ab81a6edceb2d8d.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-10-evidence/workspace-red-replay/workspace-recovery-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-10-evidence/workspace-red-replay/workspace-recovery-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-10-evidence/workspace-red-replay/workspace-recovery-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/workspace-recovery.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 ─────────────────────

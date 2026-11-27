@@ -1,0 +1,44 @@
+{
+  "firstConflict": [
+    409,
+    "MCP"
+  ],
+  "labels": [
+    "保留其他修改",
+    "使用本页修改"
+  ],
+  "beforeChoice": {
+    "values": [
+      1,
+      1
+    ],
+    "input": {
+      "startsWith": "我的安排",
+      "selection": [
+        1,
+        4
+      ]
+    },
+    "help": null,
+    "focusesCurrent": 0,
+    "overflow": [
+      1868,
+      0
+    ]
+  },
+  "current": [
+    1,
+    true
+  ],
+  "secondConflict": [
+    409,
+    "MCP"
+  ],
+  "mine": [
+    200,
+    2,
+    3,
+    "自己复习旧内容，再做新题。"
+  ],
+  "filterRetained": true
+}

@@ -1,0 +1,103 @@
+
+Running 45 tests using 4 workers
+
+(node:56682) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:56680) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:56683) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:56681) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 web/tests/request-protection.spec.ts:14:1 › 隔离服务按来源、凭据和渠道识别请求 (14.4s)
+  ✓   4 web/tests/decisions.spec.ts:48:1 › 决策依赖、对象关联和分组通过打包服务保存并读回 (15.4s)
+  ✓   1 web/tests/goal-pending-review.spec.ts:5:1 › 普通目标入口先展示路线，单条待确认入口直接打开同一条变更 (15.6s)
+  ✓   2 web/tests/pending-change-browser.spec.ts:7:1 › 目标变动后重新校验，失效保留原值，待核实经读回恢复或确认实际结果 (17.1s)
+  ✓   6 web/tests/decisions.spec.ts:103:1 › 决策更新按照字段修订合并，保留结论的清空语义 (18.5s)
+  ✓   7 web/tests/goal-pending-review.spec.ts:44:1 › 多条提议按服务端顺序列出，处理后按变更标识刷新摘要、结果与历史 (18.6s)
+  ✓   8 web/tests/pending-change-browser.spec.ts:112:1 › 阶段切换审核显示每条当前退出条件，补齐证明后可以确认 (17.9s)
+  ✓   5 web/tests/request-protection.spec.ts:56:1 › 全部契约 operation 在已自动建库的打包服务上校验来源、凭据和渠道 (27.0s)
+  ✓  11 web/tests/rule-history.spec.ts:19:1 › 规则内容版本按完整操作历史计算，提议和无关状态写入不移动 (14.8s)
+  ✓  10 web/tests/goal-pending-review.spec.ts:126:1 › 重大路线变更与取消提议分别展示当前对象、路线差异及失效影响 (15.7s)
+  ✓   9 web/tests/decisions.spec.ts:141:3 › 决策画板 › 规则页按实际画板只读显示决策分组、关联及依赖 (17.2s)
+  ✓  12 web/tests/rules-browser.spec.ts:6:1 › 规则页就地审核新规则，确认后显示规则与正文编辑 (13.0s)
+  ✓  13 web/tests/rule-history.spec.ts:64:1 › 清空范围后的规则恢复写入新生效版本，并保留目标提议的原始来源 (13.0s)
+  ✓  15 web/tests/decisions.spec.ts:217:1 › 决策读取失败后可原地重读，引用目标退出后仍可回看原规划结论 (12.6s)
+  ✓  14 web/tests/goal-pending-review.spec.ts:189:1 › 暂扣单项和多项审核的真实回执时保按键焦点，结果不抢走已转移的焦点 (14.1s)
+  ✓  16 web/tests/rules-browser.spec.ts:39:1 › 规则页核对适用范围并恢复目标范围已清空的规则 (13.7s)
+  ✓  18 web/tests/rules-http.spec.ts:32:1 › 长期规则在 Web 确认后才进入规划匹配 (14.2s)
+  ✓  17 web/tests/rule-history.spec.ts:115:1 › 规则历史浮层标记当前范围并保留较新的已拒绝提议 (15.5s)
+  ✓  19 web/tests/rules-visual.spec.ts:10:1 › 规则区使用正式画板数据比较两个视口 (16.4s)
+  ✓  20 web/tests/rules-browser.spec.ts:98:1 › 确认已失效的规则提议时显示真实结果和导航计数 (13.8s)
+  ✓  21 web/tests/rules-http.spec.ts:54:1 › 规则的日期、目标交集、启停状态和字段修订均来自正式入口 (10.9s)
+  ✘  22 web/tests/shell-narrow-layout.spec.ts:5:1 › 日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出 (12.0s)
+  ✓  23 web/tests/stats-analysis.spec.ts:12:1 › 趋势窗口使用周一和完整有记录周期，当前月保留整日计划差值 (9.9s)
+(node:57593) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  24 web/tests/rules-browser.spec.ts:125:1 › 业务日切换后在原规则页刷新生效状态并保留显示选项 (12.9s)
+  ✓  25 web/tests/rules-http.spec.ts:128:1 › 范围清空的规则仅可带新目标恢复，提议不会成为生效版本 (7.5s)
+  ✓  26 web/tests/stats-analysis.spec.ts:40:1 › 统计日视图按实际日界分桶，跨日界时段完整归入开始日期 (7.4s)
+  ✓  27 web/tests/shell-narrow-layout.spec.ts:38:1 › 主导航 Tab 依视觉行顺序且在草稿页标记当日工作区 (7.7s)
+  ✓  28 web/tests/rules-browser.spec.ts:147:1 › 窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本 (6.9s)
+  ✓  29 web/tests/rules-http.spec.ts:169:1 › 规则 operation 区分认证、渠道与重大操作必填字段 (6.8s)
+  ✓  30 web/tests/stats-analysis.spec.ts:82:1 › 目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中 (7.2s)
+  ✓  31 web/tests/shell-narrow-layout.spec.ts:59:1 › 已转交前端的未知路径可键盘返程，服务未匹配路径仍返回 Problem (7.1s)
+  ✓  32 web/tests/rules-browser.spec.ts:217:1 › 窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围 (7.1s)
+  ✓  33 web/tests/rules-http.spec.ts:201:1 › 新规则提议独立取代，读取当前引用并对相关目标状态重新校验 (6.4s)
+  ✓  34 web/tests/stats-analysis.spec.ts:117:1 › 统计趋势、构成、共享及日分桶在筛选和周期切换中保持对应口径 (8.1s)
+  ✓  36 web/tests/stats-core.spec.ts:10:1 › 统计参数默认值、未来日期和非法筛选的 HTTP 契约 (5.2s)
+  ✓  37 web/tests/unplanned-deletion.spec.ts:8:1 › 隔离业务时钟 › 永久删除计划外活动会重核残留、保留幂等结果 (5.5s)
+  ✓  38 web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 (5.2s)
+  ✓  39 web/tests/stats-core.spec.ts:35:1 › 统计去重、历史归属、最后正式版本与修正后重新计算 (4.5s)
+  ✓  35 web/tests/shell-narrow-layout.spec.ts:79:1 › 窄屏触点可打开日期浮层、辨认多位徽标和连接异常并切到规则 (13.2s)
+  ✓  40 web/tests/unplanned-deletion.spec.ts:89:1 › 复盘中的活动删除确认展示残留，恢复作废后只展示阻断原因 (5.7s)
+  ✓  41 web/tests/stats-core.spec.ts:72:1 › 统计页面按目标筛选更新指标和主图，保留缺失与零值的区别 (4.6s)
+  ✓  42 web/tests/shell-narrow-layout.spec.ts:122:1 › 旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面 (6.9s)
+  ✓  43 web/tests/stats-core.spec.ts:126:1 › 统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点 (2.9s)
+  ✓  44 web/tests/shell-narrow-layout.spec.ts:177:1 › 无效业务日期保留 HTTP 错误语义，并能从页面键盘返回；未来复盘保留日期 (3.6s)
+  ✓  45 web/tests/stats-core.spec.ts:195:1 › 统计或时区读取失败时可在原位置重读，并返回所选周期控件 (3.4s)
+
+
+  1) web/tests/shell-narrow-layout.spec.ts:5:1 › 日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出 ──────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,1 +1,1 @@
+      -[["日计划",[0,0,0,0,0,0,0,0]],["草稿",[0,0,0,0,0,0,0,0]],["复盘",[0,0,0,0,0,0,0,0]],["规则与决策",[0,0,0,0,0,0,0,0]],["统计",[0,0,0,0,0,0,0,0]]]
+      +[["日计划",[0,0,0,0,0,0,0,0]],["草稿",[0,0,0,0,0,0,0,0]],["复盘",[0,0,0,0,0,0,0,0]],["规则与决策",[0,0,0,0,0,0,0,0]],["统计",[1016,0,0,0,0,0,0,0]]]
+
+
+      Snapshot: shell-narrow-root-overflow.json
+
+
+      33 |     results.push([view, widths])
+      34 |   }
+    > 35 |   expect(JSON.stringify(results) + '\n').toMatchSnapshot('shell-narrow-root-overflow.json')
+         |                                          ^
+      36 | })
+      37 |
+      38 | test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom-site-experience-09/web/tests/shell-narrow-layout.spec.ts:35:42
+
+    attachment #1: shell-narrow-root-overflow (application/json) ───────────────────────────────────
+    Expected: web/tests/expected/shell-narrow-root-overflow.json
+    Received: ../../../../tmp/planloom-09-final-test/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/shell-narrow-root-overflow-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-final-test/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/attachments/服务日志-a58ab32691c386144472a447a819952d45f81f40.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-09-final-test/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-final-test/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-09-final-test/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/shell-narrow-layout.spec.ts:5:1 › 日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出 ───────────────────
+  44 passed (2.2m)

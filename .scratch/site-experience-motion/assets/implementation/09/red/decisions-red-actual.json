@@ -1,0 +1,21 @@
+{
+  "message": "暂时无法读取决策。",
+  "focusAfterRetry": 0,
+  "readOnlyCopy": "由规划对话记录，页面不提供修改。已确认只表示规划结论已定，不是重大操作的真实确认；待处理决策不计入导航的待确认数量。",
+  "deleted": 200,
+  "recovery": {
+    "status": 404,
+    "reason": "未找到目标",
+    "retry": 1
+  },
+  "returned": "/rules",
+  "confirmed": [
+    "CONFIRMED",
+    "保留已经商定的范围。",
+    0,
+    [
+      "下次查阅原始记录？"
+    ]
+  ],
+  "overflow": 0
+}

@@ -1,0 +1,12 @@
+{
+  "inspectorVersion": "2.16.0",
+  "toolCount": 51,
+  "advertisedHealth": true,
+  "callResultKeys": [
+    "content",
+    "structuredContent"
+  ],
+  "service": "planloom",
+  "sameJVM": true,
+  "health": "UP"
+}

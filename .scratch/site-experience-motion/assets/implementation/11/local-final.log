@@ -1,0 +1,17 @@
+
+> test
+> npm run build && vitest run
+
+
+> build
+> tsc && tsc -p tsconfig.evals.json && chmod +x dist/planloom-integrations.js
+
+
+ RUN  v5.1.0 /Users/silas/workspace/planloom-site-experience-11/local
+
+
+ Test Files  8 passed (8)
+      Tests  34 passed (34)
+   Start at  03:08:13
+   Duration  36.51s (tests 98%, import 1%)
+

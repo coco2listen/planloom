@@ -1,0 +1,25 @@
+{
+  "conflict": [
+    409,
+    "对象版本已更新",
+    2,
+    4
+  ],
+  "afterConflict": {
+    "disabled": true,
+    "archived": "已归档",
+    "undo": 0,
+    "focus": "取消归档",
+    "version": 4
+  },
+  "expired": [
+    "撤销已失效",
+    "「完成的方案」已有更新，已保留较新版本。"
+  ],
+  "recoveredFocus": "取消归档",
+  "fresh": [
+    200,
+    4
+  ],
+  "updated": "已取消归档「完成的方案」"
+}

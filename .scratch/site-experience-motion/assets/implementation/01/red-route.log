@@ -1,0 +1,40 @@
+
+Running 1 test using 1 worker
+
+(node:90154) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/day-command-recovery.spec.ts:235:1 › 发布中主动返回仍留在当前日期，重进原草稿可继续核实 (14.9s)
+
+
+  1) web/tests/day-command-recovery.spec.ts:235:1 › 发布中主动返回仍留在当前日期，重进原草稿可继续核实 ──────────────────────
+
+    TimeoutError: locator.click: Timeout 5000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: '核实上次操作', exact: true })
+
+
+      277 |   await page.getByRole('button', { name: '后一天', exact: true }).click()
+      278 |   await page.getByRole('link', { name: '草稿历史', exact: true }).click()
+    > 279 |   await page.getByRole('button', { name: '核实上次操作', exact: true }).click({ timeout: 5_000 })
+          |                                                                   ^
+      280 |   await page.waitForURL(service.url + dayPage)
+      281 |   const versions = await session.data('GET', target + '/plan-versions')
+      282 |   expect(JSON.stringify({
+        at /Users/silas/workspace/planloom-site-experience-01/web/tests/day-command-recovery.spec.ts:279:67
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-route/day-command-recovery-发布中主动返回仍留在当前日期，重进原草稿可继续核实/attachments/服务日志-2c92b1eb17dd420ffef90d1ac10fc2ca3e498ec7.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-route/day-command-recovery-发布中主动返回仍留在当前日期，重进原草稿可继续核实/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-route/day-command-recovery-发布中主动返回仍留在当前日期，重进原草稿可继续核实/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket01.lLBqZtiq/red-route/day-command-recovery-发布中主动返回仍留在当前日期，重进原草稿可继续核实/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/day-command-recovery.spec.ts:235:1 › 发布中主动返回仍留在当前日期，重进原草稿可继续核实 ───────────────────────

@@ -1,0 +1,34 @@
+
+Running 21 tests using 4 workers
+
+(node:45448) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45443) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45452) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45454) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 web/tests/day-review.spec.ts:30:1 › 复盘读取保留有效事实，未来日期返回可供页面跳转的业务日 (10.5s)
+  ✓   1 web/tests/day-view-return.spec.ts:9:1 › 从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点 (10.8s)
+  ✓   3 web/tests/day-plan-slot-conflict.spec.ts:8:1 › 正式计划时段冲突保留输入并以业务时间显示原请求和另端当前值 (11.5s)
+  ✓   4 web/tests/dayplan-schedule.spec.ts:10:1 › 日计划原地新建和删除例外，刷新当天的时间轴、空时段与排程冲突 (12.3s)
+  ✓   6 web/tests/day-view-return.spec.ts:47:1 › 窄屏草稿同时展开长理由、差异和修订历史时没有根水平溢出 (7.6s)
+  ✓   7 web/tests/day-plan-slot-conflict.spec.ts:70:1 › 另一次请求保存相同时段时仍保留待核实请求，原请求重试遵循同字段冲突规则 (8.1s)
+  ✓   5 web/tests/day-review.spec.ts:68:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 (9.1s)
+  ✓   8 web/tests/dayplan-schedule.spec.ts:111:1 › 新建作息例外响应丢失后，恢复连接时保留草稿和原请求 (13.2s)
+  ✓   9 web/tests/draft-versions-visual.spec.ts:73:1 › 草稿发布和拒绝确认以真实生活草稿核验双视口的正式弹窗区域 (8.4s)
+  ✓  10 web/tests/day-plan-slot-conflict.spec.ts:133:1 › 窄屏从空时段新增和移除计划项时，丢回执可以收敛并恢复附近焦点 (8.3s)
+  ✓  11 web/tests/day-review.spec.ts:115:1 › 复盘正式画板：当日待核对、过去版本、未来回跳与双侧栏滚动 (12.6s)
+  ✓  12 web/tests/due-review-rounds.spec.ts:9:1 › 到期复习轮次按原任务与完整归属路径判定，Web 和 MCP 读取同一事实 (7.8s)
+  ✓  13 web/tests/draft-versions-visual.spec.ts:117:1 › 版本历史以正式首版发布资料和真实读取核验双视口的浮层区域 (7.7s)
+  ✓  14 web/tests/day-plan-slot-conflict.spec.ts:228:1 › 已提交的时段调整后来被另端移除，读回原操作且跟随当前相邻行 (7.0s)
+  ✓  15 web/tests/day-review.spec.ts:173:1 › 没有正式计划时只显示真实的计划外投入 (5.5s)
+  ✓  16 web/tests/draft-versions-visual.spec.ts:163:1 › 草稿发生新修订时重新审核，正式历史读取失败后仍可在原处重试 (4.8s)
+  ✓  17 web/tests/day-review.spec.ts:201:1 › 窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详情，刷新后事实一致 (3.8s)
+  ✓  18 web/tests/day-review.spec.ts:238:1 › 过去复盘的补录、作废和恢复只重算执行事实 (3.7s)
+  ✓  19 web/tests/day-review.spec.ts:278:1 › 复盘修正运行计时并重试补录，跨页读回同一执行事实 (5.3s)
+  ✓  20 web/tests/day-review.spec.ts:354:1 › 复盘只确认一次，更新执行事实后保留首次时间 (3.1s)
+  ✓  21 web/tests/day-review.spec.ts:398:1 › 确认复盘的弹层、更新提示与复习达标跨页同步 (5.3s)
+
+  21 passed (1.0m)

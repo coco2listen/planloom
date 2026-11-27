@@ -1,0 +1,19 @@
+
+Running 10 tests using 2 workers
+
+(node:52770) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:52769) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 web/tests/stats-analysis.spec.ts:12:1 › 趋势窗口使用周一和完整有记录周期，当前月保留整日计划差值 (3.7s)
+  ✓   2 web/tests/stats-core.spec.ts:10:1 › 统计参数默认值、未来日期和非法筛选的 HTTP 契约 (3.7s)
+  ✓   4 web/tests/stats-core.spec.ts:35:1 › 统计去重、历史归属、最后正式版本与修正后重新计算 (3.8s)
+  ✓   3 web/tests/stats-analysis.spec.ts:40:1 › 统计日视图按实际日界分桶，跨日界时段完整归入开始日期 (4.0s)
+  ✓   6 web/tests/stats-analysis.spec.ts:82:1 › 目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中 (4.4s)
+  ✓   5 web/tests/stats-core.spec.ts:72:1 › 统计页面按目标筛选更新指标和主图，保留缺失与零值的区别 (5.5s)
+  ✓   7 web/tests/stats-analysis.spec.ts:117:1 › 统计趋势、构成、共享及日分桶在筛选和周期切换中保持对应口径 (6.0s)
+  ✓   8 web/tests/stats-core.spec.ts:126:1 › 统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点 (5.1s)
+  ✓  10 web/tests/stats-core.spec.ts:199:1 › 统计或时区读取失败时可在原位置重读，并返回所选周期控件 (4.1s)
+  ✓   9 web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 (4.2s)
+
+  10 passed (22.7s)

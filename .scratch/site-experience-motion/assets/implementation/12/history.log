@@ -1,0 +1,8 @@
+
+Running 1 test using 1 worker
+
+(node:75126) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 .scratch/site-experience-motion/assets/spec-chromium/interaction.spec.ts:86:1 › 版本历史读取中退出并立即重开，晚到响应与新输入顺序 (5.6s)
+
+  1 passed (5.9s)

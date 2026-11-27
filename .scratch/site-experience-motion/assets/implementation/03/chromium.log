@@ -1,0 +1,53 @@
+
+> test:e2e
+> playwright test schedule-direct-edit settings-schedule schedule-public-states schedule-visual schedule-preferences dayplan-schedule schedule-dst welcome --update-snapshots=none --workers=4 --output=/tmp/planloom-03-evidence/chromium
+
+
+Running 36 tests using 4 workers
+
+(node:1999) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1998) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1997) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1996) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 tests/schedule-preferences.spec.ts:5:1 › 时长与偏好显示组内校验，只保存修改过的组 (5.5s)
+  ✓   1 tests/schedule-dst.spec.ts:7:1 › 作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第一次出现 (5.8s)
+  ✓   3 tests/dayplan-schedule.spec.ts:10:1 › 日计划原地新建和删除例外，刷新当天的时间轴、空时段与排程冲突 (6.5s)
+  ✓   4 tests/schedule-direct-edit.spec.ts:7:1 › 作息滚轮丢捕获回中，键盘和滚动可接管旧指针 (8.5s)
+  ✓   5 tests/schedule-preferences.spec.ts:41:1 › 时长与偏好冲突后采用最新版本，保留自己改过的复习间隔 (7.2s)
+  ✓   6 tests/schedule-public-states.spec.ts:5:1 › 作息首次读取失败显示重试，放弃未保存草稿前确认 (7.6s)
+  ✓   9 tests/schedule-preferences.spec.ts:74:1 › 作息设置冲突可以先保存复习间隔，读回显示其他位置保存的时长 (5.9s)
+  ✓  10 tests/schedule-public-states.spec.ts:57:1 › 作息保存响应丢失后读回并按原幂等键重试 (5.8s)
+  ✓   7 tests/dayplan-schedule.spec.ts:111:1 › 新建作息例外响应丢失后，恢复连接时保留草稿和原请求 (13.6s)
+  ✓  11 tests/schedule-preferences.spec.ts:106:1 › 时长与偏好部分成功后，读回并使用同一请求只重试待核实的组 (4.8s)
+  ✓  13 tests/settings-schedule.spec.ts:6:1 › 继承列直接编辑并保存整天的星期覆盖，支持表头移除与撤销 (5.9s)
+  ✓  14 tests/schedule-preferences.spec.ts:147:1 › 时长与偏好写入成功但读回失败，重新打开仍显示确认值 (4.9s)
+  ✓  15 tests/settings-schedule.spec.ts:63:1 › 放弃自动创建的星期覆盖，重新编辑已移除的列时用基础模板创建覆盖 (5.5s)
+  ✓  16 tests/welcome.spec.ts:41:1 › 设置进度随真实安装更新，点击后从设置返回作息引导 (6.2s)
+  ✓  12 tests/schedule-visual.spec.ts:6:1 › 作息首次加载显示骨架，断连保留矩阵并限制编辑，恢复后重新读取 (15.8s)
+  ✓  17 tests/settings-schedule.spec.ts:102:1 › 继承列支持直接拖选和 Shift 多选，恢复整点采用小时开始的活动 (6.9s)
+  ✓  19 tests/schedule-visual.spec.ts:38:1 › 恢复已停用的内置标签时拒绝同名冲突并保留两条记录 (5.4s)
+  ✓   8 tests/schedule-direct-edit.spec.ts:87:1 › 同一规划空间重连、换进程和重载后保留两层草稿及输入焦点 (32.5s)
+  ✓  18 tests/welcome.spec.ts:100:1 › 作息已保存时，点击设置完成后直接进入主界面 (6.5s)
+  ✓  20 tests/settings-schedule.spec.ts:145:1 › 时间输入用键盘修改当前段，与滚轮同步并保存格子分布 (5.0s)
+  ✓  21 tests/schedule-visual.spec.ts:64:1 › 活动标签编辑保留并发改名，提交打开表单时的版本和修改过的颜色 (4.7s)
+  ✓  22 tests/schedule-direct-edit.spec.ts:165:1 › 矩阵范围选择可取消，视口换位保留键盘选区 (6.2s)
+  ✓  24 tests/settings-schedule.spec.ts:188:1 › 拆分时间可滚动、点击和拖动到分钟档，收起滚轮后保存两格 (5.3s)
+  ✓  23 tests/welcome.spec.ts:141:1 › 引导降级时仍可在新位置恢复，替换进程期间设置页保持挂载 (9.0s)
+  ✓  25 tests/schedule-visual.spec.ts:90:3 › 原请求未送达时检测并保留并发保存（读回前） (5.0s)
+  ✓  26 tests/schedule-direct-edit.spec.ts:259:1 › 当前格有并发改动时并列显示值，处理后保留另一格和其他字段 (5.0s)
+  ✓  27 tests/settings-schedule.spec.ts:236:1 › 拆分后向上合并，再向下合并活动与未安排时段，保存并刷新后保留一格 (4.9s)
+  ✓  28 tests/schedule-visual.spec.ts:90:3 › 原请求未送达时检测并保留并发保存（读回后） (4.5s)
+  ✓  29 tests/schedule-direct-edit.spec.ts:305:1 › 保存回执存在但读回失败时保留待核实，随后读回确认只写一次 (4.4s)
+  ✓  30 tests/settings-schedule.spec.ts:290:1 › 未安排格及业务日边界禁用对应的合并，整日格可以恢复整点网格 (4.3s)
+  ✓  31 tests/schedule-visual.spec.ts:137:1 › 作息页头与格子编辑弹层使用胶囊按钮，弹层保留可访问名称 (4.3s)
+  ✓  33 tests/schedule-visual.spec.ts:189:1 › 已配置作息的周矩阵视觉基线 (3.4s)
+  ✓  34 tests/schedule-visual.spec.ts:213:1 › 模板读回检测其他更新，并保留不同时间格的改动 (4.1s)
+  ✓  35 tests/schedule-visual.spec.ts:249:1 › 标签停用受阻时定位模板格，并可打开引用该标签的日计划 (4.2s)
+  ✓  36 tests/schedule-visual.spec.ts:281:1 › 作息时间滚轮与分钟段光标的视觉基线 (5.0s)
+  ✓  32 tests/schedule-direct-edit.spec.ts:347:1 › 实际更换规划空间隔离草稿，回到原空间的同一标签页仍可续作 (22.2s)
+
+  36 passed (1.3m)

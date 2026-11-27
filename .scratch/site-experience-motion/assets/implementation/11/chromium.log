@@ -1,0 +1,53 @@
+
+Running 39 tests using 3 workers
+
+(node:60647) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60646) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60648) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+  ✓   3 web/tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 (8.4s)
+  ✓   1 web/tests/integration-claude.spec.ts:9:1 › 设置页单独安装和重装 Claude Code，读回当前发行版并提示会话内批准 MCP (9.8s)
+  ✓   2 web/tests/core-loop.spec.ts:28:1 › 在同一服务进程自动建库、发布生活计划并读回十分钟计时 (10.2s)
+  ✓   4 web/tests/day-command-recovery.spec.ts:76:1 › 开始和停止已提交但浏览器丢回执时凭执行时段身份收敛 (7.2s)
+  ✓   5 web/tests/integrations.spec.ts:11:1 › 无需完成首次引导即可读取未知的 AI 集成状态，且安装器不可用与渠道拒绝使用正式错误 (6.2s)
+  ✓   6 web/tests/request-protection.spec.ts:14:1 › 隔离服务按来源、凭据和渠道识别请求 (6.6s)
+  ✓   7 web/tests/day-command-recovery.spec.ts:176:3 › 发布、开始和停止：提交前断线才允许重放同键同体 (6.7s)
+  ✓   8 web/tests/integrations.spec.ts:114:1 › 真实安装器通过打包 JAR 返回实际安装结果并拒绝第二个安装请求和非法选择 (6.4s)
+  ✓   9 web/tests/request-protection.spec.ts:56:1 › 全部契约 operation 在已自动建库的打包服务上校验来源、凭据和渠道 (9.1s)
+  ✓  11 web/tests/integrations.spec.ts:153:1 › 回车和失焦自动检查目录，过期响应无法覆盖最新目录 (5.7s)
+  ✓  10 web/tests/day-command-recovery.spec.ts:176:3 › 发布、开始和停止：第一次读回失败时继续核实，成功后无需重放 (5.9s)
+  ✓  12 web/tests/runtime-settings.spec.ts:7:1 › 从当前服务和 macOS 配置读取独立的运行状态与启动方式 (3.7s)
+  ✓  13 web/tests/integrations.spec.ts:210:1 › 单行安装期间仅该行显示进度，详情可展开，读回成功后显示一次 Toast (5.3s)
+  ✓  15 web/tests/runtime-settings.spec.ts:22:1 › 用键盘切换启动方式并等待实际配置写入 (5.4s)
+  ✓  16 web/tests/integrations.spec.ts:251:1 › 全部安装逐行提交，合并报错，并仅重试两个明确失败的子项 (5.4s)
+  ✓  14 web/tests/day-command-recovery.spec.ts:237:1 › 发布中主动返回仍留在当前日期，重进原草稿可继续核实 (10.6s)
+  ✓  17 web/tests/runtime-settings.spec.ts:61:1 › 响应丢失后仅重新读回，失败和 UNKNOWN 都保留待核实状态 (5.6s)
+  ✓  19 web/tests/day-command-recovery.spec.ts:298:1 › 另端发布、开始和停止的相同事实与更高版本不能冒充浏览器原请求 (7.6s)
+  ✓  20 web/tests/runtime-settings.spec.ts:118:1 › 本地服务分别显示加载、读取失败和重试恢复 (6.8s)
+  ✓  18 web/tests/integrations.spec.ts:318:1 › 真实冲突、待核实和无法确认显示对应弹窗，保留既有配置 (9.0s)
+  ✓  21 web/tests/day-command-recovery.spec.ts:369:1 › 已归因的原发布请求接续到后来合法编辑的正式计划 (9.4s)
+
+  ✓  22 web/tests/runtime-settings.spec.ts:159:1 › 权限失败直接显示配置路径，实际方式读回后才能重试 (9.6s)
+  ✓  23 web/tests/integrations.spec.ts:417:1 › 从设置页单独安装和重装 Codex，分别核对待信任、发行包切换与重复安装 (10.8s)
+  ✓  24 web/tests/day-command-recovery.spec.ts:409:1 › 计时切换只写一个新时段，复盘确认保持运行并可跨日结束 (11.6s)
+  ✓  25 web/tests/runtime-settings.spec.ts:202:1 › 冲突直接显示实际启动方式，确认后才恢复损坏的配置 (11.3s)
+  ✓  26 web/tests/integrations.spec.ts:503:1 › Codex 写入后显示待信任，重新检查已信任目录，两个视口无横向溢出 (12.3s)
+  ✓  27 web/tests/day-command-recovery.spec.ts:500:1 › 已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠道 (12.0s)
+  ✓  28 web/tests/runtime-settings.spec.ts:248:1 › UNKNOWN 禁用两个选项，刷新只读取现有启动方式 (12.1s)
+
+  ✓  29 web/tests/integrations.spec.ts:559:1 › 全部安装经过真实安装器更新两个客户端，同一发行版重复执行保持项目文件稳定 (15.6s)
+  ✓  31 web/tests/runtime-settings.spec.ts:280:1 › 写入失败、launchctl 失败和超时各自显示原因与实际方式 (13.6s)
+  ✓  32 web/tests/integrations.spec.ts:641:1 › 全部安装的一项明确失败后，重试只恢复这一项，成功项与冲突项保持原样 (12.6s)
+  ✓  33 web/tests/runtime-settings.spec.ts:329:1 › 用键盘展开和收起服务详情，复制日志目录的绝对路径 (9.7s)
+  ✓  30 web/tests/day-command-recovery.spec.ts:568:1 › 拒绝草稿在原规划空间换进程后按原理由核实并返回业务日 (28.6s)
+  ✓  34 web/tests/welcome.spec.ts:41:1 › 设置进度随真实安装更新，点击后从设置返回作息引导 (11.8s)
+  ✓  35 web/tests/day-command-recovery.spec.ts:632:1 › 离开草稿后收到明确发布成功时不改动活动路由 (12.2s)
+  ✓  36 web/tests/welcome.spec.ts:110:1 › 欢迎页接受同一客户端的安装，逐项读回时保留键盘操作 (11.9s)
+  ✓  38 web/tests/welcome.spec.ts:162:1 › 作息已保存时，点击设置完成后直接进入主界面 (12.8s)
+  ✓  39 web/tests/welcome.spec.ts:203:1 › 引导降级时仍可在新位置恢复，替换进程期间设置页保持挂载 (25.1s)
+  ✓  37 web/tests/day-command-recovery.spec.ts:672:1 › 新规划空间同日期可以独立发布，回到原空间才接续原请求 (42.1s)
+
+  39 passed (2.7m)

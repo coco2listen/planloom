@@ -1,0 +1,13 @@
+{
+  "before": {
+    "sameOrigin": true,
+    "newPid": true,
+    "differentDatabase": true,
+    "presentedConnection": "已连接",
+    "tasks": []
+  },
+  "status": 409,
+  "code": "SERVICE_PROCESS_CHANGED",
+  "matchedOriginalPid": true,
+  "tasks": []
+}

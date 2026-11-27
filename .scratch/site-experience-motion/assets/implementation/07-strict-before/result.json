@@ -1,0 +1,20 @@
+[
+  {
+    "caseName": "task-preview",
+    "viewport": 1440,
+    "size": [
+      520,
+      268
+    ],
+    "withinTolerance": false
+  },
+  {
+    "caseName": "task-preview",
+    "viewport": 1366,
+    "size": [
+      520,
+      268
+    ],
+    "withinTolerance": false
+  }
+]

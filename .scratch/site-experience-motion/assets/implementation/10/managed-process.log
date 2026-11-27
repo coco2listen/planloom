@@ -1,0 +1,199 @@
+02:51:19.178 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:sqlite:/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-trim-launchd-m_fp2c6k/normal-upgrade/Planloom/planloom.db (SQLite 3.53)
+02:51:19.223 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "main"."flyway_schema_history" does not exist yet
+02:51:19.225 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.015s)
+02:51:19.226 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "main"."flyway_schema_history" ...
+02:51:19.239 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "main": << Empty Schema >>
+02:51:19.277 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "1 - initial schema"
+02:51:19.297 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "2 - schedule base template"
+02:51:19.306 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "3 - remove planning space name"
+02:51:19.312 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "4 - welcome progress"
+02:51:19.314 [main] INFO org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor -- +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+02:51:19.315 [main] INFO org.flywaydb.core.internal.sqlscript.DefaultSqlScriptExecutor -- +-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| CASE WHEN quick_check GLOB 'CHECK*' THEN raise(ABORT,'CHECK constraint failed') WHEN quick_check GLOB 'non-* value in*' THEN raise(ABORT,'type mismatch on DEFAULT') ELSE raise(ABORT,'NOT NULL constraint failed') END |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+| No rows returned                                                                                                                                                                                                        |
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+02:51:19.318 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "5 - remove welcome step"
+02:51:19.324 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "6 - remove schedule slot activity name"
+02:51:19.335 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 6 migrations to schema "main", now at version v6 (execution time 00:00.032s)
+02:51:28.800 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:sqlite:/private/var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-trim-launchd-m_fp2c6k/interrupted-upgrade/Planloom/planloom.db (SQLite 3.53)
+02:51:28.840 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Schema history table "main"."flyway_schema_history" does not exist yet
+02:51:28.842 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 9 migrations (execution time 00:00.012s)
+02:51:28.844 [main] INFO org.flywaydb.core.internal.schemahistory.JdbcTableSchemaHistory -- Creating Schema History table "main"."flyway_schema_history" ...
+02:51:28.857 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "main": << Empty Schema >>
+02:51:28.889 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Migrating schema "main" to version "1 - initial schema"
+02:51:28.905 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Successfully applied 1 migration to schema "main", now at version v1 (execution time 00:00.009s)
+{
+  "move-copy": [
+    "UP",
+    [
+      "MOVE",
+      false
+    ],
+    "UP",
+    "target-move-copy",
+    true,
+    false,
+    "保留快照",
+    null,
+    "ok",
+    0
+  ],
+  "move-copy 中断": [
+    false,
+    true,
+    false,
+    true
+  ],
+  "normal": [
+    "UP",
+    [
+      "MOVE",
+      false
+    ],
+    "UP",
+    "target-normal",
+    false,
+    false,
+    null,
+    null,
+    "ok",
+    0
+  ],
+  "升级": [
+    "UP",
+    "1,2,3,4,5,6",
+    "1,2,3,4,5,6,7,8,9",
+    "旧目标",
+    0,
+    "升级前的 HTML 快照",
+    false
+  ],
+  "升级中断": [
+    false,
+    "1",
+    true
+  ],
+  "升级恢复": [
+    "UP",
+    "1,2,3,4,5,6,7,8,9",
+    "旧目标",
+    0
+  ],
+  "受管进程重启": {
+    "after": [
+      "UP",
+      "planloom",
+      "MANAGED"
+    ],
+    "before": [
+      "UP",
+      "planloom",
+      "MANAGED"
+    ],
+    "replaced": true,
+    "restart": [
+      200,
+      "application/json",
+      {
+        "code": "SUCCESS",
+        "data": null,
+        "message": "操作成功"
+      }
+    ]
+  },
+  "建库": [
+    "UP",
+    10
+  ],
+  "非受管参数文件启动": {
+    "missingArgfile": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "restoredArgfile": [
+      200,
+      "application/json",
+      "SUCCESS",
+      0,
+      true
+    ]
+  },
+  "非受管进程重启": {
+    "after": [
+      "UP",
+      "planloom",
+      "UNMANAGED"
+    ],
+    "before": [
+      "DEGRADED",
+      "planloom",
+      "UNMANAGED"
+    ],
+    "corruptJar": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "jarDirectory": [
+      500,
+      "application/problem+json",
+      "SERVICE_RESTART_FAILED",
+      true
+    ],
+    "normalStop": [
+      0,
+      true,
+      true
+    ],
+    "planningSpace": [
+      [
+        200,
+        "NEW",
+        false
+      ],
+      "restart-new-workspace",
+      null,
+      "用户文件"
+    ],
+    "rejected": [
+      [
+        403,
+        "application/problem+json",
+        "REQUEST_REJECTED"
+      ],
+      [
+        403,
+        "application/problem+json",
+        "CHANNEL_FORBIDDEN"
+      ],
+      [
+        500,
+        "application/problem+json",
+        "SERVICE_RESTART_FAILED"
+      ],
+      "DEGRADED",
+      true
+    ],
+    "replaced": true,
+    "restart": [
+      200,
+      "application/json",
+      {
+        "code": "SUCCESS",
+        "data": null,
+        "message": "操作成功"
+      }
+    ]
+  }
+}
+launchd kickstart → 首个健康响应（秒） {"建库": 38.414, "升级": 8.636, "升级恢复": 7.299, "normal": 4.626, "move-copy": 4.834}

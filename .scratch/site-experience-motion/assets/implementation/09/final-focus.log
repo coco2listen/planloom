@@ -1,0 +1,13 @@
+
+Running 4 tests using 2 workers
+
+(node:57384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:57385) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/rules-browser.spec.ts:217:1 › 窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围 (14.7s)
+  ✓  2 web/tests/decisions.spec.ts:217:1 › 决策读取失败后可原地重读，引用目标退出后仍可回看原规划结论 (14.8s)
+  ✓  4 web/tests/stats-core.spec.ts:126:1 › 统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点 (8.9s)
+  ✓  3 web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 (9.7s)
+
+  4 passed (25.5s)

@@ -1,0 +1,90 @@
+
+> test:e2e
+> playwright test outcome-evidence-pid-probe.spec.ts --workers=1 --update-snapshots=none --output=/tmp/planloom-08-nested-outcome-red
+
+
+Running 1 test using 1 worker
+
+(node:31605) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/outcome-evidence-pid-probe.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (21.7s)
+
+
+  1) tests/outcome-evidence-pid-probe.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 ────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -38,25 +38,25 @@
+             }
+           }
+         },
+         "duringAdmission": {
+           "samePath": true,
+      -    "readingScreen": false,
+      -    "originalMounted": true
+      +    "readingScreen": true,
+      +    "originalMounted": false
+         },
+         "changedProcess": true,
+         "sameWorkspace": true,
+         "afterRestart": {
+      -    "openAfterRestart": true,
+      +    "openAfterRestart": false,
+           "draft": {
+      -      "notes": "保留阶段证明草稿",
+      -      "link": "https://example.test/proof",
+      +      "notes": "",
+      +      "link": null,
+             "focus": {
+               "active": true,
+               "selection": [
+      -          6,
+      -          8
+      +          0,
+      +          0
+               ]
+             }
+           }
+         },
+         "writes": []
+
+
+      Snapshot: outcome-evidence-pid-probe.json
+
+
+      74 |   expect(JSON.stringify({ first, offline, firstReturn, duringAdmission,
+      75 |     changedProcess: (await service.health()).pid !== pid, sameWorkspace: (await service.readWorkspace()).database.path === workspace,
+    > 76 |     afterRestart, writes }, null, 2) + '\n').toMatchSnapshot('outcome-evidence-pid-probe.json')
+         |                                              ^
+      77 | })
+      78 |
+        at /Users/silas/workspace/planloom-site-experience-08/web/tests/outcome-evidence-pid-probe.spec.ts:76:46
+
+    attachment #1: outcome-evidence-pid-probe (application/json) ───────────────────────────────────
+    Expected: tests/expected/outcome-evidence-pid-probe.json
+    Received: ../../../../../tmp/planloom-08-nested-outcome-red/outcome-evidence-pid-probe-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/outcome-evidence-pid-probe-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-nested-outcome-red/outcome-evidence-pid-probe-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/attachments/服务日志-238cb9c954a066d561466e39b6e3025a56e44a61.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-08-nested-outcome-red/outcome-evidence-pid-probe-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-nested-outcome-red/outcome-evidence-pid-probe-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-08-nested-outcome-red/outcome-evidence-pid-probe-阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/outcome-evidence-pid-probe.spec.ts:5:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 ─────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom-site-experience-08/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom-site-experience-08/web
+npm error command failed
+npm error command sh -c playwright test outcome-evidence-pid-probe.spec.ts --workers=1 --update-snapshots=none --output=/tmp/planloom-08-nested-outcome-red

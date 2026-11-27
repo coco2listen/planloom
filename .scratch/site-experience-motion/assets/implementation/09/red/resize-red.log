@@ -1,0 +1,59 @@
+
+Running 1 test using 1 worker
+
+(node:58257) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/stats-analysis.spec.ts:243:1 › 容器刚从桌面缩到 360 时，旧图表尺寸留在绘图区内 (3.9s)
+
+
+  1) web/tests/stats-analysis.spec.ts:243:1 › 容器刚从桌面缩到 360 时，旧图表尺寸留在绘图区内 ───────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -11,11 +11,11 @@
+           "viewport": 360,
+           "plots": [
+             true,
+             true
+           ],
+      -    "overflow": 0
+      +    "overflow": 1016
+         },
+         "afterRead": {
+           "viewport": 360,
+           "plots": [
+             false,
+
+
+      Snapshot: stats-resize-before-read.json
+
+
+      285 |   await allPlotsFit();
+      286 |   const afterRead = await sample();
+    > 287 |   expect(JSON.stringify({ wide, beforeRead, afterRead }, null, 2) + '\n').toMatchSnapshot('stats-resize-before-read.json');
+          |                                                                           ^
+      288 | });
+      289 |
+        at /Users/silas/workspace/planloom-site-experience-09/web/tests/stats-analysis.spec.ts:287:75
+
+    attachment #1: stats-resize-before-read (application/json) ─────────────────────────────────────
+    Expected: web/tests/expected/stats-resize-before-read.json
+    Received: ../../../../tmp/planloom-09-resize-red/stats-analysis-容器刚从桌面缩到-360-时，旧图表尺寸留在绘图区内/stats-resize-before-read-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-resize-red/stats-analysis-容器刚从桌面缩到-360-时，旧图表尺寸留在绘图区内/attachments/服务日志-1daf55603ed944f964a7e6b13dda15bcb779d734.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-09-resize-red/stats-analysis-容器刚从桌面缩到-360-时，旧图表尺寸留在绘图区内/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-resize-red/stats-analysis-容器刚从桌面缩到-360-时，旧图表尺寸留在绘图区内/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-09-resize-red/stats-analysis-容器刚从桌面缩到-360-时，旧图表尺寸留在绘图区内/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/stats-analysis.spec.ts:243:1 › 容器刚从桌面缩到 360 时，旧图表尺寸留在绘图区内 ────────────────────────────

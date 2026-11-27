@@ -1,0 +1,672 @@
+{
+  "config": {
+    "argv": [
+      "/Users/silas/.nvm/versions/node/v24.22.3/bin/node",
+      "/Users/silas/workspace/planloom-site-experience-04/node_modules/.bin/playwright",
+      "test",
+      "shell-narrow-layout.spec.ts",
+      "welcome.spec.ts",
+      "packaged-smoke.spec.ts",
+      "--workers=2",
+      "--reporter=list,json",
+      "--update-snapshots=none",
+      "--output=/tmp/planloom-04-integrated"
+    ],
+    "configFile": "/Users/silas/workspace/planloom-site-experience-04/web/playwright.config.ts",
+    "rootDir": "/Users/silas/workspace/planloom-site-experience-04/web/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 2
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/tmp/planloom-04-integrated",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-04/web/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/tmp/planloom-04-integrated",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-04/web/tests",
+        "snapshotDir": "/Users/silas/workspace/planloom-site-experience-04/web/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "browserName": "chromium",
+          "locale": "zh-CN",
+          "timezoneId": "Asia/Shanghai",
+          "actionTimeout": 10000,
+          "navigationTimeout": 15000,
+          "trace": "retain-on-failure"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 2,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "packaged-smoke.spec.ts",
+      "file": "packaged-smoke.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "打包 JAR 支持首次引导和业务页面的直达与刷新",
+          "ok": true,
+          "tags": [
+            "packaged-smoke"
+          ],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 6225,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:05.191Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/packaged-smoke-打包-JAR-支持首次引导和业务页面的直达与刷新/attachments/服务日志-9130a37e57a122b820faac83560374d0b7907c29.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "12b351df71c0dedd24dd-dcb7cae06c7de1ed236b",
+          "file": "packaged-smoke.spec.ts",
+          "line": 13,
+          "column": 1
+        },
+        {
+          "title": "打包 JAR 提供浏览器标签页图标",
+          "ok": true,
+          "tags": [
+            "packaged-smoke"
+          ],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4022,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:11.550Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/packaged-smoke-打包-JAR-提供浏览器标签页图标/attachments/服务日志-5379c7cdfb194ee4018a2ab5a68e3aeccb95d19b.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "12b351df71c0dedd24dd-f658a7e198a7f8117731",
+          "file": "packaged-smoke.spec.ts",
+          "line": 37,
+          "column": 1
+        },
+        {
+          "title": "隔离夹具在写入前报告测试时钟回拨",
+          "ok": true,
+          "tags": [
+            "packaged-smoke"
+          ],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3544,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:15.577Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/packaged-smoke-隔离夹具在写入前报告测试时钟回拨/attachments/服务日志-8c04ade3453b4241d5c444e0f8fd4272f53994d0.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "12b351df71c0dedd24dd-0a88858a86d2d12426e6",
+          "file": "packaged-smoke.spec.ts",
+          "line": 48,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "shell-narrow-layout.spec.ts",
+      "file": "shell-narrow-layout.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5574,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:05.195Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出/attachments/服务日志-6cb34357cf345c5ede33cbae438e7c4dd7162531.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-d5cba594c0639df9ac81",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 5,
+          "column": 1
+        },
+        {
+          "title": "主导航 Tab 依视觉行顺序且在草稿页标记当日工作区",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4340,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:10.901Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-主导航-Tab-依视觉行顺序且在草稿页标记当日工作区/attachments/服务日志-bd2db81655fba7de3196c770afc852c4f40c7dca.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-f1be6456639c064f2eae",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 38,
+          "column": 1
+        },
+        {
+          "title": "已转交前端的未知路径可键盘返程，服务未匹配路径仍返回 Problem",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 3878,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:15.248Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-已转交前端的未知路径可键盘返程，服务未匹配路径仍返回-Problem/attachments/服务日志-d281555049f77b3d9f6e1ae0b9ac7615319d6582.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-4aa2b8dce0b71d0bcd1f",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 59,
+          "column": 1
+        },
+        {
+          "title": "窄屏触点可打开日期浮层、辨认多位徽标和连接异常并切到规则",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 10424,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:19.131Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-窄屏触点可打开日期浮层、辨认多位徽标和连接异常并切到规则/attachments/服务日志-f993283d5e297eda4e2b6f321ff01044c3979c29.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-945d244582756186f197",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 79,
+          "column": 1
+        },
+        {
+          "title": "旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 7903,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:29.560Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面/attachments/服务日志-d6f338724bd35c44ea738839a671d9408be5a091.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-ab8fa31790e46c15a977",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 122,
+          "column": 1
+        },
+        {
+          "title": "无效业务日期保留 HTTP 错误语义，并能从页面键盘返回；未来复盘保留日期",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5725,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:37.467Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/shell-narrow-layout-无效业务日期保留-HTTP-错误语义，并能从页面键盘返回；未来复盘保留日期/attachments/服务日志-0c27b2dbbb2641f945419e2c512b07cfbc7b12b2.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "681ac8bd3e3bce87eb6e-335a9a2530dbbecb7701",
+          "file": "shell-narrow-layout.spec.ts",
+          "line": 177,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "welcome.spec.ts",
+      "file": "welcome.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "设置进度随真实安装更新，点击后从设置返回作息引导",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5414,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:19.137Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/welcome-设置进度随真实安装更新，点击后从设置返回作息引导/attachments/服务日志-0578a7eb9f3973e99640a6b17e9ea6e5bf021d5b.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "da1fd1626cb8a4028979-de523449c2debf2ca8fc",
+          "file": "welcome.spec.ts",
+          "line": 41,
+          "column": 1
+        },
+        {
+          "title": "欢迎页接受同一客户端的安装，逐项读回时保留键盘操作",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4143,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:24.555Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/welcome-欢迎页接受同一客户端的安装，逐项读回时保留键盘操作/attachments/服务日志-d94c52693d174868a14fd8fcea4c842a49904421.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "da1fd1626cb8a4028979-9a46d148f0df9e02623a",
+          "file": "welcome.spec.ts",
+          "line": 110,
+          "column": 1
+        },
+        {
+          "title": "作息已保存时，点击设置完成后直接进入主界面",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5157,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:28.703Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/welcome-作息已保存时，点击设置完成后直接进入主界面/attachments/服务日志-794eb752870a40e3d23999d40160749865f26035.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "da1fd1626cb8a4028979-44288a38890b87406f56",
+          "file": "welcome.spec.ts",
+          "line": 162,
+          "column": 1
+        },
+        {
+          "title": "引导降级时仍可在新位置恢复，替换进程期间设置页保持挂载",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 9616,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T08:53:33.864Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom-04-integrated/welcome-引导降级时仍可在新位置恢复，替换进程期间设置页保持挂载/attachments/服务日志-8793ce1ad08fcd870d2dc3c9343a37adc114d053.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "da1fd1626cb8a4028979-c5c5286d38859fe6e973",
+          "file": "welcome.spec.ts",
+          "line": 203,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-26T08:53:04.958Z",
+    "duration": 38570.916,
+    "expected": 13,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}

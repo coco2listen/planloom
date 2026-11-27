@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.planloom.dayplan.DayPlanContractTest
+-------------------------------------------------------------------------------
+Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.70 s -- in com.planloom.dayplan.DayPlanContractTest

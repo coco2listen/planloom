@@ -1,0 +1,204 @@
+
+> test:e2e
+> playwright test goal-list-browser.spec.ts goal-tasks-browser.spec.ts tasks-visual.spec.ts task-execution-history.spec.ts --workers=2 --update-snapshots=none --output=/tmp/planloom-08-strict-final
+
+
+Running 8 tests using 2 workers
+
+(node:27678) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27679) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/goal-list-browser.spec.ts:9:1 › 同时应用状态、归档、优先级与截止草稿，独立移除条件并保留排序 (10.7s)
+  ✓  1 tests/goal-tasks-browser.spec.ts:16:1 › 目标详情平铺任务并对照任务页、归属和完成进度 (11.6s)
+  ✓  4 tests/goal-tasks-browser.spec.ts:136:1 › 目标关联任务仅在受阻行显示当前未满足的直接前置任务 (11.2s)
+  ✓  3 tests/goal-list-browser.spec.ts:92:3 › 目标横卡的定稿画板 › 以真实进展核对双视口横卡，并经独立入口打开待确认变更 (13.1s)
+  ✓  5 tests/goal-tasks-browser.spec.ts:251:1 › 目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态 (9.3s)
+  ✘  6 tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 (11.1s)
+(node:28110) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  7 tests/goal-tasks-browser.spec.ts:287:1 › 同页保存阶段和里程碑名称后，关联任务同步显示现有归属 (8.7s)
+  ✘  8 tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 (10.1s)
+
+
+  1) tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 ──────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,10 +1,10 @@
+       [
+         {
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "width": 1366,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         }
+       ]
+
+
+      Snapshot: s3-task-execution-history-formal.json
+
+
+      141 |   }, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history.json')
+      142 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 143 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history-formal.json')
+          |                                                    ^
+      144 |   }
+      145 | })
+      146 |
+        at /Users/silas/workspace/planloom-site-experience-08/web/tests/task-execution-history.spec.ts:143:52
+
+    attachment #1: 任务执行历史-1440-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-正式画板-c54fc22da4aff1a88d1fc759368b94a29df74474.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 任务执行历史-1440-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-浏览器-29476dd784567dc7b15b2b50940507cb5268ff3e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 任务执行历史-1440-差异 (image/png) ──────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-差异-b750d79be92ca49287de3e1ac1a7c37ba3bd9dd0.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 任务执行历史-1440-像素计数 (application/json) ─────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-像素计数-42af434034ac995f09892b42a519fa78dd21099e.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 任务执行历史-1366-差异 (image/png) ──────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-差异-e7de762f72adc60489662962be80fe3c2fb9bf5b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 任务执行历史-1366-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-正式画板-9a876327688bf2d6e9e7e035bbdeb62d2cf5cee2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 任务执行历史-1366-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-浏览器-fb24901d1948f0fe1cf5bdc6f659f3f43888e0be.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 任务执行历史-1366-像素计数 (application/json) ─────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-像素计数-23e13b5d8b7845f648edd0c514bd1c83b803aec4.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: s3-task-execution-history-formal (application/json) ─────────────────────────────
+    Expected: tests/expected/s3-task-execution-history-formal.json
+    Received: ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/s3-task-execution-history-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/服务日志-8793aa143c9ab442572c93ca5e38a87a20afd264.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/error-context.md
+
+    attachment #12: trace (application/zip) ────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-08-strict-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 ──────────────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,9 +1,9 @@
+       [
+         {
+           "width": 1440,
+      -    "withinTolerance": true
+      +    "withinTolerance": false
+         },
+         {
+           "width": 1366,
+           "withinTolerance": true
+         }
+
+
+      Snapshot: tasks-list-formal.json
+
+
+      104 |   expect.soft(JSON.stringify({ list, screenshots }, null, 2) + '\n').toMatchSnapshot('tasks-visual.json')
+      105 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 106 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('tasks-list-formal.json')
+          |                                                    ^
+      107 |   }
+      108 | })
+      109 |
+        at /Users/silas/workspace/planloom-site-experience-08/web/tests/tasks-visual.spec.ts:106:52
+
+    attachment #1: task-list-1440-浏览器 (image/png) ──────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-浏览器-3a9d46da1ac5ee3a360d35d5439fe84ae5583c17.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: task-list-1440-正式画板 (image/png) ─────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-正式画板-88fd21bc1c192b8ea9ba4c95ca182e3b62404a9c.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: task-list-1440-差异 (image/png) ───────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-差异-f1393a5f9d6156974ed801ae4eb00ccd7fcbcae3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: task-list-1440-像素计数 (application/json) ──────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-像素计数-694fb07857c97afab2dfcab8cff02451ef705ada.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: task-list-1440-校准计数 (application/json) ──────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1440-校准计数-cc6ed91fa88ade63ce8478d6269a1a2f326a74b7.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: task-list-1366-正式画板 (image/png) ─────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-正式画板-80d49a006c1a8aa65f8ff11d769b58fac9fdfa22.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: task-list-1366-差异 (image/png) ───────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-差异-606888222652c24af23f417389dce69bae88bc82.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: task-list-1366-浏览器 (image/png) ─────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-浏览器-bd41db3f7ca4364e6dd81068b56cbcb5f5d87d2b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: task-list-1366-像素计数 (application/json) ─────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-像素计数-5b476ae52e0888bc0a47edfbb4ea3e13e091c785.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: task-list-1366-校准计数 (application/json) ─────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/task-list-1366-校准计数-3bbc952ae128d540b5c919a4c3b64039566c53fb.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: tasks-list-formal (application/json) ───────────────────────────────────────────
+    Expected: tests/expected/tasks-list-formal.json
+    Received: ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/tasks-list-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/attachments/服务日志-f4847643d27e16d8c887d783e296a38cf86d5774.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/error-context.md
+
+    attachment #18: trace (application/zip) ────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-08-strict-final/tasks-visual-任务列表按正式画板的数据与状态比较双视口布局/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests/task-execution-history.spec.ts:11:1 › 任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序 ───────────────────────
+    tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 ───────────────────────────────────────
+  6 passed (46.6s)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom-site-experience-08/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom-site-experience-08/web
+npm error command failed
+npm error command sh -c playwright test goal-list-browser.spec.ts goal-tasks-browser.spec.ts tasks-visual.spec.ts task-execution-history.spec.ts --workers=2 --update-snapshots=none --output=/tmp/planloom-08-strict-final

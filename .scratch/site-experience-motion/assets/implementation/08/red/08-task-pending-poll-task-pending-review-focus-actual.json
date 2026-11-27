@@ -1,0 +1,12 @@
+{
+  "busyFocus": {
+    "focusStayed": false,
+    "ariaDisabled": null
+  },
+  "duringRefresh": false,
+  "outcomeFocused": false,
+  "countCleared": "任务",
+  "receipts": [
+    200
+  ]
+}

@@ -1,0 +1,78 @@
+
+Running 1 test using 1 worker
+
+(node:51089) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 (4.5s)
+
+
+  1) web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 ───────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -5,25 +5,25 @@
+             "预计 2 小时 0 分",
+             "计划内 1 小时 0 分",
+             "计划外 30 分钟",
+             "合计 1 小时 30 分"
+           ],
+      -    "title": "投入与预计",
+      -    "tooltipRole": "status",
+      +    "title": null,
+      +    "tooltipRole": null,
+           "focusOnGraph": 1
+         },
+         "touch": {
+           "values": [
+             "11/2",
+             "预计 2 小时 0 分",
+             "计划内 1 小时 30 分",
+             "计划外 0 分钟",
+             "合计 1 小时 30 分"
+           ],
+      -    "title": "投入与预计",
+      -    "tooltipRole": "status",
+      -    "focusOnGraph": 1
+      +    "title": null,
+      +    "tooltipRole": null,
+      +    "focusOnGraph": 0
+         },
+         "wide": {
+           "fitsContainer": true,
+           "width": 326,
+           "runningAnimations": 0,
+
+
+      Snapshot: stats-narrow-chart-input.json
+
+
+      225 |     expect(JSON.stringify({ keyboard, touch, wide, narrow,
+      226 |       hasUnassigned: await unassigned.count(), running: await page.getByText(/有尚未计入的执行时段/).count(),
+    > 227 |     }, null, 2) + '\n').toMatchSnapshot('stats-narrow-chart-input.json');
+          |                         ^
+      228 |   });
+      229 | });
+      230 |
+        at /Users/silas/workspace/planloom-site-experience-09/web/tests/stats-analysis.spec.ts:227:25
+
+    attachment #1: stats-narrow-chart-input (application/json) ─────────────────────────────────────
+    Expected: web/tests/expected/stats-narrow-chart-input.json
+    Received: ../../../../tmp/planloom-09-chart-red/stats-analysis-窄屏统计的键盘与触点-键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述/stats-narrow-chart-input-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-chart-red/stats-analysis-窄屏统计的键盘与触点-键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述/attachments/服务日志-d3141fa07359b0e7585ff8697cd84c309066c8c7.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-09-chart-red/stats-analysis-窄屏统计的键盘与触点-键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-chart-red/stats-analysis-窄屏统计的键盘与触点-键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-09-chart-red/stats-analysis-窄屏统计的键盘与触点-键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/stats-analysis.spec.ts:185:3 › 窄屏统计的键盘与触点 › 键盘和模拟触点可读取不同桶，缩窄容器后保留图表和可访问描述 ────────────

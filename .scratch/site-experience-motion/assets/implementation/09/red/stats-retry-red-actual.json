@@ -1,0 +1,34 @@
+{
+  "stats": {
+    "failed": {
+      "date": "2026年11月",
+      "buckets": "30",
+      "focus": "周",
+      "error": "暂时无法读取统计。统计可能已过期，正在显示上次读取的数据。重新读取",
+      "overflow": 0
+    },
+    "recovered": {
+      "date": "11月16日–11月22日",
+      "buckets": "7",
+      "focus": "BODY",
+      "error": null,
+      "overflow": 0
+    }
+  },
+  "zone": {
+    "failed": {
+      "date": "11月16日–11月22日",
+      "buckets": "7",
+      "focus": "日",
+      "error": "暂时无法读取业务日。无法读取该业务日的时区。正在显示上次读取的统计。重新读取",
+      "overflow": 0
+    },
+    "recovered": {
+      "date": "11月19日 周四",
+      "buckets": "6",
+      "focus": "BODY",
+      "error": null,
+      "overflow": 0
+    }
+  }
+}

@@ -1,0 +1,2708 @@
+{
+  "config": {
+    "argv": [
+      "/Users/silas/.nvm/versions/node/v24.22.3/bin/node",
+      "/Users/silas/workspace/planloom-site-experience-07/node_modules/.bin/playwright",
+      "test",
+      "--config=web/playwright.config.ts",
+      "--output=/tmp/planloom07-final",
+      "--update-snapshots=none",
+      "--workers=3",
+      "--reporter=list,json",
+      "/(permanent-goal-task|goal-deletion-browser|goal-deletion|goal-soft-deletion-history|tasks-browser|goal-tasks-browser|unplanned-deletion|permanent-execution-deletion|goal-pending-review|entity-history|history-business-sources|task-execution-history|day-view-return)\\.spec\\.ts$"
+    ],
+    "configFile": "/Users/silas/workspace/planloom-site-experience-07/web/playwright.config.ts",
+    "rootDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 3
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/tmp/planloom07-final",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 3
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/tmp/planloom07-final",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 3
+        },
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "snapshotDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "browserName": "chromium",
+          "locale": "zh-CN",
+          "timezoneId": "Asia/Shanghai",
+          "actionTimeout": 10000,
+          "navigationTimeout": 15000,
+          "trace": "retain-on-failure"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 3,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "day-view-return.spec.ts",
+      "file": "day-view-return.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4184,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:34.957Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/day-view-return-从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点/attachments/服务日志-f2f85360c1d1f66e7a25decc9d6d92f2f8d8dff3.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "c2b1c5ff804052b4e462-a785d237046f4a426e6f",
+          "file": "day-view-return.spec.ts",
+          "line": 7,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "entity-history.spec.ts",
+      "file": "entity-history.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "对象历史按索引游标分页并按发生时的父任务关系归属",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5307,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:34.964Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/entity-history-对象历史按索引游标分页并按发生时的父任务关系归属/attachments/服务日志-8990a77ae87c1497bb7abd27ecfb95ddb8c4ef0d.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "f509df88f0ed753d38f5-2f74e37f6009b5025114",
+          "file": "entity-history.spec.ts",
+          "line": 26,
+          "column": 1
+        },
+        {
+          "title": "历史值反映真实字段类型及同操作的多字段变化",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5138,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:40.383Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/entity-history-历史值反映真实字段类型及同操作的多字段变化/attachments/服务日志-98c9245a3cdc241d0d39175561fb1d836054d56d.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "f509df88f0ed753d38f5-59b624df78e95b44828d",
+          "file": "entity-history.spec.ts",
+          "line": 70,
+          "column": 1
+        },
+        {
+          "title": "任务、目标和规则用真实历史浮层读来源并继续加载",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 6037,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts:195:52",
+                    "location": {
+                      "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                      "column": 52,
+                      "line": 195
+                    },
+                    "snippet": " \u001b[90m 193 |\u001b[39m   expect(\u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify({ observed\u001b[33m,\u001b[39m overflow }\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'entity-history-browser.json'\u001b[39m)\n \u001b[90m 194 |\u001b[39m   \u001b[36mif\u001b[39m (process\u001b[33m.\u001b[39menv\u001b[33m.\u001b[39m\u001b[33mPLANLOOM_ENFORCE_FORMAL_VISUAL\u001b[39m \u001b[33m===\u001b[39m \u001b[32m'1'\u001b[39m) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 195 |\u001b[39m     expect(\u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(formal\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'entity-history-formal.json'\u001b[39m)\n \u001b[90m     |\u001b[39m                                                    \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 196 |\u001b[39m   }\n \u001b[90m 197 |\u001b[39m })\n \u001b[90m 198 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                        "column": 52,
+                        "line": 195
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n\n\n  193 |   expect(JSON.stringify({ observed, overflow }, null, 2) + '\\n').toMatchSnapshot('entity-history-browser.json')\n  194 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {\n> 195 |     expect(JSON.stringify(formal, null, 2) + '\\n').toMatchSnapshot('entity-history-formal.json')\n      |                                                    ^\n  196 |   }\n  197 | })\n  198 |\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts:195:52"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:45.527Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "rules-1440-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-差异-4ecf52eaf37289a344cbb331ea911a5f77b59aa4.png"
+                    },
+                    {
+                      "name": "rules-1440-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-浏览器-1e582731f66bb34623fc30275ab7c4fae6a010ed.png"
+                    },
+                    {
+                      "name": "rules-1440-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-正式画板-3fa72f3f5262c268e97f16bc42e9a8a5e776e7d2.png"
+                    },
+                    {
+                      "name": "rules-1440-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-像素计数-6e4b62372bbc13c5ea13b303cb82213a840de783.json"
+                    },
+                    {
+                      "name": "rules-1366-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-差异-8acc74da38651feff72bd323f57217563c0406f4.png"
+                    },
+                    {
+                      "name": "rules-1366-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-浏览器-f26dacab9bf99cceda0fbefa3a1b21f1f2a1f60c.png"
+                    },
+                    {
+                      "name": "rules-1366-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-正式画板-2050d98160e2cad8f33d44009b8857f7b04f068f.png"
+                    },
+                    {
+                      "name": "rules-1366-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-像素计数-946c56b913ffe25194960a040775a6a184007056.json"
+                    },
+                    {
+                      "name": "entity-history-formal-expected.json",
+                      "contentType": "application/json",
+                      "path": "/Users/silas/workspace/planloom-site-experience-07/web/tests/expected/entity-history-formal.json"
+                    },
+                    {
+                      "name": "entity-history-formal-actual.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/entity-history-formal-actual.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/服务日志-00e36ce3c4b652e96ca9dee06217bf791d2494d5.log"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/tmp/planloom07-final/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                    "column": 52,
+                    "line": 195
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "f509df88f0ed753d38f5-bc1fb54d628f27d8698c",
+          "file": "entity-history.spec.ts",
+          "line": 143,
+          "column": 1
+        },
+        {
+          "title": "计划配置、执行专用历史和重启不生成对象历史条目",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 7616,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:51.901Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/entity-history-计划配置、执行专用历史和重启不生成对象历史条目/attachments/服务日志-c78a94de870bf95c63f844d33ae5d2966fe60ea8.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "f509df88f0ed753d38f5-f9c2457abc67359b79f6",
+          "file": "entity-history.spec.ts",
+          "line": 199,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "goal-deletion-browser.spec.ts",
+      "file": "goal-deletion-browser.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 6767,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:34.962Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "X1 阶段删除受阻-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X1-阶段删除受阻-1440-87ca27959ecb92ebd35ea322acbc1f70c27eee70.png"
+                    },
+                    {
+                      "name": "X1 阶段删除受阻-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X1-阶段删除受阻-1366-e6abaf7543997ed67aeb9c1f85034006e70af0d0.png"
+                    },
+                    {
+                      "name": "X1 阶段删除受阻-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X1-阶段删除受阻-390-5b0b134c24540ce2651b721fa0f9c5fc528e7623.png"
+                    },
+                    {
+                      "name": "X2 阶段删除范围-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X2-阶段删除范围-1440-02dcf5195c0555cf692e7420b5f67fce8c10342e.png"
+                    },
+                    {
+                      "name": "X2 阶段删除范围-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X2-阶段删除范围-1366-20b95be3c3a37d0b6418b8b3a61ea1d6e9f92b1b.png"
+                    },
+                    {
+                      "name": "X2 阶段删除范围-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X2-阶段删除范围-390-078c01cf705d2d3ec11b8aa41146cc6141c439ec.png"
+                    },
+                    {
+                      "name": "X3 阶段删除结果-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X3-阶段删除结果-1440-e55275b885b76fb3a4a5a0ab432ae172e8cde4be.png"
+                    },
+                    {
+                      "name": "X3 阶段删除结果-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X3-阶段删除结果-1366-288921e2b99a13b8a9c2d3c206218438e6d51466.png"
+                    },
+                    {
+                      "name": "X3 阶段删除结果-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X3-阶段删除结果-390-dc2bec2164757197f2f80b1ea4f1ed64ebafea60.png"
+                    },
+                    {
+                      "name": "X5 里程碑删除范围-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X5-里程碑删除范围-1440-3f9adfd5f21d13b4e95e81591c9e79bade5a48f0.png"
+                    },
+                    {
+                      "name": "X5 里程碑删除范围-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X5-里程碑删除范围-1366-debeb13611cdd324304767506fa7c5de39bf2431.png"
+                    },
+                    {
+                      "name": "X5 里程碑删除范围-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X5-里程碑删除范围-390-77a2179ad38105306fdc71b58ca0e96f6a5650d2.png"
+                    },
+                    {
+                      "name": "X13 里程碑删除结果-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X13-里程碑删除结果-1440-b4dc847a2eba25ae7d205f9fee70b9fd80e3d1af.png"
+                    },
+                    {
+                      "name": "X13 里程碑删除结果-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X13-里程碑删除结果-1366-87dbb69e317fd8141a974a78014233a15145143e.png"
+                    },
+                    {
+                      "name": "X13 里程碑删除结果-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X13-里程碑删除结果-390-8d6318e80f4183457dd05facc271046f05bdfaa7.png"
+                    },
+                    {
+                      "name": "X6 目标删除受阻-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X6-目标删除受阻-1440-696ff20049a4c7e7c2b1dc4cbe4e3c7ed2400a18.png"
+                    },
+                    {
+                      "name": "X6 目标删除受阻-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X6-目标删除受阻-1366-fd9f22f4f835cd6816340a1479a0d67e1412087c.png"
+                    },
+                    {
+                      "name": "X6 目标删除受阻-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/X6-目标删除受阻-390-5e76f5840eb91ad1859b15a7c9e9b31f9b447f4e.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史/attachments/服务日志-ca49f79aceff2e82e784c031fe420b835f77fa8c.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "00ec4f3a1d7ed4d0f198-31702b8ac9a9910b04bd",
+          "file": "goal-deletion-browser.spec.ts",
+          "line": 42,
+          "column": 1
+        },
+        {
+          "title": "删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 6063,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:41.842Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "X10 预览过期-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X10-预览过期-1440-b56a8d6df960e379bcdbc952ebc0a17a7ba3802d.png"
+                    },
+                    {
+                      "name": "X10 预览过期-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X10-预览过期-1366-f3f38d680d1da044ee0c838041e458a897d90cdd.png"
+                    },
+                    {
+                      "name": "X10 预览过期-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X10-预览过期-390-025afc458891c249c7ac9e33f94758a221d227de.png"
+                    },
+                    {
+                      "name": "X11 删除失败-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X11-删除失败-1440-23a24487105ae6b50e491cd153a1d19a917eaab5.png"
+                    },
+                    {
+                      "name": "X11 删除失败-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X11-删除失败-1366-b4700e8e501b24848aedec1257f30a256095070c.png"
+                    },
+                    {
+                      "name": "X11 删除失败-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/X11-删除失败-390-cd05598f2f560379fe1d47ed1f4f76c6f35a94b6.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求/attachments/服务日志-c7d1df3b64739dae608a27b322534d8ace805889.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "00ec4f3a1d7ed4d0f198-440de6f5252f749df878",
+          "file": "goal-deletion-browser.spec.ts",
+          "line": 159,
+          "column": 1
+        },
+        {
+          "title": "预览响应丢失时只提示重试预览，重新取得范围后才可确认删除",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4777,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:47.911Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "预览响应丢失-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-预览响应丢失时只提示重试预览，重新取得范围后才可确认删除/attachments/预览响应丢失-1440-04b6434435e99e6f3356a04d2d9a40994f950fe3.png"
+                    },
+                    {
+                      "name": "预览响应丢失-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-预览响应丢失时只提示重试预览，重新取得范围后才可确认删除/attachments/预览响应丢失-1366-c5dc65e04094403d26fd9e503eebc2e8a14888a0.png"
+                    },
+                    {
+                      "name": "预览响应丢失-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-预览响应丢失时只提示重试预览，重新取得范围后才可确认删除/attachments/预览响应丢失-390-43d83c943bcba96e1343921e7ce0198787f94b61.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-预览响应丢失时只提示重试预览，重新取得范围后才可确认删除/attachments/服务日志-3b2db2cf5741d01b0f2172695021b3ea5470eac8.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "00ec4f3a1d7ed4d0f198-83de0f566699febf8931",
+          "file": "goal-deletion-browser.spec.ts",
+          "line": 234,
+          "column": 1
+        },
+        {
+          "title": "删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 5723,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:52.693Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "外部依赖阻断-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/外部依赖阻断-1440-a5da647e91684c1636c365433a7c015d9b20b75d.png"
+                    },
+                    {
+                      "name": "外部依赖阻断-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/外部依赖阻断-1366-10cb2c12f90a91e504c84382909432cb9740f1a9.png"
+                    },
+                    {
+                      "name": "外部依赖阻断-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/外部依赖阻断-390-ed777864a62fe0b73e9ca49c40cec611c6b260d8.png"
+                    },
+                    {
+                      "name": "待执行草稿阻断-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/待执行草稿阻断-1440-a3af9a80c2ddf0b9512541588835bf929d655912.png"
+                    },
+                    {
+                      "name": "待执行草稿阻断-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/待执行草稿阻断-1366-9c2c8c2fca2365af596b41cf73977f0d47f4e2a0.png"
+                    },
+                    {
+                      "name": "待执行草稿阻断-390",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/待执行草稿阻断-390-5d72ea741b9237fda63e37fb3eaf83d7c25e1da7.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-browser-删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认/attachments/服务日志-1df1db35ea5d991f90e36dacf70d7c57953f1f2f.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "00ec4f3a1d7ed4d0f198-11b4f24243c802826111",
+          "file": "goal-deletion-browser.spec.ts",
+          "line": 272,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "goal-deletion.spec.ts",
+      "file": "goal-deletion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "预览与永久删除使用同一依据并清理关联结构、保留无内容历史",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4696,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:39.270Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-预览与永久删除使用同一依据并清理关联结构、保留无内容历史/attachments/服务日志-ab297605e5db121985edad69b9d6da539862b136.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "edbf1a17d4223f43ca2f-165dfae80a7870c7b63a",
+          "file": "goal-deletion.spec.ts",
+          "line": 8,
+          "column": 1
+        },
+        {
+          "title": "专属子任务的外部强制依赖阻断删除，处理后重新预览，共享任务仍可被依赖",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4553,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:43.971Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-专属子任务的外部强制依赖阻断删除，处理后重新预览，共享任务仍可被依赖/attachments/服务日志-2f014486e45e65a17e4fcbc396e552bd08d81d0a.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "edbf1a17d4223f43ca2f-045ce5c20343379076bb",
+          "file": "goal-deletion.spec.ts",
+          "line": 147,
+          "column": 1
+        },
+        {
+          "title": "只阻断仍可审核的草稿引用，区分被移除计划项、续留的共享计划项和历史正式计划",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4703,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:48.530Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-只阻断仍可审核的草稿引用，区分被移除计划项、续留的共享计划项和历史正式计划/attachments/服务日志-b86e949c813a2ab1f9cf8a1ca9f601b02b003062.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "edbf1a17d4223f43ca2f-04cdd1c015f41918ab1a",
+          "file": "goal-deletion.spec.ts",
+          "line": 187,
+          "column": 1
+        },
+        {
+          "title": "目标与专属任务树退出当前工作，共享树及既有独立任务继续排程",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4428,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:53.237Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-目标与专属任务树退出当前工作，共享树及既有独立任务继续排程/attachments/服务日志-6003ed30015509fdc6f3c8ee17642191a23d26f6.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "edbf1a17d4223f43ca2f-7aa0250446bdcb686318",
+          "file": "goal-deletion.spec.ts",
+          "line": 252,
+          "column": 1
+        },
+        {
+          "title": "目标软删除后，到期复习候选只保留当前任务",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 3867,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:57.670Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-deletion-目标软删除后，到期复习候选只保留当前任务/attachments/服务日志-b035d3d840d5d3baeb675a8c24cdfe4ca6eaeba9.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "edbf1a17d4223f43ca2f-a533e77f1993635663ba",
+          "file": "goal-deletion.spec.ts",
+          "line": 326,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "goal-pending-review.spec.ts",
+      "file": "goal-pending-review.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "普通目标入口先展示路线，单条待确认入口直接打开同一条变更",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4087,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:58.428Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-pending-review-普通目标入口先展示路线，单条待确认入口直接打开同一条变更/attachments/服务日志-6fcc5eed6931f810278f96f507f39b5a7c52b3ab.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "42186cbbfb14c0df38f1-e442fc256bf2251c93a2",
+          "file": "goal-pending-review.spec.ts",
+          "line": 5,
+          "column": 1
+        },
+        {
+          "title": "多条提议按服务端顺序列出，处理后按变更标识刷新摘要、结果与历史",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4566,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:02.519Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-pending-review-多条提议按服务端顺序列出，处理后按变更标识刷新摘要、结果与历史/attachments/服务日志-f564a9e8d1b4d122787cf55f1062a10236ab89da.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "42186cbbfb14c0df38f1-1b7964f0bfef20e6e3b6",
+          "file": "goal-pending-review.spec.ts",
+          "line": 44,
+          "column": 1
+        },
+        {
+          "title": "重大路线变更与取消提议分别展示当前对象、路线差异及失效影响",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4785,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:07.089Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-pending-review-重大路线变更与取消提议分别展示当前对象、路线差异及失效影响/attachments/服务日志-a1e8e2dddeb6f75b784ddacc7c82d0fcbe7a241e.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "42186cbbfb14c0df38f1-54125e1a20d298abee6f",
+          "file": "goal-pending-review.spec.ts",
+          "line": 126,
+          "column": 1
+        },
+        {
+          "title": "暂扣单项和多项审核的真实回执时保按键焦点，结果不抢走已转移的焦点",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4669,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:11.878Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-pending-review-暂扣单项和多项审核的真实回执时保按键焦点，结果不抢走已转移的焦点/attachments/服务日志-35fc3689209f0f4e1b050dd4863c1404ce4c8e94.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "42186cbbfb14c0df38f1-1c45fc026390929cde40",
+          "file": "goal-pending-review.spec.ts",
+          "line": 189,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "goal-soft-deletion-history.spec.ts",
+      "file": "goal-soft-deletion-history.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "升级后可从 Web 删除有历史的目标并查看原计划、执行和投入，既有幂等请求仍可重放",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 9555,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:12:59.697Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "已删除目标的历史统计",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-soft-deletion-history-60014-史的目标并查看原计划、执行和投入，既有幂等请求仍可重放/attachments/已删除目标的历史统计-a19d10c4dc594bb21fdebdc0ff03bd743fdb1083.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-soft-deletion-history-60014-史的目标并查看原计划、执行和投入，既有幂等请求仍可重放/attachments/服务日志-4dd4b60c4a6a15e948b80bfcdb5361da2fe7f613.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "9774ab1cf5b84c97e073-9933dc48a1531652e3e6",
+          "file": "goal-soft-deletion-history.spec.ts",
+          "line": 23,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "goal-tasks-browser.spec.ts",
+      "file": "goal-tasks-browser.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "目标详情平铺任务并对照任务页、归属和完成进度",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5074,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:01.554Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "桌面关联任务",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/桌面关联任务-fe8f74d6a3e9e97c96c52189d60a0a072de395d8.png"
+                    },
+                    {
+                      "name": "窄屏关联任务",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/窄屏关联任务-0e56c907c6115040675a616ec30fde412d8f95cb.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/服务日志-fc3ca2f0f321bc583550d37b28255623341c8628.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5687ec73b301ba8a4357-650f00d0a1d7766830eb",
+          "file": "goal-tasks-browser.spec.ts",
+          "line": 16,
+          "column": 1
+        },
+        {
+          "title": "目标关联任务仅在受阻行显示当前未满足的直接前置任务",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 5331,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:06.633Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "D34 关联任务-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-关联任务-浏览器-00edd0aeaeecfd6111cf13f68afdaaf56b6ca76d.png"
+                    },
+                    {
+                      "name": "D34 关联任务-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-关联任务-正式画板-6c86088fa358c13dafb0e49793f03d7f6b15ac20.png"
+                    },
+                    {
+                      "name": "D34 关联任务-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-关联任务-差异-657f7a1908fafdc85f5b01dbe99682d1e91ed350.png"
+                    },
+                    {
+                      "name": "D34 关联任务-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-关联任务-像素计数-596e7a5b75d0d51941c44a9c96544e4b52c2de4c.json"
+                    },
+                    {
+                      "name": "D34 右移 8px-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-右移-8px-正式画板-ff7455978cee449f42b32d9dfdb79ce948639c77.png"
+                    },
+                    {
+                      "name": "D34 右移 8px-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-右移-8px-浏览器-ef3217629d4d0d0e0916a96abe6fe2c04b019b09.png"
+                    },
+                    {
+                      "name": "D34 右移 8px-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-右移-8px-差异-34a7ce155aa84106d9f29bf0de0e6bf6e3c2be96.png"
+                    },
+                    {
+                      "name": "D34 右移 8px-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/D34-右移-8px-像素计数-3b3e01f2bc10079289f284b81f860b8f3092608c.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标关联任务仅在受阻行显示当前未满足的直接前置任务/attachments/服务日志-4b0f55dd5712dd295743ea020477bab24dac422d.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5687ec73b301ba8a4357-241b70a6acbde0efd92e",
+          "file": "goal-tasks-browser.spec.ts",
+          "line": 136,
+          "column": 1
+        },
+        {
+          "title": "目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4313,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:11.968Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态/attachments/服务日志-3cf5057820f65d01aecaf9c2c98184abef02b560.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5687ec73b301ba8a4357-48659ee889e9465589a7",
+          "file": "goal-tasks-browser.spec.ts",
+          "line": 251,
+          "column": 1
+        },
+        {
+          "title": "同页保存阶段和里程碑名称后，关联任务同步显示现有归属",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4594,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:16.286Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/goal-tasks-browser-同页保存阶段和里程碑名称后，关联任务同步显示现有归属/attachments/服务日志-e2562129763aa1ea24f95d9f49134aded8924520.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "5687ec73b301ba8a4357-b3188590921bc4bb0f30",
+          "file": "goal-tasks-browser.spec.ts",
+          "line": 287,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "history-business-sources.spec.ts",
+      "file": "history-business-sources.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "任务、复习序列和历史归属目标从真实事实读取操作和渠道",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4726,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:09.264Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/history-business-sources-任务、复习序列和历史归属目标从真实事实读取操作和渠道/attachments/服务日志-fa61e36841effab9a9516b9e746acca2cb3afbe2.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "1d3d81d57598441e0e2a-1639c5fbe97d99dd6492",
+          "file": "history-business-sources.spec.ts",
+          "line": 20,
+          "column": 1
+        },
+        {
+          "title": "作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 4883,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts:151:30",
+                    "location": {
+                      "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                      "column": 30,
+                      "line": 151
+                    },
+                    "snippet": " \u001b[90m 149 |\u001b[39m   }))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'history-deletion-sources.json'\u001b[39m)\n \u001b[90m 150 |\u001b[39m   \u001b[36mif\u001b[39m (process\u001b[33m.\u001b[39menv\u001b[33m.\u001b[39m\u001b[33mPLANLOOM_ENFORCE_FORMAL_VISUAL\u001b[39m \u001b[33m===\u001b[39m \u001b[32m'1'\u001b[39m) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 151 |\u001b[39m     expect(snapshot(formal))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'history-deletion-formal.json'\u001b[39m)\n \u001b[90m     |\u001b[39m                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 152 |\u001b[39m   }\n \u001b[90m 153 |\u001b[39m })\n \u001b[90m 154 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                        "column": 30,
+                        "line": 151
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n\n\n  149 |   })).toMatchSnapshot('history-deletion-sources.json')\n  150 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {\n> 151 |     expect(snapshot(formal)).toMatchSnapshot('history-deletion-formal.json')\n      |                              ^\n  152 |   }\n  153 | })\n  154 |\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts:151:30"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:13.995Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "任务历史删除占位-1440-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-浏览器-7804cc0c3227d91fe4816a05d605160b2d4bfccd.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-正式画板-500ada1afcd3a1432fddf34596e2b122573124c9.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-差异-5a17ada6f7cc843498865823e143a342379c30b3.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-像素计数-c481e8c93dc64a3a322fa87d48b8c235d2624143.json"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-浏览器-cbfd09b9b66ea6def32b6981273de83d589bb667.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-正式画板-80dfe06a476668db1010e0810069108d3b07de6b.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-差异-e914750a7bfb0396ce4a276cee28ab5b547c8de9.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-像素计数-ae7c92a95f9c635ca2150c4ebf85fa8c98b690eb.json"
+                    },
+                    {
+                      "name": "history-deletion-formal-expected.json",
+                      "contentType": "application/json",
+                      "path": "/Users/silas/workspace/planloom-site-experience-07/web/tests/expected/history-deletion-formal.json"
+                    },
+                    {
+                      "name": "history-deletion-formal-actual.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/history-deletion-formal-actual.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/服务日志-36771e0fd3534b46ff464accd03b54061f98bcbf.log"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/tmp/planloom07-final/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                    "column": 30,
+                    "line": 151
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "1d3d81d57598441e0e2a-2b90ca2be97dbb8cecff",
+          "file": "history-business-sources.spec.ts",
+          "line": 80,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "permanent-execution-deletion.spec.ts",
+      "file": "permanent-execution-deletion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "执行时段删除清理归属、修订及实际耗时，同键重放保留原结果",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 4168,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:16.565Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-execution-deletion-执行时段删除清理归属、修订及实际耗时，同键重放保留原结果/attachments/服务日志-29b7bda412767654467f0bf42dc11c656ff11f5d.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "4e7129badfb301d649ff-aa22ace2c2eb305091d1",
+          "file": "permanent-execution-deletion.spec.ts",
+          "line": 24,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "隔离业务时钟",
+          "file": "permanent-execution-deletion.spec.ts",
+          "line": 92,
+          "column": 6,
+          "specs": [
+            {
+              "title": "快捷反馈和两类备注版本校验、内容清理及重放均走真实 HTTP",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 4513,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:20.738Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/permanent-execution-deleti-ea717-馈和两类备注版本校验、内容清理及重放均走真实-HTTP/attachments/服务日志-9234624203f071cee50cd95b8b1eff6bdb5fbb48.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4e7129badfb301d649ff-a2723e3bb24ce7e7985c",
+              "file": "permanent-execution-deletion.spec.ts",
+              "line": 94,
+              "column": 1
+            }
+          ]
+        },
+        {
+          "title": "隔离业务时钟",
+          "file": "permanent-execution-deletion.spec.ts",
+          "line": 189,
+          "column": 8,
+          "specs": [
+            {
+              "title": "执行时段取消确认与永久删除 · 1440×900",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 4643,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:25.256Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/permanent-execution-deletion-隔离业务时钟-执行时段取消确认与永久删除-·-1440×900/attachments/服务日志-258a51f436e2893de3eda47a4ac2960ba44f70f5.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4e7129badfb301d649ff-192ace0aadce9defb62c",
+              "file": "permanent-execution-deletion.spec.ts",
+              "line": 191,
+              "column": 3
+            },
+            {
+              "title": "执行时段取消确认与永久删除 · 1366×768",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 4503,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:29.904Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/permanent-execution-deletion-隔离业务时钟-执行时段取消确认与永久删除-·-1366×768/attachments/服务日志-442c4fc6cb9995eb6625f4f993754c97463a375f.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4e7129badfb301d649ff-096f8269db742ebafa40",
+              "file": "permanent-execution-deletion.spec.ts",
+              "line": 191,
+              "column": 3
+            }
+          ]
+        },
+        {
+          "title": "隔离业务时钟",
+          "file": "permanent-execution-deletion.spec.ts",
+          "line": 231,
+          "column": 6,
+          "specs": [
+            {
+              "title": "复盘从已作废的快捷反馈、计划外活动备注进入确认并回读成功",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 4938,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:34.411Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/permanent-execution-deleti-1bf16-盘从已作废的快捷反馈、计划外活动备注进入确认并回读成功/attachments/服务日志-a1a54d23a67d1cdbd290f925d162053ce87b749c.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4e7129badfb301d649ff-061365d090c710e023c4",
+              "file": "permanent-execution-deletion.spec.ts",
+              "line": 233,
+              "column": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "permanent-goal-task.spec.ts",
+      "file": "permanent-goal-task.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "软删除目标留下可核实结果，直接删除既有独立任务仍按原规则处理",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4540,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:19.192Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-软删除目标留下可核实结果，直接删除既有独立任务仍按原规则处理/attachments/服务日志-2c2fba404c87c05951ac028e18251b34b03ab6b7.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-bbceec1338e9b18304a1",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 13,
+          "column": 1
+        },
+        {
+          "title": "删除矩阵保留作废投入、待确认变更、验收、复习与计划引用",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4568,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:23.830Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-删除矩阵保留作废投入、待确认变更、验收、复习与计划引用/attachments/服务日志-7741f81de0b3b9097cfd691ecbdc900322b5db58.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-8975a55219543c8752c1",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 148,
+          "column": 1
+        },
+        {
+          "title": "目标及专属任务与独立任务均可从详情页确认删除并报告结果",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5546,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:28.403Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "goal-preview-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-preview-1440-b6dbfb9253fca3db6c45e8992104939c9277d034.png"
+                    },
+                    {
+                      "name": "goal-preview-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-preview-1366-417a1467fcd325882ceb46222a37435d0be12230.png"
+                    },
+                    {
+                      "name": "goal-preview-expanded-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-preview-expanded-1440-97edc2326fa11b0d46ec2f8936577adbc1364061.png"
+                    },
+                    {
+                      "name": "goal-preview-expanded-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-preview-expanded-1366-080166711c87c54a6ceabb9672b0b2b28b6d5e06.png"
+                    },
+                    {
+                      "name": "goal-return-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-return-1440-356163d4b7d63fdfa5cbafd8c0a431d69da33c65.png"
+                    },
+                    {
+                      "name": "goal-return-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/goal-return-1366-6b93fafadb4e4e66a7e3f61c1ff2eca1e98c1037.png"
+                    },
+                    {
+                      "name": "task-preview-1440",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/task-preview-1440-714a25c9a1029e266d2f6372663c6ade447b07be.png"
+                    },
+                    {
+                      "name": "task-preview-1366",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/task-preview-1366-1da706fca77ed3e1077aeff88140f7998d563c97.png"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-目标及专属任务与独立任务均可从详情页确认删除并报告结果/attachments/服务日志-b2d1967bc48cea9db7f40a3ee5d620c76aa70e55.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-cf8175e0926fc5f59d36",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 218,
+          "column": 1
+        },
+        {
+          "title": "窄屏任务删除先核对内容，取消保留任务且可立即重开",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4177,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:33.953Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-窄屏任务删除先核对内容，取消保留任务且可立即重开/attachments/服务日志-fe201498fed5349be0ddd98294f167ff82762a96.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-bdee4c682e26b7c3cdef",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 298,
+          "column": 1
+        },
+        {
+          "title": "任务删除遇到新版先重核，回执丢失先读回并按原请求核实",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5044,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:38.136Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-任务删除遇到新版先重核，回执丢失先读回并按原请求核实/attachments/服务日志-ab06f16e3f1d63f4d45972ea80fc8eb58cae0e15.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-0b5b7a2f83a485f2e497",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 331,
+          "column": 1
+        },
+        {
+          "title": "任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 5045,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:43.184Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效/attachments/服务日志-9ba8518802d71b52617bdda4ca85dc3a982dac82.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-cc1221b49ac11ca7663f",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 385,
+          "column": 1
+        },
+        {
+          "title": "删除回执晚到时只在新页面播报，保留用户已经选择的焦点",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 4234,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:48.234Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-删除回执晚到时只在新页面播报，保留用户已经选择的焦点/attachments/服务日志-c9514ca3aff06faf439f9ccb2d7c0d2375c2f19b.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-62281743e6cfaeac4799",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 427,
+          "column": 1
+        },
+        {
+          "title": "删除预览区分规则适用范围缩小和停用，并拒绝过时的规则影响",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 1,
+                  "status": "passed",
+                  "duration": 3749,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:56.999Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/permanent-goal-task-删除预览区分规则适用范围缩小和停用，并拒绝过时的规则影响/attachments/服务日志-2ac8137af1b6c34a4c401d660695a58dcb5695f2.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "fdcbec048caabc9f0cc2-4c100e56d5b83f39e336",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 509,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "正式画板",
+          "file": "permanent-goal-task.spec.ts",
+          "line": 468,
+          "column": 6,
+          "specs": [
+            {
+              "title": "任务删除弹窗对照双视口正式画板",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 4523,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:52.472Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "task-deletion-preview-1440-浏览器",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1440-浏览器-2be96736b6b46499c8f2b357deec78edd6b744f6.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1440-差异",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1440-差异-1cee5deda38be0f74badbd42d62d245729028947.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1440-正式画板",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1440-正式画板-8697d47cf2f477c200e92c9584ae6ddc5d0357a8.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1440-像素计数",
+                          "contentType": "application/json",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1440-像素计数-15b2e87dde67caf56efdb84ae713197d111f70a0.json"
+                        },
+                        {
+                          "name": "task-deletion-preview-1366-正式画板",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1366-正式画板-7bd3ddadce6bf4df2137a9082faa260aa9adeec8.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1366-差异",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1366-差异-78a6833e61ae22f3f6fdb88931611bc0f464690c.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1366-浏览器",
+                          "contentType": "image/png",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1366-浏览器-79d792a0eeb8b9d3084e4dfbd5c964e43086778d.png"
+                        },
+                        {
+                          "name": "task-deletion-preview-1366-像素计数",
+                          "contentType": "application/json",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/task-deletion-preview-1366-像素计数-0e761b94fe51e13ad1585456dd04d774da93c31e.json"
+                        },
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/permanent-goal-task-正式画板-任务删除弹窗对照双视口正式画板/attachments/服务日志-10be2df4abc47940f7ee9ef71d833f79abbae260.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "fdcbec048caabc9f0cc2-d9fb2987825be92ac450",
+              "file": "permanent-goal-task.spec.ts",
+              "line": 471,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "task-execution-history.spec.ts",
+      "file": "task-execution-history.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 5543,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: s3-task-execution-history-formal.json\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: s3-task-execution-history-formal.json\n\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/task-execution-history.spec.ts:118:52",
+                    "location": {
+                      "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/task-execution-history.spec.ts",
+                      "column": 52,
+                      "line": 118
+                    },
+                    "snippet": " \u001b[90m 116 |\u001b[39m   }\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m's3-task-execution-history.json'\u001b[39m)\n \u001b[90m 117 |\u001b[39m   \u001b[36mif\u001b[39m (process\u001b[33m.\u001b[39menv\u001b[33m.\u001b[39m\u001b[33mPLANLOOM_ENFORCE_FORMAL_VISUAL\u001b[39m \u001b[33m===\u001b[39m \u001b[32m'1'\u001b[39m) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 118 |\u001b[39m     expect(\u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(formal\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m's3-task-execution-history-formal.json'\u001b[39m)\n \u001b[90m     |\u001b[39m                                                    \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 119 |\u001b[39m   }\n \u001b[90m 120 |\u001b[39m })\n \u001b[90m 121 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/task-execution-history.spec.ts",
+                        "column": 52,
+                        "line": 118
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: s3-task-execution-history-formal.json\n\n\n  116 |   }, null, 2) + '\\n').toMatchSnapshot('s3-task-execution-history.json')\n  117 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {\n> 118 |     expect(JSON.stringify(formal, null, 2) + '\\n').toMatchSnapshot('s3-task-execution-history-formal.json')\n      |                                                    ^\n  119 |   }\n  120 | })\n  121 |\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/task-execution-history.spec.ts:118:52"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:20.894Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "任务执行历史-1440-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-浏览器-7fcdf59345af857f459a2fdd995c7c6bb6f1eed6.png"
+                    },
+                    {
+                      "name": "任务执行历史-1440-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-正式画板-be3ff28182daab205fa3f1dadeda8d60d51c0048.png"
+                    },
+                    {
+                      "name": "任务执行历史-1440-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-差异-8f5ffb39b48d062b88ae1b456abbdb14b5f62a45.png"
+                    },
+                    {
+                      "name": "任务执行历史-1440-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1440-像素计数-f8f453fe987ec8046fce22079cfd78b196752308.json"
+                    },
+                    {
+                      "name": "任务执行历史-1366-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-浏览器-781dbd2106a5ad9da93ed1aaa1a62d559aab8b72.png"
+                    },
+                    {
+                      "name": "任务执行历史-1366-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-差异-4d580c52eb2775efc801116f2e490dba7a94a78f.png"
+                    },
+                    {
+                      "name": "任务执行历史-1366-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-正式画板-1575ca3ad4a1efff4682f69baec74e6ab3e4aef1.png"
+                    },
+                    {
+                      "name": "任务执行历史-1366-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/任务执行历史-1366-像素计数-2a9640bd1965c0e82ab896ccf9df9094651c0f48.json"
+                    },
+                    {
+                      "name": "s3-task-execution-history-formal-expected.json",
+                      "contentType": "application/json",
+                      "path": "/Users/silas/workspace/planloom-site-experience-07/web/tests/expected/s3-task-execution-history-formal.json"
+                    },
+                    {
+                      "name": "s3-task-execution-history-formal-actual.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/s3-task-execution-history-formal-actual.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/attachments/服务日志-6d859bc7a3dff0fdb71ded278d5af44e8d540c18.log"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/tmp/planloom07-final/task-execution-history-任务执行历史按完整业务日期分页，补录与浏览器加载保持顺序/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/task-execution-history.spec.ts",
+                    "column": 52,
+                    "line": 118
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "c57497dc79bea32ca8b9-419b77bba88e264d2449",
+          "file": "task-execution-history.spec.ts",
+          "line": 11,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "tasks-browser.spec.ts",
+      "file": "tasks-browser.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "Web 新建独立任务，组合筛选后返回任务列表恢复视图",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4829,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:26.821Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/tasks-browser-Web-新建独立任务，组合筛选后返回任务列表恢复视图/attachments/服务日志-a8309f03237b5ce866f48ef2442d4c132896e392.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "144e586f01ef669f611d-5240116bf7d9e9d45be7",
+          "file": "tasks-browser.spec.ts",
+          "line": 5,
+          "column": 1
+        },
+        {
+          "title": "新建任务的查看入口随最终筛选结果更新，并回到原筛选",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4453,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:31.753Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/tasks-browser-新建任务的查看入口随最终筛选结果更新，并回到原筛选/attachments/服务日志-96c862a10811f60b1a0b664a16de0a062ff46e58.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "144e586f01ef669f611d-a4b0a31c17bc434b80ee",
+          "file": "tasks-browser.spec.ts",
+          "line": 57,
+          "column": 1
+        },
+        {
+          "title": "已筛选任务在详情或列表中被取消后，键盘焦点移到相邻任务",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 14404,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:36.215Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/tasks-browser-已筛选任务在详情或列表中被取消后，键盘焦点移到相邻任务/attachments/服务日志-7827ce83be3354bac68887a8990cdbb566e26bba.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "144e586f01ef669f611d-ee12beed696a79d6b76c",
+          "file": "tasks-browser.spec.ts",
+          "line": 95,
+          "column": 1
+        },
+        {
+          "title": "子任务编辑在断线和换进程后保留输入，明确放弃才清掉草稿",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 16696,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:50.625Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "编辑浮层的进程恢复轨迹",
+                      "contentType": "application/json",
+                      "body": "ewogICJvcmlnaW5hbERpYWxvZ1N0aWxsTW91bnRlZCI6IGZhbHNlLAogICJyZWNvdmVyZWQiOiB7CiAgICAibWF0ZXJpYWxzIjogIuW6lOS/neeVmeeahOi+k+WFpSIsCiAgICAic3RlcHMiOiAi5paw55qE5q2l6aqkIiwKICAgICJmb2N1cyI6IHsKICAgICAgImFjdGl2ZSI6IHRydWUsCiAgICAgICJzZWxlY3Rpb24iOiBbCiAgICAgICAgNCwKICAgICAgICA2CiAgICAgIF0KICAgIH0KICB9LAogICJyZXN0YXJ0ZWQiOiB7CiAgICAiZGlmZmVyZW50UGlkIjogdHJ1ZSwKICAgICJmaWVsZHMiOiB7CiAgICAgICJtYXRlcmlhbHMiOiAi5bqU5L+d55WZ55qE6L6T5YWlIiwKICAgICAgInN0ZXBzIjogIuaWsOeahOatpemqpCIsCiAgICAgICJmb2N1cyI6IHsKICAgICAgICAiYWN0aXZlIjogdHJ1ZSwKICAgICAgICAic2VsZWN0aW9uIjogWwogICAgICAgICAgNCwKICAgICAgICAgIDYKICAgICAgICBdCiAgICAgIH0KICAgIH0KICB9Cn0="
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/tasks-browser-子任务编辑在断线和换进程后保留输入，明确放弃才清掉草稿/attachments/服务日志-d9daee92ab153b064da18a8c719c01ebf5d902b1.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "144e586f01ef669f611d-f38f12dba8ca56153305",
+          "file": "tasks-browser.spec.ts",
+          "line": 143,
+          "column": 1
+        },
+        {
+          "title": "任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 13803,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:14:07.324Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/attachments/服务日志-6221279f7e11f465a88dfda1256f88e34f8b0801.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "144e586f01ef669f611d-27ee439a8fbbe0597565",
+          "file": "tasks-browser.spec.ts",
+          "line": 235,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "unplanned-deletion.spec.ts",
+      "file": "unplanned-deletion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "复盘中的活动删除确认展示残留，恢复作废后只展示阻断原因",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 2,
+                  "status": "passed",
+                  "duration": 5874,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:44.479Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-final/unplanned-deletion-复盘中的活动删除确认展示残留，恢复作废后只展示阻断原因/attachments/服务日志-232d68e6f9f4007c161163a8245c23995c8717ba.log"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "72437bd534865622035e-e9ff24e4b052f0f330f4",
+          "file": "unplanned-deletion.spec.ts",
+          "line": 89,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "隔离业务时钟",
+          "file": "unplanned-deletion.spec.ts",
+          "line": 6,
+          "column": 6,
+          "specs": [
+            {
+              "title": "永久删除计划外活动会重核残留、保留幂等结果",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 2,
+                      "status": "passed",
+                      "duration": 5116,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-26T09:13:39.359Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "服务日志",
+                          "contentType": "text/plain",
+                          "path": "/tmp/planloom07-final/unplanned-deletion-隔离业务时钟-永久删除计划外活动会重核残留、保留幂等结果/attachments/服务日志-f7eb484253a636fd01c318b938d22c4601000127.log"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "72437bd534865622035e-2bcd4c72d12d72c2a7c7",
+              "file": "unplanned-deletion.spec.ts",
+              "line": 8,
+              "column": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-26T09:12:34.633Z",
+    "duration": 106549.404,
+    "expected": 44,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

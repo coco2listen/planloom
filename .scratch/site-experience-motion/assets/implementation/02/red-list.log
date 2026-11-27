@@ -1,0 +1,67 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 web/tests/goal-archive-browser.spec.ts:214:1 › 归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置 (3.6s)
+
+
+  1) web/tests/goal-archive-browser.spec.ts:214:1 › 归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置 ─────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,18 +1,14 @@
+       {
+         "nonzeroScroll": true,
+      -  "archivedFocus": "取消归档",
+      +  "archivedFocus": "Planloom日计划目标任务作息规则与决策统计已连接设置目标归档旅程 15已取消已归档取消归档优先级 中阶段路线与里程碑尚未规划阶段或里程碑关联任务暂无关联任务查看任务页目标属性说明未填写期望成果未填写完成标准未填写当前水平未填写资源限制未填写优先级中截止日期未填写收起属性变更历史已归档「归档旅程 15」撤销",
+         "returned": {
+      -    "focus": "归档旅程 16",
+      +    "focus": "Planloom日计划目标任务作息规则与决策统计已连接设置目标已取消排序 · 名称共 22 个归档旅程 01已取消优先级 中归档旅程 02已取消优先级 中归档旅程 03已取消优先级 中归档旅程 04已取消优先级 中归档旅程 05已取消优先级 中归档旅程 06已取消优先级 中归档旅程 07已取消优先级 中归档旅程 08已取消优先级 中归档旅程 09已取消优先级 中归档旅程 10已取消优先级 中归档旅程 11已取消优先级 中归档旅程 12已取消优先级 中归档旅程 13已取消优先级 中归档旅程 14已取消优先级 中归档旅程 16已取消优先级 中归档旅程 17已取消优先级 中归档旅程 18已取消优先级 中归档旅程 19已取消优先级 中归档旅程 20已取消优先级 中归档旅程 21已取消优先级 中归档旅程 22已取消优先级 中归档旅程 23已取消优先级 中",
+           "sameScroll": true,
+           "search": "归档旅程",
+           "status": "cancelled",
+           "sort": "NAME",
+      -    "undo": 1
+      +    "undo": 0
+         },
+      -  "restored": {
+      -    "focus": "归档旅程 15",
+      -    "sameScroll": true,
+      -    "status": "已取消"
+      -  },
+      +  "restored": null,
+         "overflow": 0
+       }
+
+
+      Snapshot: goal-archive-list-return.json
+
+
+      253 |   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      254 |   expect(JSON.stringify({ nonzeroScroll: originalScroll > 0, archivedFocus, returned, restored, overflow }, null, 2) + '\n')
+    > 255 |     .toMatchSnapshot('goal-archive-list-return.json')
+          |      ^
+      256 | })
+      257 |
+        at /Users/silas/workspace/planloom-site-experience-02/web/tests/goal-archive-browser.spec.ts:255:6
+
+    attachment #1: goal-archive-list-return (application/json) ─────────────────────────────────────
+    Expected: web/tests/expected/goal-archive-list-return.json
+    Received: ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket-02.czlYHTII/red-list/goal-archive-browser-归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置/goal-archive-list-return-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket-02.czlYHTII/red-list/goal-archive-browser-归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置/attachments/服务日志-9424e3c24b6dfdf3cfd6e79288880e40393c7940.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket-02.czlYHTII/red-list/goal-archive-browser-归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket-02.czlYHTII/red-list/goal-archive-browser-归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../var/folders/jx/hd76_hhn165173lwhz1zld200000gn/T/planloom-ticket-02.czlYHTII/red-list/goal-archive-browser-归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/goal-archive-browser.spec.ts:214:1 › 归档后立即返回筛选列表，键盘从相邻目标撤销并回原位置 ──────────────────────

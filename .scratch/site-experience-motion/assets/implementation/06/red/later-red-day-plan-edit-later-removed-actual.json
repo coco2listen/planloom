@@ -1,0 +1,17 @@
+{
+  "results": [
+    200,
+    200
+  ],
+  "verified": [
+    200,
+    true
+  ],
+  "selected": "false",
+  "currentVersion": 5,
+  "absent": true,
+  "settled": {
+    "focus": "BODY",
+    "overflow": 0
+  }
+}

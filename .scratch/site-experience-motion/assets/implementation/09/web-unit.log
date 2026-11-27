@@ -1,0 +1,13 @@
+
+> test
+> vitest run
+
+
+ RUN  v5.1.0 /Users/silas/workspace/planloom-site-experience-09/web
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  02:54:30
+   Duration  411ms (transform 58%, import 27%, tests 14%, worker 1%)
+

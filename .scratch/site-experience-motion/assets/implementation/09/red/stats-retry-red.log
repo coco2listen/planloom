@@ -1,0 +1,72 @@
+
+Running 1 test using 1 worker
+
+(node:52012) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/stats-core.spec.ts:199:1 › 统计或时区读取失败时可在原位置重读，并返回所选周期控件 (4.4s)
+
+
+  1) web/tests/stats-core.spec.ts:199:1 › 统计或时区读取失败时可在原位置重读，并返回所选周期控件 ──────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -8,11 +8,11 @@
+             "overflow": 0
+           },
+           "recovered": {
+             "date": "11月16日–11月22日",
+             "buckets": "7",
+      -      "focus": "周",
+      +      "focus": "BODY",
+             "error": null,
+             "overflow": 0
+           }
+         },
+         "zone": {
+      @@ -24,11 +24,11 @@
+             "overflow": 0
+           },
+           "recovered": {
+             "date": "11月19日 周四",
+             "buckets": "6",
+      -      "focus": "日",
+      +      "focus": "BODY",
+             "error": null,
+             "overflow": 0
+           }
+         }
+       }
+
+
+      Snapshot: stats-read-retry.json
+
+
+      229 |   const stats = await repeat('周', '11月16日–11月22日');
+      230 |   const zone = await repeat('日', '11月19日 周四');
+    > 231 |   expect(JSON.stringify({ stats, zone }, null, 2) + '\n').toMatchSnapshot('stats-read-retry.json');
+          |                                                           ^
+      232 | });
+      233 |
+        at /Users/silas/workspace/planloom-site-experience-09/web/tests/stats-core.spec.ts:231:59
+
+    attachment #1: stats-read-retry (application/json) ─────────────────────────────────────────────
+    Expected: web/tests/expected/stats-read-retry.json
+    Received: ../../../../tmp/planloom-09-stats-retry-red/stats-core-统计或时区读取失败时可在原位置重读，并返回所选周期控件/stats-read-retry-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-stats-retry-red/stats-core-统计或时区读取失败时可在原位置重读，并返回所选周期控件/attachments/服务日志-4a0cb57f842f328e9136d622f66c01a022ed6e4b.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-09-stats-retry-red/stats-core-统计或时区读取失败时可在原位置重读，并返回所选周期控件/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-09-stats-retry-red/stats-core-统计或时区读取失败时可在原位置重读，并返回所选周期控件/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-09-stats-retry-red/stats-core-统计或时区读取失败时可在原位置重读，并返回所选周期控件/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/stats-core.spec.ts:199:1 › 统计或时区读取失败时可在原位置重读，并返回所选周期控件 ───────────────────────────────

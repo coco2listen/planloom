@@ -1,0 +1,12 @@
+
+Running 3 tests using 2 workers
+
+(node:56854) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:56853) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 web/tests/stats-analysis.spec.ts:117:1 › 统计趋势、构成、共享及日分桶在筛选和周期切换中保持对应口径 (21.0s)
+  ✓  2 web/tests/decisions.spec.ts:141:3 › 决策画板 › 规则页按实际画板只读显示决策分组、关联及依赖 (21.5s)
+  ✓  3 web/tests/stats-core.spec.ts:72:1 › 统计页面按目标筛选更新指标和主图，保留缺失与零值的区别 (17.1s)
+
+  3 passed (39.2s)

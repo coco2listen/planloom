@@ -1,0 +1,64 @@
+
+Running 1 test using 1 worker
+
+(node:57786) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 .scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.spec.ts:4:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (10.4s)
+
+
+  1) .scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.spec.ts:4:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -4,10 +4,12 @@
+           "newPid": true,
+           "differentDatabase": true,
+           "presentedConnection": "已连接",
+           "tasks": []
+         },
+      -  "status": 409,
+      -  "code": "SERVICE_PROCESS_CHANGED",
+      -  "matchedOriginalPid": true,
+      -  "tasks": []
+      +  "status": 201,
+      +  "code": "SUCCESS",
+      +  "matchedOriginalPid": false,
+      +  "tasks": [
+      +    "原规划空间的未提交任务"
+      +  ]
+       }
+
+
+      Snapshot: new-workspace-stale-health.json
+
+
+      43 |       matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
+      44 |       tasks: await list() }, null, 2) + '\n')
+    > 45 |       .toMatchSnapshot('new-workspace-stale-health.json')
+         |        ^
+      46 |   } finally {
+      47 |     release.resolve()
+      48 |   }
+        at /Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.spec.ts:45:8
+
+    attachment #1: new-workspace-stale-health (application/json) ───────────────────────────────────
+    Expected: .scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.json
+    Received: ../../../../tmp/planloom-stale-health-paired-before/new-workspace-stale-health-浏览器尚未读到新-PID-时，旧任务草稿不能写入新规划空间/new-workspace-stale-health-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-stale-health-paired-before/new-workspace-stale-health-浏览器尚未读到新-PID-时，旧任务草稿不能写入新规划空间/attachments/服务日志-922fb0616b7171e4671a7bd0221b20972552d0cb.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-stale-health-paired-before/new-workspace-stale-health-浏览器尚未读到新-PID-时，旧任务草稿不能写入新规划空间/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-stale-health-paired-before/new-workspace-stale-health-浏览器尚未读到新-PID-时，旧任务草稿不能写入新规划空间/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-stale-health-paired-before/new-workspace-stale-health-浏览器尚未读到新-PID-时，旧任务草稿不能写入新规划空间/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    .scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.spec.ts:4:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 

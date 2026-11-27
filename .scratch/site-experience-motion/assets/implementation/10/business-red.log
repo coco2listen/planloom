@@ -1,0 +1,81 @@
+
+Running 1 test using 1 worker
+
+(node:40886) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 web/tests/business-day-settings.spec.ts:140:1 › 另一请求写入相同日界时，按原键读回不会认作自己的保存 (4.9s)
+
+
+  1) web/tests/business-day-settings.spec.ts:140:1 › 另一请求写入相同日界时，按原键读回不会认作自己的保存 ────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,27 +1,11 @@
+       {
+      -  "confirmations": [
+      -    {
+      -      "sameKey": true,
+      -      "payload": {
+      -        "zoneId": "Asia/Shanghai",
+      -        "boundaryTime": "06:00",
+      -        "baseVersion": 0
+      -      },
+      -      "status": 200,
+      -      "result": null
+      -    }
+      -  ],
+      +  "confirmations": [],
+         "afterRead": {
+      -    "boundary": "06:00",
+      -    "retry": true,
+      -    "falselyClosed": false,
+      -    "focus": "按原请求重试",
+      +    "boundary": null,
+      +    "retry": false,
+      +    "falselyClosed": true,
+      +    "focus": "修改",
+           "toasts": 0
+         },
+      -  "attemptedRetry": {
+      -    "status": 409,
+      -    "sameKey": true,
+      -    "samePayload": true,
+      -    "message": "设置已在别处修改"
+      -  }
+      +  "attemptedRetry": null
+       }
+
+
+      Snapshot: business-day-settings-same-value-external.json
+
+
+      190 |   }
+      191 |   expect(JSON.stringify({ confirmations, afterRead, attemptedRetry }, null, 2) + '\n')
+    > 192 |     .toMatchSnapshot('business-day-settings-same-value-external.json');
+          |      ^
+      193 | });
+      194 |
+      195 | test('作息例外冲突只列日期，历史非整点日界只在取消待生效修改时可选', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom-site-experience-10/web/tests/business-day-settings.spec.ts:192:6
+
+    attachment #1: business-day-settings-same-value-external (application/json) ────────────────────
+    Expected: web/tests/expected/business-day-settings-same-value-external.json
+    Received: ../../../../tmp/planloom-10-evidence/business-red/business-day-settings-另一请求写入相同日界时，按原键读回不会认作自己的保存/business-day-settings-same-value-external-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-10-evidence/business-red/business-day-settings-另一请求写入相同日界时，按原键读回不会认作自己的保存/attachments/服务日志-358055e6f67f721b2eae2415f3bc770219282724.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../tmp/planloom-10-evidence/business-red/business-day-settings-另一请求写入相同日界时，按原键读回不会认作自己的保存/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../tmp/planloom-10-evidence/business-red/business-day-settings-另一请求写入相同日界时，按原键读回不会认作自己的保存/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../tmp/planloom-10-evidence/business-red/business-day-settings-另一请求写入相同日界时，按原键读回不会认作自己的保存/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    web/tests/business-day-settings.spec.ts:140:1 › 另一请求写入相同日界时，按原键读回不会认作自己的保存 ─────────────────────

@@ -1,0 +1,17 @@
+
+Running 8 tests using 2 workers
+
+(node:48529) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48530) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 web/tests/stats-analysis.spec.ts:12:1 › 趋势窗口使用周一和完整有记录周期，当前月保留整日计划差值 (3.5s)
+  ✓  1 web/tests/stats-core.spec.ts:10:1 › 统计参数默认值、未来日期和非法筛选的 HTTP 契约 (3.5s)
+  ✓  4 web/tests/stats-core.spec.ts:35:1 › 统计去重、历史归属、最后正式版本与修正后重新计算 (3.6s)
+  ✓  3 web/tests/stats-analysis.spec.ts:40:1 › 统计日视图按实际日界分桶，跨日界时段完整归入开始日期 (3.7s)
+  ✓  6 web/tests/stats-analysis.spec.ts:82:1 › 目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中 (3.5s)
+  ✓  5 web/tests/stats-core.spec.ts:72:1 › 统计页面按目标筛选更新指标和主图，保留缺失与零值的区别 (4.4s)
+  ✓  8 web/tests/stats-core.spec.ts:126:1 › 统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点 (3.5s)
+  ✓  7 web/tests/stats-analysis.spec.ts:117:1 › 统计趋势、构成、共享及日分桶在筛选和周期切换中保持对应口径 (4.4s)
+
+  8 passed (15.5s)

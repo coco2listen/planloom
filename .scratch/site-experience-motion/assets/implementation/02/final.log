@@ -1,0 +1,42 @@
+
+Running 31 tests using 3 workers
+
+(node:96338) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:96336) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:96337) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 web/tests/goal-archive-browser.spec.ts:30:1 › 已取消和已完成目标直接改变归档范围，并可从成功反馈撤销 (5.1s)
+  ✓   3 web/tests/goal-deletion-browser.spec.ts:42:1 › 阶段删除阻断可核对和返回，成功删除阶段与里程碑后详情更新路线、进度和历史 (6.6s)
+  ✓   4 web/tests/goal-archive-browser.spec.ts:95:1 › 归档和撤销分别丢失响应，按原版本及幂等键核实已提交且只写一次 (3.6s)
+  ✓   1 web/tests/goal-dependency-lock.spec.ts:8:1 › 目标锁识别整组依赖、共享归属、子任务及其他独立限制 (9.8s)
+  ✓   5 web/tests/goal-deletion-browser.spec.ts:159:1 › 删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求 (4.7s)
+  ✓   6 web/tests/goal-archive-browser.spec.ts:144:1 › 撤销遇到更新版本时读回，保留另一端写入的归档状态 (4.4s)
+  ✓   7 web/tests/goal-dependency-lock.spec.ts:68:1 › 目标依赖汇总读取缺失时显示错误并可重试 (3.9s)
+  ✓   8 web/tests/goal-deletion-browser.spec.ts:234:1 › 预览响应丢失时只提示重试预览，重新取得范围后才可确认删除 (4.2s)
+  ✓   9 web/tests/goal-archive-browser.spec.ts:209:1 › 精确回执读到后续版本时保留当前结果并结束旧操作的撤销 (4.0s)
+  ✓  10 web/tests/goal-detail-browser.spec.ts:8:1 › 目标详情先显示实际进展和本月投入占比 (4.9s)
+  ✓  11 web/tests/goal-deletion-browser.spec.ts:272:1 › 删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认 (5.5s)
+  ✓  12 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 1440 键盘 (4.9s)
+  ✓  13 web/tests/goal-detail-browser.spec.ts:55:1 › 阶段路线从分支汇合，并能从退出条件定位里程碑 (5.2s)
+  ✓  14 web/tests/goal-list-browser.spec.ts:9:1 › 同时应用状态、归档、优先级与截止草稿，独立移除条件并保留排序 (6.3s)
+  ✓  15 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 1440 鼠标 (6.7s)
+  ✓  16 web/tests/goal-detail-browser.spec.ts:89:1 › 空路线省略缺失指标，保留已有关联任务的 0 完成进度 (5.6s)
+  ✓  17 web/tests/goal-list-browser.spec.ts:92:3 › 目标横卡的定稿画板 › 以真实进展核对双视口横卡，并经独立入口打开待确认变更 (7.7s)
+  ✓  19 web/tests/goal-detail-browser.spec.ts:113:1 › 目标属性与变更历史按需打开，并保留渠道和前后值 (5.9s)
+  ✓  18 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 1366 键盘 (6.9s)
+  ✓  21 web/tests/goal-detail-browser.spec.ts:143:1 › 未找到目标仍可重新读取并返回目标列表 (5.8s)
+  ✓  20 web/tests/goals-visual.spec.ts:8:1 › 从详情返回、浏览器后退和刷新都恢复原列表的查询、滚动和目标焦点 (7.2s)
+  ✓  22 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 1366 鼠标 (7.5s)
+  ✓  23 web/tests/task-completion.spec.ts:11:1 › 任务完成保留子任务、快照五轮复习间隔并可撤销和归档 (7.1s)
+  ✓  24 web/tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (7.1s)
+  ✓  25 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 390 键盘 (7.2s)
+  ✓  27 web/tests/task-dependency-lock-browser.spec.ts:91:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 (6.1s)
+  ✓  28 web/tests/goal-archive-browser.spec.ts:237:5 › 归档后立即返回筛选列表并撤销 · 390 鼠标 (6.2s)
+  ✓  26 web/tests/task-completion.spec.ts:80:1 › 任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态 (10.9s)
+  ✓  30 web/tests/goal-archive-browser.spec.ts:303:1 › 找不到原回执时保留原请求，读取失败后可重新核实 (4.9s)
+  ✓  31 web/tests/goal-archive-browser.spec.ts:335:1 › 两个目标的归档反馈各自绑定原动作，筛选为空后撤销落到列表标题 (5.0s)
+  ✓  29 web/tests/task-dependency-lock-browser.spec.ts:133:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 (15.5s)
+
+  31 passed (1.2m)

@@ -1,0 +1,23 @@
+
+> test:e2e
+> playwright test execution-in-progress.spec.ts --fully-parallel --workers=4 --update-snapshots=none --output /tmp/planloom-ticket05-final-six
+
+
+Running 6 tests using 4 workers
+
+(node:38135) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38134) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38136) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38137) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/execution-in-progress.spec.ts:125:1 › 复盘备注丢回执后用原请求归因，首次读取失败时保留原稿 (8.4s)
+  ✓  4 tests/execution-in-progress.spec.ts:186:1 › 执行反馈逐字段解决冲突，干净字段读回后保留另一端修改 (13.2s)
+  ✓  3 tests/execution-in-progress.spec.ts:18:1 › 日计划备注遇到另一端同字段更新时保留本地文字、选区和焦点 (13.3s)
+  ✓  5 tests/execution-in-progress.spec.ts:231:1 › 跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回 (15.1s)
+  ✓  2 tests/execution-in-progress.spec.ts:54:1 › 日计划及复盘的计划内外备注按字段裁决，并允许用空值清除 (29.0s)
+  ✓  6 tests/execution-in-progress.spec.ts:329:1 › 计划外活动表单只在原规划空间和日期恢复 (19.6s)
+
+  6 passed (33.3s)

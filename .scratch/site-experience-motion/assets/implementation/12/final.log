@@ -1,0 +1,43 @@
+
+Running 32 tests using 3 workers
+
+(node:77097) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:77098) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:77099) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 web/tests/day-review.spec.ts:30:1 › 复盘读取保留有效事实，未来日期返回可供页面跳转的业务日 (3.5s)
+  ✓   2 web/tests/day-command-recovery.spec.ts:35:1 › 发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划 (3.9s)
+  ✓   1 web/tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference (4.5s)
+  ✓   5 web/tests/day-command-recovery.spec.ts:76:1 › 开始和停止已提交但浏览器丢回执时凭执行时段身份收敛 (3.9s)
+  ✓   4 web/tests/day-review.spec.ts:68:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 (4.4s)
+  ✓   6 web/tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce (4.5s)
+  ✓   9 web/tests/runtime-settings.spec.ts:7:1 › 从当前服务和 macOS 配置读取独立的运行状态与启动方式 (3.1s)
+  ✓   7 web/tests/day-command-recovery.spec.ts:176:3 › 发布、开始和停止：提交前断线才允许重放同键同体 (4.4s)
+  ✓  10 web/tests/runtime-settings.spec.ts:22:1 › 用键盘切换启动方式并等待实际配置写入 (3.5s)
+  ✓   8 web/tests/day-review.spec.ts:115:1 › 复盘正式画板：当日待核对、过去版本、未来回跳与双侧栏滚动 (8.1s)
+  ✓  11 web/tests/day-command-recovery.spec.ts:176:3 › 发布、开始和停止：第一次读回失败时继续核实，成功后无需重放 (4.4s)
+  ✓  12 web/tests/runtime-settings.spec.ts:66:1 › 响应丢失后仅重新读回，失败和 UNKNOWN 都保留待核实状态 (4.1s)
+  ✓  13 web/tests/day-review.spec.ts:173:1 › 没有正式计划时只显示真实的计划外投入 (3.9s)
+  ✓  15 web/tests/runtime-settings.spec.ts:123:1 › 本地服务分别显示加载、读取失败和重试恢复 (3.3s)
+  ✓  16 web/tests/day-review.spec.ts:201:1 › 窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详情，刷新后事实一致 (3.6s)
+  ✓  14 web/tests/day-command-recovery.spec.ts:237:1 › 发布中主动返回仍留在当前日期，重进原草稿可继续核实 (9.3s)
+  ✓  17 web/tests/runtime-settings.spec.ts:164:1 › 权限失败直接显示配置路径，实际方式读回后才能重试 (3.5s)
+  ✓  18 web/tests/day-review.spec.ts:238:1 › 过去复盘的补录、作废和恢复只重算执行事实 (3.2s)
+  ✓  19 web/tests/day-command-recovery.spec.ts:298:1 › 另端发布、开始和停止的相同事实与更高版本不能冒充浏览器原请求 (4.5s)
+  ✓  20 web/tests/runtime-settings.spec.ts:207:1 › 冲突直接显示实际启动方式，确认后才恢复损坏的配置 (3.9s)
+  ✓  21 web/tests/day-review.spec.ts:278:1 › 复盘修正运行计时并重试补录，跨页读回同一执行事实 (5.5s)
+  ✓  23 web/tests/runtime-settings.spec.ts:253:1 › UNKNOWN 禁用两个选项，刷新只读取现有启动方式 (3.7s)
+  ✓  22 web/tests/day-command-recovery.spec.ts:369:1 › 已归因的原发布请求接续到后来合法编辑的正式计划 (3.9s)
+  ✓  24 web/tests/day-review.spec.ts:354:1 › 复盘只确认一次，更新执行事实后保留首次时间 (3.6s)
+  ✓  25 web/tests/runtime-settings.spec.ts:285:1 › 写入失败、launchctl 失败和超时各自显示原因与实际方式 (4.1s)
+  ✓  26 web/tests/day-command-recovery.spec.ts:409:1 › 计时切换只写一个新时段，复盘确认保持运行并可跨日结束 (4.5s)
+  ✓  27 web/tests/day-review.spec.ts:398:1 › 确认复盘的弹层、更新提示与复习达标跨页同步 (5.8s)
+  ✓  28 web/tests/runtime-settings.spec.ts:334:1 › 用键盘展开和收起服务详情，复制日志目录的绝对路径 (3.6s)
+  ✓  29 web/tests/day-command-recovery.spec.ts:500:1 › 已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠道 (3.6s)
+  ✓  30 web/tests/day-command-recovery.spec.ts:568:1 › 拒绝草稿在原规划空间换进程后按原理由核实并返回业务日 (12.0s)
+  ✓  31 web/tests/day-command-recovery.spec.ts:632:1 › 离开草稿后收到明确发布成功时不改动活动路由 (3.2s)
+  ✓  32 web/tests/day-command-recovery.spec.ts:672:1 › 新规划空间同日期可以独立发布，回到原空间才接续原请求 (12.8s)
+
+  32 passed (1.2m)

@@ -1,0 +1,387 @@
+{
+  "config": {
+    "argv": [
+      "/Users/silas/.nvm/versions/node/v24.22.3/bin/node",
+      "/Users/silas/workspace/planloom-site-experience-07/node_modules/.bin/playwright",
+      "test",
+      "--config=web/playwright.config.ts",
+      "--output=/tmp/planloom07-history-formal-frozen",
+      "--update-snapshots=none",
+      "--workers=2",
+      "--reporter=list,json",
+      "/(entity-history|history-business-sources)\\.spec\\.ts$",
+      "--grep",
+      "用真实历史浮层读来源|永久删除的阶段和里程碑只保留"
+    ],
+    "configFile": "/Users/silas/workspace/planloom-site-experience-07/web/playwright.config.ts",
+    "rootDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 2
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/tmp/planloom07-history-formal-frozen",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/tmp/planloom07-history-formal-frozen",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "name": "",
+        "testDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "snapshotDir": "/Users/silas/workspace/planloom-site-experience-07/web/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 120000,
+        "use": {
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.6 Safari/537.36",
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium",
+          "browserName": "chromium",
+          "locale": "zh-CN",
+          "timezoneId": "Asia/Shanghai",
+          "actionTimeout": 10000,
+          "navigationTimeout": 15000,
+          "trace": "retain-on-failure"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "none",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 2,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "entity-history.spec.ts",
+      "file": "entity-history.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "任务、目标和规则用真实历史浮层读来源并继续加载",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 7075,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts:195:52",
+                    "location": {
+                      "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                      "column": 52,
+                      "line": 195
+                    },
+                    "snippet": " \u001b[90m 193 |\u001b[39m   expect(\u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify({ observed\u001b[33m,\u001b[39m overflow }\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'entity-history-browser.json'\u001b[39m)\n \u001b[90m 194 |\u001b[39m   \u001b[36mif\u001b[39m (process\u001b[33m.\u001b[39menv\u001b[33m.\u001b[39m\u001b[33mPLANLOOM_ENFORCE_FORMAL_VISUAL\u001b[39m \u001b[33m===\u001b[39m \u001b[32m'1'\u001b[39m) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 195 |\u001b[39m     expect(\u001b[33mJSON\u001b[39m\u001b[33m.\u001b[39mstringify(formal\u001b[33m,\u001b[39m \u001b[36mnull\u001b[39m\u001b[33m,\u001b[39m \u001b[35m2\u001b[39m) \u001b[33m+\u001b[39m \u001b[32m'\\n'\u001b[39m)\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'entity-history-formal.json'\u001b[39m)\n \u001b[90m     |\u001b[39m                                                    \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 196 |\u001b[39m   }\n \u001b[90m 197 |\u001b[39m })\n \u001b[90m 198 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                        "column": 52,
+                        "line": 195
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,12 +1,12 @@\u001b[22m\n   [\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"board\": \"rules_变体_变更历史\",\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: entity-history-formal.json\n\n\n  193 |   expect(JSON.stringify({ observed, overflow }, null, 2) + '\\n').toMatchSnapshot('entity-history-browser.json')\n  194 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {\n> 195 |     expect(JSON.stringify(formal, null, 2) + '\\n').toMatchSnapshot('entity-history-formal.json')\n      |                                                    ^\n  196 |   }\n  197 | })\n  198 |\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts:195:52"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:40.234Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "rules-1440-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-浏览器-e3befccc668afe66afdb6fe800d3c1af93c46b27.png"
+                    },
+                    {
+                      "name": "rules-1440-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-差异-54412bcad4cc105bf83419ab652582f2db3a7b25.png"
+                    },
+                    {
+                      "name": "rules-1440-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-正式画板-e800eefb5cdbb989613c648577597165a9aeddbd.png"
+                    },
+                    {
+                      "name": "rules-1440-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1440-像素计数-665d0dcc5d10067fbb483a6afe16148a986a3c86.json"
+                    },
+                    {
+                      "name": "rules-1366-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-差异-5554b8d316828bc46d68e78964c6957c4951fe29.png"
+                    },
+                    {
+                      "name": "rules-1366-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-浏览器-f5f838a1750211c4ca259576914ee504aac0e988.png"
+                    },
+                    {
+                      "name": "rules-1366-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-正式画板-7114d0e56c357a1a0bc9cf793c8f8b4b1e52ee5d.png"
+                    },
+                    {
+                      "name": "rules-1366-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/rules-1366-像素计数-7e79dc4ab839f42d5c27b7a2c0a775bb2730426e.json"
+                    },
+                    {
+                      "name": "entity-history-formal-expected.json",
+                      "contentType": "application/json",
+                      "path": "/Users/silas/workspace/planloom-site-experience-07/web/tests/expected/entity-history-formal.json"
+                    },
+                    {
+                      "name": "entity-history-formal-actual.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/entity-history-formal-actual.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/attachments/服务日志-bdb2b8819c11b71e9a596888e8635ccc0d19d5b6.log"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/tmp/planloom07-history-formal-frozen/entity-history-任务、目标和规则用真实历史浮层读来源并继续加载/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/entity-history.spec.ts",
+                    "column": 52,
+                    "line": 195
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "f509df88f0ed753d38f5-bc1fb54d628f27d8698c",
+          "file": "entity-history.spec.ts",
+          "line": 143,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "history-business-sources.spec.ts",
+      "file": "history-business-sources.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 120000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "",
+              "projectName": "",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 1,
+                  "status": "failed",
+                  "duration": 5774,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts:151:30",
+                    "location": {
+                      "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                      "column": 30,
+                      "line": 151
+                    },
+                    "snippet": " \u001b[90m 149 |\u001b[39m   }))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'history-deletion-sources.json'\u001b[39m)\n \u001b[90m 150 |\u001b[39m   \u001b[36mif\u001b[39m (process\u001b[33m.\u001b[39menv\u001b[33m.\u001b[39m\u001b[33mPLANLOOM_ENFORCE_FORMAL_VISUAL\u001b[39m \u001b[33m===\u001b[39m \u001b[32m'1'\u001b[39m) {\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 151 |\u001b[39m     expect(snapshot(formal))\u001b[33m.\u001b[39mtoMatchSnapshot(\u001b[32m'history-deletion-formal.json'\u001b[39m)\n \u001b[90m     |\u001b[39m                              \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 152 |\u001b[39m   }\n \u001b[90m 153 |\u001b[39m })\n \u001b[90m 154 |\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                        "column": 30,
+                        "line": 151
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mstring\u001b[39m\u001b[2m).\u001b[22mtoMatchSnapshot\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\n  \u001b[2m@@ -1,10 +1,10 @@\u001b[22m\n   [\n     {\n       \"width\": 1440,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     },\n     {\n       \"width\": 1366,\n  \u001b[32m-    \"withinTolerance\": true\u001b[39m\n  \u001b[31m+    \"withinTolerance\": false\u001b[39m\n     }\n   ]\n\n\n  Snapshot: history-deletion-formal.json\n\n\n  149 |   })).toMatchSnapshot('history-deletion-sources.json')\n  150 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {\n> 151 |     expect(snapshot(formal)).toMatchSnapshot('history-deletion-formal.json')\n      |                              ^\n  152 |   }\n  153 | })\n  154 |\n    at /Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts:151:30"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-11-26T09:13:40.243Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "任务历史删除占位-1440-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-浏览器-9fed8efe2a6d9ea8d14a7405b32ab094bc478917.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-正式画板-5930849d2449d46e4ee2e9bf066a38cce736fe9c.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-差异-297a89de77d00522cbb6a627b307ea44a4fcc427.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1440-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1440-像素计数-31da60f4ab4ecada937dc266d7f53f671ce073dd.json"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-正式画板",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-正式画板-c233433925622cd6e653fbc1e016a369899600f3.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-浏览器",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-浏览器-e3420fd2915664b2f9a5f3de242dd445ab632699.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-差异",
+                      "contentType": "image/png",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-差异-bfb2ffd9d9d6bb61d2821bfe83daa54d3ddde023.png"
+                    },
+                    {
+                      "name": "任务历史删除占位-1366-像素计数",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/任务历史删除占位-1366-像素计数-aa58cfbd72b185c95dbe60054b34ab071e6d5ad9.json"
+                    },
+                    {
+                      "name": "history-deletion-formal-expected.json",
+                      "contentType": "application/json",
+                      "path": "/Users/silas/workspace/planloom-site-experience-07/web/tests/expected/history-deletion-formal.json"
+                    },
+                    {
+                      "name": "history-deletion-formal-actual.json",
+                      "contentType": "application/json",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/history-deletion-formal-actual.json"
+                    },
+                    {
+                      "name": "服务日志",
+                      "contentType": "text/plain",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/attachments/服务日志-d1f046f609e651890ef3919e2fc05b8d949b1b21.log"
+                    },
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "/tmp/planloom07-history-formal-frozen/history-business-sources-作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据/trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "/Users/silas/workspace/planloom-site-experience-07/web/tests/history-business-sources.spec.ts",
+                    "column": 30,
+                    "line": 151
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "1d3d81d57598441e0e2a-2b90ca2be97dbb8cecff",
+          "file": "history-business-sources.spec.ts",
+          "line": 80,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-26T09:13:39.976Z",
+    "duration": 7631.2609999999995,
+    "expected": 0,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}
