@@ -57,7 +57,7 @@ export function MainLayout() {
   useEffect(() => {
     if (ready) refreshPlanningIfNeeded();
   }, [ready, pid]);
-  const candidate = ready && !planning.isError && planningSpace?.status === 'AVAILABLE'
+  const candidatePath = ready && !planning.isError && planningSpace?.status === 'AVAILABLE'
     ? planningSpace.database.path : undefined;
   const inSchedule = pathname === '/schedule';
   const matchesSection = (path: string) => pathname === path || pathname.startsWith(path + '/');
@@ -67,8 +67,8 @@ export function MainLayout() {
     // 提交新路由前重置核实状态，避免入口先渲染一遍再随状态更新重渲染。
     setView({ pathname, confirmed: false, previousHealthAt: healthUpdatedAt() });
   }
-  const switchingWorkspace = Boolean(candidate && workspace && candidate !== workspace.path);
-  const workspaceReady = Boolean(candidate && workspace?.pid === pid && workspace?.path === candidate);
+  const switchingWorkspace = Boolean(candidatePath && workspace && candidatePath !== workspace.path);
+  const workspaceReady = Boolean(candidatePath && workspace?.pid === pid && workspace?.path === candidatePath);
   const preserveOutlet = Boolean(workspace && view.pathname === pathname && view.confirmed);
   const verifying = ready && !workspaceReady && Boolean(workspace);
   const readOnly = !workspaceReady && Boolean(workspace);
@@ -76,7 +76,7 @@ export function MainLayout() {
   const admission = useMemo(() => ({ generation, readOnly, workspace }), [generation, readOnly, workspace]);
 
   useLayoutEffect(() => {
-    if (candidate && pid !== undefined) {
+    if (candidatePath && pid !== undefined) {
       if (switchingWorkspace) {
         // 此时旧业务页面已卸载，仅丢弃与原规划空间绑定的查询。
         queryClient.removeQueries({ predicate: query => {
@@ -84,11 +84,11 @@ export function MainLayout() {
           return typeof resource === 'string' && !localServiceResource(resource) && !workspaceScopedDrafts.has(resource);
         } });
       }
-      if (workspace?.pid !== pid || workspace.path !== candidate) {
-        setWorkspace({ pid, path: candidate, generation: generation + Number(switchingWorkspace) });
+      if (workspace?.pid !== pid || workspace.path !== candidatePath) {
+        setWorkspace({ pid, path: candidatePath, generation: generation + Number(switchingWorkspace) });
       }
     }
-  }, [candidate, generation, pid, switchingWorkspace, workspace]);
+  }, [candidatePath, generation, pid, switchingWorkspace, workspace]);
 
   useLayoutEffect(() => {
     // 设置恢复在规划空间未核实或不可用时也可进入，先绑定首个健康回执。

@@ -252,8 +252,7 @@ class PlanningSpaceStartupTest {
         int port = config(home, old);
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            execute(old.resolve(DATABASE),
-                "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '原有目标', 1, 1)");
+            insertExistingGoal(old.resolve(DATABASE));
             Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
             Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
@@ -291,8 +290,7 @@ class PlanningSpaceStartupTest {
         int port = config(home, old);
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            execute(old.resolve(DATABASE),
-                "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '原有目标', 1, 1)");
+            insertExistingGoal(old.resolve(DATABASE));
             observed.add(running.schedule("NEW", target, true, "错误路径"));
             observed.add(running.schedule("NEW", target, false, null));
             observed.add("重复安排: " + running.schedule("NEW", root.toRealPath().resolve("other"), false, null));
@@ -334,8 +332,7 @@ class PlanningSpaceStartupTest {
             observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
             Files.delete(added);
             observed.add(running.schedule("MOVE", target, false, null));
-            execute(old.resolve(DATABASE),
-                "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '原有目标', 1, 1)");
+            insertExistingGoal(old.resolve(DATABASE));
         }
         Path replacement = Files.copy(old.resolve(DATABASE), old.resolve("replacement.db"));
         Files.move(replacement, old.resolve(DATABASE), StandardCopyOption.REPLACE_EXISTING);
@@ -531,6 +528,10 @@ class PlanningSpaceStartupTest {
             config.target(version);
         }
         config.load().migrate();
+    }
+
+    private static void insertExistingGoal(Path db) throws SQLException {
+        execute(db, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '原有目标', 1, 1)");
     }
 
     private static void execute(Path db, String sql) throws SQLException {

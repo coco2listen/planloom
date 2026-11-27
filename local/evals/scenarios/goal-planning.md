@@ -16,7 +16,7 @@
 - `complex-replanning-confirmed` 分别确认初版和新版路线、任务与方案，核对旧指标失效后回退到证据所在阶段及已确认内容复用。原四轮 `complex-replanning` 保留为对照，用显式场景名运行。其首轮直接进入阶段 09 的预期与阶段路线先获确认的规则冲突。
 - `resume-after-local-task` 在同一会话隐式启动三个目标的规划。只在已有调试目标下预览并授权保存一项任务，逐轮从独立服务端读回。中途查询截止日期，再用「继续」核对面试规划恢复、答辩状态、复习细化条件、两行进度和编号决策。
 - `tomorrow-only` 核对只请求次日排程时的触发边界。
-- `resume-web-confirmation` 用同一 Codex 会话核对部分生效、Web 确认前等待、确认后读回及续写。需要已安装的 Playwright Chromium。隔离实例通过正式首次引导后，在工具返回的页面点击「确认执行」，保留 `chromium-confirmation.zip`。
+- `resume-web-confirmation` 用同一 Codex 会话核对部分生效、Web 确认前等待、确认后读回及续写。需要已安装的 Playwright Chromium。在隔离实例中用 Chromium 直接打开工具返回的业务路径，查看待确认变更并点击「确认执行」，保留 `chromium-confirmation.zip`。
 - `turn-*.jsonl` 记录真实运行轨迹，`tools-and-service.json` 记录工具和读回投影，`rubric.json` 保存独立 Codex 的评分依据。`projection.json` 汇总投影和评分结论，与版本化快照对照。调研文件保存到 `research-artifacts/`，并行代理原始轨迹保存到 `research-agents/`。运行中断时也尽量保存已产生的证据，未完成回合不计为通过。包含授权材料或业务响应的运行证据保留在私有运行目录。
 - 用 `node local/evals/goal-workflow.ts --score-evidence <场景名> <该场景的运行目录>` 可以从真实轨迹重新提取评分证据。重新评分保存到新的运行目录。
 
