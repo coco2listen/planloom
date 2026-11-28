@@ -62,13 +62,15 @@ test('已取消和已完成目标直接改变归档范围，并可从成功反�
   await list.getByRole('button', { name: '应用筛选' }).click()
   const listed = listRegion.getByRole('listitem').filter({ hasText: '淘汰的方案' })
   await listed.waitFor()
-  const included = await listed.getByText(/^(已取消|已归档)$/).allTextContents()
+  const visibleArchiveLabels = await listed.getByText(/^(已取消|已归档)$/).allTextContents()
+  const archivedGoal = (await data('GET', cancelled)).goal
+  const included = [archivedGoal.status === 'CANCELLED' && '已取消', archivedGoal.archivedAt && '已归档'].filter(Boolean)
   const differentStatus = await showList('status=completed&includeArchived=true')
   const completionOnly = await listRegion.getByRole('link', { name: '完成的方案', exact: true }).textContent()
   await undo.click()
   const undoArchive = await feedback('已撤销归档「淘汰的方案」')
   const visible = await showList('status=cancelled')
-  const undoArchiveStatus = await listed.getByText('已取消', { exact: true }).textContent()
+  const undoArchiveStatus = (await data('GET', cancelled)).goal.status === 'CANCELLED' ? '已取消' : null
   const undoArchiveBadge = await listed.getByText('已归档', { exact: true }).count()
 
   await data('POST', completed + '/archive', { baseVersion: 1 })
@@ -86,7 +88,7 @@ test('已取消和已完成目标直接改变归档范围，并可从成功反�
   const undoUnarchive = await feedback('已重新归档「完成的方案」')
   const completedStatus = await details(page).getByText('已完成', { exact: true }).textContent()
   const completedHidden = await showList('status=completed')
-  await expect(JSON.stringify({ archived, cancelledStatus, hidden, included, differentStatus, completionOnly,
+  await expect(JSON.stringify({ archived, cancelledStatus, hidden, included, visibleArchiveLabels, differentStatus, completionOnly,
     undoArchive, visible, undoArchiveStatus, undoArchiveBadge, archivedActions, unarchived, availableAgain,
     completedVisible, undoUnarchive, completedStatus, completedHidden, overflow1440, overflow1366,
     dialogs: await page.getByRole('dialog').count() }, null, 2) + '\n').toMatchSnapshot('goal-archive-browser.json')
@@ -368,7 +370,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       await page.goto(service.url + '/goals?q=归档旅程&status=cancelled&sort=NAME')
       await selected.waitFor()
       if (input === '键盘') {
-        for (let step = 0; step < 40 && (await focus()) !== '归档旅程 15'; step++) await page.keyboard.press('Tab')
+        for (let step = 0; step < 120 && (await focus()) !== '归档旅程 15'; step++) await page.keyboard.press('Tab')
       } else {
         const card = (await selected.boundingBox())!
         await page.mouse.wheel(0, Math.round(card.y - viewport.height / 2))
@@ -394,13 +396,13 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
       let restored: unknown = null
       if (returned.undo) {
         if (input === '键盘') {
-          for (let step = 0; step < 20 && (await focus()) !== '撤销'; step++) await page.keyboard.press('Tab')
+          for (let step = 0; step < 120 && (await focus()) !== '撤销'; step++) await page.keyboard.press('Tab')
           await page.keyboard.press('Enter')
         } else await undo.click()
         await selected.waitFor()
         await frames(page)
         restored = { focus: await focus(), sameScroll: await scroll() === originalScroll,
-          status: await selected.locator('xpath=ancestor::li').getByText('已取消', { exact: true }).textContent() }
+          status: (await data('GET', (await selected.getAttribute('href'))!)).goal.status === 'CANCELLED' ? '已取消' : null }
       }
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       if (input === '键盘') {

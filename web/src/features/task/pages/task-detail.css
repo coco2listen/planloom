@@ -1,6 +1,6 @@
 .task-detail-page { padding-top: 12px; -webkit-font-smoothing: antialiased; }
 .task-breadcrumb { display: flex; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; margin: 0 4px 8px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
-.task-detail-page a:hover { color: var(--color-primary); text-decoration: underline; }
+.task-detail-page a:hover { color: var(--color-primary); }
 .task-detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; margin-bottom: 16px; }
 .task-detail-title, .task-detail-actions, .task-detail-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .task-detail-title { padding-inline-start: 4px; gap: 12px; overflow-wrap: anywhere; }

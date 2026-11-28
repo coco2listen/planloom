@@ -12,8 +12,8 @@ test('换进程后目标属性保稿、更新干净字段并保持编辑焦点',
   const id = (await created.json()).data.goal.goal.goalId
   const api = service.url + '/api/goals/' + id
   await page.goto(service.url + '/goals/' + id)
-  await page.getByRole('button', { name: '目标属性', exact: true }).click()
-  const edit = page.getByRole('button', { name: '编辑目标属性', exact: true })
+  const attributes = page.getByRole('region', { name: '目标属性', exact: true })
+  const edit = attributes.getByRole('button', { name: '编辑目标属性', exact: true })
   await edit.click()
   const editor = page.getByRole('dialog', { name: '编辑目标属性', exact: true })
   const name = editor.getByLabel('名称', { exact: true })
@@ -102,8 +102,8 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   const detailUrl = service.url + '/goals/' + id
   const api = service.url + '/api/goals/' + id
   await page.goto(detailUrl)
-  await page.getByRole('button', { name: '目标属性', exact: true }).click()
-  const goalEdit = page.getByRole('button', { name: '编辑目标属性' })
+  const attributes = page.getByRole('region', { name: '目标属性', exact: true })
+  const goalEdit = attributes.getByRole('button', { name: '编辑目标属性' })
   await goalEdit.click()
   const goalDialog = page.getByRole('dialog', { name: '编辑目标属性' })
   await goalDialog.waitFor()
@@ -212,8 +212,8 @@ test('保存结果待核实时先读回，改动尚未保存才重试原请求',
   const { goal } = (await created.json()).data
   const api = service.url + '/api/goals/' + goal.goal.goalId
   await page.goto(service.url + '/goals/' + goal.goal.goalId)
-  await page.getByRole('button', { name: '目标属性', exact: true }).click()
-  const edit = page.getByRole('button', { name: '编辑目标属性' })
+  const attributes = page.getByRole('region', { name: '目标属性', exact: true })
+  const edit = attributes.getByRole('button', { name: '编辑目标属性' })
   await edit.click()
 
   const writes: { key: string; body: string | null }[] = []

@@ -11,7 +11,7 @@
   color: var(--color-primary);
   font-size: var(--text-xs);
 }
-.task-correction-trigger:hover { text-decoration: underline; }
+.task-correction-trigger:hover { color: var(--color-foreground); }
 
 .task-correction-dialog { border-radius: var(--radius-lg); line-height: var(--leading-sm); }
 .task-correction-dialog .section-title { margin-bottom: 16px; font-size: var(--text-xl); line-height: var(--leading-lg); }

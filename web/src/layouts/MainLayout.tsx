@@ -14,6 +14,7 @@ import { DeletionNoticeContext, DesignToast, useDesignToast } from '../component
 import { validateSettingsSearch } from '../routes/settings';
 import type { HealthVO } from '../features/settings/types/health';
 import type { ApiResponse } from '../types/api';
+import './main-layout.css';
 
 const connectionStates = {
   connected: { label: '已连接', Icon: CloudCheck },
@@ -33,7 +34,6 @@ export function MainLayout() {
   const router = useRouter();
   // 导航时先更新 location，再更新路由匹配；从同一份 location 判断路径与分类。
   const inSettings = pathname === '/settings';
-  const inFormalDay = /^\/day\/\d{4}-\d{2}-\d{2}\/?$/.test(pathname);
   const settingsCategory = inSettings ? validateSettingsSearch(search).category : undefined;
   const health = useGetHealth(3000);
   const unavailable = serviceUnavailable(health.error);
@@ -210,7 +210,8 @@ export function MainLayout() {
     : abnormal ? 'degraded' : verifying ? 'verifying' : 'connected';
   const { label, Icon } = connectionStates[connectionState];
   function navLabel(name: string, count = 0) {
-    return inFormalDay ? { title: name, 'aria-label': count > 0 ? `${name}，${count} 项待处理` : name } : {};
+    return { title: name, 'aria-label': name, 'aria-description': count > 0 ? `${count} 项待处理` : undefined,
+      activeOptions: { exact: false, includeSearch: false } };
   }
   function refresh() {
     void queryClient.refetchQueries({ type: 'active', predicate: query => !verifying || localServiceResource(query.queryKey[0]) });
@@ -219,14 +220,14 @@ export function MainLayout() {
 
   return (
     <WorkspaceAdmissionContext.Provider value={admission}>
-      {workspace && <header className="topbar" data-schedule={inSchedule || undefined} data-day-plan={inFormalDay || undefined}>
+      {workspace && <header className="topbar" data-schedule={inSchedule || undefined}>
         <Link className="brand-link" to="/day" activeOptions={{ exact: true }} aria-label="Planloom 首页"><Brand /></Link>
         <nav aria-label="主导航">
-          <Link to="/day" {...navLabel('日计划')} aria-current={pathname.startsWith('/day') ? 'page' : undefined}><CalendarClock size={16} aria-hidden="true" /><span className="topbar-nav-label">日计划</span></Link>
-          <Link to="/goals" {...navLabel('目标', goalCount)} search={{}} activeOptions={{ exact: false }}><Goal size={16} aria-hidden="true" /><span className="topbar-nav-label">目标</span>{goalCount > 0 && <span className="pending-change-nav-badge">{goalCount}</span>}</Link>
-          <Link to="/tasks" {...navLabel('任务', taskCount)} search={{}} activeOptions={{ exact: false }}><ListTodo size={16} aria-hidden="true" /><span className="topbar-nav-label">任务</span>{taskCount > 0 && <span className="pending-change-nav-badge">{taskCount}</span>}</Link>
+          <Link to="/day" {...navLabel('日计划')}><CalendarClock size={16} aria-hidden="true" /><span className="topbar-nav-label">日计划</span></Link>
+          <Link to="/goals" {...navLabel('目标', goalCount)} search={{}}><Goal size={16} aria-hidden="true" /><span className="topbar-nav-label">目标</span>{goalCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{goalCount}</span>}</Link>
+          <Link to="/tasks" {...navLabel('任务', taskCount)} search={{}}><ListTodo size={16} aria-hidden="true" /><span className="topbar-nav-label">任务</span>{taskCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{taskCount}</span>}</Link>
           <Link to="/schedule" {...navLabel('作息')} search={{}}><MoonStar size={16} aria-hidden="true" /><span className="topbar-nav-label">作息</span></Link>
-          <Link to="/rules" {...navLabel('规则与决策', ruleCount)}><Workflow size={16} aria-hidden="true" /><span className="topbar-nav-label">规则与决策</span>{ruleCount > 0 && <span className="pending-change-nav-badge">{ruleCount}</span>}</Link>
+          <Link to="/rules" {...navLabel('规则与决策', ruleCount)}><Workflow size={16} aria-hidden="true" /><span className="topbar-nav-label">规则与决策</span>{ruleCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{ruleCount}</span>}</Link>
           <Link to="/stats" {...navLabel('统计')} search={{}}><ChartSpline size={16} aria-hidden="true" /><span className="topbar-nav-label">统计</span></Link>
         </nav>
         <div className="topbar-actions">

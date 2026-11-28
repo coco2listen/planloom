@@ -65,7 +65,7 @@ public class GoalReadConverter {
             new ProgressRatioVO(stats.milestonesDone(), stats.milestonesTotal()),
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
-            instant(goal.updatedAt()), dependencyBlockers);
+            instant(goal.createdAt()), instant(goal.updatedAt()), dependencyBlockers);
     }
 
     public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, List<Phase> phases,

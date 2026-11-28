@@ -71,6 +71,7 @@ export const goalListResponse = z.looseObject({
     milestones: ratio,
     tasks: ratio,
     ...investment,
+    createdAt: timestamp.optional(),
     updatedAt: timestamp,
   })),
   total: count,

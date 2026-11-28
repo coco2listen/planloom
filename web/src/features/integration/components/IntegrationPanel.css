@@ -148,10 +148,10 @@ button.integration-directory-path:hover:not(:disabled) { border-color: var(--set
 .integration-issue[data-kind="error"],
 .integration-issue[data-kind="conflict"] { color: var(--color-destructive); }
 button.integration-issue,
-.integration-compatibility { text-decoration: underline dotted; text-underline-offset: 3px; }
+.integration-compatibility { font-weight: var(--font-weight-semibold); }
 .integration-compatibility { cursor: help; }
 .integration-compatibility svg { flex: none; }
-.integration-client-row[data-tone="missing"] .integration-compatibility { text-decoration-color: var(--integration-unverified); }
+.integration-client-row[data-tone="missing"] .integration-compatibility { color: var(--integration-unverified); }
 
 .integration-diagnostic-popover[data-slot="popover-content"] {
   inline-size: min(420px, var(--radix-popover-content-available-width));

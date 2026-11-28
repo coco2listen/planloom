@@ -1,81 +1,8 @@
-.topbar[data-day-plan],
 .day-plan-header,
 .day-plan-calendar,
 .day-plan-action-menu {
   font-family: var(--font-page-day);
   color: var(--color-page-day-text);
-}
-
-.topbar[data-day-plan] {
-  --day-shell-inset: 32px;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "brand nav connection";
-  max-inline-size: calc(1120px + 2 * var(--day-shell-inset));
-  min-block-size: 56px;
-  margin-inline: auto;
-  padding: 0 var(--day-shell-inset);
-  gap: 8px 16px;
-  background: transparent;
-}
-
-.topbar[data-day-plan] .brand-link {
-  grid-area: brand;
-  color: inherit;
-  text-decoration: none;
-}
-
-.topbar[data-day-plan] .wordmark {
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.45;
-}
-
-.topbar[data-day-plan] .wordmark img {
-  inline-size: 30px;
-  block-size: 30px;
-  object-fit: contain;
-}
-
-.topbar[data-day-plan] nav {
-  grid-area: nav;
-  justify-self: center;
-  display: flex;
-  inline-size: max-content;
-  max-inline-size: 100%;
-  border-radius: 9999px;
-  background: var(--color-page-day-navigation);
-  color: #1f2124;
-  font-size: 14px;
-  line-height: 22px;
-}
-
-.topbar[data-day-plan] nav a {
-  position: relative;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  color: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.topbar[data-day-plan] nav a[aria-current='page'] {
-  background: var(--color-page-day-study);
-  color: var(--color-page-day-action-ink);
-}
-
-.topbar[data-day-plan] .pending-change-nav-badge {
-  padding-inline: 2px;
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
-}
-
-.topbar[data-day-plan] .topbar-actions {
-  grid-area: connection;
-  font-family: var(--font-sans);
-  color: var(--color-foreground);
 }
 
 .day-plan-header { min-inline-size: 0; }
@@ -143,8 +70,7 @@
 }
 
 .day-plan-header-row:has(> h1:focus) .day-plan-date-trigger,
-.day-plan-header :focus-visible,
-.topbar[data-day-plan] :is(.brand-link, nav a):focus-visible {
+.day-plan-header :focus-visible {
   outline: 2px solid var(--color-page-day-accent);
   outline-offset: 2px;
 }
@@ -231,44 +157,6 @@
 }
 
 .day-plan-action-menu .list-menu-item[data-disabled] { opacity: .5; }
-
-@media (max-width: 1279px) {
-  .topbar[data-day-plan] { --day-shell-inset: 24px; }
-}
-
-@media (max-width: 767px) {
-  .topbar[data-day-plan] { --day-shell-inset: 16px; min-block-size: 52px; gap: 6px 8px; }
-  .topbar[data-day-plan] .wordmark { gap: 4px; font-size: 16px; }
-  .topbar[data-day-plan] .wordmark img { inline-size: 24px; block-size: 24px; }
-}
-
-@media (760px <= width < 900px) {
-  .topbar[data-day-plan] { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); }
-  .topbar[data-day-plan] nav a { padding-inline: clamp(4px, calc((100vw - 700px) / 12), 12px); }
-}
-
-@media (max-width: 759px) {
-  .topbar[data-day-plan] {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 28px auto;
-    grid-template-areas: "brand connection" "nav nav";
-    padding-block: 4px 6px;
-    reading-flow: grid-rows;
-  }
-  .topbar[data-day-plan] nav a { min-inline-size: 40px; padding-inline: 5px; }
-  .topbar[data-day-plan] .topbar-nav-label { display: none; }
-  .topbar[data-day-plan] .pending-change-nav-badge {
-    position: absolute;
-    inset-block-start: 1px;
-    inset-inline-end: 0;
-    line-height: 14px;
-  }
-  .topbar[data-day-plan] nav a:has(.pending-change-nav-badge) > svg { translate: 0 3px; }
-}
-
-@media (max-width: 359px) {
-  .topbar[data-day-plan] { --day-shell-inset: 12px; }
-}
 
 .day-plan-calendar.app-dialog[data-state] {
   --day-calendar-muted: #596662;

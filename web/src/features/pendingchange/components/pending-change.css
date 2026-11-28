@@ -30,4 +30,4 @@
 
 .pending-change-toast { position: fixed; z-index: 20; inset-block-start: 64px; inset-inline-start: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 10px; padding: 9px 14px; color: var(--color-foreground-soft); background: var(--color-card); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
 .pending-change-toast svg { flex: none; color: var(--color-success-foreground); }
-.pending-change-read { color: inherit; text-decoration: underline; margin-inline-start: auto; white-space: nowrap; }
+.pending-change-read { color: var(--color-primary); font-weight: var(--font-weight-semibold); margin-inline-start: auto; white-space: nowrap; }

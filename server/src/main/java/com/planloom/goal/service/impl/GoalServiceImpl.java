@@ -295,6 +295,7 @@ public class GoalServiceImpl implements GoalService {
             case PRIORITY -> Comparator.comparing(GoalListItemVO::priority).thenComparing(byDeadline);
             case DEADLINE -> byDeadline;
             case UPDATED_AT -> Comparator.comparing(GoalListItemVO::updatedAt).reversed();
+            case CREATED_AT -> Comparator.comparing(GoalListItemVO::createdAt).reversed();
             case INVESTMENT -> Comparator.comparing(GoalListItemVO::totalInvestmentSeconds,
                 Comparator.nullsLast(Comparator.reverseOrder()));
             case NAME -> Comparator.comparing(GoalListItemVO::name, String.CASE_INSENSITIVE_ORDER);

@@ -38,7 +38,7 @@
 }
 .rule-edit { padding-inline: 14px; }
 .rule-card-actions .button-secondary { color: var(--color-foreground); }
-.rule-edit:hover { text-decoration: underline; }
+.rule-edit:hover { background: var(--color-nav-hover); }
 .rule-scope, .rule-scope-cleared { font-size: var(--text-xs); line-height: 18px; color: var(--color-muted-foreground); }
 .rule-scope { gap: 12px; }
 .rule-scope-plain { font-size: var(--text-sm); line-height: 20px; color: var(--color-foreground-soft); }

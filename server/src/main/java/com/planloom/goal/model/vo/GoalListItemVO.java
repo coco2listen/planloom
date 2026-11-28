@@ -20,6 +20,7 @@ import java.util.List;
 public record GoalListItemVO(String goalId, String name, String description, Status status, boolean archived,
     boolean hasPendingChange, Priority priority, LocalDate deadlineDate,
     @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO milestones,
-    ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant updatedAt,
+    ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant createdAt,
+    Instant updatedAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) List<@NotNull @Valid GoalTaskDependencyVO> dependencyBlockers) {
 }

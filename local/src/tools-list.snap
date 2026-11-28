@@ -2075,6 +2075,7 @@
             "PRIORITY",
             "DEADLINE",
             "UPDATED_AT",
+            "CREATED_AT",
             "INVESTMENT",
             "NAME"
           ]

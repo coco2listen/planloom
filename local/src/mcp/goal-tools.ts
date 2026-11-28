@@ -132,7 +132,7 @@ export function registerGoalTools(server: McpServer) {
       deadlineTo: date.optional(),
       includeArchived: z.boolean().optional(),
       includeDependencyBlockers: z.boolean().optional().describe("Include direct dependency blockers when all TODO tasks for a goal are locked."),
-      sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "INVESTMENT", "NAME"]).optional(),
+      sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "CREATED_AT", "INVESTMENT", "NAME"]).optional(),
     }),
     request: args => ({ path: queryPath("/api/goals", args), responses: { 200: goalListResponse } }),
   });

@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import type { GoalList } from '../src/features/goal/types/goal';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
@@ -100,8 +101,15 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
   const phaseResultLayout = await capture(page, page.getByRole('main'), 'X3 阶段删除结果', info);
   const phaseHistory = await readHistory(/永久删除阶段「已删除的阶段」/);
 
-  const progress = page.getByRole('progressbar', { name: '里程碑达成' });
-  const before = await progress.getAttribute('aria-valuetext');
+  const duplicateProgress = await page.getByRole('progressbar', { name: '里程碑达成', exact: true }).count();
+  const progress = async () => {
+    const { items }: GoalList = await data('GET', '/goals');
+    const goal = items.find(item => path === '/goals/' + item.goalId);
+    if (!goal) throw new Error('目标列表未返回当前目标');
+    const { done, total } = goal.milestones;
+    return done + ' / ' + total;
+  };
+  const before = await progress();
   const milestoneEntry = page.getByRole('button', { name: '里程碑「完成 MySQL 面试题」更多操作' });
   await milestoneEntry.click();
   await page.getByRole('menuitem', { name: '永久删除' }).click();
@@ -122,7 +130,7 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
   await milestone.getByRole('button', { name: '永久删除', exact: true }).click();
   const milestoneResult = await page.getByRole('status').filter({ hasText: '已永久删除里程碑' }).textContent();
   await milestoneEntry.waitFor({ state: 'hidden' });
-  const after = await progress.getAttribute('aria-valuetext');
+  const after = await progress();
   const deletedFocus = await activeLabel(page);
   const milestoneResultLayout = await capture(page, page.getByRole('main'), 'X13 里程碑删除结果', info);
   const milestoneHistory = await readHistory(/永久删除里程碑「已删除的里程碑」/);
@@ -151,7 +159,7 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
 
   expect(JSON.stringify({ blockerDetails, blockedActions, blockedLayout, phaseRestored,
     phaseLayout, phaseResult, phaseResultLayout, phaseHistory, beforeExpand, match, note, milestoneLayout, milestoneRestored,
-    milestoneResult, milestoneResultLayout, progress: [before, after], milestoneHistory, stayedOnDetail, deletedFocus,
+    milestoneResult, milestoneResultLayout, duplicateProgress, progress: [before, after], milestoneHistory, stayedOnDetail, deletedFocus,
     goalBlockLayout, blockedSuggestions: [activeSuggestion, completedSuggestion, archivedSuggestion] },
     null, 2) + '\n').toMatchSnapshot('goal-deletion-browser.json');
 });

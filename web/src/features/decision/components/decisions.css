@@ -42,7 +42,7 @@
   max-width: min(292px, 70vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .decision-reference, .decision-reference:visited { color: var(--color-muted-foreground); }
-a.decision-reference:hover { text-decoration: underline; }
+a.decision-reference:hover { color: var(--color-primary); }
 .decision-empty { display: grid; justify-items: center; gap: 4px; color: var(--color-muted-foreground); }
 .decision-empty strong { color: var(--color-foreground); }
 .decision-loading { display: grid; gap: 12px; }

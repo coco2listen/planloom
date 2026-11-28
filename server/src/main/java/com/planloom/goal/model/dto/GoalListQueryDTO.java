@@ -74,6 +74,9 @@ public record GoalListQueryDTO(
         /** 按更新时间。 */
         UPDATED_AT,
 
+        /** 按创建时间。 */
+        CREATED_AT,
+
         /** 按投入。 */
         INVESTMENT,
 

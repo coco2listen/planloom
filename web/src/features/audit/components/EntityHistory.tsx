@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -21,8 +21,8 @@ export function HistoryCard({ type, id, entries }: { type: 'GOAL' | 'TASK'; id: 
   </section>;
 }
 
-export function EntityHistory({ type, id, trigger = '变更历史', heading = false }: {
-  type: HistoryEntityType; id: string; trigger?: string; heading?: boolean;
+export function EntityHistory({ type, id, trigger = '变更历史', heading = false, showChevron = false }: {
+  type: HistoryEntityType; id: string; trigger?: string; heading?: boolean; showChevron?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const history = useEntityHistory(type, id, open);
@@ -51,7 +51,9 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
 
   return <Dialog modal={goal} open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
-      <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">{trigger}</button>
+      <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">
+        {trigger}{showChevron && <ChevronRight size={14} aria-hidden="true" />}
+      </button>
     </DialogTrigger>
     <DialogContent className="entity-history-dialog" data-entity={type} aria-describedby={undefined} showCloseButton={false}
       overlayClassName={goal ? 'ui-dialog-scrim' : undefined}>

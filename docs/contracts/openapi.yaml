@@ -4167,7 +4167,7 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/GoalSort'
-        description: Default PRIORITY (then deadline ascending, no deadline last).
+        description: Default PRIORITY (then deadline ascending, no deadline last). CREATED_AT sorts by creation time, newest first.
       responses:
         '200':
           description: Success.
@@ -14726,6 +14726,7 @@ components:
       - PRIORITY
       - DEADLINE
       - UPDATED_AT
+      - CREATED_AT
       - INVESTMENT
       - NAME
     TaskSort:
@@ -15641,6 +15642,7 @@ components:
       - tasks
       - totalInvestmentSeconds
       - monthInvestmentSeconds
+      - createdAt
       - updatedAt
       properties:
         goalId:
@@ -15690,6 +15692,9 @@ components:
           - 'null'
           minimum: 0
           description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
+        createdAt:
+          type: string
+          format: date-time
         updatedAt:
           type: string
           format: date-time

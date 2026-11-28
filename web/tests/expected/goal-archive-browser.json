@@ -6,6 +6,7 @@
     "已取消",
     "已归档"
   ],
+  "visibleArchiveLabels": [],
   "differentStatus": "共 1 个",
   "completionOnly": "完成的方案",
   "undoArchive": "已撤销归档「淘汰的方案」",

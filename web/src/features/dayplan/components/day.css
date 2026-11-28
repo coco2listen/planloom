@@ -214,7 +214,7 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 
 .day-selected-heading { justify-content: space-between; }
 .day-selected-heading h2 { line-height: var(--leading-lg); font-weight: var(--font-weight-semibold); }
-.day-task-link:hover, .day-task-link:focus-visible { color: var(--color-primary); text-decoration: underline; }
+.day-task-link:hover, .day-task-link:focus-visible { color: var(--color-primary); }
 .day-selected-heading .day-saved { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 1px; color: var(--color-muted-foreground); }
 .day-saved svg { color: var(--color-success-foreground); }
 .day-detail-tag {

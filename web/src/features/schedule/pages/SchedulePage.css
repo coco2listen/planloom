@@ -83,7 +83,7 @@
 }
 
 .schedule-week-menu { color: var(--color-ui-primary); }
-.schedule-week-menu:hover { text-decoration: underline; }
+.schedule-week-menu:hover { color: var(--color-ui-accent-strong); }
 .schedule-week-menu svg { color: var(--color-ui-accent-strong); }
 .schedule-week-menu[title="沿用基础"] svg { color: var(--color-ui-secondary); }
 .schedule-removed-weekday { text-decoration: line-through; }
@@ -263,15 +263,7 @@
   font-size: var(--text-ui-label);
 }
 .schedule-tag-references p[role="alert"] { color: var(--color-ui-danger-strong); }
-.schedule-tag-references a { color: var(--color-ui-accent-strong); text-decoration: underline; }
-
-@media (700px < width <= 800px) {
-  .topbar[data-schedule] nav a {
-    gap: var(--spacing-ui-1);
-    padding-inline: var(--spacing-ui-1);
-    white-space: nowrap;
-  }
-}
+.schedule-tag-references a { color: var(--color-ui-accent-strong); font-weight: var(--font-weight-semibold); }
 
 @media (max-width: 640px) {
   .schedule-page { padding-inline: var(--spacing-ui-2); padding-bottom: 150px; }

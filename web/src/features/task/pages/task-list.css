@@ -98,7 +98,7 @@
   max-width: calc(100% - 48px);
   font-size: var(--text-sm);
 }
-.task-toast a { text-decoration: underline; color: var(--color-primary); }
+.task-toast a { font-weight: var(--font-weight-semibold); color: var(--color-primary); }
 @media (max-width: 950px) {
   .task-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .task-table-header { display: none; }

@@ -1,14 +1,12 @@
-.goal-page { padding: 12px 32px 48px; }
+.goal-page { padding-block: 12px 48px; }
+.goal-page.page-frame {
+  max-inline-size: calc(896px + 2 * var(--goal-page-inset));
+  padding-inline: var(--goal-page-inset);
+}
 .goal-page .page-title { font-size: 24px; line-height: 32px; }
 .goal-milestone small { display: block; }
 .goal-badge[data-status-size="sm"] { line-height: inherit; }
 .goal-overdue { color: var(--color-destructive); }
-.goal-progress-bar { display: grid; gap: 3px; width: min(116px, 100%); margin-bottom: 3px; }
-.goal-progress-bar > span { display: block; height: 4px; border-radius: var(--radius-full); background: var(--color-border); }
-.goal-progress-bar > span[data-achieved="true"] { background: var(--color-success); }
-@media (max-width: 740px) {
-  .goal-page { padding-inline: 16px; }
-}
 
 .goal-conditions { margin-block: 6px; display: grid; gap: 4px; }
 .goal-conditions li { padding-block: 6px; border-top: 1px solid var(--color-border); }

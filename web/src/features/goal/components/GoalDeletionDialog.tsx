@@ -245,7 +245,7 @@ function DeletionImpact({ preview, kind, targetId, object }: {
               <ul role="list" className="flex flex-col gap-1">
                 {blocker.taskDependencies.map(({ task, dependentTask }) => <li key={task.id + '-' + dependentTask.id}>
                   <Link to="/tasks/$taskId" params={{ taskId: dependentTask.id }} target="_blank" rel="noopener noreferrer"
-                    className="text-primary underline underline-offset-2">{dependentTask.name}</Link> 强制依赖「{task.name}」。
+                    className="text-primary font-semibold hover:text-primary-hover">{dependentTask.name}</Link> 强制依赖「{task.name}」。
                 </li>)}
               </ul>
               <p>在 Goal Planning 处理这些依赖，再刷新预览。</p>
@@ -259,7 +259,7 @@ function DeletionImpact({ preview, kind, targetId, object }: {
                 {blocker.draftTaskReferences.map(({ task, draftId, businessDate, planItemId }) =>
                   <li key={draftId + '-' + (planItemId ?? task.id)}>
                     <Link to="/day/$date/draft" params={{ date: businessDate }} target="_blank" rel="noopener noreferrer"
-                      className="text-primary underline underline-offset-2">{businessDate} 草稿</Link>
+                      className="text-primary font-semibold hover:text-primary-hover">{businessDate} 草稿</Link>
                     {planItemId ? '已安排' : '列出了未安排任务'}「{task.name}」。
                     {planItemId ? '移除相关计划项或拒绝草稿。' : '更新或拒绝草稿。'}
                   </li>)}

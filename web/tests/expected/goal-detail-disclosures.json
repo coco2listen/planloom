@@ -1,7 +1,11 @@
 {
-  "hiddenBeforeOpening": true,
-  "expandedDescription": "补全数据库原理",
-  "collapsed": "false",
+  "properties": {
+    "currentLevel": "已掌握数据库索引基础",
+    "currentLevelVisible": true,
+    "editVisible": true,
+    "summaryDescriptionCount": 1,
+    "propertyToggleCount": 0
+  },
   "difference": "截止日期 2027-02-28 → 2027-03-31",
   "channels": [
     "Web",

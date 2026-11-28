@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { type GoalDetail } from '../src/features/goal/types/goal'
+import type { GoalDetail, GoalList } from '../src/features/goal/types/goal'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
@@ -96,10 +96,17 @@ test('阶段直接证明在同一面板记录、查看和撤回，引用条件�
 })
 
 test('证明齐备后确认达成，撤回保留达成，纠正后保留重记的证明和历史', async ({ page, service }, info) => {
-  await fixture(page, service)
+  const { path, data } = await fixture(page, service)
   const milestone = page.getByRole('group', { name: milestoneName })
   const condition = row(milestone, serviceCondition)
-  const progress = page.getByRole('progressbar', { name: '里程碑达成', exact: true })
+  const duplicateProgress = await page.getByRole('progressbar', { name: '里程碑达成', exact: true }).count()
+  const progress = async () => {
+    const { items }: GoalList = await data('GET', '/goals')
+    const goal = items.find(item => path === '/goals/' + item.goalId)
+    if (!goal) throw new Error('目标列表未返回当前目标')
+    const { done, total } = goal.milestones
+    return done + ' / ' + total
+  }
   const form = page.getByRole('dialog', { name: '记录成果证明' })
   const route = page.getByRole('button', { name: /^项目实践，/ })
   const confirm = milestone.getByRole('button', { name: '确认达成', exact: true })
@@ -115,7 +122,7 @@ test('证明齐备后确认达成，撤回保留达成，纠正后保留重记�
   await form.getByRole('button', { name: '保存证明' }).click()
   await condition.getByRole('button', { name: '查看证明' }).waitFor()
   await capture(page, info, 'E11')
-  const beforeAchieve = { buttonEnabled: await confirm.isEnabled(), progress: await progress.getAttribute('aria-valuetext'), route: await route.getAttribute('aria-label') }
+  const beforeAchieve = { buttonEnabled: await confirm.isEnabled(), progress: await progress(), route: await route.getAttribute('aria-label') }
   await condition.getByRole('button', { name: '查看证明' }).click()
   const proof = page.getByRole('dialog', { name: '成果证明', exact: true })
   await proof.getByRole('button', { name: '重新记录' }).click()
@@ -145,7 +152,7 @@ test('证明齐备后确认达成，撤回保留达成，纠正后保留重记�
   const afterWithdraw = {
     status: await milestone.getByText('已达成', { exact: true }).innerText(),
     problem: await milestone.getByText('当前证明存在问题；已达成状态不会自动撤销').innerText(),
-    progress: await progress.getAttribute('aria-valuetext'),
+    progress: await progress(),
     route: await route.getAttribute('aria-label'),
   }
   await capture(page, info, 'E19')
@@ -163,7 +170,7 @@ test('证明齐备后确认达成，撤回保留达成，纠正后保留重记�
   await confirm.waitFor()
   const afterCorrection = {
     status: await milestone.getByText('未达成', { exact: true }).textContent(),
-    progress: await progress.getAttribute('aria-valuetext'),
+    progress: await progress(),
     route: await route.getAttribute('aria-label'),
   }
   await capture(page, info, 'S4')
@@ -178,6 +185,6 @@ test('证明齐备后确认达成，撤回保留达成，纠正后保留重记�
     await entry.waitFor()
     events.push({ title: await entry.getByText(title, { exact: true }).innerText(), source: await entry.getByText('Web', { exact: true }).innerText() })
   }
-  expect(JSON.stringify({ initial, beforeAchieve, prefilled, achieveImpact, afterWithdraw, correctImpact, afterCorrection, retained, events }, null, 2) + '\n')
+  expect(JSON.stringify({ duplicateProgress, initial, beforeAchieve, prefilled, achieveImpact, afterWithdraw, correctImpact, afterCorrection, retained, events }, null, 2) + '\n')
     .toMatchSnapshot('goal-redesign-milestone-evidence.json')
 })

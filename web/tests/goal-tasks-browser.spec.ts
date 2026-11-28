@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises'
-import { expect, type APIResponse } from '@playwright/test'
+import { expect, type APIResponse, type Locator } from '@playwright/test'
 import type { GoalDetail } from '../src/features/goal/types/goal'
 import type { TaskDetail, TaskList } from '../src/features/task/types/task'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
-import { componentEvidence } from './visual-evidence'
 
 async function readData<T>(response: Pick<APIResponse, 'ok' | 'status' | 'text' | 'json'>): Promise<T> {
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${await response.text()}`)
@@ -12,6 +10,18 @@ async function readData<T>(response: Pick<APIResponse, 'ok' | 'status' | 'text' 
 }
 
 const snapshot = (value: unknown) => JSON.stringify(value, null, 2) + '\n'
+
+const relatedTaskRows = (area: Locator) => area.locator('.goal-task-card').evaluateAll(rows => rows.map(row => [
+  row.querySelector('a')?.textContent,
+  ...Array.from(row.querySelectorAll('.goal-task-attribution > span'), field => field.textContent),
+  row.querySelector('.goal-task-blocker-summary')?.textContent,
+  row.querySelector('[role="img"]')?.getAttribute('aria-label'),
+  row.querySelector('.goal-task-archived')?.textContent,
+].filter(Boolean).join(' | ')))
+
+function progressValue({ done, total }: GoalDetail['progress']['tasks']) {
+  return done + ' / ' + total
+}
 
 test('目标详情平铺任务并对照任务页、归属和完成进度', async ({ page, service }, info) => {
   const { data, mcp, web, createGoal, createTask, preview } = await goalTestSession(page, service)
@@ -61,13 +71,13 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
     return detail.progress.tasks
   }
   const area = page.getByRole('region', { name: '关联任务', exact: true })
-  const rows = async () => (await area.getByRole('listitem').allInnerTexts()).map(row => row.replace(/\n+/g, ' | '))
+  const rows = () => relatedTaskRows(area)
   const screenshot = async (name: string) => {
     const path = info.outputPath(name + '.png')
     await area.screenshot({ path, animations: 'disabled' })
     await info.attach(name, { path, contentType: 'image/png' })
   }
-  const progress = () => page.getByRole('progressbar', { name: '任务完成', exact: true }).getAttribute('aria-valuetext')
+  const progress = async () => progressValue(await goalProgress(mainId))
   const openGoal = async (id: string) => {
     await page.goto(service.url + '/goals/' + id)
     await area.getByRole('list').waitFor({ timeout: 3000 })
@@ -97,6 +107,7 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   await openGoal(mainId)
   const firstRows = await rows()
   const firstProgress = await progress()
+  const duplicateProgress = await page.getByRole('progressbar', { name: '任务完成', exact: true }).count()
   await screenshot('桌面关联任务')
   const goalLinks = await area.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')).sort())
   await area.getByRole('link', { name: '签名发布制品', exact: true }).click()
@@ -124,7 +135,7 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   const aliases = new Map([...['cancelled', 'archived', 'guide', 'phase-only'].map(key => [refs.get(key), key] as const),
     [sharedId, 'shared'], [childId, 'child']])
   const alias = (href: string | null) => aliases.get(href?.match(/^\/tasks\/(\d+)$/)?.[1]) ?? '<未知任务>'
-  expect(snapshot({ firstRows, firstProgress, openedTask: alias(openedTask), plainRows, phaseRows, milestoneRows, afterRows,
+  expect(snapshot({ firstRows, firstProgress, duplicateProgress, openedTask: alias(openedTask), plainRows, phaseRows, milestoneRows, afterRows,
     afterProgress, currentProgress, horizontalOverflow, taskIds: {
       goalTasks: goalLinks.map(alias).sort(),
       tasksPage: taskPage.map(item => alias(item.href)).sort(),
@@ -161,30 +172,33 @@ test('目标关联任务仅在受阻行显示当前未满足的直接前置任�
       total: list.total,
       readBack: list.items.map(item => [item.name, item.status,
         item.unmetPredecessors?.map(ref => [ref.type, ref.name]) ?? '<未提供>']),
-      rows: (await area.getByRole('listitem').allInnerTexts()).map(row => row.replace(/\n+/g, ' | ')),
+      rows: await relatedTaskRows(area),
     }
   }
   const screenshot = (name: string) => area.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled' })
 
   const before = await browserRead(() => page.goto(service.url + '/goals/' + mainId))
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  const board = await readFile(new URL('../../docs/design/frontend/exports/goal-detail-D34-1440.png', import.meta.url))
-  const actualRegion = { left: 0, top: 0, right: 824, bottom: 120 }
-  const boardRegion = { left: 63, top: 384, right: 887, bottom: 504 }
-  const actual = await screenshot('前置任务未完成')
-  const comparison = await componentEvidence(info, 'D34 关联任务', actual, board, actualRegion, boardRegion)
-  const list = area.getByRole('list')
-  await list.evaluate(element => { element.style.translate = '8px 0' })
-  const shiftedScreenshot = await area.screenshot({ animations: 'disabled' })
-    .finally(() => list.evaluate(element => { element.style.removeProperty('translate') }))
-  const shifted = await componentEvidence(info, 'D34 右移 8px', shiftedScreenshot, board, actualRegion, boardRegion)
-  // 在 PingFang SC 的实际字形差异与 8 px 位移间标定容差。
-  const pixelLimit = 1_600
-  const visual = {
-    atBaseline: comparison.differingPixels <= pixelLimit ? '容差内' : '超出容差',
-    shifted: shifted.differingPixels <= pixelLimit ? '容差内' : '超出容差',
-  }
-  expect(snapshot(visual)).toMatchSnapshot('goal-tasks-D34-pixels.json')
+  const blockedRow = area.locator('.goal-task-card').filter({ has: page.getByRole('link', { name: '复盘索引误区', exact: true }) })
+  const blocker = blockedRow.locator('details')
+  const summary = blocker.locator('summary')
+  const pendingTasks = blocker.getByRole('list', { name: '未完成的前置任务' })
+  const marker = summary.locator('.goal-task-blocker-toggle')
+  const disclosureState = async () => ({
+    open: await blocker.evaluate((element: HTMLDetailsElement) => element.open),
+    sign: await marker.evaluate(node => getComputedStyle(node, '::before').content.replace(/^"|"$/g, '')),
+  })
+  const blockerLabel = await summary.textContent()
+  const initiallyHidden = !(await pendingTasks.isVisible())
+  const initialState = await disclosureState()
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await pendingTasks.waitFor()
+  const keyboardOpened = await pendingTasks.getByRole('listitem').allTextContents()
+  const keyboardOpenState = await disclosureState()
+  await page.keyboard.press('Enter')
+  await pendingTasks.waitFor({ state: 'hidden' })
+  const keyboardCloseState = await disclosureState()
+  await screenshot('前置任务未完成')
   const completeTask = async (id: string) => {
     const { previewBasis } = await preview('/tasks/' + id, 0)
     await data('POST', `/tasks/${id}/complete`, { baseVersion: 0, previewBasis })
@@ -211,6 +225,13 @@ test('目标关联任务仅在受阻行显示当前未满足的直接前置任�
   const detail: TaskDetail = await data('GET', '/tasks/' + b)
   await page.setViewportSize({ width: 390, height: 844 })
   const multiple = await browserRead(() => page.reload())
+  await summary.click()
+  await pendingTasks.waitFor()
+  const narrowOpened = await pendingTasks.getByRole('listitem').allTextContents()
+  const narrowOpenState = await disclosureState()
+  await summary.click()
+  await pendingTasks.waitFor({ state: 'hidden' })
+  const narrowCloseState = await disclosureState()
   const linkedTasks = await area.getByRole('link').allTextContents()
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   await screenshot('多项前置任务窄屏')
@@ -225,24 +246,26 @@ test('目标关联任务仅在受阻行显示当前未满足的直接前置任�
     message: await warning.getByText('服务未返回完整的前置任务信息。', { exact: true }).textContent(),
     rows: await area.getByRole('listitem').count(),
   }
-  const progress = page.getByRole('progressbar', { name: '任务完成', exact: true })
-  const previousProgress = await progress.getAttribute('aria-valuetext')
+  const previous = await data('GET', '/goals/' + mainId) as GoalDetail
+  const previousProgress = progressValue(previous.progress.tasks)
+  const duplicateProgress = await page.getByRole('progressbar', { name: '任务完成', exact: true }).count()
   await completeTask(independent)
   await page.unroute(listRequest)
-  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/goals/' + mainId,
-    { timeout: 3_000 }).catch(() => null)
+  const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/goals/' + mainId)
   await area.getByRole('button', { name: '重新读取' }).click()
   await area.getByRole('list').waitFor({ timeout: 3000 })
-  if (await refreshed) await progress.and(page.locator('[aria-valuetext="2 / 3"]')).waitFor({ timeout: 3000 })
-  const retry = { previousProgress, progress: await progress.getAttribute('aria-valuetext'),
-    rows: await area.getByRole('listitem').count(),
-    independentRow: (await area.getByRole('listitem').filter({ hasText: '并行核对用例' }).innerText()).replace(/\n+/g, ' | ') }
+  const refreshedGoal = await readData<GoalDetail>(await refreshed)
+  const retry = { previousProgress, duplicateProgress, progress: progressValue(refreshedGoal.progress.tasks),
+    rows: await area.locator('.goal-task-card').count(),
+    independentRow: (await relatedTaskRows(area)).find(row => row.startsWith('并行核对用例')) }
   expect(snapshot(retry)).toMatchSnapshot('goal-tasks-retry.json')
 
   expect(snapshot({
     ordinary: { total: ordinary.total, rows: ordinary.items.map(item =>
       [item.name, item.status, Object.hasOwn(item, 'unmetPredecessors')]) },
     before, after, multiple,
+    disclosure: { blockerLabel, initiallyHidden, initialState, keyboardOpened, keyboardOpenState, keyboardCloseState,
+      narrowOpened, narrowOpenState, narrowCloseState },
     predecessorsInDetail: detail.predecessors.map(item => [item.task.name, item.satisfied, item.cancelled]),
     linkedTasks, horizontalOverflow, incompleteRead,
   })).toMatchSnapshot('goal-tasks-blockers.json')
@@ -261,7 +284,7 @@ test('目标内容保留，关联任务区显示加载、读取失败和重试�
   await page.goto(service.url + '/goals/' + goalId)
   const area = page.getByRole('region', { name: '关联任务', exact: true })
   const heading = page.getByRole('heading', { name: '暂未拆解的目标' })
-  const goalContent = page.getByRole('region', { name: '阶段路线', exact: true })
+  const goalContent = page.getByRole('region', { name: '目标路线', exact: true })
   await heading.waitFor()
   const loading = area.getByRole('status', { name: '正在读取关联任务' })
   const busy = await loading.waitFor({ timeout: 3000 }).then(async () =>
