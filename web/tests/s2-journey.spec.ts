@@ -1,4 +1,5 @@
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
+import { openDayExecution } from './day-plan-interactions';
 import type { DayPlanItemVO, DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { Decision, DecisionList } from '../src/features/decision/types/decision'
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution'
@@ -144,6 +145,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const planRunning = await webGet<DayPlanVO>('/days/' + nextDay)
   await service.setClock(nextDay + 'T01:15:00Z')
   await page.reload()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '执行状态', exact: true }).click()
   await page.getByRole('menuitemradio', { name: '已完成', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '把「' + parentName + '」标为已完成' })
@@ -156,7 +158,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const completed = await read<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(completing)
   await dialog.waitFor({ state: 'hidden' })
   const planAfter = await webGet<DayPlanVO>('/days/' + nextDay)
-  await page.getByText('已完成 1', { exact: true }).waitFor()
+  await page.locator('.day-formal-plan-item').getByText('已完成', { exact: true }).waitFor()
 
   await page.getByRole('link', { name: parentName, exact: true }).click()
   const sequence = page.locator('.task-review-sequence')

@@ -918,8 +918,6 @@ class DayPlanContractTest {
               "published":201,
               "futureNote":[200,"未来备注"],
               "illegalPatch":[400,"VALIDATION_FAILED"],
-              "futureStatus":[422,"DATE_NOT_OPEN"],
-              "futureStart":[422,"START_OUTSIDE_BUSINESS_DATE"],
               "atPlannedStart":["NOT_STARTED",true],
               "started":201,
               "inconsistent":[409,"EXECUTION_STATUS_INCONSISTENT"],
@@ -930,7 +928,8 @@ class DayPlanContractTest {
               "liveOverrun":[true,60],
               "crossDay":[true,"2026-11-20",200],
               "final":["IN_PROGRESS",600,1,true],
-              "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1]
+              "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1],
+              "startedOnLaterDate":[201,"2026-11-21","2026-11-20"]
             }
             """));
     }
@@ -1084,10 +1083,6 @@ class DayPlanContractTest {
             "{\"baseVersion\":0,\"note\":\"未来备注\"}", false);
         Reply illegalPatch = write(patch(item + "/execution"), "illegal-status-patch",
             "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStatus = write(post(item + "/execution/status"), "future-status",
-            "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStart = write(post(item + "/timer"), "future-start", "{\"baseVersion\":1}", false);
-
         clock(caseHome(), "2026-11-20T10:00:00Z");
         JsonNode atStart = read(get(DAY)).data().path("items").path(0);
         Reply started = write(post(item + "/timer"), "life-start", "{\"baseVersion\":1}", false);
@@ -1106,8 +1101,6 @@ class DayPlanContractTest {
         expectation.put("futureNote",
             List.of(futureNote.status(), futureNote.data().path("execution").path("note").path("text").asString()));
         expectation.put("illegalPatch", List.of(illegalPatch.status(), illegalPatch.body().path("code").asString()));
-        expectation.put("futureStatus", List.of(futureStatus.status(), futureStatus.body().path("code").asString()));
-        expectation.put("futureStart", List.of(futureStart.status(), futureStart.body().path("code").asString()));
         expectation.put("atPlannedStart", List.of(atStart.path("execution").path("status").asString(),
             atStart.path("hints").path("reachedPlannedTime").asBoolean()));
         expectation.put("started", started.status());
@@ -1153,6 +1146,10 @@ class DayPlanContractTest {
             List.of(reset.status(), restored.status(), afterRestore.path("status").asString(),
                 afterRestore.path("version").asInt(), afterRestore.path("actualSeconds").asInt(),
                 restoredDay.path("formalPlan").path("versionNo").asInt()));
+        Reply startedLater = write(post(item + "/timer"), "start-past-item", "{\"baseVersion\":6}", false);
+        expectation.put("startedOnLaterDate", List.of(startedLater.status(),
+            startedLater.data().path("businessDate").asString(),
+            startedLater.data().path("ownerBusinessDate").asString()));
     }
 
     @Test

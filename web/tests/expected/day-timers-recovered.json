@@ -31,6 +31,18 @@
       "live": false
     }
   ],
+  "进度环": [
+    {
+      "percent": "50",
+      "description": "已用 5 分钟 · 剩余 4 分钟",
+      "overtime": "false"
+    },
+    {
+      "percent": "100",
+      "description": "已用 11 分钟 · 超时 1 分钟",
+      "overtime": "true"
+    }
+  ],
   "停止": {
     "focus": {
       "tag": "BUTTON",

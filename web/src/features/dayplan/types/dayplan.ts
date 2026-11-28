@@ -169,6 +169,7 @@ export interface DayPlanVO {
   freeSlots: FreeSlotVO[];
   items: DayPlanItemVO[];
   unplannedActivities: UnplannedActivityVO[];
+  scheduleActivities?: UnplannedActivityVO[];
   statusCounts: ExecutionStatusCountsVO;
   runningTimer?: ExecutionSegmentVO;
   scheduleException?: ScheduleExceptionVO;

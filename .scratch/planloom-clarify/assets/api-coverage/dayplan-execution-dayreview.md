@@ -29,6 +29,14 @@
 
 页面读取统一在一个只读事务内完成，使用同一个 `now`。写入成功后，页面重新读取所在页面的聚合模型（ticket 48 Q13）。
 
+## 作息卡与跨日期执行
+
+| 场景 | 契约覆盖 | 实现入口 |
+|---|---|---|
+| 作息卡备注与计时 | `getDayPlan.scheduleActivities`、`ensureScheduleActivity`、`updateUnplannedActivity`、`startUnplannedActivityTimer` | 日计划桌面侧栏及窄屏抽屉 |
+| 任意日期的正式计划项执行 | `startPlanItemTimer`、`updatePlanItemExecutionStatus`、`completePlanItemWithTask` | 原计划项的计时和状态操作 |
+| 跨日期事实归属 | `ExecutionSegmentVO.businessDate` 和 `ownerBusinessDate`；日复盘汇总按实际日期 | 原卡保留执行详情，统计及复盘汇总使用真实开始日期 |
+
 ## day-plan（34 张）
 
 | 页面 | UI 元素或交互 | 所需数据或操作 | operationId | DTO/VO | 覆盖状态 |
@@ -40,7 +48,7 @@
 | day-plan | AI 安排理由 | 计划项的 AI 理由；发布后 Web 新增的项没有 | `getDayPlan` | `DayPlanItemVO.aiReason` | 已覆盖 |
 | day-plan | 「补充A 今天没有正式计划」 | 没有正式计划；仍可记录计划外活动 | `getDayPlan` | `formalPlan` 缺省；`day.allowedActions` 含 `CREATE_UNPLANNED_ACTIVITY` | 已覆盖 |
 | day-plan | 「补充B 未来日期有待审核草稿」：AI 更新时间、之后有 Web 修改、冲突数、「审阅草稿」 | 草稿摘要 | `getDayPlan` | `DraftSummaryVO` | 已覆盖 |
-| day-plan | 「未来日期 正式计划只允许备注」：执行字段禁用、「已有执行事实（备注），不能删除」 | 禁用原因 | `getDayPlan` | `blockedActions`（`FUTURE_DATE_NOTE_ONLY`；`DELETE` + `HAS_EXECUTION_FACTS` + `facts: [NOTE]`） | 已覆盖 |
+| day-plan | 「未来日期 正式计划」：支持计时、状态和备注，禁用人工补录；已有执行事实时不能删除 | 禁用原因 | `getDayPlan` | `blockedActions`（`FUTURE_DATE_NOTE_ONLY`；`DELETE` + `HAS_EXECUTION_FACTS` + `facts: [NOTE]`） | 已覆盖 |
 | day-plan | 「过去业务日 计划层冻结」：「业务日已结束，计划已冻结」，执行仍可补录与修正 | 冻结标记与计划层操作禁用 | `getDayPlan` | `day.planLayerFrozen`；`blockedActions` 含 `PLAN_LAYER_FROZEN` | 已覆盖 |
 | day-plan | 「作息未配置」提示、「前往作息配置」 | 作息配置状态 | `getDayPlan` | `day.scheduleConfigured`；跳转不需要接口 | 已覆盖 |
 | day-plan | 「未结束计时提醒」：其他业务日仍在运行的计时；「查看 11月15日」「现在停止」「修正结束时刻」 | 运行中计时；停止或修正 | `getDayPlan`、`stopTimer` | `runningTimer`（`ExecutionSegmentVO`）、`StopTimerDTO` | 已覆盖 |

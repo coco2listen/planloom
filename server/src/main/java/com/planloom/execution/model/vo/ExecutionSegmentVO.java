@@ -19,6 +19,7 @@ import java.time.OffsetDateTime;
  */
 public record ExecutionSegmentVO(
     @NotNull @Valid LocalDate businessDate,
+    @JsonInclude(JsonInclude.Include.NON_NULL) LocalDate ownerBusinessDate,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Valid OffsetDateTime endedAt,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String ownerId,
     @NotNull String ownerName,

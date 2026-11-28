@@ -1,0 +1,169 @@
+{
+  "future": {
+    "timerDisabled": false,
+    "timerRound": true,
+    "noticeVisible": false,
+    "planHeadingVisible": false,
+    "contentWidth": 1120,
+    "addBackground": "rgba(0, 0, 0, 0)",
+    "addAtEnd": true
+  },
+  "surfaces": {
+    "selected": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "color(srgb 0.396392 0.334118 0.546824)"
+    },
+    "unselected": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "color(srgb 0.776314 0.762431 0.830039)"
+    },
+    "detail": {
+      "background": "rgba(0, 0, 0, 0)",
+      "border": "rgb(184, 196, 200)"
+    }
+  },
+  "geometry": [
+    {
+      "width": 1280,
+      "overflow": 0,
+      "frameTopDelta": 0,
+      "widths": [
+        724,
+        852
+      ],
+      "leftDelta": 0,
+      "toggleDelta": [
+        0,
+        0
+      ],
+      "keptFocus": true,
+      "returnedFocus": true
+    },
+    {
+      "width": 900,
+      "overflow": 0,
+      "frameTopDelta": 0,
+      "widths": [
+        556,
+        684
+      ],
+      "leftDelta": 0,
+      "toggleDelta": [
+        0,
+        0
+      ],
+      "keptFocus": true,
+      "returnedFocus": true
+    }
+  ],
+  "listHover": {
+    "decoration": "none",
+    "focusVisible": false,
+    "outlineStyle": "none"
+  },
+  "listFocus": {
+    "decoration": "none",
+    "focusVisible": true,
+    "outlineStyle": "solid"
+  },
+  "listSelected": {
+    "pressed": "true",
+    "decoration": "none"
+  },
+  "nodeAlignment": {
+    "multiline": true,
+    "centerDelta": 0
+  },
+  "groups": [
+    [
+      "空时段 07:00–09:00 · 学习",
+      "空时段 09:00–10:00 · 学习"
+    ],
+    [
+      "空时段 11:00–17:00 · 学习",
+      "空时段 17:00–21:00 · 未安排"
+    ]
+  ],
+  "fixed": "21:00–次日 00:30210 分钟休息固定占用",
+  "detailOnlyGoal": [
+    0,
+    true
+  ],
+  "completed": {
+    "background": "rgb(236, 229, 250)",
+    "timerCanStart": true
+  },
+  "responsive": [
+    {
+      "width": 720,
+      "overflow": 0,
+      "inlineDetail": true,
+      "timelineButton": true,
+      "add": true,
+      "addInDateRow": true
+    },
+    {
+      "width": 719,
+      "overflow": 0,
+      "inlineDetail": false,
+      "timelineButton": true,
+      "add": true,
+      "addInDateRow": true
+    },
+    {
+      "width": 632,
+      "overflow": 0,
+      "inlineDetail": false,
+      "timelineButton": true,
+      "add": true,
+      "addInDateRow": true
+    },
+    {
+      "width": 390,
+      "overflow": 0,
+      "inlineDetail": false,
+      "timelineButton": true,
+      "add": true,
+      "addInDateRow": false
+    },
+    {
+      "width": 320,
+      "overflow": 0,
+      "inlineDetail": false,
+      "timelineButton": true,
+      "add": true,
+      "addInDateRow": false
+    }
+  ],
+  "mobile": {
+    "overflow": 0,
+    "menuActions": [
+      "调整当日作息",
+      "版本历史",
+      "草稿历史"
+    ],
+    "menuFocus": true,
+    "timelineSelected": {
+      "pressed": "true",
+      "decoration": "none"
+    },
+    "timelineHover": {
+      "decoration": "none",
+      "focusVisible": false,
+      "outlineStyle": "none"
+    },
+    "timelineFocus": {
+      "decoration": "none",
+      "focusVisible": true,
+      "outlineStyle": "solid"
+    },
+    "timelineCompleted": {
+      "background": "rgb(236, 229, 250)",
+      "label": true
+    },
+    "scrolled": true,
+    "closeHit": true,
+    "returnedFocus": true,
+    "selected": "true"
+  }
+}

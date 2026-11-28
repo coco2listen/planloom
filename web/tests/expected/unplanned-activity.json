@@ -151,66 +151,28 @@
       {
         "width": 1440,
         "overflow": 0,
-        "initialAlignment": [
-          0,
-          0
-        ],
-        "stickyTops": [
-          16,
-          16
-        ],
-        "internalScroll": [
-          0,
-          0
-        ],
-        "horizontalMotion": [
-          0,
-          0
-        ]
+        "insideViewport": true,
+        "internalScroll": false
       },
       {
         "width": 1366,
         "overflow": 0,
-        "initialAlignment": [
-          0,
-          0
-        ],
-        "stickyTops": [
-          16,
-          16
-        ],
-        "internalScroll": [
-          0,
-          0
-        ],
-        "horizontalMotion": [
-          0,
-          0
-        ]
+        "insideViewport": true,
+        "internalScroll": false
       }
     ],
     "long": [
       {
         "width": 1440,
         "overflow": 0,
-        "exceedsViewport": true,
-        "stickyBottomGap": 16,
-        "reverseUpShift": 40,
-        "reverseDownShift": -20,
-        "returnUpTop": 16,
-        "internalScroll": 0,
-        "horizontalMotion": 0
+        "insideViewport": true,
+        "internalScroll": true
       },
       {
         "width": 1366,
         "overflow": 0,
-        "exceedsViewport": true,
-        "stickyBottomGap": 16,
-        "reverseUpShift": 40,
-        "reverseDownShift": -20,
-        "returnUpTop": 16,
-        "internalScroll": 0,
-        "horizontalMotion": 0
+        "insideViewport": true,
+        "internalScroll": true
       }
     ]
   }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
@@ -149,6 +150,7 @@ test('计划外活动更改复习关联并在详情展示冻结范围', async ({
   })
   await page.goto(service.url + '/day/' + date)
   await page.getByRole('button', { name: activityName, exact: true }).click()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '编辑活动', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '编辑计划外活动', exact: true })
   await dialog.getByRole('switch', { name: '标记为复习' }).check()

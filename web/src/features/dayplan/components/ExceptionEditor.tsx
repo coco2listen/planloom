@@ -29,6 +29,18 @@ type ExceptionEditorProps = {
 
 export function ExceptionEditor(props: ExceptionEditorProps) {
   const { day, existing, close, suspended } = props;
+  const [restoreFocus] = useState(() => {
+    const trigger = document.activeElement;
+    const controls = trigger?.closest('.day-plan-header-actions');
+    return () => {
+      if (!(trigger instanceof HTMLElement) || trigger === document.body) return true;
+      const target = trigger.isConnected ? trigger : controls?.querySelector<HTMLElement>(
+        '[data-day-overflow-action="schedule"], [data-day-overflow-action="more"]',
+      );
+      target?.focus({ preventScroll: true });
+      return false;
+    };
+  });
   const [original] = useState(existing);
   const [prefill, setPrefill] = useState(original?.slots);
   const effective = useGetEffectiveSchedule(day.businessDate, !original);
@@ -37,9 +49,9 @@ export function ExceptionEditor(props: ExceptionEditorProps) {
     setPrefill(effective.data?.slots ?? []);
   }
   if (prefill) {
-    return <ExceptionForm {...props} existing={original} prefill={prefill} />;
+    return <ExceptionForm {...props} existing={original} prefill={prefill} restoreFocus={restoreFocus} />;
   }
-  return <Dialog title="调整当日作息" close={close}>
+  return <Dialog title="调整当日作息" close={close} restoreFocus={restoreFocus}>
     {effective.isError ? <Feedback error={effective.error}
       retry={suspended ? undefined : () => void effective.refetch()} />
       : <p role="status">正在读取当日作息…</p>}
@@ -47,8 +59,8 @@ export function ExceptionEditor(props: ExceptionEditorProps) {
   </Dialog>;
 }
 
-function ExceptionForm({ day, existing: original, prefill, tags, close, reload, readLatest, suspended }:
-  ExceptionEditorProps & { prefill: EffectiveScheduleDayVO['slots'] }) {
+function ExceptionForm({ day, existing: original, prefill, tags, close, reload, readLatest, suspended, restoreFocus }:
+  ExceptionEditorProps & { prefill: EffectiveScheduleDayVO['slots']; restoreFocus: () => boolean }) {
   const { businessDate, startAt, endAt, zoneId: zone } = day;
   const dayStart = formatLocal(startAt, zone);
   const dayEnd = formatLocal(endAt, zone);
@@ -133,7 +145,7 @@ function ExceptionForm({ day, existing: original, prefill, tags, close, reload, 
     save.reset();
   }
 
-  return <Dialog title={deleting ? `删除 ${businessDate} 作息例外？` : '调整当日作息'}
+  return <Dialog title={deleting ? `删除 ${businessDate} 作息例外？` : '调整当日作息'} restoreFocus={restoreFocus}
     close={close} busy={save.isPending || recovery.reading}>
     <p>{businessDate}{deleting && ' · 删除后恢复使用星期覆盖或基础模板。'}</p>
     {!deleting && <fieldset disabled={suspended || save.isPending || !!retry} className="stack">

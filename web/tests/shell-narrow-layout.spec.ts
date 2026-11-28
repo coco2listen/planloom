@@ -89,26 +89,27 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
     await page.goto(service.url + '/day/2026-11-19')
     const nav = page.getByRole('navigation', { name: '主导航', exact: true })
     const rules = nav.getByRole('link', { name: /规则与决策.*12/ })
+    const badge = page.locator('nav[aria-label="主导航"] a[href="/rules"] .pending-change-nav-badge')
     const date = page.getByRole('button', { name: '打开日期选择器', exact: true })
     const picker = page.getByRole('dialog', { name: '选择业务日期', exact: true })
     await rules.waitFor()
     await date.tap()
     await picker.waitFor()
     await context.setOffline(true)
-    const offline = page.getByRole('button', { name: '服务不可用，刷新状态', exact: true })
+    const offline = page.locator('button.connection[aria-label="服务不可用，刷新状态"]')
     await offline.waitFor()
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     const paused = {
       overflow: await overflow(), picker: await picker.isVisible(), connection: await offline.textContent(),
-      count: await rules.locator('.pending-change-nav-badge').textContent(),
-      countInsideLink: await rules.evaluate(node => {
-        const link = node.getBoundingClientRect()
-        const count = node.lastElementChild!.getBoundingClientRect()
+      count: await badge.textContent(),
+      countInsideLink: await badge.evaluate(node => {
+        const link = node.closest('a')!.getBoundingClientRect()
+        const count = node.getBoundingClientRect()
         return Math.round(count.left) >= Math.round(link.left) && Math.round(count.right) <= Math.round(link.right)
       }),
     }
     await context.setOffline(false)
-    await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+    await page.locator('button.connection[aria-label="已连接，刷新状态"]').waitFor()
     await page.keyboard.press('Escape')
     await picker.waitFor({ state: 'hidden' })
     await rules.tap()

@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { TimeRange } from '../../../types/business-time';
 import type { TaskPredecessor } from '../../task/types/task';
 import type { ResidualTextMatch } from '../../goal/api/route-deletion';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
@@ -12,6 +13,7 @@ import type {
 
 export type CreatePlanItemSegmentDTO = z.output<typeof createPlanItemSegmentSchema>;
 export type CreateUnplannedActivityDTO = z.output<typeof createUnplannedActivitySchema>;
+export type CreateScheduleActivityDTO = { activityTagId: string; timeRange: TimeRange };
 export type CreateUnplannedActivitySegmentDTO = z.output<typeof createUnplannedActivitySegmentSchema>;
 export type ExecutionStatus = z.output<typeof executionStatusSchema>;
 export type StartPlanItemTimerDTO = z.output<typeof startPlanItemTimerSchema>;
@@ -33,6 +35,7 @@ export interface ExecutionSegmentVO {
   ownerId: string;
   ownerName: string;
   businessDate: string;
+  ownerBusinessDate?: string;
   startedAt: string;
   endedAt: string | null;
   state: 'RUNNING' | 'ENDED';
@@ -90,6 +93,7 @@ export interface UnplannedActivityVO extends ExecutionDetailsVO {
   businessDate: string;
   name: string;
   activityTag: ActivityTagRefVO;
+  scheduleTimeRange?: TimeRange;
   task?: TaskRefVO;
   review?: ReviewRoundVO;
   voided: boolean;

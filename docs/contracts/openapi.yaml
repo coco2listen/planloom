@@ -1339,7 +1339,7 @@ paths:
       - execution
       operationId: updatePlanItemExecutionStatus
       summary: 修改计划项执行状态
-      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
+      description: Status is a field of the execution layer and can change on any plan date. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -1395,7 +1395,6 @@ paths:
         '422':
         - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
         '500':
         - INTERNAL_ERROR
         '503':
@@ -1446,7 +1445,7 @@ paths:
       - execution
       operationId: completePlanItemWithTask
       summary: 标为已完成并同时确认任务完成
-      description: 'One transaction: stop the bound timer if needed, set COMPLETED, confirm the linked task through the task Service (incomplete subtasks are shown by the preview; a review sequence starts when the task needs review). Never an internal HTTP call or another module Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it (ticket 49 Q3).'
+      description: 'One transaction: stop the bound timer if needed, set COMPLETED on any plan date, confirm the linked task through the task Service (incomplete subtasks are shown by the preview; a review sequence starts when the task needs review). Never an internal HTTP call or another module Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it (ticket 49 Q3).'
       security:
       - csrfHeader: []
       parameters:
@@ -1502,7 +1501,6 @@ paths:
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
         - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
         - NOT_LINKED_TO_TASK
         '500':
         - INTERNAL_ERROR
@@ -1514,7 +1512,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
+      description: Server time on any plan date. The actual start determines the segment business date. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
       security:
       - csrfHeader: []
       parameters:
@@ -1574,7 +1572,6 @@ paths:
         '422':
         - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
-        - START_OUTSIDE_BUSINESS_DATE
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
@@ -1644,7 +1641,7 @@ paths:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work.
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work. Schedule-backed activities can start on any date. Their segments use the actual start business date.
       security:
       - csrfHeader: []
       parameters:
@@ -2407,6 +2404,63 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/schedule-activities:
+    post:
+      tags:
+      - execution
+      operationId: ensureScheduleActivity
+      summary: 准备作息卡执行记录
+      description: Returns the activity for the schedule card or creates it without changing the formal plan. The card must match an effective non-sleep schedule range on its owner date. Existing records can be retrieved after the schedule changes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleActivityDTO'
+      responses:
+        '200':
+          description: Existing or newly created activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - INVALID_TIME_RANGE
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/days/{businessDate}/unplanned-activities:
     post:
       tags:
@@ -2520,7 +2574,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task.
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task. Schedule-backed activities only accept note changes.
       security:
       - csrfHeader: []
       parameters:
@@ -2581,6 +2635,7 @@ paths:
         - NOT_LINKED_TO_TASK
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
+        - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
         '503':
@@ -12697,6 +12752,23 @@ components:
           type: integer
           format: int64
           minimum: 0
+    CreateScheduleActivityDTO:
+      type: object
+      required: [activityTagId, timeRange]
+      properties:
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        timeRange:
+          type: object
+          required: [startAt, endAt]
+          properties:
+            startAt:
+              type: string
+              format: date-time
+            endAt:
+              type: string
+              format: date-time
     CreateUnplannedActivityDTO:
       type: object
       description: timeRange is optional so an activity can be created before a timer is started (ticket 48 Q27).
@@ -13056,6 +13128,11 @@ components:
         businessDate:
           type: string
           format: date
+          description: Business date of the actual start.
+        ownerBusinessDate:
+          type: string
+          format: date
+          description: The formal plan or schedule card business date, present when it differs from businessDate.
         startedAt:
           type: string
           format: date-time
@@ -13560,6 +13637,9 @@ components:
           description: Activity version, also the version domain of its disposition.
         name:
           type: string
+        scheduleTimeRange:
+          $ref: '#/components/schemas/TimeRange'
+          description: Origin range for an activity on a schedule card.
         activityTag:
           $ref: '#/components/schemas/ActivityTagRefVO'
         task:
@@ -13636,6 +13716,11 @@ components:
           description: Items of the current (or, when frozen, final) plan version.
         unplannedActivities:
           type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityVO'
+        scheduleActivities:
+          type: array
+          description: Materialized execution and notes for schedule cards on this date.
           items:
             $ref: '#/components/schemas/UnplannedActivityVO'
         statusCounts:
@@ -14267,7 +14352,7 @@ components:
           $ref: '#/components/schemas/ExecutionSegmentVO'
     DayReviewSummaryVO:
       type: object
-      description: Four statistics measures (04 Q13); unfinished segments are not counted.
+      description: Four statistics measures (04 Q13). Completed, valid segments contribute to the business date of their actual start.
       required:
       - plannedMinutes
       - plannedActualSeconds
@@ -14316,6 +14401,7 @@ components:
         item:
           $ref: '#/components/schemas/DayPlanItemVO'
         actualMinusPlannedSeconds:
+          description: Cumulative actual time on the original plan item minus its planned duration.
           type:
           - integer
           - 'null'

@@ -263,7 +263,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
             seconds(row.durationMillis()), row.estimatedProgress(),
             segments.getOrDefault(new ExecutionOwner(row.kind(), row.id()), List.of()).stream()
-                .map(segment -> new ExecutionSegmentVO(row.businessDate(), at(segment.getEndedAt(), zone), id,
+                .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
+                    row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
+                    at(segment.getEndedAt(), zone), id,
                     row.title(),
                     row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
                     segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,

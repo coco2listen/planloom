@@ -7,12 +7,12 @@ import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
-import { getDayPlan } from '../../dayplan/api/dayplan';
+import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
 import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
-import { createUnplannedForm, ExecutionDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
+import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { ReviewTimeline, type ReviewSelection } from '../components/ReviewTimeline';
@@ -45,6 +45,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
+  const timerCommandsDisabled = commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery;
   const { returned, remember } = useDayTaskReturn(true, heading);
   const [selection, setSelection] = useState<ReviewSelection | undefined>(() =>
     returned?.selectedId && items.some(row => row.item.planItemId === returned.selectedId)
@@ -53,6 +54,9 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const planItem = active?.kind === 'PLAN_ITEM' ? items.find(row => row.item.planItemId === active.id)?.item : undefined;
   const activity = active?.kind === 'UNPLANNED_ACTIVITY' ? unplannedActivities.find(row => row.unplannedActivityId === active.id) : undefined;
   const zone = day.zoneId;
+  const timerDate = runningTimer?.businessDate ?? date;
+  const timerOrigin = useGetDayPlan(timerDate, { enabled: timerDate !== date });
+  const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
   const past = day.relation === 'PAST';
   const now = Date.now();
 
@@ -91,8 +95,8 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
-        {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} locate={locate}
-          disabled={commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery}
+        {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} timerZone={timerZone} locate={locate}
+          disabled={timerCommandsDisabled}
           correct={segment => void commands.correctReminder(segment.segmentId)}
           stop={segment => void commands.run(stopTimerAction(segment))} />}
         {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
@@ -129,9 +133,14 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             params={{ taskId: planItem.task.taskId }} hash={planItem.review && reviewRoundAnchor(planItem.review)}
             state={{ fromDayView: { date, view: 'review' } }} id={'review-task-' + planItem.planItemId}
             onClick={event => remember(event, planItem.planItemId)} className="day-task-link">{planItem.title}</Link>} />}
-        {activity && <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
-          running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
-          reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />}
+        {activity && (activity.scheduleTimeRange ? <ScheduleActivityDetails key={activity.unplannedActivityId}
+          draftId={activity.unplannedActivityId} activity={activity} date={date} zone={zone} dayRelation={day.relation}
+          schedule={{ name: activity.name, activityTagId: activity.activityTag.activityTagId, range: activity.scheduleTimeRange }}
+          running={runningTimer} runningZone={timerZone} commandsDisabled={commandsDisabled} timerDisabled={timerCommandsDisabled}
+          openForm={commands.openForm} run={commands.run} />
+          : <ExecutionDetails key={activity.unplannedActivityId} activity={activity} tags={enabledTags} zone={zone}
+            running={runningTimer} commandsDisabled={commandsDisabled} openForm={commands.openForm} run={commands.run} refresh={refresh} saved={error == null}
+            reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />)}
       </DaySidebar>
     </div>
     {commands.forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={commands.closeForm}
@@ -167,7 +176,7 @@ function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReview
       </dl>
       <dl className="draft-decision-summary">
         <dt>当前记录</dt>
-        <dd>{formalPlan && `计划内 ${duration(summary.plannedActualSeconds)} · `}
+        <dd>{(formalPlan || summary.itemsWithRecords > 0) && `计划内 ${duration(summary.plannedActualSeconds)} · `}
           计划外 {duration(summary.unplannedActualSeconds)} · 总投入 {duration(summary.totalActualSeconds)}</dd>
       </dl>
       {pendingChecks.length > 0 && <p className="day-alert">
@@ -181,14 +190,15 @@ function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReview
 
 function ReviewOverview({ data }: { data: DayReviewVO }) {
   const { summary, day, formalPlan } = data;
+  const hasPlannedActual = formalPlan != null || summary.itemsWithRecords > 0;
   const stats = [
     { label: '计划预计时长', value: summary.plannedMinutes == null ? null : summary.plannedMinutes * 60,
       caption: formalPlan ? day.planLayerFrozen ? `最后有效正式版本第 ${formalPlan.versionNo} 版`
         : undefined : '该日没有正式计划'  },
-    { label: '计划内实际投入', value: formalPlan ? summary.plannedActualSeconds : null,
-      caption: formalPlan ? `${summary.itemsWithRecords} 项计划项有记录` : '该日没有正式计划' },
+    { label: '计划内实际投入', value: hasPlannedActual ? summary.plannedActualSeconds : null,
+      caption: hasPlannedActual ? `${summary.itemsWithRecords} 项计划项有记录` : '该日没有正式计划' },
     { label: '计划外实际投入', value: summary.unplannedActualSeconds, caption: `${summary.unplannedActivityCount} 条计划外活动` },
-    { label: '总实际投入', value: summary.totalActualSeconds, caption: formalPlan
+    { label: '总实际投入', value: summary.totalActualSeconds, caption: hasPlannedActual
       ? day.planLayerFrozen ? '计划内与计划外之和' : undefined : '只有计划外投入' },
   ];
   return <section className="panel review-overview">
@@ -205,14 +215,15 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
     <small>{formalPlan ? day.planLayerFrozen
       ? '计划预计时长按业务日结束时最后有效的正式版本计算，补录与修正执行记录不改变它；实际投入按最新有效记录计算。'
       : '计划预计时长以业务日结束时最后有效的正式版本为准。'
-      : '该日没有正式计划，只针对计划外活动复盘；计划外活动不参与预计与实际对比。'}
+      : hasPlannedActual ? '该日没有正式计划，实际投入计入当天开始的执行记录。'
+        : '该日没有正式计划，只针对计划外活动复盘；计划外活动不参与预计与实际对比。'}
       {summary.unfinishedSince && <> {summary.unfinishedSegmentCount} 个未结束的执行时段（{displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</>}
     </small>
   </section>;
 }
 
-function ReviewPendingChecks({ checks, zone, locate, disabled, correct, stop }: {
-  checks: PendingCheckVO[]; zone: string; locate: (item: ReviewSelection) => void;
+function ReviewPendingChecks({ checks, zone, timerZone, locate, disabled, correct, stop }: {
+  checks: PendingCheckVO[]; zone: string; timerZone?: string; locate: (item: ReviewSelection) => void;
   disabled: boolean; correct: (segment: ExecutionSegmentVO) => void; stop: (segment: ExecutionSegmentVO) => void;
 }) {
   return <section className="review-checks" aria-label="待核对提醒">
@@ -221,7 +232,7 @@ function ReviewPendingChecks({ checks, zone, locate, disabled, correct, stop }: 
       <h2>{checks.length} 项待核对</h2>
       {checks.map(check => <div className="review-check-line" data-kind={check.kind} key={check.kind + check.ownerId}>
         <p>「{check.ownerName}」{check.kind === 'RUNNING_TIMER'
-          ? `的计时仍在运行，开始于 ${check.segment ? displayTime(check.segment.startedAt, zone) : '—'}`
+          ? `的计时仍在运行，开始于 ${check.segment && timerZone ? displayTime(check.segment.startedAt, timerZone) : '—'}`
           : <>仍为进行中{check.segment?.endedAt && `，最近执行时段 ${displayRange({
             startAt: check.segment.startedAt, endAt: check.segment.endedAt,
           }, zone)}`}</>}</p>
@@ -303,7 +314,8 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
       {activity.review && <span className="day-badge day-review-badge">复习 · 第 {activity.review.round} 轮</span>}
       <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
         onClick={() => select({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId })}>{activity.name}</button>
-      <small>{activity.activityTag.name} · {activity.task ? `关联任务：${activity.task.name}` : '未关联任务'}</small>
+      <small>{activity.activityTag.name} · {activity.scheduleTimeRange ? '作息安排'
+        : activity.task ? `关联任务：${activity.task.name}` : '未关联任务'}</small>
     </div>
     <div className="day-activity-actual">
       {activity.voided ? '已作废 · 不计入' : running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity.unplannedActivityId

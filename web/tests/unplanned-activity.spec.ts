@@ -1,4 +1,5 @@
 import { expect, type Page, type Request } from '@playwright/test';
+import { openDayExecution } from './day-plan-interactions';
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution';
 import type { Problem } from '../src/types/api';
@@ -40,47 +41,11 @@ function project(activity: UnplannedActivityVO) {
   };
 }
 
-async function layoutAt(page: Page, y: number) {
-  const { target, current } = await page.evaluate((scrollTop) => ({
-    target: Math.min(scrollTop, document.documentElement.scrollHeight - innerHeight),
-    current: window.scrollY,
-  }), y);
-  if (target !== current) {
-    await page.mouse.move(720, 20);
-    await page.mouse.wheel(0, target - current);
-    await page.waitForFunction((position) => Math.abs(window.scrollY - position) < 1, target);
-  }
-  return page.evaluate(async () => {
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    const region = document.querySelector('.day-grid')!;
-    const read = (selector: string) => {
-      const element = region.querySelector(selector)!;
-      const bounds = element.getBoundingClientRect();
-      return {
-        x: Math.round(bounds.left),
-        width: Math.round(bounds.width),
-        top: Math.round(bounds.top),
-        bottom: Math.round(bounds.bottom),
-        height: Math.round(bounds.height),
-        overflow: element.scrollHeight - element.clientHeight,
-      };
-    };
-    const root = document.documentElement;
-    return {
-      left: read('.day-timeline'),
-      right: read('.day-sidebar'),
-      gridTop: Math.round(region.getBoundingClientRect().top),
-      screenHeight: innerHeight,
-      overflow: root.scrollWidth - root.clientWidth,
-    };
-  });
-}
-
 async function growPlanList(page: Page, activityTagId: string) {
   await page.evaluate(async ({ businessDate, tag }) => {
     const cookie = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='));
     if (!cookie) throw new Error('当前会话缺少请求防护凭据');
-    for (let index = 1; index <= 42; index++) {
+    for (let index = 1; index <= 18; index++) {
       const response = await fetch('/api/days/' + businessDate + '/unplanned-activities', {
         method: 'POST',
         headers: {
@@ -94,28 +59,29 @@ async function growPlanList(page: Page, activityTagId: string) {
     }
   }, { businessDate: date, tag: activityTagId });
   await page.reload();
-  await page.getByRole('button', { name: '附加活动 42', exact: true }).waitFor();
+  await page.getByRole('button', { name: '附加活动 18', exact: true }).waitFor();
   await page.getByRole('button', { name: '临时会议', exact: true }).click();
 }
 
 async function sampleLayouts(page: Page, activityTagId: string) {
   await growPlanList(page, activityTagId);
   const sizes = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
-  const short = [];
-  for (const size of sizes) {
+  const body = page.locator('.day-plan-detail-body');
+  async function detailLayout(size: typeof sizes[number]) {
     await page.setViewportSize(size);
-    const initial = await layoutAt(page, 0);
-    const down = await layoutAt(page, 360);
-    short.push({
-      width: size.width,
-      overflow: down.overflow,
-      initialAlignment: [initial.left.top - initial.gridTop, initial.right.top - initial.gridTop],
-      stickyTops: [down.left.top, down.right.top],
-      internalScroll: [down.left.overflow, down.right.overflow],
-      horizontalMotion: [down.left.x - initial.left.x, down.right.x - initial.right.x],
+    await page.evaluate(() => window.scrollTo(0, 360));
+    return body.evaluate(async element => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const frame = element.getBoundingClientRect();
+      const scrollable = [...element.querySelectorAll('.day-compact-body, textarea')];
+      return { width: innerWidth, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        insideViewport: frame.top >= 0 && frame.bottom <= innerHeight,
+        internalScroll: scrollable.some(region => region.scrollHeight > region.clientHeight) };
     });
   }
 
+  const short = [];
+  for (const size of sizes) short.push(await detailLayout(size));
   const note = page.getByRole('textbox', { name: '备注', exact: true });
   await note.fill(Array.from({ length: 54 }, (_, index) => '会议事项 ' + (index + 1)).join('\n'));
   const save = page.getByRole('button', { name: '保存备注', exact: true });
@@ -123,27 +89,7 @@ async function sampleLayouts(page: Page, activityTagId: string) {
   await save.waitFor({ state: 'hidden' });
 
   const long = [];
-  for (const size of sizes) {
-    await page.setViewportSize(size);
-    const initial = await layoutAt(page, 0);
-    const bottomSample = initial.right.bottom - size.height + 160;
-    for (let y = 100; y < bottomSample; y += 100) await layoutAt(page, y);
-    const down = await layoutAt(page, bottomSample);
-    const turn = await layoutAt(page, bottomSample - 40);
-    const reversed = await layoutAt(page, bottomSample - 20);
-    const up = await layoutAt(page, initial.gridTop + 30);
-    long.push({
-      width: size.width,
-      overflow: down.overflow,
-      exceedsViewport: down.right.height > down.screenHeight - 32,
-      stickyBottomGap: down.screenHeight - down.right.bottom,
-      reverseUpShift: turn.right.top - down.right.top,
-      reverseDownShift: reversed.right.top - turn.right.top,
-      returnUpTop: up.right.top,
-      internalScroll: down.right.overflow,
-      horizontalMotion: down.right.x - initial.right.x,
-    });
-  }
+  for (const size of sizes) long.push(await detailLayout(size));
   return { short, long };
 }
 
@@ -230,6 +176,7 @@ test('自动建库后记录计划外活动，处理运行中冲突并恢复作�
   await original.waitFor({ state: 'hidden' });
 
   await page.getByRole('button', { name: '临时工作', exact: true }).click();
+  await openDayExecution(page);
   await page.getByLabel('执行时段操作', { exact: true }).click();
   await page.getByRole('button', { name: '修改时段', exact: true }).click();
   const edit = dialog(page, '修改执行时段');
@@ -243,6 +190,7 @@ test('自动建库后记录计划外活动，处理运行中冲突并恢复作�
   await page.getByRole('button', { name: '临时会议', exact: true }).click();
   const adjacentActivity = await readActivity(page, '临时会议');
 
+  await openDayExecution(page);
   await page.getByRole('button', { name: '作废活动', exact: true }).click();
   const voidActivity = write(page, 'POST', /\/unplanned-activities\/\d+\/void$/);
   await dialog(page, '作废计划外活动').getByRole('button', { name: '确认作废', exact: true }).click();

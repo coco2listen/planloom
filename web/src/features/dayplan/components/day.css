@@ -100,7 +100,6 @@
 .day-page.page-frame { max-width: 1440px; padding-block-start: 16px; }
 .day-date h1 small { margin-inline-start: 6px; }
 .day-icon.button-secondary { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
-.day-icon.day-stop { color: var(--color-primary); border-color: var(--color-primary); background: var(--color-accent); }
 .day-item-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; border-radius: var(--radius-sm); list-style: none; }
 .day-item-icon::-webkit-details-marker { display: none; }
 .day-item-icon:hover { background: var(--color-card); }
@@ -173,11 +172,11 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   }
 }
 .day-item-context { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.day-plan-page .day-activity {
+:is(.day-plan-page, .day-formal-page) .day-activity {
   grid-template-columns: 92px minmax(0, 1fr) 108px 92px; align-items: center;
   padding: 7px; padding-inline-start: 11px; min-height: 58px;
 }
-.day-plan-page .day-activity small { line-height: var(--leading-xs); }
+:is(.day-plan-page, .day-formal-page) .day-activity small { line-height: var(--leading-xs); }
 .day-activity-time { font-weight: var(--font-weight-medium); }
 .day-activity-time small { font-weight: var(--font-weight-normal); }
 .day-activity-actual { color: var(--color-foreground-soft); font-size: var(--text-sm); line-height: var(--leading-sm); }

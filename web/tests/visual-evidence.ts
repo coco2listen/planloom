@@ -6,6 +6,8 @@ import pixelmatch from 'pixelmatch'
 
 type Image = { width: number; height: number; data: Buffer }
 type Region = { top?: number; left?: number; right?: number; bottom?: number }
+type PixelmatchOptions = Parameters<typeof pixelmatch>[5];
+type ComparisonOptions = { pixelmatch?: PixelmatchOptions; excludedRegions?: Required<Region>[]; measureRgb?: boolean }
 const require = createRequire(import.meta.url)
 const { PNG } = require('pngjs') as {
   PNG: {
@@ -14,14 +16,36 @@ const { PNG } = require('pngjs') as {
   }
 }
 
-function compare(first: Image, second: Image) {
+function compare(first: Image, second: Image, options?: PixelmatchOptions) {
   if (first.width !== second.width || first.height !== second.height) {
     throw new Error('视觉比较需要相同的视口和 DPR')
   }
   const { width, height } = first
   const diff = new PNG({ width, height })
-  const pixels = pixelmatch(first.data, second.data, diff.data, width, height, { threshold: 0.1 })
+  const pixels = pixelmatch(first.data, second.data, diff.data, width, height, { threshold: 0.1, ...options })
   return { pixels, image: PNG.sync.write(diff) }
+}
+
+function rgbBounds(first: Image, second: Image) {
+  let maxChannelDelta = 0;
+  let left = first.width;
+  let top = first.height;
+  let right = 0;
+  let bottom = 0;
+  for (let i = 0; i < first.data.length; i += 4) {
+    const delta = Math.max(Math.abs(first.data[i] - second.data[i]), Math.abs(first.data[i + 1] - second.data[i + 1]),
+      Math.abs(first.data[i + 2] - second.data[i + 2]));
+    if (!delta) continue;
+    maxChannelDelta = Math.max(maxChannelDelta, delta);
+    const pixel = i / 4;
+    const x = pixel % first.width;
+    const y = Math.floor(pixel / first.width);
+    left = Math.min(left, x);
+    right = Math.max(right, x + 1);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y + 1);
+  }
+  return { maxChannelDelta, bounds: maxChannelDelta ? { left, top, right, bottom } : null };
 }
 
 function cropRegion(image: Image, { top = 0, left = 0, right = image.width, bottom = image.height }: Region = {}) {
@@ -52,8 +76,8 @@ export async function designEvidence(info: TestInfo, board: string, width: numbe
 }
 
 export async function variantEvidence(info: TestInfo, label: string, actual: Buffer, reference: Buffer,
-  region?: Region) {
-  return attachComparison(info, label, actual, PNG.sync.read(reference), region)
+  region?: Region, options?: ComparisonOptions) {
+  return attachComparison(info, label, actual, PNG.sync.read(reference), region, options)
 }
 
 export async function componentEvidence(info: TestInfo, label: string, actual: Buffer, reference: Buffer,
@@ -64,20 +88,39 @@ export async function componentEvidence(info: TestInfo, label: string, actual: B
 }
 
 async function attachComparison(info: TestInfo, label: string, actual: Buffer, original: Image,
-  region?: Region) {
+  region?: Region, options?: ComparisonOptions) {
   const [screen, reference] = withReference(PNG.sync.read(actual), original, region)
-  const result = compare(screen, reference)
+  const result = compare(screen, reference, options?.pixelmatch)
   const images = [
     { name: '浏览器', bytes: PNG.sync.write(screen) },
     { name: '正式画板', bytes: PNG.sync.write(reference) },
     { name: '差异', bytes: result.image },
   ]
+  const excludedRegions = options?.excludedRegions;
+  let comparedScreen = screen;
+  let comparedReference = reference;
+  let withoutExcluded: { pixels: number; image: Buffer } | undefined;
+  if (excludedRegions?.length) {
+    const masked = [screen, reference].map(image => {
+      const data = Buffer.from(image.data);
+      for (const { top, left, right, bottom } of excludedRegions) {
+        for (let y = top; y < bottom; y++) data.fill(0, (y * image.width + left) * 4, (y * image.width + right) * 4);
+      }
+      return { ...image, data };
+    });
+    [comparedScreen, comparedReference] = masked;
+    withoutExcluded = compare(comparedScreen, comparedReference, options?.pixelmatch);
+    images.push({ name: '按批准范围排除后的差异', bytes: withoutExcluded.image });
+  }
   await Promise.all(images.map(async ({ name, bytes }) => {
     const path = info.outputPath(label + '-' + name + '.png')
     await writeFile(path, bytes)
     await info.attach(label + '-' + name, { path, contentType: 'image/png' })
   }))
-  const measurement = { differingPixels: result.pixels, totalPixels: reference.width * reference.height, region }
+  const measurement = { differingPixels: result.pixels, totalPixels: reference.width * reference.height, region,
+    ...(withoutExcluded && { excludedRegions, differingPixelsOutsideExcluded: withoutExcluded.pixels,
+      differingPixelsWithinExcluded: result.pixels - withoutExcluded.pixels }),
+    ...(options?.measureRgb && { rgb: rgbBounds(comparedScreen, comparedReference) }) }
   const measurementPath = info.outputPath(label + '.pixels.json')
   await writeFile(measurementPath, JSON.stringify(measurement))
   await info.attach(label + '-像素计数', { path: measurementPath, contentType: 'application/json' })

@@ -1,6 +1,7 @@
 package com.planloom.execution.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.execution.model.enums.UnplannedActivityAction;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
@@ -34,6 +35,7 @@ public record UnplannedActivityVO(
     @NotNull String name,
     @Valid ExecutionNoteVO note,
     @Valid ReviewRoundVO review,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Valid TimeRange scheduleTimeRange,
     @NotNull List<@Valid ExecutionSegmentVO> segments,
     TaskRefVO task,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId,

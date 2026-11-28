@@ -20,7 +20,7 @@
     }
   ],
   "afterCreate": {
-    "active": "定位到回看 JVM 内存模型笔记",
+    "active": "回看 JVM 内存模型笔记",
     "overflow": 0,
     "scroll": true
   },

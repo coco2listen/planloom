@@ -1,5 +1,6 @@
 package com.planloom.dayplan.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.ExecutionStatusCountsVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
@@ -24,6 +25,7 @@ public record DayPlanVO(
     @NotNull List<@Valid ScheduleTrackSegmentVO> scheduleTrack,
     @NotNull @Valid ExecutionStatusCountsVO statusCounts,
     @NotNull List<@Valid UnplannedActivityVO> unplannedActivities,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid UnplannedActivityVO> scheduleActivities,
     @NotNull List<@Valid FreeSlotVO> freeSlots,
     @Valid ScheduleExceptionVO scheduleException) {
 }

@@ -10,6 +10,7 @@ import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
+import com.planloom.execution.model.dto.CreateScheduleActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
 import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
@@ -79,6 +80,29 @@ public class ExecutionController {
     private final PlanItemExecutionWriteService planItemExecution;
 
     /**
+     * 读取作息卡的执行记录，必要时为该卡建立记录。
+     *
+     * @param date 作息卡的业务日期
+     * @param key 幂等键
+     * @param request 作息卡的活动标签和时段
+     * @return 封装作息卡执行记录的成功响应
+     * @throws BusinessException 卡片时段不匹配有效作息
+     */
+    @Operation(
+        summary = "准备作息卡执行记录",
+        description = "Returns the activity for the schedule card or creates it without changing the formal plan. "
+            + "The card must match an effective non-sleep schedule range on its owner date. "
+            + "Existing records can be retrieved after the schedule changes.")
+    @PostMapping("/days/{businessDate}/schedule-activities")
+    public Result<UnplannedActivityVO> ensureScheduleActivity(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Valid @RequestBody CreateScheduleActivityDTO request) {
+
+        return Result.success(execution.ensureScheduleActivity(date, key, request));
+    }
+
+    /**
      * 在今天或过去的业务日记录活动，并可在同一事务补录执行时段。
      *
      * @param date 目标业务日期
@@ -134,7 +158,8 @@ public class ExecutionController {
             + "linked task; unlinking the task while a valid disposition exists is rejected. "
             + "Reassigning a running activity to a different ordinary task, or removing its review marking "
             + "while it runs, requires all of that task’s direct predecessors to be completed. "
-            + "Creating or changing a review association requires an active reference to its source task.")
+            + "Creating or changing a review association requires an active reference to its source task. "
+            + "Schedule-backed activities only accept note changes.")
     @PatchMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<UnplannedActivityVO> updateUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
@@ -341,7 +366,8 @@ public class ExecutionController {
      */
     @Operation(
         summary = "修改计划项执行状态",
-        description = "Status is a field of the execution layer. With a running timer on this item, "
+        description = "Status is a field of the execution layer and can change on any plan date. "
+            + "With a running timer on this item, "
             + "stopRunningSegmentId must name it; stopping uses the server time in the same "
             + "transaction. NOT_STARTED is rejected while valid segments exist. "
             + "A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. "
@@ -380,7 +406,14 @@ public class ExecutionController {
      * @param request 执行和任务版本、计时及预览依据
      * @return 正式计划项与任务完成确认结果
      */
-    @Operation(summary = "标为已完成并同时确认任务完成")
+    @Operation(
+        summary = "标为已完成并同时确认任务完成",
+        description = "One transaction: stop the bound timer if needed, set COMPLETED on any plan date, "
+            + "confirm the linked task through the task Service (incomplete subtasks are shown by the preview; "
+            + "a review sequence starts when the task needs review). Never an internal HTTP call or another module "
+            + "Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write "
+            + "transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it "
+            + "(ticket 49 Q3).")
     @PostMapping("/plan-items/{planItemId}/execution/complete-with-task")
     public Result<PlanItemTaskCompletionVO> completePlanItemWithTask(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
@@ -439,7 +472,8 @@ public class ExecutionController {
      */
     @Operation(
         summary = "开始计划项计时",
-        description = "Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the "
+        description = "Server time on any plan date. The actual start determines the segment business date. "
+            + "Optionally stops the bound running timer (stopRunningSegmentId) with the "
             + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
             + "resumeExecution true. status takes part in the field conflict check only when it "
             + "changes. All in one transaction. "
@@ -484,7 +518,8 @@ public class ExecutionController {
         description = "Same as startPlanItemTimer without any status change (unplanned activities have no "
             + "execution status). An activity linked to an ordinary task requires all direct predecessors "
             + "to be completed before any timer is stopped. Review activities keep their independent rules. "
-            + "Any linked task must still exist in current work.")
+            + "Any linked task must still exist in current work. Schedule-backed activities can start on any date. "
+            + "Their segments use the actual start business date.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startUnplannedActivityTimer(

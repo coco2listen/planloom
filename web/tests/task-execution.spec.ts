@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { openDayExecution } from './day-plan-interactions';
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
@@ -206,6 +207,7 @@ test('日计划显示重新锁定的执行原因，拒绝早先打开的切换�
   await switchDialog.getByRole('button', { name: '读取最新反馈' }).click()
   await switchDialog.waitFor({ state: 'hidden' })
   await title.click()
+  await openDayExecution(page)
   const details = page.getByRole('region', { name: '执行概况' })
   const restriction = await details.getByText('等待前置任务 「完成简历准备」（待办）', { exact: true }).innerText()
   const locked = await timer.isDisabled()
@@ -325,6 +327,7 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   const taskId = await task('可记录执行的任务')
   await publish(taskId)
   await page.goto(service.url + '/day/' + date)
+  await openDayExecution(page)
   const timeLong = page.getByRole('button', { name: '时间太长', exact: true })
   await timeLong.click()
   const extra = page.getByRole('button', { name: '附加信息', exact: true })
@@ -349,6 +352,7 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   await create.getByRole('button', { name: '保存' }).click()
   await create.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Web 关联活动', exact: true }).click()
+  await openDayExecution(page)
   const sidebar = page.locator('.day-sidebar')
   const link = sidebar.getByRole('link', { name: '可记录执行的任务', exact: true })
   const actual = {
@@ -429,6 +433,7 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
   await task('SQL 优化与执行计划（第 36–50 题）', { parentTaskId: parent })
   await publish(parent)
   await page.goto(service.url + '/day/' + planDate)
+  await openDayExecution(page)
   const status = page.getByRole('button', { name: '执行状态', exact: true })
   const selectStatus = async (label: string) => {
     await status.press('Enter')

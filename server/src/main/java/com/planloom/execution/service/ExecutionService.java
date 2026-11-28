@@ -4,6 +4,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
+import com.planloom.execution.model.dto.CreateScheduleActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
 import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
@@ -59,17 +60,19 @@ public interface ExecutionService {
      *
      * @param planItemId 正式计划项标识
      * @param title 计划项标题，用于展示执行时段归属
+     * @param ownerDate 原计划日期
      * @return 计划项的执行层数据
      */
-    public PlanItemExecutionVO planItemExecution(long planItemId, String title);
+    public PlanItemExecutionVO planItemExecution(long planItemId, String title, LocalDate ownerDate);
 
     /**
      * 批量读取执行层，并将计划项标题用于时段归属展示。
      *
      * @param titles 按计划项标识索引的标题
+     * @param ownerDate 原计划日期
      * @return 按计划项标识索引的执行层数据
      */
-    public Map<Long, PlanItemExecutionVO> planItemExecutions(Map<Long, String> titles);
+    public Map<Long, PlanItemExecutionVO> planItemExecutions(Map<Long, String> titles, LocalDate ownerDate);
 
     /**
      * 确定指定计划项具有哪些限制计划层编辑的有效执行事实。
@@ -122,6 +125,25 @@ public interface ExecutionService {
      * @return 正在计时的时段，无计时时为空
      */
     public Optional<ExecutionSegmentVO> runningTimer();
+
+    /**
+     * 读取实际开始于指定业务日的执行时段，包含作废和运行中的时段。
+     *
+     * @param date 实际开始的业务日期
+     * @return 按实际开始时刻和标识排序的执行时段
+     */
+    public List<ExecutionSegmentVO> executionSegmentsOn(LocalDate date);
+
+    /**
+     * 读取已有作息卡的执行记录，或为当前作息卡建立独立记录。
+     *
+     * @param date 作息卡的业务日期
+     * @param key 幂等键
+     * @param request 作息卡的活动标签和时段
+     * @return 可保存备注或计时的作息活动
+     * @throws com.planloom.common.exception.BusinessException 卡片时段不匹配有效作息
+     */
+    public UnplannedActivityVO ensureScheduleActivity(LocalDate date, String key, CreateScheduleActivityDTO request);
 
     /**
      * 在今天或过去的业务日记录活动，并可在同一事务补录执行时段。

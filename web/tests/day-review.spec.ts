@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises';
 import { expect, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import type { DayReviewVO } from '../src/features/dayreview/types/dayreview';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import { recordedReviewConfirmation, seedConfirmableReviewActivity, seedReviewBoards } from './day-review-fixture';
+import { goalTestSession } from './goal-detail-fixture';
 import { componentEvidence, designEvidence, variantEvidence } from './visual-evidence';
 import { prepareWorkspace, test } from './isolated-server';
 
@@ -59,6 +61,88 @@ test('复盘读取保留有效事实，未来日期返回可供页面跳转的�
   }, null, 2) + '\n').toMatchSnapshot('day-review-http.json');
 });
 
+test('提前执行在实际日期计入复盘，完成状态留在原计划', async ({ page, service }) => {
+  const { data: api, mcp, createTask } = await goalTestSession(page, service, '2026-11-16', '04:00');
+  const actualDate = '2026-11-16';
+  const ownerDate = '2026-11-17';
+  const tag = (await api('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK');
+  const activityTagId = tag.activityTagId;
+  const taskId = await createTask({ name: '提前核对计划任务', activityTagId });
+  await api('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] });
+  const draft = await api('PUT', `/days/${ownerDate}/draft`, {
+    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
+      timeRange: { start: { local: `${ownerDate}T09:00` }, end: { local: `${ownerDate}T10:00` } } }],
+  }, mcp);
+  await api('POST', `/drafts/${draft.draftId}/publish`, { baseDraftVersion: draft.draftVersion });
+  await api('POST', `/days/${actualDate}/review/confirmation`);
+  const itemPath = `/plan-items/${draft.items[0].planItemId}`;
+  const read = (date: string): Promise<DayReviewVO> => api('GET', `/days/${date}/review`);
+  const timer: ExecutionSegmentVO = await api('POST', itemPath + '/timer', { baseVersion: 0 });
+  const running = await read(actualDate);
+  await service.setClock('2026-11-16T14:30:00Z');
+  const tomorrow = await api('GET', `/days/${ownerDate}`);
+  await api('POST', itemPath + '/execution/status', { status: 'COMPLETED',
+    baseVersion: tomorrow.items[0].execution.version, stopRunningSegmentId: timer.segmentId });
+  const actual = await read(actualDate);
+
+  await page.goto(`${service.url}/day/${actualDate}/review`);
+  const summary = page.locator('.review-overview');
+  await summary.waitFor();
+  const actualOverview = await summary.locator('dl > div').evaluateAll(rows => rows.map(row =>
+    [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]));
+
+  await service.setClock('2026-11-16T21:00:00Z');
+  const owner = await read(ownerDate);
+  await page.goto(`${service.url}/day/${ownerDate}/review`);
+  await page.getByRole('button', { name: '提前核对计划任务', exact: true }).waitFor();
+  const ownerTimeline = await page.getByRole('button', { name: '实际：提前核对计划任务', exact: true }).count();
+
+  const project = (value: DayReviewVO) => ({
+    version: value.formalPlan?.versionNo ?? null,
+    facts: [value.summary.plannedMinutes, value.summary.plannedActualSeconds, value.summary.totalActualSeconds,
+      value.summary.itemsWithRecords, value.summary.unfinishedSegmentCount],
+    items: value.items.map(({ item }) => [item.title, item.execution.status, item.execution.actualSeconds]),
+  });
+  expect(JSON.stringify({
+    running: [running.runningTimer?.businessDate, running.runningTimer?.ownerBusinessDate,
+      running.pendingChecks.map(check => check.kind), running.summary.unfinishedSegmentCount],
+    actual: project(actual), actualConfirmation: actual.confirmation?.updatedAfterConfirmation, actualOverview,
+    owner: project(owner), ownerTimeline,
+  }, null, 2) + '\n').toMatchSnapshot('day-review-cross-date.json');
+});
+
+test('复盘中的作息记录可以保存备注，侧栏仅显示作息详情', async ({ page, service }) => {
+  const { data: api } = await goalTestSession(page, service, '2026-11-16', '04:00');
+  const date = '2026-11-17';
+  const meal = (await api('GET', '/activity-tags')).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'MEAL');
+  const activityTagId = meal.activityTagId;
+  await api('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '12:00', endTime: '13:00', activityTagId, fixedOccupied: true },
+  ], weekdayOverrides: [] });
+  await api('POST', `/days/${date}/schedule-activities`, { activityTagId,
+    timeRange: { startAt: `${date}T12:00:00+08:00`, endAt: `${date}T13:00:00+08:00` } });
+  await service.setClock('2026-11-17T04:00:00Z');
+  await page.goto(`${service.url}/day/${date}/review`);
+  await page.getByRole('button', { name: meal.name, exact: true }).click();
+  const sidebar = page.locator('.day-sidebar .day-selected-item');
+  const note = sidebar.getByRole('textbox', { name: '备注', exact: true });
+  await note.fill('午饭后休息');
+  const save = sidebar.getByRole('button', { name: '保存备注', exact: true });
+  await save.click();
+  await save.waitFor({ state: 'hidden' });
+  const review: DayReviewVO = await api('GET', `/days/${date}/review`);
+  expect(JSON.stringify({
+    title: await sidebar.getByRole('heading').allTextContents(),
+    taskDetails: await sidebar.getByText('关联任务', { exact: true }).count(),
+    startTimer: await sidebar.getByRole('button', { name: '开始计时', exact: true }).count(),
+    note: review.unplannedActivities[0].note?.text,
+    plan: review.formalPlan ?? null,
+  }, null, 2) + '\n').toMatchSnapshot('day-review-schedule-note.json');
+});
+
 const reviewDate = '2026-11-16';
 const frozenDate = '2026-11-15';
 const exampleNow = '2026-11-16T14:30:00Z';
@@ -93,6 +177,12 @@ test('到期复习与已安排轮次都能定位原任务轮次，并按原日�
   for (const entry of cases) {
     const source = `/day/${entry.date}${entry.view}`;
     await page.goto(service.url + source);
+    if (!entry.view) {
+      const title = page.getByRole('button', { name: entry.title, exact: true });
+      await title.waitFor();
+      await page.evaluate(() => window.scrollTo(0, 96));
+      await title.press('Enter');
+    }
     const link = page.getByRole('link', { name: entry.title, exact: true });
     await link.scrollIntoViewIfNeeded();
     await link.focus();
@@ -335,6 +425,7 @@ test('复盘修正运行计时并重试补录，跨页读回同一执行事实',
   await page.getByRole('link', { name: '返回日计划', exact: true }).click();
   await page.waitForURL(target);
   await page.getByRole('button', { name, exact: true }).click();
+  await openDayExecution(page);
   const planDetail = await detail.getByRole('region', { name: '执行概况' }).innerText();
   const planActivity = await data(await request('days/' + reviewDate)).then(day =>
     day.unplannedActivities.find((entry: { name: string }) => entry.name === name));
@@ -483,6 +574,7 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await page.getByRole('link', { name: '返回日计划', exact: true }).click();
   await page.waitForURL(target);
   await chooseCarrier();
+  await openDayExecution(page);
   const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
   expect(JSON.stringify({

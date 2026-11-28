@@ -150,7 +150,7 @@ test('版本历史以正式首版发布资料和真实读取核验双视口的�
     await close.press('Escape')
     const focusReturned = await trigger.evaluate(button => document.activeElement === button)
     await trigger.click()
-    await page.getByRole('heading', { name: '计划项', exact: true }).first().click()
+    await page.locator('.day-formal-page').click({ position: { x: 1, y: 1 } })
     const closedOutside = !(await panel.isVisible())
     samples.push({
       viewport, focus, focusReturned, closedOutside, opened: opened.length,
@@ -194,8 +194,9 @@ test('草稿发生新修订时重新审核，正式历史读取失败后仍可�
   await page.route(versionPath, route => failRead
     ? route.fulfill({ status: 503, contentType: 'text/plain', body: '版本暂时不可读' })
     : route.continue())
-  const trigger = page.getByRole('button', { name: '版本历史', exact: true })
+  const trigger = page.getByRole('button', { name: '更多当日操作', exact: true })
   await trigger.click()
+  await page.getByRole('menuitem', { name: '版本历史', exact: true }).click()
   const versions = page.getByRole('region', { name: '版本历史', exact: true })
   const problem = versions.getByRole('alert')
   await problem.waitFor({ timeout: 20_000 })

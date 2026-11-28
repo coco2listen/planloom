@@ -61,6 +61,14 @@ public interface DayPlanItemLookupService {
     public Map<Long, String> titles(Set<Long> ids);
 
     /**
+     * 批量读取计划项的原计划日期，包含历史版本中的计划项。
+     *
+     * @param ids 计划项标识
+     * @return 按计划项标识索引的原计划日期
+     */
+    public Map<Long, LocalDate> businessDates(Set<Long> ids);
+
+    /**
      * 读取正式计划当前版本中的指定计划项。
      *
      * @param id 计划项标识

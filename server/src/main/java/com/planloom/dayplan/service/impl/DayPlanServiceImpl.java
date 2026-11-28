@@ -237,7 +237,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         BusinessDayVO day = days.businessDay(date, now);
         if (review && day.relation() == DayRelation.FUTURE) {
             return new DayPlanVO(day, null, null, List.of(), null, List.of(),
-                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), null);
+                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), List.of(), null);
         }
         DayPlan plan = mapper.plan(date.toString());
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
@@ -252,7 +252,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, CarrierPass> carried = mcp ? Map.of() : reviewPasses.planItems(items.stream()
             .filter(item -> item.review() != null).map(Item::planItemId).collect(Collectors.toSet()));
         Map<Long, PlanItemExecutionVO> states = execution.planItemExecutions(items.stream()
-            .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))));
+            .collect(Collectors.toMap(Item::planItemId, item -> itemTitle(item, taskFacts))), date);
         List<DayPlanItemVO> views = items.stream().map(item -> planItem(
             plan,
             item,
@@ -279,7 +279,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
         if (review) {
             return new DayPlanVO(day, null, formalPlan, views, null, List.of(), status, unplannedActivities, List.of(),
-                null);
+                List.of(), null);
         }
 
         List<DayAction> dayActions = mcp ? List.of() : new ArrayList<>(day.allowedActions());
@@ -306,7 +306,10 @@ public class DayPlanServiceImpl implements DayPlanService {
                 draftView.items().size(), draftView.latestAiRevision(), draftView.schedulingConflicts().size());
         }
         return new DayPlanVO(responseDay, draftSummary, formalPlan, views, execution.runningTimer().orElse(null),
-            track, status, unplannedActivities, freeSlots(items, effective),
+            track, status,
+            unplannedActivities.stream().filter(activity -> activity.scheduleTimeRange() == null).toList(),
+            unplannedActivities.stream().filter(activity -> activity.scheduleTimeRange() != null).toList(),
+            freeSlots(items, effective),
             mcp ? null : schedule.dayException(date, now));
     }
 
@@ -333,7 +336,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             day,
             formalConflicts(items, effective, tags, taskFacts, planning, day),
             references(tags),
-            execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts)),
+            execution.planItemExecution(item.planItemId(), itemTitle(item, taskFacts), date),
             taskFacts,
             reviewView(item, formalReviews(items, planning)), canEnterReviewPass(item, planning, day), carried,
             mcp, now, false);
@@ -1295,9 +1298,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         PlanItemHintsVO hints =
             new PlanItemHintsVO(elapsedMillis > item.endAt() - item.startAt(), now.toEpochMilli() >= item.startAt());
-        boolean canStartTimer = !reviewPage && day.relation() == DayRelation.TODAY && running.isEmpty();
-        boolean canMarkInProgress =
-            day.relation() != DayRelation.FUTURE && state.status() != ExecutionStatus.IN_PROGRESS;
+        boolean canStartTimer = !reviewPage && running.isEmpty();
+        boolean canMarkInProgress = state.status() != ExecutionStatus.IN_PROGRESS;
         PlanTaskFacts linked = item.taskId() == null ? null : taskFacts.get(item.taskId());
         List<PredecessorVO> executionDependencies = !mcp && item.kind() == PlanItemKind.TASK && linked != null
             && (canStartTimer || canMarkInProgress) ? linked.unmetPredecessors() : List.of();
@@ -1328,9 +1330,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 if (day.relation() != DayRelation.FUTURE) {
                     allowed.add(PlanItemAction.EDIT_EXECUTION);
                     allowed.add(PlanItemAction.ADD_QUICK_FEEDBACK);
-                    if (item.kind() == PlanItemKind.TASK && taskFacts.get(item.taskId()).completable()) {
-                        allowed.add(PlanItemAction.COMPLETE_WITH_TASK);
-                    }
+                }
+                if (item.kind() == PlanItemKind.TASK && linked != null && linked.completable()) {
+                    allowed.add(PlanItemAction.COMPLETE_WITH_TASK);
                 }
             }
         }
@@ -1423,25 +1425,21 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static void executionActions(BusinessDayVO day, ExecutionStatus status, boolean running,
         PlanItemBlockReason startBlock, List<PlanItemAction> allowed, List<PlanItemBlockedActionVO> blocked) {
         if (day.relation() == DayRelation.FUTURE) {
-            for (PlanItemAction action : List.of(
-                PlanItemAction.START_TIMER, PlanItemAction.ADD_SEGMENT, PlanItemAction.CHANGE_STATUS)) {
-                blocked.add(new PlanItemBlockedActionVO(action, null, PlanItemBlockReason.FUTURE_DATE_NOTE_ONLY));
-            }
-            return;
+            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.ADD_SEGMENT, null,
+                PlanItemBlockReason.FUTURE_DATE_NOTE_ONLY));
+        } else {
+            allowed.add(PlanItemAction.ADD_SEGMENT);
         }
-        allowed.add(PlanItemAction.ADD_SEGMENT);
         allowed.add(PlanItemAction.CHANGE_STATUS);
         if (running) {
             allowed.add(PlanItemAction.STOP_TIMER);
-        } else if (day.relation() == DayRelation.TODAY) {
-            if (startBlock != null) {
-                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null, startBlock));
-            } else if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
-                blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
-                    PlanItemBlockReason.EXECUTION_NOT_RESUMED));
-            } else {
-                allowed.add(PlanItemAction.START_TIMER);
-            }
+        } else if (startBlock != null) {
+            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null, startBlock));
+        } else if (status == ExecutionStatus.COMPLETED || status == ExecutionStatus.INCOMPLETE) {
+            blocked.add(new PlanItemBlockedActionVO(PlanItemAction.START_TIMER, null,
+                PlanItemBlockReason.EXECUTION_NOT_RESUMED));
+        } else {
+            allowed.add(PlanItemAction.START_TIMER);
         }
     }
 

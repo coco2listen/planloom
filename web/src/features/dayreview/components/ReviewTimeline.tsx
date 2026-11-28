@@ -50,11 +50,12 @@ export function ReviewTimeline({ data, selection, select, now }: {
         const owner = { kind: 'PLAN_ITEM', id: item.planItemId } as const;
         return block(item.planItemId, 'planned', owner, item.title, item.timeRange.startAt, item.timeRange.endAt, item.activityTag);
       })}
-      {items.flatMap(({ item }) => item.execution.segments.filter(segment => !segment.voided).map(segment =>
+      {items.flatMap(({ item }) => item.execution.segments
+        .filter(segment => !segment.voided && segment.businessDate === day.businessDate).map(segment =>
         block(segment.segmentId, 'actual', { kind: 'PLAN_ITEM', id: item.planItemId }, item.title,
           segment.startedAt, segment.endedAt, item.activityTag)))}
       {unplannedActivities.filter(activity => !activity.voided).flatMap(activity =>
-        activity.segments.filter(segment => !segment.voided).map(segment =>
+        activity.segments.filter(segment => !segment.voided && segment.businessDate === day.businessDate).map(segment =>
           block(segment.segmentId, 'actual', { kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId }, activity.name,
             segment.startedAt, segment.endedAt, activity.activityTag)))}
       {day.relation === 'TODAY' && now >= origin && now < end && <>

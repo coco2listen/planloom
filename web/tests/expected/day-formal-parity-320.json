@@ -1,0 +1,30 @@
+{
+  "screenshots": {
+    "默认": 0,
+    "打开短屏详情": 0,
+    "短屏滚到备注": 0
+  },
+  "overflow": {
+    "默认": [
+      0,
+      0
+    ],
+    "打开短屏详情": [
+      0,
+      0
+    ],
+    "短屏滚到备注": [
+      0,
+      0
+    ]
+  },
+  "shortDrawerScrolled": [
+    true,
+    true
+  ],
+  "shortDrawerClose": [
+    true,
+    true
+  ],
+  "unexpectedRequests": []
+}

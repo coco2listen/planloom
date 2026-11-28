@@ -1,4 +1,4 @@
-.day-grid .panel.plan-versions {
+.panel.plan-versions {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
@@ -33,10 +33,7 @@
 .plan-versions-loading i:nth-child(2) { width: 60%; }
 .plan-versions-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
 
-@media (min-width: 1001px) {
-  .day-plan-page .day-sidebar:has(.plan-versions) { grid-template-columns: minmax(0, 1fr); }
-  .day-grid .panel.plan-versions { width: 440px; justify-self: end; }
-}
+.day-versions-drawer .panel.plan-versions { max-height: 100%; border: 0; }
 .plan-versions-entry-title strong { font-weight: var(--font-weight-semibold); }
 .plan-versions-entry-title .day-badge { padding: 1px 8px; line-height: var(--leading-xs); }
 .plan-versions-entry-title small, .plan-versions-entry .day-panel-note { font-size: var(--text-xs); line-height: var(--leading-xs); }

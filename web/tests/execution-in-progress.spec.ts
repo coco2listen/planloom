@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { openDayExecution } from './day-plan-interactions';
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
@@ -192,6 +193,7 @@ test('执行反馈逐字段解决冲突，干净字段读回后保留另一端�
   const initial = await data('PATCH', endpoint, { baseVersion: activity.version, executionPosition: '原位置', issue: '原问题' })
   await page.goto(service.url + '/day/' + date)
   await page.getByRole('button', { name: '并发反馈', exact: true }).click()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '编辑估计进度', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '编辑执行反馈' })
   const progress = dialog.getByRole('spinbutton', { name: '估计进度（%）' })
@@ -241,7 +243,7 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
   await page.goto(dayPage)
   const create = page.getByRole('button', { name: '记录计划外活动', exact: true })
   const name = '跨业务日补录'
-  const emptyState = page.getByText('此业务日期没有计划外活动。', { exact: true })
+  const emptyState = page.getByText('暂无计划外活动', { exact: true })
   await emptyState.waitFor()
   const empty = await emptyState.isVisible()
   await create.click()

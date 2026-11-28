@@ -1409,7 +1409,7 @@ Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级
 
 #### `unplanned_activity`
 
-计划外活动，可关联一个任务，可标记为复习；作废时连带作废其有效时段。
+普通计划外活动可关联任务及复习。非睡眠作息卡复用本表保存备注和执行时段，通过起止时刻保留原作息卡。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1417,6 +1417,8 @@ Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级
 | `business_date` | TEXT | 是 |  | FK → `business_day(business_date)` |  |
 | `name` | TEXT | 是 |  |  |  |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
+| `schedule_start_at` | INTEGER |  |  |  | 原作息卡开始时刻 |
+| `schedule_end_at` | INTEGER |  |  |  | 原作息卡结束时刻 |
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `is_review` | INTEGER | 是 | `0` | `CHECK is_review IN (0, 1)` | 标记为复习；须关联任务与复习序列、轮次 |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
@@ -1434,6 +1436,8 @@ Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级
 表级约束、索引与触发器：
 
 - `UNIQUE (id, business_date)`
+- 作息卡起止时刻同时为空或同时存在，且有起止时刻的活动不得关联任务。
+- 部分唯一索引 `uq_unplanned_activity_schedule_slot` 约束作息卡日期、标签和起止时刻。
 - `FOREIGN KEY (review_sequence_id, task_id) REFERENCES review_sequence (id, task_id) ON DELETE RESTRICT`
 - `CHECK ((is_review = 1) = (review_sequence_id IS NOT NULL))`
 - `CHECK ((review_sequence_id IS NULL) = (review_round IS NULL))`
@@ -1445,14 +1449,14 @@ Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级
 
 #### `execution_segment`
 
-一次真实执行的开始与结束时刻，属于一个计划项或一条计划外活动；全局不重叠，同时最多一个运行中计时。
+一次真实执行的开始与结束时刻，属于一个计划项或一条活动；全局不重叠，同时最多一个运行中计时。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
-| `plan_item_id` | INTEGER |  |  | 复合 FK → `plan_item(id, business_date)` |  |
-| `unplanned_activity_id` | INTEGER |  |  | 复合 FK → `unplanned_activity(id, business_date)` |  |
-| `business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 开始时刻所属业务日期，等于承载记录的业务日期 |
+| `plan_item_id` | INTEGER |  |  | FK → `plan_item(id)` |  |
+| `unplanned_activity_id` | INTEGER |  |  | FK → `unplanned_activity(id)` |  |
+| `business_date` | TEXT | 是 |  | FK → `business_day(business_date)` | 实际开始时刻所属业务日期。计划项和作息卡的原日期可不同 |
 | `started_at` | INTEGER | 是 |  |  |  |
 | `ended_at` | INTEGER |  |  |  |  |
 | `voided_at` | INTEGER |  |  |  |  |
@@ -1465,8 +1469,7 @@ Flyway V10 删除 `welcome_ai_skipped` 和 `welcome_completed_at`。启动升级
 
 - `CHECK ((voided_at IS NULL) = (void_source IS NULL))`
 - `CHECK (void_source IS NOT 'ACTIVITY' OR unplanned_activity_id IS NOT NULL)`
-- `FOREIGN KEY (plan_item_id, business_date) REFERENCES plan_item (id, business_date) ON DELETE RESTRICT`
-- `FOREIGN KEY (unplanned_activity_id, business_date) REFERENCES unplanned_activity (id, business_date) ON DELETE RESTRICT`
+- 普通计划外活动通过触发器保持时段日期与活动日期一致。
 - `CHECK ((plan_item_id IS NULL) <> (unplanned_activity_id IS NULL))`
 - `CHECK (ended_at IS NULL OR ended_at > started_at)`
 - 索引 `INDEX ix_execution_segment_date ON execution_segment (business_date)`
@@ -1758,7 +1761,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 |---|---|---|---|---|
 | Question：版本号 | 全部可变实体 | `version NOT NULL DEFAULT 0` | `@Version` + `OptimisticLockerInnerInterceptor`；`baseVersion` 与 `field_revision` 取交集判同字段冲突 | 乐观锁 Verified（探针）；冲突检测 Service Unverified |
 | Question：幂等键 | `idempotency_record` | 主键 `idempotency_key` | 同事务插入；422；重放与「资源已删除」；30 天清理 | DB Verified；Service Unverified |
-| Question：跨午夜计划项按开始日期归属 | `draft_revision_item`、`plan_version_item`、`execution_segment` | 开始时刻落在业务日内的触发器；时段业务日期复合外键 | 由开始时刻计算业务日期 | DB Verified；Service Unverified |
+| Question：跨午夜计划项按开始日期归属 | `draft_revision_item`、`plan_version_item`、`execution_segment` | 开始时刻落在业务日内的触发器；时段业务日期外键 | 由开始时刻计算业务日期 | DB Verified；Service Unverified |
 | Question：未记录与零的区分 | `execution_segment`、`plan_item_execution`、`unplanned_activity` | 不存耗时总数；`estimated_progress` 可空 | 聚合返回 NULL，不补 0 | Mapper Unverified（口径 SQL 已验证） |
 | Question：历史版本不可追溯覆盖 | 快照表、`operation_record`、`field_revision`、`deletion_record`、`attribution_correction`、`day_boundary_setting`、`business_day` | 不可改、不可删触发器 | 只追加写入 | DB Verified |
 | Question：操作来源追溯（F86） | `operation_record`、`field_revision`、`pending_change` | `channel` `CHECK`；只追加 | 渠道由令牌或同源校验判定；每次写入记录来源与字段前后值 | DB Verified；Service Unverified |
@@ -1779,7 +1782,7 @@ AI 经 MCP 提议的重大操作；`payload` 为拟执行变更，`preview` 为�
 | 03 Q11：日界与时区配置生效历史 | `day_boundary_setting`、`business_day` | 不可改写；业务日连续 | 生效日期校验；作息例外重新解析 | DB Verified；Service Unverified |
 | 03 Q3：每个业务日期最多发布一次 | `day_plan`、`business_day` | `day_plan.business_date` 唯一；`published_at` 只写一次 | 返回 `PLAN_ALREADY_PUBLISHED` | DB Verified；Service Unverified |
 | 04 Q1：计划项四态执行状态 | `plan_item_execution` | `status` `CHECK` | 状态与有效执行事实一致；只由用户改变 | DB Verified；Service Unverified |
-| 04 Q15、Q16：执行时段归属、前闭后开、不重叠、同时一个运行中计时 | `execution_segment` | 来源二选一 `CHECK`；复合外键；重叠与日内触发器；运行中部分唯一索引 | 写事务内预检并返回冲突时段 | DB Verified；Service Unverified |
+| 04 Q15、Q16：执行时段归属、前闭后开、不重叠、同时一个运行中计时 | `execution_segment` | 来源二选一 `CHECK`；所属记录外键；重叠与日内触发器；运行中部分唯一索引 | 写事务内预检并返回冲突时段 | DB Verified；Service Unverified |
 | 04 Q5：实际耗时由执行时段累计，计时由服务端持久化，防重复或并发计时 | `execution_segment` | 不存耗时总数；运行中计时部分唯一索引；`ended_at > started_at` | 开始、停止、补录；未结束时段不自动结束 | DB Verified；Service Unverified |
 | 04 Q6、Q7：执行事实修订、作废、永久删除清除历史 | `field_revision`、`deletion_record`、各执行表 `voided_at` | 字段修订只允许整行删除 | 永久删除矩阵与字段级清除 | DB Verified；Service Unverified |
 | 04 Q9、Q17：计划外活动可关联一个任务 | `unplanned_activity` | `task_id` 外键 | 计入关联任务与目标投入 | DB Verified；Service Unverified |

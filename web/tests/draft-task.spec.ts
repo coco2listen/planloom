@@ -1,4 +1,5 @@
 import { Client } from '@modelcontextprotocol/client'
+import { openDayExecution } from './day-plan-interactions';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -380,9 +381,9 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   const { task, study, taskId } = await publishTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
-  const heading = page.locator('.day-selected-heading h2')
+  const heading = page.locator('.day-compact-heading h2')
   const row = page.locator('.day-item').filter({ hasText: '刷 MySQL 面试题' })
-  await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
+  await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
   const visual = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -471,8 +472,9 @@ for (const state of ['future', 'today'] as const) {
         : { estimatedProgress: 40, executionPosition: '讲到 MVCC', issue: '间隙锁的加锁范围还不清楚', note: '明天先做两道锁相关的题' }),
     })
     await page.goto(service.url + '/day/' + date)
-    await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
+    await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
     const right = page.locator('.day-selected-item')
+    await openDayExecution(page)
     const ordinary = []
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport)
@@ -643,6 +645,7 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   await page.getByRole('button', { name: 'MySQL 索引原理', exact: true }).waitFor()
+  await openDayExecution(page)
   const scope = page.getByText('复习范围与完成标准', { exact: true })
   await scope.click()
   const warning = await page.getByText('上级任务已暂停或已取消', { exact: true }).first().textContent()
@@ -654,6 +657,7 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   await service.setClock('2026-11-17T01:46:00Z')
   await read('POST', '/execution-segments/' + timer.segmentId + '/stop', { baseVersion: timer.version })
   await page.reload()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '补录时段', exact: true }).click()
   const backfill = page.getByRole('dialog', { name: '补录时段' })
   await backfill.getByLabel('开始时刻').fill(date + 'T09:00')
@@ -748,6 +752,7 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     await gate.promise
     await request.continue()
   })
+  await openDayExecution(page)
   const confirming = page.waitForResponse(response => response.url().endsWith(route(1)) && response.request().method() === 'POST')
   await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '确认复习达标' })
@@ -775,6 +780,7 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   async function openActivityPass(businessDate: string, round: number) {
     await page.goto(service.url + '/day/' + businessDate)
     await page.getByRole('button', { name: '复习练习 ' + round, exact: true }).click()
+    await openDayExecution(page)
     await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
     return page.getByRole('dialog', { name: '确认复习达标' })
   }
@@ -888,6 +894,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const withPlanPass = await reviewHistory()
   const shownPlanPass = await browserReviewHistory()
   await page.goto(service.url + '/day/' + date)
+  await openDayExecution(page)
   const undoAction = page.getByRole('button', { name: '撤销达标', exact: true })
   await undoAction.waitFor()
   await page.getByText('请先撤销达标，再删除计划项', { exact: true }).waitFor()
@@ -1013,6 +1020,7 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   await page.reload()
   await page.getByRole('button', { name: '现在停止', exact: true }).click()
   await page.getByRole('button', { name: /开始计时|继续计时/ }).first().waitFor()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
   const pass = page.getByRole('dialog', { name: '确认复习达标', exact: true })
   await pass.getByRole('button', { name: '确认达标', exact: true }).click()

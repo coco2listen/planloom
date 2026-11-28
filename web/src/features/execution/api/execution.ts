@@ -5,7 +5,7 @@ import type { ApiResponse } from '../../../types/api';
 import type { TaskCompletionResult } from '../../task/types/task';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
-  CreatePlanItemSegmentDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
+  CreatePlanItemSegmentDTO, CreateScheduleActivityDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
   ExecutionSegmentVO, QuickFeedbackVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
   UnplannedActivityDeletionPreviewVO, UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
   UpdateUnplannedActivityDTO, VersionedActionDTO,
@@ -28,6 +28,11 @@ function executionWrite<Payload, Response>(path: string, method: 'POST' | 'PATCH
 
 export function createUnplannedActivity(date: string) {
   return executionWrite<CreateUnplannedActivityDTO, UnplannedActivityVO>(`/api/days/${date}/unplanned-activities`, 'POST');
+}
+
+export async function ensureScheduleActivity(date: string, json: CreateScheduleActivityDTO, headers: HeadersInit) {
+  const { data } = await request<UnplannedActivityVO>(`/api/days/${date}/schedule-activities`, { method: 'POST', json, headers });
+  return data.data;
 }
 
 export function updateUnplannedActivity(id: string) {
