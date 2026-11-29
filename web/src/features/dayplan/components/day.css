@@ -21,7 +21,7 @@
 @media (hover: hover) and (pointer: fine) {
   .day-track-free:enabled:hover { color: var(--color-primary); border-color: var(--color-primary); }
 }
-.day-track-free[data-static] { border-style: solid; border-color: var(--color-subtle); background: transparent; }
+.day-track-free:disabled { border-color: transparent; background: transparent; }
 .day-track-free:disabled { cursor: default; }
 .day-slot [tabindex] { display: grid; place-items: center; }
 .day-track-continuations { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }

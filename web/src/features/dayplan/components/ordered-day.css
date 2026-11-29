@@ -245,7 +245,7 @@
 
 .day-timeline-entry button:not(:disabled) { cursor: pointer; }
 .day-timeline-slot { padding-inline: 8px; border: 1px dashed var(--color-page-day-formal-border); }
-.day-timeline-slot[data-static] { border-color: transparent; color: var(--color-subtle-foreground); }
+.day-timeline-slot:disabled { border-color: transparent; color: var(--color-subtle-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .day-timeline-slot:hover:enabled { border-color: var(--color-page-day-field-border); }
 }

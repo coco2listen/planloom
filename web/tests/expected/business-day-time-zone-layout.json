@@ -26,7 +26,7 @@
         "name": "保存",
         "clear": true,
         "hit": true,
-        "fill": "rgb(239, 234, 249)"
+        "fill": "rgb(236, 229, 250)"
       }
     ]
   },
@@ -57,7 +57,7 @@
         "name": "保存",
         "clear": true,
         "hit": true,
-        "fill": "rgb(239, 234, 249)"
+        "fill": "rgb(236, 229, 250)"
       }
     ]
   },
@@ -88,7 +88,7 @@
         "name": "保存",
         "clear": true,
         "hit": true,
-        "fill": "rgb(239, 234, 249)"
+        "fill": "rgb(236, 229, 250)"
       }
     ]
   },
@@ -119,7 +119,7 @@
         "name": "保存",
         "clear": true,
         "hit": true,
-        "fill": "rgb(239, 234, 249)"
+        "fill": "rgb(236, 229, 250)"
       }
     ]
   }

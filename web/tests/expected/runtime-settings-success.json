@@ -28,7 +28,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     },
     {
       "width": 390,
@@ -36,7 +36,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     },
     {
       "width": 700,
@@ -44,7 +44,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     },
     {
       "width": 701,
@@ -52,7 +52,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     },
     {
       "width": 1024,
@@ -60,7 +60,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     },
     {
       "width": 1280,
@@ -68,7 +68,7 @@
       "rightGap": 0,
       "outerRadius": "9999px",
       "selectedRadius": "9999px",
-      "selectedFill": "rgb(239, 234, 249)"
+      "selectedFill": "rgb(236, 229, 250)"
     }
   ]
 }
