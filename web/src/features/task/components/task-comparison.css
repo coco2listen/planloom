@@ -119,6 +119,16 @@
 .comparison-filter-fields label { display: grid; gap: 5px; min-inline-size: 0; font-size: 13px; }
 .comparison-filter-fields select { inline-size: 100%; }
 .comparison-filter-fields [data-wide] { grid-column: 1 / -1; }
+.comparison-choice-group { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 0; border: 0; }
+.comparison-choice-group legend { padding: 0 0 5px; font-size: 13px; }
+.comparison-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.comparison-choice { position: relative; display: inline-flex; }
+.comparison-choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.comparison-choice span { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border: 1px solid var(--comparison-line); border-radius: 8px; background: var(--comparison-bg); color: var(--comparison-text); font-size: 13px; }
+.comparison-choice span svg { opacity: 0; }
+.comparison-choice input:checked + span { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-accent-foreground); }
+.comparison-choice input:checked + span svg { opacity: 1; }
+.comparison-choice input:focus-visible + span { outline: 2px solid var(--color-ring); outline-offset: 2px; }
 .comparison-filter-fields .comparison-archived { display: flex; align-items: center; gap: 6px; align-self: end; min-block-size: 36px; }
 .comparison-filter footer { border-block-start: 1px solid var(--comparison-rule); padding-block-start: 12px; }
 .comparison-filter footer > :first-child { margin-inline-end: auto; }

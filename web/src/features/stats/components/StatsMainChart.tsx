@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import {
   Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -14,17 +14,48 @@ export function statsBucketLabel(bucket: StatsBucket, zone: string) {
   return `${start.slice(0, 2)}–${end === '00:00' ? '24' : end.slice(0, 2)}`;
 }
 
+function groupByWeek<T extends { startAt: string; businessDate: string; label: string; expected: number | null; plannedActualSeconds: number | null; unplannedActualSeconds: number | null }>(buckets: T[]) {
+  const groups: (T & { rangeLabel?: string })[] = [];
+  for (let index = 0; index < buckets.length; index += 7) {
+    const slice = buckets.slice(index, index + 7);
+    const first = slice[0];
+    const last = slice[slice.length - 1];
+    const sum = (read: (bucket: T) => number | null) => {
+      const values = slice.map(read).filter((value): value is number => value != null);
+      return values.length ? values.reduce((total, value) => total + value, 0) : null;
+    };
+    groups.push({
+      ...first,
+      expected: sum(bucket => bucket.expected),
+      plannedActualSeconds: sum(bucket => bucket.plannedActualSeconds),
+      unplannedActualSeconds: sum(bucket => bucket.unplannedActualSeconds),
+      rangeLabel: first.businessDate === last.businessDate ? first.label
+        : shortStatsDate(first.businessDate) + '–' + shortStatsDate(last.businessDate),
+    });
+  }
+  return groups;
+}
+
 export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string }) {
   const day = data.period === 'DAY';
   const { measures } = data;
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const plot = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState(0);
   const buckets = data.buckets.map(bucket => ({
     ...bucket,
     label: day && zone ? statsBucketLabel(bucket, zone) : shortStatsDate(bucket.businessDate),
     expected: bucket.plannedMinutes == null ? null : bucket.plannedMinutes * 60,
-    weekend: !day && [0, 6].includes(new Date(bucket.businessDate + 'T12:00:00Z').getUTCDay()),
   }));
-  const durationMax = Math.max(0, ...buckets.map(bucket => Math.max(bucket.plannedActualSeconds ?? 0, bucket.unplannedActualSeconds ?? 0, bucket.expected ?? 0)));
+  useLayoutEffect(() => {
+    const node = plot.current;
+    if (!node) return;
+    const observer = new ResizeObserver(entries => setPlotWidth(entries[0].contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const chartBuckets: (typeof buckets[number] & { rangeLabel?: string })[] = !day && buckets.length > 14 && plotWidth > 0 && plotWidth < 560 ? groupByWeek(buckets) : buckets;
+  const durationMax = Math.max(0, ...chartBuckets.map(bucket => Math.max(bucket.plannedActualSeconds ?? 0, bucket.unplannedActualSeconds ?? 0, bucket.expected ?? 0)));
   const step = durationMax > 4 * 3600 ? Math.ceil(durationMax / (4 * 3600)) * 3600 : 3600;
   const top = Math.max(step, Math.ceil(durationMax / step) * step);
   const ticks = Array.from({ length: top / step + 1 }, (_, index) => index * step);
@@ -37,9 +68,9 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string })
       </div>
     </header>
     {!measures.recordedSegmentCount && <p className="stats-chart-summary">筛选范围内尚无执行记录。</p>}
-    <div className="stats-main-plot" data-segment-count={measures.recordedSegmentCount} data-bucket-count={buckets.length}>
+    <div className="stats-main-plot" ref={plot} data-segment-count={measures.recordedSegmentCount} data-bucket-count={buckets.length} data-grouped={chartBuckets !== buckets || undefined}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 800, height: 204 }}>
-        <ComposedChart data={buckets} barGap={1} barCategoryGap="18%" margin={{ top: 8, left: 0, bottom: 0, right: 0 }} accessibilityLayer
+        <ComposedChart data={chartBuckets} barGap={1} barCategoryGap="18%" margin={{ top: 8, left: 0, bottom: 0, right: 0 }} accessibilityLayer
           aria-label="投入与预计" desc="使用左右方向键查看各时段或日期的投入与预计。">
           <CartesianGrid vertical={false} stroke="var(--color-divider)" />
           <XAxis dataKey="label" tickLine={false} tickMargin={2} minTickGap={5} stroke="var(--color-border-strong)"
@@ -49,9 +80,9 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string })
             tick={{ fill: 'var(--color-muted-foreground)', fontSize: 12 }} />
           <Tooltip animationDuration={0} filterNull={false} cursor={{ fill: 'var(--stats-inside)', opacity: 0.25 }}
             content={({ active, payload }) => {
-              const bucket = payload?.[0]?.payload as (typeof buckets)[number] | undefined;
+              const bucket = payload?.[0]?.payload as (typeof chartBuckets)[number] | undefined;
               return active && bucket && !bucket.beyondAsOf ? <div className="panel stats-tooltip" role="status">
-                <strong>{bucket.label}</strong>
+                <strong>{bucket.rangeLabel ?? bucket.label}</strong>
                 <span data-series="expected">预计 {statsDuration(bucket.expected)}</span>
                 <span data-series="inside">计划内 {statsDuration(bucket.plannedActualSeconds)}</span>
                 <span data-series="outside">计划外 {statsDuration(bucket.unplannedActualSeconds)}</span>

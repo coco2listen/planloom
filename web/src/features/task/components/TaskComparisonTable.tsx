@@ -1,5 +1,5 @@
 import { Link, linkOptions, useNavigate } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, CircleCheck, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, CircleCheck, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { SelectMenu } from '../../../components/common/ListFilters';
@@ -303,16 +303,16 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
         <FilterField wide label="目标" current={goal} options={goalOptions(goals)} change={value => update({
           goalIds: value === 'independent' ? undefined : value || undefined, includeIndependent: value === 'independent' || undefined,
         })} />
-        <FilterField label="优先级" current={draft.priority} options={priorities} change={value => update({ priority: value || undefined })} />
-        <FilterField label="截止日期" current={draft.deadline} options={taskDeadlines} change={value => update({
+        <ChoiceGroup label="优先级" current={draft.priority} options={priorities} change={value => update({ priority: value as TaskListSearch['priority'] || undefined })} />
+        <ChoiceGroup label="截止日期" current={draft.deadline} options={taskDeadlines} change={value => update({
           deadline: value as TaskListSearch['deadline'] || undefined, deadlineFrom: undefined, deadlineTo: undefined,
         })} />
         {draft.deadline === 'RANGE' && <>
           <label>开始日期<input type="date" value={draft.deadlineFrom ?? ''} max={draft.deadlineTo} onChange={event => update({ deadlineFrom: event.target.value })} /></label>
           <label>结束日期<input type="date" value={draft.deadlineTo ?? ''} min={draft.deadlineFrom} onChange={event => update({ deadlineTo: event.target.value })} /></label>
         </>}
-        <FilterField label="状态" current={draft.status === 'all' ? '' : draft.status} options={taskStatuses} change={value => update({ status: value || undefined })} />
-        <FilterField label="开始情况" current={draft.started} options={startedOptions} change={value => update({ started: value as TaskListSearch['started'] || undefined })} />
+        <ChoiceGroup label="状态" current={draft.status === 'all' ? '' : draft.status} options={taskStatuses} change={value => update({ status: value || undefined })} />
+        <ChoiceGroup label="开始情况" current={draft.started} options={startedOptions} change={value => update({ started: value as TaskListSearch['started'] || undefined })} />
         <FilterField label="类型" current={tag} options={tagOptions(tags)} change={value => update({
           activityTagIds: value === untagged ? undefined : value || undefined, includeUntagged: value === untagged || undefined,
         })} />
@@ -325,6 +325,21 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
       </footer>
     </form>
   </Dialog>;
+}
+
+function ChoiceGroup({ label, options, current = '', change }: {
+  label: string; options: Record<string, string>; current?: string; change: (value: string) => void;
+}) {
+  const entries = [['', '不限'], ...Object.entries(options)];
+  return <fieldset className="comparison-choice-group">
+    <legend>{label}</legend>
+    <div className="comparison-choices">
+      {entries.map(([value, text]) => <label className="comparison-choice" key={value}>
+        <input type="radio" name={'task-filter-' + label} checked={(current ?? '') === value} onChange={() => change(value)} />
+        <span>{text}<Check size={13} aria-hidden="true" /></span>
+      </label>)}
+    </div>
+  </fieldset>;
 }
 
 function FilterField({ label, options, current = '', change, wide }: {
