@@ -1,0 +1,137 @@
+
+> test:e2e
+> playwright test --workers=1 --output=../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts --update-snapshots=none --grep 计划项确认弹层
+
+
+Running 1 test using 1 worker
+
+(node:92615) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (12.9s)
+
+
+  1) tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ───────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,12 +1,12 @@
+       [
+         {
+           "width": 1440,
+      -    "withinBoardTolerance": true,
+      +    "withinBoardTolerance": false,
+           "deliberateShiftRejected": true
+         },
+         {
+           "width": 1366,
+      -    "withinBoardTolerance": true,
+      +    "withinBoardTolerance": false,
+           "deliberateShiftRejected": true
+         }
+       ]
+
+
+      Snapshot: task-completion-dialog-formal.json
+
+
+      479 |   }
+      480 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 481 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-completion-dialog-formal.json')
+          |                                                    ^
+      482 |   }
+      483 |   await selectStatus('已完成')
+      484 |   await dialog.getByRole('button', { name: '确认', exact: true }).click()
+        at /Users/silas/workspace/planloom/web/tests/task-execution.spec.ts:481:52
+
+    attachment #1: 任务完成确认-1440-差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-差异-a705ce3a7dfcd73ed071b9032458e71007408c6b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 任务完成确认-1440-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-正式画板-f4c0b692bf6b17f4b1e2fcd5a61d39459865487e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 任务完成确认-1440-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-浏览器-5ab237a7f5c0ab0809fc86e22530550aab43080b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 任务完成确认-1440-像素计数 (application/json) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-像素计数-341d08af9fa902202a1ecd8b48bbf263dfe1c07b.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 任务完成确认-右移4px-1440-差异 (image/png) ────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-差异-ad89641713aa825c622887a9519200b17c4a6d30.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 任务完成确认-右移4px-1440-浏览器 (image/png) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-浏览器-68cd07c5e74ef628c73111f1eab3cde1e943f244.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 任务完成确认-右移4px-1440-正式画板 (image/png) ──────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-正式画板-1392a2961f12bfa3b0e1cd72551584d4f7f388cf.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 任务完成确认-右移4px-1440-像素计数 (application/json) ───────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-像素计数-67b729a747c7e4b89fc0dac1dbc6549a597a0469.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 任务完成确认-1366-差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-差异-c236bc79dc4e9576e04441566c778940602b35e6.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 任务完成确认-1366-浏览器 (image/png) ────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-浏览器-c4ed84bb7605ac3fb6efc8ca9580ae3ec2d72a77.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 任务完成确认-1366-正式画板 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-正式画板-a821a31d48f9db464bfebe351b48094dc432037f.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 任务完成确认-1366-像素计数 (application/json) ────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-像素计数-f407dc6da01a4e4ba101913082b4f203a3f33f48.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 任务完成确认-右移4px-1366-差异 (image/png) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-差异-ee4a57586d39b60906694787d5e8fdccdb936b39.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 任务完成确认-右移4px-1366-正式画板 (image/png) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-正式画板-c33ac6c4075864618e0edd59f5ac0189d3803bfb.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: 任务完成确认-右移4px-1366-浏览器 (image/png) ──────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-浏览器-fa5ccc977b0f9d7bbbb824e88dd8041be8172014.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 任务完成确认-右移4px-1366-像素计数 (application/json) ──────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-像素计数-1d270019279040846d3efc7b7028cf89baea303c.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #17: task-completion-dialog-formal (application/json) ───────────────────────────────
+    Expected: tests/expected/task-completion-dialog-formal.json
+    Received: ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/task-completion-dialog-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #18: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/服务日志-01301d0b79408291ebc8b5139d16dcd822e619fe.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/error-context.md
+
+    attachment #20: trace (application/zip) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ────────────────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=1 --output=../.scratch/task-detail-integration/evidence/regression-day-modal-artifacts --update-snapshots=none --grep 计划项确认弹层

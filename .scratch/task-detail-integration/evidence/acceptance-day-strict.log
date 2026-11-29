@@ -1,0 +1,610 @@
+
+> test:e2e
+> playwright test tests/day-formal-parity.spec.ts --workers=1 --update-snapshots=none --output ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts
+
+
+Running 4 tests using 1 worker
+
+(node:6761) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/day-formal-parity.spec.ts:117:5 › 1440 × 900 › 正式 HTML 与真实日视图入口的同数据截图一致 (19.7s)
+(node:7963) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  2 tests/day-formal-parity.spec.ts:117:5 › 900 × 700 › 正式 HTML 与真实日视图入口的同数据截图一致 (7.6s)
+(node:8164) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  3 tests/day-formal-parity.spec.ts:117:5 › 390 × 844 › 正式 HTML 与真实日视图入口的同数据截图一致 (7.0s)
+(node:8350) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  4 tests/day-formal-parity.spec.ts:117:5 › 320 × 400 › 正式 HTML 与真实日视图入口的同数据截图一致 (1.7s)
+
+
+  1) tests/day-formal-parity.spec.ts:117:5 › 1440 × 900 › 正式 HTML 与真实日视图入口的同数据截图一致 ─────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,13 +1,13 @@
+       {
+         "screenshots": {
+      -    "默认": 0,
+      -    "标题悬停": 0,
+      -    "切换选中": 0,
+      -    "收起详情": 0,
+      +    "默认": 75320,
+      +    "标题悬停": 75320,
+      +    "切换选中": 75320,
+      +    "收起详情": 75320,
+           "计划末尾及跨午夜": 0,
+      -    "已完成（首个作息卡片上方）": 0
+      +    "已完成（首个作息卡片上方）": 75320
+         },
+         "overflow": {
+           "默认": [
+             0,
+             0
+
+
+      Snapshot: day-formal-parity-1440.json
+
+
+      250 |       const unexpectedRequests = [...new Set(opened.flatMap(({ unexpected }) => unexpected))].sort();
+      251 |       const result = { screenshots, overflow, ...(shortDrawerScrolled && { shortDrawerScrolled, shortDrawerClose }), unexpectedRequests };
+    > 252 |       expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot(`day-formal-parity-${viewport.width}.json`);
+          |                                                      ^
+      253 |     });
+      254 |   });
+      255 | }
+        at /Users/silas/workspace/planloom/web/tests/day-formal-parity.spec.ts:252:54
+
+    attachment #1: 渲染环境 (application/json) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/渲染环境-f018b43125ec660c64e852cb5310de12da480fbf.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 默认-差异 (image/png) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-差异-ba789a559cb12a338d6ae56b83b5641ed0022e12.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 默认-浏览器 (image/png) ──────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-浏览器-da37053d958c24103f884478be895f8c947d6a0e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 默认-按批准范围排除后的差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-按批准范围排除后的差异-3afb183d01acff49da2c7b5cb5e34ed351907c48.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 默认-正式画板 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-正式画板-a67bc1860e90644c552ad7f6f9b54ec514637dc8.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 默认-像素计数 (application/json) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-像素计数-3a0b7a499162afb066105b953ac89184a47aec96.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 标题悬停-浏览器 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-浏览器-4386fd618cd4d8bfe9e0a9ede05501e8a3c5b8be.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 标题悬停-差异 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-差异-e88ef050ca739c1f09f790b3da8959673aa61e8e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 标题悬停-正式画板 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-正式画板-e6c4819f9ce04110495e8b9225fe702486be0e26.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 标题悬停-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-按批准范围排除后的差异-902fa1eed138daacfbc0487b0a53b0485dff959c.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 标题悬停-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-像素计数-c342cb78e78e24a5ebac401afe1d4aae2b588a34.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 切换选中-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-按批准范围排除后的差异-6ddfadc7671cded4fa65480130793b1388f9ad4a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 切换选中-差异 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-差异-b199fa8b3d4ddbd0aa7bbddfd637920334a54e85.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 切换选中-浏览器 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-浏览器-21af44e69acd0f3ce294ee07331a981b0f0ad267.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: 切换选中-正式画板 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-正式画板-041f8d4773bde7441511eb69caa53fa8cd6ef6a8.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 切换选中-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-像素计数-de01b2a228bf76ec707993df1d77d8133a8268ed.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #17: 收起详情-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-按批准范围排除后的差异-e7de77132bdfa78e52340795f585c0491533bd19.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #18: 收起详情-差异 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-差异-50fab91ecbe80e1e729266dfbc1e1c14de9bec2d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #19: 收起详情-浏览器 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-浏览器-2d867331ceeb27acc406be478548e721ca98dd57.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #20: 收起详情-正式画板 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-正式画板-b0db529e995657472f612070350cb872dad7d592.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #21: 收起详情-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-像素计数-7aee696f14a797afeceddfbcb12c940f28cc83f2.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #22: 计划末尾及跨午夜-正式画板 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-正式画板-cb2a69601aac5f281e2208841f272c770d75b842.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #23: 计划末尾及跨午夜-差异 (image/png) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-差异-083cd3647951c8e10e137145b16a0adaf10cea47.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #24: 计划末尾及跨午夜-浏览器 (image/png) ───────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-浏览器-1b99e6401fcb6edb2aa341b0d57d255bf6d622b7.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #25: 计划末尾及跨午夜-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-按批准范围排除后的差异-ce927e3484b29e919f42cb4879d6b425ce16a145.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #26: 计划末尾及跨午夜-像素计数 (application/json) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-像素计数-62efd429376e817196846c918da74289fdf4be0f.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #27: 已完成（首个作息卡片上方）-按批准范围排除后的差异 (image/png) ──────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）-按批准范围排除后的差异-ccd40267a8556c2de7a95faeaf43e1dbb958a119.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #28: 已完成（首个作息卡片上方）-差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）-差异-241861221e77f53c81c724c10e90dd5035a8bc6e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #29: 已完成（首个作息卡片上方）-正式画板 (image/png) ─────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）-正式画板-63d2dde8d5e5aee0ee83b862b7e8ccfc3bb6c2d1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #30: 已完成（首个作息卡片上方）-浏览器 (image/png) ──────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）-浏览器-f3830891b0bc26717ad0bb62012936d0baeda620.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #31: 已完成（首个作息卡片上方）-像素计数 (application/json) ──────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）-像素计数-af76b5b5c760fb997b52c4f4aa644771c725f7cc.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #32: 已完成（首个作息卡片上方）（对照区域）-按批准范围排除后的差异 (image/png) ────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）（对照区域）-按批准范围排除后的差异-35e0346b1d10b3ebe0f6ff3761cbdb427c24d052.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #33: 已完成（首个作息卡片上方）（对照区域）-差异 (image/png) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）（对照区域）-差异-e54b737b8ac6835b4f1e6894e1b6a8b6e3105816.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #34: 已完成（首个作息卡片上方）（对照区域）-浏览器 (image/png) ────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）（对照区域）-浏览器-1d68208cf99b45d8b2d4239b69dd496ac0673de2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #35: 已完成（首个作息卡片上方）（对照区域）-正式画板 (image/png) ───────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）（对照区域）-正式画板-7db0d65fcbb4b64349f76c23ba685cf9ab476394.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #36: 已完成（首个作息卡片上方）（对照区域）-像素计数 (application/json) ────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（首个作息卡片上方）（对照区域）-像素计数-2add656c8fffc734ff77dd08285973b2eee8914f.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #37: day-formal-parity-1440 (application/json) ──────────────────────────────────────
+    Expected: tests/expected/day-formal-parity-1440.json
+    Received: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/day-formal-parity-1440-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-1440-×-900-正式-HTML-与真实日视图入口的同数据截图一致/error-context.md
+
+  2) tests/day-formal-parity.spec.ts:117:5 › 900 × 700 › 正式 HTML 与真实日视图入口的同数据截图一致 ──────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,11 +1,11 @@
+       {
+         "screenshots": {
+      -    "默认": 0,
+      -    "标题悬停": 0,
+      -    "切换选中": 0,
+      -    "收起详情": 0,
+      +    "默认": 87487,
+      +    "标题悬停": 87487,
+      +    "切换选中": 87487,
+      +    "收起详情": 87487,
+           "计划末尾及跨午夜": 0
+         },
+         "overflow": {
+           "默认": [
+             0,
+
+
+      Snapshot: day-formal-parity-900.json
+
+
+      250 |       const unexpectedRequests = [...new Set(opened.flatMap(({ unexpected }) => unexpected))].sort();
+      251 |       const result = { screenshots, overflow, ...(shortDrawerScrolled && { shortDrawerScrolled, shortDrawerClose }), unexpectedRequests };
+    > 252 |       expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot(`day-formal-parity-${viewport.width}.json`);
+          |                                                      ^
+      253 |     });
+      254 |   });
+      255 | }
+        at /Users/silas/workspace/planloom/web/tests/day-formal-parity.spec.ts:252:54
+
+    attachment #1: 渲染环境 (application/json) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/渲染环境-4693e3366be3ab585419cfcb9b92d91a97858d8d.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 默认-差异 (image/png) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-差异-d19826f410ea6a9f50b1e8cf41648803148f6dc4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 默认-按批准范围排除后的差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-按批准范围排除后的差异-77cb78e3bbeba2eb0ecaf3b0fb81e07982b54700.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 默认-正式画板 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-正式画板-3d8b81542693334fafe3172b28f6943abf0a3c65.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 默认-浏览器 (image/png) ──────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-浏览器-59fb937cf909cc1876f4dc76d9219c7922f29f31.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 默认-像素计数 (application/json) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-像素计数-7fbc310ae61331654a061c26e8fbaeda208bb574.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 标题悬停-按批准范围排除后的差异 (image/png) ────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-按批准范围排除后的差异-23071147f29d8468b255bde7e61f2ae16b856e38.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 标题悬停-差异 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-差异-b850c0cbb6d91f91a45632112080f3a266ea8dae.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 标题悬停-浏览器 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-浏览器-61f2825f904bfa9312b00eeb70bfbcb7f8186f56.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 标题悬停-正式画板 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-正式画板-71a3f2fcfcf761b2801d350d973f880cc23bec2d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 标题悬停-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/标题悬停-像素计数-61615b94bf6e9321a560f1d0547e4ae4c2df679a.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 切换选中-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-按批准范围排除后的差异-f4a53067881b2fa9cfa66dacd2c6b3b9328c5d14.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 切换选中-浏览器 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-浏览器-0bee9adbe5d6110f766de8bdddb0d8b3adceee19.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 切换选中-差异 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-差异-4a3e072398cf117bf2e10005fc9a18376d4560d8.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: 切换选中-正式画板 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-正式画板-0d0cd9bd017dbcd871f04db072d5701999b6baeb.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 切换选中-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/切换选中-像素计数-e9054443df8892dfc0d1be00cc6573f77c97311f.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #17: 收起详情-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-按批准范围排除后的差异-46d3e0b89789764fbb7a0f4a4e9fdec9c0433f11.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #18: 收起详情-差异 (image/png) ────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-差异-097f95585d1778364c016b8b16bc6dc8c51d9cc1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #19: 收起详情-正式画板 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-正式画板-030deb2464d9aed33af51f20fea023da360a7a0c.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #20: 收起详情-浏览器 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-浏览器-1f90bf4a6869f4a6e838c637fc78d75a61960a44.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #21: 收起详情-像素计数 (application/json) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/收起详情-像素计数-3e3b5297cd21fa2c2c070303853e9f3aa28e0ce0.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #22: 计划末尾及跨午夜-差异 (image/png) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-差异-f691498080f08b4f38f8a3f41d6b2089750aadb5.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #23: 计划末尾及跨午夜-按批准范围排除后的差异 (image/png) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-按批准范围排除后的差异-4a34198dade498b2b5fdf2602e148b694556666e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #24: 计划末尾及跨午夜-正式画板 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-正式画板-578011ed57638ad209f4c00b07ec9fe6b740bf24.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #25: 计划末尾及跨午夜-浏览器 (image/png) ───────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-浏览器-070555906ab55b39cb80d4c95df832b4f0e4f4ad.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #26: 计划末尾及跨午夜-像素计数 (application/json) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/attachments/计划末尾及跨午夜-像素计数-3fab24e94f178f662684fd2ea70bbf86fd5c8cbd.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #27: day-formal-parity-900 (application/json) ───────────────────────────────────────
+    Expected: tests/expected/day-formal-parity-900.json
+    Received: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/day-formal-parity-900-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-900-×-700-正式-HTML-与真实日视图入口的同数据截图一致/error-context.md
+
+  3) tests/day-formal-parity.spec.ts:117:5 › 390 × 844 › 正式 HTML 与真实日视图入口的同数据截图一致 ──────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,9 +1,9 @@
+       {
+         "screenshots": {
+      -    "默认": 0,
+      -    "打开时间轴抽屉": 0,
+      +    "默认": 35761,
+      +    "打开时间轴抽屉": 2340,
+           "从时间轴选中并打开详情": 0,
+           "已完成（时间轴抽屉）": 0
+         },
+         "overflow": {
+           "默认": [
+
+
+      Snapshot: day-formal-parity-390.json
+
+
+      250 |       const unexpectedRequests = [...new Set(opened.flatMap(({ unexpected }) => unexpected))].sort();
+      251 |       const result = { screenshots, overflow, ...(shortDrawerScrolled && { shortDrawerScrolled, shortDrawerClose }), unexpectedRequests };
+    > 252 |       expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot(`day-formal-parity-${viewport.width}.json`);
+          |                                                      ^
+      253 |     });
+      254 |   });
+      255 | }
+        at /Users/silas/workspace/planloom/web/tests/day-formal-parity.spec.ts:252:54
+
+    attachment #1: 渲染环境 (application/json) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/渲染环境-3f9dc5a29c16c394ed8fa93939c6b85aaa1dada2.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 默认-差异 (image/png) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-差异-1f10ddb289865b5401f9c5b7615974df2a64a529.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 默认-按批准范围排除后的差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-按批准范围排除后的差异-4da195e3234993b4cda3464d57d235ca3bb3466e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 默认-正式画板 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-正式画板-234dd3d028ff60c3a85ffb130f267afc5834dca9.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 默认-浏览器 (image/png) ──────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-浏览器-82543a22d78e7227fc31b5e9ce1306c840cf5c06.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 默认-像素计数 (application/json) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-像素计数-f722576fb6d1428e900dd417c3bfc70aef711a07.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 打开时间轴抽屉-按批准范围排除后的差异 (image/png) ─────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉-按批准范围排除后的差异-b9a73c15e63bdea6231402c67ff10957cbf657b9.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 打开时间轴抽屉-差异 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉-差异-37c94d80e323b95faa56367515866a85834eb667.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 打开时间轴抽屉-正式画板 (image/png) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉-正式画板-31683dd70e12269c8e43d52b56710baeb4fdbd96.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 打开时间轴抽屉-浏览器 (image/png) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉-浏览器-ba11d8ed50113cdc769a871b67483f7b3333c994.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 打开时间轴抽屉-像素计数 (application/json) ────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉-像素计数-90bc552de17914eaad8f038d391ff44973a76ea3.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 打开时间轴抽屉（隐藏已批准顶部控件）-按批准范围排除后的差异 (image/png) ─────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉（隐藏已批准顶部控件）-按批准范围排除后的差异-542197fe7ffd1f10d11d0af36d6e0f96764f6b88.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 打开时间轴抽屉（隐藏已批准顶部控件）-浏览器 (image/png) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉（隐藏已批准顶部控件）-浏览器-c5c1c9a5069b3d75415f63d1832957fc30a8a3c4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 打开时间轴抽屉（隐藏已批准顶部控件）-正式画板 (image/png) ────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉（隐藏已批准顶部控件）-正式画板-efcf713b18366e4674981c2bd20a92b17d5866e0.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: 打开时间轴抽屉（隐藏已批准顶部控件）-差异 (image/png) ──────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉（隐藏已批准顶部控件）-差异-8913aaf1ee418b1cbf08dbf9467781484a8a6b66.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 打开时间轴抽屉（隐藏已批准顶部控件）-像素计数 (application/json) ─────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开时间轴抽屉（隐藏已批准顶部控件）-像素计数-8fa16ed12eaaaa4aba29c69442aba62cd0d024bf.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #17: 从时间轴选中并打开详情-差异 (image/png) ─────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/从时间轴选中并打开详情-差异-b4def786f7ea83d4fa56a4f8e507691219e8eb07.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #18: 从时间轴选中并打开详情-正式画板 (image/png) ───────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/从时间轴选中并打开详情-正式画板-cb7968c83fd4eed8d73a1784a6a1a2da7dc662a1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #19: 从时间轴选中并打开详情-浏览器 (image/png) ────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/从时间轴选中并打开详情-浏览器-7bc06a36e4fbde28c502194cecffbe7b18f66b6f.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #20: 从时间轴选中并打开详情-像素计数 (application/json) ────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/从时间轴选中并打开详情-像素计数-e5dc9062ec2ca231a720b1636a38842b91e7c8a7.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #21: 已完成（时间轴抽屉）-差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）-差异-3f374a2cfee8f3e4f0b7161891c80be1caf675f7.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #22: 已完成（时间轴抽屉）-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）-正式画板-7ea4faea6bf7ee4931f79f84a12db537aba1cc46.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #23: 已完成（时间轴抽屉）-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）-浏览器-ef364b45f0784012226c47ac7fa710957949b10c.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #24: 已完成（时间轴抽屉）-按批准范围排除后的差异 (image/png) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）-按批准范围排除后的差异-a1538646167207ffb0b762328d97a3f556c2b340.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #25: 已完成（时间轴抽屉）-像素计数 (application/json) ─────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）-像素计数-d520a7fd9059b9ba0f49b995572f43790bb45013.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #26: 已完成（时间轴抽屉）（对照区域）-浏览器 (image/png) ───────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）（对照区域）-浏览器-c69dc8db22b72c8d2a0bbbb47069e4469ea43a31.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #27: 已完成（时间轴抽屉）（对照区域）-正式画板 (image/png) ──────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）（对照区域）-正式画板-6e4844a9a67dbfb140deefb4824ee17d199a3216.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #28: 已完成（时间轴抽屉）（对照区域）-差异 (image/png) ────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）（对照区域）-差异-4f243e9cd80c61dc13e1e5ff8d30ab02fdbe42a3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #29: 已完成（时间轴抽屉）（对照区域）-像素计数 (application/json) ───────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/attachments/已完成（时间轴抽屉）（对照区域）-像素计数-b1258ec9b5dbaa761611d0955587bd329373efe5.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #30: day-formal-parity-390 (application/json) ───────────────────────────────────────
+    Expected: tests/expected/day-formal-parity-390.json
+    Received: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/day-formal-parity-390-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-390-×-844-正式-HTML-与真实日视图入口的同数据截图一致/error-context.md
+
+  4) tests/day-formal-parity.spec.ts:117:5 › 320 × 400 › 正式 HTML 与真实日视图入口的同数据截图一致 ──────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,8 +1,8 @@
+       {
+         "screenshots": {
+      -    "默认": 0,
+      +    "默认": 35761,
+           "打开短屏详情": 0,
+           "短屏滚到备注": 0
+         },
+         "overflow": {
+           "默认": [
+
+
+      Snapshot: day-formal-parity-320.json
+
+
+      250 |       const unexpectedRequests = [...new Set(opened.flatMap(({ unexpected }) => unexpected))].sort();
+      251 |       const result = { screenshots, overflow, ...(shortDrawerScrolled && { shortDrawerScrolled, shortDrawerClose }), unexpectedRequests };
+    > 252 |       expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot(`day-formal-parity-${viewport.width}.json`);
+          |                                                      ^
+      253 |     });
+      254 |   });
+      255 | }
+        at /Users/silas/workspace/planloom/web/tests/day-formal-parity.spec.ts:252:54
+
+    attachment #1: 渲染环境 (application/json) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/渲染环境-6bc18f88334b780eaf6657674e1170ebeec00aaf.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 默认-差异 (image/png) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-差异-ffb53488881d9efde73c3aaf65d5ee3f26cdff86.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 默认-按批准范围排除后的差异 (image/png) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-按批准范围排除后的差异-6e71ea74e1ceb5f96b394bd3e11d0744ced90b29.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 默认-正式画板 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-正式画板-7b488d4b45506f83b96fd5e2aaff09fe1fc7a930.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 默认-浏览器 (image/png) ──────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-浏览器-a9069091c1e2b92d3ecf76e76bfcfc4d3407388e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 默认-像素计数 (application/json) ──────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/默认-像素计数-0828dd0e4d7d47d3388775e8182764b4fce4abd4.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 打开短屏详情-浏览器 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开短屏详情-浏览器-7e8c4aba812515f93a1c3d7c9839f5436e2b7a54.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 打开短屏详情-差异 (image/png) ───────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开短屏详情-差异-062166028664a8eee928e418f8e8b80e6890cbce.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 打开短屏详情-正式画板 (image/png) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开短屏详情-正式画板-f8a1d739b9daa25ff1170fc5726e706563ee0df4.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 打开短屏详情-像素计数 (application/json) ─────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/打开短屏详情-像素计数-8e9a6d6236c55f72ba14243c5918c86ee247085f.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 短屏滚到备注-差异 (image/png) ──────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/短屏滚到备注-差异-94465a34b197ca827980cd52ba9b90deafd879ea.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 短屏滚到备注-浏览器 (image/png) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/短屏滚到备注-浏览器-39589095dc58bc9b78210a1f8c72f8e5a1120d0c.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 短屏滚到备注-正式画板 (image/png) ────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/短屏滚到备注-正式画板-5f3c7f0b39b8dcf1cd688d55dbca283d00bf2993.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 短屏滚到备注-像素计数 (application/json) ─────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/attachments/短屏滚到备注-像素计数-6afe3a0c775ba69e973d14404743a478a15f03ab.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: day-formal-parity-320 (application/json) ───────────────────────────────────────
+    Expected: tests/expected/day-formal-parity-320.json
+    Received: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/day-formal-parity-320-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts/day-formal-parity-320-×-400-正式-HTML-与真实日视图入口的同数据截图一致/error-context.md
+
+  4 failed
+    tests/day-formal-parity.spec.ts:117:5 › 1440 × 900 › 正式 HTML 与真实日视图入口的同数据截图一致 ──────────────────
+    tests/day-formal-parity.spec.ts:117:5 › 900 × 700 › 正式 HTML 与真实日视图入口的同数据截图一致 ───────────────────
+    tests/day-formal-parity.spec.ts:117:5 › 390 × 844 › 正式 HTML 与真实日视图入口的同数据截图一致 ───────────────────
+    tests/day-formal-parity.spec.ts:117:5 › 320 × 400 › 正式 HTML 与真实日视图入口的同数据截图一致 ───────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test tests/day-formal-parity.spec.ts --workers=1 --update-snapshots=none --output ../.scratch/task-detail-integration/evidence/acceptance-day-strict-artifacts

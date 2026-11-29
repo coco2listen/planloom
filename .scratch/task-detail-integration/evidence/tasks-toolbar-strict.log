@@ -1,0 +1,12 @@
+
+> test:e2e
+> playwright test tests/permanent-goal-task.spec.ts --grep @formal-task-deletion-visual$ --update-snapshots=none --output test-results/task-detail-integration/toolbar-strict
+
+
+Running 1 test using 1 worker
+
+(node:38901) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/permanent-goal-task.spec.ts:553:3 › 正式画板 › 任务删除弹窗对照双视口正式画板 @formal-task-deletion-visual (4.4s)
+
+  1 passed (4.8s)

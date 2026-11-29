@@ -1,0 +1,114 @@
+
+> test:e2e
+> playwright test permanent-goal-task.spec.ts tasks-browser.spec.ts task-dependency-lock-browser.spec.ts --grep 从任务比较表永久删除后|删除最后一项|按目标身份|MCP 从当前 --workers=2 --output ../.scratch/task-detail-integration/evidence/final-focused-artifacts
+
+
+Running 4 tests using 2 workers
+
+(node:598) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:599) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/permanent-goal-task.spec.ts:427:1 › 从任务比较表永久删除后，保留比较条件并聚焦相邻任务 (12.7s)
+  ✘  2 tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (12.6s)
+(node:1348) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 tests/permanent-goal-task.spec.ts:469:1 › 比较表删除最后一项后，空状态将焦点交给任务管理入口 (9.2s)
+  ✘  4 tests/tasks-browser.spec.ts:6:1 › 任务比较表按目标身份区分同名目标，跨目标任务只出现一次 (18.8s)
+
+
+  1) tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,11 +1,11 @@
+       {
+         "hover": "等待前置任务 「完成简历准备」（待办）、「复核项目材料」（已暂停）、「整理旧版问答」（已取消）",
+         "focus": "等待前置任务 「完成简历准备」（待办）、「复核项目材料」（已暂停）、「整理旧版问答」（已取消）",
+         "horizontalOverflow": 0,
+         "scheduling": "不可排程：前置任务尚未完成",
+      -  "detailLocks": 1,
+      +  "detailLocks": 0,
+         "goalBlockers": [
+           "完成简历准备（待办）",
+           "复核项目材料（已暂停）",
+           "整理旧版问答（已取消）"
+         ]
+
+
+      Snapshot: task-dependency-lock-browser.json
+
+
+      88 |   expect(JSON.stringify({
+      89 |     hover, focus, horizontalOverflow, ...detailEvidence, goalBlockers,
+    > 90 |   }, null, 2) + '\n').toMatchSnapshot('task-dependency-lock-browser.json')
+         |                       ^
+      91 | })
+      92 |
+      93 | test('完成与撤销前置会刷新任务行并保留独立的不可排程原因', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom/web/tests/task-dependency-lock-browser.spec.ts:90:23
+
+    attachment #1: 任务列表依赖锁 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/任务列表依赖锁-a97dcc1ce68b6e1b7a24e0905c4b806e827e0607.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: task-dependency-lock-browser (application/json) ─────────────────────────────────
+    Expected: tests/expected/task-dependency-lock-browser.json
+    Received: ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/task-dependency-lock-browser-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/服务日志-b01af95fdecfc551a164d8e386aa0cb63c601560.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/final-focused-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/tasks-browser.spec.ts:6:1 › 任务比较表按目标身份区分同名目标，跨目标任务只出现一次 ─────────────────────────────────
+
+    TimeoutError: locator.selectOption: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('dialog', { name: '筛选任务' }).getByLabel('目标', { exact: true })
+
+
+      20 |     await page.getByRole('button', { name: '筛选', exact: true }).click()
+      21 |     const filter = page.getByRole('dialog', { name: '筛选任务' })
+    > 22 |     await filter.getByLabel('目标', { exact: true }).selectOption({ label })
+         |                                                    ^
+      23 |     await filter.getByRole('button', { name: '应用', exact: true }).click()
+      24 |     filtered.push(await table.locator('.task-link').allTextContents())
+      25 |   }
+        at /Users/silas/workspace/planloom/web/tests/tasks-browser.spec.ts:22:52
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/final-focused-artifacts/tasks-browser-任务比较表按目标身份区分同名目标，跨目标任务只出现一次/attachments/服务日志-8d0f4b09f3875467469fa8fb644f79cdb2506250.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/final-focused-artifacts/tasks-browser-任务比较表按目标身份区分同名目标，跨目标任务只出现一次/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/final-focused-artifacts/tasks-browser-任务比较表按目标身份区分同名目标，跨目标任务只出现一次/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/final-focused-artifacts/tasks-browser-任务比较表按目标身份区分同名目标，跨目标任务只出现一次/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ─────────────────────
+    tests/tasks-browser.spec.ts:6:1 › 任务比较表按目标身份区分同名目标，跨目标任务只出现一次 ──────────────────────────────────
+  2 passed (33.3s)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test permanent-goal-task.spec.ts tasks-browser.spec.ts task-dependency-lock-browser.spec.ts --grep '从任务比较表永久删除后|删除最后一项|按目标身份|MCP 从当前' --workers=2 --output ../.scratch/task-detail-integration/evidence/final-focused-artifacts

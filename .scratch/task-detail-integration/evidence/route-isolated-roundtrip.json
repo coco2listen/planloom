@@ -1,0 +1,74 @@
+{
+  "320": {
+    "before": {
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        90
+      ]
+    },
+    "after": {
+      "query": "工单",
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        90
+      ],
+      "sort": "排序字段：名称",
+      "direction": "排序方向：降序",
+      "criteria": [
+        "目标 · 【示例】整理客服工单数据 ×"
+      ]
+    },
+    "relatedFrom": "?from=task-table",
+    "focus": true
+  },
+  "390": {
+    "before": {
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        90
+      ]
+    },
+    "after": {
+      "query": "工单",
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        90
+      ],
+      "sort": "排序字段：名称",
+      "direction": "排序方向：降序",
+      "criteria": [
+        "目标 · 【示例】整理客服工单数据 ×"
+      ]
+    },
+    "relatedFrom": "?from=task-table",
+    "focus": true
+  },
+  "1280": {
+    "before": {
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        0
+      ]
+    },
+    "after": {
+      "query": "工单",
+      "url": "?goalIds=%222126939438046121986%22&sort=NAME&direction=desc&q=%E5%B7%A5%E5%8D%95",
+      "view": [
+        40,
+        0
+      ],
+      "sort": "排序字段：名称",
+      "direction": "排序方向：降序",
+      "criteria": [
+        "目标 · 【示例】整理客服工单数据 ×"
+      ]
+    },
+    "relatedFrom": "?from=task-table",
+    "focus": true
+  }
+}

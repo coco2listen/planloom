@@ -1,0 +1,13 @@
+{
+  "path": "/tasks",
+  "heading": "任务管理",
+  "activeNav": [
+    [
+      "page",
+      "/tasks"
+    ]
+  ],
+  "compareHref": "/task-table/index.html",
+  "oldManage": true,
+  "tableRegion": false
+}

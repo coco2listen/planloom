@@ -1,0 +1,123 @@
+
+> test:e2e
+> playwright test --workers=4 --output=../.scratch/task-detail-integration/evidence/regression-day-artifacts --update-snapshots=none --grep 计划项确认弹层|计时切换只写|从任务返回日计划|到期复习与已安排轮次
+
+
+Running 4 tests using 4 workers
+
+(node:84196) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:84195) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:84198) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:84197) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 tests/day-command-recovery.spec.ts:590:1 › 计时切换只写一个新时段，复盘确认保持运行并可跨日结束 (11.6s)
+  ✘  3 tests/day-review.spec.ts:152:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 (21.1s)
+  ✘  1 tests/day-view-return.spec.ts:9:1 › 从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点 (21.2s)
+  ✘  4 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (21.5s)
+
+
+  1) tests/day-review.spec.ts:152:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 ────────────────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('heading', { name: '复习', exact: true }) to be visible
+
+
+      188 |     await link.focus();
+      189 |     await page.keyboard.press('Enter');
+    > 190 |     await page.getByRole('heading', { name: '复习', exact: true }).waitFor();
+          |                                                                  ^
+      191 |     await browserFrame(page);
+      192 |     const task = await capture();
+      193 |     const returnLink = page.getByRole('navigation', { name: '当前位置' }).getByRole('link').first();
+        at /Users/silas/workspace/planloom/web/tests/day-review.spec.ts:190:66
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-review-到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口/attachments/服务日志-2260c09a4ba02c074236abdc3b032ade08a5412f.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-review-到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-review-到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-review-到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/day-view-return.spec.ts:9:1 › 从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点 ──────────────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '日计划 · 11月16日', exact: true }) to be visible
+
+
+      26 |     await page.waitForURL('**/tasks/*');
+      27 |     const toDay = page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '日计划 · 11月16日', exact: true });
+    > 28 |     await toDay.waitFor();
+         |                 ^
+      29 |     if (width === 1440) await toDay.press('Enter');
+      30 |     else await page.evaluate(() => history.back());
+      31 |     await page.waitForURL(service.url + path);
+        at /Users/silas/workspace/planloom/web/tests/day-view-return.spec.ts:28:17
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-view-return-从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点/attachments/服务日志-8d5a7c97c8f76098d7b00c0f4e38713eec744880.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-view-return-从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-view-return-从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-day-artifacts/day-view-return-从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ───────────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('dialog', { name: '把「刷 MySQL 面试题」标为已完成' }).getByText('仍有未完成的子任务') to be visible
+
+
+      451 |     await status.focus()
+      452 |     await selectStatus('已完成')
+    > 453 |     await dialog.getByText('仍有未完成的子任务').waitFor()
+          |                                         ^
+      454 |     await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      455 |     const center = { left: (width - 472) / 2, top: (height - 556) / 2,
+      456 |       right: (width + 472) / 2, bottom: (height + 556) / 2 }
+        at /Users/silas/workspace/planloom/web/tests/task-execution.spec.ts:453:41
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/服务日志-7ded9f1cc56de4b6775847a3fd98ee6ca7939d89.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-day-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-day-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-day-artifacts/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    tests/day-review.spec.ts:152:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 ─────────────────────────────────
+    tests/day-view-return.spec.ts:9:1 › 从任务返回日计划时恢复该项、滚动位置及触发链接的键盘焦点 ───────────────────────────────
+    tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ────────────────────────────
+  1 passed (23.1s)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=4 --output=../.scratch/task-detail-integration/evidence/regression-day-artifacts --update-snapshots=none --grep '计划项确认弹层|计时切换只写|从任务返回日计划|到期复习与已安排轮次'

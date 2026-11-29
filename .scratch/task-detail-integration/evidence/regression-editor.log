@@ -1,0 +1,148 @@
+
+> test:e2e
+> playwright test --workers=2 --output=../.scratch/task-detail-integration/evidence/regression-editor-artifacts --update-snapshots=none --grep 任务详情编辑保留|任务详情可撤销
+
+
+Running 2 tests using 2 workers
+
+(node:95160) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:95159) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/task-completion.spec.ts:81:1 › 任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态 (10.1s)
+  ✘  2 tests/tasks-browser.spec.ts:250:1 › 任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因 (19.1s)
+
+
+  1) tests/task-completion.spec.ts:81:1 › 任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态 ───────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,7 +1,7 @@
+       {
+         "due": "完成标准、执行详情与「需要复习」锁定；开启复习序列，第 1 轮于 11月20日 到期",
+         "warns": "当前序列将作废，不能恢复；再次确认完成时从第 1 轮开始新的复习序列。",
+      -  "sequence": "复习序列\n11月19日开始 · 已作废",
+      +  "sequence": "复习序列\n\n11月19日开始 · 已作废",
+         "taskTitle": "回看订单接口",
+         "taskStatus": "已取消"
+       }
+
+
+      Snapshot: task-completion-detail-browser.json
+
+
+      124 |   const taskStatus = await page.locator('.task-detail-meta').getByText('已取消', { exact: true }).innerText();
+      125 |   expect(JSON.stringify({ due, warns, sequence, taskTitle, taskStatus }, null, 2) + '\n')
+    > 126 |     .toMatchSnapshot('task-completion-detail-browser.json');
+          |      ^
+      127 | });
+      128 |
+        at /Users/silas/workspace/planloom/web/tests/task-completion.spec.ts:126:6
+
+    attachment #1: task-completion-detail-browser (application/json) ───────────────────────────────
+    Expected: tests/expected/task-completion-detail-browser.json
+    Received: ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/task-completion-任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态/task-completion-detail-browser-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/task-completion-任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态/attachments/服务日志-200c6ceeca44a7ece6c4e62b1a51ba624890533a.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/task-completion-任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/task-completion-任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/task-completion-任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/tasks-browser.spec.ts:250:1 › 任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因 ─────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,9 +1,8 @@
+       {
+         "focusAfterEscape": true,
+      -  "draftAfterSwitch": "带回的草稿",
+      -  "dirtyLabel": "有未保存的修改",
+      +  "draftAfterContinuing": "带回的草稿",
+         "focusAfterSave": true,
+         "savedValue": "带回的草稿",
+         "blockedAction": 0,
+         "blockedReason": [
+           "不能永久删除任务「阅读技术文档」",
+      @@ -75,26 +74,26 @@
+             "size": {
+               "width": 1366,
+               "height": 768
+             },
+             "collapsed": {
+      -        "short": false,
+      +        "short": true,
+               "moved": true,
+               "atPageEdge": true,
+               "atStartAligned": true,
+      -        "topPinned": false,
+      -        "bottomPinned": true,
+      +        "topPinned": true,
+      +        "bottomPinned": false,
+               "internalScroll": 0,
+               "overflow": 0,
+               "violations": []
+             },
+             "down": {
+               "short": false,
+               "moved": true,
+               "atPageEdge": true,
+               "atStartAligned": null,
+      -        "topPinned": false,
+      +        "topPinned": true,
+               "bottomPinned": true,
+               "internalScroll": 0,
+               "overflow": 0,
+               "violations": []
+             },
+
+
+      Snapshot: task-detail-browser.json
+
+
+      341 |   expect(JSON.stringify({ conflicted, materials, executionScope, steps }, null, 2) + '\n').toMatchSnapshot('task-detail-conflict.json')
+      342 |   const evidence = { focusAfterEscape, draftAfterContinuing, focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
+    > 343 |   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
+          |                                                    ^
+      344 | })
+      345 |
+        at /Users/silas/workspace/planloom/web/tests/tasks-browser.spec.ts:343:52
+
+    attachment #1: task-detail-browser (application/json) ──────────────────────────────────────────
+    Expected: tests/expected/task-detail-browser.json
+    Received: ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/task-detail-browser-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/attachments/服务日志-372519d1fbd4933ebe7c285f3429b21738c60d9c.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/regression-editor-artifacts/tasks-browser-任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests/task-completion.spec.ts:81:1 › 任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态 ────────────────────────────
+    tests/tasks-browser.spec.ts:250:1 › 任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因 ──────────────────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=2 --output=../.scratch/task-detail-integration/evidence/regression-editor-artifacts --update-snapshots=none --grep '任务详情编辑保留|任务详情可撤销'

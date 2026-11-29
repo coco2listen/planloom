@@ -1,0 +1,610 @@
+
+> test:e2e
+> playwright test --workers=6 --output=/tmp/planloom-single-route-qa.K2xp4Os8/results --update-snapshots=none tests/cross-site-consistency.spec.ts tests/task-dependency-lock-browser.spec.ts tests/tasks-visual.spec.ts tests/task-execution.spec.ts tests/goal-tasks-browser.spec.ts tests/workspace-recovery.spec.ts
+
+
+Running 30 tests using 6 workers
+
+(node:35590) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35593) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35591) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35592) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35589) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   5 tests/task-execution.spec.ts:100:1 › 过期日计划的直接计时请求按当前前置任务拒绝 (5.7s)
+  ✘   2 tests/tasks-visual.spec.ts:9:1 › 任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名 (6.4s)
+  ✘   1 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference (6.5s)
+(node:35729) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   6 tests/task-dependency-lock-browser.spec.ts:18:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (7.0s)
+(node:35754) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘   4 tests/goal-tasks-browser.spec.ts:26:1 › 目标详情平铺任务并对照任务页、归属和完成进度 (7.3s)
+(node:35758) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   7 tests/task-execution.spec.ts:113:1 › 重锁事务保留无关计时与历史，最后一个前置完成后恢复执行 (4.7s)
+  ✘   8 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce (4.4s)
+  ✓   9 tests/task-dependency-lock-browser.spec.ts:99:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 (4.8s)
+  ✓  10 tests/goal-tasks-browser.spec.ts:153:1 › 目标关联任务仅在受阻行显示当前未满足的直接前置任务 (5.4s)
+  ✓  13 tests/goal-tasks-browser.spec.ts:280:1 › 目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态 (4.3s)
+  ✓  11 tests/task-execution.spec.ts:192:1 › 日计划显示重新锁定的执行原因，拒绝早先打开的切换确认 (10.1s)
+  ✓  14 tests/goal-tasks-browser.spec.ts:317:1 › 同页保存阶段和里程碑名称后，关联任务同步显示现有归属 (3.2s)
+  ✓  15 tests/task-execution.spec.ts:230:1 › TASK 快捷反馈的版本及作废状态约束互斥切换 (3.2s)
+  ✓   3 tests/workspace-recovery.spec.ts:7:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (24.2s)
+  ✓  16 tests/task-execution.spec.ts:257:1 › 真实计时和关联活动派生父子开始状态，详情仅返回最近七个事实日 (3.7s)
+  ✓  12 tests/task-dependency-lock-browser.spec.ts:143:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 (15.2s)
+  ✓  17 tests/workspace-recovery.spec.ts:115:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (6.6s)
+  ✓  18 tests/task-execution.spec.ts:325:1 › 正式计划的任务反馈和活动关联能使用 Web 控件保存 (4.2s)
+  ✓  20 tests/task-execution.spec.ts:367:1 › 组合完成绑定执行、任务与预览依据，活动继续使用任务完成接口 (5.7s)
+  ✓  19 tests/workspace-recovery.spec.ts:170:1 › 旧页面在核实新规划空间前不会显示新库任务 (9.3s)
+  ✓  21 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (6.7s)
+  ✓  23 tests/task-execution.spec.ts:517:1 › 任务当前归属仅允许 MCP 修改，Web 显示新的继承归属 (5.0s)
+  ✓  22 tests/workspace-recovery.spec.ts:214:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (8.9s)
+  ✓  24 tests/task-execution.spec.ts:596:1 › 执行时段按开始时刻物化有效区间并保留作废归属 (4.0s)
+  ✓  25 tests/workspace-recovery.spec.ts:265:1 › 设置未读到新 PID 时，旧业务日期表单不能写入新规划空间 (7.0s)
+  ✓  26 tests/task-execution.spec.ts:670:1 › 历史归属更正重校验时段，顺序重放并保留未选归属与冻结的计划 (3.8s)
+  ✓  27 tests/workspace-recovery.spec.ts:300:1 › 数据库降级时从设置恢复，重启后同一设置页可进入新规划空间 (6.6s)
+  ✘  28 tests/task-execution.spec.ts:772:1 › 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 (7.3s)
+(node:36966) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  29 tests/task-execution.spec.ts:887:1 › 保持任务页与筛选时重新读取外部计时结果 (15.3s)
+(node:37265) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  30 tests/task-execution.spec.ts:908:1 › 已删任务的复习记录仍可回看和补录，不能用于新的执行或安排 (4.6s)
+
+
+  1) tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference ──────────────
+
+    ReferenceError: thumb is not defined
+
+      49 |     await review.press('Space')
+      50 |     const reviewChecked = {
+    > 51 |       ax: await review.ariaSnapshot(), keyboard: await focus(review), duration: await thumb(review),
+         |                                                                                 ^
+      52 |       roundControl: await dialog.getByRole('combobox', { name: '复习序列与轮次' }).isVisible(), overflow: await overflow(),
+      53 |     }
+      54 |     await review.click()
+        at /Users/silas/workspace/planloom/web/tests/cross-site-consistency.spec.ts:51:81
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-no-preference/attachments/服务日志-54275f45dd5a4936223372f4d9e728a160f56d8e.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-no-preference/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-no-preference/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-no-preference/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce ─────────────────────
+
+    ReferenceError: thumb is not defined
+
+      49 |     await review.press('Space')
+      50 |     const reviewChecked = {
+    > 51 |       ax: await review.ariaSnapshot(), keyboard: await focus(review), duration: await thumb(review),
+         |                                                                                 ^
+      52 |       roundControl: await dialog.getByRole('combobox', { name: '复习序列与轮次' }).isVisible(), overflow: await overflow(),
+      53 |     }
+      54 |     await review.click()
+        at /Users/silas/workspace/planloom/web/tests/cross-site-consistency.spec.ts:51:81
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-reduce/attachments/服务日志-386ff153dcdc3ebb95db9698292ec186089c122f.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-reduce/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-reduce/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/cross-site-consistency-开关、保存忙态和下一次作息编辑维持同一语义-·-reduce/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests/goal-tasks-browser.spec.ts:26:1 › 目标详情平铺任务并对照任务页、归属和完成进度 ────────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -42,16 +42,16 @@
+             "guide",
+             "phase-only",
+             "shared"
+           ],
+           "tasksPage": [
+      -      "archived",
+      -      "cancelled",
+      -      "child",
+      -      "guide",
+      -      "phase-only",
+      -      "shared"
+      +      "<未知任务>",
+      +      "<未知任务>",
+      +      "<未知任务>",
+      +      "<未知任务>",
+      +      "<未知任务>",
+      +      "<未知任务>"
+           ],
+           "api": [
+             "archived",
+             "cancelled",
+             "child",
+
+
+      Snapshot: goal-tasks-detail.json
+
+
+      148 |       api: apiList.items.map(item => alias('/tasks/' + item.taskId)).sort(),
+      149 |     },
+    > 150 |   })).toMatchSnapshot('goal-tasks-detail.json')
+          |       ^
+      151 | })
+      152 |
+      153 | test('目标关联任务仅在受阻行显示当前未满足的直接前置任务', async ({ page, service }, info) => {
+        at /Users/silas/workspace/planloom/web/tests/goal-tasks-browser.spec.ts:150:7
+
+    attachment #1: 桌面关联任务 (image/png) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/桌面关联任务-3b4127ba4607c6b94c6408c42d4f59f2ea5cf5cb.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 窄屏关联任务 (image/png) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/窄屏关联任务-07b25dccfa07878677d44daa1af038ed92419d7d.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: goal-tasks-detail (application/json) ────────────────────────────────────────────
+    Expected: tests/expected/goal-tasks-detail.json
+    Received: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/goal-tasks-detail-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/attachments/服务日志-0dc30034b9ff8891c1fa5f543ce8701481f72580.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/goal-tasks-browser-目标详情平铺任务并对照任务页、归属和完成进度/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) tests/task-dependency-lock-browser.spec.ts:18:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ───────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,8 +1,9 @@
+       {
+      -  "hover": "等待前置任务 「完成简历准备」（待办）、「复核项目材料」（已暂停）、「整理旧版问答」（已取消）",
+      -  "focus": "等待前置任务 「完成简历准备」（待办）、「复核项目材料」（已暂停）、「整理旧版问答」（已取消）",
+      +  "markerLabel": "依赖阻塞",
+      +  "markerTooltip": "依赖阻塞",
+      +  "summaryDependency": "依赖阻塞",
+         "horizontalOverflow": 0,
+         "scheduling": "不可排程：前置任务尚未完成",
+         "detailPredecessors": [
+           "完成简历准备",
+           "复核项目材料",
+
+
+      Snapshot: task-dependency-lock-browser.json
+
+
+      94 |   expect(JSON.stringify({
+      95 |     markerLabel, markerTooltip, summaryDependency, horizontalOverflow, ...detailEvidence, goalBlockers,
+    > 96 |   }, null, 2) + '\n').toMatchSnapshot('task-dependency-lock-browser.json')
+         |                       ^
+      97 | })
+      98 |
+      99 | test('完成与撤销前置会刷新任务行并保留独立的不可排程原因', async ({ page, service }) => {
+        at /Users/silas/workspace/planloom/web/tests/task-dependency-lock-browser.spec.ts:96:23
+
+    attachment #1: 任务列表依赖锁 (image/png) ─────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/任务列表依赖锁-d690b455ac30666b2044639495a2b73491e41748.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: task-dependency-lock-browser (application/json) ─────────────────────────────────
+    Expected: tests/expected/task-dependency-lock-browser.json
+    Received: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/task-dependency-lock-browser-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/服务日志-df7cb67a439eef5dfcb3fd48b8be1572b3b5b7a5.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/error-context.md
+
+    attachment #5: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) tests/task-execution.spec.ts:772:1 › 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 ─────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -3,11 +3,11 @@
+           "focusStayed": true,
+           "ariaDisabled": "true"
+         },
+         "duringRefresh": true,
+         "outcomeFocused": true,
+      -  "countCleared": "任务管理",
+      +  "countCleared": "任务",
+         "receipts": [
+           200
+         ],
+         "afterDismiss": {
+           "tag": "H2",
+
+
+      Snapshot: task-pending-review-focus.json
+
+
+      850 |   }
+      851 |   expect(JSON.stringify({ busyFocus, duringRefresh, outcomeFocused, countCleared, receipts, afterDismiss }, null, 2) + '\n')
+    > 852 |     .toMatchSnapshot('task-pending-review-focus.json')
+          |      ^
+      853 |   await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
+      854 |   await page.reload()
+      855 |
+        at /Users/silas/workspace/planloom/web/tests/task-execution.spec.ts:852:6
+
+    attachment #1: 待确认变更_历史归属更正-1440-差异 (image/png) ────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-历史归属更正-1440-差异-c8fed25ea6f675f28e0aeab3aad3131a79ff306f.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 待确认变更_历史归属更正-1440-浏览器 (image/png) ───────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-历史归属更正-1440-浏览器-fe16b13fe80f8056f8804b84446aad98c0206fd0.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 待确认变更_历史归属更正-1440-正式画板 (image/png) ──────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-历史归属更正-1440-正式画板-d35ba50c6e91d137998fa0f0d276fa6b16d0dc15.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 待确认变更_历史归属更正-1440-像素计数 (application/json) ───────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-历史归属更正-1440-像素计数-4445c6a62d21ae0e59fdf8620675f1cd86c749dc.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 待确认变更_确认后已失效-1440-正式画板 (image/png) ──────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-确认后已失效-1440-正式画板-dde96a233759dfdb9e8e683e7321de3bf121fa1b.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 待确认变更_确认后已失效-1440-浏览器 (image/png) ───────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-确认后已失效-1440-浏览器-f8bdcdb3b00c52e4aecf19fa2b07d91a7662240a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 待确认变更_确认后已失效-1440-差异 (image/png) ────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-确认后已失效-1440-差异-1db5baaeda1d83da5b84b208464c8100ef0372f3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 待确认变更_确认后已失效-1440-像素计数 (application/json) ───────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/待确认变更-确认后已失效-1440-像素计数-12d4d88d8dc30fe93b2a087459518627f1ac9030.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: task-pending-review-focus (application/json) ────────────────────────────────────
+    Expected: tests/expected/task-pending-review-focus.json
+    Received: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/task-pending-review-focus-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/attachments/服务日志-c98f15a154434499be4f34160bfd1938225fb812.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/error-context.md
+
+    attachment #12: trace (application/zip) ────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) tests/task-execution.spec.ts:887:1 › 保持任务页与筛选时重新读取外部计时结果 ──────────────────────────────────────
+
+    Error: locator.textContent: Error: strict mode violation: getByRole('row').filter({ has: getByRole('button', { name: '观察跨客户端计时' }) }).getByRole('button') resolved to 2 elements:
+        1) <button type="button" class="task-link" aria-haspopup="dialog" id="task-2126942372284731394">观察跨客户端计时</button> aka getByRole('button', { name: '观察跨客户端计时' })
+        2) <button type="button" aria-label="优先级：中" data-state="closed" class="goal-metric" aria-expanded="false" aria-haspopup="dialog" data-slot="popover-trigger">…</button> aka getByRole('button', { name: '优先级：中' })
+
+    Call log:
+      - waiting for getByRole('row').filter({ has: getByRole('button', { name: '观察跨客户端计时' }) }).getByRole('button')
+
+
+      902 |   const actual = row.getByRole('img', { name: '已用 15 分钟' })
+      903 |   await actual.waitFor()
+    > 904 |   expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await row.getByRole('button').textContent(),
+          |                                                                                                          ^
+      905 |     actual: await actual.getAttribute('aria-label') }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+      906 | })
+      907 |
+        at /Users/silas/workspace/planloom/web/tests/task-execution.spec.ts:904:106
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-保持任务页与筛选时重新读取外部计时结果/attachments/服务日志-aa48af903e3affdc3877a9bd3ee063f667dfc05f.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-保持任务页与筛选时重新读取外部计时结果/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-保持任务页与筛选时重新读取外部计时结果/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/task-execution-保持任务页与筛选时重新读取外部计时结果/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) tests/tasks-visual.spec.ts:9:1 › 任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名 ─────────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,74 +1,143 @@
+       {
+      -  "list": [
+      -    [
+      -      "编写订单服务单元测试",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "整理面试笔记",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "订单服务接口文档",
+      -      "待办 / 已开始"
+      -    ],
+      -    [
+      -      "算法练习：二叉树遍历",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "复习 Java 集合框架",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "事务、锁与 MVCC（第 16–35 题）",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "刷 MySQL 面试题",
+      -      "待办 / 已开始"
+      -    ],
+      -    [
+      -      "SQL 优化与执行计划（第 36–50 题）",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "阅读《高性能 MySQL》第 6 章",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "Spring Boot 自动配置原理",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "准备简历与投递清单",
+      -      "待办 / 未开始"
+      -    ],
+      -    [
+      -      "Docker 入门：镜像与容器",
+      -      "待办 / 已开始"
+      -    ],
+      -    [
+      -      "学习 Kubernetes 基础",
+      -      "已暂停 / 已开始"
+      -    ],
+      -    [
+      -      "整理电脑文件",
+      -      "待办 / 未开始"
+      -    ]
+      +  "groups": [
+      +    {
+      +      "goal": "Java 后端",
+      +      "tasks": [
+      +        {
+      +          "name": "编写订单服务单元测试",
+      +          "reading": [
+      +            "预计 180 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "整理面试笔记",
+      +          "reading": [
+      +            "预计 40 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "订单服务接口文档",
+      +          "reading": [
+      +            "预计 120 分钟",
+      +            "已用 60 分钟"
+      +          ]
+      +        },
+      +        {
+      +          "name": "算法练习：二叉树遍历",
+      +          "reading": [
+      +            "预计 90 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "复习 Java 集合框架",
+      +          "reading": [
+      +            "预计 60 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "Spring Boot 自动配置原理",
+      +          "reading": [
+      +            "预计 120 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "准备简历与投递清单",
+      +          "reading": [
+      +            "预计 240 分钟",
+      +            "已用未记录"
+      +          ]
+      +        }
+      +      ]
+      +    },
+      +    {
+      +      "goal": "数据库专项",
+      +      "tasks": [
+      +        {
+      +          "name": "阅读《高性能 MySQL》第 6 章",
+      +          "reading": [
+      +            "预计 180 分钟",
+      +            "已用未记录"
+      +          ]
+      +        }
+      +      ]
+      +    },
+      +    {
+      +      "goal": "DevOps",
+      +      "tasks": [
+      +        {
+      +          "name": "Docker 入门：镜像与容器",
+      +          "reading": [
+      +            "预计 600 分钟",
+      +            "已用 400 分钟"
+      +          ]
+      +        },
+      +        {
+      +          "name": "学习 Kubernetes 基础",
+      +          "reading": [
+      +            "预计 480 分钟",
+      +            "已用 90 分钟"
+      +          ]
+      +        }
+      +      ]
+      +    },
+      +    {
+      +      "goal": "Java 后端、数据库专项",
+      +      "tasks": [
+      +        {
+      +          "name": "事务、锁与 MVCC（第 16–35 题）",
+      +          "reading": [
+      +            "预计 120 分钟",
+      +            "已用未记录"
+      +          ]
+      +        },
+      +        {
+      +          "name": "刷 MySQL 面试题",
+      +          "reading": [
+      +            "预计 360 分钟",
+      +            "已用 170 分钟"
+      +          ]
+      +        },
+      +        {
+      +          "name": "SQL 优化与执行计划（第 36–50 题）",
+      +          "reading": [
+      +            "预计 90 分钟",
+      +            "已用未记录"
+      +          ]
+      +        }
+      +      ]
+      +    },
+      +    {
+      +      "goal": "独立任务",
+      +      "tasks": [
+      +        {
+      +          "name": "整理电脑文件",
+      +          "reading": [
+      +            "预计 60 分钟",
+      +            "已用未记录"
+      +          ]
+      +        }
+      +      ]
+      +    }
+         ],
+      -  "screenshots": [
+      +  "layout": [
+           {
+             "width": 1440,
+             "overflow": 0,
+      -      "repeatedPixels": 0,
+      -      "deliberateShiftRejected": true
+      +      "scrolled": false,
+      +      "nameStayedVisible": true,
+      +      "endVisible": true
+           },
+           {
+      -      "width": 1366,
+      +      "width": 320,
+             "overflow": 0,
+      -      "repeatedPixels": 0,
+      -      "deliberateShiftRejected": true
+      +      "scrolled": true,
+      +      "nameStayedVisible": true,
+      +      "endVisible": true
+           }
+         ]
+       }
+
+
+      Snapshot: tasks-visual.json
+
+
+      110 |     await info.attach('任务表 ' + viewport.width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+      111 |   }
+    > 112 |   expect(JSON.stringify({ groups, layout }, null, 2) + '\n').toMatchSnapshot('tasks-visual.json')
+          |                                                              ^
+      113 | })
+      114 |
+        at /Users/silas/workspace/planloom/web/tests/tasks-visual.spec.ts:112:62
+
+    attachment #3: tasks-visual (application/json) ─────────────────────────────────────────────────
+    Expected: tests/expected/tasks-visual.json
+    Received: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/tasks-visual-任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名/tasks-visual-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/tasks-visual-任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名/attachments/服务日志-c3b03a19d81d47b224e10554cd739254a0f6e00f.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/tasks-visual-任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/tasks-visual-任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-single-route-qa.K2xp4Os8/results/tasks-visual-任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7 failed
+    tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference ───────────────
+    tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce ──────────────────────
+    tests/goal-tasks-browser.spec.ts:26:1 › 目标详情平铺任务并对照任务页、归属和完成进度 ─────────────────────────────────
+    tests/task-dependency-lock-browser.spec.ts:18:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ────────────────────
+    tests/task-execution.spec.ts:772:1 › 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 ──────────────────────────
+    tests/task-execution.spec.ts:887:1 › 保持任务页与筛选时重新读取外部计时结果 ───────────────────────────────────────
+    tests/tasks-visual.spec.ts:9:1 › 任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名 ──────────────────────────────────
+  23 passed (1.4m)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=6 --output=/tmp/planloom-single-route-qa.K2xp4Os8/results --update-snapshots=none tests/cross-site-consistency.spec.ts tests/task-dependency-lock-browser.spec.ts tests/tasks-visual.spec.ts tests/task-execution.spec.ts tests/goal-tasks-browser.spec.ts tests/workspace-recovery.spec.ts

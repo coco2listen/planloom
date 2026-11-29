@@ -1,0 +1,12 @@
+
+> test:e2e
+> playwright test --grep @formal-task-deletion-visual$ --output ../.scratch/task-detail-integration/evidence/strict-delete-artifacts
+
+
+Running 1 test using 1 worker
+
+(node:92521) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/permanent-goal-task.spec.ts:512:3 › 正式画板 › 任务删除弹窗对照双视口正式画板 @formal-task-deletion-visual (12.1s)
+
+  1 passed (13.8s)

@@ -1,0 +1,21 @@
+{
+  "defaultCreateReturn": "/tasks",
+  "managementCreateReturn": "/tasks?status=all&view=manage",
+  "managementClear": "/tasks?status=all&view=manage",
+  "relatedReturn": {
+    "path": "/tasks?status=all&q=%E9%AA%8C%E6%94%B6%E5%AF%BC%E8%88%AA+1795937158792&goalIds=%222126940719796064257%22&sort=NAME&direction=desc",
+    "focus": "验收导航 1795937158792 中间任务",
+    "filter": "验收导航 1795937158792",
+    "direction": "降序",
+    "scrollLeft": 70
+  },
+  "deletion": {
+    "path": "/tasks?status=all&q=%E9%AA%8C%E6%94%B6%E5%AF%BC%E8%88%AA+1795937158792&goalIds=%222126940719796064257%22&sort=NAME&direction=desc",
+    "focus": "验收导航 1795937158792 关联任务",
+    "filter": "验收导航 1795937158792",
+    "direction": "降序",
+    "scrollLeft": 70,
+    "notice": "已永久删除「验收导航 1795937158792 删除任务」",
+    "deletedReadBack": 404
+  }
+}

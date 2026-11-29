@@ -1,0 +1,137 @@
+
+> test:e2e
+> playwright test --workers=1 --output=/tmp/planloom-head-modal --update-snapshots=none --grep 计划项确认弹层
+
+
+Running 1 test using 1 worker
+
+(node:98074) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✘  1 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (3.9s)
+
+
+  1) tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ───────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,12 +1,12 @@
+       [
+         {
+           "width": 1440,
+      -    "withinBoardTolerance": true,
+      +    "withinBoardTolerance": false,
+           "deliberateShiftRejected": true
+         },
+         {
+           "width": 1366,
+      -    "withinBoardTolerance": true,
+      +    "withinBoardTolerance": false,
+           "deliberateShiftRejected": true
+         }
+       ]
+
+
+      Snapshot: task-completion-dialog-formal.json
+
+
+      479 |   }
+      480 |   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+    > 481 |     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('task-completion-dialog-formal.json')
+          |                                                    ^
+      482 |   }
+      483 |   await selectStatus('已完成')
+      484 |   await dialog.getByRole('button', { name: '确认', exact: true }).click()
+        at /Users/silas/workspace/planloom/web/tests/task-execution.spec.ts:481:52
+
+    attachment #1: 任务完成确认-1440-浏览器 (image/png) ─────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-浏览器-a86ccc493bb8a02c39256c9372dc4b77ec689d4e.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 任务完成确认-1440-正式画板 (image/png) ────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-正式画板-a9fa7bbedcfd0d1257acd5e15f70143ea669fd0a.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: 任务完成确认-1440-差异 (image/png) ──────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-差异-cbc42f6ef5348cf19ea29aaef1ab4963be130cb0.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 任务完成确认-1440-像素计数 (application/json) ─────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1440-像素计数-23ca91e04598bf1980decaeb7bfc426f15858334.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #5: 任务完成确认-右移4px-1440-差异 (image/png) ────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-差异-c8f1351f340467b0000437c58cd8ca66559e10c9.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #6: 任务完成确认-右移4px-1440-正式画板 (image/png) ──────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-正式画板-cee6cf9bce4f0bc1f8bb51ce27c599ebaabb4a83.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #7: 任务完成确认-右移4px-1440-浏览器 (image/png) ───────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-浏览器-94e808616f7661d262c9aee648ddf8a597af6c61.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #8: 任务完成确认-右移4px-1440-像素计数 (application/json) ───────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1440-像素计数-fd2285c9594bd956e7ab2ca7b91cb18ea69799f4.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #9: 任务完成确认-1366-差异 (image/png) ──────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-差异-5c8db4f2280674b3ab12c36397b5548f006f5f57.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #10: 任务完成确认-1366-正式画板 (image/png) ───────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-正式画板-3c3dd14692a83e1934dd012b9dfde84808431d62.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #11: 任务完成确认-1366-浏览器 (image/png) ────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-浏览器-e07502d4cee1bf69e066a438d4133c1f1b97f8bd.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #12: 任务完成确认-1366-像素计数 (application/json) ────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-1366-像素计数-911a71494d5da8b0a8e0d0c6b72653a78b5d9be7.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #13: 任务完成确认-右移4px-1366-差异 (image/png) ───────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-差异-98408865da0dac24058bcf6db39343ba6014c818.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #14: 任务完成确认-右移4px-1366-正式画板 (image/png) ─────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-正式画板-64264f731f3ef7b8013dd4d7463f7c61ba96e927.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #15: 任务完成确认-右移4px-1366-浏览器 (image/png) ──────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-浏览器-fbf95c82d4b74c99ae94417866f468aa99588934.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #16: 任务完成确认-右移4px-1366-像素计数 (application/json) ──────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/任务完成确认-右移4px-1366-像素计数-6b4c56e13defbe590e4b716e002e51203b203e05.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #17: task-completion-dialog-formal (application/json) ───────────────────────────────
+    Expected: tests/expected/task-completion-dialog-formal.json
+    Received: ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/task-completion-dialog-formal-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #18: 服务日志 (text/plain) ──────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/attachments/服务日志-2aff0dfaacbc54287d7bdd6ad8e7f9e74b331829.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/error-context.md
+
+    attachment #20: trace (application/zip) ────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-head-modal/task-execution-计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 ────────────────────────────
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=1 --output=/tmp/planloom-head-modal --update-snapshots=none --grep 计划项确认弹层

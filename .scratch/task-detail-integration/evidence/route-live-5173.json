@@ -1,0 +1,101 @@
+{
+  "320": {
+    "direct": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "refreshed": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "fromNav": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "detail": "/tasks/2126291216290156550",
+    "returned": "/tasks",
+    "restoredFocus": "交付工单清洗版",
+    "writes": 0
+  },
+  "390": {
+    "direct": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "refreshed": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "fromNav": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "detail": "/tasks/2126291216290156550",
+    "returned": "/tasks",
+    "restoredFocus": "交付工单清洗版",
+    "writes": 0
+  },
+  "1280": {
+    "direct": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "refreshed": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "fromNav": {
+      "pathname": "/tasks",
+      "heading": "任务比较表",
+      "navigation": "/tasks",
+      "rows": 12,
+      "overflow": 0,
+      "management": "/tasks?status=all&view=manage",
+      "newTask": true
+    },
+    "detail": "/tasks/2126291216290156550",
+    "returned": "/tasks",
+    "restoredFocus": "交付工单清洗版",
+    "writes": 0
+  }
+}

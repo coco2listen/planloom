@@ -1,0 +1,14 @@
+
+> test:e2e
+> playwright test task-detail-visual.spec.ts --update-snapshots=all --output ../.scratch/task-detail-integration/evidence/task-layout-artifacts
+
+
+Running 1 test using 1 worker
+
+(node:94097) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+/Users/silas/workspace/planloom/web/tests/expected/task-detail-execution-board.json is not the same, writing actual.
+/Users/silas/workspace/planloom/web/tests/expected/task-detail-visual.json is not the same, writing actual.
+  ✓  1 tests/task-detail-visual.spec.ts:7:1 › 任务详情在分栏切换点保留投入和执行历史，页面无横向溢出 (4.7s)
+
+  1 passed (5.1s)

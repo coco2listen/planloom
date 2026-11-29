@@ -1,0 +1,112 @@
+{
+  "320": {
+    "layout": {
+      "aligned": true,
+      "gapToRight": 0,
+      "background": "rgba(0, 0, 0, 0)",
+      "border": [
+        "solid",
+        "1px",
+        "rgb(39, 126, 120)"
+      ],
+      "theme": "#277E78",
+      "overflow": 0,
+      "visibleHeading": false
+    },
+    "icons": [
+      {
+        "name": "lucide-arrow-up",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      },
+      {
+        "name": "lucide-arrow-down",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      }
+    ],
+    "oldAddressTableRows": 12,
+    "legacyManagement": 0,
+    "writes": 0
+  },
+  "390": {
+    "layout": {
+      "aligned": true,
+      "gapToRight": 0,
+      "background": "rgba(0, 0, 0, 0)",
+      "border": [
+        "solid",
+        "1px",
+        "rgb(39, 126, 120)"
+      ],
+      "theme": "#277E78",
+      "overflow": 0,
+      "visibleHeading": false
+    },
+    "icons": [
+      {
+        "name": "lucide-arrow-up",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      },
+      {
+        "name": "lucide-arrow-down",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      }
+    ],
+    "oldAddressTableRows": 12,
+    "legacyManagement": 0,
+    "writes": 0
+  },
+  "1280": {
+    "layout": {
+      "aligned": true,
+      "gapToRight": 0,
+      "background": "rgba(0, 0, 0, 0)",
+      "border": [
+        "solid",
+        "1px",
+        "rgb(39, 126, 120)"
+      ],
+      "theme": "#277E78",
+      "overflow": 0,
+      "visibleHeading": false
+    },
+    "icons": [
+      {
+        "name": "lucide-arrow-up",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      },
+      {
+        "name": "lucide-arrow-down",
+        "width": "16",
+        "stroke": "2",
+        "viewBox": "0 0 24 24"
+      }
+    ],
+    "oldAddressTableRows": 12,
+    "legacyManagement": 0,
+    "writes": 0
+  },
+  "goalIcons": [
+    {
+      "name": "lucide-arrow-up",
+      "width": "16",
+      "stroke": "2",
+      "viewBox": "0 0 24 24"
+    },
+    {
+      "name": "lucide-arrow-down",
+      "width": "16",
+      "stroke": "2",
+      "viewBox": "0 0 24 24"
+    }
+  ]
+}

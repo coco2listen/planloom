@@ -1,0 +1,51 @@
+
+> test:e2e
+> playwright test --workers=7 --output=/tmp/planloom-single-task-final --update-snapshots=none tests/cross-site-consistency.spec.ts tests/task-dependency-lock-browser.spec.ts tests/tasks-visual.spec.ts tests/task-execution.spec.ts tests/goal-tasks-browser.spec.ts tests/workspace-recovery.spec.ts
+
+
+Running 30 tests using 6 workers
+
+(node:37928) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37930) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37931) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37927) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37929) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37926) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   5 tests/task-execution.spec.ts:100:1 › 过期日计划的直接计时请求按当前前置任务拒绝 (6.5s)
+  ✓   1 tests/tasks-visual.spec.ts:9:1 › 任务表保留归属分组和投入读数，窄屏可看到轴末并固定任务名 (6.7s)
+  ✓   6 tests/task-dependency-lock-browser.spec.ts:18:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (7.0s)
+  ✓   4 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference (7.3s)
+  ✓   2 tests/goal-tasks-browser.spec.ts:26:1 › 目标详情平铺任务并对照任务页、归属和完成进度 (7.6s)
+  ✓   7 tests/task-execution.spec.ts:113:1 › 重锁事务保留无关计时与历史，最后一个前置完成后恢复执行 (5.8s)
+  ✓   8 tests/task-dependency-lock-browser.spec.ts:99:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 (6.0s)
+  ✓   9 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce (6.5s)
+  ✓  10 tests/goal-tasks-browser.spec.ts:153:1 › 目标关联任务仅在受阻行显示当前未满足的直接前置任务 (6.7s)
+  ✓  13 tests/goal-tasks-browser.spec.ts:280:1 › 目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态 (6.0s)
+  ✓  11 tests/task-execution.spec.ts:192:1 › 日计划显示重新锁定的执行原因，拒绝早先打开的切换确认 (12.0s)
+  ✓  14 tests/goal-tasks-browser.spec.ts:317:1 › 同页保存阶段和里程碑名称后，关联任务同步显示现有归属 (3.9s)
+  ✓   3 tests/workspace-recovery.spec.ts:7:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (27.4s)
+  ✓  15 tests/task-execution.spec.ts:230:1 › TASK 快捷反馈的版本及作废状态约束互斥切换 (3.2s)
+  ✓  12 tests/task-dependency-lock-browser.spec.ts:143:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 (17.1s)
+  ✓  17 tests/task-execution.spec.ts:257:1 › 真实计时和关联活动派生父子开始状态，详情仅返回最近七个事实日 (4.3s)
+  ✓  16 tests/workspace-recovery.spec.ts:115:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (7.4s)
+  ✓  18 tests/task-execution.spec.ts:325:1 › 正式计划的任务反馈和活动关联能使用 Web 控件保存 (4.7s)
+  ✓  20 tests/task-execution.spec.ts:367:1 › 组合完成绑定执行、任务与预览依据，活动继续使用任务完成接口 (4.0s)
+  ✓  19 tests/workspace-recovery.spec.ts:170:1 › 旧页面在核实新规划空间前不会显示新库任务 (8.6s)
+  ✓  21 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (4.8s)
+  ✓  23 tests/task-execution.spec.ts:517:1 › 任务当前归属仅允许 MCP 修改，Web 显示新的继承归属 (4.2s)
+  ✓  22 tests/workspace-recovery.spec.ts:214:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (7.1s)
+  ✓  24 tests/task-execution.spec.ts:596:1 › 执行时段按开始时刻物化有效区间并保留作废归属 (3.8s)
+  ✓  25 tests/workspace-recovery.spec.ts:265:1 › 设置未读到新 PID 时，旧业务日期表单不能写入新规划空间 (6.4s)
+  ✓  26 tests/task-execution.spec.ts:670:1 › 历史归属更正重校验时段，顺序重放并保留未选归属与冻结的计划 (3.6s)
+  ✓  27 tests/workspace-recovery.spec.ts:300:1 › 数据库降级时从设置恢复，重启后同一设置页可进入新规划空间 (6.3s)
+  ✓  28 tests/task-execution.spec.ts:772:1 › 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 (7.6s)
+  ✓  29 tests/task-execution.spec.ts:887:1 › 保持任务页与筛选时重新读取外部计时结果 (13.0s)
+  ✓  30 tests/task-execution.spec.ts:909:1 › 已删任务的复习记录仍可回看和补录，不能用于新的执行或安排 (2.9s)
+
+  30 passed (1.4m)

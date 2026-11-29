@@ -1,0 +1,15 @@
+
+> test:e2e
+> playwright test --workers=2 --output=../.scratch/task-detail-integration/evidence/regression-route-artifacts --update-snapshots=none --grep 到期复习与已安排轮次|目标内容保留，关联任务区
+
+
+Running 2 tests using 2 workers
+
+(node:86291) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:86290) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/goal-tasks-browser.spec.ts:274:1 › 目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态 (10.8s)
+  ✓  2 tests/day-review.spec.ts:152:1 › 到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口 (11.5s)
+
+  2 passed (13.0s)

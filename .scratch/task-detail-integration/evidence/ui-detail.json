@@ -1,0 +1,260 @@
+{
+  "stress680": {
+    "overflow": 0,
+    "chainOverflow": 0,
+    "below": true,
+    "text": true
+  },
+  "stress1280": {
+    "overflow": 0,
+    "chainOverflow": 0,
+    "below": false,
+    "text": true
+  },
+  "detail390": {
+    "title": "核对整理结果与验收条件",
+    "layout": {
+      "overflow": 0,
+      "below": true,
+      "labels": [
+        898,
+        898,
+        898
+      ],
+      "values": [
+        926,
+        926,
+        926
+      ],
+      "investment": "预计耗时\n35 分\n本身已用\n10 分\n含子任务已用\n10 分"
+    },
+    "nav": {
+      "name": "任务管理",
+      "bg": "rgb(236, 229, 250)",
+      "shadow": "rgb(136, 121, 150) 0px 0px 0px 1px inset",
+      "outline": "2px solid rgb(82, 127, 134)",
+      "decoration": "none"
+    },
+    "menu": {
+      "text": "暂停任务\n取消任务\n永久删除",
+      "width": 156,
+      "first": [
+        null,
+        "暂停任务"
+      ],
+      "escape": [
+        null,
+        "更多操作"
+      ],
+      "outside": "false"
+    },
+    "editor": {
+      "entry": [
+        null,
+        "关闭"
+      ],
+      "viewportOverflow": 0,
+      "shiftTab": [
+        null,
+        "取消"
+      ],
+      "tab": [
+        null,
+        "关闭"
+      ],
+      "escape": [
+        null,
+        "编辑执行详情"
+      ]
+    },
+    "complete": {
+      "initial": [
+        null,
+        "核对完成标准"
+      ],
+      "steps": "核对完成标准\n查看影响",
+      "preview": {
+        "focus": [
+          null,
+          "本次操作的影响"
+        ],
+        "text": [
+          "确认完成「核对整理结果与验收条件」？",
+          "核对完成标准",
+          "查看影响",
+          "本次操作的影响",
+          "未完成的子任务（1）",
+          "这些子任务保持原状。",
+          "复核原始工单与异常记录",
+          "确认后",
+          "完成标准、执行详情与「需要复习」锁定；开启复习序列，第 1 轮于 11月29日 到期",
+          "确认后可以撤销",
+          "取消",
+          "上一步",
+          "确认完成"
+        ]
+      },
+      "escape": [
+        null,
+        "确认任务完成"
+      ]
+    },
+    "more": [
+      [
+        "排程与历史归属",
+        32,
+        777
+      ],
+      [
+        "任务属性",
+        32,
+        809
+      ],
+      [
+        "变更历史",
+        32,
+        841
+      ]
+    ],
+    "history": {
+      "entry": [
+        null,
+        "关闭"
+      ],
+      "overflow": 0,
+      "escape": [
+        null,
+        "变更历史"
+      ]
+    }
+  },
+  "stress681": {
+    "overflow": 0,
+    "chainOverflow": 0,
+    "below": false,
+    "text": true
+  },
+  "stress320": {
+    "overflow": 0,
+    "chainOverflow": 0,
+    "below": true,
+    "text": true
+  },
+  "detail1280": {
+    "title": "核对整理结果与验收条件",
+    "layout": {
+      "overflow": 0,
+      "below": false,
+      "labels": [
+        289,
+        289,
+        289
+      ],
+      "values": [
+        317,
+        317,
+        317
+      ],
+      "investment": "预计耗时\n35 分\n本身已用\n10 分\n含子任务已用\n10 分"
+    },
+    "nav": {
+      "name": "任务管理",
+      "bg": "rgb(236, 229, 250)",
+      "shadow": "rgb(136, 121, 150) 0px 0px 0px 1px inset",
+      "outline": "2px solid rgb(82, 127, 134)",
+      "decoration": "none"
+    },
+    "menu": {
+      "text": "暂停任务\n取消任务\n永久删除",
+      "width": 156,
+      "first": [
+        null,
+        "暂停任务"
+      ],
+      "escape": [
+        null,
+        "更多操作"
+      ],
+      "outside": "false"
+    },
+    "editor": {
+      "entry": [
+        null,
+        "关闭"
+      ],
+      "viewportOverflow": 0,
+      "shiftTab": [
+        null,
+        "取消"
+      ],
+      "tab": [
+        null,
+        "关闭"
+      ],
+      "escape": [
+        null,
+        "编辑执行详情"
+      ]
+    },
+    "complete": {
+      "initial": [
+        null,
+        "核对完成标准"
+      ],
+      "steps": "核对完成标准\n查看影响",
+      "preview": {
+        "focus": [
+          null,
+          "本次操作的影响"
+        ],
+        "text": [
+          "确认完成「核对整理结果与验收条件」？",
+          "核对完成标准",
+          "查看影响",
+          "本次操作的影响",
+          "未完成的子任务（1）",
+          "这些子任务保持原状。",
+          "复核原始工单与异常记录",
+          "确认后",
+          "完成标准、执行详情与「需要复习」锁定；开启复习序列，第 1 轮于 11月29日 到期",
+          "确认后可以撤销",
+          "取消",
+          "上一步",
+          "确认完成"
+        ]
+      },
+      "escape": [
+        null,
+        "确认任务完成"
+      ]
+    },
+    "more": [
+      [
+        "排程与历史归属",
+        32,
+        564
+      ],
+      [
+        "任务属性",
+        32,
+        596
+      ],
+      [
+        "变更历史",
+        32,
+        628
+      ]
+    ],
+    "history": {
+      "entry": [
+        null,
+        "关闭"
+      ],
+      "overflow": 0,
+      "escape": [
+        null,
+        "变更历史"
+      ]
+    }
+  }
+}

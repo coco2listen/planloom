@@ -1,0 +1,93 @@
+
+> test:e2e
+> playwright test --workers=6 --output=/tmp/planloom-default-route-qa.yMgdYxQE/results --update-snapshots=none tests/cross-site-consistency.spec.ts tests/task-dependency-lock-browser.spec.ts tests/tasks-visual.spec.ts tests/task-execution.spec.ts tests/goal-tasks-browser.spec.ts tests/workspace-recovery.spec.ts
+
+
+Running 30 tests using 6 workers
+
+(node:23720) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23723) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23718) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23722) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23721) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23719) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   5 tests/task-execution.spec.ts:100:1 › 过期日计划的直接计时请求按当前前置任务拒绝 (10.3s)
+  ✓   6 tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (10.7s)
+  ✓   1 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · no-preference (10.8s)
+  ✓   4 tests/tasks-visual.spec.ts:11:1 › 任务列表按正式画板的数据与状态比较双视口布局 (11.0s)
+  ✓   2 tests/goal-tasks-browser.spec.ts:26:1 › 目标详情平铺任务并对照任务页、归属和完成进度 (11.3s)
+  ✓   7 tests/task-execution.spec.ts:113:1 › 重锁事务保留无关计时与历史，最后一个前置完成后恢复执行 (4.8s)
+  ✓   9 tests/cross-site-consistency.spec.ts:6:3 › 开关、保存忙态和下一次作息编辑维持同一语义 · reduce (5.1s)
+  ✓  10 tests/goal-tasks-browser.spec.ts:147:1 › 目标关联任务仅在受阻行显示当前未满足的直接前置任务 (5.5s)
+  ✓  12 tests/goal-tasks-browser.spec.ts:274:1 › 目标内容保留，关联任务区显示加载、读取失败和重试后的可操作空状态 (4.0s)
+  ✓  11 tests/task-execution.spec.ts:192:1 › 日计划显示重新锁定的执行原因，拒绝早先打开的切换确认 (9.2s)
+  ✓  13 tests/goal-tasks-browser.spec.ts:311:1 › 同页保存阶段和里程碑名称后，关联任务同步显示现有归属 (3.7s)
+  ✘   8 tests/task-dependency-lock-browser.spec.ts:93:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 (14.8s)
+(node:24431) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  14 tests/task-execution.spec.ts:230:1 › TASK 快捷反馈的版本及作废状态约束互斥切换 (3.9s)
+  ✓   3 tests/workspace-recovery.spec.ts:7:1 › 阶段中的成果证明保持草稿、选区与原面板直到同一规划空间重新连接 (31.3s)
+  ✓  16 tests/task-execution.spec.ts:257:1 › 真实计时和关联活动派生父子开始状态，详情仅返回最近七个事实日 (4.6s)
+  ✓  18 tests/task-execution.spec.ts:325:1 › 正式计划的任务反馈和活动关联能使用 Web 控件保存 (4.9s)
+  ✓  17 tests/workspace-recovery.spec.ts:115:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (8.0s)
+  ✓  15 tests/task-dependency-lock-browser.spec.ts:137:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 (15.3s)
+  ✓  19 tests/task-execution.spec.ts:367:1 › 组合完成绑定执行、任务与预览依据，活动继续使用任务完成接口 (4.8s)
+  ✓  21 tests/task-execution.spec.ts:428:1 › 计划项确认弹层可只标记执行或同时完成任务，关闭还原焦点并防重 (5.3s)
+  ✓  20 tests/workspace-recovery.spec.ts:170:1 › 旧页面在核实新规划空间前不会显示新库任务 (9.6s)
+  ✓  22 tests/task-execution.spec.ts:517:1 › 任务当前归属仅允许 MCP 修改，Web 显示新的继承归属 (3.7s)
+  ✓  24 tests/task-execution.spec.ts:596:1 › 执行时段按开始时刻物化有效区间并保留作废归属 (3.9s)
+  ✓  23 tests/workspace-recovery.spec.ts:214:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (7.0s)
+  ✓  25 tests/task-execution.spec.ts:670:1 › 历史归属更正重校验时段，顺序重放并保留未选归属与冻结的计划 (12.4s)
+  ✓  26 tests/workspace-recovery.spec.ts:265:1 › 设置未读到新 PID 时，旧业务日期表单不能写入新规划空间 (24.7s)
+  ✓  27 tests/task-execution.spec.ts:772:1 › 任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围 (19.4s)
+  ✓  28 tests/workspace-recovery.spec.ts:300:1 › 数据库降级时从设置恢复，重启后同一设置页可进入新规划空间 (23.0s)
+  ✓  29 tests/task-execution.spec.ts:887:1 › 保持任务页与筛选时重新读取外部计时结果 (21.0s)
+  ✓  30 tests/task-execution.spec.ts:907:1 › 已删任务的复习记录仍可回看和补录，不能用于新的执行或安排 (6.4s)
+
+
+  1) tests/task-dependency-lock-browser.spec.ts:93:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 ───────────────────
+
+    TimeoutError: locator.click: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for locator('.task-row-link').filter({ hasText: '完成简历准备' })
+
+
+      123 |   const after = await observe('hidden')
+      124 |
+    > 125 |   await page.locator('.task-row-link').filter({ hasText: '完成简历准备' }).click()
+          |                                                                      ^
+      126 |   await page.getByRole('button', { name: '撤销完成', exact: true }).click()
+      127 |   const undo = page.getByRole('dialog', { name: '撤销「完成简历准备」的完成确认？' })
+      128 |   await undo.getByRole('button', { name: '查看影响' }).click()
+        at /Users/silas/workspace/planloom/web/tests/task-dependency-lock-browser.spec.ts:125:70
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-default-route-qa.yMgdYxQE/results/task-dependency-lock-browser-完成与撤销前置会刷新任务行并保留独立的不可排程原因/attachments/服务日志-2f64f754a7a61f86e9d39921d040e0df8008f916.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../../../../../tmp/planloom-default-route-qa.yMgdYxQE/results/task-dependency-lock-browser-完成与撤销前置会刷新任务行并保留独立的不可排程原因/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../../../../../tmp/planloom-default-route-qa.yMgdYxQE/results/task-dependency-lock-browser-完成与撤销前置会刷新任务行并保留独立的不可排程原因/trace.zip
+    Usage:
+
+        npx playwright show-trace ../../../../../tmp/planloom-default-route-qa.yMgdYxQE/results/task-dependency-lock-browser-完成与撤销前置会刷新任务行并保留独立的不可排程原因/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests/task-dependency-lock-browser.spec.ts:93:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 ────────────────────
+  29 passed (1.9m)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test --workers=6 --output=/tmp/planloom-default-route-qa.yMgdYxQE/results --update-snapshots=none tests/cross-site-consistency.spec.ts tests/task-dependency-lock-browser.spec.ts tests/tasks-visual.spec.ts tests/task-execution.spec.ts tests/goal-tasks-browser.spec.ts tests/workspace-recovery.spec.ts

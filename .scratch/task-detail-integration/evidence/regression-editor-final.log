@@ -1,0 +1,15 @@
+
+> test:e2e
+> playwright test --workers=2 --output=/tmp/planloom-editor-final --update-snapshots=none --grep 任务详情编辑保留|任务详情可撤销
+
+
+Running 2 tests using 2 workers
+
+(node:97310) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:97309) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 tests/task-completion.spec.ts:81:1 › 任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态 (10.0s)
+  ✓  2 tests/tasks-browser.spec.ts:250:1 › 任务详情编辑保留未保存内容、返回焦点并显示不可用操作的原因 (18.9s)
+
+  2 passed (19.6s)

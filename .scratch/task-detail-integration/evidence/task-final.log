@@ -1,0 +1,174 @@
+
+> test:e2e
+> playwright test permanent-goal-task.spec.ts task-dependency-lock-browser.spec.ts task-detail-visual.spec.ts --workers=3 --output ../.scratch/task-detail-integration/evidence/task-final-artifacts
+
+
+Running 14 tests using 3 workers
+
+(node:92486) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92487) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:92485) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 tests/permanent-goal-task.spec.ts:13:1 › 软删除目标留下可核实结果，直接删除既有独立任务仍按原规则处理 (12.5s)
+  ✘   1 tests/task-detail-visual.spec.ts:7:1 › 任务详情在分栏切换点保留投入和执行历史，页面无横向溢出 (12.7s)
+  ✓   4 tests/permanent-goal-task.spec.ts:148:1 › 删除矩阵保留作废投入、待确认变更、验收、复习与计划引用 (6.7s)
+  ✘   3 tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 (22.6s)
+(node:93115) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   5 tests/permanent-goal-task.spec.ts:218:1 › 目标及专属任务与独立任务均可从详情页确认删除并报告结果 (5.5s)
+  ✓   6 tests/task-dependency-lock-browser.spec.ts:93:1 › 完成与撤销前置会刷新任务行并保留独立的不可排程原因 (5.3s)
+  ✓   7 tests/permanent-goal-task.spec.ts:298:1 › 窄屏任务删除先核对内容，取消保留任务且可立即重开 (4.8s)
+  ✓   9 tests/permanent-goal-task.spec.ts:331:1 › 任务删除遇到新版先重核，回执丢失先读回并按原请求核实 (4.8s)
+  ✓  10 tests/permanent-goal-task.spec.ts:385:1 › 任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效 (7.8s)
+  ✓  11 tests/permanent-goal-task.spec.ts:427:1 › 从任务比较表永久删除后，保留比较条件并聚焦相邻任务 (6.3s)
+  ✘   8 tests/task-dependency-lock-browser.spec.ts:137:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 (20.0s)
+  ✓  12 tests/permanent-goal-task.spec.ts:468:1 › 删除回执晚到时只在新页面播报，保留用户已经选择的焦点 (4.7s)
+  -  13 tests/permanent-goal-task.spec.ts:512:3 › 正式画板 › 任务删除弹窗对照双视口正式画板 @formal-task-deletion-visual
+  ✓  14 tests/permanent-goal-task.spec.ts:550:1 › 删除预览区分规则适用范围缩小和停用，并拒绝过时的规则影响 (4.3s)
+
+
+  1) tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ────────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for locator('.task-attributions-panel .task-scheduling') to be visible
+
+
+      76 |   await page.getByText('排程与历史归属', { exact: true }).click()
+      77 |   const scheduling = page.locator('.task-attributions-panel .task-scheduling')
+    > 78 |   await scheduling.waitFor()
+         |                    ^
+      79 |   const detailEvidence = {
+      80 |     scheduling: await scheduling.innerText(),
+      81 |     detailLocks: await page.locator('.task-detail-title [data-dependency-lock]').count(),
+        at /Users/silas/workspace/planloom/web/tests/task-dependency-lock-browser.spec.ts:78:20
+
+    attachment #1: 任务列表依赖锁 (image/png) ─────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/任务列表依赖锁-5249e95a673d9ac41ac45776603d1be9cbd14038.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/attachments/服务日志-2a8dd88bf42755a8b06ba8650e032b14da6ae64f.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-任务列表、详情和-MCP-从当前前置状态读取依赖锁/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/task-dependency-lock-browser.spec.ts:137:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 ──────────────────
+
+    TimeoutError: locator.waitFor: Timeout 10000ms exceeded.
+    Call log:
+      - waiting for getByRole('region', { name: '关联任务', exact: true }).getByRole('listitem').filter({ hasText: '模拟面试' }).getByRole('button', { name: '查看依赖锁定原因' }) to be visible
+
+
+      159 |   const undo = await data('POST', source + '/undo-completion/preview', { baseVersion: 1 })
+      160 |   await data('POST', source + '/undo-completion', { baseVersion: 1, previewBasis: undo.previewBasis })
+    > 161 |   await goalLock.waitFor({ state: 'visible' })
+          |                  ^
+      162 |   expect(JSON.stringify({ taskList: [taskBefore, taskAfter], goalTasks: [goalBefore, await goalLock.count()] }, null, 2) + '\n')
+      163 |     .toMatchSnapshot('task-dependency-lock-live.json')
+      164 | })
+        at /Users/silas/workspace/planloom/web/tests/task-dependency-lock-browser.spec.ts:161:18
+
+    attachment #1: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-正在查看的任务列表自动反映另一客户端完成和撤销前置/attachments/服务日志-5b134d00055c93605a874cdc4e695bc32dfbf0d2.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-正在查看的任务列表自动反映另一客户端完成和撤销前置/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-正在查看的任务列表自动反映另一客户端完成和撤销前置/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-dependency-lock-browser-正在查看的任务列表自动反映另一客户端完成和撤销前置/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests/task-detail-visual.spec.ts:7:1 › 任务详情在分栏切换点保留投入和执行历史，页面无横向溢出 ────────────────────────────
+
+    Error: expect(string).toMatchSnapshot(expected) failed
+
+      @@ -1,21 +1,21 @@
+       {
+         "investment": [
+           "预计耗时6 小时",
+      -    "本身累计2 小时 50 分",
+      -    "含子任务累计4 小时"
+      +    "本身已用2 小时 50 分",
+      +    "含子任务已用4 小时"
+         ],
+      -  "estimate": "最近一次估计进度\n40%\n11月16日\n进度为单次自评。100% 后仍须确认完成。",
+      +  "estimate": "自评进度\n40%\n11月16日",
+         "dates": [
+           "11月16日",
+           "11月15日",
+           "11月13日",
+           "11月12日"
+         ],
+         "facts": [
+      -    "计划项11:10–12:00 · 50 分钟未完成实际 45 分钟估计进度 40%执行时段11:10—11:55快捷反馈时间不够执行位置讲到 MVCC问题间隙锁的加锁范围还不清楚处置意愿继续备注明天先做两道锁相关的题",
+      -    "计划项11:10–12:00 · 50 分钟未完成实际 45 分钟估计进度 25%执行时段11:10—11:55执行位置第 16 题处置意愿继续",
+      -    "计划外活动21:00—21:30 · 看 MySQL 锁的文章实际 30 分钟估计进度 未填写执行时段21:00—21:30",
+      -    "计划项19:30–20:20 · 50 分钟已完成实际 50 分钟估计进度 10%执行时段19:30—20:20执行位置第 1–8 题"
+      +    "计划项11:10–12:00 · 50 分钟未完成实际 45 分钟自评进度 40%执行时段11:10—11:55快捷反馈时间不够执行位置讲到 MVCC问题间隙锁的加锁范围还不清楚处置意愿继续备注明天先做两道锁相关的题",
+      +    "计划项11:10–12:00 · 50 分钟未完成实际 45 分钟自评进度 25%执行时段11:10—11:55执行位置第 16 题处置意愿继续",
+      +    "计划外活动21:00—21:30 · 看 MySQL 锁的文章实际 30 分钟执行时段21:00—21:30",
+      +    "计划项19:30–20:20 · 50 分钟已完成实际 50 分钟自评进度 10%执行时段19:30—20:20执行位置第 1–8 题"
+         ],
+         "links": 4
+       }
+
+
+      Snapshot: task-detail-execution-board.json
+
+
+      36 |     viewports.push({ size, layout })
+      37 |   }
+    > 38 |   expect(JSON.stringify(executionSummary, null, 2) + '\n').toMatchSnapshot('task-detail-execution-board.json')
+         |                                                            ^
+      39 |   expect(JSON.stringify(viewports, null, 2) + '\n').toMatchSnapshot('task-detail-visual.json')
+      40 | })
+      41 |
+        at /Users/silas/workspace/planloom/web/tests/task-detail-visual.spec.ts:38:60
+
+    attachment #3: task-detail-execution-board (application/json) ──────────────────────────────────
+    Expected: tests/expected/task-detail-execution-board.json
+    Received: ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-detail-visual-任务详情在分栏切换点保留投入和执行历史，页面无横向溢出/task-detail-execution-board-actual.json
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #4: 服务日志 (text/plain) ───────────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-detail-visual-任务详情在分栏切换点保留投入和执行历史，页面无横向溢出/attachments/服务日志-a34382151854889f971fff49187d6cfef1b73a07.log
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-detail-visual-任务详情在分栏切换点保留投入和执行历史，页面无横向溢出/error-context.md
+
+    attachment #6: trace (application/zip) ─────────────────────────────────────────────────────────
+    ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-detail-visual-任务详情在分栏切换点保留投入和执行历史，页面无横向溢出/trace.zip
+    Usage:
+
+        npx playwright show-trace ../.scratch/task-detail-integration/evidence/task-final-artifacts/task-detail-visual-任务详情在分栏切换点保留投入和执行历史，页面无横向溢出/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3 failed
+    tests/task-dependency-lock-browser.spec.ts:9:1 › 任务列表、详情和 MCP 从当前前置状态读取依赖锁 ─────────────────────
+    tests/task-dependency-lock-browser.spec.ts:137:1 › 正在查看的任务列表自动反映另一客户端完成和撤销前置 ───────────────────
+    tests/task-detail-visual.spec.ts:7:1 › 任务详情在分栏切换点保留投入和执行历史，页面无横向溢出 ─────────────────────────────
+  1 skipped
+  10 passed (58.4s)
+npm error Lifecycle script `test:e2e` failed with error:
+npm error code 1
+npm error path /Users/silas/workspace/planloom/web
+npm error workspace @planloom/web
+npm error location /Users/silas/workspace/planloom/web
+npm error command failed
+npm error command sh -c playwright test permanent-goal-task.spec.ts task-dependency-lock-browser.spec.ts task-detail-visual.spec.ts --workers=3 --output ../.scratch/task-detail-integration/evidence/task-final-artifacts

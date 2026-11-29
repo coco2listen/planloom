@@ -1,0 +1,39 @@
+{
+  "taskId": "2126932682955952130",
+  "blockedTaskId": "2126932683014672385",
+  "attributes": {
+    "saved": true,
+    "focusRestored": true
+  },
+  "attribution": {
+    "saved": true,
+    "focusRestored": true,
+    "actualSeconds": 600,
+    "remainingSegmentsInOldAttribution": 0
+  },
+  "proposal": {
+    "state": "APPLIED"
+  },
+  "history": {
+    "loaded": true,
+    "paginated": true,
+    "focusRestored": true
+  },
+  "review": {
+    "firstIntervalDays": 9,
+    "outsideDismiss": true,
+    "focusRestored": true
+  },
+  "deletion": {
+    "blocked": true,
+    "noBlockedSubmit": true,
+    "cancelPreserved": true,
+    "focusRestored": true,
+    "deletionStatus": 404
+  },
+  "menu": {
+    "escapeClosed": true,
+    "outsideDismiss": true,
+    "focusRestored": true
+  }
+}

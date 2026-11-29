@@ -1,0 +1,46 @@
+{
+  "trace": [
+    {
+      "step": "筛选后的比较表",
+      "url": "/tasks?q=%E5%B7%A5%E5%8D%95&goalIds=%222126291216290156546%22&sort=NAME&direction=desc",
+      "scroll": [
+        0,
+        70
+      ]
+    },
+    {
+      "step": "任务摘要",
+      "url": "/tasks?q=%E5%B7%A5%E5%8D%95&goalIds=%222126291216290156546%22&sort=NAME&direction=desc",
+      "title": "交付工单清洗版"
+    },
+    {
+      "step": "原任务详情",
+      "url": "/tasks/2126291216290156550?from=task-table",
+      "title": "交付工单清洗版"
+    },
+    {
+      "step": "关联任务详情",
+      "url": "/tasks/2126291216290156548?from=task-table",
+      "title": "检查工单缺失值与重复记录"
+    },
+    {
+      "step": "目标详情",
+      "url": "/goals/2126291216290156546",
+      "title": "【示例】整理客服工单数据"
+    },
+    {
+      "step": "浏览器返回关联详情",
+      "url": "/tasks/2126291216290156548?from=task-table"
+    },
+    {
+      "step": "返回原比较表",
+      "url": "/tasks?q=%E5%B7%A5%E5%8D%95&goalIds=%222126291216290156546%22&sort=NAME&direction=desc",
+      "scroll": [
+        0,
+        70
+      ],
+      "focus": "交付工单清洗版"
+    }
+  ],
+  "writes": []
+}
