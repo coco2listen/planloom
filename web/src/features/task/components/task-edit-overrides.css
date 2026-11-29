@@ -1,0 +1,124 @@
+.app-dialog.task-edit-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(34.375rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+}
+
+.task-edit-dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.task-edit-dialog .task-edit-scroll {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin-inline: -3px;
+}
+
+.task-edit-dialog fieldset {
+  margin: 8px 0 4px;
+}
+
+.task-edit-dialog[data-section="execution"] fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.task-edit-dialog fieldset > details {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.task-edit-dialog summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.task-edit-dialog summary::-webkit-details-marker {
+  display: none;
+}
+
+.task-edit-dialog details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.task-edit-dialog .task-edit-fields {
+  padding: 0 12px 12px;
+}
+
+.task-edit-dialog .task-edit-fields,
+.task-edit-dialog .task-edit-fields > div {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.task-edit-dialog .task-edit-fields > div {
+  gap: 5px;
+}
+
+.task-edit-dialog textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+}
+
+.task-edit-dialog :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.task-edit-dialog footer {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  margin-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 460px) {
+  .app-dialog.task-edit-dialog {
+    padding: 14px;
+  }
+
+  .task-edit-dialog[data-section="attributes"] fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .task-edit-dialog footer small {
+    flex: 1 0 100%;
+  }
+}
+
+.app-dialog.task-edit-dialog textarea {
+  border: 1px solid #858d85;
+  border-radius: 7px;
+  background: #fdfdfb;
+  padding: 8px 10px;
+}
+.app-dialog.task-edit-dialog textarea:focus-visible {
+  outline: 2px solid #655181;
+  outline-offset: 1px;
+}
+.task-edit-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.task-edit-heading h2 { margin-bottom: 0; }
+.task-edit-heading button {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+.task-edit-heading button:hover { background: var(--color-secondary); }
+.task-edit-dialog footer button { min-height: 36px; }

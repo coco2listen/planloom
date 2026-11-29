@@ -88,3 +88,15 @@
   gap: 6px;
   color: var(--color-success-foreground);
 }
+
+.task-correction-dialog.task-create-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  background: #fcfbfa;
+}
+.task-correction-dialog.task-create-dialog fieldset { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.task-correction-dialog fieldset > label, .task-correction-dialog select { min-width: 0; }
+@media (max-width: 480px) {
+  .task-correction-dialog.task-create-dialog fieldset { grid-template-columns: minmax(0,1fr); gap: 10px; }
+}

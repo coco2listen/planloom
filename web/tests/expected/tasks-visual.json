@@ -1,74 +1,143 @@
 {
-  "list": [
-    [
-      "编写订单服务单元测试",
-      "待办 / 未开始"
-    ],
-    [
-      "整理面试笔记",
-      "待办 / 未开始"
-    ],
-    [
-      "订单服务接口文档",
-      "待办 / 已开始"
-    ],
-    [
-      "算法练习：二叉树遍历",
-      "待办 / 未开始"
-    ],
-    [
-      "复习 Java 集合框架",
-      "待办 / 未开始"
-    ],
-    [
-      "事务、锁与 MVCC（第 16–35 题）",
-      "待办 / 未开始"
-    ],
-    [
-      "刷 MySQL 面试题",
-      "待办 / 已开始"
-    ],
-    [
-      "SQL 优化与执行计划（第 36–50 题）",
-      "待办 / 未开始"
-    ],
-    [
-      "阅读《高性能 MySQL》第 6 章",
-      "待办 / 未开始"
-    ],
-    [
-      "Spring Boot 自动配置原理",
-      "待办 / 未开始"
-    ],
-    [
-      "准备简历与投递清单",
-      "待办 / 未开始"
-    ],
-    [
-      "Docker 入门：镜像与容器",
-      "待办 / 已开始"
-    ],
-    [
-      "学习 Kubernetes 基础",
-      "已暂停 / 已开始"
-    ],
-    [
-      "整理电脑文件",
-      "待办 / 未开始"
-    ]
+  "groups": [
+    {
+      "goal": "Java 后端",
+      "tasks": [
+        {
+          "name": "编写订单服务单元测试",
+          "reading": [
+            "预计 180 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "整理面试笔记",
+          "reading": [
+            "预计 40 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "订单服务接口文档",
+          "reading": [
+            "预计 120 分钟",
+            "已用 60 分钟"
+          ]
+        },
+        {
+          "name": "算法练习：二叉树遍历",
+          "reading": [
+            "预计 90 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "复习 Java 集合框架",
+          "reading": [
+            "预计 60 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "Spring Boot 自动配置原理",
+          "reading": [
+            "预计 120 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "准备简历与投递清单",
+          "reading": [
+            "预计 240 分钟",
+            "已用未记录"
+          ]
+        }
+      ]
+    },
+    {
+      "goal": "数据库专项",
+      "tasks": [
+        {
+          "name": "阅读《高性能 MySQL》第 6 章",
+          "reading": [
+            "预计 180 分钟",
+            "已用未记录"
+          ]
+        }
+      ]
+    },
+    {
+      "goal": "DevOps",
+      "tasks": [
+        {
+          "name": "Docker 入门：镜像与容器",
+          "reading": [
+            "预计 600 分钟",
+            "已用 400 分钟"
+          ]
+        },
+        {
+          "name": "学习 Kubernetes 基础",
+          "reading": [
+            "预计 480 分钟",
+            "已用 90 分钟"
+          ]
+        }
+      ]
+    },
+    {
+      "goal": "Java 后端、数据库专项",
+      "tasks": [
+        {
+          "name": "事务、锁与 MVCC（第 16–35 题）",
+          "reading": [
+            "预计 120 分钟",
+            "已用未记录"
+          ]
+        },
+        {
+          "name": "刷 MySQL 面试题",
+          "reading": [
+            "预计 360 分钟",
+            "已用 170 分钟"
+          ]
+        },
+        {
+          "name": "SQL 优化与执行计划（第 36–50 题）",
+          "reading": [
+            "预计 90 分钟",
+            "已用未记录"
+          ]
+        }
+      ]
+    },
+    {
+      "goal": "独立任务",
+      "tasks": [
+        {
+          "name": "整理电脑文件",
+          "reading": [
+            "预计 60 分钟",
+            "已用未记录"
+          ]
+        }
+      ]
+    }
   ],
-  "screenshots": [
+  "layout": [
     {
       "width": 1440,
       "overflow": 0,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true
+      "scrolled": false,
+      "nameStayedVisible": true,
+      "endVisible": true
     },
     {
-      "width": 1366,
+      "width": 320,
       "overflow": 0,
-      "repeatedPixels": 0,
-      "deliberateShiftRejected": true
+      "scrolled": true,
+      "nameStayedVisible": true,
+      "endVisible": true
     }
   ]
 }

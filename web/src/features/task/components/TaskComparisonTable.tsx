@@ -1,0 +1,305 @@
+import { Link, linkOptions, useNavigate } from '@tanstack/react-router';
+import { ArrowDown, ArrowUp, CircleCheck, LockKeyhole, Search } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { Dialog } from '../../../components/common/Dialog';
+import { SelectMenu } from '../../../components/common/ListFilters';
+import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
+import { priorities } from '../../goal/types/goal';
+import { startedOptions, taskDeadlines, taskStatuses, type TaskListItem, type TaskListSearch, type TaskSort } from '../types/task';
+import './task-comparison.css';
+
+const fields = { DUE_DATE: '期限', PRIORITY: '优先级', LAST_EXECUTED: '最近执行', UPDATED_AT: '最近更新', NAME: '名称' };
+const rank = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+const values = {
+  DUE_DATE: (item: TaskListItem) => item.dueDate, PRIORITY: (item: TaskListItem) => rank[item.priority],
+  LAST_EXECUTED: (item: TaskListItem) => item.lastExecutedAt, UPDATED_AT: (item: TaskListItem) => item.updatedAt,
+  NAME: (item: TaskListItem) => item.name,
+};
+const collator = new Intl.Collator('zh-CN', { numeric: true });
+const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+const independentLabel = '独立任务';
+const untagged = 'untagged';
+const earliestDate = '0001-01-01';
+const latestDate = '9999-12-31';
+
+type Group = { ids: string[]; items: TaskListItem[] };
+
+export function comparisonGoalLabels(items: TaskListItem[], available: Record<string, string>) {
+  const names = new Map(items.flatMap(item => item.attributions.map(({ goal }) => [goal.id, goal.name])));
+  for (const [id, name] of Object.entries(available)) if (!names.has(id)) names.set(id, name);
+  const counts = new Map([[independentLabel, 1]]);
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(Array.from(names, ([id, name]) => {
+    if (counts.get(name) === 1) return [id, name];
+    const index = (seen.get(name) ?? 0) + 1;
+    seen.set(name, index);
+    return [id, `${name}（目标 ${index}）`];
+  }));
+}
+
+export function groupComparison(items: TaskListItem[], goals: Map<string, string>, search: TaskListSearch) {
+  const order = new Map(Array.from(goals.keys(), (id, index) => [id, index]));
+  const position = (id: string) => order.get(id) ?? order.size;
+  const grouped = new Map<string, Group>();
+  const read = values[search.sort ?? 'DUE_DATE'];
+  const sorted = [...items].sort((left, right) => {
+    const a = read(left);
+    const b = read(right);
+    if (a === null || b === null) return Number(a === null) - Number(b === null);
+    const delta = typeof a === 'number' ? a - Number(b) : collator.compare(a, String(b));
+    return search.direction === 'desc' ? -delta : delta;
+  });
+  for (const item of sorted) {
+    const ids = [...new Set(item.attributions.map(({ goal }) => goal.id))].sort((a, b) => position(a) - position(b));
+    const key = JSON.stringify(ids);
+    const existing = grouped.get(key);
+    if (existing) existing.items.push(item);
+    else grouped.set(key, { ids, items: [item] });
+  }
+  const kind = (group: Group) => group.ids.length === 1 ? 0 : group.ids.length > 1 ? 1 : 2;
+  return [...grouped.values()].sort((a, b) => {
+    if (kind(a) !== kind(b)) return kind(a) - kind(b);
+    for (let index = 0; index < Math.min(a.ids.length, b.ids.length); index++) {
+      const delta = position(a.ids[index]) - position(b.ids[index]);
+      if (delta) return delta;
+    }
+    return a.ids.length - b.ids.length;
+  });
+}
+
+function usedMinutes(item: TaskListItem) {
+  return item.ownActualSeconds === null ? null : Math.round(item.ownActualSeconds * 100 / 60) / 100;
+}
+
+function TimeReading({ item, maximum }: { item: TaskListItem; maximum: number }) {
+  const readings = [['estimate', '预计', item.estimatedMinutes], ['actual', '已用', usedMinutes(item)]] as const;
+  return <span className="comparison-time">
+    <span className="comparison-time-states">
+      {!!item.unmetPredecessors?.length && <span role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}
+      {item.status === 'COMPLETED' && <span role="img" aria-label="已完成" title="已完成"><CircleCheck aria-hidden="true" /></span>}
+    </span>
+    <span className="comparison-time-axis" aria-hidden="true">
+      {readings.map(([kind, , value]) => value === null ? null : <i key={kind} data-series={kind} style={{ insetInlineStart: `${value / maximum * 100}%` }} />)}
+    </span>
+    <span className="comparison-time-values">
+      {readings.map(([kind, label, value]) => <span key={kind} data-series={kind} role="img"
+        aria-label={value === null ? `${label}未记录` : `${label} ${number.format(value)} 分钟`}>
+        {value === null ? '—' : number.format(value)}
+      </span>)}
+    </span>
+  </span>;
+}
+
+function deadline(date: string | null, today?: string) {
+  if (!date) return '无期限';
+  if (date.slice(0, 4) !== today?.slice(0, 4)) return date;
+  const [, month, day] = date.split('-');
+  return `${Number(month)}月${Number(day)}日`;
+}
+
+type ComparisonProps = {
+  search: TaskListSearch;
+  change: (next: TaskListSearch, replace?: boolean) => void;
+  groups: Group[];
+  goals: Map<string, string>;
+  tags: Record<string, string>;
+  items: TaskListItem[];
+  total: number | undefined;
+  libraryEmpty: boolean;
+  archivedOnly: boolean;
+  unavailable: boolean;
+  today?: string;
+  scroller: RefObject<HTMLDivElement | null>;
+  highlighted?: string;
+  createAction: ReactNode;
+  onOpen: (event: MouseEvent, id: string) => void;
+  onFocus: (event: FocusEvent<HTMLElement>, id: string) => void;
+};
+
+export function TaskComparisonTable({ search, change, groups, goals, tags, items, total, libraryEmpty, archivedOnly,
+  unavailable, today, scroller, highlighted, createAction, onOpen, onFocus }: ComparisonProps) {
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState(false);
+  const searchBox = useRef<HTMLInputElement>(null);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const maximum = items.reduce((max, item) => Math.max(max, item.estimatedMinutes ?? 0, usedMinutes(item) ?? 0), 1);
+  const sort = search.sort ?? 'DUE_DATE';
+  const direction = search.direction === 'desc' ? '降序' : '升序';
+  const DirectionIcon = search.direction === 'desc' ? ArrowDown : ArrowUp;
+  const clear = () => { change({ sort: search.sort, direction: search.direction }); searchBox.current?.focus(); };
+  const criteria = comparisonCriteria(search, goals, tags);
+
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const container = section.current;
+    if (!box || !container) return;
+    const update = () => {
+      container.toggleAttribute('data-scroll-start', box.scrollLeft > 1);
+      container.toggleAttribute('data-scroll-end', box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+    };
+    const resize = new ResizeObserver(update);
+    resize.observe(box);
+    update();
+    box.addEventListener('scroll', update, { passive: true });
+    return () => { resize.disconnect(); box.removeEventListener('scroll', update); };
+  }, [scroller, groups.length]);
+
+  return <section ref={section} className="task-comparison" aria-label="任务表格">
+    <div className="comparison-tools">
+      {!libraryEmpty && <>
+        <label className="comparison-search"><Search size={16} aria-hidden="true" />
+          <input ref={searchBox} type="search" aria-label="搜索名称" maxLength={200} placeholder="搜索名称" value={search.q ?? ''}
+            disabled={unavailable} onChange={event => change({ ...search, q: event.target.value || undefined }, true)} />
+        </label>
+        <div className="comparison-actions">
+          <button ref={filterTrigger} type="button" className="comparison-control" aria-haspopup="dialog" disabled={unavailable} onClick={() => setFilter(true)}>筛选</button>
+          <SelectMenu label={fields[sort]} accessibleLabel={'排序字段：' + fields[sort]} values={fields} current={sort} disabled={unavailable}
+            onChange={value => change({ ...search, sort: value as TaskSort })} align="end" />
+          <button type="button" className="comparison-control comparison-direction" aria-label={'排序方向：' + direction} disabled={unavailable}
+            onClick={() => change({ ...search, direction: search.direction === 'desc' ? undefined : 'desc' })}>
+            <DirectionIcon size={16} aria-hidden="true" />{direction}
+          </button>
+        </div>
+      </>}
+      {createAction}
+    </div>
+    {!libraryEmpty && criteria.length > 0 && <div className="comparison-criteria">
+      {criteria.map(({ label, patch }) => <button key={label} type="button" aria-label={'移除' + label} disabled={unavailable}
+        onClick={() => { filterTrigger.current?.focus(); change({ ...search, ...patch }); }}>
+        {label} ×
+      </button>)}
+    </div>}
+    {groups.length > 0 ? <div className="comparison-scroll-frame">
+      <div ref={scroller} className="comparison-scroll table-scroll" role="region" aria-label="任务比较表，可横向滚动" tabIndex={0}>
+        <table className="comparison-table">
+          <caption className="sr-only">按目标分组的任务比较表</caption>
+          <colgroup><col className="comparison-name-col" /><col className="comparison-priority-col" /><col className="comparison-due-col" /><col className="comparison-time-col" /></colgroup>
+          <thead><tr><th scope="col">任务名</th><th scope="col">优先级</th><th scope="col">期限</th><th scope="col">
+            <span className="comparison-time-heading"><span><i data-series="estimate">预计</i><i data-series="actual">已用</i></span>
+              <abbr title="分钟" aria-hidden="true">m</abbr><span className="sr-only">分钟</span>
+            </span>
+          </th></tr></thead>
+          {groups.map(group => <tbody key={JSON.stringify(group.ids)}>
+            <tr><th scope="rowgroup" colSpan={4}><span>
+              {group.ids.length === 0 ? independentLabel : group.ids.map((goalId, index) => <span key={goalId}>
+                {index > 0 && '、'}<Link to="/goals/$goalId" params={{ goalId }}>{goals.get(goalId)}</Link>
+              </span>)}
+            </span></th></tr>
+            {group.items.map(item => {
+              const detail = linkOptions({ to: '/tasks/$taskId', params: { taskId: item.taskId },
+                search: { from: 'task-table' }, state: { fromTaskList: search } });
+              return <tr key={item.taskId} data-id={item.taskId} data-highlighted={item.taskId === highlighted || undefined}
+                onClick={event => {
+                  if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                    || (event.target instanceof Element && event.target.closest('a'))) return;
+                  onOpen(event, item.taskId);
+                  void navigate(detail);
+                }}>
+                <th scope="row">
+                  <Link {...detail} id={'task-' + item.taskId} className="task-link" onClick={event => onOpen(event, item.taskId)}
+                    onFocus={event => onFocus(event, item.taskId)}>{item.name}</Link>
+                  <div className="comparison-badges">
+                    {item.status !== 'TODO' && item.status !== 'COMPLETED' && <span>{taskStatuses[item.status]}</span>}
+                    {item.archived && <span>已归档</span>}{item.hasPendingChange && <span>待确认</span>}
+                  </div>
+                </th>
+                <td><span className="comparison-priority" role="img" aria-label={`优先级：${priorities[item.priority]}`}>
+                  <PriorityGlyph priority={item.priority} />
+                </span></td>
+                <td>{item.dueDate ? <time dateTime={item.dueDate}>{deadline(item.dueDate, today)}</time> : '无期限'}</td>
+                <td><TimeReading item={item} maximum={maximum} /></td>
+              </tr>;
+            })}
+          </tbody>)}
+        </table>
+      </div>
+    </div> : !unavailable && total === 0 && <div className="comparison-empty">
+      <p>{libraryEmpty ? '还没有任务' : '没有符合条件的任务'}</p>
+      {libraryEmpty ? <p>新建独立任务，或在 Goal Planning 中规划目标任务。</p>
+        : archivedOnly ? <button type="button" className="comparison-control" data-task-focus-fallback onClick={() => {
+          change({ ...search, includeArchived: true }); filterTrigger.current?.focus();
+        }}>显示已归档任务</button>
+          : <button type="button" className="comparison-control" data-task-focus-fallback onClick={clear}>清除搜索与筛选</button>}
+    </div>}
+    {!libraryEmpty && !unavailable && <p className="comparison-count" role="status">{total === undefined ? '正在读取任务…' : `共 ${total} 项`}</p>}
+    {filter && <ComparisonFilter search={search} goals={goals} tags={tags} close={() => setFilter(false)} apply={next => { change(next); setFilter(false); }} />}
+  </section>;
+}
+
+const goalOptions = (goals: Map<string, string>) => Object.fromEntries([...goals, ['independent', independentLabel]]);
+const tagOptions = (tags: Record<string, string>) => ({ ...tags, [untagged]: '未设置' });
+const listLabels = (value: string, options: Record<string, string>) => value.split(',').map(key => options[key] ?? key).join('、');
+
+function comparisonCriteria(search: TaskListSearch, goals: Map<string, string>, tags: Record<string, string>) {
+  const goal = [search.goalIds, search.includeIndependent && 'independent'].filter(Boolean).join(',');
+  const tag = [search.activityTagIds, search.includeUntagged && untagged].filter(Boolean).join(',');
+  const range = `${search.deadlineFrom === earliestDate ? '不限' : search.deadlineFrom} 至 ${search.deadlineTo === latestDate ? '不限' : search.deadlineTo}`;
+  return [
+    { label: goal && `目标 · ${listLabels(goal, goalOptions(goals))}`, patch: { goalIds: undefined, includeIndependent: undefined } },
+    { label: search.priority && `优先级 · ${listLabels(search.priority, priorities)}`, patch: { priority: undefined } },
+    { label: search.status && search.status !== 'all' && `状态 · ${listLabels(search.status, taskStatuses)}`, patch: { status: undefined } },
+    { label: tag && `类型 · ${listLabels(tag, tagOptions(tags))}`, patch: { activityTagIds: undefined, includeUntagged: undefined } },
+    { label: search.started && `开始情况 · ${startedOptions[search.started]}`, patch: { started: undefined } },
+    { label: search.deadline && `期限 · ${search.deadline === 'RANGE' ? range : taskDeadlines[search.deadline]}`,
+      patch: { deadline: undefined, deadlineFrom: undefined, deadlineTo: undefined } },
+    { label: search.includeArchived && '包含已归档', patch: { includeArchived: undefined } },
+  ].flatMap(({ label, patch }) => label ? [{ label, patch }] : []);
+}
+
+function ComparisonFilter({ search, goals, tags, close, apply }: {
+  search: TaskListSearch; goals: Map<string, string>; tags: Record<string, string>; close: () => void; apply: (next: TaskListSearch) => void;
+}) {
+  const [draft, setDraft] = useState<TaskListSearch>(() => ({ ...search,
+    deadlineFrom: search.deadlineFrom === earliestDate ? undefined : search.deadlineFrom,
+    deadlineTo: search.deadlineTo === latestDate ? undefined : search.deadlineTo,
+  }));
+  const goal = [draft.goalIds, draft.includeIndependent && 'independent'].filter(Boolean).join(',');
+  const tag = [draft.activityTagIds, draft.includeUntagged && untagged].filter(Boolean).join(',');
+  const update = (patch: Partial<TaskListSearch>) => setDraft(current => ({ ...current, ...patch }));
+  const clear = () => setDraft({ q: search.q, sort: search.sort, direction: search.direction });
+  return <Dialog title="筛选任务" className="comparison-dialog comparison-filter" close={close} dismissOutside>
+    <form onSubmit={event => {
+      event.preventDefault();
+      apply(draft.deadline === 'RANGE'
+        ? { ...draft, deadlineFrom: draft.deadlineFrom || earliestDate, deadlineTo: draft.deadlineTo || latestDate }
+        : draft);
+    }}>
+      <div className="comparison-filter-fields">
+        <FilterField wide label="目标" current={goal} options={goalOptions(goals)} change={value => update({
+          goalIds: value === 'independent' ? undefined : value || undefined, includeIndependent: value === 'independent' || undefined,
+        })} />
+        <FilterField label="优先级" current={draft.priority} options={priorities} change={value => update({ priority: value || undefined })} />
+        <FilterField label="期限" current={draft.deadline} options={taskDeadlines} change={value => update({
+          deadline: value as TaskListSearch['deadline'] || undefined, deadlineFrom: undefined, deadlineTo: undefined,
+        })} />
+        {draft.deadline === 'RANGE' && <>
+          <label>起始日期<input type="date" value={draft.deadlineFrom ?? ''} max={draft.deadlineTo} onChange={event => update({ deadlineFrom: event.target.value })} /></label>
+          <label>结束日期<input type="date" value={draft.deadlineTo ?? ''} min={draft.deadlineFrom} onChange={event => update({ deadlineTo: event.target.value })} /></label>
+        </>}
+        <FilterField label="状态" current={draft.status === 'all' ? '' : draft.status} options={taskStatuses} change={value => update({ status: value || undefined })} />
+        <FilterField label="开始情况" current={draft.started} options={startedOptions} change={value => update({ started: value as TaskListSearch['started'] || undefined })} />
+        <FilterField label="类型" current={tag} options={tagOptions(tags)} change={value => update({
+          activityTagIds: value === untagged ? undefined : value || undefined, includeUntagged: value === untagged || undefined,
+        })} />
+        <label className="comparison-archived"><input type="checkbox" checked={!!draft.includeArchived}
+          onChange={event => update({ includeArchived: event.target.checked || undefined })} />包含已归档</label>
+      </div>
+      <footer><button type="button" className="comparison-control" onClick={clear}>清除条件</button>
+        <button type="button" className="comparison-control" onClick={close}>取消</button>
+        <button type="submit" className="button-primary">应用</button>
+      </footer>
+    </form>
+  </Dialog>;
+}
+
+function FilterField({ label, options, current = '', change, wide }: {
+  label: string; options: Record<string, string>; current?: string; change: (value: string) => void; wide?: boolean;
+}) {
+  return <label data-wide={wide || undefined}>{label}<select value={current} onChange={event => change(event.target.value)}>
+    <option value="">不限</option>
+    {current && !Object.hasOwn(options, current) && <option value={current}>{listLabels(current, options)}</option>}
+    {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+  </select></label>;
+}

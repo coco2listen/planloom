@@ -71,6 +71,7 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
   await page.goto(service.url + '/day/2026-11-16')
   await page.getByRole('link', { name: '刷 MySQL 面试题', exact: true }).click()
   await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+  await page.locator('summary').filter({ hasText: '执行历史' }).click()
   const more = page.getByRole('button', { name: '加载更多', exact: true })
   await more.waitFor()
   const layouts = []

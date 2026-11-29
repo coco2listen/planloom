@@ -4,7 +4,7 @@
 
 @layer base {
   body { margin: 0; background: var(--color-background); color: var(--color-foreground); font: var(--text-base)/var(--leading-base) var(--font-sans); }
-  :where(a, u, ins) { text-decoration-line: none; }
+  :where(a, abbr, ins, u) { text-decoration-line: none; }
   button, input, select, textarea { font: inherit; }
   button:not(:disabled), select:not(:disabled) { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 3px; }

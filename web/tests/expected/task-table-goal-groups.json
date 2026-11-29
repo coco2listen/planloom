@@ -1,0 +1,55 @@
+{
+  "entries": [
+    {
+      "route": "/tasks",
+      "shell": true,
+      "heading": "任务",
+      "newTask": true
+    },
+    {
+      "route": "/tasks",
+      "shell": true,
+      "heading": "任务",
+      "newTask": true
+    },
+    {
+      "route": "/tasks",
+      "shell": true,
+      "heading": "任务",
+      "newTask": true
+    }
+  ],
+  "groups": [
+    "同名目标（目标 1）",
+    "同名目标（目标 2）",
+    "同名目标（目标 1）、同名目标（目标 2）"
+  ],
+  "destinations": [
+    {
+      "goal": 1,
+      "heading": "同名目标"
+    },
+    {
+      "goal": 2,
+      "heading": "同名目标"
+    }
+  ],
+  "filtered": [
+    [
+      "任务甲",
+      "共享任务"
+    ],
+    [
+      "任务乙",
+      "共享任务"
+    ]
+  ],
+  "untagged": [
+    "任务甲",
+    "共享任务"
+  ],
+  "openEndedRange": [
+    "任务乙",
+    "共享任务"
+  ]
+}

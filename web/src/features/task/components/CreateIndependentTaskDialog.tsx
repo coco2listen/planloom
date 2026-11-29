@@ -90,7 +90,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
   }
 
   return <Dialog open={open} onOpenChange={close}>
-    <DialogTrigger asChild><Button className="task-create" disabled={disabled || disconnected}>新建独立任务</Button></DialogTrigger>
+    <DialogTrigger className="comparison-control task-create" disabled={disabled || disconnected}>新建独立任务</DialogTrigger>
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建独立任务</DialogTitle>
       <DialogDescription className="muted">独立任务不归属任何目标。归属目标、子任务与依赖由 Goal Planning 对话维护。</DialogDescription>

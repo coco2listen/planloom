@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
+import { openDayExecution } from './day-plan-interactions';
 import { prepareWorkspace, test } from './isolated-server'
 
 async function data(response: APIResponse) {
@@ -93,6 +94,7 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
     headers: { ...web, 'Idempotency-Key': randomUUID() },
   }));
   await page.getByRole('button', { name: '排查订单超时' }).click();
+  await openDayExecution(page);
   await page.getByRole('button', { name: '确认任务完成' }).click();
   const completion = page.getByRole('dialog', { name: '确认完成「回看订单接口」？' });
   const due = await completion.getByText('第 1 轮于', { exact: false }).textContent();
@@ -103,18 +105,23 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
   const undoTrigger = page.getByRole('button', { name: '撤销完成' });
   await undoTrigger.click();
   const undo = page.getByRole('dialog', { name: '撤销「回看订单接口」的完成确认？' });
+  await undo.getByRole('button', { name: '查看影响' }).click();
   const warns = await undo.getByText('当前序列将作废', { exact: false }).textContent();
   await undo.getByRole('button', { name: '撤销完成' }).click();
   await undo.waitFor({ state: 'hidden' });
-  const sequence = await page.locator('.task-review-sequence h3').innerText();
-  const cancel = page.getByRole('button', { name: '取消任务' });
+  await page.locator('.task-review-panel > summary').click();
+  const sequence = await page.locator('.task-review-sequence-head').locator('h3, p').allTextContents();
+  const more = page.getByRole('button', { name: '更多操作' });
+  await more.click();
+  const cancel = page.getByRole('button', { name: '取消任务', exact: true });
   await cancel.click();
   await page.getByRole('button', { name: '恢复任务' }).waitFor();
-  await page.getByRole('button', { name: '更多操作' }).click();
+  await more.click();
   await page.getByRole('button', { name: '归档任务' }).click();
   await page.getByRole('button', { name: '取消归档' }).click();
   await page.getByRole('button', { name: '恢复任务' }).waitFor();
-  const taskTitle = await page.locator('.task-detail-title').innerText();
-  expect(JSON.stringify({ due, warns, sequence, taskTitle }, null, 2) + '\n')
+  const taskTitle = await page.getByRole('heading', { level: 1 }).innerText();
+  const taskStatus = await page.locator('.task-detail-meta').getByText('已取消', { exact: true }).innerText();
+  expect(JSON.stringify({ due, warns, sequence, taskTitle, taskStatus }, null, 2) + '\n')
     .toMatchSnapshot('task-completion-detail-browser.json');
 });

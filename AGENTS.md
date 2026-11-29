@@ -31,6 +31,7 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 ## Frontend workflow
 
 - Implement new pages and UI changes directly in `web/` using the approved requirements, existing components, and theme tokens. Verify the rendered views and affected interactions in the browser.
+- Keep all frontend text and links free of underlines in every interaction state. Use existing focus rings and interaction styles to show focus and hover.
 - Use the code as the source of truth for current behavior. Consult `docs/design/frontend/README.md` when you need feature entry points or written UI conventions. Treat archived design assets as historical references.
 
 ## API contract

@@ -44,8 +44,9 @@ export function MultiFilter({ label, values, selected, disabled, onChange, clear
   </div>;
 }
 
-export function SelectMenu({ label, values, current, disabled, onChange, align }: {
+export function SelectMenu({ label, accessibleLabel, values, current, disabled, onChange, align }: {
   label: string;
+  accessibleLabel?: string;
   values: Record<string, string>;
   current: string;
   disabled: boolean;
@@ -53,7 +54,7 @@ export function SelectMenu({ label, values, current, disabled, onChange, align }
   align: 'start' | 'end';
 }) {
   return <DropdownMenu.Root>
-    <DropdownMenu.Trigger className="list-filter-trigger" disabled={disabled}>{label}<ChevronDown size={14} aria-hidden="true" /></DropdownMenu.Trigger>
+    <DropdownMenu.Trigger className="list-filter-trigger" aria-label={accessibleLabel} disabled={disabled}>{label}<ChevronDown size={14} aria-hidden="true" /></DropdownMenu.Trigger>
     <DropdownMenu.Portal>
       <DropdownMenu.Content className="panel list-menu" align={align} sideOffset={4}>
         <DropdownMenu.RadioGroup value={current} onValueChange={onChange}>

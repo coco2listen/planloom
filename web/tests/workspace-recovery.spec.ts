@@ -115,7 +115,7 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
 test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间', async ({ page, browser, request, service }) => {
   await prepareWorkspace(page, service.url)
   const oldSpace = (await service.readWorkspace()).database.path
-  await page.getByRole('link', { name: '任务', exact: true }).click()
+  await page.goto(service.url + '/tasks')
   const connection = page.locator('.connection')
   await connection.getByText('已连接', { exact: true }).waitFor()
   await page.getByRole('button', { name: '新建独立任务' }).click()
@@ -169,7 +169,7 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
 
 test('旧页面在核实新规划空间前不会显示新库任务', async ({ page, browser, service }) => {
   await prepareWorkspace(page, service.url)
-  await page.getByRole('link', { name: '任务', exact: true }).click()
+  await page.goto(service.url + '/tasks')
   await page.getByRole('button', { name: '新建独立任务', exact: true }).waitFor()
   const release = Promise.withResolvers<void>()
   const taskReads = Promise.withResolvers<void>()

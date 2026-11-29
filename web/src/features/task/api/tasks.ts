@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -21,7 +21,7 @@ function isDate(value: unknown): value is string {
   return z.iso.date().safeParse(value).success;
 }
 
-export function taskSearch(search: Record<string, unknown>): TaskSearch {
+export function taskSearch(search: Record<string, unknown>): TaskListSearch {
   const deadline = option(search.deadline, taskDeadlines);
   const validRange = isDate(search.deadlineFrom) && isDate(search.deadlineTo) && search.deadlineFrom <= search.deadlineTo;
   return {
@@ -37,6 +37,8 @@ export function taskSearch(search: Record<string, unknown>): TaskSearch {
     started: option(search.started, startedOptions),
     includeArchived: search.includeArchived === true || undefined,
     sort: option(search.sort, taskSorts),
+    direction: search.direction === 'desc' ? 'desc' : undefined,
+    includeUntagged: search.includeUntagged === true || undefined,
   };
 }
 

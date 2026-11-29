@@ -187,7 +187,7 @@ test('到期复习与已安排轮次都能定位原任务轮次，并按原日�
     await link.scrollIntoViewIfNeeded();
     await link.focus();
     await page.keyboard.press('Enter');
-    await page.getByRole('heading', { name: '复习', exact: true }).waitFor();
+    await page.locator('details[open] > summary').filter({ hasText: /^复习/ }).waitFor();
     await browserFrame(page);
     const task = await capture();
     const returnLink = page.getByRole('navigation', { name: '当前位置' }).getByRole('link').first();

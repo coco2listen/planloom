@@ -154,7 +154,7 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   await data('PATCH', '/rules/' + ruleId, { baseVersion: 0, body: '数据库专项本周只安排复习。' })
   const scenarios = [
     { route: '/goals/' + goalId, trigger: '变更历史', board: null, label: '更新目标' },
-    { route: '/tasks/' + task, trigger: '查看全部', board: null, label: '更新任务' },
+    { route: '/tasks/' + task, trigger: '变更历史', board: null, label: '更新任务' },
     { route: '/rules', trigger: '变更历史', board: 'rules_变体_变更历史', label: '修改正文' },
   ];
   const overflow: { route: string; width: number; value: number[] }[] = []
@@ -162,6 +162,7 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   const observed = []
   for (const scenario of scenarios) {
     await page.goto(service.url + scenario.route)
+    if (scenario.route.startsWith('/tasks/')) await page.getByLabel('更多任务信息', { exact: true }).click()
     await page.getByRole('button', { name: scenario.trigger, exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '变更历史' })
     await dialog.getByText(new RegExp('^' + scenario.label)).first().waitFor()

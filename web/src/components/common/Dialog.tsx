@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Dialog as DialogRoot, DialogContent, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 
-export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, onEscapeKeyDown, design = false, showDesignClose = true }: {
+export function Dialog({ title, close, children, busy = false, initialFocus, restoreFocus, className, onEscapeKeyDown, design = false, showDesignClose = true, dismissOutside = false }: {
   title: string;
   close: () => void;
   children: ReactNode;
@@ -14,6 +14,7 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
   className?: string;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   design?: boolean;
+  dismissOutside?: boolean;
   showDesignClose?: boolean;
 }) {
   const trigger = useRef<Element | null>(null);
@@ -36,7 +37,7 @@ export function Dialog({ title, close, children, busy = false, initialFocus, res
           trigger.current.focus();
         }
       }}
-      onInteractOutside={(event) => event.preventDefault()}>
+      onInteractOutside={(event) => { if (!dismissOutside || busy) event.preventDefault(); }}>
       <div className={design ? 'ui-dialog-stack' : 'stack'}>
         {design ? <header className="ui-dialog-header">
           <DialogTitle>{title}</DialogTitle>

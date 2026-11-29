@@ -2,7 +2,7 @@ import { useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError, TransportError } from '../../../lib/http';
@@ -13,9 +13,11 @@ import {
 } from '../api/tasks';
 import { taskStatuses, type TaskCompletionPreview, type TaskCompletionUndoPreview } from '../types/task';
 import './task-completion.css';
+import './task-completion-overrides.css';
 
 export type TaskCompletionAction = {
   taskId: string;
+  reviewImpactInSteps?: boolean;
   taskName: string;
   taskVersion?: number;
   undo?: boolean;
@@ -31,13 +33,19 @@ function CompletionImpact({ preview, combined }: { preview: TaskCompletionPrevie
   const children = preview.incompleteDescendants;
   return <>
     {children.length > 0 && <section className="task-completion-impact">
-      <div className="task-completion-impact-heading"><strong>仍有未完成的子任务</strong>
-        <span>待办子任务 {children.length}</span></div>
-      <p className="muted">确认后不会自动完成、取消或修改这些子任务。</p>
-      <div className="task-completion-child-group">
-        <div className="task-completion-child-label">待办子任务 <span>{children.length}</span></div>
-        <ul aria-label="待办子任务">{children.map(task => <li key={task.id}>{task.name}</li>)}</ul>
-      </div>
+      {combined ? <>
+        <div className="task-completion-impact-heading"><strong>仍有未完成的子任务</strong>
+          <span>待办子任务 {children.length}</span></div>
+        <p className="muted">确认后不会自动完成、取消或修改这些子任务。</p>
+        <div className="task-completion-child-group">
+          <div className="task-completion-child-label">待办子任务 <span>{children.length}</span></div>
+          <ul aria-label="待办子任务">{children.map(task => <li key={task.id}>{task.name}</li>)}</ul>
+        </div>
+      </> : <>
+        <strong>未完成的子任务（{children.length}）</strong>
+        <p className="muted">这些子任务保持原状。</p>
+        <ul aria-label="未完成的子任务">{children.map(task => <li key={task.id}>{task.name}</li>)}</ul>
+      </>}
     </section>}
     <section className="task-completion-summary">
       <strong>确认后</strong>
@@ -70,12 +78,18 @@ function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
   </section>;
 }
 
-export function TaskCompletionDialog({ action, close, refresh }: {
+export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
   action: TaskCompletionAction;
   close: () => void;
+  restoreFocus?: () => boolean;
   refresh: (throwOnError?: boolean) => Promise<unknown>;
 }) {
-  const { taskId, taskName, taskVersion, undo, plan } = action;
+  const { taskId, taskName, taskVersion, undo, plan, reviewImpactInSteps = false } = action;
+  const [showImpact, setShowImpact] = useState(false);
+  const isFirstStep = reviewImpactInSteps && !showImpact;
+  const impactHeading = useRef<HTMLHeadingElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef(false);
   const disconnected = useServiceUnavailable();
   const dialogId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -99,6 +113,14 @@ export function TaskCompletionDialog({ action, close, refresh }: {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  useEffect(() => {
+    if (showImpact) impactHeading.current?.focus();
+    else if (focusNext.current) {
+      focusNext.current = false;
+      nextButton.current?.focus();
+    }
+  }, [showImpact]);
+
   const title = undo ? `撤销「${taskName}」的完成确认？`
     : plan ? `把「${taskName}」标为已完成` : `确认完成「${taskName}」？`;
   const ready = (plan && !alsoTask) || (preview.data && !preview.isFetching && !preview.error);
@@ -129,7 +151,7 @@ export function TaskCompletionDialog({ action, close, refresh }: {
   }
 
   async function submit() {
-    if (disconnected || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
+    if (isFirstStep || disconnected || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
     const send = original.current ?? prepareWrite();
     if (!send) return;
     pending.current = true;
@@ -164,14 +186,20 @@ export function TaskCompletionDialog({ action, close, refresh }: {
     }
   }
 
-  return <Dialog title={title} close={close} busy={busy} className="task-completion-dialog" initialFocus={() => undo ? cancel.current : intro.current}>
+  return <Dialog title={title} close={close} busy={busy} className={reviewImpactInSteps ? "task-completion-dialog task-completion-steps" : "task-completion-dialog"}
+    dismissOutside={reviewImpactInSteps} restoreFocus={restoreFocus} initialFocus={() => undo ? cancel.current : intro.current}>
     <button type="button" className="task-completion-close" aria-label="关闭确认" onClick={close} disabled={busy}>
       <X aria-hidden size={16} />
     </button>
-    <p className="task-completion-caption muted" ref={intro} tabIndex={-1}>{undo ? '任务回到待办，完成标准与执行详情可以修改。'
-      : plan ? '计划项完成不等于任务完成。是否同时确认任务完成？' : '请确认已满足任务完成标准'}</p>
+    {reviewImpactInSteps && <ol className="task-completion-progress" aria-label="确认进度">
+      <li aria-current={isFirstStep ? 'step' : undefined}>{undo ? '核对任务状态' : '核对完成标准'}</li>
+      <li aria-current={showImpact ? 'step' : undefined}>查看影响</li>
+    </ol>}
+    {(!showImpact || undo) && (undo || plan ? <p className="task-completion-caption muted" ref={intro} tabIndex={-1}>
+      {undo ? '任务回到待办，完成标准与执行详情可以修改。' : '计划项完成不等于任务完成。是否同时确认任务完成？'}
+    </p> : <p ref={intro} className="sr-only" tabIndex={-1}>核对完成标准</p>)}
     {plan?.stopRunningSegmentId && <p className="task-completion-timer">确认后将同时停止本计划项正在运行的计时。</p>}
-    {preview.data?.completion && <section className="task-completion-summary">
+    {!showImpact && preview.data?.completion && <section className="task-completion-summary">
       <strong>{plan ? '任务完成标准' : '完成标准'}</strong>
       <p>{preview.data.completion.completionCriteria ?? '未填写'}</p>
     </section>}
@@ -189,21 +217,25 @@ export function TaskCompletionDialog({ action, close, refresh }: {
     </fieldset>}
     {preview.isFetching && <p role="status">正在读取任务影响…</p>}
     {preview.error && !uncertain && <Feedback error={preview.error} retry={() => void readLatest()} />}
-    {preview.data?.completion && <>
+    {reviewImpactInSteps && showImpact && <h3 ref={impactHeading} tabIndex={-1}>本次操作的影响</h3>}
+    {!isFirstStep && preview.data?.completion && <>
       {plan && <strong className="task-completion-preview-label">同时确认任务完成时</strong>}
       <CompletionImpact preview={preview.data.completion} combined={!!plan} />
     </>}
-    {preview.data?.undo && <UndoImpact preview={preview.data.undo} />}
+    {!isFirstStep && preview.data?.undo && <UndoImpact preview={preview.data.undo} />}
     {error != null && <Feedback error={error}
       retry={recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
     <Feedback error={recovery.error} />
     <footer>
-      {preview.data?.completion && <p className="muted task-completion-footer-note">
+      {!isFirstStep && preview.data?.completion && <p className="muted task-completion-footer-note">
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
       </p>}
-      <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo ? '返回' : '取消'}</button>
-      <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+      <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo && !reviewImpactInSteps ? '返回' : '取消'}</button>
+      {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
+        onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || uncertain || recovery.required}>上一步</button>}
+      {isFirstStep ? <button type="button" className="button-primary" ref={nextButton}
+        onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button> : <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
+        disabled={disconnected || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
     </footer>
   </Dialog>;
 }

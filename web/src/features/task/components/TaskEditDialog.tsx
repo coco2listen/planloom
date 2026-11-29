@@ -1,4 +1,4 @@
-import { Pencil } from 'lucide-react';
+import { ChevronDown, Pencil, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
@@ -14,6 +14,7 @@ import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
 import type { TaskField, TaskView } from '../types/task';
+import './task-edit-overrides.css';
 
 const detailsFields = [
   ['completionCriteria', 'COMPLETION_CRITERIA', '完成标准'],
@@ -25,8 +26,8 @@ const detailsFields = [
 const attributeFields = [
   ['name', 'NAME', '名称'],
   ['activityTagId', 'ACTIVITY_TAG', '类型'],
-  ['description', 'DESCRIPTION', '说明'],
   ['priority', 'PRIORITY', '优先级'],
+  ['description', 'DESCRIPTION', '说明'],
   ['dueDate', 'DUE_DATE', '期限'],
   ['estimatedMinutes', 'ESTIMATED_MINUTES', '预计耗时（分钟）'],
   ['needsReview', 'NEEDS_REVIEW', '需要复习'],
@@ -71,6 +72,8 @@ export function TaskEditDialog(props: Props) {
 
 function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
   const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const firstConflictField = useRef<string>(undefined);
   const fields = section === 'execution' ? detailsFields : attributeFields;
   const title = section === 'execution' ? '编辑执行详情' : '编辑任务属性';
   const [saved] = useState(() => drafts.get(draftKey));
@@ -101,10 +104,34 @@ function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Pro
     else drafts.delete(draftKey);
   }, [conflict, dirty, draft, draftKey, open, retryFields]);
 
+  useLayoutEffect(() => {
+    const next = conflict?.fields[0]?.field;
+    if (saving) return;
+    if (open && conflict && next && next !== firstConflictField.current) {
+      for (const item of conflict.fields) {
+        const field = document.getElementById(formId + item.field);
+        const group = field?.closest('details');
+        if (group) group.open = true;
+      }
+      const row = document.getElementById(formId + next)?.parentElement;
+      row?.scrollIntoView({ block: 'nearest' });
+      row?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    }
+    firstConflictField.current = open ? next : undefined;
+  }, [conflict, formId, open, saving]);
+
   if (!canEdit && !open && !dirty) return null;
 
+  function revealField(name: string) {
+    const field = document.getElementById(formId + name);
+    const group = field?.closest('details');
+    if (group) group.open = true;
+    return field;
+  }
+
   function rememberSelection(target: EventTarget) {
-    selection.current = readEditorSelection(target);
+    const next = readEditorSelection(target);
+    if (next) selection.current = next;
     const previous = drafts.get(draftKey);
     if (previous) previous.focus = selection.current;
   }
@@ -192,6 +219,8 @@ function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Pro
     const checked = taskDetailsSchema.safeParse(original.current ?? input);
     if (!checked.success) {
       setError(new Error('请检查编辑字段。'));
+      const name = checked.error.issues[0]?.path[0];
+      if (typeof name === 'string') revealField(name)?.focus();
       return;
     }
     inFlight.current = true;
@@ -226,64 +255,100 @@ function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Pro
     }
   }
 
+  function renderField([name, field, label]: typeof fields[number]) {
+    if (!draft) return null;
+    const value = draft.changes[name] ?? currentValue(name, draft);
+    const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
+    const changedByOther = conflict?.fields.find(item => item.field === name);
+    const current = conflictValue(changedByOther?.currentValue);
+    const id = formId + name;
+    return <div className={section === 'attributes' && (name === 'name' || name === 'description') ? 'task-form-wide' : undefined} key={name}>
+      <label htmlFor={id}>{label}</label>
+      {name === 'activityTagId' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+        <option value="" disabled>未设置</option>
+        {task.activityTag && !tagItems.some(tag => tag.activityTagId === task.activityTag?.activityTagId)
+          && <option value={task.activityTag.activityTagId}>{task.activityTag.name}</option>}
+        {tagItems.map(tag => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
+      </select> : name === 'priority' ? <select id={id} value={value as Priority} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+        {Object.entries(priorities).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+      </select> : name === 'needsReview' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
+        <option value="false">否</option><option value="true">是</option>
+      </select> : section === 'execution' || name === 'description' ? <textarea id={id} data-edit-field={name} rows={3} maxLength={4000} value={value} disabled={unavailable}
+        onChange={event => change(name, event.target.value)} />
+        : <input id={id} data-edit-field={name} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
+          min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
+          required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
+      {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
+        current={display(name, current)} mine={display(name, value)}
+        choose={keepMine => resolve(name, current, keepMine)} />}
+    </div>;
+  }
+
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogTrigger asChild>
-      <button type="button" className="button task-detail-edit" title={title} ref={trigger}>
-        <Pencil size={13} aria-hidden="true" />{title}{dirty && <span className="sr-only">（有未保存的修改）</span>}
+      <button type="button" className="button task-detail-edit" title={title} aria-label={dirty ? title + '（有未保存的修改）' : title} ref={trigger}>
+        <Pencil size={13} aria-hidden="true" />编辑
       </button>
     </DialogTrigger>
-    <DialogContent className="task-create-dialog task-edit-dialog" aria-describedby={undefined} showCloseButton={false}
+    <DialogContent className="task-create-dialog task-edit-dialog" data-section={section}
+      aria-describedby={undefined} showCloseButton={false}
+      onPointerDownOutside={event => {
+        event.preventDefault();
+        const pointer = event.detail.originalEvent;
+        if (pointer.button === 0 && !pointer.ctrlKey && !confirmLeave) closeEditor();
+      }}
       onInteractOutside={event => event.preventDefault()}
+      onEscapeKeyDown={event => {
+        event.preventDefault();
+        if (!confirmLeave) closeEditor();
+      }}
       onOpenAutoFocus={event => {
         const focus = restoreSelection.current;
         restoreSelection.current = undefined;
-        if (focus && restoreEditorSelection(formId, focus)) event.preventDefault();
+        if (focus) {
+          revealField(focus.field);
+          if (restoreEditorSelection(formId, focus)) event.preventDefault();
+        }
       }}
       onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
-      <DialogTitle>{title}</DialogTitle>
-      {draft && <form onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
+      <header className="task-edit-heading">
+        <DialogTitle>{title}</DialogTitle>
+        <button type="button" aria-label="关闭" disabled={saving} onClick={closeEditor}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      </header>
+      {draft && <form ref={form} onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
         onSelect={event => rememberSelection(event.target)}>
-        <fieldset disabled={saving}>
-          {fields.map(([name, field, label]) => {
-            const value = draft.changes[name] ?? currentValue(name, draft);
-            const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
-            const changedByOther = conflict?.fields.find(item => item.field === name);
-            const current = conflictValue(changedByOther?.currentValue);
-            const id = formId + name;
-            return <div className={section === 'execution' || name === 'description' ? 'task-form-wide' : undefined} key={name}>
-              <label htmlFor={id}>{label}</label>
-              {name === 'activityTagId' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
-                <option value="" disabled>未设置</option>
-                {task.activityTag && !tagItems.some(tag => tag.activityTagId === task.activityTag?.activityTagId)
-                  && <option value={task.activityTag.activityTagId}>{task.activityTag.name}</option>}
-                {tagItems.map(tag => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
-              </select> : name === 'priority' ? <select id={id} value={value as Priority} disabled={unavailable} onChange={event => change(name, event.target.value)}>
-                {Object.entries(priorities).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-              </select> : name === 'needsReview' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
-                <option value="false">否</option><option value="true">是</option>
-              </select> : section === 'execution' || name === 'description' ? <textarea id={id} data-edit-field={name} rows={3} maxLength={4000} value={value} disabled={unavailable}
-                onChange={event => change(name, event.target.value)} />
-                : <input id={id} data-edit-field={name} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
-                  min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
-                  required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
-              {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
-                current={display(name, current)} mine={display(name, value)}
-                choose={keepMine => resolve(name, current, keepMine)} />}
-            </div>;
-          })}
-        </fieldset>
-        {error != null && <Feedback error={error} />}
-        <Feedback error={recovery.error} />
-        {recovery.required && <button className="button" type="button" disabled={recovery.reading}
-          onClick={() => void recovery.read()}>读取最新结果</button>}
+        <div className="task-edit-scroll">
+          <fieldset disabled={saving}>
+            {section === 'execution' ? <>
+              <details open>
+                <summary>完成标准与范围 <ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-edit-fields">{detailsFields.slice(0, 2).map(renderField)}</div>
+              </details>
+              <details>
+                <summary>资料与步骤 <ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-edit-fields">{detailsFields.slice(2).map(renderField)}</div>
+              </details>
+            </> : attributeFields.map(renderField)}
+          </fieldset>
+          {error != null && <Feedback error={error} />}
+          <Feedback error={recovery.error} />
+          {recovery.required && <button className="button" type="button" disabled={recovery.reading}
+            onClick={() => void recovery.read()}>读取最新结果</button>}
+        </div>
         <footer>
-          {dirty && <small className="muted">有未保存的修改</small>}
-          <button type="button" className="button" disabled={saving} onClick={closeEditor}>关闭</button>
-          <button type="submit" className="button primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving || Boolean(conflict)}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
+          <button type="button" className="button-secondary" disabled={saving} onClick={closeEditor}>取消</button>
+          <button type="submit" className="button-primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving || Boolean(conflict)}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
         </footer>
       </form>}
       {confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={discard}
-        danger cancel="继续编辑" onCancel={() => setConfirmLeave(false)} fallbackFocus={() => trigger.current?.focus()}>
+        danger cancel="继续编辑" onCancel={() => setConfirmLeave(false)}
+        fallbackFocus={() => {
+          const focus = selection.current;
+          if (focus && restoreEditorSelection(formId, focus)) return;
+          form.current?.querySelector<HTMLButtonElement>('footer button')?.focus();
+        }}>
         {title}
       </DesignAlert>}
     </DialogContent>

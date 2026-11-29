@@ -1,13 +1,13 @@
 [
   {
     "size": {
-      "width": 1440,
-      "height": 900
+      "width": 1280,
+      "height": 880
     },
     "layout": {
       "columns": [
-        912,
-        440
+        608,
+        320
       ],
       "aligned": true,
       "overflow": 0
@@ -15,15 +15,43 @@
   },
   {
     "size": {
-      "width": 1366,
-      "height": 768
+      "width": 681,
+      "height": 880
     },
     "layout": {
       "columns": [
-        838,
-        440
+        381,
+        215
       ],
       "aligned": true,
+      "overflow": 0
+    }
+  },
+  {
+    "size": {
+      "width": 680,
+      "height": 880
+    },
+    "layout": {
+      "columns": [
+        648,
+        648
+      ],
+      "aligned": false,
+      "overflow": 0
+    }
+  },
+  {
+    "size": {
+      "width": 390,
+      "height": 880
+    },
+    "layout": {
+      "columns": [
+        358,
+        358
+      ],
+      "aligned": false,
       "overflow": 0
     }
   }

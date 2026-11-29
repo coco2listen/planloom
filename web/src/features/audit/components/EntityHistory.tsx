@@ -31,6 +31,7 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
   const paging = useRef<{ index: number; trigger: HTMLElement | null }>(undefined);
   const rule = type === 'RULE';
   const goal = type === 'GOAL';
+  const modal = goal || type === 'TASK';
 
   useLayoutEffect(() => {
     const previous = paging.current;
@@ -49,17 +50,17 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
     void history.fetchNextPage();
   }
 
-  return <Dialog modal={goal} open={open} onOpenChange={setOpen}>
+  return <Dialog modal={modal} open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">
         {trigger}{showChevron && <ChevronRight size={14} aria-hidden="true" />}
       </button>
     </DialogTrigger>
     <DialogContent className="entity-history-dialog" data-entity={type} aria-describedby={undefined} showCloseButton={false}
-      overlayClassName={goal ? 'ui-dialog-scrim' : undefined}>
+      overlayClassName={modal ? 'ui-dialog-scrim' : undefined}>
       <header>
         <DialogTitle>变更历史</DialogTitle>
-        {goal ? <DialogClose asChild>
+        {modal ? <DialogClose asChild>
           <Button type="button" className="goal-detail-text-action" variant="ghost" size="sm">关闭</Button>
         </DialogClose> : <DialogClose type="button" aria-label="关闭" className="entity-history-close"><X size={16} aria-hidden="true" /></DialogClose>}
       </header>

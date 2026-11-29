@@ -19,23 +19,27 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       active: node === document.activeElement,
       ring: node.matches(':focus-visible') && getComputedStyle(node).outlineStyle !== 'none',
     }))
-    const colors = (control: Locator) => control.evaluate(node => [
-      getComputedStyle(node).backgroundColor, getComputedStyle(node.parentElement!).color,
-      getComputedStyle(node, '::before').backgroundColor,
-    ])
     await page.goto(service.url + '/tasks')
-    const archive = page.getByRole('switch', { name: '包含已归档' })
+    const filter = page.getByRole('button', { name: '筛选', exact: true })
+    const taskFilter = page.getByRole('dialog', { name: '筛选任务' })
+    const archive = taskFilter.getByRole('checkbox', { name: '包含已归档' })
+    await filter.press('Enter')
     await archive.press('Space')
-    await page.waitForURL(url => url.searchParams.get('includeArchived') === 'true')
-    const archiveLight = await colors(archive)
     await page.emulateMedia({ colorScheme: 'dark' })
     const archiveChecked = {
-      ax: await archive.ariaSnapshot(), keyboard: await focus(archive), duration: await thumb(archive),
-      sameTokens: JSON.stringify(archiveLight) === JSON.stringify(await colors(archive)), overflow: await overflow(),
+      ax: await archive.ariaSnapshot(), keyboard: await focus(archive), overflow: await overflow(),
     }
+    const apply = taskFilter.getByRole('button', { name: '应用', exact: true })
+    await apply.click()
+    await page.waitForURL(url => url.searchParams.get('includeArchived') === 'true')
+    await filter.click()
     await archive.click()
+    const checked = await archive.isChecked()
+    await apply.click()
     await page.waitForURL(url => !url.searchParams.has('includeArchived'))
-    const archiveAfterClick = { checked: await archive.isChecked(), focus: (await focus(archive)).active }
+    await taskFilter.waitFor({ state: 'hidden' })
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    const archiveAfterClick = { checked, focus: (await focus(filter)).active }
 
     await page.goto(service.url + '/day/2026-11-19')
     const create = page.getByRole('button', { name: '记录计划外活动', exact: true })

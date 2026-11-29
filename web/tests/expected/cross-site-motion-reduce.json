@@ -1,12 +1,10 @@
 {
   "archiveChecked": {
-    "ax": "- switch \"包含已归档\" [checked]",
+    "ax": "- checkbox \"包含已归档\" [checked]",
     "keyboard": {
       "active": true,
       "ring": true
     },
-    "duration": "0s",
-    "sameTokens": true,
     "overflow": 0
   },
   "archiveAfterClick": {

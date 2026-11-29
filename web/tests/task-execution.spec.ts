@@ -554,11 +554,15 @@ test('任务当前归属仅允许 MCP 修改，Web 显示新的继承归属', as
     summarize(await send('PATCH', moveRoute, { ...move, clearOwnAttributions: true }, true)),
   ]
   await page.goto(service.url + moveRoute)
-  const attribution = page.getByRole('heading', { name: '目标归属 继承根任务' })
+  const attribution = page.getByRole('heading', { name: '目标归属', exact: true })
   await attribution.waitFor()
   const panel = attribution.locator('..')
-  const visible = [await attribution.innerText(), await panel.getByRole('link').allTextContents()]
-  const relation = page.getByRole('heading', { name: '父任务 目标归属沿用根任务', exact: true }).locator('..')
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
+  const inheritance = page.getByText('继承根任务的目标归属', { exact: true })
+  const visible = [await attribution.innerText(), await panel.getByRole('link').allTextContents(),
+    await inheritance.innerText()]
+  const relation = page.getByRole('heading', { name: '父任务', exact: true }).locator('..')
   const parentRows = []
   for (const [width, height] of [[1440, 900], [1366, 768]]) {
     await page.setViewportSize({ width, height })
@@ -849,6 +853,8 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
   await page.reload()
 
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
   await page.getByRole('button', { name: '更正历史归属', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '更正历史归属' })
   await dialog.getByLabel('开始日期', { exact: true }).fill(dateFrom)
@@ -884,18 +890,20 @@ test('保持任务页与筛选时重新读取外部计时结果', async ({ page,
   const plan = await publish(taskId)
   const timerRead = page.waitForResponse(response => response.url().endsWith('/api/days/' + date))
   await page.goto(service.url + '/tasks?started=STARTED')
-  await page.getByText('没有符合筛选条件的任务', { exact: true }).waitFor()
+  await page.getByText('没有符合条件的任务', { exact: true }).waitFor()
   await timerRead
   const before = page.url()
   const running = await read<import('../src/features/execution/types/execution').ExecutionSegmentVO>(
     'POST', '/plan-items/' + plan + '/timer', { baseVersion: 0 })
-  const row = page.getByRole('link', { name: /观察跨客户端计时/ })
+  const taskName = page.getByRole('link', { name: '观察跨客户端计时', exact: true })
+  const row = page.getByRole('row').filter({ has: taskName })
   await row.waitFor()
   await service.setClock('2026-11-19T03:15:00Z')
   await read('POST', '/execution-segments/' + running.segmentId + '/stop', { baseVersion: running.version })
-  await row.getByText(/15 分/).waitFor()
-  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await row.locator('strong').textContent(),
-    actual: await row.getByText(/15 分/).textContent() }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+  const actual = row.getByRole('img', { name: '已用 15 分钟' })
+  await actual.waitFor()
+  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await taskName.textContent(),
+    actual: await actual.getAttribute('aria-label') }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
 })
 
 test('已删任务的复习记录仍可回看和补录，不能用于新的执行或安排', async ({ page, service }) => {

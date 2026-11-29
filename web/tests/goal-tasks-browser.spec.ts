@@ -86,15 +86,21 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   const [apiList, beforeProgress] = await Promise.all([list(mainId), goalProgress(mainId)])
   // 路由以 JSON 字符串保存数字 ID，避免 JavaScript 数字精度丢失。
   const browserSearch = new URLSearchParams({ goalIds: JSON.stringify(mainId), status: 'all', includeArchived: 'true' })
-  const browserTasks = page.waitForResponse(response => new URL(response.url()).pathname === '/api/tasks')
+  const browserTasks = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/tasks' && url.searchParams.get('goalIds') === mainId
+  })
   await page.goto(service.url + '/tasks?' + browserSearch)
   const taskPageRequest = new URL((await browserTasks).url()).searchParams
-  await page.locator('.task-row-link').first().waitFor({ timeout: 3000 })
-  const taskPage = await page.locator('.task-row-link').evaluateAll(links => links.map(link => ({
-    href: link.getAttribute('href'), name: link.querySelector('strong')?.textContent,
-    status: link.querySelector('.task-row-status [data-status-tone]')?.textContent,
-    archived: Boolean(link.querySelector('.task-row-name [data-status-tone]')),
-  })))
+  const comparisonRows = page.locator('.comparison-table tr[data-id]')
+  await comparisonRows.first().waitFor({ timeout: 3000 })
+  const taskPage = await comparisonRows.evaluateAll(rows => rows.map(row => {
+    const badges = [...row.querySelectorAll('.comparison-badges > span')].map(badge => badge.textContent)
+    const completed = row.querySelector('[role="img"][aria-label="已完成"]')
+    return { id: row.getAttribute('data-id'), name: row.querySelector('a.task-link')?.textContent,
+      status: completed ? '已完成' : badges.find(badge => badge !== '已归档' && badge !== '待确认') ?? '待办',
+      archived: badges.includes('已归档') }
+  }))
   const apiRows = apiList.items.map(item => {
     const current = item.attributions.find(a => a.goal.id === mainId)
     return [item.name, item.status, item.archived, current?.phase?.name ?? null, current?.milestone?.name ?? null]
@@ -138,7 +144,7 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   expect(snapshot({ firstRows, firstProgress, duplicateProgress, openedTask: alias(openedTask), plainRows, phaseRows, milestoneRows, afterRows,
     afterProgress, currentProgress, horizontalOverflow, taskIds: {
       goalTasks: goalLinks.map(alias).sort(),
-      tasksPage: taskPage.map(item => alias(item.href)).sort(),
+      tasksPage: taskPage.map(item => aliases.get(item.id ?? '') ?? '<未知任务>').sort(),
       api: apiList.items.map(item => alias('/tasks/' + item.taskId)).sort(),
     },
   })).toMatchSnapshot('goal-tasks-detail.json')
@@ -302,7 +308,8 @@ test('目标内容保留，关联任务区显示加载、读取失败和重试�
   const destination = new URL(page.url()).searchParams
 
   expect(snapshot({ busy, failed, empty, destination: [new URL(page.url()).pathname,
-    JSON.parse(destination.get('goalIds') ?? 'null') === goalId, destination.get('status'), destination.get('includeArchived'),
+    destination.get('view'), JSON.parse(destination.get('goalIds') ?? 'null') === goalId,
+    destination.get('status'), destination.get('includeArchived'),
   ] })).toMatchSnapshot('goal-tasks-states.json')
 })
 

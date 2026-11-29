@@ -166,7 +166,8 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
   const results: Record<string, unknown> = {};
   const { taskId, sequenceId, detail } = await reviewFixture(page, service, async id => {
     await page.goto(service.url + '/tasks/' + id);
-    await page.getByText('查看复习间隔', { exact: true }).click();
+    await page.locator('.task-review-panel > summary').click();
+    await page.getByText('复习间隔', { exact: true }).click();
     await page.getByText('之后各轮在上一次复习完成日期后', { exact: false }).waitFor();
     results.explanation = await page.locator('.task-review-explanation').innerText();
     await compareBoard('explanation', 204);
@@ -174,6 +175,7 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
   await service.setClock('2026-11-16T14:00:00Z');
   seedPasses((await service.readWorkspace()).database.path, taskId, sequenceId, ['2026-11-13']);
   await page.goto(service.url + '/tasks/' + taskId);
+  await page.locator('.task-review-panel > summary').click();
   await page.getByRole('button', { name: '暂停复习', exact: true }).waitFor();
   await compareBoard('active', 380);
   const review = page.locator('.task-review-sequence');
@@ -195,7 +197,7 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
     buttons.map(button => [(button as HTMLButtonElement).disabled, button.textContent?.trim()]));
   releasePause();
   await review.getByRole('button', { name: '恢复复习', exact: true }).waitFor();
-  results.paused = await review.locator('h3').innerText();
+  results.paused = await review.getByText(/已暂停$/).innerText();
 
   await review.getByRole('button', { name: '调整剩余间隔', exact: true }).click();
   const edit = page.getByRole('dialog', { name: '调整剩余复习间隔' });
@@ -204,7 +206,7 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
   await edit.getByRole('spinbutton', { name: '第 2 轮（天）' }).fill('4');
   await edit.getByRole('button', { name: '保存间隔' }).click();
   await edit.waitFor({ state: 'hidden' });
-  await review.getByText('到期 11月17日', { exact: true }).waitFor();
+  await review.getByText('到期 11月17日 · 间隔 4 天', { exact: true }).waitFor();
   results.adjusted = await review.locator('li').nth(1).innerText();
   await review.getByRole('button', { name: '恢复复习', exact: true }).click();
   await review.getByRole('button', { name: '暂停复习', exact: true }).waitFor();

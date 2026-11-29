@@ -37,7 +37,7 @@ export function TaskAttributionCorrection({ data, onApplied }: {
         更正历史归属
       </button></DialogTrigger>
       <DialogContent className="task-create-dialog task-correction-dialog"
-        onInteractOutside={event => event.preventDefault()}
+        overlayClassName="ui-dialog-scrim"
         onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus({ preventScroll: true }); }}>
         <DialogTitle>更正历史归属</DialogTitle>
         <DialogDescription>{data.task.name} · 仅调整所选范围内的历史投入归属</DialogDescription>
@@ -72,7 +72,9 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
     ...draft, baseVersion: task.version, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
   }).data : undefined;
   const preview = useAttributionCorrectionPreview(task.taskId, scope);
-  const dirty = Object.values(draft).some(Boolean);
+  const initialDates = useRef({ from: draft.dateFrom, to: draft.dateTo });
+  const dirty = Boolean(draft.fromGoalId || draft.toGoalId ||
+    draft.dateFrom !== initialDates.current.from || draft.dateTo !== initialDates.current.to);
 
   function change(name: keyof typeof draft, value: string) {
     setError(undefined);

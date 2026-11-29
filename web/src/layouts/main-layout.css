@@ -71,8 +71,8 @@
 .topbar nav a:not([aria-current]):hover { background: var(--color-nav-hover); }
 
 .topbar nav a[aria-current='page'] {
-  background: var(--color-page-day-study);
-  color: var(--color-page-day-action-ink);
+  background: var(--color-brand);
+  color: var(--color-accent-foreground);
 }
 
 .topbar :is(.brand-link, nav a):focus-visible {

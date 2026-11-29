@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url'
 import type { TaskDetail, TaskList } from '../src/features/task/types/task'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
+import type { Page } from '@playwright/test'
+
+const taskLink = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
+const taskRow = (page: Page, name: string) => page.getByRole('row').filter({ has: taskLink(page, name) })
+const dependencyMarker = (page: Page) => taskRow(page, '模拟面试').getByRole('img', { name: '依赖阻塞', exact: true })
 
 test('任务列表、详情和 MCP 从当前前置状态读取依赖锁', async ({ page, service }, info) => {
   const { createGoal, createTask, data, mcp, preview } = await goalTestSession(page, service)
@@ -57,34 +62,32 @@ test('任务列表、详情和 MCP 从当前前置状态读取依赖锁', async 
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(service.url + '/tasks')
-  const row = page.locator('.task-row-link').filter({ hasText: '模拟面试' })
-  await row.waitFor()
-  const tooltip = page.locator('[role=tooltip]')
-  await row.focus()
-  await page.keyboard.press('Shift+Tab')
-  await page.keyboard.press('Tab')
-  const focus = await tooltip.innerText()
-  await page.keyboard.press('Escape')
-  await row.locator('[data-dependency-lock]').hover()
-  const hover = await tooltip.innerText()
+  const marker = dependencyMarker(page)
+  await marker.waitFor()
+  const markerLabel = await marker.getAttribute('aria-label')
+  const markerTooltip = await marker.getAttribute('title')
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   const screenshot = info.outputPath('task-dependency-lock.png')
   await page.screenshot({ path: screenshot })
   await info.attach('任务列表依赖锁', { path: screenshot, contentType: 'image/png' })
-  await row.click()
-  const scheduling = page.locator('.task-attributions-panel .task-scheduling')
+  await taskLink(page, '模拟面试').press('Enter')
+  await page.waitForURL(url => url.pathname === '/tasks/' + interview)
+  const detailTitle = await page.getByRole('heading', { name: '模拟面试', level: 1, exact: true }).innerText()
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.getByText('排程与历史归属', { exact: true }).click()
+  const scheduling = page.locator('.task-schedule-details .task-scheduling')
   await scheduling.waitFor()
   const detailEvidence = {
     scheduling: await scheduling.innerText(),
-    detailLocks: await page.locator('.task-detail-title [data-dependency-lock]').count(),
+    detailPredecessors: await page.getByRole('list', { name: '前后依赖链' }).locator('.task-relation-name').allTextContents(),
   }
   await page.goto(service.url + '/goals/' + goalId)
   const goalRow = page.getByRole('region', { name: '关联任务', exact: true })
     .getByRole('listitem').filter({ hasText: '模拟面试' })
-  await goalRow.getByRole('button', { name: '查看依赖锁定原因' }).focus()
-  const goalFocus = await tooltip.innerText()
+  await goalRow.locator('summary').press('Enter')
+  const goalBlockers = await goalRow.getByRole('list', { name: '未完成的前置任务' }).getByRole('listitem').allTextContents()
   expect(JSON.stringify({
-    hover, focus, horizontalOverflow, ...detailEvidence, goalFocus,
+    markerLabel, markerTooltip, horizontalOverflow, detailTitle, ...detailEvidence, goalBlockers,
   }, null, 2) + '\n').toMatchSnapshot('task-dependency-lock-browser.json')
 })
 
@@ -96,8 +99,8 @@ test('完成与撤销前置会刷新任务行并保留独立的不可排程原�
   const dependent = await createTask({ name: '模拟面试', parentTaskId: parent,
     dependencies: [{ dependsOnTaskId: first }] })
   const getActions = () => data('GET', '/tasks/' + dependent) as Promise<TaskDetail>
-  const row = page.locator('.task-row-link').filter({ hasText: '模拟面试' })
-  const lock = row.locator('[data-dependency-lock]')
+  const row = taskRow(page, '模拟面试')
+  const lock = dependencyMarker(page)
   const observe = async (state: 'visible' | 'hidden') => {
     await row.waitFor()
     await lock.waitFor({ state })
@@ -111,20 +114,22 @@ test('完成与撤销前置会刷新任务行并保留独立的不可排程原�
   }
   await page.goto(service.url + '/tasks')
   const before = await observe('visible')
-  await page.locator('.task-row-link').filter({ hasText: '完成简历准备' }).click()
+  await taskLink(page, '完成简历准备').click()
   await page.getByRole('button', { name: '确认任务完成' }).click()
   const confirm = page.getByRole('dialog', { name: '确认完成「完成简历准备」？' })
+  await confirm.getByRole('button', { name: '查看影响' }).click()
   await confirm.getByRole('button', { name: '确认完成', exact: true }).click()
   await confirm.waitFor({ state: 'hidden' })
-  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务', exact: true }).click()
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务', exact: true }).click()
   const after = await observe('hidden')
 
-  await page.goto(service.url + '/tasks/' + first)
+  await taskLink(page, '完成简历准备').click()
   await page.getByRole('button', { name: '撤销完成', exact: true }).click()
   const undo = page.getByRole('dialog', { name: '撤销「完成简历准备」的完成确认？' })
+  await undo.getByRole('button', { name: '查看影响' }).click()
   await undo.getByRole('button', { name: '撤销完成', exact: true }).click()
   await undo.waitFor({ state: 'hidden' })
-  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务', exact: true }).click()
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务', exact: true }).click()
   const restored = await observe('visible')
   expect(JSON.stringify({ before, after, restored }, null, 2) + '\n')
     .toMatchSnapshot('task-dependency-lock-refresh.json')
@@ -139,7 +144,7 @@ test('正在查看的任务列表自动反映另一客户端完成和撤销前�
     dependencies: [{ dependsOnTaskId: sourceId }] })
   const { previewBasis } = await preview(source, 0)
   await page.goto(service.url + '/tasks')
-  const taskLock = page.locator('.task-row-link').filter({ hasText: '模拟面试' }).locator('[data-dependency-lock]')
+  const taskLock = dependencyMarker(page)
   await taskLock.waitFor({ state: 'visible' })
   const taskBefore = await taskLock.count()
   await data('POST', source + '/complete', { baseVersion: 0, previewBasis })
@@ -150,7 +155,7 @@ test('正在查看的任务列表自动反映另一客户端完成和撤销前�
   const goalRow = page.getByRole('region', { name: '关联任务', exact: true })
     .getByRole('listitem').filter({ hasText: '模拟面试' })
   await goalRow.waitFor()
-  const goalLock = goalRow.getByRole('button', { name: '查看依赖锁定原因' })
+  const goalLock = goalRow.locator('.goal-task-blockers summary')
   const goalBefore = await goalLock.count()
   const undo = await data('POST', source + '/undo-completion/preview', { baseVersion: 1 })
   await data('POST', source + '/undo-completion', { baseVersion: 1, previewBasis: undo.previewBasis })

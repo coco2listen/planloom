@@ -363,7 +363,7 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   const uncertainty = { message: await dialog.getByRole('alert').textContent(), canDelete: await confirm.count(),
     path: previousPath === path ? '原任务详情' : previousPath, writtenRequests: writes.length };
   await page.keyboard.press('Escape');
-  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务', exact: true }).click();
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务' }).click();
   await page.waitForURL('**/tasks');
   await page.goBack();
   await page.waitForURL('**' + path);
@@ -389,7 +389,7 @@ test('任务删除确认后立刻回原筛选，提示到期前后的键盘操�
   }
   await createTask({ name: '不在原筛选里的任务' });
   await page.goto(service.url + '/tasks?q=删除定位&sort=NAME');
-  const target = page.getByRole('link', { name: /^删除定位 12/ });
+  const target = page.getByRole('link', { name: '删除定位 12', exact: true });
   await target.scrollIntoViewIfNeeded();
   await target.focus();
   const originalScroll = await page.evaluate(() => window.scrollY);
@@ -405,7 +405,7 @@ test('任务删除确认后立刻回原筛选，提示到期前后的键盘操�
     resultLocation.searchParams.get('q'), resultLocation.searchParams.get('sort')];
   expect(JSON.stringify(successAt, null, 2) + '\n').toMatchSnapshot('task-deletion-result-route.json');
 
-  const neighbor = page.getByRole('link', { name: /^删除定位 13/ });
+  const neighbor = page.getByRole('link', { name: '删除定位 13', exact: true });
   await page.waitForFunction(() => document.activeElement?.textContent?.includes('删除定位 13'));
   const anchor = await neighbor.evaluate((item, originalScroll) => {
     const bounds = item.getBoundingClientRect();
@@ -414,14 +414,92 @@ test('任务删除确认后立刻回原筛选，提示到期前后的键盘操�
   }, originalScroll);
   const firstAnnouncement = await feedback.count();
   await page.keyboard.press('Tab');
-  const beforeExpiry = await page.locator(':focus strong').textContent();
+  const beforeExpiry = await page.locator(':focus').textContent();
   await page.clock.fastForward(4_100);
   await feedback.waitFor({ state: 'hidden' });
   await page.keyboard.press('Shift+Tab');
-  const afterExpiry = await page.locator(':focus strong').textContent();
+  const afterExpiry = await page.locator(':focus').textContent();
   expect(JSON.stringify({ anchor, firstAnnouncement, beforeExpiry, afterExpiry,
     stayed: page.url() === resultLocation.href, deletedLink: await target.count(), announcementsAfterExpiry: await feedback.count() },
     null, 2) + '\n').toMatchSnapshot('task-deletion-list-focus.json');
+});
+
+test('从任务比较表永久删除后，保留比较条件并聚焦相邻任务', async ({ page, service }, info) => {
+  const { createTask, request } = await goalTestSession(page, service);
+  const targetId = await createTask({ name: '比较删除 02' });
+  await createTask({ name: '比较删除 01' });
+  await createTask({ name: '比较删除 03' });
+  await createTask({ name: '其他任务' });
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto(service.url + '/tasks');
+  const search = page.getByRole('searchbox', { name: '搜索名称' });
+  await search.fill('比较删除');
+  await page.getByRole('button', { name: '排序字段：期限' }).click();
+  await page.getByRole('menuitemradio', { name: '名称' }).press('Enter');
+  await page.getByRole('button', { name: '排序方向：升序' }).click();
+  const tableScroll = page.getByRole('region', { name: '任务比较表，可横向滚动' });
+  await tableScroll.evaluate(region => { region.scrollLeft = 70; });
+  await page.getByRole('link', { name: '比较删除 02' }).press('Enter');
+  await page.getByRole('button', { name: '更多操作' }).press('Enter');
+  await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+  await page.getByRole('dialog', { name: /^永久删除任务/ }).getByRole('button', { name: '永久删除' }).press('Enter');
+  await page.getByText('共 2 项', { exact: true }).waitFor();
+  const notice = page.getByRole('status').filter({ hasText: '已永久删除' });
+  await notice.waitFor();
+  await page.getByRole('link', { name: '比较删除 01' }).and(page.locator(':focus')).waitFor();
+  const result = {
+    path: new URL(page.url()).pathname,
+    query: await search.inputValue(),
+    sorting: await page.getByRole('button', { name: '排序字段：名称' }).textContent().then(text => text.trim()),
+    direction: await page.getByRole('button', { name: '排序方向：降序' }).getAttribute('aria-label'),
+    remaining: await tableScroll.locator('.task-link').allTextContents(),
+    scrollLeft: await tableScroll.evaluate(region => region.scrollLeft),
+    horizontalPageOverflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    focus: await page.locator(':focus').allTextContents(),
+    notice: await notice.allTextContents(),
+    deletedReadBack: (await request('GET', '/tasks/' + targetId)).status,
+  };
+  await page.screenshot({ path: info.outputPath('deletion-return-390.png'), animations: 'disabled' });
+  await page.reload();
+  await page.getByText('共 2 项', { exact: true }).waitFor();
+  expect(JSON.stringify({ ...result, noticesAfterReload: await notice.count() }, null, 2) + '\n')
+    .toMatchSnapshot('task-table-deletion-return.json');
+});
+
+test('比较表删除最后一项后，焦点落到清除条件或新建入口', async ({ page, service }) => {
+  const { createGoal, createTask } = await goalTestSession(page, service);
+  await page.goto(service.url + '/tasks');
+  await page.getByText('还没有任务', { exact: true }).waitFor();
+  const initialEmpty = await page.getByText('还没有任务', { exact: false }).isVisible();
+  const { goalId } = (await createGoal({ name: '删除测试目标' })).goal.goal;
+  await createTask({ name: '目标内唯一任务', attributions: [{ goalId }] });
+  await createTask({ name: '比较表最后一项' });
+  await page.reload();
+  const removeFromTable = async (name: string) => {
+    await page.getByRole('link', { name, exact: true }).press('Enter');
+    await page.getByRole('button', { name: '更多操作' }).press('Enter');
+    await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
+    await page.getByRole('dialog', { name: /^永久删除任务/ }).getByRole('button', { name: '永久删除' }).press('Enter');
+  };
+  await page.getByRole('button', { name: '筛选', exact: true }).click();
+  const filter = page.getByRole('dialog', { name: '筛选任务' });
+  await filter.getByRole('combobox', { name: '目标', exact: true }).selectOption({ label: '删除测试目标' });
+  await filter.getByRole('button', { name: '应用', exact: true }).click();
+  await removeFromTable('目标内唯一任务');
+  await page.getByRole('button', { name: '清除搜索与筛选' }).waitFor();
+  const filteredEmpty = { focus: await page.locator(':focus').allTextContents(),
+    retainedFilter: await page.getByRole('button', { name: '移除目标 · 删除测试目标' }).isVisible() };
+  await page.keyboard.press('Enter');
+  await removeFromTable('比较表最后一项');
+  const newTask = page.getByRole('button', { name: '新建独立任务', exact: true });
+  await newTask.and(page.locator(':focus')).waitFor();
+  const focused = await page.locator(':focus').allTextContents();
+  await page.keyboard.press('Enter');
+  const createDialog = page.getByRole('dialog', { name: '新建独立任务' });
+  await createDialog.waitFor();
+  const pathname = new URL(page.url()).pathname;
+  expect(JSON.stringify({ initialEmpty, filteredEmpty, focused, path: pathname,
+    createEntry: await createDialog.isVisible() }, null, 2) + '\n').toMatchSnapshot('task-table-deletion-empty.json');
 });
 
 test('删除回执晚到时只在新页面播报，保留用户已经选择的焦点', async ({ page, service }) => {
@@ -439,7 +517,7 @@ test('删除回执晚到时只在新页面播报，保留用户已经选择的�
     await route.fulfill({ response });
   });
   await page.goto(service.url + '/tasks/' + previousTask);
-  await page.getByRole('link', { name: '任务', exact: true }).last().click();
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务' }).click();
   await page.getByRole('link', { name: /^待收取删除回执/ }).click();
   await page.getByRole('button', { name: '更多操作' }).press('Enter');
   await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
