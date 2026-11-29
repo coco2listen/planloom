@@ -2,6 +2,20 @@
 
 S3 的交付与联验使用 JDK 25.0.4.1、Playwright Chromium、DPR 1 和真实 Flyway SQLite。按依赖完成 01–19 后，以 20 的打包主链与跨片证据收口。详见 [S3 spec](spec.md)、[验收清单](../planloom-clarify/assets/implementation-acceptance.md) 和 [20 工单](issues/20-verify-s3-and-reconcile.md)。
 
+## 统计页定稿接入（2026-11-29）
+
+原项目 `dev` 在 `299194d2` 上接入 `stats-bcce6fd7c90c`。本节记录新定稿的验收，后文的 15、16 号画板记录对应 S3 历史版本。[原项目入口](http://127.0.0.1:5173/stats) · [同一原项目的隔离样例入口](http://127.0.0.1:43210/stats) · [定稿及 S01–S05](../../../frontend-lab/previews/planloom-stats-selection/SPEC.md)
+
+| 原项目验收项 | 结果 | 实测证据 |
+| --- | --- | --- |
+| P01 · 设计 | 通过。1280、961、960、390、320 px 下与运行中的工作台使用同一份样例，整页像素差和横向溢出均为 0。宽屏分类栏宽 440 px、栏距 24 px，960 px 起单列。透明边框、字号、柱线、图例、提示和三个浮层均已比对。运行中计时仅出现在统计口径。 | [五档布局和分类边界](evidence/stats-bcce6fd7c90c/design/design.json) · [定稿存档及悬停色标](evidence/stats-bcce6fd7c90c/design/supplement.json) |
+| P02 · 业务与交互 | 通过。日周月、按目标和活动类别、单项范围、未归属和空周期均与原统计服务一致。共享投入 1 小时的样例显示分类合计 104.7%。覆盖业务日界与历史时区、计时两态、快速切换、保留旧读数、两阶段读取和失败重试。主图与趋势支持方向键及触点查值，日期、范围和口径浮层关闭后回焦。 | [业务快照](../../web/tests/expected/stats-analysis-browser.json) · [跨日计时](../../web/tests/expected/stats-overnight-timer.json) · [等待、重试、触点与导航](evidence/stats-bcce6fd7c90c/interactions/readouts.json) |
+| P03 · 工程回归 | 通过。Web 生产构建、TypeScript 检查及 5 项 Vitest 通过。JAR 内的入口 HTML、JS、CSS 与 Web 构建产物逐字节一致。隔离 JAR 上 12 项统计 Playwright、2 项跨页用例均通过。严格像素回归与定稿存档在 1280、320 px 内容区分别相差 60、88 px，阈值均为 1000 px。后端统计契约用例用 9 条 SQL 读取 4800 条有效时段，通过。Vite 保留现有的单包超过 500 kB 提示。 | [打包日志](evidence/stats-bcce6fd7c90c/business/package.log) · [统计回归](evidence/stats-bcce6fd7c90c/business/playwright.log) · [像素读数](evidence/stats-bcce6fd7c90c/business/visual-pixels.json) |
+
+接入时修复了凌晨计时开始日期。上海时区 11 月 17 日 02:15 开始、日界为 04:00 的计时，归属 11 月 16 日业务日。修复前口径错误显示「11月16日 02:15」，修复后按当地自然日显示「11月17日 02:15」，运行期间实际投入仍为零。分类组件替换后清除了旧环形图样式。跨页用例也已按当前任务详情的「更多任务信息 → 变更历史」入口复验，原业务期望通过。
+
+主预览使用原项目数据。状态变更测试使用独立 SQLite 和测试时钟，32 项、长名、零值与缺失占比等分类边界通过隔离浏览器响应验证。慢响应和故障由浏览器注入，成功读取由真实后端提供。触点实测使用 Chromium 移动视口模拟。
+
 ## 打包主链与渠道
 
 - **Verified** · 独立 `PLANLOOM_HOME` 的打包 JAR。健康检查核对 PID，初始化后核对应用与数据库路径。完成需复习的任务，写入次日草稿并在 Chromium 发布 `REVIEW` 计划项。推进业务时钟，计时 10 分钟并确认首轮达标。进入复盘补录 5 分钟、保存「继续」并首次确认。统计读回计划预计 30 分钟、计划内实际 900 秒。任务变更历史读回首轮达标的业务日期、承载类型和 Web 来源。复盘专用查询与持久化操作读回首次确认，同步验证合法 MCP 只读投影。见 [主链快照](../../web/tests/expected/s3-packaged-journey.json)。

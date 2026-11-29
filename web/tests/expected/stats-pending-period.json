@@ -2,29 +2,29 @@
   "month": {
     "search": "",
     "period": "月",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "BODY",
-    "status": "不完整",
+    "status": "",
     "chart": [
-      318,
-      302
+      270,
+      274
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 560,
     "overflow": 0
   },
   "awaitingStats": {
     "search": "?period=DAY",
     "period": "日",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "日",
-    "status": "读取中，仍显示 2026年11月 的统计",
+    "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      318,
-      302
+      270,
+      274
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 560,
     "overflow": 0
   },
   "requested": [
@@ -35,15 +35,15 @@
   "awaitingZone": {
     "search": "?period=DAY&anchor=2026-11-18",
     "period": "日",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "上一个周期",
-    "status": "读取中，仍显示 2026年11月 的统计",
+    "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      318,
-      302
+      270,
+      274
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 560,
     "overflow": 0
   },
   "day": {
@@ -51,13 +51,13 @@
     "period": "日",
     "date": "11月18日 周三",
     "active": "上一个周期",
-    "status": "已结束",
+    "status": "",
     "chart": [
-      318,
-      302
+      270,
+      274
     ],
     "buckets": "6",
-    "analysisTop": 636,
+    "analysisTop": 560,
     "overflow": 0
   },
   "afterFirst": {
@@ -65,13 +65,13 @@
     "period": "日",
     "date": "11月18日 周三",
     "active": "上一个周期",
-    "status": "已结束",
+    "status": "",
     "chart": [
-      318,
-      302
+      270,
+      274
     ],
     "buckets": "6",
-    "analysisTop": 636,
+    "analysisTop": 560,
     "overflow": 0
   }
 }

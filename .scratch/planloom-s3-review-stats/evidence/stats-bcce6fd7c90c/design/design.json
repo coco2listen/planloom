@@ -1,0 +1,6979 @@
+{
+  "version": "stats-bcce6fd7c90c",
+  "original": "http://127.0.0.1:43210/stats",
+  "reference": "http://127.0.0.1:43208/stats",
+  "browserVersion": "158.0.8127.89",
+  "viewports": [
+    {
+      "width": 1280,
+      "pixelComparison": {
+        "dimensions": [
+          [
+            1280,
+            975
+          ],
+          [
+            1280,
+            975
+          ]
+        ],
+        "differentPixels": 0,
+        "percent": 0
+      },
+      "readings": [
+        {
+          "target": "planloom",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  1216,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  1216,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  1216,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  440,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  496,
+                  560,
+                  752,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "86.9048%",
+                  342.39,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "30.9524%",
+                  121.94,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "23.8095%",
+                  93.8,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "8.33333%",
+                  32.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          },
+          "screenshot": "/Users/silas/workspace/planloom/.scratch/planloom-s3-review-stats/evidence/stats-bcce6fd7c90c/design/planloom-1280.png"
+        },
+        {
+          "target": "workbench",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  1216,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  1216,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  1216,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  440,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  496,
+                  560,
+                  752,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "86.9048%",
+                  342.39,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "30.9524%",
+                  121.94,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "23.8095%",
+                  93.8,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "8.33333%",
+                  32.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          }
+        }
+      ]
+    },
+    {
+      "width": 961,
+      "pixelComparison": {
+        "dimensions": [
+          [
+            961,
+            975
+          ],
+          [
+            961,
+            975
+          ]
+        ],
+        "differentPixels": 0,
+        "percent": 0
+      },
+      "readings": [
+        {
+          "target": "planloom",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  897,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  897,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  897,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  440,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  496,
+                  560,
+                  433,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "86.9048%",
+                  342.39,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "30.9524%",
+                  121.94,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "23.8095%",
+                  93.8,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "8.33333%",
+                  32.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          },
+          "screenshot": "/Users/silas/workspace/planloom/.scratch/planloom-s3-review-stats/evidence/stats-bcce6fd7c90c/design/planloom-961.png"
+        },
+        {
+          "target": "workbench",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  897,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  897,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  897,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  440,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  496,
+                  560,
+                  433,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "86.9048%",
+                  342.39,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "30.9524%",
+                  121.94,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "23.8095%",
+                  93.8,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 394,
+                "point": [
+                  "8.33333%",
+                  32.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          }
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "pixelComparison": {
+        "dimensions": [
+          [
+            960,
+            1329
+          ],
+          [
+            960,
+            1329
+          ]
+        ],
+        "differentPixels": 0,
+        "percent": 0
+      },
+      "readings": [
+        {
+          "target": "planloom",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  896,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  896,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  896,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  896,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  32,
+                  951,
+                  896,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "86.9048%",
+                  738.69,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "30.9524%",
+                  263.09,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "23.8095%",
+                  202.38,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "8.33333%",
+                  70.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          },
+          "screenshot": "/Users/silas/workspace/planloom/.scratch/planloom-s3-review-stats/evidence/stats-bcce6fd7c90c/design/planloom-960.png"
+        },
+        {
+          "target": "workbench",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                31,
+                67,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  32,
+                  68,
+                  896,
+                  64
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  32,
+                  148,
+                  896,
+                  106
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  32,
+                  270,
+                  896,
+                  274
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  32,
+                  560,
+                  896,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  32,
+                  951,
+                  896,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "86.9048%",
+                  738.69,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "30.9524%",
+                  263.09,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "23.8095%",
+                  202.38,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 850,
+                "point": [
+                  "8.33333%",
+                  70.83,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          }
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "pixelComparison": {
+        "dimensions": [
+          [
+            390,
+            1523
+          ],
+          [
+            390,
+            1523
+          ]
+        ],
+        "differentPixels": 0,
+        "percent": 0
+      },
+      "readings": [
+        {
+          "target": "planloom",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                15,
+                91,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  16,
+                  92,
+                  358,
+                  142
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  16,
+                  250,
+                  358,
+                  164.22
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  16,
+                  430.22,
+                  358,
+                  308
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  16,
+                  754.22,
+                  358,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  16,
+                  1145.22,
+                  358,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "86.9048%",
+                  271.14,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "30.9524%",
+                  96.56,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "23.8095%",
+                  74.28,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "8.33333%",
+                  26,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          },
+          "screenshot": "/Users/silas/workspace/planloom/.scratch/planloom-s3-review-stats/evidence/stats-bcce6fd7c90c/design/planloom-390.png"
+        },
+        {
+          "target": "workbench",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                15,
+                91,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  16,
+                  92,
+                  358,
+                  142
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  16,
+                  250,
+                  358,
+                  164.22
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  16,
+                  430.22,
+                  358,
+                  308
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  16,
+                  754.22,
+                  358,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  16,
+                  1145.22,
+                  358,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "86.9048%",
+                  271.14,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "30.9524%",
+                  96.56,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "23.8095%",
+                  74.28,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 312,
+                "point": [
+                  "8.33333%",
+                  26,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          }
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "pixelComparison": {
+        "dimensions": [
+          [
+            320,
+            1606
+          ],
+          [
+            320,
+            1606
+          ]
+        ],
+        "differentPixels": 0,
+        "percent": 0
+      },
+      "readings": [
+        {
+          "target": "planloom",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                15,
+                91,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  16,
+                  92,
+                  288,
+                  182
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  16,
+                  290,
+                  288,
+                  176.78
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  16,
+                  482.78,
+                  288,
+                  338
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  16,
+                  836.78,
+                  288,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  16,
+                  1227.78,
+                  288,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "86.9048%",
+                  210.3,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "30.9524%",
+                  74.89,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "23.8095%",
+                  57.61,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "8.33333%",
+                  20.16,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          },
+          "screenshot": "/Users/silas/workspace/planloom/.scratch/planloom-s3-review-stats/evidence/stats-bcce6fd7c90c/design/planloom-320.png"
+        },
+        {
+          "target": "workbench",
+          "layout": {
+            "overflow": 0,
+            "h1": [
+              "统计",
+              [
+                15,
+                91,
+                1,
+                1
+              ]
+            ],
+            "selected": [
+              [
+                "月",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ],
+              [
+                "按目标",
+                "rgb(236, 229, 250)",
+                "rgb(78, 59, 101)"
+              ]
+            ],
+            "date": "2026年11月至今",
+            "kpis": [
+              "总实际投入",
+              "计划预计时长",
+              "计划内实际投入",
+              "计划外实际投入"
+            ],
+            "regions": [
+              {
+                "region": "统计筛选",
+                "box": [
+                  16,
+                  92,
+                  288,
+                  182
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(230, 232, 232)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入指标",
+                "box": [
+                  16,
+                  290,
+                  288,
+                  176.78
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(184, 179, 175)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": null
+              },
+              {
+                "region": "投入与预计",
+                "box": [
+                  16,
+                  482.78,
+                  288,
+                  338
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(156, 185, 210)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "分类投入",
+                "box": [
+                  16,
+                  836.78,
+                  288,
+                  367
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(160, 169, 207)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              },
+              {
+                "region": "跨周期趋势",
+                "box": [
+                  16,
+                  1227.78,
+                  288,
+                  330
+                ],
+                "background": "rgba(0, 0, 0, 0)",
+                "border": "rgb(187, 164, 187)",
+                "borderWidth": "1px",
+                "font": "\"PingFang SC\", -apple-system, sans-serif",
+                "title": [
+                  "16px",
+                  "600"
+                ]
+              }
+            ],
+            "cssSeries": {
+              "inside": "#b8cfe5",
+              "inside-edge": "#6383a0",
+              "outside": "#f1ceae",
+              "outside-edge": "#9c7457",
+              "actual": "#8d7fa7",
+              "expected": "#b16b81",
+              "average": "#9a6242"
+            },
+            "chartVectors": [
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-inside)",
+                "stroke": "var(--stats-inside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--stats-outside)",
+                "stroke": "var(--stats-outside-edge)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-average)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "trendVectors": [
+              {
+                "fill": null,
+                "stroke": null,
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-divider)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "var(--color-secondary)",
+                "stroke": "none",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-actual)",
+                "stroke-dasharray": null
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--stats-expected)",
+                "stroke-dasharray": "7 5"
+              },
+              {
+                "fill": "none",
+                "stroke": "var(--color-border-strong)",
+                "stroke-dasharray": null
+              }
+            ],
+            "legends": [
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                },
+                {
+                  "series": "average",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(154, 98, 66)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "inside",
+                  "fill": "rgb(184, 207, 229)",
+                  "stroke": "rgb(99, 131, 160)",
+                  "line": "solid"
+                },
+                {
+                  "series": "outside",
+                  "fill": "rgb(241, 206, 174)",
+                  "stroke": "rgb(156, 116, 87)",
+                  "line": "solid"
+                }
+              ],
+              [
+                {
+                  "series": "actual",
+                  "fill": "rgb(141, 127, 167)",
+                  "stroke": "rgb(61, 64, 70)",
+                  "line": "solid"
+                },
+                {
+                  "series": "expected",
+                  "fill": "rgba(0, 0, 0, 0)",
+                  "stroke": "rgb(177, 107, 129)",
+                  "line": "dashed"
+                }
+              ]
+            ],
+            "composition": [
+              "rgb(184, 207, 229)",
+              "rgb(241, 206, 174)"
+            ],
+            "motionReduced": true
+          },
+          "category": {
+            "rows": [
+              {
+                "text": [
+                  "Java 后端",
+                  "12 小时 10 分",
+                  "57.9%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "86.9048%",
+                  210.3,
+                  "color(srgb 0.364235 0.457412 0.573177)"
+                ]
+              },
+              {
+                "text": [
+                  "未归属",
+                  "4 小时 20 分",
+                  "20.6%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "30.9524%",
+                  74.89,
+                  "color(srgb 0.484235 0.454745 0.423843)"
+                ]
+              },
+              {
+                "text": [
+                  "DevOps",
+                  "3 小时 20 分",
+                  "15.9%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "23.8095%",
+                  57.61,
+                  "color(srgb 0.353569 0.492078 0.439843)"
+                ]
+              },
+              {
+                "text": [
+                  "数据库专项",
+                  "1 小时 10 分",
+                  "5.6%"
+                ],
+                "lines": 1,
+                "width": 242,
+                "point": [
+                  "8.33333%",
+                  20.16,
+                  "color(srgb 0.452235 0.398745 0.535843)"
+                ]
+              }
+            ],
+            "ticks": [
+              "0",
+              "7 小时",
+              "14 小时"
+            ],
+            "composition": "计划内计划外79% / 21%"
+          }
+        }
+      ]
+    }
+  ],
+  "popovers": [
+    {
+      "width": 1280,
+      "keyboard": [
+        {
+          "button": "日",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "周",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "月",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "上一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "打开日期选择器",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "下一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "今天",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按目标",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按活动类别",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计范围",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计口径",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "投入与预计",
+          "tag": "svg",
+          "focus": "solid"
+        },
+        {
+          "button": "跨周期趋势",
+          "tag": "svg",
+          "focus": "solid"
+        }
+      ],
+      "method": {
+        "text": "统计口径\n尚未计入的执行时段\n11月16日 13:30 开始的计时仍在进行中，结束后按开始业务日期计入统计。\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+        "aria": null,
+        "focusInside": true,
+        "box": [
+          883,
+          120,
+          350,
+          504
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "scope": {
+        "text": "全部目标\n未归属",
+        "aria": "统计范围",
+        "focusInside": true,
+        "box": [
+          925,
+          120,
+          260,
+          82
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": false,
+        "focusRestored": true
+      },
+      "date": {
+        "text": "2026年11月\n一\n二\n三\n四\n五\n六\n日\n26\n27\n28\n29\n30\n31\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n1\n2\n3\n4\n5\n6",
+        "aria": "选择业务日期",
+        "focusInside": true,
+        "box": [
+          166,
+          120,
+          272,
+          352
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "tooltips": {
+        "chart": {
+          "first": {
+            "text": "11/2\n预计 2 小时 0 分\n计划内 1 小时 30 分\n计划外 0 分钟\n合计 1 小时 30 分",
+            "series": [
+              [
+                "expected",
+                "rgb(177, 107, 129)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ],
+              [
+                "inside",
+                "rgb(184, 207, 229)",
+                "rgb(99, 131, 160)",
+                "solid",
+                "1px"
+              ],
+              [
+                "outside",
+                "rgb(241, 206, 174)",
+                "rgb(156, 116, 87)",
+                "solid",
+                "1px"
+              ]
+            ]
+          },
+          "second": {
+            "text": "11/3\n预计 2 小时 30 分\n计划内 2 小时 0 分\n计划外 20 分钟\n合计 2 小时 20 分",
+            "series": [
+              [
+                "expected",
+                "rgb(177, 107, 129)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ],
+              [
+                "inside",
+                "rgb(184, 207, 229)",
+                "rgb(99, 131, 160)",
+                "solid",
+                "1px"
+              ],
+              [
+                "outside",
+                "rgb(241, 206, 174)",
+                "rgb(156, 116, 87)",
+                "solid",
+                "1px"
+              ]
+            ]
+          }
+        },
+        "trend": {
+          "first": {
+            "text": "7月 · 已结束\n实际 28 小时 10 分\n预计 30 小时 0 分",
+            "series": [
+              [
+                "actual",
+                "rgb(141, 127, 167)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ],
+              [
+                "expected",
+                "rgb(177, 107, 129)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ]
+            ]
+          },
+          "second": {
+            "text": "8月 · 已结束\n实际 39 小时 40 分\n预计 42 小时 0 分",
+            "series": [
+              [
+                "actual",
+                "rgb(141, 127, 167)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ],
+              [
+                "expected",
+                "rgb(177, 107, 129)",
+                "rgb(31, 33, 36)",
+                "solid",
+                "0px"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "width": 961,
+      "keyboard": [
+        {
+          "button": "日",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "周",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "月",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "上一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "打开日期选择器",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "下一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "今天",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按目标",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按活动类别",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计范围",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计口径",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "投入与预计",
+          "tag": "svg",
+          "focus": "solid"
+        },
+        {
+          "button": "跨周期趋势",
+          "tag": "svg",
+          "focus": "solid"
+        }
+      ],
+      "method": {
+        "text": "统计口径\n尚未计入的执行时段\n11月16日 13:30 开始的计时仍在进行中，结束后按开始业务日期计入统计。\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+        "aria": null,
+        "focusInside": true,
+        "box": [
+          564,
+          120,
+          350,
+          504
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "scope": {
+        "text": "全部目标\n未归属",
+        "aria": "统计范围",
+        "focusInside": true,
+        "box": [
+          606,
+          120,
+          260,
+          82
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": false,
+        "focusRestored": true
+      },
+      "date": {
+        "text": "2026年11月\n一\n二\n三\n四\n五\n六\n日\n26\n27\n28\n29\n30\n31\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n1\n2\n3\n4\n5\n6",
+        "aria": "选择业务日期",
+        "focusInside": true,
+        "box": [
+          166,
+          120,
+          272,
+          352
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      }
+    },
+    {
+      "width": 960,
+      "keyboard": [
+        {
+          "button": "日",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "周",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "月",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "上一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "打开日期选择器",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "下一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "今天",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按目标",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按活动类别",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计范围",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计口径",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "投入与预计",
+          "tag": "svg",
+          "focus": "solid"
+        },
+        {
+          "button": "跨周期趋势",
+          "tag": "svg",
+          "focus": "solid"
+        }
+      ],
+      "method": {
+        "text": "统计口径\n尚未计入的执行时段\n11月16日 13:30 开始的计时仍在进行中，结束后按开始业务日期计入统计。\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+        "aria": null,
+        "focusInside": true,
+        "box": [
+          563,
+          120,
+          350,
+          504
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": false,
+        "focusRestored": true
+      },
+      "scope": {
+        "text": "全部目标\n未归属",
+        "aria": "统计范围",
+        "focusInside": true,
+        "box": [
+          605,
+          120,
+          260,
+          82
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "date": {
+        "text": "2026年11月\n一\n二\n三\n四\n五\n六\n日\n26\n27\n28\n29\n30\n31\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n1\n2\n3\n4\n5\n6",
+        "aria": "选择业务日期",
+        "focusInside": true,
+        "box": [
+          166,
+          120,
+          272,
+          352
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      }
+    },
+    {
+      "width": 390,
+      "keyboard": [
+        {
+          "button": "日",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "周",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "月",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "上一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "打开日期选择器",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "下一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "今天",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按目标",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按活动类别",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计范围",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计口径",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "投入与预计",
+          "tag": "svg",
+          "focus": "solid"
+        },
+        {
+          "button": "跨周期趋势",
+          "tag": "svg",
+          "focus": "solid"
+        }
+      ],
+      "method": {
+        "text": "统计口径\n尚未计入的执行时段\n11月16日 13:30 开始的计时仍在进行中，结束后按开始业务日期计入统计。\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+        "aria": null,
+        "focusInside": true,
+        "box": [
+          4,
+          227,
+          350,
+          504
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "scope": {
+        "text": "全部目标\n未归属\nJava 后端\nDevOps\n数据库专项\n空目标",
+        "aria": "统计范围",
+        "focusInside": true,
+        "box": [
+          54,
+          227,
+          260,
+          218
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": false,
+        "focusRestored": true
+      },
+      "date": {
+        "text": "2026年11月\n一\n二\n三\n四\n五\n六\n日\n26\n27\n28\n29\n30\n31\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n1\n2\n3\n4\n5\n6",
+        "aria": "选择业务日期",
+        "focusInside": true,
+        "box": [
+          0,
+          183,
+          272,
+          352
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      }
+    },
+    {
+      "width": 320,
+      "keyboard": [
+        {
+          "button": "日",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "周",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "月",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "上一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "打开日期选择器",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "下一个周期",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "今天",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按目标",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "按活动类别",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计范围",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "统计口径",
+          "tag": "BUTTON",
+          "focus": "solid"
+        },
+        {
+          "button": "投入与预计",
+          "tag": "svg",
+          "focus": "solid"
+        },
+        {
+          "button": "跨周期趋势",
+          "tag": "svg",
+          "focus": "solid"
+        }
+      ],
+      "method": {
+        "text": "统计口径\n尚未计入的执行时段\n11月16日 13:30 开始的计时仍在进行中，结束后按开始业务日期计入统计。\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+        "aria": null,
+        "focusInside": true,
+        "box": [
+          0,
+          269,
+          296,
+          526
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      },
+      "scope": {
+        "text": "全部目标\n未归属\nJava 后端\nDevOps\n数据库专项\n空目标",
+        "aria": "统计范围",
+        "focusInside": true,
+        "box": [
+          0,
+          269,
+          260,
+          218
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": false,
+        "focusRestored": true
+      },
+      "date": {
+        "text": "2026年11月\n一\n二\n三\n四\n五\n六\n日\n26\n27\n28\n29\n30\n31\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n1\n2\n3\n4\n5\n6",
+        "aria": "选择业务日期",
+        "focusInside": true,
+        "box": [
+          0,
+          183,
+          272,
+          352
+        ],
+        "overflow": 0,
+        "animationDuration": "0s",
+        "scrollable": false,
+        "immediateFocusRestored": true,
+        "focusRestored": true
+      }
+    }
+  ],
+  "noTimerInfo": {
+    "closedText": "统计\n日\n周\n月\n2026年11月至今\n今天\n按目标\n按活动类别\n全部目标\n总实际投入\n21 小时 0 分\n计划预计时长\n26 小时 30 分\n计划内实际投入\n16 小时 40 分\n比预计少 9 小时 50 分\n计划外实际投入\n4 小时 20 分\n投入与预计\n计划内\n计划外\n预计\n日均 1 小时 24 分\n11/1\n11/4\n11/8\n11/12\n11/16\n11/20\n11/24\n11/30\n0\n1 小时\n2 小时\n3 小时\n4 小时\n分类投入\nJava 后端\n12 小时 10 分\n57.9%\n未归属\n4 小时 20 分\n20.6%\nDevOps\n3 小时 20 分\n15.9%\n数据库专项\n1 小时 10 分\n5.6%\n0\n7 小时\n14 小时\n计划内\n计划外\n79% / 21%\n近 6 个月投入\n实际\n预计\n完整月均 32 小时 4 分\n6月\n7月\n8月\n9月\n10月\n11月\n0\n12 小时\n24 小时\n36 小时\n48 小时",
+    "method": {
+      "text": "统计口径\n预计时长\n取各业务日最后有效正式版本，仅与计划内投入比较。\n平均时长\n记录日均只计有投入记录的日期。跨周期均值只计已结束且有记录的月。\n分类投入\n按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。\n当前范围\n有记录 15 天，最高 11/16 3 小时 40 分，计划内占比 79%。\n跨周期最高投入\n8月 · 39 小时 40 分",
+      "aria": null,
+      "focusInside": true,
+      "box": [
+        4,
+        227,
+        350,
+        422
+      ],
+      "overflow": 0,
+      "animationDuration": "0s",
+      "scrollable": false,
+      "immediateFocusRestored": true,
+      "focusRestored": true
+    },
+    "layout": [
+      {
+        "region": "统计筛选",
+        "box": [
+          16,
+          92,
+          358,
+          142
+        ],
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "rgb(230, 232, 232)",
+        "borderWidth": "1px",
+        "font": "\"PingFang SC\", -apple-system, sans-serif",
+        "title": null
+      },
+      {
+        "region": "投入指标",
+        "box": [
+          16,
+          250,
+          358,
+          164.22
+        ],
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "rgb(184, 179, 175)",
+        "borderWidth": "1px",
+        "font": "\"PingFang SC\", -apple-system, sans-serif",
+        "title": null
+      },
+      {
+        "region": "投入与预计",
+        "box": [
+          16,
+          430.22,
+          358,
+          308
+        ],
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "rgb(156, 185, 210)",
+        "borderWidth": "1px",
+        "font": "\"PingFang SC\", -apple-system, sans-serif",
+        "title": [
+          "16px",
+          "600"
+        ]
+      },
+      {
+        "region": "分类投入",
+        "box": [
+          16,
+          754.22,
+          358,
+          367
+        ],
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "rgb(160, 169, 207)",
+        "borderWidth": "1px",
+        "font": "\"PingFang SC\", -apple-system, sans-serif",
+        "title": [
+          "16px",
+          "600"
+        ]
+      },
+      {
+        "region": "跨周期趋势",
+        "box": [
+          16,
+          1145.22,
+          358,
+          330
+        ],
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "rgb(187, 164, 187)",
+        "borderWidth": "1px",
+        "font": "\"PingFang SC\", -apple-system, sans-serif",
+        "title": [
+          "16px",
+          "600"
+        ]
+      }
+    ]
+  },
+  "edgeCases": [
+    {
+      "scenario": "long-and-missing",
+      "width": 1280,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "这是用于核对换行的超长目标名称ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12 小时 10 分",
+            "57.9%"
+          ],
+          "lines": 3,
+          "width": 394,
+          "point": [
+            "86.9048%",
+            342.39,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "有零值",
+            "0 分钟",
+            "0.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "0%",
+            0,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "数据缺失",
+            "—",
+            "—"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": null
+        },
+        {
+          "text": [
+            "占比缺失",
+            "1 小时 5 分",
+            "—"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "7.7381%",
+            30.48,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "7 小时",
+        "14 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "long-and-missing",
+      "width": 961,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "这是用于核对换行的超长目标名称ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12 小时 10 分",
+            "57.9%"
+          ],
+          "lines": 3,
+          "width": 394,
+          "point": [
+            "86.9048%",
+            342.39,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "有零值",
+            "0 分钟",
+            "0.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "0%",
+            0,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "数据缺失",
+            "—",
+            "—"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": null
+        },
+        {
+          "text": [
+            "占比缺失",
+            "1 小时 5 分",
+            "—"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "7.7381%",
+            30.48,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "7 小时",
+        "14 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "long-and-missing",
+      "width": 960,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "这是用于核对换行的超长目标名称ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12 小时 10 分",
+            "57.9%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "86.9048%",
+            738.69,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "有零值",
+            "0 分钟",
+            "0.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "0%",
+            0,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "数据缺失",
+            "—",
+            "—"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": null
+        },
+        {
+          "text": [
+            "占比缺失",
+            "1 小时 5 分",
+            "—"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "7.7381%",
+            65.77,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "7 小时",
+        "14 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "long-and-missing",
+      "width": 390,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "这是用于核对换行的超长目标名称ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12 小时 10 分",
+            "57.9%"
+          ],
+          "lines": 5,
+          "width": 312,
+          "point": [
+            "86.9048%",
+            271.14,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "有零值",
+            "0 分钟",
+            "0.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "0%",
+            0,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "数据缺失",
+            "—",
+            "—"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": null
+        },
+        {
+          "text": [
+            "占比缺失",
+            "1 小时 5 分",
+            "—"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "7.7381%",
+            24.14,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "7 小时",
+        "14 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "long-and-missing",
+      "width": 320,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "这是用于核对换行的超长目标名称ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+            "12 小时 10 分",
+            "57.9%"
+          ],
+          "lines": 7,
+          "width": 242,
+          "point": [
+            "86.9048%",
+            210.3,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "有零值",
+            "0 分钟",
+            "0.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "0%",
+            0,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "数据缺失",
+            "—",
+            "—"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": null
+        },
+        {
+          "text": [
+            "占比缺失",
+            "1 小时 5 分",
+            "—"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "7.7381%",
+            18.72,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "7 小时",
+        "14 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "overlap",
+      "width": 1280,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "共享目标 A",
+            "16 小时 40 分",
+            "79.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "92.5926%",
+            364.81,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "共享目标 B",
+            "11 小时 40 分",
+            "55.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "64.8148%",
+            255.36,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "9 小时",
+        "18 小时"
+      ],
+      "overlap": "共享投入 7 小时 20 分。部分执行时段同时计入多个目标，各目标合计占比 135.0%。",
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "overlap",
+      "width": 961,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "共享目标 A",
+            "16 小时 40 分",
+            "79.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "92.5926%",
+            364.81,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "共享目标 B",
+            "11 小时 40 分",
+            "55.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "64.8148%",
+            255.36,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "9 小时",
+        "18 小时"
+      ],
+      "overlap": "共享投入 7 小时 20 分。部分执行时段同时计入多个目标，各目标合计占比 135.0%。",
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "overlap",
+      "width": 960,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "共享目标 A",
+            "16 小时 40 分",
+            "79.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "92.5926%",
+            787.03,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "共享目标 B",
+            "11 小时 40 分",
+            "55.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "64.8148%",
+            550.92,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "9 小时",
+        "18 小时"
+      ],
+      "overlap": "共享投入 7 小时 20 分。部分执行时段同时计入多个目标，各目标合计占比 135.0%。",
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "overlap",
+      "width": 390,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "共享目标 A",
+            "16 小时 40 分",
+            "79.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "92.5926%",
+            288.88,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "共享目标 B",
+            "11 小时 40 分",
+            "55.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "64.8148%",
+            202.22,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "9 小时",
+        "18 小时"
+      ],
+      "overlap": "共享投入 7 小时 20 分。部分执行时段同时计入多个目标，各目标合计占比 135.0%。",
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "overlap",
+      "width": 320,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "共享目标 A",
+            "16 小时 40 分",
+            "79.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "92.5926%",
+            224.06,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "共享目标 B",
+            "11 小时 40 分",
+            "55.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "64.8148%",
+            156.84,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "9 小时",
+        "18 小时"
+      ],
+      "overlap": "共享投入 7 小时 20 分。部分执行时段同时计入多个目标，各目标合计占比 135.0%。",
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "32-items",
+      "width": 1280,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "目标 01",
+            "32 分钟",
+            "6.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "26.6667%",
+            105.06,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 02",
+            "31 分钟",
+            "6.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "25.8333%",
+            101.78,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 03",
+            "30 分钟",
+            "6.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "25%",
+            98.5,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 04",
+            "29 分钟",
+            "5.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "24.1667%",
+            95.2,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 05",
+            "28 分钟",
+            "5.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "23.3333%",
+            91.92,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 06",
+            "27 分钟",
+            "5.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "22.5%",
+            88.64,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 07",
+            "26 分钟",
+            "5.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "21.6667%",
+            85.36,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 08",
+            "25 分钟",
+            "5.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "20.8333%",
+            82.08,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 09",
+            "24 分钟",
+            "4.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "20%",
+            78.8,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 10",
+            "23 分钟",
+            "4.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "19.1667%",
+            75.52,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 11",
+            "22 分钟",
+            "4.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "18.3333%",
+            72.22,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 12",
+            "21 分钟",
+            "4.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "17.5%",
+            68.94,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 13",
+            "20 分钟",
+            "4.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "16.6667%",
+            65.66,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 14",
+            "19 分钟",
+            "3.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "15.8333%",
+            62.38,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 15",
+            "18 分钟",
+            "3.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "15%",
+            59.09,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 16",
+            "17 分钟",
+            "3.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "14.1667%",
+            55.81,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 17",
+            "16 分钟",
+            "3.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "13.3333%",
+            52.53,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 18",
+            "15 分钟",
+            "3.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "12.5%",
+            49.25,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 19",
+            "14 分钟",
+            "2.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "11.6667%",
+            45.95,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 20",
+            "13 分钟",
+            "2.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "10.8333%",
+            42.67,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 21",
+            "12 分钟",
+            "2.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "10%",
+            39.39,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 22",
+            "11 分钟",
+            "2.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "9.16667%",
+            36.11,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 23",
+            "10 分钟",
+            "2.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "8.33333%",
+            32.83,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 24",
+            "9 分钟",
+            "1.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "7.5%",
+            29.55,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 25",
+            "8 分钟",
+            "1.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "6.66667%",
+            26.27,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 26",
+            "7 分钟",
+            "1.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "5.83333%",
+            22.97,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 27",
+            "6 分钟",
+            "1.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "5%",
+            19.69,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 28",
+            "5 分钟",
+            "1.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "4.16667%",
+            16.41,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 29",
+            "4 分钟",
+            "0.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "3.33333%",
+            13.13,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 30",
+            "3 分钟",
+            "0.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "2.5%",
+            9.84,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 31",
+            "2 分钟",
+            "0.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "1.66667%",
+            6.56,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 32",
+            "1 分钟",
+            "0.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "0.833333%",
+            3.28,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "1 小时",
+        "2 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "32-items",
+      "width": 961,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "目标 01",
+            "32 分钟",
+            "6.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "26.6667%",
+            105.06,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 02",
+            "31 分钟",
+            "6.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "25.8333%",
+            101.78,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 03",
+            "30 分钟",
+            "6.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "25%",
+            98.5,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 04",
+            "29 分钟",
+            "5.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "24.1667%",
+            95.2,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 05",
+            "28 分钟",
+            "5.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "23.3333%",
+            91.92,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 06",
+            "27 分钟",
+            "5.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "22.5%",
+            88.64,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 07",
+            "26 分钟",
+            "5.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "21.6667%",
+            85.36,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 08",
+            "25 分钟",
+            "5.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "20.8333%",
+            82.08,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 09",
+            "24 分钟",
+            "4.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "20%",
+            78.8,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 10",
+            "23 分钟",
+            "4.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "19.1667%",
+            75.52,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 11",
+            "22 分钟",
+            "4.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "18.3333%",
+            72.22,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 12",
+            "21 分钟",
+            "4.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "17.5%",
+            68.94,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 13",
+            "20 分钟",
+            "4.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "16.6667%",
+            65.66,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 14",
+            "19 分钟",
+            "3.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "15.8333%",
+            62.38,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 15",
+            "18 分钟",
+            "3.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "15%",
+            59.09,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 16",
+            "17 分钟",
+            "3.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "14.1667%",
+            55.81,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 17",
+            "16 分钟",
+            "3.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "13.3333%",
+            52.53,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 18",
+            "15 分钟",
+            "3.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "12.5%",
+            49.25,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 19",
+            "14 分钟",
+            "2.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "11.6667%",
+            45.95,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 20",
+            "13 分钟",
+            "2.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "10.8333%",
+            42.67,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 21",
+            "12 分钟",
+            "2.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "10%",
+            39.39,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 22",
+            "11 分钟",
+            "2.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "9.16667%",
+            36.11,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 23",
+            "10 分钟",
+            "2.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "8.33333%",
+            32.83,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 24",
+            "9 分钟",
+            "1.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "7.5%",
+            29.55,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 25",
+            "8 分钟",
+            "1.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "6.66667%",
+            26.27,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 26",
+            "7 分钟",
+            "1.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "5.83333%",
+            22.97,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 27",
+            "6 分钟",
+            "1.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "5%",
+            19.69,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 28",
+            "5 分钟",
+            "1.0%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "4.16667%",
+            16.41,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 29",
+            "4 分钟",
+            "0.8%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "3.33333%",
+            13.13,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 30",
+            "3 分钟",
+            "0.6%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "2.5%",
+            9.84,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 31",
+            "2 分钟",
+            "0.4%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "1.66667%",
+            6.56,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 32",
+            "1 分钟",
+            "0.2%"
+          ],
+          "lines": 1,
+          "width": 394,
+          "point": [
+            "0.833333%",
+            3.28,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "1 小时",
+        "2 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "32-items",
+      "width": 960,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "目标 01",
+            "32 分钟",
+            "6.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "26.6667%",
+            226.66,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 02",
+            "31 分钟",
+            "6.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "25.8333%",
+            219.58,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 03",
+            "30 分钟",
+            "6.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "25%",
+            212.5,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 04",
+            "29 分钟",
+            "5.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "24.1667%",
+            205.41,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 05",
+            "28 分钟",
+            "5.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "23.3333%",
+            198.33,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 06",
+            "27 分钟",
+            "5.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "22.5%",
+            191.25,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 07",
+            "26 分钟",
+            "5.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "21.6667%",
+            184.16,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 08",
+            "25 分钟",
+            "5.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "20.8333%",
+            177.08,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 09",
+            "24 分钟",
+            "4.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "20%",
+            170,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 10",
+            "23 分钟",
+            "4.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "19.1667%",
+            162.91,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 11",
+            "22 分钟",
+            "4.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "18.3333%",
+            155.83,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 12",
+            "21 分钟",
+            "4.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "17.5%",
+            148.75,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 13",
+            "20 分钟",
+            "4.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "16.6667%",
+            141.66,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 14",
+            "19 分钟",
+            "3.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "15.8333%",
+            134.58,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 15",
+            "18 分钟",
+            "3.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "15%",
+            127.5,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 16",
+            "17 分钟",
+            "3.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "14.1667%",
+            120.41,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 17",
+            "16 分钟",
+            "3.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "13.3333%",
+            113.33,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 18",
+            "15 分钟",
+            "3.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "12.5%",
+            106.25,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 19",
+            "14 分钟",
+            "2.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "11.6667%",
+            99.16,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 20",
+            "13 分钟",
+            "2.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "10.8333%",
+            92.08,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 21",
+            "12 分钟",
+            "2.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "10%",
+            85,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 22",
+            "11 分钟",
+            "2.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "9.16667%",
+            77.91,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 23",
+            "10 分钟",
+            "2.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "8.33333%",
+            70.83,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 24",
+            "9 分钟",
+            "1.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "7.5%",
+            63.75,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 25",
+            "8 分钟",
+            "1.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "6.66667%",
+            56.66,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 26",
+            "7 分钟",
+            "1.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "5.83333%",
+            49.58,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 27",
+            "6 分钟",
+            "1.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "5%",
+            42.5,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 28",
+            "5 分钟",
+            "1.0%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "4.16667%",
+            35.41,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 29",
+            "4 分钟",
+            "0.8%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "3.33333%",
+            28.33,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 30",
+            "3 分钟",
+            "0.6%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "2.5%",
+            21.25,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 31",
+            "2 分钟",
+            "0.4%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "1.66667%",
+            14.16,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 32",
+            "1 分钟",
+            "0.2%"
+          ],
+          "lines": 1,
+          "width": 850,
+          "point": [
+            "0.833333%",
+            7.08,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "1 小时",
+        "2 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "32-items",
+      "width": 390,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "目标 01",
+            "32 分钟",
+            "6.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "26.6667%",
+            83.19,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 02",
+            "31 分钟",
+            "6.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "25.8333%",
+            80.59,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 03",
+            "30 分钟",
+            "6.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "25%",
+            78,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 04",
+            "29 分钟",
+            "5.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "24.1667%",
+            75.39,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 05",
+            "28 分钟",
+            "5.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "23.3333%",
+            72.8,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 06",
+            "27 分钟",
+            "5.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "22.5%",
+            70.19,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 07",
+            "26 分钟",
+            "5.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "21.6667%",
+            67.59,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 08",
+            "25 分钟",
+            "5.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "20.8333%",
+            65,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 09",
+            "24 分钟",
+            "4.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "20%",
+            62.39,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 10",
+            "23 分钟",
+            "4.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "19.1667%",
+            59.8,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 11",
+            "22 分钟",
+            "4.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "18.3333%",
+            57.19,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 12",
+            "21 分钟",
+            "4.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "17.5%",
+            54.59,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 13",
+            "20 分钟",
+            "4.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "16.6667%",
+            52,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 14",
+            "19 分钟",
+            "3.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "15.8333%",
+            49.39,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 15",
+            "18 分钟",
+            "3.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "15%",
+            46.8,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 16",
+            "17 分钟",
+            "3.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "14.1667%",
+            44.19,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 17",
+            "16 分钟",
+            "3.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "13.3333%",
+            41.59,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 18",
+            "15 分钟",
+            "3.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "12.5%",
+            39,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 19",
+            "14 分钟",
+            "2.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "11.6667%",
+            36.39,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 20",
+            "13 分钟",
+            "2.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "10.8333%",
+            33.8,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 21",
+            "12 分钟",
+            "2.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "10%",
+            31.19,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 22",
+            "11 分钟",
+            "2.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "9.16667%",
+            28.59,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 23",
+            "10 分钟",
+            "2.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "8.33333%",
+            26,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 24",
+            "9 分钟",
+            "1.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "7.5%",
+            23.39,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 25",
+            "8 分钟",
+            "1.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "6.66667%",
+            20.8,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 26",
+            "7 分钟",
+            "1.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "5.83333%",
+            18.19,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 27",
+            "6 分钟",
+            "1.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "5%",
+            15.59,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 28",
+            "5 分钟",
+            "1.0%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "4.16667%",
+            13,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 29",
+            "4 分钟",
+            "0.8%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "3.33333%",
+            10.39,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 30",
+            "3 分钟",
+            "0.6%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "2.5%",
+            7.8,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 31",
+            "2 分钟",
+            "0.4%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "1.66667%",
+            5.19,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 32",
+            "1 分钟",
+            "0.2%"
+          ],
+          "lines": 1,
+          "width": 312,
+          "point": [
+            "0.833333%",
+            2.59,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "1 小时",
+        "2 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "32-items",
+      "width": 320,
+      "overflow": 0,
+      "rows": [
+        {
+          "text": [
+            "目标 01",
+            "32 分钟",
+            "6.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "26.6667%",
+            64.53,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 02",
+            "31 分钟",
+            "6.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "25.8333%",
+            62.52,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 03",
+            "30 分钟",
+            "6.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "25%",
+            60.5,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 04",
+            "29 分钟",
+            "5.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "24.1667%",
+            58.47,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 05",
+            "28 分钟",
+            "5.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "23.3333%",
+            56.45,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 06",
+            "27 分钟",
+            "5.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "22.5%",
+            54.44,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 07",
+            "26 分钟",
+            "5.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "21.6667%",
+            52.42,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 08",
+            "25 分钟",
+            "5.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "20.8333%",
+            50.41,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 09",
+            "24 分钟",
+            "4.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "20%",
+            48.39,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 10",
+            "23 分钟",
+            "4.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "19.1667%",
+            46.38,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 11",
+            "22 分钟",
+            "4.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "18.3333%",
+            44.36,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 12",
+            "21 分钟",
+            "4.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "17.5%",
+            42.34,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 13",
+            "20 分钟",
+            "4.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "16.6667%",
+            40.33,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 14",
+            "19 分钟",
+            "3.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "15.8333%",
+            38.31,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 15",
+            "18 分钟",
+            "3.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "15%",
+            36.3,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 16",
+            "17 分钟",
+            "3.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "14.1667%",
+            34.28,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 17",
+            "16 分钟",
+            "3.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "13.3333%",
+            32.27,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 18",
+            "15 分钟",
+            "3.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "12.5%",
+            30.25,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 19",
+            "14 分钟",
+            "2.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "11.6667%",
+            28.22,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 20",
+            "13 分钟",
+            "2.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "10.8333%",
+            26.2,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 21",
+            "12 分钟",
+            "2.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "10%",
+            24.19,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 22",
+            "11 分钟",
+            "2.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "9.16667%",
+            22.17,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 23",
+            "10 分钟",
+            "2.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "8.33333%",
+            20.16,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 24",
+            "9 分钟",
+            "1.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "7.5%",
+            18.14,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 25",
+            "8 分钟",
+            "1.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "6.66667%",
+            16.13,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        },
+        {
+          "text": [
+            "目标 26",
+            "7 分钟",
+            "1.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "5.83333%",
+            14.11,
+            "color(srgb 0.321569 0.486745 0.479843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 27",
+            "6 分钟",
+            "1.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "5%",
+            12.09,
+            "color(srgb 0.593569 0.470745 0.33051)"
+          ]
+        },
+        {
+          "text": [
+            "目标 28",
+            "5 分钟",
+            "1.0%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "4.16667%",
+            10.08,
+            "color(srgb 0.601569 0.428078 0.38651)"
+          ]
+        },
+        {
+          "text": [
+            "目标 29",
+            "4 分钟",
+            "0.8%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "3.33333%",
+            8.06,
+            "color(srgb 0.364235 0.457412 0.573177)"
+          ]
+        },
+        {
+          "text": [
+            "目标 30",
+            "3 分钟",
+            "0.6%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "2.5%",
+            6.05,
+            "color(srgb 0.353569 0.492078 0.439843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 31",
+            "2 分钟",
+            "0.4%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "1.66667%",
+            4.03,
+            "color(srgb 0.452235 0.398745 0.535843)"
+          ]
+        },
+        {
+          "text": [
+            "目标 32",
+            "1 分钟",
+            "0.2%"
+          ],
+          "lines": 1,
+          "width": 242,
+          "point": [
+            "0.833333%",
+            2.02,
+            "color(srgb 0.412235 0.436078 0.509176)"
+          ]
+        }
+      ],
+      "ticks": [
+        "0",
+        "1 小时",
+        "2 小时"
+      ],
+      "composition": "计划内计划外79% / 21%"
+    },
+    {
+      "scenario": "empty",
+      "width": 1280,
+      "overflow": 0,
+      "rows": [],
+      "ticks": [],
+      "empty": "本期还没有分类投入"
+    },
+    {
+      "scenario": "empty",
+      "width": 961,
+      "overflow": 0,
+      "rows": [],
+      "ticks": [],
+      "empty": "本期还没有分类投入"
+    },
+    {
+      "scenario": "empty",
+      "width": 960,
+      "overflow": 0,
+      "rows": [],
+      "ticks": [],
+      "empty": "本期还没有分类投入"
+    },
+    {
+      "scenario": "empty",
+      "width": 390,
+      "overflow": 0,
+      "rows": [],
+      "ticks": [],
+      "empty": "本期还没有分类投入"
+    },
+    {
+      "scenario": "empty",
+      "width": 320,
+      "overflow": 0,
+      "rows": [],
+      "ticks": [],
+      "empty": "本期还没有分类投入"
+    }
+  ],
+  "runtimeErrors": []
+}

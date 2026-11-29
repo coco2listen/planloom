@@ -1,11 +1,13 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { StatsVO } from '../src/features/stats/types/stats';
+import type { UnplannedActivityVO } from '../src/features/execution/types/execution';
+import type { ActivityTagVO } from '../src/features/schedule/types/schedule';
 import type { BusinessDaySettingsOutcomeVO, BusinessDaySettingsVO } from '../src/features/settings/types/settings';
 import type { AttributionCorrectionPreview } from '../src/features/task/types/attribution-correction';
 import { test } from './isolated-server';
-import { readData, seedStatsAnalysisBoard, seedStatsFacts, seedStatsShared, setupStats } from './stats-fixture';
 import { componentEvidence } from './visual-evidence';
+import { readData, seedStatsAnalysisBoard, seedStatsFacts, seedStatsShared, setupStats } from './stats-fixture';
 
 test.use({ initialClock: '2026-11-01T00:00:00Z' });
 
@@ -79,6 +81,25 @@ test('统计日视图按实际日界分桶，跨日界时段完整归入开始�
     .toMatchSnapshot('stats-analysis-buckets.json');
 });
 
+test('凌晨运行中的计时按当地自然日显示开始时间，投入仍归开始业务日', async ({ page, service }) => {
+  const { read, write } = await setupStats(page, service, {
+    instant: '2026-11-16T18:15:00Z', date: '2026-11-16', zone: 'Asia/Shanghai',
+  });
+  const tags = await readData<{ items: ActivityTagVO[] }>(await read('activity-tags'));
+  const activity = await readData<UnplannedActivityVO>(await write('POST', 'days/2026-11-16/unplanned-activities', {
+    name: '凌晨计时', activityTagId: tags.items[0].activityTagId,
+  }));
+  await readData(await write('POST', `unplanned-activities/${activity.unplannedActivityId}/timer`, {
+    baseVersion: activity.version,
+  }));
+  const stats = await readData<StatsVO>(await read('stats?period=DAY'));
+  await page.goto(service.url + '/stats?period=DAY');
+  await page.getByRole('button', { name: '统计口径' }).click();
+  const notice = page.getByRole('dialog', { name: '统计口径' }).getByText(/开始的计时仍在进行中/);
+  expect(JSON.stringify({ running: stats.runningSegment, totalSeconds: stats.measures.totalActualSeconds,
+    notice: await notice.innerText() }, null, 2) + '\n').toMatchSnapshot('stats-overnight-timer.json');
+});
+
 test('目标历史更正只改变物化实际归属，归档目标和停用标签仍在统计中', async ({ page, service }) => {
   const { read, write, mcp } = await setupStats(page, service);
   seedStatsFacts((await service.readWorkspace()).database.path);
@@ -123,59 +144,100 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
   const analysis = page.locator('.stats-analysis');
   const breakdown = page.getByRole('region', { name: '分类投入' });
   const trend = page.getByRole('region', { name: '跨周期趋势' });
-  const center = () => breakdown.locator('.stats-donut-center strong').textContent();
-  const legend = () => breakdown.locator('.stats-breakdown-list li').allTextContents();
-  const ring = () => breakdown.locator('.recharts-pie-sector path').count();
-  const formal = [];
-  const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
+  const method = page.getByRole('button', { name: '统计口径', exact: true });
+  const dialog = page.getByRole('dialog', { name: '统计口径', exact: true });
+  const distribution = () => breakdown.locator('.stats-category-plot').evaluate(plot => ({
+    rows: Array.from(plot.querySelectorAll('.stats-category-rows li'), row => ({
+      values: Array.from(row.querySelectorAll('.stats-category-caption > *'), item => item.textContent),
+      position: row.querySelector('i')?.style.insetInlineStart ?? null,
+    })),
+    scale: Array.from(plot.querySelectorAll('.stats-category-axis > span'), item => item.textContent),
+  }));
   const overflow = [];
-  for (const viewport of viewports) {
-    await page.setViewportSize(viewport);
+  const visual = [];
+  for (const width of [1280, 961, 960, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1280 ? 1050 : 900 });
     await page.evaluate(async () => {
       await document.fonts.ready;
       await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     });
-    const screen = await page.screenshot({ animations: 'disabled' });
-    const reference = await readFile(new URL(`../../docs/design/frontend/exports/stats-${viewport.width}.png`, import.meta.url));
-    const region = { top: 700 };
-    const measurement = await componentEvidence(info, 'stats-analysis-' + viewport.width, screen, reference, region, region);
-    formal.push({ viewport, withinTolerance: measurement.differingPixels <= 7_000 });
-    overflow.push({ viewport, overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
+    overflow.push(await analysis.evaluate(layout => ({
+      viewport: innerWidth,
+      columns: getComputedStyle(layout).gridTemplateColumns.split(' ').length,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    })));
+    if (width === 1280 || width === 320) {
+      const screen = await page.screenshot({ path: info.outputPath(`stats-${width}.png`), animations: 'disabled', fullPage: true });
+      const reference = await readFile(new URL(`./expected/stats-release-${width}.png`, import.meta.url));
+      const region = { top: 60 };
+      const measurement = await componentEvidence(info, `stats-release-${width}`, screen, reference, region, region);
+      visual.push({ width, withinTolerance: measurement.differingPixels <= 1000 });
+    }
   }
-  const fullBoard = await readFile(new URL(
-    '../../.scratch/planloom-s3-review-stats/visual-references/stats-1366-full.png', import.meta.url));
-  const fullScreen = await page.screenshot({ animations: 'disabled', fullPage: true });
-  const fullRegion = { top: 700, bottom: 1046 };
-  const fullMeasurement = await componentEvidence(info, 'stats-analysis-1366-full', fullScreen, fullBoard, fullRegion, fullRegion);
-  formal.push({ viewport: viewports[1], region: '全高的分类和趋势', withinTolerance: fullMeasurement.differingPixels <= 7_000 });
-  const month = { title: await trend.locator('h2').textContent(), note: await trend.locator(':scope > small').textContent(),
+  const month = { title: await trend.locator('h2').textContent(),
     summary: await trend.locator('.stats-chart-summary').textContent(), incomplete: await trend.locator('.stats-trend-incomplete').count(),
-    center: await center(), legend: await legend(), ring: await ring() };
+    distribution: await distribution() };
+
+  await method.press('Enter');
+  await dialog.getByText('尚未计入的执行时段', { exact: true }).waitFor();
+  const timer = await dialog.locator('dt').filter({ hasText: '尚未计入的执行时段' }).locator('+ dd').textContent();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  const returningFocus = await method.and(page.locator(':focus')).count();
+
   await page.getByRole('button', { name: '统计范围', exact: true }).click();
   await page.getByRole('button', { name: 'Java 后端', exact: true }).click();
-  await breakdown.getByText('全部目标 · 不受范围筛选影响').waitFor();
-  const filtered = { center: await center(), legend: await legend(), ring: await ring(),
+  await page.getByRole('button', { name: '统计范围', exact: true }).getByText('Java 后端').waitFor();
+  await method.press('Enter');
+  const goalScope = dialog.getByText(/分类投入仍显示全部目标/);
+  await goalScope.waitFor();
+  const filtered = { scope: await goalScope.textContent(), distribution: await distribution(),
     kpi: await page.locator('.stats-kpis dd').first().textContent() };
+  await page.keyboard.press('Escape');
   seedStatsShared(database);
   await page.reload();
-  await breakdown.getByText('共享投入', { exact: false }).first().waitFor();
-  const shared = { text: await analysis.locator('.stats-overlap').textContent(), center: await center(), legend: await legend() };
+  await breakdown.locator('.stats-overlap').waitFor();
+  const shared = { text: await breakdown.locator('.stats-overlap').textContent(), distribution: await distribution() };
+
   await page.getByRole('button', { name: '按活动类别', exact: true }).click();
-  await breakdown.getByText('按活动类别', { exact: true }).waitFor();
-  const activity = { center: await center(), legend: await legend(), ring: await ring(),
+  await breakdown.getByText('学习', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '统计范围', exact: true }).click();
+  await page.getByRole('button', { name: '学习', exact: true }).click();
+  await page.getByRole('button', { name: '统计范围', exact: true }).getByText('学习').waitFor();
+  await method.press('Enter');
+  const activityScope = dialog.getByText(/分类投入仍显示全部活动类别/);
+  await activityScope.waitFor();
+  const activity = { scope: await activityScope.textContent(), distribution: await distribution(),
     composition: await breakdown.locator('.stats-composition small').textContent() };
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const date = page.getByRole('button', { name: '打开日期选择器' });
+  await page.getByRole('button', { name: '周', exact: true }).click();
+  await trend.getByRole('heading', { name: '近 8 周投入', exact: true }).waitFor();
+  await method.press('Enter');
+  const week = { date: await date.textContent(), average: await dialog.getByText(/每周从周一开始/).textContent() };
+  await page.keyboard.press('Escape');
+
   await page.getByRole('button', { name: '日', exact: true }).click();
-  await page.getByRole('heading', { name: '近 14 天投入', exact: true }).waitFor();
+  await trend.getByRole('heading', { name: '近 14 天投入', exact: true }).waitFor();
   const main = page.locator('.stats-main-plot');
   await main.getByText('04–08', { exact: true }).waitFor();
+  await method.press('Enter');
   const day = {
     buckets: await main.getAttribute('data-bucket-count'),
     labels: await main.locator('text').filter({ hasText: /^\d{2}–\d{2}$/ }).allTextContents(),
-    recorded: await page.getByText(/有记录 \d+ 个时段/).textContent(),
+    recorded: await dialog.getByText(/有记录 \d+ 个时段/).textContent(),
   };
-  expect(JSON.stringify({ month, filtered, shared, activity, day, overflow }, null, 2) + '\n').toMatchSnapshot('stats-analysis-browser.json');
+  await page.goto(service.url + '/stats?period=MONTH&anchor=2026-10-01');
+  await method.press('Enter');
+  await dialog.getByText('预计时长', { exact: true }).waitFor();
+  const previousPeriodTimerCount = await dialog.getByText('尚未计入的执行时段', { exact: true }).count();
+
+  expect(JSON.stringify({ month, filtered, shared, activity, week, day, timer, returningFocus, previousPeriodTimerCount,
+    overflow }, null, 2) + '\n').toMatchSnapshot('stats-analysis-browser.json');
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('stats-analysis-formal.json');
+    expect(JSON.stringify(visual, null, 2) + '\n').toMatchSnapshot('stats-release-visual.json');
   }
 });
 
@@ -199,10 +261,12 @@ test.describe('窄屏统计的键盘与触点', () => {
       tooltipRole: await tooltip.getAttribute('role'),
       focusOnGraph: await graph.and(page.locator(':focus')).count(),
     });
-    await scope.focus();
+    await page.getByRole('button', { name: '统计口径', exact: true }).focus();
     await page.keyboard.press('Tab');
     await tooltip.waitFor();
     const keyboard = await observation();
+    await page.keyboard.press('ArrowRight');
+    const nextBucket = await observation();
     await scope.focus();
     await tooltip.waitFor({ state: 'hidden' });
     await plot.locator('.recharts-bar-rectangle path').nth(1).tap();
@@ -225,7 +289,13 @@ test.describe('窄屏统计的键盘与触点', () => {
     const narrow = await sample();
     const unassigned = page.getByRole('region', { name: '分类投入' }).getByText('未归属', { exact: true });
     const hasUnassigned = await unassigned.count();
-    const running = await page.getByText(/有尚未计入的执行时段/).count();
+    const trend = page.locator('.stats-trend-plot');
+    await trend.getByRole('application').focus();
+    const trendTooltip = trend.locator('.stats-tooltip');
+    await trendTooltip.waitFor();
+    const firstTrend = await trendTooltip.locator('strong').textContent();
+    await page.keyboard.press('ArrowRight');
+    const nextTrend = await trendTooltip.locator('strong').textContent();
     await page.setViewportSize({ width: 390, height: 844 });
     await scope.tap();
     await page.getByRole('button', { name: longName, exact: true }).tap();
@@ -235,7 +305,7 @@ test.describe('窄屏统计的键盘与触点', () => {
       fitsFilter: node.getBoundingClientRect().right <= node.closest('.stats-filters')!.getBoundingClientRect().right,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
-    expect(JSON.stringify({ keyboard, touch, wide, narrow, hasUnassigned, running, longScope }, null, 2) + '\n')
+    expect(JSON.stringify({ keyboard, nextBucket, touch, wide, narrow, hasUnassigned, firstTrend, nextTrend, longScope }, null, 2) + '\n')
       .toMatchSnapshot('stats-narrow-chart-input.json');
   });
 });

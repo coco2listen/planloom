@@ -1068,7 +1068,8 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   type History = import('../src/features/audit/types/history').HistoryPage
   const history = await read<History>('GET', '/history/TASK/' + taskId)
   await page.goto(service.url + '/tasks/' + taskId)
-  await page.getByRole('button', { name: '查看全部', exact: true }).click()
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.getByRole('button', { name: '变更历史', exact: true }).click()
   const historyPanel = page.getByRole('dialog', { name: '变更历史', exact: true })
   const visiblePass = await historyPanel.getByText('确认复习达标', { exact: true }).innerText()
   const visibleCarrier = await historyPanel.getByText('第 1 轮 · ' + date + ' · 计划项', { exact: true }).innerText()

@@ -11,6 +11,18 @@
     "tooltipRole": "status",
     "focusOnGraph": 1
   },
+  "nextBucket": {
+    "values": [
+      "11/2",
+      "预计 2 小时 0 分",
+      "计划内 1 小时 30 分",
+      "计划外 0 分钟",
+      "合计 1 小时 30 分"
+    ],
+    "title": "投入与预计",
+    "tooltipRole": "status",
+    "focusOnGraph": 1
+  },
   "touch": {
     "values": [
       "11/2",
@@ -38,7 +50,8 @@
     "overflow": 0
   },
   "hasUnassigned": 1,
-  "running": 1,
+  "firstTrend": "6月 · 已结束",
+  "nextTrend": "7月 · 已结束",
   "longScope": {
     "describesFullRange": true,
     "fitsFilter": true,

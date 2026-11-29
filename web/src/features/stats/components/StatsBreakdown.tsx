@@ -1,8 +1,8 @@
 import { ChartSpline, Info } from 'lucide-react';
-import { Pie, PieChart } from 'recharts';
 import { tagColor } from '../../schedule/components/schedulePresentation';
 import type { StatsVO } from '../types/stats';
 import { statsDuration } from './StatsDuration';
+import './stats-breakdown.css';
 
 const goalColors = ['study', 'practice', 'review', 'work', 'planning', 'meal', 'exercise'] as const;
 
@@ -11,11 +11,9 @@ function percentage(basisPoints: number | null) {
 }
 
 export function StatsBreakdown({ data }: { data: StatsVO }) {
-  const { breakdown, dimension, filter } = data;
+  const { breakdown, dimension } = data;
   const { totalActualSeconds, plannedActualSeconds, overlapSeconds, items } = breakdown;
   const goal = dimension === 'GOAL';
-  const label = filter.kind === 'ALL' ? (goal ? '按目标' : '按活动类别')
-    : goal ? '全部目标 · 不受范围筛选影响' : '全部类别 · 不受范围筛选影响';
   const planned = totalActualSeconds ? plannedActualSeconds / totalActualSeconds * 100 : 0;
   const plannedPercent = Math.round(planned);
   let goalIndex = 0;
@@ -32,24 +30,31 @@ export function StatsBreakdown({ data }: { data: StatsVO }) {
   }));
   const overlapShare = rows.reduce((sum, row) => sum + Math.round((row.shareBasisPoints ?? 0) / 10), 0) / 10;
 
+  const maxSeconds = rows.reduce((max, row) => Math.max(max, row.actualSeconds ?? 0), 0);
+  const ceiling = Math.max(3600, Math.ceil(maxSeconds / 7200) * 7200);
+  const middleLabel = `${ceiling / 7200} 小时`;
+  const ceilingLabel = `${ceiling / 3600} 小时`;
+
   return <section className="panel stats-chart stats-breakdown" aria-label="分类投入">
-    <header className="stats-chart-heading"><h2>分类投入</h2><small>{label}</small></header>
+    <header className="stats-chart-heading"><h2>分类投入</h2></header>
     {items.length > 0 ? <>
-      <div className="stats-breakdown-body">
-        <div className="stats-donut" aria-label="各分类实际投入构成">
-          <PieChart width={168} height={168} accessibilityLayer={false} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-            <Pie data={rows} dataKey="actualSeconds" nameKey="name" cx={84} cy={84} innerRadius={48} outerRadius={72}
-              startAngle={90} endAngle={-270} paddingAngle={1.4} stroke="none" opacity={0.55} isAnimationActive={false} />
-          </PieChart>
-          <div className="stats-donut-center"><strong>{statsDuration(totalActualSeconds)}</strong><small>总实际投入</small></div>
-        </div>
-        <ul className="stats-breakdown-list">
+      <div className="stats-category-plot">
+        <ul className="stats-category-rows" role="list">
           {rows.map(row => <li key={row.id}>
-            <i style={{ backgroundColor: row.fill }} aria-hidden />
-            <span>{row.name}</span><strong>{statsDuration(row.actualSeconds)}</strong>
-            <small>{percentage(row.shareBasisPoints)}</small>
+            <div className="stats-category-caption">
+              <span>{row.name}</span>
+              <strong>{statsDuration(row.actualSeconds)}</strong>
+              <span>{percentage(row.shareBasisPoints)}</span>
+            </div>
+            <div className="stats-category-track" aria-hidden="true">
+              {row.actualSeconds != null && <i
+                style={{ insetInlineStart: `${100 * row.actualSeconds / ceiling}%`, backgroundColor: `color-mix(in srgb, ${row.fill} 68%, var(--color-foreground))` }} />}
+            </div>
           </li>)}
         </ul>
+        <div className="stats-category-axis" aria-hidden="true">
+          <span>0</span><span>{middleLabel}</span><span>{ceilingLabel}</span>
+        </div>
       </div>
       <div className="stats-composition">
         <div className="stats-composition-track" aria-hidden>
@@ -63,8 +68,5 @@ export function StatsBreakdown({ data }: { data: StatsVO }) {
       {overlapSeconds > 0 && <p className="stats-overlap"><Info size={16} aria-hidden />
         <span>共享投入 {statsDuration(overlapSeconds)}。部分执行时段同时计入多个目标，各目标合计占比 {overlapShare.toFixed(1)}%。</span></p>}
     </> : <p className="stats-breakdown-empty"><ChartSpline size={24} aria-hidden />本期还没有分类投入</p>}
-    <small>{goal
-      ? '按执行时段发生时的目标归属统计。环形图按各目标投入之和显示构成；占比是占总实际投入的比例，共享任务同时计入多个目标时合计可超过 100%。'
-      : '按计划项与计划外活动的活动标签统计；每段投入只属于一个类别，环形图构成与占比一致。'}</small>
   </section>;
 }
