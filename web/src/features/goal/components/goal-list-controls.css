@@ -1,7 +1,7 @@
 .goal-list-toolbar,
 .goal-filter-chips,
 .goal-sort-menu,
-.goal-filter-popover {
+.goal-filter-dialog {
   --goal-control-border: #cbd3cf;
   --goal-control-accent: #7960a8;
   --goal-control-selected: #514179;
@@ -19,13 +19,11 @@
 
 .goal-list-toolbar {
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
+  gap: 8px;
 }
 
 .goal-list-controls {
   justify-content: flex-end;
-  margin-inline-start: auto;
 }
 
 .goal-list-control,
@@ -50,6 +48,7 @@
   border-color: var(--goal-control-accent);
   color: var(--goal-control-selected);
 }
+.goal-filter-trigger[data-active] { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-accent-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .goal-list-control:hover:not(:disabled) {
     border-color: var(--goal-control-accent);
@@ -66,7 +65,7 @@
 }
 
 .goal-list-search {
-  width: clamp(116px, 34vw, 200px);
+  width: 189px;
   color: var(--color-ui-secondary);
 }
 
@@ -86,10 +85,8 @@
 
 .goal-sort-field { justify-content: space-between; min-width: 100px; }
 
-.goal-sort-menu,
-.goal-filter-popover {
+.goal-sort-menu {
   position: relative;
-  z-index: 50;
   overflow: auto;
   border: 1px solid var(--goal-control-border);
   border-radius: 12px;
@@ -141,15 +138,14 @@
   white-space: normal;
 }
 
-.goal-filter-popover {
-  width: min(360px, calc(100vw - 16px));
-  max-height: min(var(--radix-popover-content-available-height), calc(100dvh - 16px));
-  padding: 12px 14px;
+.app-dialog.goal-filter-dialog {
+  inline-size: min(464px, calc(100% - 32px));
+  border-radius: 14px;
+  background: var(--color-card);
   font-size: 13px;
   overscroll-behavior: contain;
 }
 
-.goal-filter-popover header,
 .goal-filter-footer {
   display: flex;
   align-items: center;
@@ -157,13 +153,12 @@
   gap: 8px;
 }
 
-.goal-filter-popover h2 { font-size: 15px; font-weight: 650; }
-.goal-filter-close { min-height: 32px; width: 32px; padding: 0; border-color: transparent; }
+.goal-filter-dialog h2 { font-size: var(--text-lg); font-weight: 650; }
 .goal-filter-form { display: grid; gap: 13px; margin-top: 6px; }
 .goal-filter-name { display: grid; gap: 5px; font-weight: 620; }
 
-.goal-filter-popover fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.goal-filter-popover legend { padding: 0 0 5px; font-weight: 620; }
+.goal-filter-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.goal-filter-dialog legend { padding: 0 0 5px; font-weight: 620; }
 .goal-filter-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .goal-filter-priorities, .goal-filter-states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .goal-filter-choice { position: relative; min-width: 0; }
@@ -218,7 +213,7 @@
 }
 
 .goal-filter-date-range label { display: grid; gap: 3px; min-width: 0; color: var(--color-ui-secondary); font-size: 12px; }
-.goal-filter-popover :is(input[data-slot="input"], input[type="date"]) {
+.goal-filter-dialog :is(input[data-slot="input"], input[type="date"]) {
   min-height: 34px;
   width: 100%;
   min-width: 0;
@@ -230,7 +225,7 @@
   font-weight: 400;
 }
 
-.goal-filter-popover input[aria-invalid="true"] { border-color: var(--color-ui-danger-strong); }
+.goal-filter-dialog input[aria-invalid="true"] { border-color: var(--color-ui-danger-strong); }
 .goal-filter-error { grid-column: 1 / -1; color: var(--color-ui-danger-strong); font-size: 12px; }
 
 .goal-filter-footer {
@@ -239,10 +234,13 @@
   border-top: 1px solid var(--goal-control-border);
 }
 
-.goal-filter-apply { border-color: var(--goal-control-accent); color: var(--goal-control-selected); }
+.goal-filter-footer > :first-child { margin-inline-end: auto; }
+.goal-filter-apply { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-accent-foreground); }
+
+@media (max-width: 520px) {
+  .goal-list-search { flex-basis: 100%; }
+}
 
 @media (max-width: 359px) {
   .goal-filter-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Radix 的 modal Popover 退场期间仍禁用外部指针，保留原触发按钮可重新打开。 */
-body:has(.goal-filter-popover[data-state="closed"]) .goal-filter-trigger { pointer-events: auto; }

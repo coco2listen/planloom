@@ -62,6 +62,9 @@ export function StatsPage() {
   const readError = stats.error ?? zoneError;
   const reading = !currentRead && !readError;
   const unavailable = useServiceUnavailable();
+  const empty = data && !data.measures.recordedSegmentCount && data.measures.plannedMinutes == null;
+  const showBreakdown = !!data?.breakdown.items.length;
+  const showTrend = data?.trend.points.some(point => point.actualSeconds != null || point.plannedMinutes != null);
   const period = search.period ?? 'MONTH';
   const anchor = search.anchor ?? data?.currentBusinessDate;
   const following = anchor && nextAnchor(period, anchor, 1);
@@ -133,9 +136,14 @@ export function StatsPage() {
       无法读取该业务日的时区。{data && '正在显示上次读取的统计。'}
     </Feedback>}
     {data ? <>
-      <StatsKpis data={data} />
-      <StatsMainChart data={data} zone={zone} />
-      <div className="stats-analysis"><StatsBreakdown data={data} /><StatsTrend data={data} /></div>
+      {empty ? <p className="panel stats-empty">所选范围本期没有正式计划或执行记录。</p> : <>
+        <StatsKpis data={data} />
+        <StatsMainChart data={data} zone={zone} />
+      </>}
+      {(showBreakdown || showTrend) && <div className="stats-analysis">
+        {showBreakdown && <StatsBreakdown data={data} />}
+        {showTrend && <StatsTrend data={data} />}
+      </div>}
     </> : !readError && <div className="panel stats-loading" role="status">正在读取统计…</div>}
   </main>;
 }

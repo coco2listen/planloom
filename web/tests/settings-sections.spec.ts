@@ -193,7 +193,8 @@ test('四类设置按键盘顺序移焦和激活，短侧栏在整页滚动中�
     const panel = page.getByRole('region', { name: category, exact: true })
     await panel.waitFor()
     await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label') === name, category)
-    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="location"]').textContent() })
+    keyboard.push({ focusedLink, selected: await nav.locator('[aria-current="location"]').textContent(),
+      category: new URL(page.url()).searchParams.get('category'), highlighted: await panel.getAttribute('data-selected') })
   }
 
   const scroll = []

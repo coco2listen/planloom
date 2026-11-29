@@ -117,6 +117,8 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
   await page.setViewportSize({ width: 390, height: 844 })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+  const openGrid = page.getByRole('button', { name: '打开时间网格' })
+  if (await openGrid.isVisible()) await openGrid.click()
   const anchor = page.getByRole('button', { name: /^基础模板 09:00 –/ })
   await anchor.click()
   const sheet = page.getByRole('dialog', { name: '编辑作息格子' })
@@ -349,6 +351,7 @@ test('单日可切换到继承的星期，格子草稿与输入焦点跨视口�
   const day = page.getByRole('combobox', { name: '显示日期' })
   const saturdayCell = page.getByRole('button', { name: '星期六 09:00 – 10:00 工作' })
   await day.waitFor()
+  await page.getByRole('button', { name: '打开时间网格' }).click()
   const initial = { value: await day.inputValue(), days: await visibleDays() }
   await day.selectOption({ label: '周六' })
   await saturdayCell.waitFor()
@@ -413,6 +416,7 @@ test('单日可切换到继承的星期，格子草稿与输入焦点跨视口�
   }) => [weekday, times(slots)]) }
   await page.reload()
   await day.selectOption({ label: '周六' })
+  await page.getByRole('button', { name: '打开时间网格' }).click()
   const reloaded = await page.getByRole('button', { name: '星期六 09:00 – 10:00 未安排' }).getAttribute('aria-label')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(JSON.stringify({ initial, saturday, editorTitle, inSheet, inPopover, returnedToSheet, afterClosingWheel, afterClosingEditor,
@@ -543,4 +547,49 @@ test('实际更换规划空间隔离草稿，回到原空间的同一标签页�
     restored: await editor.isVisible() ? await editor.getByLabel('开始时间', { exact: true }).inputValue() : null,
   }
   expect(JSON.stringify({ newSpace, originalSpace }, null, 2) + '\n').toMatchSnapshot('schedule-draft-space-switch.json')
+})
+
+test('手机作息先显示覆盖时段，定位晚间精确格后保存', async ({ page, service }, info) => {
+  const { data } = await goalTestSession(page, service)
+  const { items } = await data('GET', '/activity-tags')
+  const work = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK')
+  const free = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'FREE')
+  const common = { startTime: '00:00', endTime: '07:00', activityTagId: free.activityTagId, fixedOccupied: false }
+  await data('PUT', '/schedule/template', {
+    baseSlots: [common, { startTime: '19:00', endTime: '21:00', activityTagId: work.activityTagId, fixedOccupied: false }],
+    weekdayOverrides: [{ weekday: 6, slots: [common,
+      { startTime: '19:15', endTime: '21:00', activityTagId: free.activityTagId, fixedOccupied: false }] }],
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto(service.url + '/schedule')
+  const shortcut = page.getByRole('button', { name: '周六覆盖', exact: true })
+  await shortcut.click()
+  const changes = page.getByRole('region', { name: '覆盖时段' })
+  const overview = page.getByRole('region', { name: '全天概览' })
+  const grid = page.locator('.schedule-matrix-body')
+  const before = { rows: await changes.getByRole('button').allInnerTexts(),
+    overviewCount: await overview.getByRole('button').count(), gridOpen: await grid.isVisible() }
+  await page.screenshot({ path: info.outputPath('schedule-mobile-overview.png'), animations: 'disabled' })
+  await changes.getByRole('button', { name: '定位 19:15–21:00 自由', exact: true }).press('Enter')
+  const cell = grid.getByRole('button', { name: '星期六 19:15 – 21:00 自由', exact: true })
+  await cell.and(page.locator(':focus')).waitFor()
+  const proportions = await cell.evaluate(node => ({
+    height: Math.round(node.getBoundingClientRect().height),
+    fullDay: Math.round(node.parentElement!.getBoundingClientRect().height),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  await cell.press('Enter')
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' })
+  const time = await Promise.all(['开始时间', '结束时间'].map(name => editor.getByRole('textbox', { name }).inputValue()))
+  await editor.getByRole('button', { name: '工作', exact: true }).click()
+  await editor.getByRole('button', { name: '应用到草稿' }).click()
+  await page.getByRole('button', { name: '保存作息', exact: true }).click()
+  await page.getByText('已保存', { exact: true }).waitFor()
+  const latest = await data('GET', '/schedule')
+  const slots = latest.template.weekdayOverrides[0].slots.map((slot: {
+    startTime: string, endTime: string, activityTag: { builtinCode: string },
+  }) => [slot.startTime, slot.endTime, slot.activityTag.builtinCode])
+  expect(JSON.stringify({ before, proportions, time, slots }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-mobile-overview.json')
 })

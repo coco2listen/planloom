@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { StatsVO } from '../src/features/stats/types/stats';
-import { readData, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
+import { readData, seedStatsAnalysisBoard, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 test.use({ initialClock: '2026-11-15T00:00:00Z' });
@@ -73,8 +73,12 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '统计', exact: true }).click();
   const chart = page.locator('.stats-main-plot');
   const trend = page.getByRole('region', { name: '跨周期趋势' });
-  const expectedDots = '.recharts-line-dot[stroke="var(--stats-expected)"]';
-  const expectedPoints = async () => [await chart.locator(expectedDots).count(), await trend.locator(expectedDots).count()];
+  const expectedPoints = async () => {
+    const selection = trend.getByRole('button', { name: '预计', exact: true });
+    if (await selection.isVisible()) await selection.click();
+    return [await chart.locator('.recharts-bar path[name="预计"]').count(),
+      await trend.locator('.recharts-line path[name="预计时长"]').count()];
+  };
   await page.getByLabel('投入指标', { exact: true }).getByText('21 小时 0 分', { exact: true }).waitFor();
   await chart.locator('.recharts-surface').first().waitFor();
   const kpis = () => page.locator('.stats-kpis div').allTextContents();
@@ -95,15 +99,17 @@ test('统计页面按目标筛选更新指标和主图，保留缺失与零值�
   const archived = { kpis: await kpis(), expectedPoints: await expectedPoints() };
 
   await page.goto(service.url + '/stats?period=MONTH&anchor=2026-10-01');
-  await page.getByText('没有正式计划', { exact: true }).waitFor();
-  const noPlan = { kpis: await kpis(), expectedPoints: await expectedPoints() };
+  const emptyState = page.locator('.stats-empty');
+  await emptyState.waitFor();
+  const noPlan = { message: await emptyState.textContent(), kpis: await kpis(), expectedPoints: await expectedPoints() };
 
   expect(JSON.stringify({ all, filtered, empty, archived, noPlan }, null, 2) + '\n').toMatchSnapshot('stats-core-browser.json');
 });
 
 test('统计连续用所选周期导航，两段读取时保留上次口径、图表位置与按键焦点', async ({ page, service }) => {
-  await service.setClock('2026-11-19T04:00:00Z');
-  await prepareWorkspace(page, service.url);
+  await service.setClock('2026-11-18T04:00:00Z');
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
+  seedStatsAnalysisBoard((await service.readWorkspace()).database.path);
   await page.goto(service.url + '/stats');
   const date = page.getByRole('button', { name: '打开日期选择器' });
   await date.getByText('2026年11月').waitFor();

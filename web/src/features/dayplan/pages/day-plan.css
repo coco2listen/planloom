@@ -4,12 +4,7 @@ body:has(.day-formal-page) {
   font: 14px/1.45 var(--font-page-day);
 }
 
-.day-formal-page.page-frame {
-  --day-page-inset: 32px;
-  max-inline-size: calc(1120px + 2 * var(--day-page-inset));
-  padding: 20px var(--day-page-inset) 36px;
-  gap: 20px;
-}
+.day-formal-page.page-frame { gap: 20px; }
 
 .day-plan-grid {
   --day-detail-width: 344px;
@@ -143,7 +138,6 @@ body:has(.day-formal-page) {
 }
 
 @media (width < 1280px) {
-  .day-formal-page.page-frame { --day-page-inset: 24px; }
   .day-plan-grid { --day-detail-width: 320px; --day-grid-gap: 16px; }
 }
 
@@ -153,7 +147,7 @@ body:has(.day-formal-page) {
 }
 
 @media (width < 768px) {
-  .day-formal-page.page-frame { --day-page-inset: 16px; gap: 12px; padding-block-start: 12px; }
+  .day-formal-page.page-frame { gap: 12px; }
 }
 
 @media (width < 520px) {
@@ -161,10 +155,6 @@ body:has(.day-formal-page) {
   .day-formal-page .day-activity { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
   .day-activity-actual { grid-column: 2; }
   .day-activity-action { grid-column: 3; grid-row: 1 / span 2; }
-}
-
-@media (width < 360px) {
-  .day-formal-page.page-frame { --day-page-inset: 12px; }
 }
 
 .app-dialog.day-plan-drawer,

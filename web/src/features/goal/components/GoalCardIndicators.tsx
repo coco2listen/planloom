@@ -38,7 +38,6 @@ export function GoalPriorityMetric({ priority }: { priority: Priority }) {
   return <GoalMetric label="优先级" value={priorities[priority]}><PriorityGlyph priority={priority} /></GoalMetric>;
 }
 
-// P1 v1 uses the native progress track and the existing Lucide glyphs.
 export function GoalProgressMetric({ tasks, milestones }: { tasks: ProgressRatio; milestones: ProgressRatio }) {
   const hasTasks = tasks.total > 0;
   const { done, total } = hasTasks ? tasks : milestones;
@@ -47,6 +46,7 @@ export function GoalProgressMetric({ tasks, milestones }: { tasks: ProgressRatio
   return <GoalMetric label="进度" value={count}>
     <span className="goal-progress-graphic" data-zero={total > 0 && value === 0 || undefined}>
       {total > 0 ? <>
+        <span className="goal-metric-reading">{value} / {total}</span>
         <progress className="goal-progress-native" value={value} max={total} />
         {!hasTasks && <Flag size={12} />}
       </> : <Minus className="goal-progress-missing" size={12} />}
@@ -61,9 +61,13 @@ export function GoalDeadlineMetric({ date, hint, window }: {
 }) {
   const marker = date && window ? goalDeadlinePosition(date, window) : null;
   if (!date) return <GoalMetric label="截止日期" value="无截止日期"><CalendarOff size={21} /></GoalMetric>;
+  const [year, month, day] = date.split('-').map(Number);
+  const currentYear = window ? new Date(window.today).getUTCFullYear() : undefined;
+  const shortDate = currentYear === year ? `${month}月${day}日` : `${year}/${month}/${day}`;
+  const reading = <time className="goal-metric-reading" dateTime={date}>{shortDate}</time>;
   if (!marker) {
     const details = hint && hint.kind !== 'DAYS_LEFT' ? ' · ' + deadlineHint(hint) : '';
-    return <GoalMetric label="截止日期" value={dateLabel(date) + details}><Calendar size={21} /></GoalMetric>;
+    return <GoalMetric label="截止日期" value={dateLabel(date) + details}><Calendar size={16} />{reading}</GoalMetric>;
   }
 
   const { todayX, dueX, edge, days } = marker;
@@ -73,6 +77,7 @@ export function GoalDeadlineMetric({ date, hint, window }: {
   const y = 14;
   const radius = 3.7;
   return <GoalMetric label="截止日期" value={dateLabel(date) + timing + outOfRange}>
+    {reading}
     <span className="goal-deadline-graphic" data-deadline-state={state} data-deadline-edge={edge}>
       <Calendar size={16} strokeWidth={1.75} />
       <svg className="goal-deadline-axis" viewBox="0 0 54 22" width="54" height="22" focusable="false">

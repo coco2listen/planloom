@@ -14,7 +14,7 @@ import { DayDialog, DayRecoveryNotice, DayTextarea, errorMessage, readRange, ide
 import { DaySidebar } from '../components/DaySidebar';
 import { PlanItemFields } from '../components/PlanItemFields';
 import { DateBar, displayDuration, displayRange, formatLocal, Timeline } from '../components/DayFrame';
-import { SchedulingConflicts } from '../components/SchedulingConflicts';
+import { SchedulingConflicts, schedulingConflictLabels } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
 import { restoreDayCommand, useDayCommandRecovery } from '../hooks/useDayCommandRecovery';
 import { useDayTaskReturn } from '../hooks/useDayTaskReturn';
@@ -68,11 +68,11 @@ export function DayDraftPage({ date }: { date: string }) {
   }
   const { remember } = useDayTaskReturn(!!day && !draftRead.isPending && (!draft || !dueRounds.isPending), heading);
 
-  if (!day) return <div className="day-page page-frame">
+  if (!day) return <main className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert">{errorMessage(plan.error)} <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
       : <p role="status">正在读取日计划…</p>}
-  </div>;
+  </main>;
   const zone = day.zoneId;
   const planTags = (tags.data ?? []).filter(tag => !tag.disabledAt && (tag.category === 'TASK' || tag.includeInPlan));
   function openForm(action: DayForm) {
@@ -91,7 +91,9 @@ export function DayDraftPage({ date }: { date: string }) {
 
   function select(id: string) {
     setActiveId(id);
-    document.getElementById(`draft-${id}`)?.scrollIntoView({ block: 'nearest' });
+    const item = document.getElementById(`draft-${id}`);
+    item?.querySelector<HTMLElement>('.day-item-title')?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: 'nearest' });
   }
 
   function edit(item?: DraftItemVO, freeSlot?: FreeSlotVO) {
@@ -196,13 +198,15 @@ export function DayDraftPage({ date }: { date: string }) {
   const missingSchedule = taskDraft && !draft?.scheduleConfigured;
   const aiCapacity = draft?.aiRationale?.capacity;
   const publishBlock = draft?.blockedActions.find((entry) => entry.action === 'PUBLISH')?.reason;
+  const conflictItemId = draft?.schedulingConflicts.flatMap(conflict => conflict.planItemIds)
+    .find(id => draft.items.some(item => item.planItemId === id));
   const publishHint = publishBlock === 'EXPIRED' ? '草稿已过期'
     : publishBlock === 'SCHEDULE_NOT_CONFIGURED' ? '配置作息后才能发布'
       : publishBlock === 'UNRESOLVED_CONFLICTS' ? '解决排程冲突后才能发布'
         : undefined;
-  return <div className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}
+  return <main className="day-page day-draft-page page-frame" data-task-draft={taskDraft || undefined}
     data-task-draft-unconfigured={missingSchedule || undefined}>
-    <DateBar compactPicker={taskDraft} day={day} headingRef={heading} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
+    <DateBar view="draft" day={day} headingRef={heading} badge={draft ? (draft.expired ? '草稿 · 已过期' : '草稿 · 待审核') : undefined}
       summary={draft ? <>
         {draft.latestAiRevision && <span className="draft-revision">
           AI {draft.latestAiRevision.kind === 'GENERATED' && taskDraft ? '生成' : '更新'}于 {taskDraft
@@ -211,8 +215,7 @@ export function DayDraftPage({ date }: { date: string }) {
           {draft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}{!missingSchedule && (taskDraft ? '　|　' : ' · ')}
         </span>}
         <span className="draft-item-total">共 {draft.items.length} 项</span>{taskDraft
-          ? <><span className="draft-saved"><CheckCircle2 size={missingSchedule ? 14 : 13} aria-hidden />已保存</span>
-            {missingSchedule && <span className="draft-header-warning"><AlertTriangle size={14} aria-hidden />作息未配置，配置后才能发布</span>}</>
+          ? <span className="draft-saved"><CheckCircle2 size={14} aria-hidden />已保存</span>
           : ` · 草稿版本 ${draft.draftVersion}`}
       </> : '草稿历史'}
       controls={<>
@@ -220,8 +223,18 @@ export function DayDraftPage({ date }: { date: string }) {
         {draft && <>
           <button type="button" className="button-secondary draft-reject" disabled={!draft.allowedActions.includes('REJECT') || draftRead.isError || disconnected || !!recovery || checkingWorkspace}
             onClick={() => decide(false)}>拒绝草稿</button>
-          <button type="button" className="button-primary" title={publishHint}
-            disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected || !!recovery || checkingWorkspace} onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
+          <div className="draft-publish-controls">
+            <button type="button" className="button-primary draft-publish" title={publishHint}
+              aria-describedby={publishHint ? 'draft-publish-reason' : undefined}
+              disabled={!draft.allowedActions.includes('PUBLISH') || draftRead.isError || disconnected || !!recovery || checkingWorkspace}
+              onClick={() => decide(true)}>{taskDraft ? '发布为正式计划' : '发布草稿'}</button>
+            {publishBlock === 'UNRESOLVED_CONFLICTS' && draft.schedulingConflicts.length > 0
+              ? <button type="button" className="draft-publish-conflict" id="draft-publish-reason" onClick={() => {
+                if (conflictItemId) select(conflictItemId);
+                else document.getElementById('draft-conflicts')?.focus();
+              }}><AlertTriangle size={14} aria-hidden />{draft.schedulingConflicts.length} 项排程冲突</button>
+              : publishHint && <span className="draft-publish-conflict" id="draft-publish-reason">{publishHint}</span>}
+          </div>
         </>}
       </>} />
     {recovery && !form && <DayRecoveryNotice recovery={recovery}
@@ -231,7 +244,7 @@ export function DayDraftPage({ date }: { date: string }) {
     <ConnectionReadStatus time={draftRead.dataUpdatedAt} />
     {draftRead.isPending && <p role="status">正在读取草稿…</p>}
     {draft === null && <p className="muted">此业务日期没有待审核草稿。</p>}
-    {missingSchedule && <div className="day-alert draft-schedule-alert">
+    {(missingSchedule || publishBlock === 'SCHEDULE_NOT_CONFIGURED') && <div className="day-alert draft-schedule-alert">
       <span><AlertTriangle size={16} aria-hidden />仍可保存草稿。配置作息后才能计算可分配时间。</span>
       <Link className="button-secondary" to="/schedule">前往作息配置</Link>
     </div>}
@@ -253,54 +266,49 @@ export function DayDraftPage({ date }: { date: string }) {
             与 AI 更新前相比 · 新增 {draft.diffSummary.added} · 删除 {draft.diffSummary.removed} · 移动 {draft.diffSummary.moved} · 字段变化 {draft.diffSummary.fieldChanged}
           </p>}
           <div className="day-item-list">
-            {[...draft.items.map((item) => ({ item, removed: false })), ...(showDiff ? (draft.removedItems ?? []).map((item) => ({ item, removed: true })) : [])].map(({ item, removed }) => <article
-              className="day-item" id={`draft-${item.planItemId}`} key={item.planItemId} data-selected={activeId === item.planItemId}
-              data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()} data-removed={removed}>
-              <div className="draft-item-time">{displayRange(item.timeRange, zone)}
-                <small>{missingSchedule ? capacityDuration(item.plannedMinutes) : displayDuration(item.plannedMinutes * 60)}</small>
-              </div>
-              <div>
-                <button type="button" className="day-item-title" onClick={() => select(item.planItemId)}>{item.title}</button>
-                <small>{item.task?.goalPath.join(' · ')}{item.task?.goalPath.length ? ' · ' : ''}{item.activityTag.name}
-                  {item.review && ` · 第 ${item.review.round} 轮`}</small>
-                {!removed && item.kind !== 'LIFE' && draft.schedulingConflicts.filter(conflict => conflict.planItemIds.includes(item.planItemId))
-                  .map((conflict, index) => {
-                    const message = conflict.capacity?.scheduleNotConfigured ? '容量超出（作息未配置）'
-                      : conflict.notSchedulable ? `不可排程（${notSchedulableReasons[conflict.notSchedulable.reason]}）`
-                      : conflict.dependency ? `依赖不满足（${conflict.dependency.taskName}${conflict.dependency.predecessorCancelled ? '已取消' : '尚未完成'}）`
-                      : conflict.missingBreak ? `缺少必要休息（相邻任务间隔 ${conflict.missingBreak.gapMinutes} 分钟）` : null;
-                    return message && <small className="draft-item-scheduling" key={index}><AlertTriangle size={missingSchedule ? 14 : 13} aria-hidden />排程冲突：{message}</small>;
-                  })}
-                {showReasons && item.aiReason && <p>{item.aiReason}</p>}
-                {showDiff && item.changes?.map((change, index) => <small key={index}>
-                  {changeLabels[change.kind]} {change.field && fieldLabels[change.field]} · {change.sources.map((source) => source === 'WEB' ? 'Web' : source).join('、')}
-                  {change.baselineTimeRange && ` · 原时段 ${displayRange(change.baselineTimeRange, zone)}`}
-                </small>)}
-              </div>
-              {!removed && <div className="day-actions">
-                {item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
-                  className="day-item-icon" title="修改" disabled={draftRead.isError || disconnected} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
-                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError || disconnected} onClick={() => openForm({
-                  title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
-                  submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
-                    draft.draftVersion, idempotencyHeaders(key)),
-                })}><Trash2 aria-hidden size={16} /></button>}
-              </div>}
-            </article>)}
+            {[...draft.items.map((item) => ({ item, removed: false })), ...(showDiff ? (draft.removedItems ?? []).map((item) => ({ item, removed: true })) : [])].map(({ item, removed }) => {
+              const conflictIndex = removed ? -1 : draft.schedulingConflicts.findIndex(conflict => conflict.planItemIds.includes(item.planItemId));
+              const reasonId = conflictIndex >= 0 ? `draft-item-reason-${item.planItemId}` : undefined;
+              return <article
+                className="day-item" id={`draft-${item.planItemId}`} key={item.planItemId} data-selected={activeId === item.planItemId}
+                data-tone={(item.activityTag.builtinCode ?? item.activityTag.colorKey)?.toLowerCase()} data-removed={removed}>
+                <div className="draft-item-time">{displayRange(item.timeRange, zone)}
+                  <small>{missingSchedule ? capacityDuration(item.plannedMinutes) : displayDuration(item.plannedMinutes * 60)}</small>
+                </div>
+                <div>
+                  <button type="button" className="day-item-title" aria-describedby={reasonId} onClick={() => select(item.planItemId)}>{item.title}</button>
+                  <small>{item.task?.goalPath.join(' · ')}{item.task?.goalPath.length ? ' · ' : ''}{item.activityTag.name}
+                    {item.review && ` · 第 ${item.review.round} 轮`}</small>
+                  {reasonId && <button type="button" className="draft-item-conflict" id={reasonId} aria-controls={`draft-conflict-${conflictIndex}`}
+                    onClick={() => document.getElementById(`draft-conflict-${conflictIndex}`)?.focus()}>
+                    <AlertTriangle size={13} aria-hidden />{schedulingConflictLabels[draft.schedulingConflicts[conflictIndex].type]}
+                  </button>}
+                  {showReasons && item.aiReason && <p>{item.aiReason}</p>}
+                  {showDiff && item.changes?.map((change, index) => <small key={index}>
+                    {changeLabels[change.kind]} {change.field && fieldLabels[change.field]} · {change.sources.map((source) => source === 'WEB' ? 'Web' : source).join('、')}
+                    {change.baselineTimeRange && ` · 原时段 ${displayRange(change.baselineTimeRange, zone)}`}
+                  </small>)}
+                </div>
+                {!removed && <div className="day-actions">
+                  {item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
+                    className="day-item-icon" title="修改" disabled={draftRead.isError || disconnected} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
+                  {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError || disconnected} onClick={() => openForm({
+                    title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
+                    submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
+                      draft.draftVersion, idempotencyHeaders(key)),
+                  })}><Trash2 aria-hidden size={16} /></button>}
+                </div>}
+              </article>;
+            })}
             {!draft.items.length && <p className="muted">草稿还没有计划项。</p>}
           </div>
         </section>
       </div>
       <DaySidebar className="day-sidebar">
-        <section className="panel stack">
-          <div className="draft-conflict-header"><h2>排程冲突</h2>
-            {taskDraft && draft.schedulingConflicts.length > 0 && <span>{draft.schedulingConflicts.length} 项未解决</span>}
-          </div>
-          {publishHint && !taskDraft && <p className="muted">{publishHint}</p>}
-          {draft.schedulingConflicts.length ? <SchedulingConflicts conflicts={draft.schedulingConflicts} zone={zone} select={select} taskDraft={taskDraft} />
-            : !publishHint && <p className="muted">没有冲突</p>}
-          {publishBlock === 'SCHEDULE_NOT_CONFIGURED' && !taskDraft && <Link className="day-link" to="/schedule">前往作息配置</Link>}
-        </section>
+        {draft.schedulingConflicts.length > 0 && <section className="panel stack">
+          <h2 id="draft-conflicts" tabIndex={-1}>排程冲突</h2>
+          <SchedulingConflicts conflicts={draft.schedulingConflicts} zone={zone} select={select} taskDraft={taskDraft} />
+        </section>}
         {dueRounds.isError && <section className="panel stack">
           <h2>到期复习</h2>
           <p role="alert">{errorMessage(dueRounds.error)}</p>
@@ -356,5 +364,5 @@ export function DayDraftPage({ date }: { date: string }) {
     </details>
     {form && <DayDialog key={form.id} action={form.action}
       close={() => setForm(current => current === form ? undefined : current)} refresh={refresh} zone={zone} />}
-  </div>;
+  </main>;
 }

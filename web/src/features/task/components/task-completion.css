@@ -47,3 +47,9 @@
 .task-completion-dialog footer button { min-height: 32px; padding: 4px 13px; font-size: 14px; line-height: 22px; }
 .task-completion-dialog footer .button-secondary { font-weight: 400; }
 .task-completion-timer { color: var(--color-warning); background: var(--color-warning-soft); padding: 8px 12px; border-radius: var(--radius-sm); }
+
+.task-completion-steps footer .button-primary {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-accent-foreground);
+}

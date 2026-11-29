@@ -52,9 +52,43 @@
   "hasUnassigned": 1,
   "firstTrend": "6月 · 已结束",
   "nextTrend": "7月 · 已结束",
+  "comparison": {
+    "series": [
+      "预计",
+      "计划内",
+      "计划外"
+    ],
+    "baselineShared": true,
+    "sideBySide": true,
+    "relativeHeights": [
+      100,
+      50,
+      25
+    ]
+  },
+  "detailRow": [
+    "11/1",
+    "2时0分",
+    "1时0分",
+    "30分",
+    "1时30分"
+  ],
+  "detailOverflow": 0,
+  "detailFocusRestored": true,
+  "trendActual": [
+    "总实际投入"
+  ],
+  "trendExpected": [
+    "预计时长"
+  ],
   "longScope": {
     "describesFullRange": true,
     "fitsFilter": true,
     "overflow": 0
+  },
+  "empty": {
+    "message": "所选范围本期没有正式计划或执行记录。",
+    "charts": 0,
+    "canMove": true
   }
 }

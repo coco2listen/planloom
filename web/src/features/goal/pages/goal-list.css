@@ -1,14 +1,16 @@
 body:has(.goal-list-page) { background: var(--color-page-day-formal-background); }
 
 .goal-list-page {
-  --goal-page-inset: 24px;
+  --goal-page-inset: clamp(12px, 3vw, 36px);
   --goal-list-edge: #cbd3cf;
   --goal-list-accent: var(--color-page-day-study-accent);
   --goal-list-focus: #605087;
   display: grid;
   gap: 17px;
-  padding-block: 27px 48px;
+  padding-block: 12px 48px;
 }
+
+.goal-page.page-frame.goal-list-page { max-inline-size: 1192px; }
 
 .goal-list { display: grid; gap: var(--spacing-ui-3); min-width: 0; }
 
@@ -108,23 +110,25 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 .goal-metric-popover > span { color: var(--color-ui-secondary); font-size: 12px; }
 .goal-metric-popover > div { font-variant-numeric: tabular-nums; font-weight: 600; }
 
+.goal-metric-reading { color: var(--color-ui-primary); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .goal-progress-graphic {
   --progress-ink: #527f86;
   --progress-track: #d6dfdc;
   --progress-empty-track: #7d8989;
   display: inline-grid;
-  grid-template-columns: minmax(0, 1fr) 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px;
   inline-size: 68px;
   max-inline-size: 100%;
-  block-size: 26px;
+  min-block-size: 32px;
 }
 
-.goal-progress-missing { grid-column: 1; justify-self: center; }
+.goal-progress-graphic > .goal-metric-reading { grid-column: 1 / -1; justify-self: center; }
+.goal-progress-missing { grid-column: 1 / -1; justify-self: center; }
 
 .goal-progress-native {
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   appearance: none;
   display: block;
   inline-size: 100%;
@@ -139,7 +143,7 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 
 .goal-progress-graphic:has(> .goal-progress-native)::after {
   content: "";
-  grid-area: 1 / 1;
+  grid-area: 2 / 1;
   justify-self: end;
   block-size: 9px;
   border-inline-end: 2px solid currentColor;
@@ -185,14 +189,6 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 }
 .goal-list-empty h2 { font-size: var(--text-lg); font-weight: 600; }
 .goal-list-empty p { color: var(--color-ui-secondary); }
-
-@media (min-width: 1280px) {
-  .goal-list-page { --goal-page-inset: 32px; }
-}
-
-@media (max-width: 767px) {
-  .goal-list-page { --goal-page-inset: 16px; }
-}
 
 @media (max-width: 520px) {
   .goal-card, .goal-card-skeleton { min-height: 88px; }

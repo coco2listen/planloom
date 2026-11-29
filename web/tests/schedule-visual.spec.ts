@@ -23,7 +23,13 @@ test('作息首次加载显示骨架，断连保留矩阵并限制编辑，恢�
   const states = await Promise.all(['活动标签', '时长与偏好', '保存作息'].map(async name =>
     [name, await page.getByRole('button', { name, exact: true }).isDisabled()]));
   const offlineText = (await retention.textContent())?.split('上次读取')[0];
-  const navBackground = await page.getByRole('banner').first().evaluate(header => getComputedStyle(header).backgroundColor);
+  const navBackground = await page.getByRole('banner').first().evaluate(header => {
+    for (let layer: Element | null = header; layer; layer = layer.parentElement) {
+      const color = getComputedStyle(layer).backgroundColor;
+      if (color !== 'rgba(0, 0, 0, 0)') return color;
+    }
+    return 'transparent';
+  });
   await service.restartInitialized();
   const restored = page.getByText('连接已恢复', { exact: false });
   await restored.waitFor();

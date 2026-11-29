@@ -70,8 +70,8 @@
 
 .day-plan-date-nav button[aria-current='date'] {
   border-color: transparent;
-  background-color: var(--color-page-day-selected);
-  color: var(--color-page-day-ink);
+  background-color: var(--color-accent);
+  color: var(--color-accent-foreground);
 }
 
 .day-plan-header-row:has(> h1:focus) .day-plan-date-trigger,
@@ -226,8 +226,8 @@
   .day-plan-calendar-body .rdp-day_button.button-secondary:hover { background: #eef0ed; }
 }
 .day-plan-calendar-body .rdp-day_button.button-secondary[data-selected-single='true'] {
-  background: var(--color-page-day-accent);
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
 }
 
 .day-plan-calendar-body .rdp-day_button:focus-visible {
@@ -237,8 +237,7 @@
 
 .day-plan-calendar-footer,
 .day-plan-calendar-month-group,
-.day-plan-calendar-month,
-.day-plan-calendar-actions {
+.day-plan-calendar-month {
   display: flex;
   gap: 6px;
   align-items: center;
@@ -253,6 +252,7 @@
   background: rgb(238 240 237 / 50%);
 }
 
+.day-plan-calendar-footer .day-plan-date-input { inline-size: 118px; block-size: 28px; font-size: var(--text-xs); }
 .day-plan-calendar-footer .button-secondary { color: inherit; }
 .day-plan-calendar-month { gap: 0; }
 
@@ -271,17 +271,36 @@
   .day-plan-calendar .day-plan-calendar-month-group > .button-secondary:hover { background-color: var(--color-page-day-formal-border); }
 }
 
-.day-plan-calendar .day-plan-calendar-actions > button { line-height: 1.42857; }
-.day-plan-calendar .day-plan-calendar-actions > .button-primary {
-  border-color: transparent;
-  background-color: var(--color-page-day-selected);
-  color: var(--color-page-day-ink);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .day-plan-calendar .day-plan-calendar-actions > .button-primary:hover { background: #dce9e9; }
-}
 @media (width <= 583px) {
   .day-plan-header-actions { max-inline-size: 240px; }
   .day-plan-header-actions:has(> .day-plan-action-priority + .day-plan-action-priority) { max-inline-size: 320px; }
+}
+
+
+.day-page.page-frame:has(.day-plan-header) {
+  --day-page-inset: 32px;
+  max-inline-size: calc(1120px + 2 * var(--day-page-inset));
+  padding: 20px var(--day-page-inset) 36px;
+}
+
+.day-plan-header .day-header-summary { margin-block-start: 8px; }
+.day-plan-header .day-summary { color: var(--color-foreground-soft); line-height: var(--leading-sm); }
+.day-plan-header .day-header-controls .button-primary:enabled {
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-accent-foreground);
+}
+.day-plan-header .day-header-controls .button-primary:enabled:hover {
+  background: color-mix(in srgb, var(--color-accent), var(--color-accent-foreground) 8%);
+}
+
+@media (width < 1280px) {
+  .day-page.page-frame:has(.day-plan-header) { --day-page-inset: 24px; }
+}
+@media (width < 768px) {
+  .day-page.page-frame:has(.day-plan-header) { --day-page-inset: 16px; padding-block-start: 12px; }
+  .day-plan-header .day-header-controls { margin-inline-start: 0; }
+}
+@media (width < 360px) {
+  .day-page.page-frame:has(.day-plan-header) { --day-page-inset: 12px; }
 }

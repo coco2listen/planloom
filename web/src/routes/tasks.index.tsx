@@ -10,7 +10,7 @@ export const Route = createFileRoute('/tasks/')({
 function TaskList() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <TaskListPage search={search} change={(next, replace) => {
+  return <><title>任务 · Planloom</title><TaskListPage search={search} change={(next, replace) => {
     void navigate({ search: next, replace, resetScroll: false });
-  }} />;
+  }} /></>;
 }

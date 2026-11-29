@@ -126,6 +126,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const notFound = detail.error instanceof ProblemError && detail.error.status === 404;
   if (!detail.data || notFound) {
     return <main className="page-frame goal-page goal-detail-page" aria-busy={detail.isFetching}>
+      <title>{notFound ? '未找到目标 · Planloom' : '目标 · Planloom'}</title>
       <nav aria-label="当前位置" className="goal-breadcrumb">
         <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
           <ChevronLeft size={14} aria-hidden="true" />目标
@@ -199,6 +200,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   </Button>;
 
   return <main className="page-frame goal-page goal-detail-page" data-goal-status={goal.status}>
+    <title>{`${goal.name} · 目标 · Planloom`}</title>
     <nav aria-label="当前位置" className="goal-breadcrumb">
       <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
         <ChevronLeft size={14} aria-hidden="true" />目标列表
@@ -312,11 +314,11 @@ function GoalAttributes({ data, progress }: { data: GoalDetail['goal']; progress
 
 function Attribute({ label, value }: { label: string; value: string | null }) {
   const content = value?.trim() ?? '';
-  const paragraphs = content ? content.split(/\r?\n[^\S\r\n]*\r?\n/) : [];
+  if (!content) return null;
+  const paragraphs = content.split(/\r?\n[^\S\r\n]*\r?\n/);
   const stacked = content.length > 24 || content.includes('\n');
   return <div className="goal-attribute-field" data-stacked={stacked || undefined}><dt>{label}</dt><dd>
-    {paragraphs.length ? paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
-      : <p className="muted">未填写</p>}
+    {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
   </dd></div>;
 }
 

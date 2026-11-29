@@ -92,14 +92,15 @@ test.describe('当前设置默认画板', () => {
       const full = { right: width, bottom: height };
       await componentEvidence(info, label, actual, reference, full, full);
 
-      // 标题、分类导航和完整业务日期区块不含临时目录或进程状态。
+      // 分类导航和日期控件沿用既有布局，归档画板中对应区域位于原页标题下方。
       const left = (width - 1120) / 2 - 8;
-      const region = { left, right: left + 1136, top: 75, bottom: 240 };
+      const region = { left, right: left + 1136, top: 82, bottom: 200 };
+      const referenceRegion = { ...region, top: region.top + 48, bottom: region.bottom + 48 };
       const shiftPixels = 4;
       const toleratedPixels = 100;
-      const layout = await componentEvidence(info, label + '-布局', actual, reference, region, region);
+      const layout = await componentEvidence(info, label + '-布局', actual, reference, region, referenceRegion);
       const shifted = await componentEvidence(info, label + '-偏移校准', actual, reference,
-        { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, region);
+        { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, referenceRegion);
       evidence.push({ viewport, region, toleratedPixels, shiftPixels,
         pixels: layout.differingPixels, totalPixels: layout.totalPixels,
         withinTolerance: layout.differingPixels <= toleratedPixels,

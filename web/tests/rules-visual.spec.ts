@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { variantEvidence } from './visual-evidence'
 
 const viewports = [390, 639, 640, 641, 1280].map(width => ({ width, height: 800 }))
-// 基准来自 Frontend Lab 定稿 rules-7895fdfac018，使用本测试相同的流程数据和视口。
+// 基准包含待审核提议及生效目录，使用本测试相同的流程数据和视口。
 const contentPixelLimit = 7_000
 
 test.use({ initialClock: '2026-10-20T11:10:00Z' })
@@ -81,9 +81,9 @@ test('规则区使用定稿页面比较桌面、窄屏和断点', async ({ page,
     await page.setViewportSize(viewport)
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const screenshot = await page.screenshot({ animations: 'disabled' })
     measurements.push({ width: viewport.width, overflow })
     if (viewport.width === 390 || viewport.width === 1280) {
+      const screenshot = await page.screenshot({ animations: 'disabled', path: info.outputPath('rules-page-' + viewport.width + '.png') })
       const reference = await readFile(new URL('./expected/rules-release-' + viewport.width + '.png', import.meta.url))
       const report = await variantEvidence(info, 'rules-' + viewport.width, screenshot, reference, { top: 56 })
       formal.push({ width: viewport.width, withinTolerance: report.differingPixels <= contentPixelLimit })

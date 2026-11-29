@@ -183,6 +183,7 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
   const timer = await dialog.locator('dt').filter({ hasText: '尚未计入的执行时段' }).locator('+ dd').textContent();
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
+  await method.and(page.locator(':focus')).waitFor();
   const returningFocus = await method.and(page.locator(':focus')).count();
 
   await page.getByRole('button', { name: '统计范围', exact: true }).click();
@@ -296,6 +297,36 @@ test.describe('窄屏统计的键盘与触点', () => {
     const firstTrend = await trendTooltip.locator('strong').textContent();
     await page.keyboard.press('ArrowRight');
     const nextTrend = await trendTooltip.locator('strong').textContent();
+    const firstBars = await graph.locator('.recharts-bar').evaluateAll(groups =>
+      groups.map(group => group.querySelector('path')!).map(path => ({
+        name: path.getAttribute('name'),
+        left: Number(path.getAttribute('x')),
+        width: Number(path.getAttribute('width')),
+        height: Number(path.getAttribute('height')),
+        base: Number(path.getAttribute('y')) + Number(path.getAttribute('height')),
+      })));
+    const [expected, inside, outside] = firstBars;
+    const comparison = {
+      series: firstBars.map(({ name }) => name),
+      baselineShared: firstBars.every(bar => Math.abs(bar.base - expected.base) < 0.01),
+      sideBySide: expected.left + expected.width <= inside.left && inside.left + inside.width <= outside.left,
+      relativeHeights: firstBars.map(({ height }) => Math.round(100 * height / expected.height)),
+    };
+    await page.setViewportSize({ width: 320, height: 844 });
+    const detailTrigger = page.getByRole('button', { name: '逐日明细', exact: true });
+    await detailTrigger.press('Enter');
+    const detail = page.getByRole('dialog', { name: '逐日明细', exact: true });
+    const detailRow = await detail.getByRole('row', { name: /^11\/1 / }).locator('th,td').allTextContents();
+    const detailOverflow = await detail.evaluate(node => node.scrollWidth - node.clientWidth);
+    await page.keyboard.press('Escape');
+    await detail.waitFor({ state: 'hidden' });
+    const detailFocusRestored = await detailTrigger.evaluate(node => node === document.activeElement);
+    const trendSeries = page.getByRole('group', { name: '趋势指标' });
+    const readTrendSeries = () => trend.evaluate(node => Array.from(node.querySelectorAll('.recharts-line path'),
+      line => line.getAttribute('name')));
+    const trendActual = await readTrendSeries();
+    await trendSeries.getByRole('button', { name: '预计' }).press('Enter');
+    const trendExpected = await readTrendSeries();
     await page.setViewportSize({ width: 390, height: 844 });
     await scope.tap();
     await page.getByRole('button', { name: longName, exact: true }).tap();
@@ -305,7 +336,13 @@ test.describe('窄屏统计的键盘与触点', () => {
       fitsFilter: node.getBoundingClientRect().right <= node.closest('.stats-filters')!.getBoundingClientRect().right,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
-    expect(JSON.stringify({ keyboard, nextBucket, touch, wide, narrow, hasUnassigned, firstTrend, nextTrend, longScope }, null, 2) + '\n')
+    await page.goto(service.url + '/stats?period=MONTH&anchor=2020-01-01');
+    const emptyState = page.getByText('所选范围本期没有正式计划或执行记录。', { exact: true });
+    await emptyState.waitFor();
+    const empty = { message: await emptyState.textContent(), charts: await page.locator('.stats-chart').count(),
+      canMove: await page.getByRole('button', { name: '上一个周期' }).isEnabled() };
+    expect(JSON.stringify({ keyboard, nextBucket, touch, wide, narrow, hasUnassigned, firstTrend, nextTrend, comparison,
+      detailRow, detailOverflow, detailFocusRestored, trendActual, trendExpected, longScope, empty }, null, 2) + '\n')
       .toMatchSnapshot('stats-narrow-chart-input.json');
   });
 });

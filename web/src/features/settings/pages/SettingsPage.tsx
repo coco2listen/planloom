@@ -1,5 +1,5 @@
 import { ChevronRight, TriangleAlert } from 'lucide-react';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { DesignConnectionBanner } from '../../../components/common/DesignFeedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
@@ -50,6 +50,7 @@ export function SettingsPage() {
   const wasDegraded = useRef(false);
   const requestedCategory = useRef<SettingsCategory | undefined>(undefined);
   const anchor = useRef<({ category: SettingsCategory } & ReturnType<typeof anchorPosition>) | undefined>(undefined);
+  const scrollSelection = useRef<SettingsCategory | undefined>(undefined);
   const enteringAnchor = useRef<SettingsCategory | undefined>(undefined);
 
   function jumpTo(next: SettingsCategory, focus = false) {
@@ -66,6 +67,10 @@ export function SettingsPage() {
     wasDegraded.current = degraded;
     const previous = requestedCategory.current;
     requestedCategory.current = category;
+    if (!enteredDegraded && category && scrollSelection.current === category) {
+      scrollSelection.current = undefined;
+      return;
+    }
     const target = enteredDegraded ? 'data' : category;
     if (enteredDegraded) void navigate({ search: { category: 'data' }, replace: true });
     if (enteredDegraded || category !== previous) {
@@ -86,6 +91,12 @@ export function SettingsPage() {
     }
   }, [category, degraded, navigate]);
 
+  const syncScrolledCategory = useEffectEvent((next: SettingsCategory) => {
+    if (next === category || scrollSelection.current === next) return;
+    scrollSelection.current = next;
+    void navigate({ search: { category: next }, replace: true, resetScroll: false });
+  });
+
   useLayoutEffect(() => {
     const main = content.current;
     if (!main) return;
@@ -104,10 +115,12 @@ export function SettingsPage() {
       };
     }
     let layout = readLayout();
-    function updateActive(scrollY: number) {
+    function updateActive(scrollY: number, syncUrl = false) {
       const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight - 1;
       const current = layout.positions.findLast(({ top }) => top <= scrollY + layout.categoryOffset + 16);
-      setActive(atBottom ? 'data' : current?.category ?? 'business-day');
+      const next = atBottom ? 'data' : current?.category ?? 'business-day';
+      setActive(next);
+      if (syncUrl) syncScrolledCategory(next);
     }
     function updateLayout() {
       layout = readLayout();
@@ -132,7 +145,7 @@ export function SettingsPage() {
     function onScroll() {
       // 用户接管后，滚动只需用布局观察器已记录的区块位置。
       if (anchor.current) updateLayout();
-      else updateActive(window.scrollY);
+      else updateActive(window.scrollY, true);
     }
     function releaseAnchor() {
       anchor.current = undefined;
@@ -159,22 +172,22 @@ export function SettingsPage() {
         retry: () => void restart.checkConnection(), retrying: restart.checking }} />
     </div>}
     <main className="page-frame settings-frame settings-surface stack">
-      <header className="settings-title">
-        <h1 className="page-title">设置</h1>
-        <div role="status" className={cached ? undefined : 'sr-only'}>
-          {cached && <UiStatusPill kind="warning">缓存数据</UiStatusPill>}
-        </div>
-      </header>
+      <h1 className="sr-only">设置</h1>
+      <div className={cached ? 'settings-cache-notice' : 'sr-only'} role="status">
+        {cached && <UiStatusPill kind="warning">缓存数据</UiStatusPill>}
+      </div>
       {degraded && <div className="settings-problem" role="status">
         <TriangleAlert size={16} aria-hidden="true" />数据库不可用
       </div>}
       <div className="settings-grid">
         <nav className="sticky-sidebar settings-nav" aria-label="设置分类">
-          {sections.map(({ category: key, title }) => <a key={key} href={'#' + sectionId(key)}
+          {sections.map(({ category: key, title }) => <a key={key} href={'?category=' + key}
             aria-current={key === active ? 'location' : undefined} onClick={event => {
               if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
               event.preventDefault();
-              jumpTo(key, true);
+              scrollSelection.current = undefined;
+              if (category === key) jumpTo(key, true);
+              else void navigate({ search: { category: key }, resetScroll: false });
             }}>
             <span>{title}</span>
             {key === active && <ChevronRight className="settings-active-chevron" size={14} aria-hidden="true" />}
@@ -182,7 +195,7 @@ export function SettingsPage() {
         </nav>
         <div className="settings-sections" ref={content}>
           {sections.map(({ category: key, title }) => <section key={key} id={sectionId(key)} tabIndex={-1}
-            aria-label={title} className="stack">
+            aria-label={title} data-selected={key === active && category === key || undefined} className="stack">
             {key === 'business-day' && <BusinessDayPanel key={workspace.generation} workspaceReady={workspaceReady}
               canChange={workspaceReady && !restart.busy} degraded={degraded} />}
             {key === 'ai' && <IntegrationPanel connected={connected && !restart.busy} />}

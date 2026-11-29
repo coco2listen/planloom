@@ -7,6 +7,7 @@ export interface TaskListView {
   selected: string;
   scroll: number;
   tableScroll?: number;
+  fullComparison?: boolean;
   neighbors?: string[];
 }
 

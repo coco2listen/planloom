@@ -129,7 +129,7 @@
   }
   .topbar nav { gap: 0; }
   .topbar nav a { min-inline-size: 40px; padding-inline: 5px; }
-  .topbar .topbar-nav-label { display: none; }
+
   .topbar .pending-change-nav-badge {
     position: absolute;
     inset-block-start: 1px;
@@ -137,6 +137,17 @@
     line-height: 14px;
   }
   .topbar nav a:has(.pending-change-nav-badge) > svg { translate: 0 3px; }
+}
+
+.topbar-nav-short { display: none; }
+
+@media (max-width: 539px) {
+  .topbar-nav-short { display: inline; }
+  .topbar nav a:not([aria-current]) .topbar-nav-label,
+  .topbar-nav-full { display: none; }
+  .topbar nav a[aria-current] { padding-inline: 10px; gap: 5px; }
+  .topbar nav a[aria-current]:has(.pending-change-nav-badge) { padding-inline-end: 17px; }
+  .topbar nav a[aria-current] > svg { translate: none; }
 }
 
 @media (max-width: 359px) {

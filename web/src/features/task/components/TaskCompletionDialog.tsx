@@ -12,6 +12,7 @@ import {
   completeTask, previewTaskCompletion, previewTaskCompletionUndo, readTaskDetail, undoTaskCompletion,
 } from '../api/tasks';
 import { taskStatuses, type TaskCompletionPreview, type TaskCompletionUndoPreview } from '../types/task';
+import { describeTaskPredecessors } from './TaskDependencyLock';
 import './task-completion.css';
 import './task-completion-overrides.css';
 
@@ -78,7 +79,7 @@ function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
   </section>;
 }
 
-export function TaskCompletionDialog({ action, open = true, close, onClosed, refresh, restoreFocus, verify }: {
+export function TaskCompletionDialog({ action, open = true, close, onClosed, refresh, restoreFocus, verify, dependencies }: {
   action: TaskCompletionAction;
   open?: boolean;
   close: () => void;
@@ -86,6 +87,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   restoreFocus?: () => boolean;
   refresh: (throwOnError?: boolean) => Promise<unknown>;
   verify?: () => Promise<unknown>;
+  dependencies?: { predecessors: Parameters<typeof describeTaskPredecessors>[0]; successorCount: number };
 }) {
   const { taskId, taskName, taskVersion, undo, plan, reviewImpactInSteps = false } = action;
   const [showImpact, setShowImpact] = useState(false);
@@ -246,6 +248,12 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     {reviewImpactInSteps && showImpact && <h3 ref={impactHeading} tabIndex={-1}>本次操作的影响</h3>}
     {!isFirstStep && preview.data?.completion && <>
       {plan && <strong className="task-completion-preview-label">同时确认任务完成时</strong>}
+      {dependencies && (dependencies.predecessors.length > 0 || dependencies.successorCount > 0) &&
+        <section className="task-completion-impact">
+          <strong>任务依赖</strong>
+          {dependencies.predecessors.length > 0 && <p>前置任务的状态会保留：{describeTaskPredecessors(dependencies.predecessors)}。你可以手动确认本任务完成。</p>}
+          {dependencies.successorCount > 0 && <p>{dependencies.successorCount} 项后续任务对本任务的依赖将满足，排程和执行仍按各自条件判断。</p>}
+        </section>}
       <CompletionImpact preview={preview.data.completion} combined={!!plan} />
     </>}
     {!isFirstStep && preview.data?.undo && <UndoImpact preview={preview.data.undo} />}

@@ -11,6 +11,7 @@ function RulesWorkbench() {
   const decisionsVisible = hash === 'decisions' || hash.startsWith('decision-');
 
   return <main className="rules-workbench" aria-label="规则与决策" onClickCapture={captureDialogTrigger}>
+    <title>{decisionsVisible ? '决策 · Planloom' : '规则 · Planloom'}</title>
     <nav className="rules-views" aria-label="规则与决策视图">
       <Link to="/rules" hash="rules" hashScrollIntoView={false} resetScroll={false}
         activeOptions={{ includeHash: true }} aria-current={decisionsVisible ? undefined : 'page'}>规则</Link>

@@ -12,5 +12,5 @@ export function validateSettingsSearch(search: Record<string, unknown>): { categ
 
 export const Route = createFileRoute('/settings')({
   validateSearch: validateSettingsSearch,
-  component: SettingsPage,
+  component: () => <><title>设置 · Planloom</title><SettingsPage /></>,
 });

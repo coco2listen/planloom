@@ -1,4 +1,3 @@
-/* 复用 outline 方案的同底色、外框以及整行详情入口。 */
 body:has(.rules-workbench) {
   --rules-surface: var(--color-page-day-formal-background);
   background: var(--rules-surface);
@@ -36,6 +35,8 @@ body:has(.rules-workbench) {
 }
 .rules-workbench :is(button.primary, .button-primary, .button-danger) { border-color: var(--color-rules-selected); }
 .rules-workbench .actions, .rules-workbench .record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.rules-workbench :is(#review, #rule-records) > h2 { font-size: var(--text-lg); font-weight: 600; }
+.rules-workbench #rule-records > h2 { margin-bottom: 8px; }
 .rules-workbench #review { display: grid; gap: 10px; }
 .rules-workbench #review:not(:empty) { margin-bottom: 30px; }
 .rules-workbench #review .row, .rules-workbench .record-entry {
@@ -45,6 +46,15 @@ body:has(.rules-workbench) {
 .rules-workbench #review .row { flex-wrap: nowrap; justify-content: space-between; gap: 18px; }
 .rules-workbench #review .row > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .rules-workbench #review .actions { flex-shrink: 0; }
+.rules-workbench #review .primary { background: var(--color-brand); }
+.rules-workbench .rule-proposal-impact { margin-top: 4px; font-size: var(--text-sm); }
+.rules-workbench #rule-records .record-list { gap: 2px; }
+.rules-workbench #rule-records .record-entry {
+  min-height: 44px; padding: 8px 10px; border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench #rule-records .record-entry:hover { background: var(--color-nav-hover); }
+}
 .rules-workbench .actions .proposal-info { display:inline-grid; place-items:center; padding:4px 8px; border-color:transparent; }
 .rules-workbench .record-filters {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; margin: 0 0 12px;

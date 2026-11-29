@@ -85,6 +85,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   }
 
   return <main className="page-frame task-detail-page">
+    <title>{detail.data ? `${detail.data.task.name} · 任务 · Planloom` : '任务 · Planloom'}</title>
     <nav className="task-breadcrumb" aria-label="当前位置">
       {dayDate ? <Link to={fromDayView?.view === 'draft' ? '/day/$date/draft' : fromDayView?.view === 'review' ? '/day/$date/review' : '/day/$date'}
         params={{ date: dayDate }} resetScroll={false}>
@@ -109,6 +110,9 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   const disconnected = useServiceUnavailable();
   const { task, started } = data;
   const estimate = data.investment.latestEstimatedProgress;
+  const hasExecution = [task.completionCriteria, task.executionScope, task.materials, task.steps].some(value => value?.trim());
+  const hasAttributes = task.activityTag || task.description?.trim() || started.firstExecutedDate || task.completedBusinessDate;
+  const unmetPredecessors = data.predecessors.filter(row => !row.satisfied);
   const [message, setMessage] = useState<unknown>();
   const [submitting, setSubmitting] = useState<TaskTransition | 'ARCHIVE' | 'UNARCHIVE'>();
   const [completion, setCompletion] = useState<TaskCompletionAction>();
@@ -174,6 +178,8 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   return <>
     {completion && <TaskCompletionDialog action={completion} open={completionOpen} close={() => setCompletionOpen(false)}
       onClosed={() => setCompletion(undefined)} refresh={refresh} verify={readLatest}
+      dependencies={{ predecessors: unmetPredecessors.map(row => ({ name: row.task.name, status: row.status })),
+        successorCount: data.successors.length }}
       restoreFocus={() => {
         if (completionOpen) return false;
         const trigger = primaryAction === 'RESUME' ? moreTrigger : completionTrigger;
@@ -211,6 +217,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
           <PriorityGlyph priority={task.priority} />
         </span>
         <span>{task.archivedAt ? '已归档' : taskStatuses[task.status]}</span>
+        {task.status === 'TODO' && unmetPredecessors.length > 0 && <span className="task-dependency-scope">前置未完成 · 暂不可排程或开始执行</span>}
         {task.dueDate && <span><CalendarDays size={16} aria-hidden="true" /><time dateTime={task.dueDate}>期限 {task.dueDate}</time></span>}
       </div>
     </header>
@@ -223,10 +230,12 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
     <div className="task-detail-grid">
       <div className="task-detail-main">
         <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} fallbackFocus={() => executionHeading.current?.focus()} />
-        <section className="panel task-detail-section task-execution-panel">
+        <section className={hasExecution ? 'panel task-detail-section task-execution-panel' : 'task-empty-execution'}>
           <div className="task-section-heading">
-            <h2 ref={executionHeading} tabIndex={-1}>{task.completionCriteria ? '完成标准' : '执行详情'}</h2>
-            <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} />
+            <h2 className={hasExecution ? undefined : 'sr-only'} ref={executionHeading} tabIndex={-1}>
+              {task.completionCriteria ? '完成标准' : '执行详情'}
+            </h2>
+            <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} standalone={!hasExecution} />
           </div>
           {task.completionCriteria && <p className="task-completion-criteria">{task.completionCriteria}</p>}
           {task.executionScope && <dl className="task-detail-facts">
@@ -247,7 +256,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         <section className="panel task-detail-section task-investment-panel">
           <h2>投入</h2>
           <dl className="task-detail-investment">
-            <Fact label="预计耗时" value={data.investment.estimatedMinutes === null ? null : investment(data.investment.estimatedMinutes * 60)} />
+            {data.investment.estimatedMinutes !== null && <Fact label="预计耗时" value={investment(data.investment.estimatedMinutes * 60)} />}
             <Fact label={data.subtasks.length ? '本身已用' : '已用'} value={actual(data.investment.ownActualSeconds)} />
             {data.subtasks.length > 0 && <Fact label="含子任务已用" value={actual(data.investment.includingSubtasksSeconds)} />}
           </dl>
@@ -261,16 +270,16 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         <details className="panel task-sidebar-more">
           <summary aria-label="更多任务信息" title="更多任务信息"><Ellipsis size={18} aria-hidden="true" /></summary>
           <TaskScheduleDetails data={data} refresh={refresh} />
-          <details className="task-detail-section task-detail-collapse task-attributes-panel">
+          <TaskEditDialog task={task} section="attributes" refresh={refresh} readLatest={readLatest} standalone />
+          {hasAttributes && <details className="task-detail-section task-detail-collapse task-attributes-panel">
             <summary>任务属性 <ChevronRight size={16} aria-hidden="true" /></summary>
-            <TaskEditDialog task={task} section="attributes" refresh={refresh} readLatest={readLatest} />
             <dl className="task-detail-facts">
               {task.activityTag && <Fact label="类型" value={task.activityTag.name} />}
               {task.description && <Fact label="说明" value={task.description} />}
               {started.firstExecutedDate && <Fact label="首次执行" value={shortDate(started.firstExecutedDate)} />}
               {task.completedBusinessDate && <Fact label="确认完成" value={shortDate(task.completedBusinessDate)} />}
             </dl>
-          </details>
+          </details>}
           <EntityHistory type="TASK" id={task.taskId} inline />
         </details>
       </StickySidebar>

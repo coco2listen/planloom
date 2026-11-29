@@ -1,6 +1,5 @@
 .integration-panel {
   --integration-missing: color-mix(in srgb, var(--color-destructive) 35%, var(--color-card));
-  --integration-unverified: color-mix(in srgb, var(--color-warning-dot) 72%, var(--color-card));
   display: grid;
   gap: var(--spacing-ui-2);
   min-inline-size: 0;
@@ -113,19 +112,6 @@ input.integration-directory-path { inline-size: 12.5rem; }
   min-inline-size: 0;
 }
 
-.integration-client-row[data-tone="missing"] { --integration-row-border: var(--integration-missing); }
-.integration-client-row[data-tone="unverified"] { --integration-row-border: var(--integration-unverified); }
-
-.integration-client-row:is([data-tone="missing"], [data-tone="unverified"])::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline: calc(-1 * var(--spacing-ui-2));
-  border: 1px solid var(--integration-row-border);
-  border-radius: var(--radius-lg);
-  pointer-events: none;
-  content: "";
-}
-
 .integration-client-content,
 .integration-client-actions {
   display: flex;
@@ -155,7 +141,6 @@ button.integration-issue,
 .integration-compatibility { font-weight: var(--font-weight-semibold); }
 .integration-compatibility { cursor: help; }
 .integration-compatibility svg { flex: none; }
-.integration-client-row[data-tone="missing"] .integration-compatibility { color: var(--integration-unverified); }
 
 .integration-diagnostic-popover[data-slot="popover-content"] {
   inline-size: min(420px, var(--radix-popover-content-available-width));

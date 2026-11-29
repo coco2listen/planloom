@@ -64,6 +64,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.keyboard.press('Escape')
 
     await page.goto(service.url + '/schedule')
+    await page.getByRole('button', { name: '打开时间网格' }).click()
     const cell = page.getByRole('button', { name: /^基础模板 09:00 –/ })
     await cell.click()
     const editor = page.getByRole('dialog', { name: '编辑作息格子' })

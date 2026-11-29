@@ -59,6 +59,7 @@ function conflictValue(value: unknown): string {
 type Props = {
   task: TaskView;
   section: 'execution' | 'attributes';
+  standalone?: boolean;
   refresh: () => Promise<unknown>;
   readLatest: () => Promise<unknown>;
 };
@@ -70,7 +71,7 @@ export function TaskEditDialog(props: Props) {
   return <TaskEditor {...props} key={draftKey} draftKey={draftKey} space={space} />;
 }
 
-function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
+function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const firstConflictField = useRef<string>(undefined);
@@ -287,7 +288,7 @@ function TaskEditor({ task, section, refresh, readLatest, draftKey, space }: Pro
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogTrigger asChild>
       <button type="button" className="button task-detail-edit" title={title} aria-label={dirty ? title + '（有未保存的修改）' : title} ref={trigger}>
-        <Pencil size={13} aria-hidden="true" />编辑
+        <Pencil size={13} aria-hidden="true" />{standalone ? title : '编辑'}
       </button>
     </DialogTrigger>
     <DialogContent className="task-create-dialog task-edit-dialog" data-section={section}

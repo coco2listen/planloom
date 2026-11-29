@@ -35,7 +35,7 @@
           "0px",
           "0px"
         ],
-        "statusBorder": "1px solid color(srgb 0.899804 0.751569 0.762549)"
+        "statusBorder": null
       }
     ],
     "shortPath": true,
@@ -78,7 +78,7 @@
           "0px",
           "0px"
         ],
-        "statusBorder": "1px solid color(srgb 0.899804 0.751569 0.762549)"
+        "statusBorder": null
       }
     ],
     "shortPath": true,
@@ -121,7 +121,7 @@
           "0px",
           "0px"
         ],
-        "statusBorder": "1px solid color(srgb 0.899804 0.751569 0.762549)"
+        "statusBorder": null
       }
     ],
     "shortPath": true,

@@ -65,6 +65,7 @@ export function RulesPage() {
     {query.isPending && <div className="rule-loading" role="status" aria-label="正在读取规则"><span /><span /><span /></div>}
     {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
     {proposals.size > 0 && <section id="review" aria-label="提议审核">
+      <h2>待审核提议</h2>
       {[...proposals.values()].map(change => <RuleProposalCard key={change.pendingChangeId} change={change}
         rule={items.find(item => item.ruleId === change.target.id)} readOnly={readOnly}
         onResult={applyResult} onDismiss={() => {
@@ -74,6 +75,7 @@ export function RulesPage() {
     </section>}
     <div role="status" className={notice ? 'rule-review-result' : 'sr-only'}>{notice?.message}</div>
     <section ref={records} id="rule-records" aria-label="规则列表">
+      <h2>规则目录</h2>
       <fieldset className="record-filters">
         <legend className="sr-only">按规则状态查看</legend>
         {filters.map(([value, label]) => <label className="record-filter" key={value}>

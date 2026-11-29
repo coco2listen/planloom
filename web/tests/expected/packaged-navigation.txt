@@ -1,17 +1,17 @@
-/day/2026-11-18 | 200 text/html | 18日 星期三
-/day/2026-11-18 | 200 text/html | 18日 星期三
-/schedule | 200 text/html | 作息
-/schedule | 200 text/html | 作息
-/settings?category=data | 200 text/html | 设置
-/settings?category=data | 200 text/html | 设置
-/goals | 200 text/html | 目标
-/goals | 200 text/html | 目标
-/tasks | 200 text/html | 任务
-/tasks | 200 text/html | 任务
-/rules | 200 text/html | 规则与决策
-/rules | 200 text/html | 规则与决策
-/stats | 200 text/html | 统计
-/stats | 200 text/html | 统计
+/day/2026-11-18 | 200 text/html | 18日 星期三 | 日计划 · 2026-11-18 · Planloom
+/day/2026-11-18 | 200 text/html | 18日 星期三 | 日计划 · 2026-11-18 · Planloom
+/schedule | 200 text/html | 作息 | 作息 · Planloom
+/schedule | 200 text/html | 作息 | 作息 · Planloom
+/settings?category=data | 200 text/html | 设置 | 设置 · Planloom
+/settings?category=data | 200 text/html | 设置 | 设置 · Planloom
+/goals | 200 text/html | 目标 | 目标 · Planloom
+/goals | 200 text/html | 目标 | 目标 · Planloom
+/tasks | 200 text/html | 任务 | 任务 · Planloom
+/tasks | 200 text/html | 任务 | 任务 · Planloom
+/rules | 200 text/html | 规则与决策 | 规则 · Planloom
+/rules | 200 text/html | 规则与决策 | 规则 · Planloom
+/stats | 200 text/html | 统计 | 统计 · Planloom
+/stats | 200 text/html | 统计 | 统计 · Planloom
 日计划 | /day/2026-11-19
 作息 | /schedule
 设置 | /settings

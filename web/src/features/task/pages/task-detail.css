@@ -121,3 +121,6 @@
   margin: 0;
 }
 .task-history-more button[aria-disabled="true"] { opacity: .55; cursor: default; }
+
+.task-empty-execution:not(:has(button)) { position: absolute; }
+.task-dependency-scope { color: var(--color-ui-secondary); }

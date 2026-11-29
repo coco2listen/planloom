@@ -7,15 +7,15 @@
     "region": {
       "left": 152,
       "right": 1288,
-      "top": 75,
-      "bottom": 240
+      "top": 82,
+      "bottom": 200
     },
     "toleratedPixels": 100,
     "shiftPixels": 4,
     "pixels": 0,
-    "totalPixels": 187440,
+    "totalPixels": 134048,
     "withinTolerance": true,
-    "shiftedPixels": 3433,
+    "shiftedPixels": 3237,
     "deliberateShiftRejected": true,
     "dividerRows": 0,
     "overflow": 0,
@@ -52,15 +52,15 @@
     "region": {
       "left": 115,
       "right": 1251,
-      "top": 75,
-      "bottom": 240
+      "top": 82,
+      "bottom": 200
     },
     "toleratedPixels": 100,
     "shiftPixels": 4,
     "pixels": 0,
-    "totalPixels": 187440,
+    "totalPixels": 134048,
     "withinTolerance": true,
-    "shiftedPixels": 3430,
+    "shiftedPixels": 3233,
     "deliberateShiftRejected": true,
     "dividerRows": 0,
     "overflow": 0,

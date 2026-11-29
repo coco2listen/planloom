@@ -48,6 +48,7 @@ export function TaskListPage({ search, change }: {
   const saved = readTaskListView();
   const view = saved && sameTaskSearch(saved.search, search) ? saved : undefined;
   const selectedId = view?.selected;
+  const [fullComparison, setFullComparison] = useState(view?.fullComparison ?? false);
   const restored = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const createTrigger = useRef<HTMLButtonElement>(null);
@@ -149,7 +150,7 @@ export function TaskListPage({ search, change }: {
   function selected(event: MouseEvent, taskId: string) {
     if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     rememberTaskListView({ search, selected: taskId, scroll: window.scrollY, tableScroll: scroller.current?.scrollLeft,
-      neighbors: neighbors(taskId) });
+      neighbors: neighbors(taskId), fullComparison });
   }
 
   async function revealCreated(task: { taskId: string; name: string }) {
@@ -173,6 +174,7 @@ export function TaskListPage({ search, change }: {
     {tasks.error && <Feedback error={tasks.error} retry={() => void tasks.refetch()} />}
     <TaskComparisonTable search={search} change={change} items={comparisonItems} groups={groups}
       goals={comparisonLabels} tags={tags} today={today} scroller={scroller} unavailable={tasks.isError}
+      fullComparison={fullComparison} onComparisonChange={setFullComparison}
       total={total} libraryEmpty={empty && allTasks.data?.total === 0}
       archivedOnly={empty && !isFiltered && !!allTasks.data?.total && allTasks.data.items.every(item => item.archived)}
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}

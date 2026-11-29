@@ -13,13 +13,13 @@
 .task-comparison { container-type: inline-size; }
 .comparison-tools, .comparison-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .comparison-tools { margin-block-end: 12px; }
-.comparison-actions { margin-inline-start: auto; }
+
 .comparison-tools .task-create {
   margin-inline-start: auto;
   border: 2px solid var(--color-brand);
   white-space: nowrap;
 }
-.comparison-tools .task-create:not(:only-child) { margin-inline-start: 0; }
+
 .comparison-control, .comparison-actions .list-filter-trigger,
 .comparison-search, .comparison-filter :is(select, input[type=date]) {
   min-block-size: 36px;
@@ -35,7 +35,7 @@
 }
 .comparison-actions .list-filter-trigger { gap: 5px; justify-content: center; }
 .comparison-actions .list-filter-trigger svg { width: 12px; height: 12px; }
-.comparison-direction { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-inline-size: 74px; }
+.comparison-filter-trigger, .comparison-direction { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-inline-size: 74px; }
 .comparison-search { display: flex; align-items: center; gap: 7px; min-inline-size: 0; color: var(--comparison-muted); }
 .comparison-search input[type=search] {
   inline-size: 160px; min-inline-size: 0; min-block-size: 0; padding: 0; border: 0;
@@ -47,6 +47,7 @@
 .comparison-count { margin: 8px 2px; color: var(--comparison-muted); font-size: 12px; }
 .comparison-empty { display: grid; justify-items: center; gap: 10px; padding: 35px 12px; color: var(--comparison-muted); text-align: center; }
 
+.comparison-mode, .comparison-compact-state { display: none; }
 .comparison-scroll-frame { position: relative; --comparison-pinned: 42%; }
 .comparison-scroll { position: relative; max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--comparison-line); border-radius: 10px; background: var(--comparison-bg); }
 .comparison-scroll-frame::before, .comparison-scroll-frame::after {
@@ -121,6 +122,7 @@
 .comparison-filter-fields .comparison-archived { display: flex; align-items: center; gap: 6px; align-self: end; min-block-size: 36px; }
 .comparison-filter footer { border-block-start: 1px solid var(--comparison-rule); padding-block-start: 12px; }
 .comparison-filter footer > :first-child { margin-inline-end: auto; }
+.comparison-filter .comparison-filter-apply, .comparison-filter-trigger[data-active] { border-color: var(--color-brand); background: var(--color-brand); color: var(--color-accent-foreground); }
 
 @container (max-width: 747px) {
   .comparison-table :is(th, td) { padding-inline: 10px; }
@@ -135,10 +137,30 @@
   .comparison-due-col { inline-size: auto; }
   .comparison-time-col { inline-size: 176px; }
 }
+@container (max-width: 640px) {
+  .comparison-mode { display: block; margin-block-end: 6px; margin-inline-start: auto; }
+  .task-comparison[data-compact] .comparison-table { min-inline-size: 0; font-size: 13px; }
+  .task-comparison[data-compact] .comparison-name-col { inline-size: auto; }
+  .task-comparison[data-compact] .comparison-priority-col,
+  .task-comparison[data-compact] .comparison-table :is(thead th, tbody td):nth-child(2) { display: none; }
+  .task-comparison[data-compact] .comparison-due-col { inline-size: 5.1rem; }
+  .task-comparison[data-compact] .comparison-time-col { inline-size: 4.2rem; }
+  .task-comparison[data-compact] .comparison-table :is(th, td) { padding-inline: 5px; }
+  .task-comparison[data-compact] .comparison-table :is(thead th:first-child, th[scope=row]) { box-shadow: none; }
+  .task-comparison[data-compact] .comparison-time-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 0; }
+  .task-comparison[data-compact] .comparison-time-heading > span:first-child { gap: 1px 3px; justify-content: flex-start; }
+  .task-comparison[data-compact] .comparison-time-heading i::before { margin-inline-end: 2px; }
+  .task-comparison[data-compact] .comparison-time { display: block; }
+  .task-comparison[data-compact] :is(.comparison-time-states, .comparison-time-axis, .comparison-missing-date, [data-missing]) { display: none; }
+  .task-comparison[data-compact] .comparison-time-values > span { gap: 2px; font-size: 12px; }
+  .task-comparison[data-compact] .comparison-compact-state { display: inline-flex; align-items: center; }
+  .comparison-compact-state svg { inline-size: 14px; block-size: 14px; }
+}
 @container (max-width: 490px) {
   .comparison-search { flex-basis: 100%; }
   .comparison-search input[type=search] { inline-size: 100%; }
   .comparison-actions { flex-wrap: nowrap; margin-inline-start: 0; }
+  .comparison-actions :is(.comparison-control, .list-filter-trigger) { font-size: 13px; padding-inline: 8px; }
   .comparison-tools .task-create:not(:only-child) { margin-inline-start: auto; }
 }
 @container (max-width: 340px) {
@@ -146,7 +168,8 @@
     padding-inline: 6px;
     font-size: 12px;
   }
-  .comparison-direction { min-inline-size: 0; }
+  .comparison-direction, .comparison-filter-trigger { min-inline-size: 0; }
+  .comparison-filter-trigger svg { inline-size: 14px; }
 }
 @media (forced-colors: active) {
   .comparison-scroll-frame::before, .comparison-scroll-frame::after { inline-size: 0; background: none; border-inline-start: 2px solid CanvasText; }

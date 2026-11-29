@@ -8,19 +8,27 @@
   "keyboard": [
     {
       "focusedLink": "业务日期",
-      "selected": "业务日期"
+      "selected": "业务日期",
+      "category": "business-day",
+      "highlighted": "true"
     },
     {
       "focusedLink": "AI 集成",
-      "selected": "AI 集成"
+      "selected": "AI 集成",
+      "category": "ai",
+      "highlighted": "true"
     },
     {
       "focusedLink": "本地服务",
-      "selected": "本地服务"
+      "selected": "本地服务",
+      "category": "local-service",
+      "highlighted": "true"
     },
     {
       "focusedLink": "数据存储",
-      "selected": "数据存储"
+      "selected": "数据存储",
+      "category": "data",
+      "highlighted": "true"
     }
   ],
   "scroll": [
@@ -34,8 +42,8 @@
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 136,
-          "categoryTop": 136,
+          "navigationTop": 88,
+          "categoryTop": 88,
           "navigationWithinWorkspace": true,
           "topbarTop": 0,
           "navigationInternalScroll": 0,
@@ -53,13 +61,13 @@
         "width": 1366,
         "height": 620
       },
-      "maxScroll": 213,
+      "maxScroll": 165,
       "horizontalOverflow": 0,
       "samples": [
         {
           "pageY": 0,
-          "navigationTop": 136,
-          "categoryTop": 136,
+          "navigationTop": 88,
+          "categoryTop": 88,
           "navigationWithinWorkspace": true,
           "topbarTop": 0,
           "navigationInternalScroll": 0,
@@ -71,8 +79,8 @@
         },
         {
           "pageY": 100,
-          "navigationTop": 36,
-          "categoryTop": 36,
+          "navigationTop": 16,
+          "categoryTop": -12,
           "navigationWithinWorkspace": true,
           "topbarTop": -100,
           "navigationInternalScroll": 0,
@@ -83,24 +91,11 @@
           "columnGap": 40
         },
         {
-          "pageY": 200,
-          "navigationTop": 16,
-          "categoryTop": -64,
-          "navigationWithinWorkspace": true,
-          "topbarTop": -200,
-          "navigationInternalScroll": 0,
-          "navigationLeft": 123,
-          "navigationWidth": 208,
-          "contentLeft": 371,
-          "contentWidth": 872,
-          "columnGap": 40
-        },
-        {
-          "pageY": 213,
+          "pageY": 165,
           "navigationTop": 16,
           "categoryTop": -77,
           "navigationWithinWorkspace": true,
-          "topbarTop": -213,
+          "topbarTop": -165,
           "navigationInternalScroll": 0,
           "navigationLeft": 123,
           "navigationWidth": 208,

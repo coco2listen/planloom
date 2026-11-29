@@ -61,7 +61,15 @@
 .settings-sections { display: grid; gap: var(--spacing-ui-8); min-width: 0; }
 .settings-sections > section { min-width: 0; scroll-margin-top: var(--settings-anchor-top); }
 .settings-grid { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 40px; }
-.settings-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.settings-frame { position: relative; }
+.settings-cache-notice { position: absolute; inset-block-start: 2px; inset-inline-end: var(--spacing-ui-4); }
+.settings-sections > [data-selected] .section-title {
+  color: var(--settings-action-ink);
+  width: fit-content;
+  background: var(--settings-action-fill);
+  border-radius: var(--radius-md);
+  padding-inline: var(--spacing-ui-2);
+}
 .settings-nav { display: grid; gap: var(--spacing-ui-1); }
 .settings-nav a {
   display: flex;

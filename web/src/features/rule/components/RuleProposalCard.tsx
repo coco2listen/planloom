@@ -77,6 +77,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
   const card = useRef<HTMLElement>(null);
   const heading = useId();
   const rejection = useId();
+  const consequence = useId();
   const api = usePendingChangeReview<RuleProposal>(change.pendingChangeId);
   const key = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
@@ -146,6 +147,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
     id={'proposal-' + change.pendingChangeId} tabIndex={-1}>
     <div>
       <p className="text" id={heading}>{inScope(scope, body)}</p>
+      {isPending && <p className="rule-proposal-impact" id={consequence}>{impact}</p>}
       {isPending && change.possiblyStale && <p role="status">规则在提议后有修改，请重新校验。</p>}
       {isPending && confirmBlock && <p role="status">
         {confirmBlock === 'GOAL_NOT_ACTIVE' ? '目标恢复进行中后可以确认。' : '成果证明补齐后可以确认。'}
@@ -159,7 +161,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
       {isPending ? <>
         {change.allowedActions.includes('REJECT') && <button type="button" className="quiet" disabled={unavailable || !!busy}
           onClick={() => setDialog('reject')}>拒绝</button>}
-        <button type="button" className="primary" disabled={unavailable || !!busy || !change.allowedActions.includes('CONFIRM')}
+        <button type="button" className="primary" aria-describedby={consequence} disabled={unavailable || !!busy || !change.allowedActions.includes('CONFIRM')}
           onClick={() => void submit('CONFIRM')}>{busy === 'CONFIRM' ? '执行中…' : actionLabel}</button>
       </> : <button type="button" className="quiet" onClick={onDismiss}>知道了</button>}
     </div>

@@ -130,6 +130,7 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   overflow-wrap: anywhere;
 }
 .goal-summary-entry[data-field="description"] .goal-summary-body { color: var(--color-page-day-secondary); }
+.goal-summary-label { color: var(--color-ui-secondary); font-size: 12px; font-weight: 600; }
 .goal-summary-lines {
   display: grid;
   gap: var(--spacing-ui-1);
@@ -249,6 +250,7 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   color: var(--color-page-day-text);
   background: transparent;
 }
+.goal-phase-scroll-hint { display: flex; justify-content: flex-end; align-items: center; gap: 6px; color: var(--color-ui-secondary); font-size: 12px; }
 .goal-phase-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
 .goal-phase-route {
   position: relative;

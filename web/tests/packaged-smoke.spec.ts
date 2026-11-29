@@ -13,7 +13,7 @@ async function observeDocument(page: Page, response: Response | null, heading: s
   const { pathname, search } = new URL(page.url())
   const contentType = response?.headers()['content-type']?.split(';')[0]
   const titleText = (await title.getAttribute('aria-label') ?? await title.innerText()).replace(/\s+/g, ' ').trim()
-  return `${pathname}${search} | ${response?.status()} ${contentType} | ${titleText}`
+  return `${pathname}${search} | ${response?.status()} ${contentType} | ${titleText} | ${await page.title()}`
 }
 
 test.describe('空规划空间的打包版首页', () => {

@@ -30,7 +30,7 @@ function healthUpdatedAt() {
 }
 
 export function MainLayout() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const router = useRouter();
   // 导航时先更新 location，再更新路由匹配；从同一份 location 判断路径与分类。
   const inSettings = pathname === '/settings';
@@ -198,14 +198,14 @@ export function MainLayout() {
     if (recoverInSettings) void router.navigate({ to: '/settings', search: { category: 'data' }, replace: true });
   }, [recoverInSettings, pathname, settingsCategory, router]);
 
-  if (!service && (!inSchedule || health.isPending)) return <main className="page-frame">{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
+  if (!service && (!inSchedule || health.isPending)) return <main className="page-frame"><title>Planloom</title>{health.isPending ? '正在连接 Planloom…' : <Feedback error={health.error} retry={() => void health.refetch()}>
     {unavailable ? '服务不可用。暂无可用数据。' : '服务异常。暂无可用数据。'}
   </Feedback>}</main>;
-  if (ready && !inSettings && !preserveOutlet && !workspaceReady) return <main className="page-frame">
+  if (ready && !inSettings && !preserveOutlet && !workspaceReady) return <main className="page-frame"><title>Planloom</title>
     {planning.isError ? <Feedback error={planning.error} retry={() => void planning.refetch()} />
       : '正在读取规划空间…'}
   </main>;
-  if ((switchingWorkspace && !inSettings) || recoverInSettings) return <main className="page-frame">正在读取规划空间…</main>;
+  if ((switchingWorkspace && !inSettings) || recoverInSettings) return <main className="page-frame"><title>Planloom</title>正在读取规划空间…</main>;
   const connectionState = unavailable || (inSchedule && abnormal) ? 'unavailable'
     : abnormal ? 'degraded' : verifying ? 'verifying' : 'connected';
   const { label, Icon } = connectionStates[connectionState];
@@ -227,14 +227,15 @@ export function MainLayout() {
           <Link to="/goals" {...navLabel('目标', goalCount)} search={{}}><Goal size={16} aria-hidden="true" /><span className="topbar-nav-label">目标</span>{goalCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{goalCount}</span>}</Link>
           <Link to="/tasks" {...navLabel('任务', taskCount)} search={{}}><ListTodo size={16} aria-hidden="true" /><span className="topbar-nav-label">任务</span>{taskCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{taskCount}</span>}</Link>
           <Link to="/schedule" {...navLabel('作息')} search={{}}><MoonStar size={16} aria-hidden="true" /><span className="topbar-nav-label">作息</span></Link>
-          <Link to="/rules" {...navLabel('规则与决策', ruleCount)}><Workflow size={16} aria-hidden="true" /><span className="topbar-nav-label">规则与决策</span>{ruleCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{ruleCount}</span>}</Link>
+          <Link to="/rules" {...navLabel('规则与决策', ruleCount)}><Workflow size={16} aria-hidden="true" /><span className="topbar-nav-label"><span className="topbar-nav-full">规则与决策</span>
+            <span className="topbar-nav-short">{hash === 'decisions' || hash.startsWith('decision-') ? '决策' : '规则'}</span></span>{ruleCount > 0 && <span className="pending-change-nav-badge" aria-hidden="true">{ruleCount}</span>}</Link>
           <Link to="/stats" {...navLabel('统计')} search={{}}><ChartSpline size={16} aria-hidden="true" /><span className="topbar-nav-label">统计</span></Link>
         </nav>
         <div className="topbar-actions">
           <button className="connection" data-status={connectionState} onClick={refresh} aria-label={label + '，刷新状态'}>
             <Icon size={16} aria-hidden="true" />{label}
           </button>
-          <Link to="/settings" search={abnormal && !inSettings ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
+          <Link to="/settings" activeOptions={{ includeSearch: false }} search={abnormal && !inSettings ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
       </header>}
       <DeletionNoticeContext.Provider value={announceDeletion}>

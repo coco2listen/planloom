@@ -104,7 +104,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
     {data && current && <>
       <header className="schedule-heading">
         <div className="schedule-title-group">
-          <h1>作息</h1>
+          <h1 className="sr-only">作息</h1>
           <span role="status" className="inline-flex">
             {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
               : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>

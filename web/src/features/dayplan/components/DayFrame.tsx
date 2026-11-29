@@ -4,15 +4,16 @@ import { zhCN } from 'date-fns/locale';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CornerUpLeft, CornerUpRight, Info, Plus } from 'lucide-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { DropdownMenu } from 'radix-ui';
+import { z } from 'zod';
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { BusinessDayVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
-import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 import { Calendar } from '../../../components/ui/calendar';
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Input } from '../../../components/ui/input';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { DaySidebar } from './DaySidebar';
 import '../../../components/common/list-filters.css';
 import './day.css';
@@ -20,6 +21,7 @@ import './day-plan-header.css';
 
 const localFormatters = new Map<string, Intl.DateTimeFormat>();
 const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });
+const isoDate = z.iso.date();
 
 export function formatLocal(instant: string, zone: string) {
   let formatter = localFormatters.get(zone);
@@ -75,29 +77,29 @@ type PlanActions = {
   create?: PlanActionButton;
 };
 
-export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, compactPicker, review, headingRef, planActions }: {
+export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, view = 'plan', headingRef, planActions }: {
   day: BusinessDayVO;
   badge?: string;
   badgeTone?: string;
   badgesAfter?: ReactNode;
   summary?: ReactNode;
   controls?: ReactNode;
-  compactPicker?: boolean;
-  review?: boolean;
+  view?: 'plan' | 'draft' | 'review';
   headingRef?: Ref<HTMLHeadingElement>;
   planActions?: PlanActions;
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
+  const to = view === 'draft' ? '/day/$date/draft' : view === 'review' ? '/day/$date/review' : '/day/$date';
   const businessSettings = useGetBusinessDaySettings();
   const today = day.relation === 'TODAY' ? date : businessSettings.data?.data.data.currentBusinessDay.businessDate;
   function go(next: string) {
-    if (next) void navigate({ to: review ? '/day/$date/review' : '/day/$date', params: { date: next } });
+    if (next !== date) void navigate({ to, params: { date: next } });
   }
   const [year, month, number] = date.split('-');
   const weekday = weekdayFormatter.format(new Date(date + 'T12:00:00Z'));
   const dateLabel = `${year}年${Number(month)}月${Number(number)}日`;
-  if (planActions) return <header className="day-plan-header">
+  return <header className="day-plan-header">
     <div className="day-plan-header-row">
       <h1 ref={headingRef} tabIndex={-1} className="sr-only">{Number(number)}日 {weekday}</h1>
       <div className="day-plan-date-nav" role="group" aria-label="日期导航">
@@ -105,57 +107,54 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
           <Button type="button" variant="outline" size="icon-sm" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}>
             <ChevronLeft aria-hidden size={16} />
           </Button>
-          <PlanDatePicker date={date} today={today} onChange={go}>
+          <PlanDatePicker date={date} today={today} latest={view === 'review' ? today : undefined} onChange={go}>
             <time dateTime={date}><strong>{dateLabel}</strong><span>{weekday}</span></time>
           </PlanDatePicker>
-          <Button type="button" variant="outline" size="icon-sm" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}>
+          <Button type="button" variant="outline" size="icon-sm" aria-label="后一天"
+            disabled={view === 'review' && day.relation === 'TODAY'} onClick={() => go(shiftDate(date, 1))}>
             <ChevronRight aria-hidden size={16} />
           </Button>
         </div>
         <Button type="button" variant="outline" size="sm" aria-current={day.relation === 'TODAY' ? 'date' : undefined}
-          onClick={() => void navigate({ to: '/day' })}>今天</Button>
+          disabled={!today} onClick={() => { if (today) go(today); }}>今天</Button>
       </div>
-      <PlanHeaderActions date={date} {...planActions} />
+      {planActions ? <PlanHeaderActions date={date} {...planActions} /> : <div className="day-actions day-header-controls">{controls}</div>}
     </div>
-  </header>;
-
-  return <header className="day-date">
-    <div className="muted day-caption">{year} 年 {Number(month)} 月</div>
-    <div className="day-row">
-      <h1 ref={headingRef} tabIndex={-1}>{Number(number)}日 <small>{weekday}</small></h1>
+    {(badge || badgesAfter || summary) && <div className="day-actions day-header-summary">
       {badge && <span className="day-badge" data-tone={badgeTone}>{badge}</span>}
       {badgesAfter}
-      <nav className="day-actions" aria-label="日期导航">
-        <button className="button-secondary day-icon" aria-label="前一天" onClick={() => go(shiftDate(date, -1))}><ChevronLeft aria-hidden size={16} /></button>
-        <button className="button-secondary day-icon" aria-label="后一天" onClick={() => go(shiftDate(date, 1))}><ChevronRight aria-hidden size={16} /></button>
-        <button className={day.relation === 'TODAY' ? 'day-today' : 'button-secondary'} onClick={() => review && today ? go(today) : void navigate({ to: '/day' })}>今天</button>
-        <BusinessDatePicker iconOnly={compactPicker} label="选择日期" value={date} today={today} onChange={go} />
-      </nav>
-      <div className="day-actions day-header-controls">{controls}</div>
-    </div>
-    <div className="day-summary muted">{summary}</div>
+      {summary && <div className="day-summary muted">{summary}</div>}
+    </div>}
   </header>;
 }
 
-function PlanDatePicker({ date, today, onChange, children }: {
+function PlanDatePicker({ date, today, latest, onChange, children }: {
   date: string;
   today?: string;
+  latest?: string;
   onChange: (date: string) => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<Date>(() => new TZDate(`${date}T00:00:00Z`, 'UTC'));
+  const selected = new TZDate(`${date}T00:00:00Z`, 'UTC');
   const [month, setMonth] = useState<Date>(selected);
+  const [typedDate, setTypedDate] = useState('');
   const previousMonth = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const todayDate = today ? new TZDate(`${today}T00:00:00Z`, 'UTC') : undefined;
   const BackToCurrentMonth = todayDate && month < todayDate ? CornerUpRight : CornerUpLeft;
 
+  const isAllowedDate = (input: string) => isoDate.safeParse(input).success && (!latest || input <= latest);
+
+  function choose(next: string) {
+    setOpen(false);
+    onChange(next);
+  }
+
   return <Dialog open={open} onOpenChange={next => {
     if (next) {
-      const originalDate = new TZDate(`${date}T00:00:00Z`, 'UTC');
-      setSelected(originalDate);
-      setMonth(originalDate);
+      setMonth(selected);
+      setTypedDate('');
     }
     setOpen(next);
   }}>
@@ -169,8 +168,10 @@ function PlanDatePicker({ date, today, onChange, children }: {
       onOpenAutoFocus={event => event.preventDefault()}>
       <DialogTitle className="sr-only">选择业务日期</DialogTitle>
       <div className="day-plan-calendar-body">
-        <Calendar mode="single" required selected={selected} onSelect={setSelected} month={month} onMonthChange={setMonth}
-          timeZone="UTC" today={todayDate}
+        <Calendar mode="single" required selected={selected} onSelect={day => {
+          if (day) choose(formatISO(day, { representation: 'date' }));
+        }} month={month} onMonthChange={setMonth}
+          timeZone="UTC" today={todayDate} disabled={latest ? { after: new TZDate(`${latest}T00:00:00Z`, 'UTC') } : undefined}
           modifiers={today ? undefined : { today: [] }} locale={zhCN} weekStartsOn={1} hideNavigation autoFocus
           classNames={{ months: 'flex flex-wrap items-start justify-between gap-5 w-full', month: 'flex flex-col items-center min-w-0 flex-1' }}
           labels={{ labelDayButton: (day, modifiers) => [
@@ -190,13 +191,14 @@ function PlanDatePicker({ date, today, onChange, children }: {
           {todayDate && !isSameMonth(todayDate, month) && <Button type="button" variant="ghost" size="icon-sm" aria-label="回到本月"
             onClick={() => { previousMonth.current?.focus(); setMonth(todayDate); }}><BackToCurrentMonth aria-hidden size={16} /></Button>}
         </div>
-        <div className="day-plan-calendar-actions">
-          <DialogClose asChild><Button type="button" variant="outline" size="sm">取消</Button></DialogClose>
-          <Button type="button" size="sm" onClick={() => {
-            setOpen(false);
-            onChange(formatISO(selected, { representation: 'date' }));
-          }}>应用</Button>
-        </div>
+        <Input type="text" className="day-plan-date-input" inputMode="numeric" maxLength={10} spellCheck={false}
+          autoComplete="off" aria-label="输入业务日期（年-月-日）" placeholder="YYYY-MM-DD"
+          aria-invalid={typedDate.length === 10 && !isAllowedDate(typedDate) || undefined} value={typedDate}
+          onChange={event => {
+            const input = event.currentTarget.value.replace(/[–—]/g, '-');
+            setTypedDate(input);
+            if (isAllowedDate(input)) choose(input);
+          }} />
       </footer>
     </DialogContent>
   </Dialog>;

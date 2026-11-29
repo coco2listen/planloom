@@ -6,8 +6,10 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   await prepareWorkspace(page, service.url)
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const viewports = [
-    { width: 360, height: 800 }, { width: 375, height: 800 }, { width: 390, height: 844 },
+    { width: 320, height: 844 }, { width: 360, height: 800 }, { width: 375, height: 800 }, { width: 390, height: 844 },
     { width: 700, height: 900 }, { width: 701, height: 900 }, { width: 735, height: 900 },
+    { width: 539, height: 844 }, { width: 540, height: 844 },
+    { width: 759, height: 900 }, { width: 760, height: 900 },
     { width: 1366, height: 768 }, { width: 1440, height: 900 },
   ]
   const views = [
@@ -21,6 +23,7 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
     const ready = path === '/rules' ? page.getByRole('main', { name: '规则与决策' }) : page.locator('h1').first()
     await ready.waitFor()
     const widths = []
+    const activeLabels = new Set<string>()
     for (const size of viewports) {
       await page.setViewportSize(size)
       const overflow = await page.evaluate(async () => {
@@ -30,8 +33,10 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
         return root.scrollWidth - root.clientWidth
       })
       widths.push(overflow)
+      const label = nav.locator('[aria-current="page"] .topbar-nav-label')
+      activeLabels.add(await label.isVisible() ? await label.innerText() : '')
     }
-    results.push([view, widths])
+    results.push({ view, overflow: widths, activeLabels: [...activeLabels], landmarks: await page.getByRole('main').count() })
   }
   expect(JSON.stringify(results) + '\n').toMatchSnapshot('shell-narrow-root-overflow.json')
 })
@@ -55,6 +60,23 @@ test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', asy
     result.push({ width, stops })
   }
   expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
+})
+
+test('当前日入口读取失败时可直接重试业务日期', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const endpoint = '**/api/settings/business-day'
+  await page.route(endpoint, route => route.fulfill({ status: 500, contentType: 'text/plain', body: '' }))
+  await page.goto(service.url + '/day')
+  const main = page.getByRole('main')
+  await main.getByRole('alert').waitFor()
+  const failed = await main.ariaSnapshot()
+  const connection = await page.locator('.topbar .connection').getAttribute('aria-label')
+  await page.unroute(endpoint)
+  const read = page.waitForResponse(endpoint)
+  await main.getByRole('button', { name: '重新读取' }).click()
+  await page.waitForURL('**/day/2026-11-19')
+  expect(JSON.stringify({ failed, connection, status: (await read).status(), path: new URL(page.url()).pathname }, null, 2)
+    + '\n').toMatchSnapshot('shell-business-day-retry.json')
 })
 
 test('已转交前端的未知路径可键盘返程，服务旧书签返回 HTTP 404', async ({ page, service }) => {

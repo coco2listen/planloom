@@ -295,13 +295,75 @@ test('日计划正式视觉 · 未来日期有待审核草稿', async ({ page, s
   await page.keyboard.press('Escape');
   await calendar.waitFor({ state: 'hidden' });
   const focusReturned = await calendarButton.evaluate(element => element === document.activeElement);
+  async function choosePreviousDay(destination: string) {
+    await calendarButton.press('Enter');
+    await calendar.waitFor();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**' + destination);
+    await calendarButton.waitFor();
+    return new URL(page.url()).pathname;
+  }
+  const planDate = await choosePreviousDay('/day/2026-11-16');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: '后一天', exact: true }).click();
+  await page.waitForURL('**/day/' + target);
+  await page.getByRole('link', { name: '审阅草稿', exact: true }).click();
+  await page.waitForURL('**/day/' + target + '/draft');
   await calendarButton.press('Enter');
-  await calendar.waitFor();
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('Enter');
-  await calendar.getByRole('button', { name: '应用', exact: true }).click();
+  await calendar.getByRole('textbox', { name: '输入业务日期（年-月-日）' }).fill('2026-11-16');
+  await page.waitForURL('**/day/2026-11-16/draft');
+  const draftDate = new URL(page.url()).pathname;
+  await page.evaluate(() => history.back());
+  await page.waitForURL('**/day/' + target + '/draft');
+  const publish = page.getByRole('button', { name: '发布草稿', exact: true });
+  const reason = page.getByRole('button', { name: '1 项排程冲突', exact: true });
+  await reason.waitFor();
+  const blocked = await publish.isDisabled();
+  const inFirstViewport = await reason.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= innerHeight;
+  });
+  const conflictId = await page.evaluate(async date => {
+    const response = await fetch('/api/days/' + date + '/draft');
+    return (await response.json()).data.schedulingConflicts[0].planItemIds[0] as string;
+  }, target);
+  await reason.press('Enter');
+  const focusedConflict = await page.evaluate(id => document.activeElement?.closest('article')?.id === 'draft-' + id, conflictId);
+  const conflictRow = page.locator('#draft-' + conflictId);
+  const conflictType = conflictRow.getByRole('button', { name: '计划时段重叠', exact: true });
+  const detailTarget = await conflictType.getAttribute('aria-controls');
+  await conflictType.click();
+  const fullConflict = await page.locator('#' + detailTarget).textContent();
+  await conflictRow.getByRole('button', { name: /^修改/ }).click();
+  const editor = page.getByRole('dialog', { name: '修改草稿计划项' });
+  const start = editor.getByLabel('开始时刻');
+  await start.fill(target + 'T18:01');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const backgroundDate = await page.locator('.day-plan-date-trigger').boundingBox();
+  if (!backgroundDate) throw new Error('需要可见的日期栏');
+  await page.mouse.click(backgroundDate.x + backgroundDate.width / 2, backgroundDate.y + backgroundDate.height / 2);
+  const dateWhileEditing = new URL(page.url()).pathname;
+  const retainedValue = await start.inputValue();
+  await editor.getByRole('button', { name: '取消', exact: true }).click();
+  const warning = await editor.getByRole('status').textContent();
+  const leave = page.getByRole('alertdialog', { name: '有未保存的修改' });
+  await page.evaluate(() => history.back());
+  await leave.getByRole('button', { name: '继续编辑', exact: true }).click();
+  await leave.waitFor({ state: 'hidden' });
+  await page.waitForURL('**/day/' + target + '/draft');
+  const retainedAfterBack = await start.inputValue();
+  const backDestination = new URL(page.url()).pathname;
+  await page.evaluate(() => history.forward());
+  await leave.getByRole('button', { name: '放弃并离开', exact: true }).click();
+  await page.waitForURL('**/day/2026-11-16/draft');
+  await editor.waitFor({ state: 'hidden' });
+  const forwardDestination = new URL(page.url()).pathname;
+  await page.getByRole('link', { name: '返回日计划', exact: true }).click();
   await page.waitForURL('**/day/2026-11-16');
-  await page.getByRole('heading', { name: '16日 星期一' }).waitFor();
+  const returned = new URL(page.url()).pathname;
+  await page.goto(service.url + '/day/2026-11-16/review');
+  const reviewDate = await choosePreviousDay('/day/2026-11-15/review');
   const result = {
     writes: [created.status, moved],
     date: plan.day.businessDate,
@@ -312,7 +374,9 @@ test('日计划正式视觉 · 未来日期有待审核草稿', async ({ page, s
       webEditedAfter: plan.draftSummary.latestAiRevision.webEditedAfter,
     },
     viewport,
-    datePicker: { focusReturned, day: new URL(page.url()).pathname.split('/').pop() },
+    datePicker: { focusReturned, planDate, draftDate, returned, reviewDate },
+    conflictShortcut: { blocked, inFirstViewport, focusedConflict, fullConflict },
+    unsavedEditor: { dateWhileEditing, retainedValue, warning, retainedAfterBack, backDestination, forwardDestination },
   };
   expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot('dayplan-pending-formal.json');
 });

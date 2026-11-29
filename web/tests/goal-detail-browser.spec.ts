@@ -54,6 +54,12 @@ test('目标详情保留本月投入，标题与菜单同区且没有重复进�
 
   await page.setViewportSize({ width: 390, height: 844 })
   const phaseTrigger = page.getByRole('button', { name: /^求职冲刺，/ })
+  const route = page.locator('.goal-phase-scroll')
+  const routeHint = page.getByText('横向滚动查看完整阶段路线')
+  await routeHint.waitFor()
+  const graph = { hint: await routeHint.innerText(), keyboardTarget: await route.getAttribute('tabindex'),
+    edges: await route.locator('.goal-phase-edges path[marker-end]').count() }
+  await page.screenshot({ path: info.outputPath('phase-route-390-start.png'), animations: 'disabled' })
   await phaseTrigger.focus()
   await page.keyboard.press('Enter')
   const panel = page.getByRole('dialog', { name: '求职冲刺' })
@@ -62,13 +68,14 @@ test('目标详情保留本月投入，标题与菜单同区且没有重复进�
     pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     panelOverflow: node.scrollWidth - node.clientWidth,
   }))
+  await page.screenshot({ path: info.outputPath('phase-route-390-end.png'), animations: 'disabled' })
   await page.keyboard.press('Escape')
   await panel.waitFor({ state: 'hidden' })
   await phaseTrigger.and(page.locator(':focus')).waitFor()
   const navigation = page.getByRole('navigation', { name: '主导航' })
   await navigation.getByRole('link', { name: '统计' }).focus()
   const navigationFocus = await page.evaluate(() => document.activeElement?.textContent)
-  expect(JSON.stringify({ ...mobile, navigationFocus }, null, 2) + '\n').toMatchSnapshot('goal-detail-mobile.json')
+  expect(JSON.stringify({ ...mobile, navigationFocus, graph }, null, 2) + '\n').toMatchSnapshot('goal-detail-mobile.json')
 })
 
 test('阶段路线从分支汇合，并能从退出条件定位里程碑', async ({ page, service }, info) => {

@@ -33,7 +33,7 @@ export function GoalSummary({ goal }: { goal: GoalDetail['goal'] }) {
           <Icon aria-hidden="true" />
         </div>
         <div className="goal-summary-body">
-          <h3 className="sr-only">{label}</h3>
+          <h3 className="goal-summary-label">{label}</h3>
           <SummaryText value={value} />
           {locked && <span className="goal-summary-locked">已锁定</span>}
         </div>

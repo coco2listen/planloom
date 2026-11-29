@@ -2,7 +2,7 @@ import { DeletionNoticeContext } from '../../../components/common/DesignFeedback
 import { useServiceUnavailable } from '../../settings/api/health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
-import { Calendar, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { TransportError } from '../../../lib/http';
@@ -66,7 +66,9 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
 
   function locate(target: ReviewSelection) {
     setSelection(target);
-    document.getElementById(`review-${target.kind}-${target.id}`)?.scrollIntoView({ block: 'nearest' });
+    const row = document.getElementById(`review-${target.kind}-${target.id}`);
+    row?.querySelector<HTMLElement>('.day-item-title')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
   }
 
   const createActivity = canCreateActivity && <button className="day-create-activity" type="button"
@@ -74,12 +76,13 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} compactPicker review headingRef={heading}
+    <DateBar day={day} view="review" headingRef={heading}
       badge={confirmation ? '复盘 · 已确认' : '复盘 · 未确认'}
       badgeTone={confirmation ? 'confirmed' : undefined}
       badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
+        {past && <span className="day-total">业务日已结束，计划已冻结</span>}
         <span className="day-total">共 {formalPlan.itemCount} 项</span>
         <span className="day-counts">{(['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const).map(status =>
           <span data-status={status} key={status}>{statusLabels[status]} {items.filter(row => row.item.execution.status === status).length}</span>)}</span>
@@ -101,33 +104,28 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
     <ConnectionReadStatus time={readAt} />
     {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
+    <div className="review-priorities">
+      <ReviewOverview data={data} />
+      {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} timerZone={timerZone} locate={locate}
+        disabled={timerCommandsDisabled}
+        correct={segment => void commands.correctReminder(segment.segmentId)}
+        stop={segment => void commands.run(stopTimerAction(segment))} />}
+      {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
+    </div>
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
       <ReviewTimeline data={data} selection={active} select={locate} now={now} />
       <div className="day-main">
-        {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} timerZone={timerZone} locate={locate}
-          disabled={timerCommandsDisabled}
-          correct={segment => void commands.correctReminder(segment.segmentId)}
-          stop={segment => void commands.run(stopTimerAction(segment))} />}
-        {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
-        <ReviewOverview data={data} />
-        <section className="panel day-plan-card">
+        {(formalPlan || items.length > 0) && <section className="panel day-plan-card">
           <div className="day-panel-title">
             <h2>计划项</h2>
-            <div className="day-actions">
-              {formalPlan && createActivity}
-              {formalPlan && <small className="muted">{past ? '业务日已结束，计划已冻结' : '计划层修改请在日计划中进行'}</small>}
-            </div>
+            {!items.length && <small className="muted">此业务日期没有计划项</small>}
           </div>
-          {items.length === 0 && <div className="day-empty"><Calendar size={24} aria-hidden />
-            <p>{formalPlan ? '此业务日期没有计划项' : '该日没有正式计划'}</p>
-            {!formalPlan && <small className="muted">可以只针对下方的计划外活动复盘。</small>}</div>}
           <div className="day-item-list">{items.map(row => <ReviewPlanRow key={row.item.planItemId}
             row={row} zone={zone} running={runningTimer} select={setSelection} selected={planItem === row.item} />)}</div>
-        </section>
+        </section>}
         <section className="panel day-plan-card">
-          <div className="day-panel-title"><span className="review-section-title"><h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
-            <small className="muted">不改变正式计划</small></span>
-            {!formalPlan && createActivity}
+          <div className="day-panel-title"><h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
+            {createActivity}
           </div>
           <div className="day-item-list">{unplannedActivities.map(row =>
             <ReviewActivityRow key={row.unplannedActivityId} activity={row} zone={zone}
@@ -222,32 +220,28 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
   const hasPlannedActual = formalPlan != null || summary.itemsWithRecords > 0;
   const stats = [
     { label: '计划预计时长', value: summary.plannedMinutes == null ? null : summary.plannedMinutes * 60,
-      caption: formalPlan ? day.planLayerFrozen ? `最后有效正式版本第 ${formalPlan.versionNo} 版`
-        : undefined : '该日没有正式计划'  },
+      show: summary.plannedMinutes != null },
     { label: '计划内实际投入', value: hasPlannedActual ? summary.plannedActualSeconds : null,
-      caption: hasPlannedActual ? `${summary.itemsWithRecords} 项计划项有记录` : '该日没有正式计划' },
-    { label: '计划外实际投入', value: summary.unplannedActualSeconds, caption: `${summary.unplannedActivityCount} 条计划外活动` },
-    { label: '总实际投入', value: summary.totalActualSeconds, caption: hasPlannedActual
-      ? day.planLayerFrozen ? '计划内与计划外之和' : undefined : '只有计划外投入' },
-  ];
+      show: hasPlannedActual },
+    { label: '计划外实际投入', value: summary.unplannedActualSeconds, show: true },
+    { label: '总实际投入', value: summary.totalActualSeconds, show: hasPlannedActual },
+  ].filter(stat => stat.show);
+  const delta = summary.plannedMinutes == null ? null : summary.plannedActualSeconds - summary.plannedMinutes * 60;
+  const difference = delta == null ? null : delta === 0 ? '计划内投入与预计相同'
+    : `计划内投入比预计${delta > 0 ? '多' : '少'} ${duration(Math.abs(delta))}`;
   return <section className="panel review-overview">
     <header><h2>复盘概况</h2>
       <small>{day.relation === 'TODAY'
-        ? `业务日至${formatLocal(day.endAt, day.zoneId).slice(0, 10) === day.businessDate ? '' : '次日'} ${displayTime(day.endAt, day.zoneId)} 结束${formalPlan ? '' : '，数字随记录更新'}`
+        ? `业务日至${formatLocal(day.endAt, day.zoneId).slice(0, 10) === day.businessDate ? '' : '次日'} ${displayTime(day.endAt, day.zoneId)} 结束`
         : `业务日已于 ${endDate(day.endAt, day.zoneId)} 结束`}</small>
     </header>
     <dl>{stats.map(stat => <div key={stat.label}>
       <dt>{stat.label}</dt>
       <dd>{stat.value == null ? '—' : duration(stat.value)}</dd>
-      {stat.caption && <small>{stat.caption}</small>}
     </div>)}</dl>
-    <small>{formalPlan ? day.planLayerFrozen
-      ? '计划预计时长按业务日结束时最后有效的正式版本计算，补录与修正执行记录不改变它；实际投入按最新有效记录计算。'
-      : '计划预计时长以业务日结束时最后有效的正式版本为准。'
-      : hasPlannedActual ? '该日没有正式计划，实际投入计入当天开始的执行记录。'
-        : '该日没有正式计划，只针对计划外活动复盘；计划外活动不参与预计与实际对比。'}
-      {summary.unfinishedSince && <> {summary.unfinishedSegmentCount} 个未结束的执行时段（{displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</>}
-    </small>
+    {difference && <p className="review-investment-delta">{difference}</p>}
+    {summary.unfinishedSince && <small>{summary.unfinishedSegmentCount} 个未结束的执行时段（
+      {displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</small>}
   </section>;
 }
 
@@ -338,11 +332,11 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
     id={`review-UNPLANNED_ACTIVITY-${activity.unplannedActivityId}`}>
     <div className="day-activity-time">{single?.endedAt ? displayRange({ startAt: single.startedAt, endAt: single.endedAt }, zone)
       : valid.length ? `${valid.length} 个时段` : '—'}
-      <small>{activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}</small></div>
+    </div>
     <div>
       {activity.review && <span className="day-badge day-review-badge">复习 · 第 {activity.review.round} 轮</span>}
       <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
-        onClick={() => select({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId })}>{activity.name}</button>
+        aria-pressed={selected} onClick={() => select({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId })}>{activity.name}</button>
       <small>{activity.activityTag.name} · {activity.scheduleTimeRange ? '作息安排'
         : activity.task ? `关联任务：${activity.task.name}` : '未关联任务'}</small>
     </div>

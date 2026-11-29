@@ -198,3 +198,31 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
   expect(JSON.stringify({ due, warns, sequence, taskTitle, taskStatus }, null, 2) + '\n')
     .toMatchSnapshot('task-completion-detail-browser.json');
 });
+
+test('前置任务未完成时仍可手动完成，后续任务随之满足依赖', async ({ page, service }, info) => {
+  const { createTask, data } = await goalTestSession(page, service);
+  const prerequisite = await createTask({ name: '复核原始资料' });
+  const taskId = await createTask({ name: '提交汇总', dependencies: [{ dependsOnTaskId: prerequisite }] });
+  const successor = await createTask({ name: '分发汇总', dependencies: [{ dependsOnTaskId: taskId }] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + '/tasks/' + taskId);
+  const scope = page.getByText('前置未完成 · 暂不可排程或开始执行', { exact: true });
+  await scope.waitFor();
+  await page.screenshot({ path: info.outputPath('dependency-390.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '确认任务完成', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  const impact = await dialog.getByText('任务依赖', { exact: true }).locator('..').innerText();
+  await page.screenshot({ path: info.outputPath('completion-impact-390.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '撤销完成', exact: true }).waitFor();
+  const [before, completed, after] = await Promise.all([prerequisite, taskId, successor].map(id => data('GET', '/tasks/' + id)));
+  expect(JSON.stringify({
+    impact,
+    predecessorStatus: before.task.status,
+    completedStatus: completed.task.status,
+    successorStatus: after.task.status,
+    successorDependencySatisfied: after.predecessors[0].satisfied,
+  }, null, 2) + '\n').toMatchSnapshot('task-completion-with-dependencies.json');
+});

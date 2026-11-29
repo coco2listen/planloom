@@ -95,7 +95,7 @@ test('目标详情平铺任务并对照任务页、归属和完成进度', async
   const comparisonRows = page.locator('.comparison-table tr[data-id]')
   await comparisonRows.first().waitFor({ timeout: 3000 })
   const taskPage = await comparisonRows.evaluateAll(rows => rows.map(row => {
-    const badges = [...row.querySelectorAll('.comparison-badges > span')].map(badge => badge.textContent)
+    const badges = [...row.querySelectorAll('.comparison-badges > span:not([role="img"])')].map(badge => badge.textContent)
     const completed = row.querySelector('[role="img"][aria-label="已完成"]')
     return { id: row.getAttribute('data-id'), name: row.querySelector('a.task-link')?.textContent,
       status: completed ? '已完成' : badges.find(badge => badge !== '已归档' && badge !== '待确认') ?? '待办',

@@ -210,12 +210,12 @@ export function DayPlanPage({ date }: { date: string }) {
       || !drawerContent.current.contains(document.activeElement))) focusDrawer();
   }, [drawer]);
 
-  if (!data) return <div className="day-page page-frame">
+  if (!data) return <main className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert" className="day-alert">{errorMessage(plan.error)}
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>
       : <p role="status">正在读取日计划…</p>}
-  </div>;
+  </main>;
 
   const { day, items, formalPlan, runningTimer, draftSummary, scheduleTrack, freeSlots, unplannedActivities, scheduleActivities } = data;
   const zone = day.zoneId;
@@ -515,7 +515,7 @@ export function DayPlanPage({ date }: { date: string }) {
       select={selectItem} inDrawer={!inlineDetails} />;
   }
 
-  return <div className="day-page day-formal-page page-frame">
+  return <main className="day-page day-formal-page page-frame">
     <DateBar day={day} headingRef={heading}
       planActions={{
         schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
@@ -600,9 +600,7 @@ export function DayPlanPage({ date }: { date: string }) {
           <div className="day-item-list">{unplannedActivities.map((activity) => <article key={activity.unplannedActivityId}
             className="day-item day-activity" data-selected={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
             data-tone={(activity.activityTag.colorKey ?? activity.activityTag.builtinCode)?.toLowerCase()}>
-            <div className="day-activity-time">{activityTime(activity, zone)}
-              <small>{displayActivityDuration(activity.actualSeconds)}</small>
-            </div>
+            <div className="day-activity-time">{activityTime(activity, zone)}</div>
             <div>
               <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
                 aria-pressed={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
@@ -671,5 +669,5 @@ export function DayPlanPage({ date }: { date: string }) {
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
     {forms.map((form, index) => <DayDialog key={form.dialogId} action={form} close={() => closeForm(form.dialogId)} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
-  </div>;
+  </main>;
 }

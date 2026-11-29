@@ -10,7 +10,7 @@ export const Route = createFileRoute('/goals/')({
 function GoalList() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  return <GoalListPage search={search} change={(next, replace) => {
+  return <><title>目标 · Planloom</title><GoalListPage search={search} change={(next, replace) => {
     void navigate({ search: next, replace, resetScroll: false });
-  }} />;
+  }} /></>;
 }

@@ -133,11 +133,34 @@
       "endVisible": true
     },
     {
+      "width": 390,
+      "overflow": 0,
+      "scrolled": true,
+      "nameStayedVisible": true,
+      "endVisible": true
+    },
+    {
       "width": 320,
       "overflow": 0,
       "scrolled": true,
       "nameStayedVisible": true,
       "endVisible": true
+    }
+  ],
+  "compact": [
+    {
+      "width": 390,
+      "horizontalOverflow": 0,
+      "actual": "60",
+      "actualInViewport": true,
+      "displaysEmptyDeadline": false
+    },
+    {
+      "width": 320,
+      "horizontalOverflow": 0,
+      "actual": "60",
+      "actualInViewport": true,
+      "displaysEmptyDeadline": false
     }
   ]
 }
