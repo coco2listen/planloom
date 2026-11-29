@@ -53,6 +53,7 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [notice, setNotice] = useState<LaunchNotice>();
   const [confirmation, setConfirmation] = useState<UpdateLaunchModeDTO>();
+  const [confirmationOpen, setConfirmationOpen] = useState(false);
   const requestLocked = useRef(false);
   const panel = useRef<HTMLElement>(null);
   const data = read.data?.data.data;
@@ -132,7 +133,7 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
   function submit(request: UpdateLaunchModeDTO) {
     if (requestLocked.current) return;
     requestLocked.current = true;
-    setConfirmation(undefined);
+    setConfirmationOpen(false);
     write.mutate(request);
   }
 
@@ -140,8 +141,10 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
     setNotice(undefined);
     if (target === expectedMode) return;
     const request = { mode: target, expectedMode };
-    if (expectedMode === 'UNRECOGNIZED') setConfirmation(request);
-    else submit(request);
+    if (expectedMode === 'UNRECOGNIZED') {
+      setConfirmation(request);
+      setConfirmationOpen(true);
+    } else submit(request);
   }
 
   async function actOnNotice() {
@@ -192,19 +195,19 @@ export function RuntimePanel({ connected }: { connected: boolean }) {
             </div>
           </FieldRow>
         </dl>
-        {detailsOpen && <Dialog title="服务诊断" design className="settings-surface settings-diagnostic-dialog"
+        <Dialog open={detailsOpen} reading title="服务诊断" design className="settings-surface settings-diagnostic-dialog"
           close={() => setDetailsOpen(false)}>
           <RuntimeDetails data={data} />
-        </Dialog>}
+        </Dialog>
       </>}
     </section>
-    {confirmation && <Dialog title="重写系统启动配置？" design showDesignClose={false}
-      className="settings-surface runtime-recovery-dialog" close={() => setConfirmation(undefined)}>
+    {confirmation && <Dialog open={confirmationOpen} onClosed={() => setConfirmation(current => current === confirmation ? undefined : current)} title="重写系统启动配置？" design showDesignClose={false}
+      className="settings-surface runtime-recovery-dialog" close={() => setConfirmationOpen(false)}>
       <dl className="details-list settings-diagnostic-list">
         <FieldRow label="启动方式">{modeNames[confirmation.mode]}</FieldRow>
       </dl>
       <div className="row justify-end">
-        <Button variant="outline" onClick={() => setConfirmation(undefined)}>取消</Button>
+        <Button variant="outline" onClick={() => setConfirmationOpen(false)}>取消</Button>
         <Button disabled={disabled} onClick={() => submit(confirmation)}>确认恢复</Button>
       </div>
     </Dialog>}

@@ -21,8 +21,8 @@ export function HistoryCard({ type, id, entries }: { type: 'GOAL' | 'TASK'; id: 
   </section>;
 }
 
-export function EntityHistory({ type, id, trigger = '变更历史', heading = false, showChevron = false }: {
-  type: HistoryEntityType; id: string; trigger?: string; heading?: boolean; showChevron?: boolean;
+export function EntityHistory({ type, id, trigger = '变更历史', heading = false, showChevron = false, inline = false }: {
+  type: HistoryEntityType; id: string; trigger?: string; heading?: boolean; showChevron?: boolean; inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const history = useEntityHistory(type, id, open);
@@ -40,8 +40,8 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
     if (!open || history.hasNextPage || items.length <= previous.index || previous.trigger?.isConnected
       || document.activeElement !== document.body) return;
     const firstNew = list.current?.children.item(previous.index);
-    if (firstNew instanceof HTMLElement) firstNew.focus();
-  }, [history.hasNextPage, history.isFetchNextPageError, history.isFetchingNextPage, items.length, open]);
+    if (firstNew instanceof HTMLElement) firstNew.focus({ preventScroll: inline });
+  }, [history.hasNextPage, history.isFetchNextPageError, history.isFetchingNextPage, inline, items.length, open]);
 
   function loadMore() {
     if (paging.current || history.isFetchingNextPage) return;
@@ -50,37 +50,44 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
     void history.fetchNextPage();
   }
 
+  const historyContent = <>
+    {rule && <p className="muted entity-history-help">「当前」标记现在生效的正文与适用范围。AI 提议按提议时间列出，并显示处理结果。历史规划按当时的版本解释。</p>}
+    {history.isPending && <div role="status">
+      <p className={goal ? 'sr-only' : 'muted'}>正在读取变更历史…</p>
+      {goal && <Skeleton className="h-12 w-full" />}
+    </div>}
+    {history.data && items.length === 0 && <p className="muted">暂无变更历史</p>}
+    <ol className="entity-history-list" ref={list}>
+      {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} expanded rule={rule} />)}
+    </ol>
+    {history.error && <Feedback error={history.error} retry={() => {
+      if (history.isFetchNextPageError) loadMore();
+      else void history.refetch();
+    }} />}
+    {history.hasNextPage && <button type="button" className="entity-history-trigger" aria-disabled={history.isFetchingNextPage || undefined}
+      onClick={loadMore}>{history.isFetchingNextPage ? '正在加载…' : '加载更多'}</button>}
+  </>;
+
+  if (inline) return <details className="task-detail-collapse task-detail-history-entry" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{trigger}<ChevronRight size={16} aria-hidden="true" /></summary>
+    <section className="entity-history-inline" aria-label={trigger}>{historyContent}</section>
+  </details>;
+
   return <Dialog modal={modal} open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
       <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">
         {trigger}{showChevron && <ChevronRight size={14} aria-hidden="true" />}
       </button>
     </DialogTrigger>
-    <DialogContent className="entity-history-dialog" data-entity={type} aria-describedby={undefined} showCloseButton={false}
-      overlayClassName={modal ? 'ui-dialog-scrim' : undefined}>
+    <DialogContent className="entity-history-dialog reading-surface" data-entity={type} aria-describedby={undefined} showCloseButton={false}
+      overlayClassName={modal ? 'ui-dialog-scrim reading-surface' : undefined}>
       <header>
         <DialogTitle>变更历史</DialogTitle>
         {modal ? <DialogClose asChild>
           <Button type="button" className="goal-detail-text-action" variant="ghost" size="sm">关闭</Button>
         </DialogClose> : <DialogClose type="button" aria-label="关闭" className="entity-history-close"><X size={16} aria-hidden="true" /></DialogClose>}
       </header>
-      <div className="entity-history-scroll">
-        {rule && <p className="muted entity-history-help">「当前」标记现在生效的正文与适用范围。AI 提议按提议时间列出，并显示处理结果。历史规划按当时的版本解释。</p>}
-        {history.isPending && <div role="status">
-          <p className={goal ? 'sr-only' : 'muted'}>正在读取变更历史…</p>
-          {goal && <Skeleton className="h-12 w-full" />}
-        </div>}
-        {history.data && items.length === 0 && <p className="muted">暂无变更历史</p>}
-        <ol className="entity-history-list" ref={list}>
-          {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} expanded rule={rule} />)}
-        </ol>
-        {history.error && <Feedback error={history.error} retry={() => {
-          if (history.isFetchNextPageError) loadMore();
-          else void history.refetch();
-        }} />}
-        {history.hasNextPage && <button type="button" className="entity-history-trigger" aria-disabled={history.isFetchingNextPage || undefined}
-          onClick={loadMore}>{history.isFetchingNextPage ? '正在加载…' : '加载更多'}</button>}
-      </div>
+      <div className="entity-history-scroll">{historyContent}</div>
       {rule && <footer className="muted">历史版本只读。要使用旧内容，重新编辑正文或调整适用范围。</footer>}
     </DialogContent>
   </Dialog>;

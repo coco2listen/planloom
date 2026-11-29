@@ -1,0 +1,119 @@
+/* Radix 用 animationend 决定何时移除表面。视觉属性使用 transition，
+   这样在退出过程中重新打开，同一节点会从屏幕上的位置直接反向。 */
+@keyframes surface-presence { from { --presence: 0; } to { --presence: 1; } }
+
+:where([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+  [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"],
+  [data-radix-popper-content-wrapper] > [data-side]) {
+  --surface-scale: 1;
+  --surface-rest: none;
+  --surface-x: 0px;
+  --surface-y: 0px;
+  --surface-enter: 180ms;
+  --surface-exit: 120ms;
+  --surface-ease: cubic-bezier(.23,1,.32,1);
+}
+:where([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+  --surface-scale: .985;
+}
+:where([data-radix-popper-content-wrapper] > [data-side]) {
+  --surface-scale: .98;
+  --surface-enter: 140ms;
+  --surface-exit: 90ms;
+  transform-origin: var(--radix-popper-transform-origin);
+}
+:where([data-slot="alert-dialog-content"]) {
+  --surface-rest: -50% -50%;
+  --surface-x: -50%;
+  --surface-y: -50%;
+}
+
+.reading-surface {
+  --surface-scale: 1;
+  --surface-enter: 120ms;
+  --surface-exit: 0s;
+}
+
+/* 出场中改用键盘或打开减少动态效果时，仍向 Presence 送达结束事件。 */
+:where([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+  [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"],
+  [data-radix-popper-content-wrapper] > [data-side])[data-state="closed"] {
+  animation: surface-presence 0s;
+  pointer-events: none !important;
+  html:not([data-input="pointer"]) & { display: none; }
+  @media (prefers-reduced-motion: reduce) { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] :where([data-slot="dialog-content"], [data-slot="alert-dialog-content"],
+    [data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"],
+    [data-radix-popper-content-wrapper] > [data-side]) {
+    transition-property: opacity, scale, translate;
+    transition-duration: var(--surface-enter);
+    transition-timing-function: var(--surface-ease);
+    &[data-state="open"] {
+      opacity: 1;
+      scale: none;
+      translate: var(--surface-rest);
+      @starting-style {
+        opacity: 0;
+        scale: var(--surface-scale);
+        translate: var(--surface-x) var(--surface-y);
+      }
+    }
+    &[data-state="closed"] {
+      opacity: 0;
+      scale: var(--surface-scale);
+      translate: var(--surface-x) var(--surface-y);
+      transition-duration: var(--surface-exit);
+      animation-duration: var(--surface-exit);
+    }
+  }
+
+  html[data-input="pointer"] :where(.button-primary, .button-danger):not([data-size="icon-sm"]) {
+    transition: scale 100ms cubic-bezier(.23,1,.32,1), background-color 100ms ease;
+    &:active:not(:disabled, [aria-disabled="true"]) { scale: .98; transition-duration: 0s; }
+  }
+  html[data-input="pointer"] :where(.ui-detail-list > summary svg, [data-slot="switch-thumb"]) {
+    transition-duration: 120ms;
+    transition-property: transform, translate;
+    transition-timing-function: cubic-bezier(.77,0,.175,1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+  }
+  .animate-spin, .animate-pulse { animation: none !important; }
+}
+
+.ui-toast[data-state="closed"] { animation: surface-presence 0s; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .ui-toast[data-kind="success"] {
+    transition: opacity 140ms cubic-bezier(.23,1,.32,1), translate 140ms cubic-bezier(.23,1,.32,1);
+    &[data-state="open"] {
+      @starting-style { opacity: 0; translate: 0 4px; }
+    }
+    &[data-state="closed"] { translate: 0 4px; transition-duration: 90ms; animation-duration: 90ms; }
+  }
+}
+
+html:not([data-input="pointer"]) :is([data-slot="switch"], [data-slot="switch-thumb"]) {
+  transition: none;
+}
+html[data-input="pointer"] [data-kind="error"][data-slot="alert-dialog-content"] {
+  transition: none;
+}
+@keyframes skeleton-threshold { from { opacity: 0; } to { opacity: 1; } }
+:is(.rule-loading, .decision-loading) > span, .settings-loading > div {
+  animation: skeleton-threshold 300ms step-end;
+}
+
+html[data-input="pointer"] :where(button:enabled, a[href], [role="menuitem"]):active:not([aria-disabled="true"]) {
+  filter: brightness(.94);
+}
+html[data-input="keyboard"] :where(button, a, input, [role="switch"], [role="switch"] *, [data-slot="switch-thumb"]) {
+  transition-duration: 0s;
+}

@@ -121,6 +121,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
   unavailable, today, scroller, highlighted, createAction, onOpen, onFocus }: ComparisonProps) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState(false);
+  const [filterSearch, setFilterSearch] = useState<TaskListSearch>();
   const searchBox = useRef<HTMLInputElement>(null);
   const filterTrigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
@@ -154,7 +155,10 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
             disabled={unavailable} onChange={event => change({ ...search, q: event.target.value || undefined }, true)} />
         </label>
         <div className="comparison-actions">
-          <button ref={filterTrigger} type="button" className="comparison-control" aria-haspopup="dialog" disabled={unavailable} onClick={() => setFilter(true)}>筛选</button>
+          <button ref={filterTrigger} type="button" className="comparison-control" aria-haspopup="dialog" disabled={unavailable} onClick={() => {
+            setFilterSearch(search);
+            setFilter(true);
+          }}>筛选</button>
           <SelectMenu label={fields[sort]} accessibleLabel={'排序字段：' + fields[sort]} values={fields} current={sort} disabled={unavailable}
             onChange={value => change({ ...search, sort: value as TaskSort })} align="end" />
           <button type="button" className="comparison-control comparison-direction" aria-label={'排序方向：' + direction} disabled={unavailable}
@@ -224,7 +228,13 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
           : <button type="button" className="comparison-control" data-task-focus-fallback onClick={clear}>清除搜索与筛选</button>}
     </div>}
     {!libraryEmpty && !unavailable && <p className="comparison-count" role="status">{total === undefined ? '正在读取任务…' : `共 ${total} 项`}</p>}
-    {filter && <ComparisonFilter search={search} goals={goals} tags={tags} close={() => setFilter(false)} apply={next => { change(next); setFilter(false); }} />}
+    {filterSearch && <ComparisonFilter search={filterSearch} open={filter} goals={goals} tags={tags}
+      close={() => setFilter(false)} apply={next => { change(next); setFilter(false); }}
+      onClosed={() => setFilterSearch(undefined)}
+      restoreFocus={() => {
+        if (!filter) filterTrigger.current?.focus({ preventScroll: true });
+        return false;
+      }} />}
   </section>;
 }
 
@@ -248,8 +258,9 @@ function comparisonCriteria(search: TaskListSearch, goals: Map<string, string>, 
   ].flatMap(({ label, patch }) => label ? [{ label, patch }] : []);
 }
 
-function ComparisonFilter({ search, goals, tags, close, apply }: {
-  search: TaskListSearch; goals: Map<string, string>; tags: Record<string, string>; close: () => void; apply: (next: TaskListSearch) => void;
+function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, restoreFocus }: {
+  search: TaskListSearch; open: boolean; goals: Map<string, string>; tags: Record<string, string>; close: () => void;
+  onClosed: () => void; apply: (next: TaskListSearch) => void; restoreFocus: () => boolean;
 }) {
   const [draft, setDraft] = useState<TaskListSearch>(() => ({ ...search,
     deadlineFrom: search.deadlineFrom === earliestDate ? undefined : search.deadlineFrom,
@@ -259,7 +270,8 @@ function ComparisonFilter({ search, goals, tags, close, apply }: {
   const tag = [draft.activityTagIds, draft.includeUntagged && untagged].filter(Boolean).join(',');
   const update = (patch: Partial<TaskListSearch>) => setDraft(current => ({ ...current, ...patch }));
   const clear = () => setDraft({ q: search.q, sort: search.sort, direction: search.direction });
-  return <Dialog title="筛选任务" className="comparison-dialog comparison-filter" close={close} dismissOutside>
+  return <Dialog open={open} title="筛选任务" className="comparison-dialog comparison-filter"
+    close={close} onClosed={onClosed} restoreFocus={restoreFocus} dismissOutside>
     <form onSubmit={event => {
       event.preventDefault();
       apply(draft.deadline === 'RANGE'

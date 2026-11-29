@@ -33,9 +33,12 @@ export function ScheduleLeaveConfirmation({ blocker, discard }: {
   blocker: ReturnType<typeof useScheduleLeaveConfirmation>;
   discard: () => void;
 }) {
-  if (blocker.status !== 'blocked') return null;
-  return <DesignAlert title="有未保存的改动" action="放弃并离开" confirm={() => { discard(); blocker.proceed(); }}
-    cancel="留下" onCancel={blocker.reset} danger>
+  const blocked = blocker.status === 'blocked';
+  return <DesignAlert title="有未保存的改动" open={blocked} action="放弃并离开" confirm={() => {
+    if (!blocked) return;
+    discard();
+    blocker.proceed();
+  }} cancel="留下" onCancel={blocked ? blocker.reset : undefined} danger>
     离开后，未保存的作息改动将丢失。
   </DesignAlert>;
 }

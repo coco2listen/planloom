@@ -202,7 +202,7 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
           }
         }} />}
     </section>
-    {notice && noticeOpen && <DesignAlert kind="error" className="settings-surface" title={notice.title}
+    {notice && <DesignAlert open={noticeOpen} kind="error" className="settings-surface" title={notice.title}
       objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{effectiveLabel(date)}</time></li>)}
       onClose={() => setNoticeOpen(false)}
       fallbackFocus={() => {

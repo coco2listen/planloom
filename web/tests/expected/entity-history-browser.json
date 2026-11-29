@@ -40,6 +40,14 @@
       ]
     },
     {
+      "route": "goals",
+      "width": 390,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
       "route": "tasks",
       "width": 1440,
       "value": [
@@ -56,6 +64,14 @@
       ]
     },
     {
+      "route": "tasks",
+      "width": 390,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
       "route": "rules",
       "width": 1440,
       "value": [
@@ -66,6 +82,14 @@
     {
       "route": "rules",
       "width": 1366,
+      "value": [
+        0,
+        0
+      ]
+    },
+    {
+      "route": "rules",
+      "width": 390,
       "value": [
         0,
         0

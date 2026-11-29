@@ -78,6 +78,12 @@ test('阶段路线从分支汇合，并能从退出条件定位里程碑', async
   await phase.click()
   const panel = page.getByRole('dialog', { name: '项目实践' })
   await panel.waitFor()
+  const motion = () => panel.evaluate(node => {
+    const style = getComputedStyle(node)
+    return { x: style.getPropertyValue('--surface-x').trim(), scale: style.getPropertyValue('--surface-scale').trim(),
+      duration: style.transitionDuration }
+  })
+  const desktopMotion = await motion()
   const panelText = await panel.getByText('基础 · 已完成', { exact: true }).textContent()
   const nextText = await panel.getByText('求职冲刺 · 未开始', { exact: true }).textContent()
   await info.attach('阶段路线面板', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
@@ -101,7 +107,15 @@ test('阶段路线从分支汇合，并能从退出条件定位里程碑', async
   const unassigned = page.getByRole('button', { name: '完成 50 道 MySQL 面试题', exact: true })
   await unassigned.click()
   const independent = await page.getByText('未归入阶段', { exact: true }).textContent()
-  expect(JSON.stringify({ nodes, panelText, nextText, restored, milestone, independent }, null, 2) + '\n')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await phase.click()
+  const narrowMotion = await motion()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const reducedMotion = await panel.evaluate(node => getComputedStyle(node).transitionDuration)
+  await page.keyboard.press('Escape')
+  await phase.and(page.locator(':focus')).waitFor()
+  expect(JSON.stringify({ nodes, panelText, nextText, restored, milestone, independent,
+    desktopMotion, narrowMotion, reducedMotion }, null, 2) + '\n')
     .toMatchSnapshot('goal-detail-phase.json')
 })
 

@@ -129,8 +129,9 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
 
 test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
-  await page.setViewportSize({ width: 390, height: 740 })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
   await page.goto(service.url + '/tasks?q=原筛选')
   const firstEmpty = await page.getByText('还没有任务', { exact: true }).textContent()
   const search = page.getByRole('searchbox', { name: '搜索名称' })
@@ -143,10 +144,10 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   const validation = { message: await dialog.getByRole('alert').textContent(), name: await name.inputValue() }
   await name.fill('快速筛选新任务')
   await create.click()
-  const toast = page.locator('.task-toast')
+  const toast = page.locator('.task-toast:not([hidden])')
   const view = toast.getByRole('link', { name: '查看', exact: true })
   await view.waitFor()
-  await toast.hover()
+  await page.clock.fastForward(4500)
   const hidden = await toast.getByRole('status').textContent()
   const filter = async (value: string) => {
     const read = page.waitForResponse(response => {
@@ -160,7 +161,8 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   await filter('新任务')
   const row = page.getByRole('link', { name: '快速筛选新任务', exact: true })
   await row.waitFor()
-  const visible = { status: await toast.getByRole('status').textContent(), actions: await view.count(),
+  const visible = { status: await page.getByRole('status').filter({ hasText: /^已新建独立任务$/ }).textContent(), actions: await view.count(),
+    highlighted: await row.evaluate(node => node.closest('tr')?.getAttribute('data-highlighted')),
     focus: await search.evaluate(node => node === document.activeElement) }
   await filter('仍不匹配')
   await view.waitFor()

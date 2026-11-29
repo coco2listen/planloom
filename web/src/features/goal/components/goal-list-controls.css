@@ -46,9 +46,15 @@
 .goal-list-control { justify-content: center; }
 .goal-list-control svg, .goal-list-search svg { flex: none; }
 
-.goal-list-control:is(:hover:not(:disabled), [data-active], [aria-expanded="true"]) {
+.goal-list-control:is([data-active], [aria-expanded="true"]) {
   border-color: var(--goal-control-accent);
   color: var(--goal-control-selected);
+}
+@media (hover: hover) and (pointer: fine) {
+  .goal-list-control:hover:not(:disabled) {
+    border-color: var(--goal-control-accent);
+    color: var(--goal-control-selected);
+  }
 }
 
 .goal-list-control:focus-visible,
@@ -185,12 +191,17 @@
 }
 
 .goal-filter-option svg { flex: none; visibility: hidden; }
-.goal-filter-option:hover,
-.goal-filter-choice:hover .goal-filter-option,
 .goal-filter-option[aria-pressed="true"],
 .goal-filter-choice input:checked + .goal-filter-option {
   border-color: var(--goal-control-accent);
   color: var(--goal-control-selected);
+}
+@media (hover: hover) and (pointer: fine) {
+  .goal-filter-option:hover,
+  .goal-filter-choice:hover .goal-filter-option {
+    border-color: var(--goal-control-accent);
+    color: var(--goal-control-selected);
+  }
 }
 
 .goal-filter-option[aria-pressed="true"] svg,
@@ -233,3 +244,5 @@
 @media (max-width: 359px) {
   .goal-filter-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Radix 的 modal Popover 退场期间仍禁用外部指针，保留原触发按钮可重新打开。 */
+body:has(.goal-filter-popover[data-state="closed"]) .goal-filter-trigger { pointer-events: auto; }

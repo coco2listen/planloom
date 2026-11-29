@@ -17,9 +17,14 @@
   color: var(--color-page-day-secondary);
 }
 
-.day-formal-page .day-view-actions > button:is(:hover, [aria-expanded=true]),
-.day-timeline-drawer .day-drawer-heading > button:hover {
+.day-formal-page .day-view-actions > button[aria-expanded=true] {
   background-color: #eef0ed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .day-formal-page .day-view-actions > button:hover,
+  .day-timeline-drawer .day-drawer-heading > button:hover {
+    background-color: #eef0ed;
+  }
 }
 
 .day-view-actions > button svg,
@@ -51,11 +56,21 @@
   color: var(--color-page-day-text);
   font-size: 14px;
   line-height: 20px;
-  transition: border-color 100ms;
 }
 
 .day-ordered-timeline .day-formal-plan-item[data-status=COMPLETED] { background: var(--day-tone, var(--color-label-free)); }
-.day-formal-plan-item:where([data-plan-item]):hover {
+@media (hover: hover) and (pointer: fine) {
+  .day-formal-plan-item:where([data-plan-item]):hover {
+    border-color: color-mix(in srgb, var(--day-plan-tag-accent) 62%, var(--color-page-day-formal-border));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .day-formal-plan-item:where([data-selected=false]:not(:active)) {
+    transition: border-color 100ms ease;
+  }
+}
+
+.day-formal-plan-item:where([data-plan-item]):active {
   border-color: color-mix(in srgb, var(--day-plan-tag-accent) 62%, var(--color-page-day-formal-border));
 }
 .day-formal-plan-item[data-selected=true] {
@@ -131,7 +146,9 @@
   line-height: 20px;
 }
 .day-formal-plan-item .day-timer-button:disabled { opacity: .5; }
-.day-formal-plan-item .day-timer-button:not(:disabled):hover { background: #eef0ed; }
+@media (hover: hover) and (pointer: fine) {
+  .day-formal-plan-item .day-timer-button:not(:disabled):hover { background: #eef0ed; }
+}
 .day-formal-plan-item .day-timer-control .day-timer-button[data-running=true] {
   border-color: var(--color-page-day-accent);
   color: var(--color-page-day-ink);
@@ -228,7 +245,9 @@
 
 .day-timeline-entry button:not(:disabled) { cursor: pointer; }
 .day-timeline-slot { padding-inline: 8px; border: 1px dashed var(--color-page-day-formal-border); }
-.day-timeline-slot:hover:enabled { border-color: var(--color-page-day-field-border); }
+@media (hover: hover) and (pointer: fine) {
+  .day-timeline-slot:hover:enabled { border-color: var(--color-page-day-field-border); }
+}
 .day-timeline-slot svg { flex: none; }
 .day-timeline-activity {
   min-block-size: 32px;
@@ -286,8 +305,4 @@
   .day-formal-plan-item { grid-template-columns: 76px minmax(0, 1fr) auto; }
   .day-formal-plan-item .day-item-title { font-size: 14px; }
   .day-formal-plan-item .day-plan-time { font-size: 12px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .day-formal-plan-item { transition: none; }
 }

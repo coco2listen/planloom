@@ -50,7 +50,9 @@ button.integration-directory-path > span {
 }
 
 input.integration-directory-path { inline-size: 12.5rem; }
-button.integration-directory-path:hover:not(:disabled) { border-color: var(--settings-action-border); }
+@media (hover: hover) and (pointer: fine) {
+  button.integration-directory-path:hover:not(:disabled) { border-color: var(--settings-action-border); }
+}
 .integration-directory-row[data-missing] button.integration-directory-path { border-color: var(--integration-missing); }
 .integration-directory-controls > input.integration-directory-path[aria-invalid="true"] { border-color: var(--color-destructive); }
 
@@ -74,8 +76,10 @@ button.integration-directory-path:hover:not(:disabled) { border-color: var(--set
   white-space: nowrap;
 }
 
-.integration-directory-copy:hover,
-.integration-text-action:hover:not(:disabled) { background: var(--settings-action-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .integration-directory-copy:hover,
+  .integration-text-action:hover:not(:disabled) { background: var(--settings-action-hover); }
+}
 
 .integration-project-meta {
   display: flex;

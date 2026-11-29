@@ -13,6 +13,7 @@
     }
   ],
   "invalid": "- alertdialog \"新位置必须与当前规划空间、应用目录和日志目录分开\":\n  - heading \"新位置必须与当前规划空间、应用目录和日志目录分开\" [level=2]\n  - list:\n    - listitem: <隔离目录>/workspace\n  - button \"关闭\"",
+  "fastEscape": "<隔离目录>/replacement",
   "blockedBeforeConfirmation": true,
   "cancelFocused": true,
   "danger": "- alertdialog \"将永久删除旧目录\":\n  - heading \"将永久删除旧目录\" [level=2]\n  - code: <隔离目录>/workspace\n  - term: 新位置\n  - definition: <隔离目录>/replacement\n  - text: 旧目录完整路径\n  - textbox \"旧目录完整路径\"\n  - button \"取消\"\n  - button \"永久删除\" [disabled]",

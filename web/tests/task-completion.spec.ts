@@ -2,12 +2,85 @@ import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
 import { openDayExecution } from './day-plan-interactions';
 import { prepareWorkspace, test } from './isolated-server'
+import { goalTestSession } from './goal-detail-fixture';
 
 async function data(response: APIResponse) {
   const body = await response.json();
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${JSON.stringify(body)}`);
   return body.data;
 }
+
+test('任务完成与撤销共用对话框外壳，并在回执后只重试读回', async ({ page, service }) => {
+  const { createTask } = await goalTestSession(page, service);
+  const id = await createTask({ name: '核对交互完成流程', completionCriteria: '确认写入与读回' });
+  const path = '/tasks/' + id;
+  await page.goto(service.url + path);
+  const trigger = page.getByRole('button', { name: '确认任务完成', exact: true });
+  const dialog = page.getByRole('dialog');
+  const next = dialog.getByRole('button', { name: '查看影响', exact: true });
+  const previous = dialog.getByRole('button', { name: '上一步', exact: true });
+  const impact = dialog.getByRole('heading', { name: '本次操作的影响' });
+  const focused = page.locator(':focus');
+  const interaction = [];
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
+    await trigger.click();
+    await dialog.getByText('确认写入与读回').waitFor();
+    await dialog.evaluate(node => node.setAttribute('data-tested-shell', 'true'));
+    await page.locator('[data-slot="dialog-overlay"]').evaluate(node => node.setAttribute('data-tested-overlay', 'true'));
+    await next.focus();
+    await page.keyboard.press('Enter');
+    const forwardFocus = await impact.and(focused).textContent();
+    const sameShell = await dialog.getAttribute('data-tested-shell');
+    const sameOverlay = await page.locator('[data-slot="dialog-overlay"]').getAttribute('data-tested-overlay');
+    await previous.focus();
+    await page.keyboard.press('Enter');
+    const backwardFocus = await next.and(focused).textContent();
+    await page.keyboard.press('Escape');
+    const returnedFocus = await trigger.and(focused).textContent();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    interaction.push({ width, forwardFocus, sameShell, sameOverlay, backwardFocus, returnedFocus, overflow });
+  }
+
+  let writes = 0;
+  let allowReadBack = false;
+  await page.route('**/api' + path + '/complete', async route => {
+    const response = await route.fetch({ maxRetries: 0 });
+    writes++;
+    await route.fulfill({ response });
+  });
+  await page.route('**/api' + path, async route => {
+    if (writes && !allowReadBack) {
+      await route.fulfill({ status: 503, contentType: 'application/problem+json',
+        json: { title: '暂时无法读取', status: 503, detail: '暂时无法读取' } });
+    } else {
+      await route.continue();
+    }
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await next.click();
+  const confirm = dialog.getByRole('button', { name: '确认完成', exact: true });
+  await confirm.click();
+  const failure = await dialog.getByRole('alert').textContent();
+  const disabled = await confirm.isDisabled();
+  allowReadBack = true;
+  await dialog.getByRole('button', { name: '重新读取' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const undoTrigger = page.getByRole('button', { name: '撤销完成', exact: true });
+  await undoTrigger.and(focused).waitFor();
+  const completed = await page.locator('.task-detail-meta').getByText('已完成').textContent();
+  await undoTrigger.click();
+  await dialog.evaluate(node => node.setAttribute('data-tested-shell', 'true'));
+  await next.click();
+  const undoSameShell = await dialog.getAttribute('data-tested-shell');
+  await dialog.getByRole('button', { name: '撤销完成', exact: true }).click();
+  await trigger.and(focused).waitFor();
+  const restored = await page.locator('.task-detail-meta').getByText('待办').textContent();
+  expect(JSON.stringify({ interaction, failure, disabled, completed, undoSameShell, restored, writes }, null, 2) + '\n')
+    .toMatchSnapshot('task-completion-shell-readback.json');
+});
 
 test('任务完成保留子任务、快照五轮复习间隔并可撤销和归档', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')

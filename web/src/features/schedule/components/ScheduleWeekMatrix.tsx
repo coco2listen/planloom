@@ -1,5 +1,5 @@
 import { ChevronDown, LockKeyhole, Pencil, Undo2 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -86,18 +86,27 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   const activeCells = active ? (grid.overrides[active.anchor.column] ?? grid.base) : undefined;
   const selected = active && activeCells ? selectedCells(activeCells, active) : undefined;
   const editor = useRef<HTMLDivElement>(null);
+  const exitingPopover = useRef<HTMLDivElement>(null);
   const popoverAnchor = useRef<HTMLButtonElement>(null);
+  const previousAnchor = useRef<GridSelection>(undefined);
+  const previousForm = useRef<ReactNode>(null);
   const editorOpen = !dragRange && !!selected?.length && (!narrow || !keepGridFocus.current);
 
   function cellButton({ column, start }: GridLocation) {
     return root.current?.querySelector<HTMLButtonElement>(`[data-column="${column}"][data-start="${start}"]`);
   }
 
+  function restoreGridFocus(location: GridLocation) {
+    requestAnimationFrame(() => {
+      if (!editor.current?.closest('[data-state="open"]')) cellButton(location)?.focus({ preventScroll: true });
+    });
+  }
+
   function closeEditor(refocus = true) {
     keepGridFocus.current = false;
     editCell(undefined);
     if (refocus && active) {
-      requestAnimationFrame(() => cellButton({ column: active.anchor.column, start: active.end })?.focus({ preventScroll: true }));
+      restoreGridFocus({ column: active.anchor.column, start: active.end });
     }
   }
 
@@ -137,6 +146,21 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       },
     };
   }
+
+  const focusReopenedPopover = useEffectEvent(() => {
+    const { target, restoreCaret } = editorFocus();
+    target?.focus({ preventScroll: true });
+    restoreCaret();
+  });
+
+  useLayoutEffect(() => {
+    const node = editor.current;
+    if (!narrow && editorOpen && node && node === exitingPopover.current &&
+        !keepGridFocus.current && !node.contains(document.activeElement)) {
+      focusReopenedPopover();
+    }
+    exitingPopover.current = !narrow && !editorOpen ? node : null;
+  }, [editorOpen, narrow]);
 
   function restoreFocus(event: Event) {
     if (keepGridFocus.current) {
@@ -277,8 +301,15 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
       apply={cells => {
         applyCell(active.anchor.column, cells);
         const point = cells.find(cell => cell.start <= active.end && active.end < cell.end);
-        requestAnimationFrame(() => cellButton({ column: active.anchor.column, start: point?.start ?? active.end })?.focus({ preventScroll: true }));
+        restoreGridFocus({ column: active.anchor.column, start: point?.start ?? active.end });
       }} />;
+
+  useLayoutEffect(() => {
+    if (form && active) {
+      previousForm.current = form;
+      previousAnchor.current = active;
+    }
+  }, [form, active]);
 
   return <Popover open={!narrow && editorOpen} onOpenChange={open => { if (!open) closeEditor(); }}>
     <PopoverAnchor virtualRef={popoverAnchor} />
@@ -356,10 +387,12 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
               const style = { ...position(cell.start, cell.end), ...scheduleTagTone(tag) };
               const label = `${columnNames[column]} ${gridTime(cell.start, boundary)} – ${gridTime(cell.end, boundary)} ${tag?.name ?? '未安排'}`;
               const isAnchor = active?.anchor.column === column && active.end === cell.start;
+              const anchor = active ?? previousAnchor.current;
+              const isPopoverAnchor = anchor?.anchor.column === column && anchor.end === cell.start;
               const joinedAbove = !!cell.activity && activityEqual(cells[index - 1]?.activity ?? null, cell.activity);
               const joinedBelow = !!cell.activity && activityEqual(cells[index + 1]?.activity ?? null, cell.activity);
               return <button key={cell.start} type="button" className="schedule-cell" disabled={disabled}
-                ref={isAnchor ? popoverAnchor : undefined} data-joined-above={joinedAbove} data-joined-below={joinedBelow}
+                ref={isPopoverAnchor ? popoverAnchor : undefined} data-joined-above={joinedAbove} data-joined-below={joinedBelow}
                 data-column={column} data-start={cell.start} data-empty={!cell.activity} data-selected={chosen}
                 data-highlighted={target} aria-label={label} aria-keyshortcuts="Shift+ArrowUp Shift+ArrowDown" title={label}
                 aria-expanded={isAnchor && editorOpen}
@@ -421,15 +454,16 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
         })}
       </div>
     </section>
-    {form && (narrow
+    {narrow
       ? <Dialog title="编辑作息格子" className="schedule-grid-sheet" design showDesignClose={false}
+        open={editorOpen} overlayClassName="schedule-grid-sheet-scrim"
         close={() => closeEditor()} restoreFocus={() => false} initialFocus={() => {
           const { target, restoreCaret } = editorFocus();
           queueMicrotask(restoreCaret);
           return target;
         }}>
         <div className="schedule-sheet-content" ref={editor} onFocusCapture={event => rememberFocus(event.target as HTMLElement)}>
-          {form}
+          {form || previousForm.current}
         </div>
       </Dialog>
       : <PopoverContent side={compactEditor ? 'bottom' : 'right'} sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
@@ -439,7 +473,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
         onInteractOutside={event => {
           if (cellDirty || (event.target as HTMLElement).closest('.schedule-cell')) event.preventDefault();
         }}>
-        {form}
-      </PopoverContent>)}
+        {form || previousForm.current}
+      </PopoverContent>}
   </Popover>;
 }

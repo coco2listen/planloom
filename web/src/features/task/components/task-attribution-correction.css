@@ -11,7 +11,9 @@
   color: var(--color-primary);
   font-size: var(--text-xs);
 }
-.task-correction-trigger:hover { color: var(--color-foreground); }
+@media (hover: hover) and (pointer: fine) {
+  .task-correction-trigger:hover { color: var(--color-foreground); }
+}
 
 .task-correction-dialog { border-radius: var(--radius-lg); line-height: var(--leading-sm); }
 .task-correction-dialog .section-title { margin-bottom: 16px; font-size: var(--text-xl); line-height: var(--leading-lg); }
@@ -36,7 +38,9 @@
   border: 0;
   background: transparent;
 }
-.task-correction-dialog [data-slot="dialog-close"]:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .task-correction-dialog [data-slot="dialog-close"]:hover { background: var(--color-secondary); }
+}
 .task-correction-dialog .business-date-picker { font-size: var(--text-base); }
 .task-correction-dialog .feedback { margin-block-start: 10px; }
 .task-correction-dialog footer button { min-height: 32px; padding-block: 4px; }

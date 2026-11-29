@@ -16,7 +16,7 @@ body:has(.rules-workbench) {
   outline: 2px solid var(--color-rules-focus);
   outline-offset: 2px;
 }
-.rules-workbench :is(a, a:hover, a:focus-visible) { text-decoration: none; }
+.rules-workbench a { text-decoration: none; }
 .rules-workbench .rules-views { display: flex; align-items: center; gap: 6px; margin-bottom: 26px; }
 .rules-views a, .rules-workbench .record-filter {
   display: inline-flex; align-items: center; position: relative; cursor: pointer;
@@ -26,7 +26,9 @@ body:has(.rules-workbench) {
 .rules-workbench :is(.rules-views [aria-current=page], .record-filter:has(:checked), button.primary, .button-primary, .button-danger) {
   color: var(--color-accent-foreground); border-color: var(--color-rules-selected); font-weight: 600; background: transparent;
 }
-.rules-workbench :is(.rules-views a:hover, .record-filter:hover) { border-color: var(--color-rules-focus); }
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench :is(.rules-views a:hover, .record-filter:hover) { border-color: var(--color-rules-focus); }
+}
 .rules-workbench button { font: inherit; }
 .rules-workbench :is(.actions button, .record-actions button, .record-dialog-body button, .record-close, .record-actions a) {
   min-height: 36px; padding: 5px 12px; color: var(--color-accent-foreground); background: transparent;
@@ -57,7 +59,9 @@ body:has(.rules-workbench) {
 .rules-workbench .record-content { flex:1; min-width:0; }
 .rules-workbench .record-text { overflow-wrap:anywhere; }
 .rules-workbench .record-entry .record-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
-.rules-workbench :is(.record-entry,.record-actions a,.actions button,.record-close):hover { border-color:var(--color-rules-selected); }
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench :is(.record-entry,.record-actions a,.actions button,.record-close):hover { border-color:var(--color-rules-selected); }
+}
 .rules-workbench .rules-dialog {
   box-sizing:border-box; position:fixed; inset:0; width:min(460px,calc(100% - 32px));
   max-height:calc(100dvh - 40px); margin:auto; padding:24px; background:var(--rules-surface);
@@ -77,4 +81,30 @@ body:has(.rules-workbench) {
   .rules-workbench #review .row { flex-wrap:wrap; padding:12px 14px; gap:8px; }
   .rules-workbench #review:not(:empty) { margin-bottom:22px; }
   .rules-workbench .record-entry { padding:12px 14px; min-height:60px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion] {
+    transition: opacity 120ms, scale 120ms, display 120ms allow-discrete, overlay 120ms allow-discrete;
+    transition-timing-function: cubic-bezier(.23,1,.32,1);
+    opacity: 0;
+    scale: .985;
+    &[open] {
+      transition-duration: 180ms;
+      opacity: 1;
+      scale: none;
+      @starting-style { opacity: 0; scale: .985; }
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion]::backdrop {
+    opacity: 0;
+    transition: opacity 120ms cubic-bezier(.23,1,.32,1), display 120ms allow-discrete, overlay 120ms allow-discrete;
+  }
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion][open]::backdrop {
+    opacity: 1;
+    transition-duration: 180ms;
+    @starting-style { opacity: 0; }
+  }
 }

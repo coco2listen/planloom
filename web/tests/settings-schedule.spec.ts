@@ -176,7 +176,9 @@ test('继承列支持直接拖选和 Shift 多选，恢复整点采用小时开�
   const selectedHours = await monday.getByRole('button', { name: /星期一 (10:00|10:45|12:15) –/ }).evaluateAll(buttons =>
     buttons.map(button => button.getAttribute('aria-label')));
   await page.getByRole('button', { name: '恢复整点网格' }).click();
-  await page.getByRole('dialog', { name: '恢复整点网格？' }).getByRole('button', { name: '恢复', exact: true }).click();
+  const restoreDialog = page.getByRole('dialog', { name: '恢复整点网格？' });
+  await restoreDialog.getByRole('button', { name: '恢复', exact: true }).click();
+  await restoreDialog.waitFor({ state: 'hidden' });
   const restored = await monday.getByRole('button', { name: /星期一 (10:00|11:00|12:00) –/ }).evaluateAll(buttons =>
     buttons.map(button => button.getAttribute('aria-label')));
   const tuesday = page.getByRole('group', { name: '星期二', exact: true });
@@ -388,7 +390,9 @@ test('未安排格及业务日边界禁用对应的合并，整日格可以恢�
 
   const restore = page.getByRole('button', { name: '恢复整点网格', exact: true });
   await restore.click();
-  await page.getByRole('dialog', { name: '恢复整点网格？' }).getByRole('button', { name: '恢复', exact: true }).click();
+  const restoreDialog = page.getByRole('dialog', { name: '恢复整点网格？' });
+  await restoreDialog.getByRole('button', { name: '恢复', exact: true }).click();
+  await restoreDialog.waitFor({ state: 'hidden' });
   const restored = await base.getByRole('button').evaluateAll(buttons => ({
     count: buttons.length,
     first: buttons.at(0)?.getAttribute('aria-label'),

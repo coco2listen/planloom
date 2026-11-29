@@ -5,6 +5,7 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { Calendar, TriangleAlert } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
+import { TransportError } from '../../../lib/http';
 import { DateBar, displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../dayplan/components/DayFrame';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
@@ -17,7 +18,7 @@ import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { ReviewTimeline, type ReviewSelection } from '../components/ReviewTimeline';
 import { confirmDayReview, useGetDayReview } from '../api/dayreview';
-import type { DayReviewItemVO, DayReviewVO, PendingCheckVO } from '../types/dayreview';
+import type { DayReviewConfirmationVO, DayReviewConfirmationStateVO, DayReviewItemVO, DayReviewVO, PendingCheckVO } from '../types/dayreview';
 import './day-review.css';
 
 export function DayReviewPage({ date }: { date: string }) {
@@ -29,11 +30,13 @@ export function DayReviewPage({ date }: { date: string }) {
       : <p role="status">正在读取复盘…</p>}
   </main>;
   return <DayReviewContent key={date} date={date} data={review.data}
-    readAt={review.dataUpdatedAt} error={review.error} recheck={() => void review.refetch()} />;
+    readAt={review.dataUpdatedAt} error={review.error} recheck={() => void review.refetch()}
+    readConfirmation={async () => (await review.refetch({ throwOnError: true })).data?.confirmation} />;
 }
 
-function DayReviewContent({ date, data, error, recheck, readAt }: {
+function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation }: {
   date: string; data: DayReviewVO; readAt: number; error: unknown; recheck: () => void;
+  readConfirmation: () => Promise<DayReviewConfirmationStateVO | undefined>;
 }) {
   const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
   const refresh = useRefreshDay(date);
@@ -41,6 +44,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const announceDeletion = useContext(DeletionNoticeContext);
   const heading = useRef<HTMLHeadingElement>(null);
   const activityHeading = useRef<HTMLHeadingElement>(null);
+  const confirmationStatus = useRef<HTMLParagraphElement>(null);
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
@@ -81,13 +85,18 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
           <span data-status={status} key={status}>{statusLabels[status]} {items.filter(row => row.item.execution.status === status).length}</span>)}</span>
       </> : '无正式计划'}
       controls={<>
-        {confirmation && <p className="review-confirmation-times" role="status">
+        {confirmation && <p ref={confirmationStatus} className="review-confirmation-times" role="status" tabIndex={-1}>
           首次确认于 {displayBusinessTime(confirmation.firstConfirmedAt, zone)}
           {confirmation.lastUpdatedAt && ' · 最近更新 ' + displayBusinessTime(confirmation.lastUpdatedAt, zone)}
         </p>}
         <Link to="/day/$date" params={{ date }} className="button">返回日计划</Link>
         {!confirmation && <button type="button" className="button-primary" disabled={commandsDisabled}
-          onClick={() => commands.openForm(confirmationForm(data))}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
+          onClick={event => {
+            const trigger = event.currentTarget;
+            commands.openForm(confirmationForm(data, readConfirmation, () => {
+              (confirmationStatus.current ?? (trigger.isConnected ? trigger : heading.current))?.focus({ preventScroll: true });
+            }));
+          }}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
       </>} />
     <ConnectionReadStatus time={readAt} />
     {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
@@ -143,13 +152,23 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             reportActivityDeletion={announceDeletion} restoreActivityListFocus={() => activityHeading.current?.focus()} />)}
       </DaySidebar>
     </div>
-    {commands.forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={commands.closeForm}
+    {commands.forms.map((form, index) => <DayDialog key={form.dialogId} action={form} close={() => commands.closeForm(form.dialogId)}
       refresh={refresh} zone={zone} correctTimer={index === 0 ? commands.correctTimer : undefined} />)}
   </main>;
 }
 
-function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReviewVO): DayForm {
+function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReviewVO,
+  readConfirmation: () => Promise<DayReviewConfirmationStateVO | undefined>, restoreFocus: () => void): DayForm {
   const { businessDate, zoneId, relation } = day;
+  let receipt: DayReviewConfirmationVO | undefined;
+  async function verify() {
+    if (!receipt) return false;
+    const current = await readConfirmation();
+    if (receipt.businessDate !== businessDate || current?.firstConfirmedAt !== receipt.confirmedAt) {
+      throw new Error('确认结果还无法读回，请重新核实。');
+    }
+    return true;
+  }
   const today = relation === 'TODAY';
   const localEnd = formatLocal(day.endAt, zoneId);
   const [, month, dayOfMonth] = businessDate.split('-').map(Number);
@@ -184,7 +203,17 @@ function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReview
       </p>}
       <p>{today && '确认只代表当前的记录情况，不表示业务日已结束。'}确认后仍可补录与修正，页面会显示「复盘确认后有更新」。</p>
     </div>,
-    submit: (_, key) => confirmDayReview(businessDate, idempotencyHeaders(key)),
+    submit: async (_, key) => {
+      receipt = (await confirmDayReview(businessDate, idempotencyHeaders(key))).data.data;
+      try {
+        await verify();
+      } catch (cause) {
+        throw new TransportError(true, cause, true);
+      }
+    },
+    readResult: verify,
+    refreshAfterConflict: true,
+    restoreFocus,
   };
 }
 

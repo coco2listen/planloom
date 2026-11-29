@@ -40,6 +40,8 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const deadlineWindow = useMemo(() => allGoals.data
     ? buildGoalDeadlineWindow(allGoals.data.items, businessDate) : null, [allGoals.data, businessDate]);
   const loading = goals.isPending || goals.isPlaceholderData || (empty && (allGoals.isPending || allGoals.isPlaceholderData));
+  const coldLoading = !goals.data && goals.isPending;
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const noGoals = empty && allGoals.data?.total === 0;
   const onlySearch = search.q && !search.status && !search.includeArchived && !search.priority && !search.deadline;
   const excludesArchived = search.status === 'all' && !search.includeArchived && !search.q && !search.priority && !search.deadline;
@@ -57,6 +59,15 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     router.history.replace(location.href, { ...location.state, deletedGoal: undefined });
   });
   useEffect(() => { if (deletion) showDeletion(deletion); }, [deletion]);
+
+  useEffect(() => {
+    if (!coldLoading) {
+      setShowSkeleton(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSkeleton(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [coldLoading]);
 
   const restoreSelection = useEffectEvent((id: string, view: GoalListView | undefined) => {
     focusGoal(id, view);
@@ -147,7 +158,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
             if (event.target instanceof HTMLElement) focusedCard.current = { element: event.target, view: currentView(item.goalId) };
           }} />)}
       </ul>}
-      {loading && !goals.data?.items.length && <div className="goal-card-stack" aria-hidden="true">
+      {coldLoading && showSkeleton && <div className="goal-card-stack" aria-hidden="true">
         {[0, 1, 2].map(index => <Skeleton className="goal-card-skeleton motion-reduce:animate-none" key={index} />)}
       </div>}
       {empty && !loading && !allGoals.error && (noGoals

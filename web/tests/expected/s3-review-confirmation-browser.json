@@ -5,6 +5,10 @@
   "disabledWhilePending": true,
   "keepsPendingFocus": true,
   "staysOpenWhilePending": true,
+  "beforeReadBack": {
+    "confirmed": false,
+    "pending": true
+  },
   "confirmed": "首次确认于 11月16日 22:25",
   "confirmationAnnouncements": [
     "首次确认于 11月16日 22:25"

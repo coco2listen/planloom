@@ -9,9 +9,10 @@ import {
 import type { DayPlanVO } from '../../dayplan/types/dayplan';
 import { stopTimerForm } from '../components/ExecutionDetails';
 
-type FormStack = { scope: string; workspace?: string; forms: DayForm[] };
-const editorForms = new Map<string, DayForm[]>();
-const emptyForms: DayForm[] = [];
+type OpenDayForm = DayForm & { dialogId: string };
+type FormStack = { scope: string; workspace?: string; forms: OpenDayForm[] };
+const editorForms = new Map<string, OpenDayForm[]>();
+const emptyForms: OpenDayForm[] = [];
 
 function editorFormKey(scope: string, workspace: string) {
   return JSON.stringify([scope, workspace]);
@@ -47,7 +48,7 @@ export function useExecutionCommands(
     if (editors.length) editorForms.set(editorKey, editors);
     setStack({ scope, workspace, forms: scoped });
   }, [currentStack, editorKey, scope, workspace]);
-  function changeForms(update: (current: FormStack) => DayForm[]) {
+  function changeForms(update: (current: FormStack) => OpenDayForm[]) {
     const current = liveStack.current;
     if (current.scope !== scope) return;
     const next = { ...current, forms: update(current) };
@@ -65,14 +66,24 @@ export function useExecutionCommands(
     changeForms(current => {
       if (action.editorWorkspace && current.workspace && action.editorWorkspace !== current.workspace) return current.forms;
       const editor = action.content && (action.prepare || action.variant === 'timer-correction');
-      const form = { ...action, onTimerSegmentDeleted: reportDeletedTimerSegment };
+      const form = { ...action, dialogId: crypto.randomUUID(), onTimerSegmentDeleted: reportDeletedTimerSegment };
       return [...current.forms, editor ? {
         ...form, editorWorkspace: action.editorWorkspace ?? current.workspace, editorDraft: action.editorDraft ?? { id: crypto.randomUUID() },
       } : form];
     });
   }
 
-  const closeForm = () => changeForms(current => current.forms.slice(0, -1));
+  function closeForm(dialogId: string) {
+    const ownerWorkspace = workspace ?? currentStack?.workspace;
+    if (liveStack.current.scope === scope && liveStack.current.workspace === ownerWorkspace) {
+      changeForms(current => current.forms.filter(form => form.dialogId !== dialogId));
+    } else if (ownerWorkspace) {
+      const key = editorFormKey(scope, ownerWorkspace);
+      const editors = editorForms.get(key)?.filter(form => form.dialogId !== dialogId);
+      if (editors?.length) editorForms.set(key, editors);
+      else editorForms.delete(key);
+    }
+  }
   const resumeRecovery = () => { if (recovery && !recovery.busy) openForm(restoreDayCommand(recovery)); };
 
   function reportDeletedTimerSegment() {

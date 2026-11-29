@@ -5,6 +5,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Calendar, Clock3, FileText, PanelRightClose, PanelRightOpen, TriangleAlert, X } from 'lucide-react';
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { TimeRange } from '../../../types/business-time';
+import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../../components/ui/dialog';
 import * as api from '../api/dayplan';
@@ -32,7 +33,7 @@ declare module '@tanstack/react-router' {
 }
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY' | 'SCHEDULE_ACTIVITY'; id: string };
-type DayDrawer = 'timeline' | 'details';
+type DayDrawer = 'timeline' | 'details' | 'versions';
 type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 type PlanItemWrite = { itemId: string; body: UpdatePlanItemDTO } | { itemId?: undefined; body: CreatePlanItemDTO };
 
@@ -121,7 +122,10 @@ export function DayPlanPage({ date }: { date: string }) {
   const detailsTrigger = useRef<HTMLButtonElement>(null);
   const timelineHeading = useRef<HTMLHeadingElement>(null);
   const drawerReturn = useRef<HTMLElement | null>(null);
-  const versionsTrigger = useRef<HTMLElement | null>(null);
+  const drawerTitle = useRef<HTMLHeadingElement>(null);
+  const drawerContent = useRef<HTMLDivElement>(null);
+  const inlineDetailBody = useRef<HTMLDivElement>(null);
+  const inlineDetailScroll = useRef<{ body: Element; top: number } | null>(null);
   const announceDeletion = useContext(DeletionNoticeContext);
   const activityHeading = useRef<HTMLHeadingElement>(null);
   const { plan, tags, refresh } = useDay(date);
@@ -134,10 +138,11 @@ export function DayPlanPage({ date }: { date: string }) {
   const [detailsExpanded, setDetailsExpanded] = useState(true);
   const [drawer, setDrawer] = useState<DayDrawer | undefined>(returnView ? 'details' : undefined);
   const currentDrawer = useRef(drawer);
+  const lastDrawer = useRef(drawer);
   const inlineDetails = useViewportAtLeast(720);
   const inlineTimeline = useViewportAtLeast(1024);
   const [showVersions, setShowVersions] = useState(false);
-  const [adjustSchedule, setAdjustSchedule] = useState(false);
+  const [adjustSchedule, setAdjustSchedule] = useState<{ id: string; phase: 'open' | 'closing' | 'saved' }>();
   const { forms, pending: commandPending, recovery, checkingWorkspace, resumeRecovery, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
       refresh, async () => (await plan.refetch({ throwOnError: true })).data,
@@ -156,13 +161,14 @@ export function DayPlanPage({ date }: { date: string }) {
   const nearbyItem = returnView?.neighborIds?.map(id => data?.items.find(item => item.planItemId === id)).find(Boolean);
   function showDrawer(next?: DayDrawer) {
     currentDrawer.current = next;
+    if (next) lastDrawer.current = next;
     setDrawer(next);
   }
   useEffect(() => {
     if (inlineDetails && drawer === 'details') {
       setDetailsExpanded(true);
       showDrawer();
-    } else if (inlineTimeline && drawer === 'timeline') {
+    } else if ((inlineTimeline && drawer === 'timeline') || (inlineDetails && drawer === 'versions')) {
       showDrawer();
     }
   }, [drawer, inlineDetails, inlineTimeline]);
@@ -180,6 +186,30 @@ export function DayPlanPage({ date }: { date: string }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [data, date, returnView, returnItem, nearbyItem]);
+  useLayoutEffect(() => {
+    if (detailsExpanded && !showVersions) {
+      const saved = inlineDetailScroll.current;
+      if (saved && inlineDetailBody.current?.contains(saved.body)) saved.body.scrollTop = saved.top;
+    }
+  }, [detailsExpanded, showVersions, inlineDetails]);
+
+  function rememberDetailScroll() {
+    const body = inlineDetailBody.current?.querySelector('.day-compact-body');
+    if (body) inlineDetailScroll.current = { body, top: body.scrollTop };
+  }
+
+  function focusDrawer() {
+    const target = drawer === 'timeline' ? timelineHeading.current
+      : drawer === 'details' ? (restorePending.current && taskLink.current ? taskLink.current : detailHeading.current)
+      : drawerTitle.current;
+    (target ?? drawerContent.current)?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (drawer && drawerContent.current && (document.activeElement === drawerContent.current
+      || !drawerContent.current.contains(document.activeElement))) focusDrawer();
+  }, [drawer]);
+
   if (!data) return <div className="day-page page-frame">
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error ? <div role="alert" className="day-alert">{errorMessage(plan.error)}
@@ -477,21 +507,28 @@ export function DayPlanPage({ date }: { date: string }) {
       onKeyDown={withItems ? movePlanSelection : undefined} />;
   }
 
-  function selectVersionItem(id: string) {
-    if (!inlineDetails) setShowVersions(false);
-    selectItem(id);
-  }
+  const versionsExpanded = inlineDetails ? showVersions : drawer === 'versions';
+  const drawerView = drawer ?? lastDrawer.current;
 
-  const versions = showVersions && <PlanVersions date={date} zone={zone} close={() => setShowVersions(false)}
-    select={selectVersionItem} inDrawer={!inlineDetails} />;
+  function renderVersions() {
+    return <PlanVersions date={date} zone={zone} close={inlineDetails ? () => setShowVersions(false) : closeDrawer}
+      select={selectItem} inDrawer={!inlineDetails} />;
+  }
 
   return <div className="day-page day-formal-page page-frame">
     <DateBar day={day} headingRef={heading}
       planActions={{
-        schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(true) } : undefined,
-        versions: formalPlan ? { expanded: showVersions, onClick: () => {
-          versionsTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          setShowVersions(value => !value);
+        schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
+          id: current && current.phase !== 'saved' ? current.id : crypto.randomUUID(), phase: 'open',
+        })) } : undefined,
+        versions: formalPlan ? { expanded: versionsExpanded, onClick: () => {
+          if (inlineDetails) {
+            if (!showVersions && detailsExpanded) rememberDetailScroll();
+            setShowVersions(value => !value);
+          } else {
+            drawerReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            showDrawer('versions');
+          }
         } } : undefined,
         draft: !draftCallToAction ? { pending: Boolean(pendingDraft) } : undefined,
         review: day.relation !== 'FUTURE',
@@ -590,56 +627,49 @@ export function DayPlanPage({ date }: { date: string }) {
       </div>
       {inlineDetails && (showVersions || detail) && <aside className="day-sidebar day-plan-detail"
         aria-label={showVersions ? undefined : detailTitle}>
-        {versions}
+        {showVersions && renderVersions()}
         {detail && <>
           {!showVersions && <Button type="button" variant="ghost" size="icon-sm" className="day-detail-toggle"
             aria-label={detailsExpanded ? '收起详情' : '显示详情'} title={detailsExpanded ? '收起详情' : '显示详情'}
-            aria-controls="day-plan-detail-content" aria-expanded={detailsExpanded} onClick={() => setDetailsExpanded(value => !value)}>
+            aria-controls="day-plan-detail-content" aria-expanded={detailsExpanded} onClick={() => {
+              if (detailsExpanded) rememberDetailScroll();
+              setDetailsExpanded(value => !value);
+            }}>
             {detailsExpanded ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
           </Button>}
-          <div id="day-plan-detail-content" className="day-plan-detail-body" hidden={showVersions || !detailsExpanded}>{detail}</div>
+          <div id="day-plan-detail-content" ref={inlineDetailBody} className="day-plan-detail-body" hidden={showVersions || !detailsExpanded}>{detail}</div>
         </>}
       </aside>}
     </div>
-    {!inlineTimeline && <Dialog open={drawer === 'timeline'} onOpenChange={open => { if (!open) closeDrawer(); }}>
-      <DialogContent className="day-plan-drawer day-timeline-drawer" overlayClassName="day-drawer-overlay" aria-describedby={undefined}
-        showCloseButton={false} onCloseAutoFocus={restoreDrawerFocus} onOpenAutoFocus={event => {
-          if (!timelineHeading.current) return;
-          event.preventDefault();
-          timelineHeading.current.focus({ preventScroll: true });
-        }}>
-        <header className="day-drawer-heading">
-          <DialogTitle ref={timelineHeading} tabIndex={-1}>时间轴</DialogTitle>
-          <DialogClose asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="关闭时间轴"><X aria-hidden /></Button></DialogClose>
-        </header>
-        <div className="day-drawer-scroll">{renderTimeline()}</div>
-      </DialogContent>
-    </Dialog>}
-    {!inlineDetails && <Dialog open={drawer === 'details' && Boolean(detail) && (!restorePending.current || Boolean(returnItem))}
+    {!inlineTimeline && <Dialog open={drawer === 'timeline' || (!inlineDetails && (drawer === 'versions'
+      || (drawer === 'details' && Boolean(detail) && (!restorePending.current || Boolean(returnItem)))))}
       onOpenChange={open => { if (!open) closeDrawer(); }}>
-      <DialogContent className="day-plan-drawer day-details-drawer" overlayClassName="day-drawer-overlay" aria-describedby={undefined}
-        showCloseButton={false} onCloseAutoFocus={restoreDrawerFocus} onOpenAutoFocus={event => {
+      <DialogContent ref={drawerContent} className={`day-plan-drawer day-${drawerView ?? 'timeline'}-drawer`}
+        overlayClassName="day-drawer-overlay" aria-describedby={undefined} showCloseButton={false}
+        onPointerDownOutside={ignoreTriggerPointerOutside(timelineTrigger, detailsTrigger, drawerReturn)}
+        onCloseAutoFocus={restoreDrawerFocus} onOpenAutoFocus={event => {
           event.preventDefault();
-          (restorePending.current && taskLink.current ? taskLink.current : detailHeading.current)?.focus({ preventScroll: true });
+          focusDrawer();
         }}>
-        <DialogTitle className="sr-only">{detailTitle}</DialogTitle>
-        {detail}
+        {drawerView === 'timeline' ? <>
+          <header className="day-drawer-heading">
+            <DialogTitle ref={timelineHeading} tabIndex={-1}>时间轴</DialogTitle>
+            <DialogClose asChild><Button type="button" variant="ghost" size="icon-sm" aria-label="关闭时间轴"><X aria-hidden /></Button></DialogClose>
+          </header>
+          <div className="day-drawer-scroll">{renderTimeline()}</div>
+        </> : <>
+          <DialogTitle ref={drawerTitle} tabIndex={-1} className="sr-only">{drawerView === 'versions' ? '版本历史' : detailTitle}</DialogTitle>
+          {drawerView === 'versions' ? renderVersions() : detail}
+        </>}
       </DialogContent>
     </Dialog>}
-    {!inlineDetails && <Dialog open={showVersions} onOpenChange={open => setShowVersions(open)}>
-      <DialogContent className="day-plan-drawer day-versions-drawer" aria-describedby={undefined} showCloseButton={false}
-        onCloseAutoFocus={event => {
-          event.preventDefault();
-          if (!currentDrawer.current && canRestoreFocus(versionsTrigger.current)) versionsTrigger.current.focus({ preventScroll: true });
-        }}>
-        <DialogTitle className="sr-only">版本历史</DialogTitle>
-        {versions}
-      </DialogContent>
-    </Dialog>}
-    {adjustSchedule && <ExceptionEditor day={day} tags={enabledTags} existing={data.scheduleException}
-      suspended={commandsDisabled || !canAdjustSchedule} close={() => setAdjustSchedule(false)}
+    {adjustSchedule && <ExceptionEditor key={adjustSchedule.id} day={day} tags={enabledTags} existing={data.scheduleException}
+      open={adjustSchedule.phase === 'open'} suspended={commandsDisabled || !canAdjustSchedule}
+      close={saved => setAdjustSchedule(current => current?.id === adjustSchedule.id
+        ? { ...current, phase: saved ? 'saved' : 'closing' } : current)}
+      onClosed={() => setAdjustSchedule(current => current?.id === adjustSchedule.id && current.phase !== 'open' ? undefined : current)}
       reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
-    {forms.map((form, index) => <DayDialog key={form.editorDraft?.id ?? index} action={form} close={closeForm} refresh={refresh} zone={zone}
+    {forms.map((form, index) => <DayDialog key={form.dialogId} action={form} close={() => closeForm(form.dialogId)} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </div>;
 }

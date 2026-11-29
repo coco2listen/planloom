@@ -475,9 +475,9 @@ function ClientRow({ client, status, outcomes, active, canInstall, install, show
         {active ? '安装中…' : action}
       </Button>}
     </div>
-    {diagnosticsOpen && <Dialog title={name + ' 集成诊断'} close={() => setDiagnosticsOpen(false)} className="settings-surface" design>
+    <Dialog open={diagnosticsOpen} reading title={name + ' 集成诊断'} close={() => setDiagnosticsOpen(false)} className="settings-surface" design>
       <dl className="details-list settings-diagnostic-list">{details}</dl>
-    </Dialog>}
+    </Dialog>
   </section>;
 }
 

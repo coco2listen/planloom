@@ -27,6 +27,8 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
     await input.click({ position: { x: 34, y: 15 } })
     await minutes.waitFor()
     await minutes.focus()
+    const selectedOffset = () => minutes.getByRole('option', { selected: true }).evaluate(node =>
+      Math.round(new DOMMatrix(getComputedStyle(node).transform).m42))
     const waitCentered = (value: string) => minutes.getByRole('option', { name: value, exact: true }).evaluate(async node => {
       const deadline = performance.now() + 1500
       while (performance.now() < deadline) {
@@ -39,6 +41,10 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
     const initialCentered = await waitCentered('30')
     const neighborRotates = await minutes.getByRole('option', { name: '29', exact: true }).evaluate(node =>
       Math.abs(new DOMMatrix(getComputedStyle(node).transform).m23) > 0.1)
+    await minutes.press('End')
+    const afterEnd = { value: await input.inputValue(), offset: await selectedOffset() }
+    await input.fill('09:30')
+    await minutes.focus()
     const box = (await minutes.boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
@@ -85,16 +91,60 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
     await page.mouse.up()
     const pickedAfterRelease = (await input.inputValue()).slice(3)
     await page.mouse.move(x, y)
+    await minutes.evaluate(node => {
+      const option = node.querySelector('[aria-selected="true"]')!
+      const offset = () => new DOMMatrix(getComputedStyle(option).transform).m42
+      let before: number
+      document.addEventListener('pointerdown', () => { before = offset() }, { once: true, capture: true })
+      document.addEventListener('pointerdown', () => {
+        node.dataset.repressDisplacement = String(Math.round(offset() - before))
+      }, { once: true })
+    })
     await page.mouse.down()
-    const centeredOnRepress = await waitCentered(pickedAfterRelease)
+    const repressDisplacement = await minutes.getAttribute('data-repress-displacement')
     await page.mouse.move(x - box.width * 2, y)
     await page.mouse.up()
-    const rapidRepress = { advanced: Number(pickedAfterRelease) > 32, centeredOnRepress,
+    const rapidRepress = { advanced: Number(pickedAfterRelease) > 32, repressDisplacement,
       kept: (await input.inputValue()).slice(3) === pickedAfterRelease }
     await page.keyboard.press('Escape')
+    await wheel.waitFor({ state: 'hidden' })
     const afterEscape = { open: await wheel.isVisible(), focus: await page.evaluate(() => document.activeElement?.getAttribute('aria-label')) }
-    results[reducedMotion] = { initialCentered, neighborRotates, hadCapture: Boolean(capture), lost: lost === 'true', beforeRelease, canceledCentered, afterLostCapture, afterArrow, afterOldPointerRelease, afterScrollTakeover, rapidRepress, afterEscape }
+    results[reducedMotion] = { initialCentered, neighborRotates, afterEnd, hadCapture: Boolean(capture), lost: lost === 'true', beforeRelease, canceledCentered, afterLostCapture, afterArrow, afterOldPointerRelease, afterScrollTakeover, rapidRepress, afterEscape }
+    await page.keyboard.press('Escape')
+    await editor.waitFor({ state: 'hidden' })
   }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+  const anchor = page.getByRole('button', { name: /^基础模板 09:00 –/ })
+  await anchor.click()
+  const sheet = page.getByRole('dialog', { name: '编辑作息格子' })
+  const input = sheet.getByRole('textbox', { name: '开始时间' })
+  await input.fill('09:30')
+  const wheel = page.getByRole('dialog', { name: '开始时间滚轮' })
+  const minutes = wheel.getByRole('listbox', { name: '分钟' })
+  const option = minutes.getByRole('option', { name: '30', exact: true })
+  const box = (await minutes.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const offset = () => option.evaluate(node => Math.round(new DOMMatrix(getComputedStyle(node).transform).m42))
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  const offsets = []
+  for (const distance of [3, 14, 28]) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - distance }] })
+    offsets.push(await offset())
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  const value = await input.inputValue()
+  await page.keyboard.press('Escape')
+  await wheel.waitFor({ state: 'hidden' })
+  const innerEscape = { sheetOpen: await sheet.isVisible(), focus: await input.evaluate(node => node === document.activeElement) }
+  await page.keyboard.press('Escape')
+  await sheet.waitFor({ state: 'hidden' })
+  await anchor.and(page.locator(':focus')).waitFor()
+  results.touch = { offsets, value, innerEscape, outerFocus: await anchor.evaluate(node => node === document.activeElement),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('schedule-wheel-interruption.json')
 })
 

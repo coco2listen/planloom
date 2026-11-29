@@ -68,7 +68,9 @@
   white-space: nowrap;
 }
 
-.topbar nav a:not([aria-current]):hover { background: var(--color-nav-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .topbar nav a:not([aria-current]):hover { background: var(--color-nav-hover); }
+}
 
 .topbar nav a[aria-current='page'] {
   background: var(--color-brand);

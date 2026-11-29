@@ -230,6 +230,11 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   await submit.click();
   const removal = page.getByRole('alertdialog', { name: '将永久删除旧目录', exact: true });
   await removal.waitFor();
+  await page.keyboard.press('Escape');
+  await submit.and(form.locator(':focus')).waitFor();
+  const fastEscape = await form.getByRole('textbox', { name: '新位置' }).inputValue();
+  await submit.click();
+  await removal.waitFor();
   const danger = await readDialog(removal, service.userHome);
   const cancelFocused = await removal.getByRole('button', { name: '取消', exact: true })
     .evaluate(button => document.activeElement === button);
@@ -296,7 +301,8 @@ test('更换位置校验目标与完整删除路径，稍后可从同一入口�
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   expect(JSON.stringify({
     settingsPath: new URL(page.url()).pathname + new URL(page.url()).search,
-    actionVariants, invalid, blockedBeforeConfirmation, cancelFocused, danger, layout, afterEscape, whileSubmitting, prompt, afterLater,
+    actionVariants, invalid, fastEscape: fastEscape.replace(service.userHome, '<隔离目录>'),
+    blockedBeforeConfirmation, cancelFocused, danger, layout, afterEscape, whileSubmitting, prompt, afterLater,
     reopened, cancelFocusVisible,
     submitted: { mode: submitted.mode, deleteOldDirectory: submitted.deleteOldDirectory,
       targetMatches: submitted.directory === target, fullPathMatches: submitted.confirmation === service.workspace },

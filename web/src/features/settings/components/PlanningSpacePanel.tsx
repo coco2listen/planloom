@@ -87,6 +87,7 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   const owner = data && data.appDirectory.path + '\n' + data.database.path;
   const [dialog, setDialog] = useState<{ kind: 'change' | 'details'; owner: string }
     | { kind: 'restart'; owner: string; relocation: PendingRelocation }>();
+  const [closing, setClosing] = useState(false);
   const [restartTarget, setRestartTarget] = useState<PendingRelocation>();
   const [notice, setNotice] = useState<SpaceNotice>();
   const enabled = verified && !restart.busy;
@@ -101,12 +102,15 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   }, [dialog, owner]);
 
   function openDialog() {
-    if (owner) setDialog({ kind: 'change', owner });
+    if (owner) {
+      setClosing(false);
+      setDialog({ kind: 'change', owner });
+    }
   }
 
   function startRestart(relocation: PendingRelocation) {
     if (!enabled) return;
-    setDialog(undefined);
+    setClosing(true);
     setRestartTarget(relocation);
     void restart.restart(relocation.id);
   }
@@ -147,7 +151,7 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
         </div>}
       </>}
     </div>
-    {activeDialog?.kind === 'details' && data && <Dialog title="本地路径" design
+    {data && <Dialog open={activeDialog?.kind === 'details'} reading title="本地路径" design
       className="settings-surface settings-space-details-dialog" close={() => setDialog(undefined)}>
         <dl className="details-list settings-diagnostic-list">
           <FieldRow label="云同步检测">{cloudStatus(data)}</FieldRow>
@@ -156,17 +160,11 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
           <SettingsPathRow label="日志目录" value={data.logDirectory} short />
         </dl>
     </Dialog>}
-    {activeDialog?.kind === 'change' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
+    {activeDialog && activeDialog.kind !== 'details' && data && pid !== undefined && <RelocationDialog data={data} pid={pid} enabled={enabled}
+      confirmRestart={activeDialog.kind === 'restart' ? activeDialog.relocation : undefined}
       degraded={degraded || data.status !== 'AVAILABLE'}
-      close={() => setDialog(undefined)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
+      open={!closing} onClosed={() => setDialog(current => current === activeDialog ? undefined : current)} close={() => setClosing(true)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
       restart={startRestart} />}
-    {activeDialog?.kind === 'restart' && <Dialog title="现在重启 Planloom？" className="settings-surface settings-restart-dialog" design showDesignClose={false}
-      close={() => setDialog(undefined)}>
-      <div className="row justify-end">
-        <Button type="button" variant="outline" onClick={() => setDialog(undefined)}>稍后</Button>
-        <Button type="button" disabled={!enabled} onClick={() => startRestart(activeDialog.relocation)}>现在重启</Button>
-      </div>
-    </Dialog>}
     {notice && <DesignAlert className="settings-surface" kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
       objects={notice.path ? <li>{notice.path}</li> : undefined}
       action={notice.changeLocation && enabled ? '更换位置' : undefined}
@@ -181,17 +179,22 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
   </>;
 }
 
-function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, restart }: {
+function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, restart, confirmRestart, open, onClosed }: {
   data: PlanningSpaceVO;
   pid: number;
   enabled: boolean;
   degraded: boolean;
   close: () => void;
   scheduled: (relocation: PendingRelocation) => void;
+  confirmRestart?: PendingRelocation;
+  open: boolean;
+  onClosed: () => void;
   restart: (relocation: PendingRelocation) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const later = useRef<HTMLButtonElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement>(null);
+  const wasConfirmingRemoval = useRef(false);
   const deletionPending = useRef(false);
   const [directory, setDirectory] = useState('');
   const [mode, setMode] = useState<RelocationVO['mode']>(degraded ? 'NEW' : 'MOVE');
@@ -244,8 +247,16 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
 
   useLayoutEffect(() => {
     if (pending && removalOpen) setRemovalOpen(false);
-    if (!pending && !busy && !problem && !removalOpen) input.current?.focus({ preventScroll: true });
+    if (!pending && !busy && !problem && !removalOpen) {
+      const target = wasConfirmingRemoval.current ? confirmationTrigger : input;
+      target.current?.focus({ preventScroll: true });
+    }
+    wasConfirmingRemoval.current = removalOpen;
   }, [pending, busy, problem, removalOpen]);
+
+  useLayoutEffect(() => {
+    if (confirmRestart) later.current?.focus({ preventScroll: true });
+  }, [confirmRestart]);
 
   function scheduleChange(deleteOldDirectory: boolean) {
     if (deletionPending.current) return;
@@ -268,10 +279,20 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
   }
 
   return <>
-    <Dialog title={pending ? '已安排更换' : '更换规划空间位置'} design showDesignClose={false}
+    <Dialog open={open} onClosed={onClosed} title={confirmRestart ? '现在重启 Planloom？' : pending ? '已安排更换' : '更换规划空间位置'} design showDesignClose={false}
       close={close} busy={busy} initialFocus={() => input.current}
-      className={pending ? 'settings-surface settings-restart-dialog' : `settings-surface settings-relocation-dialog${showRemoval ? ' invisible' : ''}`}>
-      {pending ? <>
+      onEscapeKeyDown={event => {
+        if (!showRemoval && !problem) return;
+        event.preventDefault();
+        if (busy || deletionPending.current) return;
+        if (showRemoval) setRemovalOpen(false);
+        else setProblem(undefined);
+      }}
+      className={pending || confirmRestart ? 'settings-surface settings-restart-dialog' : `settings-surface settings-relocation-dialog${showRemoval ? ' invisible' : ''}`}>
+      {confirmRestart ? <div className="row justify-end">
+        <Button ref={later} type="button" variant="outline" onClick={close}>稍后</Button>
+        <Button type="button" disabled={!enabled} onClick={() => restart(confirmRestart)}>现在重启</Button>
+      </div> : pending ? <>
         <dl className="settings-relocation-target"><FieldRow label="目标位置">{pending.directory}</FieldRow></dl>
         <div className="row justify-end">
           <Button type="button" variant="outline" disabled={!enabled || busy} onClick={() => cancel.mutate({ servicePid: pid, relocation: pending })}>取消更换</Button>
@@ -299,7 +320,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
         </div>
       </form>}
     </Dialog>
-    {showRemoval && <AlertDialog open onOpenChange={open => {
+    <AlertDialog open={showRemoval} onOpenChange={open => {
       if (!open && !busy && !deletionPending.current) setRemovalOpen(false);
     }}>
       <AlertDialogContent size="sm" className="ui-theme settings-surface settings-relocation-delete" overlayClassName="ui-alert-scrim"
@@ -333,7 +354,7 @@ function RelocationDialog({ data, pid, enabled, degraded, close, scheduled, rest
           </AlertDialogFooter>
         </form>
       </AlertDialogContent>
-    </AlertDialog>}
+    </AlertDialog>
     {problem && <DesignAlert className="settings-surface" kind="error" title={problem.title} onClose={() => setProblem(undefined)}
       objects={problem.path ? <li>{problem.path}</li> : undefined} />}
   </>;

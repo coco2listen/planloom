@@ -1,6 +1,6 @@
 import { ArrowRight, Info } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { captureDialogTrigger, RulesDialog } from '../../../components/rules/RulesDialog';
+import { RulesDialog } from '../../../components/rules/RulesDialog';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { usePendingChangeReview } from '../../pendingchange/api/pending-changes';
@@ -155,10 +155,10 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
     </div>
     <div className="actions">
       <button type="button" className="quiet proposal-info" data-proposal-detail aria-label="查看提议详情" aria-haspopup="dialog"
-        onClick={event => { captureDialogTrigger(event); setDialog('details'); }}><Info size={16} aria-hidden="true" /></button>
+        onClick={() => setDialog('details')}><Info size={16} aria-hidden="true" /></button>
       {isPending ? <>
         {change.allowedActions.includes('REJECT') && <button type="button" className="quiet" disabled={unavailable || !!busy}
-          onClick={event => { captureDialogTrigger(event); setDialog('reject'); }}>拒绝</button>}
+          onClick={() => setDialog('reject')}>拒绝</button>}
         <button type="button" className="primary" disabled={unavailable || !!busy || !change.allowedActions.includes('CONFIRM')}
           onClick={() => void submit('CONFIRM')}>{busy === 'CONFIRM' ? '执行中…' : actionLabel}</button>
       </> : <button type="button" className="quiet" onClick={onDismiss}>知道了</button>}
@@ -177,7 +177,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
       {isPending && change.allowedActions.includes('REVALIDATE') && <button type="button" className="quiet"
         disabled={unavailable || !!busy} onClick={() => void submit('REVALIDATE')}>{busy === 'REVALIDATE' ? '校验中…' : '重新校验'}</button>}
     </RulesDialog>}
-    {dialog === 'reject' && <RulesDialog title="拒绝提议" onClose={() => setDialog(undefined)} busy={!!busy}>
+    {isPending && change.allowedActions.includes('REJECT') && <RulesDialog open={dialog === 'reject'} confirm title="拒绝提议" onClose={() => setDialog(undefined)} busy={!!busy}>
       <form onSubmit={event => { event.preventDefault(); void submit('REJECT'); }}>
         <label htmlFor={rejection}>拒绝理由（选填）</label>
         <textarea id={rejection} value={reason} maxLength={2000} rows={2} disabled={unavailable || !!busy}

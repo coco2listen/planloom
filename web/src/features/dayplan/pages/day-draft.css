@@ -85,8 +85,10 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
   font-weight: var(--font-weight-normal);
 }
 [data-task-draft-unconfigured] .day-header-controls .draft-reject { color: var(--color-destructive); }
-[data-task-draft-unconfigured] .day-header-controls .draft-reject:hover:not(:disabled) { background: var(--color-destructive-soft); }
-[data-task-draft-unconfigured] .day-header-controls .draft-return:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  [data-task-draft-unconfigured] .day-header-controls .draft-reject:hover:not(:disabled) { background: var(--color-destructive-soft); }
+  [data-task-draft-unconfigured] .day-header-controls .draft-return:hover { background: var(--color-secondary); }
+}
 [data-task-draft-unconfigured] .day-date .button-primary:disabled {
   opacity: 1;
   background: var(--color-disabled);
@@ -149,7 +151,9 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
   border-radius: var(--radius-md);
   color: var(--color-foreground-soft);
 }
-[data-task-draft-unconfigured] .day-panel-title button[aria-expanded]:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  [data-task-draft-unconfigured] .day-panel-title button[aria-expanded]:hover { background: var(--color-secondary); }
+}
 [data-task-draft-unconfigured] .day-item { padding: 7px 7px 7px 11px; line-height: var(--leading-base); }
 [data-task-draft-unconfigured] .day-item-time { font-weight: var(--font-weight-medium); }
 [data-task-draft-unconfigured] .day-item-title { display: block; }
@@ -209,4 +213,25 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
 
 .draft-due-rounds small {
   color: var(--muted-foreground);
+}
+
+.draft-revisions > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+
+.draft-revisions > summary::-webkit-details-marker { display: none; }
+
+.day-draft-page :is(.draft-revisions, .draft-unscheduled) > summary svg {
+  flex: none;
+}
+
+.day-draft-page :is(.draft-revisions, .draft-unscheduled)[open] > summary svg { rotate: 180deg; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .day-draft-page :is(.draft-revisions, .draft-unscheduled) > summary svg {
+    transition: rotate 120ms cubic-bezier(.77, 0, .175, 1);
+  }
 }

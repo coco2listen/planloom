@@ -120,5 +120,7 @@
   height: 36px;
   border-radius: var(--radius-md);
 }
-.task-edit-heading button:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .task-edit-heading button:hover { background: var(--color-secondary); }
+}
 .task-edit-dialog footer button { min-height: 36px; }

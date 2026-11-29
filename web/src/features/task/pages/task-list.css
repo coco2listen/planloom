@@ -25,3 +25,18 @@
   font-size: var(--text-sm);
 }
 .task-toast a { font-weight: var(--font-weight-semibold); color: var(--color-primary); }
+.task-toast[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .task-toast {
+    transition: opacity 140ms cubic-bezier(.23, 1, .32, 1), translate 140ms cubic-bezier(.23, 1, .32, 1),
+      display 140ms allow-discrete;
+  }
+  .task-toast[hidden] {
+    opacity: 0;
+    translate: 0 4px;
+    transition-duration: 90ms;
+  }
+  @starting-style {
+    .task-toast:not([hidden]) { opacity: 0; translate: 0 4px; }
+  }
+}

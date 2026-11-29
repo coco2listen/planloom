@@ -92,6 +92,8 @@ export function DayRecoveryNotice({ recovery, resume }: { recovery: DayCommandRe
   </div>;
 }
 
+const openDaySurface = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
 export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   action: DayForm;
   close: () => void;
@@ -113,6 +115,8 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const busy = useRef(false);
   const retry = useRef<DayRequest | null>(initialRequest ?? null);
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const openDialogsAtCancel = useRef<Set<Element> | null>(null);
   const [dirty, setDirty] = useState(Boolean(action.editorDraft?.data));
   const [discard, setDiscard] = useState(false);
   const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
@@ -147,9 +151,13 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }, [action.editorDraft, error]);
 
   function cancel() {
-    if (busy.current) return;
-    if (dirty && !discard) setDiscard(true);
-    else close();
+    if (busy.current || leaving) return;
+    if (dirty && !discard) {
+      setDiscard(true);
+      return;
+    }
+    openDialogsAtCancel.current = new Set(document.querySelectorAll(openDaySurface));
+    setLeaving(true);
   }
 
   async function finish(request: DayRequest, segmentDeleted = false) {
@@ -198,7 +206,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
+    if (leaving || blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
     let request = retry.current;
     busy.current = true;
     setSaving(true);
@@ -334,8 +342,14 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     if (selected) editor.selection = selected;
   }
 
-  return <Dialog title={action.title} close={cancel} busy={saving} className={action.dialogClassName}
-    restoreFocus={action.restoreFocus && (() => { action.restoreFocus?.(); return false; })}
+  return <Dialog title={action.title} open={!leaving} close={cancel} onClosed={close} busy={saving} className={action.dialogClassName}
+    restoreFocus={() => {
+      const previouslyOpen = openDialogsAtCancel.current;
+      if (previouslyOpen && [...document.querySelectorAll(openDaySurface)].some(dialog => !previouslyOpen.has(dialog))) return false;
+      if (!action.restoreFocus) return true;
+      action.restoreFocus();
+      return false;
+    }}
     initialFocus={() => {
       if (action.confirmationNote) return cancelButton.current;
       const selected = savedSelection.current;

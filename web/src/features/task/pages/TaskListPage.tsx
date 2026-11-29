@@ -17,7 +17,7 @@ import './task-list.css';
 const allGoals = { status: 'all', includeArchived: true } as const;
 const tagParams = { category: 'TASK', includeDisabled: true } as const;
 const unrestricted = { status: 'all', includeArchived: true } as const;
-const updatedDuration = 4500;
+const updatedDuration = 4000;
 
 export function TaskListPage({ search, change }: {
   search: TaskListSearch;
@@ -50,13 +50,15 @@ export function TaskListPage({ search, change }: {
   const selectedId = view?.selected;
   const restored = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
+  const createTrigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const focusedRow = useRef<{ element: HTMLElement; neighbors: string[] }>(undefined);
   const [created, setCreated] = useState<{ taskId: string; name: string }>();
   const createdVisibility = created && tasks.isSuccess && !tasks.isPlaceholderData
     ? items.some(item => item.taskId === created.taskId) : undefined;
-  const [holdToast, setHoldToast] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const showCreationNotice = !!created && createdVisibility === false && !dismissed;
   const isFiltered = search.q || (search.status && search.status !== 'all') || search.goalIds || search.includeIndependent
     || search.activityTagIds || includeUntagged || search.priority || search.deadline || search.started || search.includeArchived;
 
@@ -120,10 +122,10 @@ export function TaskListPage({ search, change }: {
   }, [search, selectedId, empty]);
 
   useEffect(() => {
-    if (!created || holdToast) return;
+    if (!created || createdVisibility !== true) return;
     const timeout = window.setTimeout(() => setCreated(undefined), updatedDuration);
     return () => window.clearTimeout(timeout);
-  }, [created, holdToast]);
+  }, [created, createdVisibility]);
 
   function neighbors(taskId: string) {
     const index = rowOrder.findIndex(task => task.taskId === taskId);
@@ -154,8 +156,8 @@ export function TaskListPage({ search, change }: {
     const result = await tasks.refetch();
     const visible = selectActivityTags(result.data?.items ?? []).some(item => item.taskId === task.taskId);
     void queries.invalidateQueries({ queryKey: ['tasks', 'list'], refetchType: 'inactive' });
+    setDismissed(false);
     setCreated(task);
-    setHoldToast(false);
     if (visible) requestAnimationFrame(() => {
       document.getElementById('task-' + task.taskId)?.scrollIntoView({ block: 'nearest' });
     });
@@ -174,17 +176,18 @@ export function TaskListPage({ search, change }: {
       total={total} libraryEmpty={empty && allTasks.data?.total === 0}
       archivedOnly={empty && !isFiltered && !!allTasks.data?.total && allTasks.data.items.every(item => item.archived)}
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
-      createAction={<CreateIndependentTaskDialog readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
+      createAction={<CreateIndependentTaskDialog trigger={createTrigger} readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
         disabled={tasks.isError || tasks.isPending} tags={tagOptions} onCreated={task => void revealCreated(task)} />}
       onFocus={(event, id) => { focusedRow.current = { element: event.currentTarget, neighbors: neighbors(id) }; }} />
-    {created && <aside className="panel task-toast" onPointerEnter={() => setHoldToast(true)}
-      onPointerLeave={() => setHoldToast(false)} onFocus={() => setHoldToast(true)} onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setHoldToast(false);
-      }}>
-      <p role="status">{createdVisibility === false ? '已新建独立任务，不在当前筛选结果中' : '已新建独立任务'}</p>
-      {createdVisibility === false && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
+    <p className="sr-only" role="status">{createdVisibility ? '已新建独立任务' : ''}</p>
+    <aside className="panel task-toast" hidden={!showCreationNotice} inert={!showCreationNotice}>
+      <p role="status">已新建独立任务，不在当前筛选结果中</p>
+      {created && <Link to="/tasks/$taskId" params={{ taskId: created.taskId }}
         search={{ from: 'task-table' }} state={{ fromTaskList: search }} onClick={event => selected(event, created.taskId)}>查看</Link>}
-      <button aria-label="关闭通知" className="list-plain-button" onClick={() => setCreated(undefined)}><X size={16} /></button>
-    </aside>}
+      <button aria-label="关闭通知" className="list-plain-button" onClick={() => {
+        setDismissed(true);
+        createTrigger.current?.focus({ preventScroll: true });
+      }}><X size={16} /></button>
+    </aside>
   </main>;
 }

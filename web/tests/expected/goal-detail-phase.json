@@ -24,5 +24,16 @@
     "name": "完成订单服务",
     "expanded": "true"
   },
-  "independent": "未归入阶段"
+  "independent": "未归入阶段",
+  "desktopMotion": {
+    "x": "4px",
+    "scale": "1",
+    "duration": "0.18s"
+  },
+  "narrowMotion": {
+    "x": "0px",
+    "scale": ".985",
+    "duration": "0.18s"
+  },
+  "reducedMotion": "0s"
 }

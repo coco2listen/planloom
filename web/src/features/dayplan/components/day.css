@@ -22,7 +22,10 @@
 .day-slot { left: 42px; width: 45px; background: var(--day-tone, var(--color-neutral-soft)); display: grid; place-content: center; font-size: 11px; text-align: center; }
 .day-track-item { left: 92px; width: 24px; background: var(--day-accent, var(--color-brand-soft)); }
 .day-track-free { position: absolute; left: 92px; width: 24px; min-height: 2px; overflow: hidden; display: grid; place-items: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-xs); color: var(--color-muted-foreground); background: var(--color-neutral-soft); }
-.day-track-free:enabled:hover, .day-track-free:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
+.day-track-free:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .day-track-free:enabled:hover { color: var(--color-primary); border-color: var(--color-primary); }
+}
 .day-track-free:disabled { cursor: default; }
 .day-slot [tabindex] { display: grid; place-items: center; }
 .day-track-continuations { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }
@@ -102,7 +105,9 @@
 .day-icon.button-secondary { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
 .day-item-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; border-radius: var(--radius-sm); list-style: none; }
 .day-item-icon::-webkit-details-marker { display: none; }
-.day-item-icon:hover { background: var(--color-card); }
+@media (hover: hover) and (pointer: fine) {
+  .day-item-icon:hover { background: var(--color-card); }
+}
 .day-timing { color: var(--color-info-foreground); }
 .day-dialog-form[data-segment-overlap=true] input[name=start],
 .day-dialog-form[data-segment-overlap=true] input[name=end] { border-color: var(--color-destructive); }
@@ -145,7 +150,9 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-plan-card .day-panel-title h2 { font-size: var(--text-lg); font-weight: var(--font-weight-semibold); line-height: var(--leading-lg); }
 .day-plan-card .day-panel-title .button-secondary, .day-schedule-notice .button-secondary { min-height: 32px; padding-block: 4px; padding-inline: 13px; font-weight: var(--font-weight-normal); }
 .day-plan-card .day-create-activity { padding: 4px 12px; border-radius: var(--radius-sm); }
-.day-plan-card .day-create-activity:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .day-plan-card .day-create-activity:hover { background: var(--color-secondary); }
+}
 .day-empty { display: grid; place-items: center; gap: 6px; padding-block: 28px; }
 .day-empty svg { color: var(--color-muted-foreground); }
 .day-empty p { font-size: var(--text-md); line-height: var(--leading-md); font-weight: var(--font-weight-semibold); }
@@ -214,7 +221,10 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 
 .day-selected-heading { justify-content: space-between; }
 .day-selected-heading h2 { line-height: var(--leading-lg); font-weight: var(--font-weight-semibold); }
-.day-task-link:hover, .day-task-link:focus-visible { color: var(--color-primary); }
+.day-task-link:focus-visible { color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .day-task-link:hover { color: var(--color-primary); }
+}
 .day-selected-heading .day-saved { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 1px; color: var(--color-muted-foreground); }
 .day-saved svg { color: var(--color-success-foreground); }
 .day-detail-tag {
@@ -378,7 +388,10 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
 .day-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .day-note-actions { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; }
 .day-note-actions:not([open]):not(:focus-within) { opacity: 0; }
-.day-note:hover .day-note-actions, .day-note:focus-within .day-note-actions { opacity: 1; }
+.day-note:focus-within .day-note-actions { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .day-note:hover .day-note-actions { opacity: 1; }
+}
 .day-plan-time { justify-content: space-between; min-height: 28px; }
 .day-selected-item .day-item-reason h3 {
   color: var(--color-muted-foreground);
@@ -425,14 +438,15 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   height: 14px;
   border-radius: 50%;
   background: var(--color-card);
-  transition: transform 150ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .day-review-mark input::before {
+    transition: transform 120ms cubic-bezier(.77, 0, .175, 1);
+  }
 }
 .day-review-mark input:checked { border-color: var(--color-primary); background: var(--color-primary); }
 .day-review-mark input:checked::before { transform: translateX(14px); }
 .day-review-mark input:disabled { opacity: .55; cursor: default; }
-@media (prefers-reduced-motion: reduce) {
-  .day-review-mark input::before { transition: none; }
-}
 .day-review-scope { display: grid; gap: 8px; min-width: 0; }
 .day-review-requirements {
   display: grid;
@@ -648,7 +662,9 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   color: var(--color-foreground-soft);
   border-radius: var(--radius-sm);
 }
-.day-temporal-close:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .day-temporal-close:hover { background: var(--color-secondary); }
+}
 .day-local-time { position: relative; }
 .day-local-time input { width: 100%; }
 .day-local-time > span {
@@ -708,7 +724,9 @@ body:has(.day-plan-page) { background: var(--color-page-day-background); }
   color: var(--color-foreground-soft);
   border-radius: var(--radius-sm);
 }
-.draft-decision-close:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .draft-decision-close:hover { background: var(--color-secondary); }
+}
 
 .day-dialog-form[data-draft-decision] footer .button-secondary { font-weight: var(--font-weight-normal); }
 .day-dialog-form[data-draft-decision] footer .button-secondary:focus {

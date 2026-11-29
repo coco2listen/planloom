@@ -38,7 +38,9 @@
 }
 .rule-edit { padding-inline: 14px; }
 .rule-card-actions .button-secondary { color: var(--color-foreground); }
-.rule-edit:hover { background: var(--color-nav-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .rule-edit:hover { background: var(--color-nav-hover); }
+}
 .rule-scope, .rule-scope-cleared { font-size: var(--text-xs); line-height: 18px; color: var(--color-muted-foreground); }
 .rule-scope { gap: 12px; }
 .rule-scope-plain { font-size: var(--text-sm); line-height: 20px; color: var(--color-foreground-soft); }
@@ -76,7 +78,9 @@
 .rule-new-proposals > header { padding-inline: 4px; }
 .rule-menu { display: grid; padding: 4px; width: auto; min-width: 142px; }
 .rule-menu button { padding: 6px 10px; text-align: start; border-radius: var(--radius-sm); }
-.rule-menu button:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .rule-menu button:hover { background: var(--color-secondary); }
+}
 .rule-form-value { border: 1px solid var(--color-rules-line); border-radius: var(--radius-sm); padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rule-form textarea { width: 100%; resize: vertical; }
 .rule-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }

@@ -33,8 +33,7 @@ body:has(.task-detail-page) { background: var(--color-page-day-background); }
 .task-execution-panel .task-detail-facts dd, .task-completion-criteria { line-height: 1.65; }
 .task-completion-criteria { white-space: pre-wrap; font-size: var(--text-sm); }
 .task-detail-edit { min-height: 30px; border-radius: var(--radius-md); padding-inline: 8px; }
-.task-detail-page .task-detail-collapse > summary,
-.task-detail-history-entry .entity-history-title-trigger {
+.task-detail-page .task-detail-collapse > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -45,10 +44,13 @@ body:has(.task-detail-page) { background: var(--color-page-day-background); }
   color: var(--color-foreground-soft);
 }
 .task-detail-page .task-detail-collapse > summary::-webkit-details-marker { display: none; }
-.task-detail-page .task-detail-collapse > summary > svg,
-.task-detail-history-entry .entity-history-title-trigger > svg { flex-shrink: 0; }
-.task-detail-history-entry .entity-history-title-trigger > svg { inline-size: 16px; block-size: 16px; }
+.task-detail-page .task-detail-collapse > summary > svg { flex-shrink: 0; }
 .task-detail-collapse[open] > summary > .lucide-chevron-right { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .task-detail-collapse > summary > .lucide-chevron-right {
+    transition: transform 120ms cubic-bezier(.77, 0, .175, 1);
+  }
+}
 .task-sidebar-more > summary {
   display: flex;
   align-items: center;
@@ -59,7 +61,9 @@ body:has(.task-detail-page) { background: var(--color-page-day-background); }
   border-radius: var(--radius-md);
 }
 .task-sidebar-more > summary::-webkit-details-marker { display: none; }
-.task-sidebar-more > summary:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .task-sidebar-more > summary:hover { background: var(--color-secondary); }
+}
 .task-detail-sidebar > .task-sidebar-more { padding-block: 4px; }
 .task-detail-sidebar > .task-sidebar-more[open] { padding-bottom: 10px; }
 .task-sidebar-more > .task-attributes-panel { padding: 0; }
@@ -67,7 +71,9 @@ body:has(.task-detail-page) { background: var(--color-page-day-background); }
 .task-attribution-list li { grid-template-columns: auto minmax(0,1fr); gap: 8px; }
 .task-attribution-path, .task-schedule-details > p { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-schedule-details > p { margin-bottom: 6px; }
-.task-detail-history-entry .entity-history-title-trigger:hover { color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .task-detail-history-entry > summary:hover { color: var(--color-primary); }
+}
 .task-detail-sidebar { background: var(--detail-paper); border: 1px solid var(--detail-line); border-radius: 12px; padding: 0 16px; gap: 0; }
 .task-detail-sidebar > .panel { border: 0; background: transparent; box-shadow: none; padding: 14px 0; border-radius: 0; }
 .task-detail-sidebar > .panel + .panel { border-top: 1px solid var(--detail-line); }
@@ -92,7 +98,10 @@ body:has(.task-detail-page) { background: var(--color-page-day-background); }
 .task-relation-group li a { grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; padding: 8px 13px; min-height: 44px; color: inherit; }
 .task-relation-group li:first-child a { border-start-start-radius: 10px; border-start-end-radius: 10px; }
 .task-relation-group li:last-child a { border-end-start-radius: 10px; border-end-end-radius: 10px; }
-.task-relation-group li a:is(:hover, :focus-visible) { color: inherit; background: transparent; outline: 1px solid var(--relation-outline); outline-offset: -1px; }
+.task-relation-group li a:focus-visible { color: inherit; background: transparent; outline: 1px solid var(--relation-outline); outline-offset: -1px; }
+@media (hover: hover) and (pointer: fine) {
+  .task-relation-group li a:hover { color: inherit; background: transparent; outline: 1px solid var(--relation-outline); outline-offset: -1px; }
+}
 .task-relation-group li a:focus-visible { outline-width: 2px; outline-offset: -2px; }
 .task-relation-group li a > svg { grid-column: 2; grid-row: 1 / span 2; }
 .task-relation-name { font-weight: 550; overflow-wrap: anywhere; }

@@ -138,10 +138,10 @@ function GoalPropertyEditor({ triggerText, menu, onSaved, triggerHidden, onResum
           event.preventDefault();
           (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
         }}>
-        {open && <GoalEditForm {...editor} draftKey={draftKey} space={space} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
+        <GoalEditForm {...editor} draftKey={draftKey} space={space} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
           showToast({ kind: 'success', message: feedback.message, detail: onSaved ? undefined : feedback.impact });
           onSaved?.(feedback);
-        }} />}
+        }} />
       </DialogContent>
     </Dialog>
     <DesignToast toast={toast} dismiss={dismissToast} />

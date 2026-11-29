@@ -5,6 +5,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { TransportError } from '../../../lib/http';
 import * as api from '../api/dayplan';
 import { createDraftItemSchema, draftRejectionReasonMax, publishDraftSchema, rejectDraftSchema, updateDraftItemSchema } from '../api/validation';
 import { notSchedulableReasons } from '../../task/types/task';
@@ -48,13 +49,23 @@ export function DayDraftPage({ date }: { date: string }) {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const [form, setForm] = useState<DayForm>();
+  const [form, setForm] = useState<{ id: string; action: DayForm }>();
   const [activeId, setActiveId] = useState<string>();
   const [showDiff, setShowDiff] = useState(true);
   const [showReasons, setShowReasons] = useState(false);
   const day = plan.data?.day;
   const draft = draftRead.data;
   const heading = useRef<HTMLHeadingElement>(null);
+  const readingAnchor = useRef<{ element: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const anchor = readingAnchor.current;
+    if (!anchor) return;
+    readingAnchor.current = null;
+    window.scrollBy({ top: anchor.element.getBoundingClientRect().top - anchor.top, behavior: 'instant' });
+  }, [showDiff, showReasons]);
+  function keepReadingPosition(element: HTMLElement) {
+    readingAnchor.current = { element, top: element.getBoundingClientRect().top };
+  }
   const { remember } = useDayTaskReturn(!!day && !draftRead.isPending && (!draft || !dueRounds.isPending), heading);
 
   if (!day) return <div className="day-page page-frame">
@@ -64,7 +75,9 @@ export function DayDraftPage({ date }: { date: string }) {
   </div>;
   const zone = day.zoneId;
   const planTags = (tags.data ?? []).filter(tag => !tag.disabledAt && (tag.category === 'TASK' || tag.includeInPlan));
-  const close = () => setForm(undefined);
+  function openForm(action: DayForm) {
+    setForm({ id: crypto.randomUUID(), action });
+  }
 
   function returnToPlan() {
     const origin = router.history.location;
@@ -85,7 +98,7 @@ export function DayDraftPage({ date }: { date: string }) {
     if (!draft) return;
     let baseDraftVersion = draft.draftVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
-    setForm({
+    openForm({
       title: item && item.kind !== 'LIFE' ? '编辑计划项' : item ? '修改草稿计划项' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: <PlanItemFields freeSlot={freeSlot} item={item} tags={planTags} zone={zone} dueRounds={schedulableRounds} />,
       submit: (data, key) => {
@@ -127,7 +140,13 @@ export function DayDraftPage({ date }: { date: string }) {
     const aiUpdate = draft.latestAiRevision ? formatLocal(draft.latestAiRevision.revisionAt, zone) : null;
     const totalDuration = displayDuration(draft.items.reduce((total, item) => total + item.plannedMinutes * 60, 0))
       .replace(/(小时 \d+) 分钟$/, '$1 分');
-    setForm({
+    async function verifyPublication(result: { businessDate: string; publishedAt: string }) {
+      const latest = (await plan.refetch({ throwOnError: true })).data;
+      if (result.businessDate !== date || latest?.formalPlan?.publishedAt !== result.publishedAt) {
+        throw new Error('正式计划还无法读取，请重新核实。');
+      }
+    }
+    openForm({
       title: publish ? `发布 ${displayDate} 的草稿？` : '拒绝这份草稿？',
       submitLabel: publish ? '确认发布' : '拒绝草稿', danger: !publish,
       confirmationNote: publish ? '发布后不可撤回' : '拒绝后不可恢复',
@@ -144,8 +163,16 @@ export function DayDraftPage({ date }: { date: string }) {
         <DayTextarea label="拒绝理由（选填）" name="reason" maxLength={draftRejectionReasonMax} placeholder="未填写" />
         <p className="muted">拒绝后草稿只读保留，不能再编辑或发布；可以重新为 {displayDate} 生成草稿，AI 生成时可以读取拒绝理由。</p>
       </>}</div>,
-      submit: (data, key) => publish ? api.publishDraft(draftId, publishPayload, idempotencyHeaders(key))
-        : api.rejectDraft(draftId, rejectPayload(data), idempotencyHeaders(key)),
+      submit: async (data, key) => {
+        const headers = idempotencyHeaders(key);
+        if (!publish) return api.rejectDraft(draftId, rejectPayload(data), headers);
+        const { data: { data: result } } = await api.publishDraft(draftId, publishPayload, headers);
+        try {
+          await verifyPublication(result);
+        } catch (cause) {
+          throw new TransportError(true, cause, true);
+        }
+      },
       readResult: async (data, key) => {
         const headers = idempotencyHeaders(key);
         if (!publish) {
@@ -158,10 +185,7 @@ export function DayDraftPage({ date }: { date: string }) {
         }
         const result = (await api.readPublishDraftResult(draftId, publishPayload, headers)).data.data;
         if (!result) return false;
-        const latest = (await plan.refetch({ throwOnError: true })).data;
-        if (result.businessDate !== date || latest?.formalPlan?.publishedAt !== result.publishedAt) {
-          throw new Error('正式计划还无法读取，请重新核实。');
-        }
+        await verifyPublication(result);
         return true;
       },
       afterSave: returnToPlan(),
@@ -201,7 +225,7 @@ export function DayDraftPage({ date }: { date: string }) {
         </>}
       </>} />
     {recovery && !form && <DayRecoveryNotice recovery={recovery}
-      resume={() => setForm({ ...restoreDayCommand(recovery), afterSave: returnToPlan() })} />}
+      resume={() => openForm({ ...restoreDayCommand(recovery), afterSave: returnToPlan() })} />}
     {draftRead.error && <div role="alert" className="day-alert">{errorMessage(draftRead.error)}
       <button type="button" onClick={() => void draftRead.refetch()}>重新读取</button></div>}
     <ConnectionReadStatus time={draftRead.dataUpdatedAt} />
@@ -219,8 +243,8 @@ export function DayDraftPage({ date }: { date: string }) {
         <section className="panel">
           <div className="day-panel-title">
             <div className="day-actions"><h2>计划项</h2>
-              <button type="button" aria-expanded={showReasons} onClick={() => setShowReasons((value) => !value)}>逐项安排理由{taskDraft && <ChevronDown size={missingSchedule ? 16 : 14} aria-hidden />}</button>
-              {draft.diffSummary && <label><input type="checkbox" checked={showDiff} onChange={(event) => setShowDiff(event.currentTarget.checked)} /> 显示差异</label>}
+              <button type="button" aria-expanded={showReasons} onClick={event => { keepReadingPosition(event.currentTarget); setShowReasons(value => !value); }}>逐项安排理由{taskDraft && <ChevronDown size={missingSchedule ? 16 : 14} aria-hidden />}</button>
+              {draft.diffSummary && <label><input type="checkbox" checked={showDiff} onChange={event => { keepReadingPosition(event.currentTarget); setShowDiff(event.currentTarget.checked); }} /> 显示差异</label>}
             </div>
             <button type="button" className="button-secondary" disabled={!draft.allowedActions.includes('CREATE_ITEM') || !planTags.length || draftRead.isError || disconnected}
               onClick={() => edit()}>新增计划项</button>
@@ -256,7 +280,7 @@ export function DayDraftPage({ date }: { date: string }) {
               {!removed && <div className="day-actions">
                 {item.allowedActions.includes('EDIT') && <button type="button" aria-label={`修改${item.title}`}
                   className="day-item-icon" title="修改" disabled={draftRead.isError || disconnected} onClick={() => edit(item)}><Pencil aria-hidden size={16} /></button>}
-                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError || disconnected} onClick={() => setForm({
+                {item.allowedActions.includes('DELETE') && <button type="button" aria-label={`删除${item.title}`} className="day-item-icon" title="删除" disabled={draftRead.isError || disconnected} onClick={() => openForm({
                   title: '删除草稿计划项', submitLabel: '确认删除', danger: true, content: <p>{item.title}</p>,
                   submit: (_, key) => api.deleteDraftItem(draft.draftId, item.planItemId,
                     draft.draftVersion, idempotencyHeaders(key)),
@@ -320,8 +344,8 @@ export function DayDraftPage({ date }: { date: string }) {
         </section>}
       </DaySidebar>
     </div>}
-    <details className="panel" open={draft === null || undefined} onToggle={(event) => setShowHistory(event.currentTarget.open)}>
-      <summary>草稿修订历史</summary>
+    <details className="panel draft-revisions" open={draft === null || undefined} onToggle={(event) => setShowHistory(event.currentTarget.open)}>
+      <summary>草稿修订历史<ChevronDown size={16} aria-hidden /></summary>
       {history.error && <p role="alert">{errorMessage(history.error)} <button type="button" onClick={() => void history.refetch()}>重新读取</button></p>}
       {history.data?.items.length === 0 && <p className="muted">没有草稿修订。</p>}
       {history.data?.items.map((entry) => <section className="day-history-entry" key={entry.draft.draftId}>
@@ -330,6 +354,7 @@ export function DayDraftPage({ date }: { date: string }) {
         {entry.revisions.map((revision, index) => <p key={index}>第 {revision.revisionNo} 版 · {revision.change.clientLabel ?? revision.change.channel}</p>)}
       </section>)}
     </details>
-    {form && <DayDialog action={form} close={close} refresh={refresh} zone={zone} />}
+    {form && <DayDialog key={form.id} action={form.action}
+      close={() => setForm(current => current === form ? undefined : current)} refresh={refresh} zone={zone} />}
   </div>;
 }

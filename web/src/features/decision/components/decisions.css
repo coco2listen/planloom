@@ -44,6 +44,8 @@
   color: var(--color-accent-foreground);
 }
 
-.rules-dialog a.decision-reference:hover {
-  border-color: var(--color-rules-selected);
+@media (hover: hover) and (pointer: fine) {
+  .rules-dialog a.decision-reference:hover {
+    border-color: var(--color-rules-selected);
+  }
 }

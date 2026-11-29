@@ -35,7 +35,10 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
   border-radius: 11px;
 }
 
-.goal-card[data-selected], .goal-card:has(.goal-card-link:is(:hover, :focus-visible)) { border-color: var(--goal-list-accent); }
+.goal-card[data-selected], .goal-card:has(.goal-card-link:focus-visible) { border-color: var(--goal-list-accent); }
+@media (hover: hover) and (pointer: fine) {
+  .goal-card:has(.goal-card-link:hover) { border-color: var(--goal-list-accent); }
+}
 
 .goal-card-title {
   display: flex;
@@ -60,7 +63,9 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
   text-decoration: none;
 }
 
-.goal-card-link:hover { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .goal-card-link:hover { text-decoration: none; }
+}
 .goal-card-link::after { position: absolute; inset: 0; border-radius: 11px; content: ""; }
 .goal-card-link:focus-visible { outline: none; }
 .goal-card-link:focus-visible::after { outline: 2px solid var(--goal-list-focus); outline-offset: 1px; }
@@ -78,7 +83,10 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 }
 .goal-card-title > .goal-metric, .goal-card-pending { flex: none; width: 30px; }
 .goal-card-pending { color: var(--color-page-day-action-ink); }
-:is(.goal-metric, .goal-card-pending):is(:hover, :focus-visible, [data-state="open"]) { border-color: var(--goal-list-accent); }
+:is(.goal-metric, .goal-card-pending):is(:focus-visible, [data-state="open"]) { border-color: var(--goal-list-accent); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.goal-metric, .goal-card-pending):hover { border-color: var(--goal-list-accent); }
+}
 :is(.goal-metric, .goal-card-pending):focus-visible { outline: 2px solid var(--goal-list-focus); outline-offset: -1px; }
 .goal-metric-graphic { display: grid; place-items: center; width: 100%; min-width: 0; color: #5e6e6a; }
 .goal-priority-glyph[data-priority="HIGH"] { color: var(--color-ui-danger-strong); }

@@ -106,7 +106,6 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
       if (!undo) void prepare();
     } else {
       menu?.close();
-      setPreview(undefined);
       idempotency.clear();
     }
   }

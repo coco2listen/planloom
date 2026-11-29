@@ -39,9 +39,11 @@
   color: var(--settings-action-ink);
   background: var(--settings-action-fill);
 }
-.runtime-launch-segments > button:not(:disabled, [aria-disabled], [data-state="on"]):hover {
-  color: var(--settings-action-ink);
-  background: var(--settings-action-hover);
+@media (hover: hover) and (pointer: fine) {
+  .runtime-launch-segments > button:not(:disabled, [aria-disabled], [data-state="on"]):hover {
+    color: var(--settings-action-ink);
+    background: var(--settings-action-hover);
+  }
 }
 .runtime-launch-segments > button:focus-visible {
   outline: 2px solid var(--settings-action-focus);
@@ -49,6 +51,6 @@
 }
 .runtime-launch-segments svg { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .runtime-launch-segments > button { transition: background-color 120ms ease; }
+  html[data-input="pointer"] .runtime-launch-segments > button { transition: background-color 100ms ease; }
 }
 .app-dialog.ui-dialog.runtime-recovery-dialog { width: min(400px, calc(100% - var(--spacing-ui-8))); }

@@ -125,7 +125,6 @@
   border-radius: inherit;
   background: var(--color-ui-accent-soft);
   box-shadow: var(--shadow-ui-hairline);
-  transition: inset-inline-start 160ms ease, background-color 160ms ease;
 }
 
 .schedule-editor-fixed[data-state="unchecked"] .schedule-editor-fixed-thumb {
@@ -141,10 +140,12 @@
   color: var(--color-ui-accent-strong);
 }
 
-.schedule-editor-fixed:hover { border-color: var(--color-ui-accent-default); }
+.schedule-editor-fixed:active { border-color: var(--color-ui-accent-default); }
 
-@media (prefers-reduced-motion: reduce) {
-  .schedule-editor-fixed-thumb { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .schedule-editor-fixed-thumb {
+    transition: inset-inline-start 120ms cubic-bezier(.77,0,.175,1), background-color 120ms ease;
+  }
 }
 
 .schedule-cell-editor .schedule-editor-time-actions [data-slot="button"][data-size="sm"] {
@@ -185,7 +186,7 @@
   font-size: var(--text-ui-label);
 }
 
-.schedule-chips button:hover:not(:disabled) { border-color: var(--schedule-tag-accent, var(--color-ui-accent-default)); }
+.schedule-chips button:active:not(:disabled) { border-color: var(--schedule-tag-accent, var(--color-ui-accent-default)); }
 .schedule-chips button[aria-pressed="true"] {
   border-color: var(--schedule-tag-700, var(--color-ui-accent-strong));
   background: var(--schedule-tag-100, var(--color-ui-accent-soft));
@@ -233,8 +234,18 @@
   background: var(--color-ui-accent-soft);
 }
 
-.schedule-editor-actions :is(.schedule-editor-clear, .schedule-editor-apply):hover:not(:disabled) {
+.schedule-editor-actions :is(.schedule-editor-clear, .schedule-editor-apply):active:not(:disabled) {
   filter: brightness(.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .schedule-editor-fixed:hover { border-color: var(--color-ui-accent-default); }
+  .schedule-chips button:hover:not(:disabled, [aria-pressed="true"]) {
+    border-color: var(--schedule-tag-accent, var(--color-ui-accent-default));
+  }
+  .schedule-editor-actions :is(.schedule-editor-clear, .schedule-editor-apply):hover:not(:disabled) {
+    filter: brightness(.96);
+  }
 }
 
 .schedule-cell-conflicts {

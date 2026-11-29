@@ -1,8 +1,8 @@
 import { useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError, TransportError } from '../../../lib/http';
@@ -78,11 +78,14 @@ function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
   </section>;
 }
 
-export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
+export function TaskCompletionDialog({ action, open = true, close, onClosed, refresh, restoreFocus, verify }: {
   action: TaskCompletionAction;
+  open?: boolean;
   close: () => void;
+  onClosed?: () => void;
   restoreFocus?: () => boolean;
   refresh: (throwOnError?: boolean) => Promise<unknown>;
+  verify?: () => Promise<unknown>;
 }) {
   const { taskId, taskName, taskVersion, undo, plan, reviewImpactInSteps = false } = action;
   const [showImpact, setShowImpact] = useState(false);
@@ -98,6 +101,7 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
   const [busy, setBusy] = useState(false);
   const [alsoTask, setAlsoTask] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [readBackPending, setReadBackPending] = useState(false);
   const key = useIdempotencyKey();
   const original = useRef<() => Promise<unknown>>(undefined);
   const recovery = useWriteReadBack(() => refresh(true));
@@ -113,11 +117,11 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  useEffect(() => {
-    if (showImpact) impactHeading.current?.focus();
+  useLayoutEffect(() => {
+    if (showImpact) impactHeading.current?.focus({ preventScroll: true });
     else if (focusNext.current) {
       focusNext.current = false;
-      nextButton.current?.focus();
+      nextButton.current?.focus({ preventScroll: true });
     }
   }, [showImpact]);
 
@@ -151,7 +155,7 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
   }
 
   async function submit() {
-    if (isFirstStep || disconnected || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
+    if (isFirstStep || disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
     const send = original.current ?? prepareWrite();
     if (!send) return;
     pending.current = true;
@@ -159,17 +163,39 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
     setError(undefined);
     try {
       await send();
-      await refresh();
-      close();
     } catch (cause) {
       original.current = cause instanceof TransportError && cause.uncertain ? send : undefined;
       recovery.requireFor(cause);
       setError(cause);
+      pending.current = false;
+      setBusy(false);
+      return;
+    }
+    if (verify) setReadBackPending(true);
+    await finishReadBack();
+  }
+
+  async function finishReadBack() {
+    try {
+      await Promise.all([refresh(), verify?.()]);
+      close();
+    } catch (cause) {
+      setReadBackPending(true);
+      setError(new Error('已收到提交回执，暂时无法读回。请重新读取最新状态。', { cause }));
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
+
+  function retryReadBack() {
+    if (pending.current) return;
+    pending.current = true;
+    setError(undefined);
+    setBusy(true);
+    void finishReadBack();
+  }
+  useOnServiceRecovery(() => { if (open && readBackPending) retryReadBack(); });
 
   async function readLatest() {
     if (pending.current) return;
@@ -186,7 +212,7 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
     }
   }
 
-  return <Dialog title={title} close={close} busy={busy} className={reviewImpactInSteps ? "task-completion-dialog task-completion-steps" : "task-completion-dialog"}
+  return <Dialog open={open} title={title} close={close} onClosed={onClosed} busy={busy} className={reviewImpactInSteps ? "task-completion-dialog task-completion-steps" : "task-completion-dialog"}
     dismissOutside={reviewImpactInSteps} restoreFocus={restoreFocus} initialFocus={() => undo ? cancel.current : intro.current}>
     <button type="button" className="task-completion-close" aria-label="关闭确认" onClick={close} disabled={busy}>
       <X aria-hidden size={16} />
@@ -223,8 +249,9 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
       <CompletionImpact preview={preview.data.completion} combined={!!plan} />
     </>}
     {!isFirstStep && preview.data?.undo && <UndoImpact preview={preview.data.undo} />}
+    {readBackPending && busy && <p role="status">正在读取最新状态…</p>}
     {error != null && <Feedback error={error}
-      retry={recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
+      retry={readBackPending ? retryReadBack : recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
     <Feedback error={recovery.error} />
     <footer>
       {!isFirstStep && preview.data?.completion && <p className="muted task-completion-footer-note">
@@ -232,10 +259,10 @@ export function TaskCompletionDialog({ action, close, refresh, restoreFocus }: {
       </p>}
       <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo && !reviewImpactInSteps ? '返回' : '取消'}</button>
       {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
-        onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || uncertain || recovery.required}>上一步</button>}
+        onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || readBackPending || uncertain || recovery.required}>上一步</button>}
       {isFirstStep ? <button type="button" className="button-primary" ref={nextButton}
         onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button> : <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
+        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
     </footer>
   </Dialog>;
 }

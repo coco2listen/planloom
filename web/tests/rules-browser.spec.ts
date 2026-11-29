@@ -37,8 +37,10 @@ test('规则页就地审核新规则，确认后显示规则与正文编辑', as
   const ruleRow = group.getByRole('button', { name: '每周完成一次模拟面试。', exact: true })
   const details = page.getByRole('dialog', { name: '规则详情' })
   await ruleRow.click()
+  const frame = await details.elementHandle()
   await details.getByRole('button', { name: '编辑正文' }).click()
   const dialog = page.getByRole('dialog', { name: '编辑规则' })
+  const sameFrame = await dialog.evaluate((node, original) => node === original, frame)
   await dialog.getByLabel('新正文').fill('   ')
   const inputFailure = await dialog.getByText('请输入规则正文。').innerText()
   const invalidSaveBlocked = await dialog.getByRole('button', { name: '保存新版本' }).isDisabled()
@@ -52,7 +54,7 @@ test('规则页就地审核新规则，确认后显示规则与正文编辑', as
   await dialog.getByRole('button', { name: '保存新版本' }).click()
   const updated = await group.getByText('每周完成两次模拟面试。', { exact: true }).innerText()
   expect(JSON.stringify({ pending, after: await nav.innerText(), toast, focusAfterConfirm, focusAfterTab,
-    focus, restored, updated, inputFailure, invalidSaveBlocked }, null, 2))
+    focus, sameFrame, restored, updated, inputFailure, invalidSaveBlocked }, null, 2))
     .toMatchSnapshot('rules-browser.json')
 })
 

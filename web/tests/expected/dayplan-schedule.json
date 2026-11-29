@@ -34,6 +34,15 @@
       "学习 · 09:00–17:00"
     ]
   },
+  "deleteStep": {
+    "sameDialog": true,
+    "sameOverlay": true,
+    "focused": "取消"
+  },
+  "returnedStep": {
+    "editorOpen": true,
+    "focusRestored": true
+  },
   "restored": {
     "fixed": [
       "用餐"

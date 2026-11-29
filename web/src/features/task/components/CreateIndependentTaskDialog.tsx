@@ -1,6 +1,6 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../settings/api/health';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -16,10 +16,11 @@ import type { IndependentTaskInput } from '../types/task';
 type Created = { taskId: string; name: string };
 type Fields = Partial<Record<keyof IndependentTaskInput, string>>;
 
-export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLatest }: {
+export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLatest, trigger }: {
   disabled: boolean;
   tags: ActivityTagVO[];
   readLatest: () => Promise<unknown>;
+  trigger: RefObject<HTMLButtonElement | null>;
   onCreated: (task: Created) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -90,7 +91,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
   }
 
   return <Dialog open={open} onOpenChange={close}>
-    <DialogTrigger className="comparison-control task-create" disabled={disabled || disconnected}>新建独立任务</DialogTrigger>
+    <DialogTrigger ref={trigger} className="comparison-control task-create" disabled={disabled || disconnected}>新建独立任务</DialogTrigger>
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建独立任务</DialogTitle>
       <DialogDescription className="muted">独立任务不归属任何目标。归属目标、子任务与依赖由 Goal Planning 对话维护。</DialogDescription>

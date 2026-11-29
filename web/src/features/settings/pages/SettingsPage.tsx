@@ -56,7 +56,7 @@ export function SettingsPage() {
     const section = document.getElementById(sectionId(next));
     if (!section) return;
     if (focus) section.focus({ preventScroll: true });
-    section.scrollIntoView({ block: 'start' });
+    section.scrollIntoView({ block: 'start', behavior: 'instant' });
     anchor.current = { category: next, ...anchorPosition(section) };
     setActive(next);
   }
@@ -71,7 +71,7 @@ export function SettingsPage() {
     if (enteredDegraded || category !== previous) {
       if (target) {
         enteringAnchor.current = target;
-        jumpTo(target);
+        jumpTo(target, true);
         // 浏览器后退会在区块挂载后恢复自己的滚动位置。
         const frame = window.requestAnimationFrame(() => {
           if (enteringAnchor.current !== target) return;
@@ -105,7 +105,7 @@ export function SettingsPage() {
     }
     let layout = readLayout();
     function updateActive(scrollY: number) {
-      const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight;
+      const atBottom = scrollY > 0 && Math.ceil(scrollY + layout.viewportHeight) >= layout.documentHeight - 1;
       const current = layout.positions.findLast(({ top }) => top <= scrollY + layout.categoryOffset + 16);
       setActive(atBottom ? 'data' : current?.category ?? 'business-day');
     }
@@ -117,11 +117,13 @@ export function SettingsPage() {
         if (position) {
           // 区块读回与窗口尺寸变化都可能触发浏览器滚动锚定。
           if (Math.round(position.top) !== pinned.sectionTop || layout.documentHeight !== pinned.documentHeight ||
-            layout.viewportHeight !== pinned.viewportHeight || enteringAnchor.current === pinned.category) {
+            layout.viewportHeight !== pinned.viewportHeight || Math.abs(layout.scrollY - pinned.scrollY) > 1 ||
+            enteringAnchor.current === pinned.category) {
             jumpTo(pinned.category);
             return;
           }
-          if (layout.scrollY === pinned.scrollY) return;
+          // 缩放取整和前一次键盘滚动的尾帧可能留下 1 px 偏差。
+          return;
         }
         anchor.current = undefined;
       }

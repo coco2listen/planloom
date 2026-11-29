@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
@@ -19,6 +19,8 @@ import { applySuggestions, gridSuggestions, hour, restoreHours, setGridColumn } 
 import type { SchedulePageVO } from '../types/schedule';
 import { useScheduleTemplateDraft } from '../hooks/useScheduleTemplateDraft';
 import './SchedulePage.css';
+
+type SchedulePanel = 'tags' | 'preferences' | 'restore';
 
 export function SchedulePage() {
   const schedule = useGetSchedulePage({ refetchInterval: 15000 });
@@ -51,7 +53,9 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
   readLatest: () => Promise<SchedulePageVO>;
   suspended: boolean;
 }) {
-  const [panel, setPanel] = useState<'tags' | 'preferences' | 'restore'>();
+  const [panel, setPanel] = useState<{ name: SchedulePanel; open: boolean; session: number; completed?: boolean }>();
+  const activePanel = useRef<SchedulePanel>(undefined);
+  const tagsTrigger = useRef<HTMLButtonElement>(null);
   const [highlighted, setHighlighted] = useState<GridLocation>();
   const { toast, showToast, dismissToast } = useScheduleToast();
   const template = useScheduleTemplateDraft(space, pid, data, readLatest, showToast);
@@ -67,10 +71,31 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
     ? gridSuggestions(data.activityTags, current.boundary, current.grid.base) : [];
   const canRestore = grid && [grid.base, ...Object.values(grid.overrides)]
     .some(cells => cells?.some(cell => cell.end - cell.start !== hour));
-  const close = () => setPanel(undefined);
+
+  function showPanel(name: SchedulePanel) {
+    activePanel.current = name;
+    setPanel(current => ({
+      name,
+      open: true,
+      session: (current?.session ?? 0) + (current?.completed ? 1 : 0),
+    }));
+  }
+
+  function closePanel(completed: boolean) {
+    activePanel.current = undefined;
+    setPanel(current => current?.open ? { ...current, open: false, completed } : current);
+  }
+
+  const close = () => closePanel(false);
+
+  function clearPanel(name: SchedulePanel) {
+    setPanel(current => current?.name === name && !current.open ? undefined : current);
+  }
+
+  const restorePanelFocus = () => !activePanel.current;
 
   function savedPreferences() {
-    close();
+    closePanel(true);
     showToast({ kind: 'success', message: '时长与偏好已保存' });
     void queryClient.invalidateQueries({ queryKey: schedulePageQueryKey() });
   }
@@ -98,9 +123,9 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             }}>
             采用建议
           </Button>}
-          {canRestore && <Button className="schedule-restore" variant="ghost" disabled={disabled || template.cellDirty} onClick={() => setPanel('restore')}>恢复整点网格</Button>}
-          <Button variant="pill-neutral" disabled={suspended} onClick={() => setPanel('tags')}>活动标签</Button>
-          <Button variant="pill-neutral" disabled={suspended} onClick={() => setPanel('preferences')}>时长与偏好</Button>
+          {canRestore && <Button className="schedule-restore" variant="ghost" disabled={disabled || template.cellDirty} onClick={() => showPanel('restore')}>恢复整点网格</Button>}
+          <Button ref={tagsTrigger} variant="pill-neutral" disabled={suspended} onClick={() => showPanel('tags')}>活动标签</Button>
+          <Button variant="pill-neutral" disabled={suspended} onClick={() => showPanel('preferences')}>时长与偏好</Button>
         </div>
       </header>
       <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
@@ -130,11 +155,19 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             onClick={() => void template.recover()}>读回作息</Button>}
         </div>}
       </section>}
-      {panel === 'preferences' && <SchedulePreferencesDialog settings={data.settings} repetitionSettings={data.repetitionSettings}
-        suspended={suspended} readLatest={readLatest} close={close} saved={savedPreferences} />}
-      {panel === 'tags' && <TagManager close={close} reload={readLatest} page={data} grid={current.grid} boundary={current.boundary}
+      {panel?.name === 'preferences' && <SchedulePreferencesDialog key={panel.session} settings={data.settings} repetitionSettings={data.repetitionSettings}
+        open={panel.open} close={close} onClosed={() => clearPanel('preferences')} restoreFocus={restorePanelFocus}
+        suspended={suspended} readLatest={readLatest} saved={savedPreferences} />}
+      {panel?.name === 'tags' && <TagManager open={panel.open} close={close} onClosed={() => clearPanel('tags')} restoreFocus={restorePanelFocus}
+        reload={readLatest} page={data} grid={current.grid} boundary={current.boundary}
         locate={location => { close(); setHighlighted({ ...location }); }} suspended={suspended} />}
-      {panel === 'restore' && <Dialog title="恢复整点网格？" close={close} design>
+      {panel?.name === 'restore' && <Dialog title="恢复整点网格？" open={panel.open} close={close} onClosed={() => clearPanel('restore')} design
+        restoreFocus={() => {
+          if (!restorePanelFocus()) return false;
+          if (canRestore) return true;
+          tagsTrigger.current?.focus({ preventScroll: true });
+          return false;
+        }}>
         <p className="schedule-muted">全部格子重新对齐为以日界点为基准的每小时一格。每格取该小时开始时刻的活动，保存后才生效。</p>
         <div className="row justify-end"><Button variant="outline" onClick={close}>取消</Button>
           <Button disabled={disabled || template.cellDirty} onClick={() => {

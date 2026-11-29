@@ -15,7 +15,9 @@
 }
 .plan-versions-title h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: var(--font-weight-semibold); }
 .plan-versions-title button { display: grid; place-items: center; width: 36px; height: 36px; color: var(--color-foreground-soft); border-radius: var(--radius-sm); }
-.plan-versions-title button:hover { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .plan-versions-title button:hover { background: var(--color-secondary); }
+}
 .plan-versions-body { overflow: auto; overscroll-behavior: contain; min-height: 0; }
 .plan-versions-intro, .plan-versions-date { margin: 0 0 16px; font-size: var(--text-xs); line-height: var(--leading-xs); }
 .plan-versions-date { font-weight: var(--font-weight-semibold); margin-bottom: 12px; }
@@ -26,10 +28,21 @@
 .plan-versions-entry summary { display: flex; align-items: center; cursor: pointer; }
 .plan-versions-entry summary::-webkit-details-marker { display: none; }
 .plan-versions-entry details[open] summary svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .plan-versions-entry summary svg {
+    transition: transform 120ms cubic-bezier(.77, 0, .175, 1);
+  }
+}
 .plan-versions-entry li { padding-block: 3px; }
 .plan-versions-change { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
 .plan-versions-loading { display: grid; grid-template-rows: 12px 12px 56px 56px; gap: 12px; }
-.plan-versions-loading i { background: var(--color-muted); border-radius: var(--radius-md); }
+@keyframes show-plan-versions-loading { to { visibility: visible; } }
+.plan-versions-loading i {
+  background: var(--color-muted);
+  border-radius: var(--radius-md);
+  visibility: hidden;
+  animation: show-plan-versions-loading 0s 300ms forwards;
+}
 .plan-versions-loading i:nth-child(2) { width: 60%; }
 .plan-versions-failed { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; }
 

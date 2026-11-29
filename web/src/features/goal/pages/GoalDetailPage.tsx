@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-route
 import { useQueryClient } from '@tanstack/react-query';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Badge } from '../../../components/reui/badge';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -271,14 +271,21 @@ function initialReviewSelection(changes: GoalPendingChange[]) {
 }
 
 function GoalDetailLoading() {
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSkeleton(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
   return <div className="goal-detail-loading">
     <p role="status" className="sr-only">正在读取目标…</p>
-    <Skeleton className="h-8 w-48" />
-    <Skeleton className="h-16 w-full" />
-    <div className="flex gap-4">
-      <Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" />
-    </div>
-    <Skeleton className="h-28 w-full" />
+    {showSkeleton && <>
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-16 w-full" />
+      <div className="flex gap-4">
+        <Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" />
+      </div>
+      <Skeleton className="h-28 w-full" />
+    </>}
   </div>;
 }
 

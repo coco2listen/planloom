@@ -497,6 +497,7 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
   await page.goto(service.url + '/day/' + date);
   await title.waitFor();
   const timer = formalRow.getByRole('button', { name: '开始计时', exact: true });
+  await timer.and(page.locator(':enabled')).waitFor();
   const future = {
     timerDisabled: await timer.isDisabled(),
     timerRound: await timer.evaluate(element => element.clientWidth === element.clientHeight
@@ -628,10 +629,17 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
     background: await timelineTitle.evaluate(element => getComputedStyle(element).backgroundColor),
     label: await timelineTitle.getByText('已完成', { exact: true }).isVisible(),
   };
+  const shell = await timelineDialog.elementHandle();
+  const overlay = await page.locator('.day-drawer-overlay').elementHandle();
   await timelineTitle.press('Enter');
   const close = page.getByRole('button', { name: '关闭详情', exact: true });
   await close.waitFor();
   const drawer = page.getByRole('dialog').filter({ has: close });
+  const sameSurface = await drawer.evaluate((element, original) => ({
+    dialog: element === original.shell,
+    overlay: document.querySelector('.day-drawer-overlay') === original.overlay,
+    focus: element.contains(document.activeElement),
+  }), { shell, overlay });
   await drawer.getByRole('textbox', { name: '备注', exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('dayplan-drawer-320.png'), animations: 'disabled' });
   const scrolledAndCloseHit = await close.evaluate(async button => {
@@ -648,7 +656,7 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
   await drawer.waitFor({ state: 'hidden' });
   const mobile = {
     overflow: await overflow(), menuActions, menuFocus, timelineSelected, timelineHover, timelineFocus, timelineCompleted,
-    ...scrolledAndCloseHit, returnedFocus: await focusReturned(title), selected: await formalRow.getAttribute('data-selected'),
+    sameSurface, ...scrolledAndCloseHit, returnedFocus: await focusReturned(title), selected: await formalRow.getAttribute('data-selected'),
   };
   expect(JSON.stringify({ future, surfaces, geometry, listHover, listFocus, listSelected, nodeAlignment, groups,
     fixed, detailOnlyGoal, completed, responsive, mobile }, null, 2) + '\n').toMatchSnapshot('dayplan-ordered-responsive.json');

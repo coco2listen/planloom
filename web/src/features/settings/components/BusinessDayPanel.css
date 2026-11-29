@@ -91,7 +91,9 @@
   border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
-.settings-business-segments button:hover:not(:disabled) { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .settings-business-segments button:hover:not(:disabled) { background: var(--color-secondary); }
+}
 .settings-business-segments button[aria-checked="true"] {
   background: var(--settings-action-fill);
   color: var(--settings-action-ink);

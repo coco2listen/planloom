@@ -95,16 +95,28 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const saved = await observeDay();
 
   await adjust.click();
-  await editor.getByRole('button', { name: '删除作息例外', exact: true }).click();
-  await confirmDelete.getByRole('button', { name: '取消', exact: true }).click();
-  await editor.getByRole('button', { name: '删除作息例外', exact: true }).click();
+  const outer = await editor.elementHandle();
+  const mask = await page.locator('[data-slot="dialog-overlay"]').elementHandle();
+  const deleteException = editor.getByRole('button', { name: '删除作息例外', exact: true });
+  await deleteException.click();
+  const deleteStep = await confirmDelete.evaluate((element, original) => ({
+    sameDialog: element === original.outer,
+    sameOverlay: document.querySelector('[data-slot="dialog-overlay"]') === original.mask,
+    focused: document.activeElement?.textContent,
+  }), { outer, mask });
+  await page.keyboard.press('Escape');
+  const returnedStep = {
+    editorOpen: await editor.isVisible(),
+    focusRestored: await deleteException.evaluate(button => button === document.activeElement),
+  };
+  await deleteException.click();
   await confirmDelete.getByRole('button', { name: '确认删除', exact: true }).click();
   await confirmDelete.waitFor({ state: 'hidden' });
   await timeline.getByRole('button', { name: '空时段 09:00–10:00 · 学习' }).waitFor();
 
   expect(JSON.stringify({
     unconfiguredEntry, emptyPrefill, newSlotAnchors, copiedTags, nameFields, overflow,
-    initial, saved, restored: await observeDay(), path: new URL(page.url()).pathname,
+    initial, saved, deleteStep, returnedStep, restored: await observeDay(), path: new URL(page.url()).pathname,
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule.json');
 });
 

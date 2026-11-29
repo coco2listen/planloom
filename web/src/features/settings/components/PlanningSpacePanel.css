@@ -40,6 +40,8 @@
   color: var(--color-ui-on-accent);
   background: var(--color-ui-danger-strong);
 }
-.settings-relocation-delete [data-variant="destructive"]:hover:not(:disabled) {
-  background: var(--color-destructive-hover);
+@media (hover: hover) and (pointer: fine) {
+  .settings-relocation-delete [data-variant="destructive"]:hover:not(:disabled) {
+    background: var(--color-destructive-hover);
+  }
 }

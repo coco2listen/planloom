@@ -161,6 +161,11 @@
       "background": "rgb(236, 229, 250)",
       "label": true
     },
+    "sameSurface": {
+      "dialog": true,
+      "overlay": true,
+      "focus": true
+    },
     "scrolled": true,
     "closeHit": true,
     "returnedFocus": true,

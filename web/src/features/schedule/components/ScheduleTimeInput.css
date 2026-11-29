@@ -45,13 +45,18 @@
 .schedule-time-wheel-selection { background: var(--color-ui-muted); }
 
 .schedule-time-wheel-option {
+  --wheel-distance: calc(var(--wheel-option) - var(--wheel-position, 0));
+  --wheel-tilt: calc(clamp(-4, var(--wheel-distance), 4) * -18deg);
   display: grid;
   place-items: center;
   cursor: pointer;
+  transform: translateY(calc(var(--wheel-distance) * var(--wheel-row-height))) rotateX(var(--wheel-tilt));
+  opacity: calc(1 - max(var(--wheel-distance), -1 * var(--wheel-distance)) * .24);
 }
 
 .schedule-time-wheel-option[aria-selected="true"] { font-weight: var(--font-weight-semibold); }
 
 @media (prefers-reduced-motion: reduce) {
   .schedule-time-wheel-list { perspective: none; }
+  .schedule-time-wheel-option { --wheel-tilt: 0deg; }
 }

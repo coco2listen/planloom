@@ -8,6 +8,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, ty
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Check, ChevronDown, CircleCheck, Ellipsis, Info, PanelRightClose, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu, Popover } from 'radix-ui';
+import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 import * as api from '../api/execution';
 import { DispositionField } from './DispositionField';
@@ -572,7 +573,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const [showExecution, setShowExecution] = useState(false);
   const executionPanel = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
-  const afterMenu = useRef<(() => void) | undefined>(undefined);
+  const selectedMenuAction = useRef(false);
+  function selectMenuAction(action: () => void) {
+    selectedMenuAction.current = true;
+    moreButton.current?.focus({ preventScroll: true });
+    action();
+  }
   const markInProgressBlock = item?.blockedActions.find(block => block.action === 'MARK_IN_PROGRESS');
   const timerStartBlock = (item?.blockedActions ?? activity?.blockedActions)?.find(block => block.action === 'START_TIMER');
   const executionRestriction = markInProgressBlock?.reason === 'TASK_DELETED' || timerStartBlock?.reason === 'TASK_DELETED'
@@ -1105,7 +1111,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>}
-          <DropdownMenu.Root modal={false}>
+          <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedMenuAction.current = false; }}>
             <DropdownMenu.Trigger asChild>
               <Button ref={moreButton} type="button" variant="ghost" size="icon-sm" className="day-compact-more" aria-label="更多操作">
                 <Ellipsis aria-hidden />
@@ -1113,28 +1119,25 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content className="list-menu day-compact-menu" align="end" sideOffset={4}
+                onPointerDownOutside={ignoreTriggerPointerOutside(moreButton)}
                 onCloseAutoFocus={event => {
-                  const action = afterMenu.current;
-                  afterMenu.current = undefined;
-                  if (!action) return;
-                  event.preventDefault();
-                  moreButton.current?.focus({ preventScroll: true });
-                  action();
+                  if (selectedMenuAction.current) event.preventDefault();
+                  selectedMenuAction.current = false;
                 }}>
                 <DropdownMenu.Group>
-                  {openTask && <DropdownMenu.Item className="list-menu-item" onSelect={() => { afterMenu.current = openTask; }}>
+                  {openTask && <DropdownMenu.Item className="list-menu-item" onSelect={() => selectMenuAction(openTask)}>
                     打开任务详情
                   </DropdownMenu.Item>}
                   <DropdownMenu.Item className="list-menu-item" aria-controls={showExecution ? executionPanelId : undefined}
-                    onSelect={() => { afterMenu.current = () => {
+                    onSelect={() => selectMenuAction(() => {
                       setShowExecution(!showExecution);
                       if (!showExecution) requestAnimationFrame(() => executionPanel.current?.focus());
-                    }; }}>
+                    })}>
                     {showExecution ? '收起执行记录' : '查看执行记录'}
                   </DropdownMenu.Item>
                   {planActions && canDelete && <DropdownMenu.Item className="list-menu-item day-delete-action"
                     disabled={commandsDisabled || planActions.disabled}
-                    onSelect={() => { afterMenu.current = planActions.remove; }}>删除计划项</DropdownMenu.Item>}
+                    onSelect={() => selectMenuAction(planActions.remove)}>删除计划项</DropdownMenu.Item>}
                 </DropdownMenu.Group>
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
@@ -1208,26 +1211,28 @@ function StatusControl({ status, disabled, change, inProgressBlocked, describedB
   describedBy?: string;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const pendingSelection = useRef<ExecutionStatus | undefined>(undefined);
-  return <DropdownMenu.Root modal={false}>
+  const selectedStatus = useRef(false);
+  return <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedStatus.current = false; }}>
     <DropdownMenu.Trigger ref={trigger} className="button-secondary day-status-control" disabled={disabled}
       aria-label="执行状态" aria-describedby={describedBy}>
       <span className="day-item-status" data-status={status}>{statusLabels[status]}</span>
       <ChevronDown size={14} aria-hidden />
     </DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content className="day-status-options" align="start" sideOffset={4} onCloseAutoFocus={event => {
-        const next = pendingSelection.current;
-        pendingSelection.current = undefined;
-        if (next == null) return;
-        event.preventDefault();
-        trigger.current?.focus();
-        change(next);
-      }}>
+      <DropdownMenu.Content className="day-status-options" align="start" sideOffset={4}
+        onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}
+        onCloseAutoFocus={event => {
+          if (selectedStatus.current) event.preventDefault();
+          selectedStatus.current = false;
+        }}>
         <DropdownMenu.RadioGroup value={status}>
           {(Object.keys(statusLabels) as ExecutionStatus[]).map(value => <DropdownMenu.RadioItem key={value} value={value}
             className="day-item-status" data-status={value} disabled={value === 'IN_PROGRESS' && inProgressBlocked}
-            onSelect={() => { pendingSelection.current = value; }}>
+            onSelect={() => {
+              selectedStatus.current = true;
+              trigger.current?.focus({ preventScroll: true });
+              change(value);
+            }}>
             {statusLabels[value]}
           </DropdownMenu.RadioItem>)}
         </DropdownMenu.RadioGroup>

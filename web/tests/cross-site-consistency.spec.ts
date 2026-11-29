@@ -54,6 +54,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       roundControl: await dialog.getByRole('combobox', { name: '复习序列与轮次' }).isVisible(), overflow: await overflow(),
     }
     await review.click()
+    const pointerDuration = await thumb(review)
     await page.keyboard.press('Escape')
     const discard = await dialog.getByRole('status').ariaSnapshot()
     await dialog.getByRole('button', { name: '放弃修改' }).press('Enter')
@@ -119,7 +120,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       dialogs: await page.getByRole('dialog', { name: '编辑作息格子' }).count(), overflow: await overflow(),
     }
     await page.screenshot({ path: info.outputPath('schedule-after-save.png') })
-    expect(JSON.stringify({ archiveChecked, archiveAfterClick, initiallyDisabled, reviewChecked, discard, reopened, busy, afterSave }, null, 2) + '\n')
+    expect(JSON.stringify({ archiveChecked, archiveAfterClick, initiallyDisabled, reviewChecked, pointerDuration, discard, reopened, busy, afterSave }, null, 2) + '\n')
       .toMatchSnapshot(`cross-site-motion-${reducedMotion}.json`)
   })
 }

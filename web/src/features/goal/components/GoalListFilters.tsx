@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, ChevronDown, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
+import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { deadlines, defaultGoalSort, goalSortDirections, goalStatuses, priorities, sorts, type Deadline, type GoalSearch, type GoalSort } from '../types/goal';
@@ -32,10 +33,12 @@ export function GoalListFilters({ search, disabled, change }: {
   disabled: boolean;
   change: (next: GoalSearch, replace?: boolean) => void;
 }) {
-  const [draft, setDraft] = useState<GoalSearch>();
+  const [draft, setDraft] = useState<GoalSearch>(search);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
   const filterTrigger = useRef<HTMLButtonElement>(null);
+  const sortTrigger = useRef<HTMLButtonElement>(null);
   const directionButton = useRef<HTMLButtonElement>(null);
   const nextSortFocus = useRef<HTMLButtonElement | null>(null);
   const appliedStatuses = goalStatusesIn(search.status);
@@ -44,7 +47,7 @@ export function GoalListFilters({ search, disabled, change }: {
   const DirectionIcon = direction === 'asc' ? ArrowUp : ArrowDown;
 
   function update(fields: Partial<GoalSearch>) {
-    setDraft(previous => previous && { ...previous, ...fields });
+    setDraft(previous => ({ ...previous, ...fields }));
   }
 
   const chips: FilterChip[] = [];
@@ -69,13 +72,13 @@ export function GoalListFilters({ search, disabled, change }: {
     });
   }
 
-  const statuses = goalStatusesIn(draft?.status);
-  const selectedPriorities = draft?.priority?.split(',') ?? [];
-  const range = draft?.deadline === 'RANGE';
-  const from = draft?.deadlineFrom ?? '';
-  const to = draft?.deadlineTo ?? '';
+  const statuses = goalStatusesIn(draft.status);
+  const selectedPriorities = draft.priority?.split(',') ?? [];
+  const range = draft.deadline === 'RANGE';
+  const from = draft.deadlineFrom ?? '';
+  const to = draft.deadlineTo ?? '';
   const rangeError = range && from && to && from > to ? '结束日期不能早于开始日期' : '';
-  const canApply = draft && statuses.length > 0 && (!range || (from && to && !rangeError));
+  const canApply = statuses.length > 0 && (!range || (from && to && !rangeError));
 
   return <>
     <div className="goal-list-toolbar" role="group" aria-label="目标列表工具栏">
@@ -91,19 +94,23 @@ export function GoalListFilters({ search, disabled, change }: {
       </div>
 
       <div className="goal-list-controls">
-        <Popover modal open={!!draft} onOpenChange={open => setDraft(open ? { ...search } : undefined)}>
-          <PopoverTrigger ref={filterTrigger} type="button" className="goal-list-control" disabled={disabled}
+        <Popover modal open={filterOpen} onOpenChange={open => {
+          if (open) setDraft({ ...search });
+          setFilterOpen(open);
+        }}>
+          <PopoverTrigger ref={filterTrigger} type="button" className="goal-list-control goal-filter-trigger" disabled={disabled}
             data-active={chips.length > 0 || undefined} aria-label="筛选目标">
             <SlidersHorizontal size={17} aria-hidden="true" />筛选
           </PopoverTrigger>
           <PopoverContent className="ui-theme goal-filter-popover" align="start" sideOffset={6} collisionPadding={8}
-            aria-labelledby="goal-filter-title">
+            aria-labelledby="goal-filter-title" inert={!filterOpen}
+            onPointerDownOutside={ignoreTriggerPointerOutside(filterTrigger)}>
             <header>
               <h2 id="goal-filter-title">筛选目标</h2>
               <button type="button" className="goal-list-control goal-filter-close" aria-label="关闭筛选"
-                onClick={() => setDraft(undefined)}><X size={17} aria-hidden="true" /></button>
+                onClick={() => setFilterOpen(false)}><X size={17} aria-hidden="true" /></button>
             </header>
-            {draft && <form className="goal-filter-form" onSubmit={event => {
+            <form className="goal-filter-form" onSubmit={event => {
               event.preventDefault();
               if (!canApply) return;
               change({
@@ -111,7 +118,7 @@ export function GoalListFilters({ search, disabled, change }: {
                 status: statuses.length === statusOptions.length ? 'all' : equivalentDefaultStatuses(statuses) ? undefined : statuses.join(','),
                 deadlineFrom: range ? from : undefined, deadlineTo: range ? to : undefined,
               });
-              setDraft(undefined);
+              setFilterOpen(false);
             }}>
               <label className="goal-filter-name">
                 名称<Input placeholder="搜索名称" value={draft.q ?? ''} maxLength={200}
@@ -165,17 +172,18 @@ export function GoalListFilters({ search, disabled, change }: {
                 <button type="submit" className="goal-list-control goal-filter-apply" aria-label="应用筛选"
                   disabled={!canApply || disabled}>应用</button>
               </div>
-            </form>}
+            </form>
           </PopoverContent>
         </Popover>
 
         <DropdownMenu.Root modal={false} open={sortOpen} onOpenChange={setSortOpen}>
-          <DropdownMenu.Trigger type="button" className="goal-list-control goal-sort-field" disabled={disabled}
+          <DropdownMenu.Trigger ref={sortTrigger} type="button" className="goal-list-control goal-sort-field" disabled={disabled}
             aria-label={'排序字段：' + sorts[order]}>
             {sorts[order]}<ChevronDown size={14} aria-hidden="true" />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content className="ui-theme goal-sort-menu" sideOffset={6} align="start" collisionPadding={8}
+              onPointerDownOutside={ignoreTriggerPointerOutside(sortTrigger)}
               onKeyDown={event => {
                 if (event.key !== 'Tab') return;
                 event.preventDefault();

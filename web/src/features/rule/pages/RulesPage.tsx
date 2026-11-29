@@ -17,7 +17,7 @@ const filters = [
 export function RulesPage() {
   const [status, setStatus] = useState<Rule['displayStatus']>('ACTIVE');
   const [resolved, setResolved] = useState<Record<string, RuleProposal>>({});
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ message: string }>();
   const focusAfter = useRef(false);
   const records = useRef<HTMLElement>(null);
   const query = useRules(true);
@@ -46,7 +46,7 @@ export function RulesPage() {
 
   useEffect(() => {
     if (!notice) return;
-    const timeout = window.setTimeout(() => setNotice(''), 3000);
+    const timeout = window.setTimeout(() => setNotice(undefined), 4000);
     return () => window.clearTimeout(timeout);
   }, [notice]);
 
@@ -54,9 +54,9 @@ export function RulesPage() {
     if (result.status === 'PENDING') return;
     focusAfter.current = restoreFocus;
     setResolved(previous => ({ ...previous, [result.pendingChangeId]: result }));
-    if (result.status === 'APPLIED') setNotice(result.changeType === 'RULE_CREATE' ? '新规则已生效' : '规则变更已生效');
-    if (result.status === 'REJECTED') setNotice('已拒绝待确认变更');
-    if (result.status === 'SUPERSEDED') setNotice('待确认变更已被取代');
+    if (result.status === 'APPLIED') setNotice({ message: result.changeType === 'RULE_CREATE' ? '新规则已生效' : '规则变更已生效' });
+    if (result.status === 'REJECTED') setNotice({ message: '已拒绝待确认变更' });
+    if (result.status === 'SUPERSEDED') setNotice({ message: '待确认变更已被取代' });
   }
 
   const visible = items.filter(rule => rule.displayStatus === status);
@@ -72,7 +72,7 @@ export function RulesPage() {
           setResolved(previous => ({ ...previous, [change.pendingChangeId]: { ...change, status: 'SUPERSEDED' } }));
         }} />)}
     </section>}
-    <div role="status" className={notice ? 'rule-review-result' : 'sr-only'}>{notice}</div>
+    <div role="status" className={notice ? 'rule-review-result' : 'sr-only'}>{notice?.message}</div>
     <section ref={records} id="rule-records" aria-label="规则列表">
       <fieldset className="record-filters">
         <legend className="sr-only">按规则状态查看</legend>

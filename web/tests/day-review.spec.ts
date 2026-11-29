@@ -508,18 +508,28 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await trigger.click();
   const submit = modal.getByRole('button', { name: '确认复盘', exact: true });
   let requestCount = 0;
-  let startRequest: () => void = () => {};
-  let releaseRequest: () => void = () => {};
-  const started = new Promise<void>(resolve => { startRequest = resolve; });
-  const held = new Promise<void>(resolve => { releaseRequest = resolve; });
-  await page.route('**/api/days/' + reviewDate + '/review/confirmation', async route => {
-    requestCount += 1;
-    startRequest();
-    await held;
+  let receiptSent = false;
+  const started = Promise.withResolvers<void>();
+  const releaseWrite = Promise.withResolvers<void>();
+  const reading = Promise.withResolvers<void>();
+  const releaseRead = Promise.withResolvers<void>();
+  await page.route('**/api/days/' + reviewDate + '/review', async route => {
+    if (receiptSent) {
+      reading.resolve();
+      await releaseRead.promise;
+    }
     await route.continue();
   });
+  await page.route('**/api/days/' + reviewDate + '/review/confirmation', async route => {
+    requestCount += 1;
+    started.resolve();
+    await releaseWrite.promise;
+    const response = await route.fetch();
+    receiptSent = true;
+    await route.fulfill({ response });
+  });
   await submit.click();
-  await started;
+  await started.promise;
   const pending = modal.getByRole('button', { name: '提交中…', exact: true });
   const disabledWhilePending = await pending.isDisabled();
   await browserFrame(page);
@@ -527,10 +537,12 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   await page.keyboard.press('Enter');
   await page.keyboard.press('Escape');
   const staysOpenWhilePending = await pending.isVisible();
-  releaseRequest();
-  await modal.waitFor({ state: 'hidden' });
-
+  releaseWrite.resolve();
   const badge = page.getByText('复盘 · 已确认', { exact: true });
+  await reading.promise;
+  const beforeReadBack = { confirmed: await badge.isVisible(), pending: await pending.isVisible() };
+  releaseRead.resolve();
+  await modal.waitFor({ state: 'hidden' });
   await badge.waitFor();
   const current = page.locator('.review-confirmation-times');
   const confirmed = await current.innerText();
@@ -578,7 +590,7 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
   expect(JSON.stringify({
-    preview, focusReturned, requestCount, disabledWhilePending, keepsPendingFocus, staysOpenWhilePending,
+    preview, focusReturned, requestCount, disabledWhilePending, keepsPendingFocus, staysOpenWhilePending, beforeReadBack,
     confirmed, confirmationAnnouncements, afterConfirm, updated, afterUpdate,
     passed, undone, dayPlanCanPass, overflow: samples.map(({ variant, width, overflow }) => ({ variant, width, overflow })),
   }, null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-browser.json');
@@ -713,3 +725,43 @@ async function scrollCoordinates(page: Page) {
     });
   }
 }
+
+test('复盘确认丢失回执时，另一端的确认保留为冲突并用原键重试', async ({ page, service }) => {
+  const { post } = await setupReview(page, service);
+  const database = (await service.readWorkspace()).database.path;
+  seedReviewBoards(database);
+  const review = 'days/' + reviewDate + '/review';
+  const confirmation = review + '/confirmation';
+  await page.goto(service.url + '/day/' + reviewDate + '/review');
+  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '确认今日复盘？', exact: true });
+  const keys: string[] = [];
+  let otherStatus: number | undefined;
+  await page.route('**/api/' + confirmation, async route => {
+    keys.push(route.request().headers()['idempotency-key']);
+    if (keys.length > 1) return route.continue();
+    otherStatus = (await post(confirmation, undefined)).status();
+    await route.abort('connectionreset');
+  });
+
+  const submit = dialog.getByRole('button', { name: '确认复盘', exact: true });
+  await submit.click();
+  const alert = dialog.getByRole('alert');
+  await alert.getByText('结果待核实。请先读取最新数据。', { exact: true }).waitFor();
+  const duringRecovery = {
+    otherStatus,
+    recorded: await page.getByText('复盘 · 已确认', { exact: true }).isVisible(),
+    requests: keys.length,
+    dialog: await dialog.isVisible(),
+  };
+  await dialog.getByRole('button', { name: '按原请求重试', exact: true }).click();
+  await alert.getByText('该业务日期的复盘已确认', { exact: true }).waitFor();
+  const conflict = await alert.innerText();
+  await alert.getByRole('button', { name: '读取最新反馈', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  expect(JSON.stringify({
+    duringRecovery,
+    retry: { requests: keys.length, sameKey: keys[0] === keys[1], conflict },
+    confirmed: await page.getByText('复盘 · 已确认', { exact: true }).isVisible(),
+  }, null, 2) + '\n').toMatchSnapshot('day-review-confirmation-other-client.json');
+});

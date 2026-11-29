@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../../../docs/design/frontend/tokens/theme.css";
 @import "./design.css";
+@import "./motion.css";
 
 @layer base {
   body { margin: 0; background: var(--color-background); color: var(--color-foreground); font: var(--text-base)/var(--leading-base) var(--font-sans); }
@@ -35,9 +36,13 @@
     font-weight: 500; text-decoration: none;
   }
   .button-primary { color: var(--color-primary-foreground); background: var(--color-primary); }
-  .button-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+  @media (hover: hover) and (pointer: fine) {
+    .button-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+  }
   .button-secondary { color: var(--color-foreground); border-color: var(--color-border-strong); background: var(--color-card); }
-  .button-secondary:hover:not(:disabled) { background: var(--color-secondary); }
+  @media (hover: hover) and (pointer: fine) {
+    .button-secondary:hover:not(:disabled) { background: var(--color-secondary); }
+  }
   .button-danger { color: var(--color-destructive); background: var(--color-destructive-soft); }
   .feedback { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-warning-soft); color: var(--color-warning); }
   .field { display: grid; gap: 4px; min-width: 0; }
@@ -57,7 +62,7 @@
 .app-dialog-overlay { position: fixed; inset: 0; z-index: 40; background: var(--color-overlay); }
 .app-dialog[data-state] {
   position: fixed; z-index: 41; inset: 50% auto auto 50%; margin: 0;
-  transform: translate(-50%, -50%); overscroll-behavior: contain;
+  transform: translate(-50%, -50%); transform-origin: top left; overscroll-behavior: contain;
 }
 
 .tag-chip { display: inline-block; padding: 2px 8px; border-radius: var(--radius-full); }
@@ -85,7 +90,9 @@
   min-height: 32px; padding-block: 4px; font-weight: 400;
 }
 .schedule-history-trigger { border-color: transparent; background: transparent; color: var(--color-foreground-soft); }
-.schedule-frame .schedule-history-trigger:hover { background: var(--color-nav-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .schedule-frame .schedule-history-trigger:hover { background: var(--color-nav-hover); }
+}
 .schedule-effective { gap: 12px; }
 .schedule-effective h3 { font-size: var(--text-sm); font-weight: 500; }
 .schedule-caption { color: var(--color-muted-foreground); font-size: var(--text-xs); line-height: var(--leading-xs); }
@@ -113,5 +120,7 @@
 .schedule-budget-breakdown dd { margin: 0; }
 .schedule-budget-foot { border-top: 1px solid var(--color-divider); padding-top: 10px; display: grid; gap: 6px; }
 .schedule-text-button { padding: 3px 0; color: var(--color-foreground-soft); font-size: var(--text-sm); }
-.schedule-text-button:hover { color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .schedule-text-button:hover { color: var(--color-primary); }
+}
 .schedule-tag-summary { padding-block-start: 2px; }

@@ -112,6 +112,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   const [message, setMessage] = useState<unknown>();
   const [submitting, setSubmitting] = useState<TaskTransition | 'ARCHIVE' | 'UNARCHIVE'>();
   const [completion, setCompletion] = useState<TaskCompletionAction>();
+  const [completionOpen, setCompletionOpen] = useState(false);
   const active = useRef(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [deletionOpen, setDeletionOpen] = useState(false);
@@ -153,6 +154,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
 
   function openCompletion(undo: boolean) {
     setCompletion({ taskId: task.taskId, taskName: task.name, taskVersion: task.version, reviewImpactInSteps: true, undo });
+    setCompletionOpen(true);
   }
 
   function actionButton(action: HeaderAction, inMenu = false) {
@@ -170,8 +172,10 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   }
 
   return <>
-    {completion && <TaskCompletionDialog action={completion} close={() => setCompletion(undefined)} refresh={refresh}
+    {completion && <TaskCompletionDialog action={completion} open={completionOpen} close={() => setCompletionOpen(false)}
+      onClosed={() => setCompletion(undefined)} refresh={refresh} verify={readLatest}
       restoreFocus={() => {
+        if (completionOpen) return false;
         const trigger = primaryAction === 'RESUME' ? moreTrigger : completionTrigger;
         (trigger.current ?? executionHeading.current)?.focus({ preventScroll: true });
         return false;
@@ -267,9 +271,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
               {task.completedBusinessDate && <Fact label="确认完成" value={shortDate(task.completedBusinessDate)} />}
             </dl>
           </details>
-          <div className="task-detail-history-entry">
-            <EntityHistory type="TASK" id={task.taskId} heading showChevron />
-          </div>
+          <EntityHistory type="TASK" id={task.taskId} inline />
         </details>
       </StickySidebar>
     </div>
@@ -369,7 +371,7 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
     pageStart.current = undefined;
     if (hasMore || document.activeElement !== document.body) return;
     const firstNew = days[index];
-    if (firstNew) document.getElementById('task-history-day-' + firstNew.businessDate)?.focus();
+    if (firstNew) document.getElementById('task-history-day-' + firstNew.businessDate)?.focus({ preventScroll: true });
   }, [days, hasMore, older.isFetching]);
 
   function loadOlder() {

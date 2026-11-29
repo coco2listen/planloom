@@ -24,8 +24,10 @@
   color: var(--color-ui-accent-strong);
 }
 .ui-segmented > button:disabled { opacity: .58; }
-.ui-segmented > button:not(:disabled, [aria-disabled]):hover {
-  background: var(--color-ui-accent-soft);
-  color: var(--color-ui-accent-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ui-segmented > button:not(:disabled, [aria-disabled]):hover {
+    background: var(--color-ui-accent-soft);
+    color: var(--color-ui-accent-strong);
+  }
 }
 .ui-segmented svg { flex: none; }

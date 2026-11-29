@@ -2,6 +2,7 @@ import { Check, ChevronDown, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
+import { ignoreTriggerPointerOutside } from './keep-trigger-pointer';
 import './list-filters.css';
 
 export function MultiFilter({ label, values, selected, disabled, onChange, clear, normalize = value => value.toLowerCase(), note }: {
@@ -23,6 +24,7 @@ export function MultiFilter({ label, values, selected, disabled, onChange, clear
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="panel list-menu" align="start" sideOffset={4}
+          onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}
           onCloseAutoFocus={event => {
             event.preventDefault();
             trigger.current?.focus({ preventScroll: true });
@@ -53,10 +55,12 @@ export function SelectMenu({ label, accessibleLabel, values, current, disabled, 
   onChange: (next: string) => void;
   align: 'start' | 'end';
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return <DropdownMenu.Root>
-    <DropdownMenu.Trigger className="list-filter-trigger" aria-label={accessibleLabel} disabled={disabled}>{label}<ChevronDown size={14} aria-hidden="true" /></DropdownMenu.Trigger>
+    <DropdownMenu.Trigger ref={trigger} className="list-filter-trigger" aria-label={accessibleLabel} disabled={disabled}>{label}<ChevronDown size={14} aria-hidden="true" /></DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content className="panel list-menu" align={align} sideOffset={4}>
+      <DropdownMenu.Content className="panel list-menu" align={align} sideOffset={4}
+        onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}>
         <DropdownMenu.RadioGroup value={current} onValueChange={onChange}>
           {Object.entries(values).map(([key, text]) => <DropdownMenu.RadioItem className="list-menu-item" key={key} value={key}>
             <DropdownMenu.ItemIndicator><Check size={14} /></DropdownMenu.ItemIndicator>{text}

@@ -12,8 +12,10 @@
   background: var(--settings-action-fill);
   border-color: var(--settings-action-border);
 }
-.settings-surface :is([data-variant="default"], [data-variant="outline"])[data-slot="button"]:hover:not(:disabled) {
-  background: var(--settings-action-hover);
+@media (hover: hover) and (pointer: fine) {
+  .settings-surface :is([data-variant="default"], [data-variant="outline"])[data-slot="button"]:hover:not(:disabled) {
+    background: var(--settings-action-hover);
+  }
 }
 .settings-surface [data-variant="ghost"][data-slot="button"],
 .settings-surface .ui-field-copy {
@@ -21,8 +23,10 @@
   background: transparent;
   border-color: transparent;
 }
-.settings-surface :is([data-variant="ghost"][data-slot="button"], .ui-field-copy):hover:not(:disabled) {
-  background: var(--settings-action-hover);
+@media (hover: hover) and (pointer: fine) {
+  .settings-surface :is([data-variant="ghost"][data-slot="button"], .ui-field-copy):hover:not(:disabled) {
+    background: var(--settings-action-hover);
+  }
 }
 .settings-surface :is(a, button):focus-visible { outline-color: var(--settings-action-focus); }
 

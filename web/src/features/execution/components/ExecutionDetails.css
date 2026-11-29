@@ -21,7 +21,9 @@
   border-color: var(--color-primary);
 }
 
-.day-timer-control .day-timer-button:hover:enabled { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .day-timer-control .day-timer-button:hover:enabled { background: var(--color-secondary); }
+}
 
 .day-timer-ring {
   position: absolute;
@@ -200,8 +202,13 @@
   block-size: 16px;
 }
 
-.day-compact-detail :is(.day-compact-close, .day-compact-more, .day-compact-time > button):is(:hover, [aria-expanded=true]) {
+.day-compact-detail :is(.day-compact-close, .day-compact-more, .day-compact-time > button)[aria-expanded=true] {
   background: #eef0ed;
+}
+@media (hover: hover) and (pointer: fine) {
+  .day-compact-detail :is(.day-compact-close, .day-compact-more, .day-compact-time > button):hover {
+    background: #eef0ed;
+  }
 }
 
 .day-compact-more { margin-inline-start: auto; }
@@ -220,7 +227,9 @@
   background: var(--color-page-day-selected);
 }
 
-.day-compact-detail .day-compact-reason:hover { background: #dce9e9; }
+@media (hover: hover) and (pointer: fine) {
+  .day-compact-detail .day-compact-reason:hover { background: #dce9e9; }
+}
 
 .day-details-drawer :is(.day-detail-goal, .day-compact-duration, .day-compact-note-heading),
 .day-details-drawer .day-compact-detail :is(.day-compact-time > button, .day-compact-reason) { line-height: calc(10 / 7); }

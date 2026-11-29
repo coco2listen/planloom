@@ -53,7 +53,9 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
       surface.style.removeProperty('--schedule-editor-chip-width');
       const left = chips.getBoundingClientRect().left;
       const right = Math.max(...buttons.map(button => button.getBoundingClientRect().right));
-      surface.style.setProperty('--schedule-editor-chip-width', `${Math.ceil(right - left)}px`);
+      // 浮层开合时的缩放只影响呈现，按实际布局宽度对齐。
+      const scale = Number.parseFloat(getComputedStyle(surface).scale) || 1;
+      surface.style.setProperty('--schedule-editor-chip-width', `${Math.ceil((right - left) / scale)}px`);
     };
 
     alignToChips();

@@ -22,6 +22,7 @@
     "roundControl": true,
     "overflow": 0
   },
+  "pointerDuration": "0s",
   "discard": "- status: 有尚未保存的修改。再次取消将丢弃本次输入。",
   "reopened": {
     "count": 1,

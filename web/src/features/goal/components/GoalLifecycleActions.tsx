@@ -114,7 +114,6 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       void prepare();
     } else {
       menu?.close();
-      setPreview(undefined);
       idempotency.clear();
     }
   }

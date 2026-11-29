@@ -9,6 +9,7 @@ import type { TimeRange } from '../../../types/business-time';
 import type { BusinessDayVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
+import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 import { Calendar } from '../../../components/ui/calendar';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -146,6 +147,7 @@ function PlanDatePicker({ date, today, onChange, children }: {
   const [selected, setSelected] = useState<Date>(() => new TZDate(`${date}T00:00:00Z`, 'UTC'));
   const [month, setMonth] = useState<Date>(selected);
   const previousMonth = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const todayDate = today ? new TZDate(`${today}T00:00:00Z`, 'UTC') : undefined;
   const BackToCurrentMonth = todayDate && month < todayDate ? CornerUpRight : CornerUpLeft;
 
@@ -158,11 +160,12 @@ function PlanDatePicker({ date, today, onChange, children }: {
     setOpen(next);
   }}>
     <DialogTrigger asChild>
-      <Button type="button" variant="outline" size="sm" aria-label="打开日期选择器" aria-description={`当前日期 ${date}`} className="day-plan-date-trigger">
+      <Button ref={trigger} type="button" variant="outline" size="sm" aria-label="打开日期选择器" aria-description={`当前日期 ${date}`} className="day-plan-date-trigger">
         <CalendarDays aria-hidden size={14} />{children}
       </Button>
     </DialogTrigger>
     <DialogContent className="day-plan-calendar" overlayClassName="day-plan-calendar-overlay" showCloseButton={false} aria-describedby={undefined}
+      onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}
       onOpenAutoFocus={event => event.preventDefault()}>
       <DialogTitle className="sr-only">选择业务日期</DialogTitle>
       <div className="day-plan-calendar-body">
@@ -203,7 +206,7 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create }: 
   const row = useRef<HTMLDivElement>(null);
   const fullWidth = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const pendingClick = useRef<() => void>(undefined);
+  const selectedAction = useRef(false);
   const restoreAction = useRef<string>(undefined);
   const wasCondensed = useRef(true);
   const [condensed, setCondensed] = useState(true);
@@ -252,12 +255,17 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create }: 
     click();
   }
 
+  function selectFromMenu(click: () => void) {
+    selectedAction.current = true;
+    activate(more.current, click);
+  }
+
   return <div className="day-plan-header-actions" role="group" aria-label="当日操作" ref={row}>
     {review && <Button asChild variant="outline" className="day-plan-action-priority">
       <Link to="/day/$date/review" params={{ date }}>开始复盘</Link>
     </Button>}
     {draft?.pending && draftLink(true)}
-    {useMenu ? <DropdownMenu.Root modal={false}>
+    {useMenu ? <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedAction.current = false; }}>
       <DropdownMenu.Trigger asChild>
         <Button type="button" ref={more} variant="outline" size="sm" aria-label="更多当日操作" data-day-overflow-action="more">
           更多<ChevronDown aria-hidden size={14} />
@@ -265,18 +273,16 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create }: 
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="panel list-menu day-plan-action-menu" align="end" sideOffset={4}
+          onPointerDownOutside={ignoreTriggerPointerOutside(more)}
           onCloseAutoFocus={event => {
-            const click = pendingClick.current;
-            if (!click) return;
-            pendingClick.current = undefined;
-            event.preventDefault();
-            activate(more.current, click);
+            if (selectedAction.current) event.preventDefault();
+            selectedAction.current = false;
           }}>
           <DropdownMenu.Group>
             {schedule && <DropdownMenu.Item className="list-menu-item" disabled={schedule.disabled}
-              onSelect={() => { pendingClick.current = schedule.onClick; }}>调整当日作息</DropdownMenu.Item>}
+              onSelect={() => selectFromMenu(schedule.onClick)}>调整当日作息</DropdownMenu.Item>}
             {versions && <DropdownMenu.Item className="list-menu-item"
-              onSelect={() => { pendingClick.current = versions.onClick; }}>版本历史</DropdownMenu.Item>}
+              onSelect={() => selectFromMenu(versions.onClick)}>版本历史</DropdownMenu.Item>}
             {draft && !draft.pending && <DropdownMenu.Item className="list-menu-item" asChild>
               <Link to="/day/$date/draft" params={{ date }}>{draftLabel}</Link>
             </DropdownMenu.Item>}
