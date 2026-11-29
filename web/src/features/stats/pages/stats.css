@@ -33,6 +33,7 @@
 }
 .stats-page .business-date-text-trigger > svg { flex: none; }
 .stats-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 41px; min-height: 106px; }
+.stats-page .stats-kpis.panel { padding-inline: 4px; border: 0; background: transparent; }
 .stats-kpis > div { position: relative; display: grid; gap: 4px; align-content: start; min-width: 0; }
 .stats-kpis > div + div::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: -21px; border-inline-start: 1px solid var(--color-divider); }
 .stats-kpis dt { display: flex; align-items: center; gap: 6px; color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 20px; }
