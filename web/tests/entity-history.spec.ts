@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test, templateFromLegacy } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
 
 type Entry = import('../src/features/audit/types/history').HistoryEntry
 type HistoryPage = import('../src/features/audit/types/history').HistoryPage
@@ -140,7 +138,7 @@ test('历史值反映真实字段类型及同操作的多字段变化', async ({
   expect(JSON.stringify(JSON.parse(normalize(observed)), null, 2) + '\n').toMatchSnapshot('entity-history-values.json')
 })
 
-test('任务、目标和规则用真实历史浮层读来源并继续加载', async ({ page, service }, info) => {
+test('任务、目标和规则用真实历史浮层读来源并继续加载', async ({ page, service }) => {
   const { data, createGoal, createTask, mcp } = await goalTestSession(page, service)
   const goalId = (await createGoal({ name: 'Java 后端', deadlineDate: '2027-02-28' })).goal.goal.goalId
   await data('PATCH', '/goals/' + goalId, { baseVersion: 0, deadlineDate: '2027-03-31' })
@@ -153,16 +151,16 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   const ruleId = rule.rule?.ruleId ?? (await data('POST', '/pending-changes/' + rule.pendingChange.pendingChangeId + '/confirm')).target.id
   await data('PATCH', '/rules/' + ruleId, { baseVersion: 0, body: '数据库专项本周只安排复习。' })
   const scenarios = [
-    { route: '/goals/' + goalId, trigger: '变更历史', board: null, label: '更新目标' },
-    { route: '/tasks/' + task, trigger: '变更历史', board: null, label: '更新任务' },
-    { route: '/rules', trigger: '变更历史', board: 'rules_变体_变更历史', label: '修改正文' },
+    { route: '/goals/' + goalId, trigger: '变更历史', label: '更新目标' },
+    { route: '/tasks/' + task, trigger: '变更历史', label: '更新任务' },
+    { route: '/rules', trigger: '变更历史', label: '修改正文' },
   ];
   const overflow: { route: string; width: number; value: number[] }[] = []
-  const formal: { board: string; width: number; withinTolerance: boolean }[] = []
   const observed = []
   for (const scenario of scenarios) {
     await page.goto(service.url + scenario.route)
     if (scenario.route.startsWith('/tasks/')) await page.getByLabel('更多任务信息', { exact: true }).click()
+    if (scenario.route === '/rules') await page.getByRole('button', { name: '数据库专项本周只安排复习。', exact: true }).click()
     await page.getByRole('button', { name: scenario.trigger, exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '变更历史' })
     await dialog.getByText(new RegExp('^' + scenario.label)).first().waitFor()
@@ -176,13 +174,6 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
       overflow.push({ route, width: size.width, value: await dialog.evaluate(node => [
         document.documentElement.scrollWidth - document.documentElement.clientWidth, node.scrollWidth - node.clientWidth,
       ]) })
-      if (scenario.board) {
-        const folder = size.width === 1440 ? 'formal' : 'narrow-formal'
-        const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + scenario.board + '.png', import.meta.url)
-        const evidence = await variantEvidence(info, route + '-' + size.width, await page.screenshot({ animations: 'disabled' }),
-          await readFile(path), { top: 56 })
-        formal.push({ board: scenario.board, width: size.width, withinTolerance: evidence.differingPixels <= 7_000 })
-      }
     }
     if (route === 'tasks') {
       const gate = Promise.withResolvers<void>()
@@ -208,9 +199,6 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
     await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   }
   expect(JSON.stringify({ observed, overflow }, null, 2) + '\n').toMatchSnapshot('entity-history-browser.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('entity-history-formal.json')
-  }
 })
 
 test('计划配置、执行专用历史和重启不生成对象历史条目', async ({ page, service }) => {

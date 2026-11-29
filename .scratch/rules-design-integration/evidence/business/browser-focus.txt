@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ✓  1 tests/rules-browser.spec.ts:59:1 › 规则页核对适用范围并恢复目标范围已清空的规则 (3.5s)
+
+  1 passed (3.8s)

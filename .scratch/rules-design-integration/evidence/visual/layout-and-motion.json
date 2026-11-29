@@ -1,0 +1,183 @@
+{
+  "layout": [
+    {
+      "width": 390,
+      "overflow": 0,
+      "mainWidth": 390,
+      "rowWidth": 362,
+      "rowBackground": "rgba(0, 0, 0, 0)",
+      "rowBorder": [
+        "1px",
+        "rgb(203, 211, 207)",
+        "11px"
+      ],
+      "background": "rgb(247, 247, 245)",
+      "current": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)",
+        "none"
+      ],
+      "active": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)"
+      ],
+      "proposalWrap": "wrap"
+    },
+    {
+      "width": 639,
+      "overflow": 0,
+      "mainWidth": 639,
+      "rowWidth": 611,
+      "rowBackground": "rgba(0, 0, 0, 0)",
+      "rowBorder": [
+        "1px",
+        "rgb(203, 211, 207)",
+        "11px"
+      ],
+      "background": "rgb(247, 247, 245)",
+      "current": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)",
+        "none"
+      ],
+      "active": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)"
+      ],
+      "proposalWrap": "wrap"
+    },
+    {
+      "width": 640,
+      "overflow": 0,
+      "mainWidth": 640,
+      "rowWidth": 612,
+      "rowBackground": "rgba(0, 0, 0, 0)",
+      "rowBorder": [
+        "1px",
+        "rgb(203, 211, 207)",
+        "11px"
+      ],
+      "background": "rgb(247, 247, 245)",
+      "current": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)",
+        "none"
+      ],
+      "active": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)"
+      ],
+      "proposalWrap": "wrap"
+    },
+    {
+      "width": 641,
+      "overflow": 0,
+      "mainWidth": 641,
+      "rowWidth": 577,
+      "rowBackground": "rgba(0, 0, 0, 0)",
+      "rowBorder": [
+        "1px",
+        "rgb(203, 211, 207)",
+        "11px"
+      ],
+      "background": "rgb(247, 247, 245)",
+      "current": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)",
+        "none"
+      ],
+      "active": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)"
+      ],
+      "proposalWrap": "nowrap"
+    },
+    {
+      "width": 1280,
+      "overflow": 0,
+      "mainWidth": 960,
+      "rowWidth": 896,
+      "rowBackground": "rgba(0, 0, 0, 0)",
+      "rowBorder": [
+        "1px",
+        "rgb(203, 211, 207)",
+        "11px"
+      ],
+      "background": "rgb(247, 247, 245)",
+      "current": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)",
+        "none"
+      ],
+      "active": [
+        "rgb(78, 59, 101)",
+        "rgb(149, 132, 166)"
+      ],
+      "proposalWrap": "nowrap"
+    }
+  ],
+  "modes": [
+    {
+      "name": "pointer",
+      "proposalReturn": true,
+      "ruleReturn": true,
+      "historyRendered": true,
+      "observed": [
+        {
+          "duration": 120,
+          "easing": "ease-out",
+          "opacity": [
+            0,
+            1
+          ]
+        },
+        {
+          "duration": 120,
+          "easing": "ease-out",
+          "opacity": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "touch",
+      "proposalReturn": true,
+      "ruleReturn": true,
+      "historyRendered": true,
+      "observed": [
+        {
+          "duration": 120,
+          "easing": "ease-out",
+          "opacity": [
+            0,
+            1
+          ]
+        },
+        {
+          "duration": 120,
+          "easing": "ease-out",
+          "opacity": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "name": "keyboard",
+      "proposalReturn": true,
+      "ruleReturn": true,
+      "historyRendered": true,
+      "observed": []
+    },
+    {
+      "name": "reduce",
+      "proposalReturn": true,
+      "ruleReturn": true,
+      "historyRendered": true,
+      "observed": []
+    }
+  ]
+}

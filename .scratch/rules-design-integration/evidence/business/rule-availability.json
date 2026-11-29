@@ -1,0 +1,18 @@
+{
+  "businessDay": {
+    "realIsolatedClock": true,
+    "expiryRefreshed": true,
+    "selectedFilterRetained": true
+  },
+  "health": {
+    "isolatedBrowserHealthFailure": true,
+    "readOnly": true,
+    "draftRetained": true,
+    "blockedPatch": true,
+    "manualReconnect": true
+  },
+  "readRetry": {
+    "isolatedRulesReadFailure": true,
+    "manualRuleReadRestored": true
+  }
+}

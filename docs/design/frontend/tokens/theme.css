@@ -70,6 +70,11 @@
   --color-label-rest-accent: #95AD7B;
   --color-label-free: #F4F1ED;
   --color-label-free-accent: #A79B8E;
+  --color-rules-line: #CBD3CF;
+  --color-rules-selected: #9584A6;
+  --color-rules-focus: #7959A2;
+  --color-rules-muted: #586460;
+  --color-rules-glyph: #766585;
   --color-settings-action-fill: #EFEAF9;
   --color-settings-action-ink: #493478;
   --color-settings-action-hover: #E6DBF6;

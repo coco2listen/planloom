@@ -1,0 +1,18 @@
+[
+  {
+    "width": 390,
+    "scopeOnlyInRuleDialog": true,
+    "datesOnlyInRuleDialog": true,
+    "historyReturnFocus": true,
+    "goalRoute": true,
+    "taskRoute": true
+  },
+  {
+    "width": 1280,
+    "scopeOnlyInRuleDialog": true,
+    "datesOnlyInRuleDialog": true,
+    "historyReturnFocus": true,
+    "goalRoute": true,
+    "taskRoute": true
+  }
+]

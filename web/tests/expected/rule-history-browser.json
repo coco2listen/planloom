@@ -11,15 +11,17 @@
   ],
   "overflow": [
     [
-      1440,
+      390,
       0,
       0
     ],
     [
-      1366,
+      1280,
       0,
       0
     ]
   ],
+  "focusOnReturn": 1,
+  "focusOnClose": 1,
   "afterReopen": "修改正文"
 }

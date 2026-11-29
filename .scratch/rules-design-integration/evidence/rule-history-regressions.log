@@ -1,0 +1,22 @@
+
+Running 13 tests using 2 workers
+
+(node:94235) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:94234) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/rule-history.spec.ts:17:1 › 规则内容版本按完整操作历史计算，提议和无关状态写入不移动 (3.9s)
+  ✓   2 tests/entity-history.spec.ts:24:1 › 对象历史按索引游标分页并按发生时的父任务关系归属 (4.9s)
+  ✓   3 tests/rule-history.spec.ts:62:1 › 清空范围后的规则恢复写入新生效版本，并保留目标提议的原始来源 (4.0s)
+  ✓   4 tests/entity-history.spec.ts:68:1 › 历史值反映真实字段类型及同操作的多字段变化 (3.9s)
+  ✓   5 tests/rule-history.spec.ts:114:1 › 规则历史浮层标记当前范围并保留较新的已拒绝提议 (3.9s)
+  ✓   6 tests/entity-history.spec.ts:141:1 › 任务、目标和规则用真实历史浮层读来源并继续加载 (4.5s)
+  ✓   7 tests/rules-browser.spec.ts:11:1 › 规则页就地审核新规则，确认后显示规则与正文编辑 (3.8s)
+  ✓   9 tests/rules-browser.spec.ts:59:1 › 规则页核对适用范围并恢复目标范围已清空的规则 (4.4s)
+  ✓   8 tests/entity-history.spec.ts:204:1 › 计划配置、执行专用历史和重启不生成对象历史条目 (6.9s)
+  ✓  10 tests/rules-browser.spec.ts:140:1 › 确认已失效的规则提议时显示真实结果和导航计数 (5.4s)
+  ✓  11 tests/rules-browser.spec.ts:167:1 › 业务日切换后在原规则页刷新生效状态并保留显示选项 (7.5s)
+  ✓  12 tests/rules-browser.spec.ts:190:1 › 窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本 (3.6s)
+  ✓  13 tests/rules-browser.spec.ts:262:1 › 窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围 (3.0s)
+
+  13 passed (39.9s)

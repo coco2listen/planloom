@@ -1,0 +1,29 @@
+
+> test:e2e
+> playwright test packaged-smoke.spec.ts shell-narrow-layout.spec.ts s2-journey.spec.ts schedule-public-states.spec.ts --workers=3 --reporter=list --output=/tmp/planloom-rules-cross-final --update-snapshots=none
+
+
+Running 14 tests using 3 workers
+
+(node:95922) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:95923) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:95921) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 tests/packaged-smoke.spec.ts:22:3 › 空规划空间的打包版首页 › 按自动建库的业务时区和日界打开日计划 @packaged-smoke (3.6s)
+  ✓   1 tests/schedule-public-states.spec.ts:5:1 › 作息首次读取失败显示重试，放弃未保存草稿前确认 (4.1s)
+  ✓   3 tests/s2-journey.spec.ts:25:1 › 同一打包服务联验 MCP 规划、Web 审核发布、计时完成及规则与决策 (5.7s)
+  ✓   5 tests/schedule-public-states.spec.ts:63:1 › 作息保存响应丢失后读回并按原幂等键重试 (4.0s)
+  ✓   4 tests/packaged-smoke.spec.ts:37:1 › 新会话可直达并刷新业务页，也可从主导航切换页面 @packaged-smoke (5.4s)
+  ✓   6 tests/shell-narrow-layout.spec.ts:5:1 › 日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出 (4.8s)
+  ✓   7 tests/packaged-smoke.spec.ts:67:1 › 冷启动复用刚核实的健康状态，历史返回重新确认同一进程 @packaged-smoke (3.6s)
+  ✓   8 tests/shell-narrow-layout.spec.ts:39:1 › 主导航 Tab 依视觉行顺序且在草稿页标记当日工作区 (3.5s)
+  ✓   9 tests/packaged-smoke.spec.ts:92:1 › 打包 JAR 提供浏览器标签页图标 @packaged-smoke (3.1s)
+  ✓  10 tests/shell-narrow-layout.spec.ts:60:1 › 已转交前端的未知路径可键盘返程，服务旧书签返回 HTTP 404 (3.5s)
+  ✓  11 tests/packaged-smoke.spec.ts:103:1 › 隔离夹具在写入前报告测试时钟回拨 @packaged-smoke (3.1s)
+  ✓  12 tests/shell-narrow-layout.spec.ts:80:1 › 窄屏触点可打开日期浮层、辨认多位徽标和连接异常并切到规则 (9.4s)
+  ✓  13 tests/shell-narrow-layout.spec.ts:124:1 › 原设置入口、品牌和浏览器历史继续打开相应业务页面 (2.9s)
+  ✓  14 tests/shell-narrow-layout.spec.ts:162:1 › 无效业务日期保留 HTTP 错误语义，并能从页面键盘返回；未来复盘保留日期 (3.2s)
+
+  14 passed (33.5s)

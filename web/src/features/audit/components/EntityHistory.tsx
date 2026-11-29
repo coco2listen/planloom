@@ -86,7 +86,7 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
   </Dialog>;
 }
 
-function HistoryLine({ entry, expanded = false, rule = false }: { entry: HistoryEntry; expanded?: boolean; rule?: boolean }) {
+export function HistoryLine({ entry, expanded = false, rule = false }: { entry: HistoryEntry; expanded?: boolean; rule?: boolean }) {
   return <li className="entity-history-line" tabIndex={expanded ? -1 : undefined} data-proposal={entry.proposal ? true : undefined}
     data-executed={entry.viaPendingChange ? true : undefined} data-current={entry.contentVersion === 'CURRENT' || undefined}
     data-pending-change-id={entry.proposal?.pendingChangeId ?? entry.viaPendingChange?.pendingChangeId}>

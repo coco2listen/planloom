@@ -1,0 +1,41 @@
+{
+  "create": {
+    "responseStatus": 200,
+    "writes": 1,
+    "reads": 1,
+    "duplicateRuleCount": 1,
+    "state": "APPLIED",
+    "inPlanning": true,
+    "uncertainAndBlockedBeforeRead": true
+  },
+  "scopeDisableEnable": {
+    "scope": [
+      "2026-11-25",
+      "2026-12-03"
+    ],
+    "disable": "DISABLED",
+    "restore": "ACTIVE"
+  },
+  "revalidationAndRejection": {
+    "revalidated": "PENDING",
+    "rejected": "REJECTED",
+    "invalidated": "INVALIDATED",
+    "neitherCreated": true,
+    "counts": [
+      4,
+      4,
+      3,
+      2
+    ]
+  },
+  "history": [
+    "11月29日 08:00AI 提议，Web 确认恢复规则状态 已停用 → 进行中",
+    "11月29日 08:00AI 经 MCP已执行提议恢复规则11月29日 08:00 已执行",
+    "11月29日 08:00AI 提议，Web 确认停用规则状态 进行中 → 已停用",
+    "11月29日 08:00AI 经 MCP已执行提议停用规则11月29日 08:00 已执行",
+    "11月29日 08:00AI 提议，Web 确认当前调整适用范围所有目标 · 所有日期 → 11月25日 至 12月3日",
+    "11月29日 08:00AI 经 MCP已执行提议调整适用范围11月29日 08:00 已执行",
+    "11月29日 08:00AI 提议，Web 确认创建规则状态 — → 进行中接入验收：定期复核审核结果。所有目标 · 所有日期",
+    "11月29日 08:00AI 经 MCP已执行提议创建规则11月29日 08:00 已执行"
+  ]
+}

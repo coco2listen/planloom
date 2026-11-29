@@ -18,7 +18,8 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   for (const [view, path] of views) {
     await page.goto(service.url + path)
     await nav.waitFor()
-    await page.locator('h1').first().waitFor()
+    const ready = path === '/rules' ? page.getByRole('main', { name: '规则与决策' }) : page.locator('h1').first()
+    await ready.waitFor()
     const widths = []
     for (const size of viewports) {
       await page.setViewportSize(size)
@@ -88,7 +89,7 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
     }
     await page.goto(service.url + '/day/2026-11-19')
     const nav = page.getByRole('navigation', { name: '主导航', exact: true })
-    const rules = nav.getByRole('link', { name: /规则与决策.*12/ })
+    const rules = nav.getByRole('link', { name: '规则与决策', exact: true }).and(page.locator('[aria-description="12 项待处理"]'))
     const badge = page.locator('nav[aria-label="主导航"] a[href="/rules"] .pending-change-nav-badge')
     const date = page.getByRole('button', { name: '打开日期选择器', exact: true })
     const picker = page.getByRole('dialog', { name: '选择业务日期', exact: true })
@@ -114,7 +115,7 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
     await picker.waitFor({ state: 'hidden' })
     await rules.tap()
     await page.waitForURL('**/rules')
-    await page.getByRole('heading', { name: '规则与决策', exact: true }).waitFor()
+    await page.getByRole('main', { name: '规则与决策', exact: true }).waitFor()
     expect(JSON.stringify({ paused, rules: { overflow: await overflow(), current: await rules.getAttribute('aria-current') } }) + '\n')
       .toMatchSnapshot('shell-touch-badges-offline.json')
   } finally { await context.close() }
@@ -145,7 +146,7 @@ test('原设置入口、品牌和浏览器历史继续打开相应业务页面',
   await day.waitFor()
   const forward = location()
   await nav.getByRole('link', { name: '规则与决策', exact: true }).click()
-  await page.getByRole('heading', { name: '规则与决策', exact: true }).waitFor()
+  await page.getByRole('main', { name: '规则与决策', exact: true }).waitFor()
   const degradedBack = await service.withoutDatabase(async () => {
     await page.goBack()
     await page.waitForURL('**/settings?category=data')

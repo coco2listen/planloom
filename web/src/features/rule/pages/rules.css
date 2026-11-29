@@ -52,7 +52,7 @@
 .rule-scope-value, .rule-scope-cleared {
   border-radius: var(--radius-full); padding: 3px 8px; overflow-wrap: anywhere;
 }
-.rule-scope-value { background: var(--color-secondary); color: var(--color-foreground-soft); }
+.rule-scope-value { border: 1px solid var(--color-rules-line); color: var(--color-foreground-soft); }
 .rule-scope-cleared { width: fit-content; }
 .rules-list .pending-change-card { inset-block-start: 0; padding: 15px; }
 .rules-list .pending-change-card header small { line-height: var(--leading-sm); }
@@ -77,7 +77,7 @@
 .rule-menu { display: grid; padding: 4px; width: auto; min-width: 142px; }
 .rule-menu button { padding: 6px 10px; text-align: start; border-radius: var(--radius-sm); }
 .rule-menu button:hover { background: var(--color-secondary); }
-.rule-form-value { background: var(--color-muted); border-radius: var(--radius-sm); padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rule-form-value { border: 1px solid var(--color-rules-line); border-radius: var(--radius-sm); padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rule-form textarea { width: 100%; resize: vertical; }
 .rule-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; align-items: center; }
 .rule-dialog-footer > span { margin-inline-end: auto; }

@@ -1,0 +1,96 @@
+{
+  "reference": {
+    "approvedVersion": "rules-7895fdfac018",
+    "source": [
+      "http://127.0.0.1:43188/rules",
+      "http://127.0.0.1:43188/rules#decisions"
+    ],
+    "capture": "从 Frontend Lab 正式页截取。浏览器仅将该来源的 /api/ GET 转发给新建的 Playwright 隔离规划空间，来源页面的业务写入被中止。列表基准用同一测试的固定时钟和种子独立截取，详情用同一隔离服务并排截图。",
+    "fixtures": [
+      "web/tests/rules-visual.spec.ts",
+      "web/tests/decisions.spec.ts"
+    ],
+    "fileSha256": {
+      "web/tests/expected/rules-release-390.png": "622b18859f8af2d0ce5b1b27497a62525dc7edea2d40eb7ba349f42793299f19",
+      "web/tests/expected/rules-release-1280.png": "796cb71de21e0189aa73714aa1ebc9e87ed03428db1ff6a76fd271919564e40f",
+      "web/tests/expected/decisions-release-390.png": "1401956d89cd56afbd17fc3ecadf2cce69b3124a6f1342c45ad8cfb6442c4ec4",
+      "web/tests/expected/decisions-release-1280.png": "f6ebc9f87a5e92fcf86e7c6adbe8da8f620e3614ccf60e54d2aa2440fabe4e42"
+    }
+  },
+  "packagedJarSha256": "e67b7adfeb5adcd09c99b6be2ab8f6ce52a9ef1b224072320926b015b1c20d41",
+  "browser": {
+    "type": "Playwright Chromium",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "deviceScaleFactor": 1,
+    "heightCssPx": 800
+  },
+  "comparison": {
+    "tool": "web/tests/visual-evidence.ts variantEvidence",
+    "strictFlag": "PLANLOOM_ENFORCE_FORMAL_VISUAL=1",
+    "existingDifferingPixelLimit": 7000,
+    "images": {
+      "rules-390": {
+        "differingPixels": 0,
+        "totalPixels": 290160,
+        "region": {
+          "top": 56
+        }
+      },
+      "rules-1280": {
+        "differingPixels": 0,
+        "totalPixels": 952320,
+        "region": {
+          "top": 56
+        }
+      },
+      "decisions-390": {
+        "differingPixels": 0,
+        "totalPixels": 290160,
+        "region": {
+          "top": 56
+        }
+      },
+      "decisions-1280": {
+        "differingPixels": 0,
+        "totalPixels": 952320,
+        "region": {
+          "top": 56
+        }
+      },
+      "rule-detail-390": {
+        "differingPixels": 0,
+        "totalPixels": 290160,
+        "region": {
+          "top": 56
+        }
+      },
+      "rule-detail-1280": {
+        "differingPixels": 0,
+        "totalPixels": 952320,
+        "region": {
+          "top": 56
+        }
+      },
+      "decision-detail-390": {
+        "differingPixels": 0,
+        "totalPixels": 290160,
+        "region": {
+          "top": 56
+        }
+      },
+      "decision-detail-1280": {
+        "differingPixels": 0,
+        "totalPixels": 952320,
+        "region": {
+          "top": 56
+        }
+      }
+    }
+  },
+  "suite": {
+    "maintainedTestsPassed": 5,
+    "temporaryAcceptanceChecksPassed": 2,
+    "failureCount": 0
+  }
+}

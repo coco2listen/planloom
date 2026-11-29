@@ -1,12 +1,18 @@
 import { expect, type Page, type Response } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 
+function pageTitle(page: Page, title: string) {
+  return title === '规则与决策'
+    ? page.getByRole('main', { name: title, exact: true })
+    : page.getByRole('heading', { level: 1, name: title, exact: true })
+}
+
 async function observeDocument(page: Page, response: Response | null, heading: string) {
-  const title = page.getByRole('heading', { level: 1, name: heading, exact: true })
+  const title = pageTitle(page, heading)
   await title.waitFor()
   const { pathname, search } = new URL(page.url())
   const contentType = response?.headers()['content-type']?.split(';')[0]
-  const titleText = (await title.innerText()).replace(/\s+/g, ' ').trim()
+  const titleText = (await title.getAttribute('aria-label') ?? await title.innerText()).replace(/\s+/g, ' ').trim()
   return `${pathname}${search} | ${response?.status()} ${contentType} | ${titleText}`
 }
 
@@ -50,7 +56,7 @@ test('新会话可直达并刷新业务页，也可从主导航切换页面', { 
   for (const [, title, link] of routes) {
     const scope = link === '设置' ? page.locator('.topbar-actions') : page.getByRole('navigation', { name: '主导航', exact: true })
     await scope.getByRole('link', { name: link, exact: true }).click()
-    const heading = page.getByRole('heading', { level: 1, name: link === '日计划' ? '19日 星期四' : title, exact: true })
+    const heading = pageTitle(page, link === '日计划' ? '19日 星期四' : title)
     await heading.waitFor()
     navigation.push(link + ' | ' + new URL(page.url()).pathname)
   }

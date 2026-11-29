@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 import { readFile } from 'node:fs/promises'
-import { componentEvidence } from './visual-evidence'
+import { variantEvidence } from './visual-evidence'
 
 async function decisionSession(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }, initialDate = "2026-11-19") {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
@@ -133,12 +133,13 @@ test('决策更新按照字段修订合并，保留结论的清空语义', async
   }, null, 2)).toMatchSnapshot('decisions-fields.json')
 })
 
-const fullBoard = [1440, 1366].map(width => ({ width, height: width === 1440 ? 900 : 768 }))
+const viewports = [390, 639, 640, 641, 1280].map(width => ({ width, height: 800 }))
+// 基准来自 Frontend Lab 定稿 rules-7895fdfac018，使用本测试相同的流程数据和视口。
 const contentPixelLimit = 7_000
 
-test.describe('决策画板', () => {
+test.describe('决策定稿', () => {
   test.use({ initialClock: '2026-10-18T04:00:00Z' })
-  test('规则页按实际画板只读显示决策分组、关联及依赖', async ({ page, service }, info) => {
+  test('决策列表只显示问题，详情展示状态并可定位依赖', async ({ page, service }, info) => {
     const { create } = await decisionSession(page, service, '2026-10-18')
     const goal = async (key: string, name: string) => {
       const result = await create('/goals', key, { name })
@@ -173,40 +174,64 @@ test.describe('决策画板', () => {
       [practice.decisionId])
     await service.setClock('2026-11-16T14:00:00Z')
 
-    await page.goto(service.url + '/rules')
+    await page.goto(service.url + '/rules#decisions')
     const area = page.getByRole('region', { name: '决策', exact: true })
-    await area.getByText('共 7 项', { exact: true }).waitFor()
+    const firstQuestion = '项目实践与理论学习的先后顺序是否固定？'
+    const first = area.getByRole('button', { name: firstQuestion, exact: true })
+    await first.waitFor()
     const nav = page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '规则与决策' })
-    const groups = area.getByRole('region')
-    const groupHeadings = await groups.getByRole('heading', { level: 3 }).allInnerTexts()
     const rendered = {
-      headings: groupHeadings,
-      groups: await groups.allInnerTexts(),
-      writeControls: await area.getByRole('button').count() + await area.getByRole('textbox').count(),
+      questions: await area.getByRole('list', { name: '决策列表' }).getByRole('listitem').allInnerTexts(),
+      buttons: await area.getByRole('button').count(),
+      editableInputs: await area.getByRole('textbox').count(),
       navigation: await nav.innerText(),
     }
-    expect(JSON.stringify(rendered, null, 2)).toMatchSnapshot('decisions-browser.json')
 
     const measurements = []
     const formal = []
-    for (const viewport of fullBoard) {
+    for (const viewport of viewports) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      await area.scrollIntoViewIfNeeded()
+      await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      const reference = await readFile(new URL('./expected/decisions-board-' + viewport.width + '.png', import.meta.url))
-      const screenshot = await page.screenshot({ animations: 'disabled', fullPage: true })
-      const region = await area.evaluate(node => {
-        const bounds = node.getBoundingClientRect()
-        const top = Math.round(bounds.top + window.scrollY)
-        return { left: bounds.left, right: bounds.right, top }
-      })
-      const bottom = region.top + 981
-      const report = await componentEvidence(info, 'decisions-' + viewport.width, screenshot, reference,
-        { ...region, bottom }, {})
       measurements.push({ width: viewport.width, overflow })
-      formal.push({ width: viewport.width, withinTolerance: report.differingPixels <= contentPixelLimit })
+      if (viewport.width === 390 || viewport.width === 1280) {
+        const reference = await readFile(new URL('./expected/decisions-release-' + viewport.width + '.png', import.meta.url))
+        const screenshot = await page.screenshot({ animations: 'disabled' })
+        const report = await variantEvidence(info, 'decisions-' + viewport.width, screenshot, reference, { top: 56 })
+        formal.push({ width: viewport.width, withinTolerance: report.differingPixels <= contentPixelLimit })
+      }
     }
+
+    await first.press('Enter')
+    const dialog = page.getByRole('dialog')
+    const pending = await dialog.innerText()
+    const confirmedQuestion = 'Java 后端采用项目实践先行路线。'
+    const confirmed = area.getByRole('button', { name: confirmedQuestion, exact: true })
+    await dialog.getByRole('link', { name: '依赖 ' + confirmedQuestion }).press('Enter')
+    await page.waitForURL('**/rules#decision-' + practice.decisionId)
+    const focus = () => page.locator(':focus').innerText()
+    const dependencyFocus = await focus()
+    await page.reload()
+    await confirmed.waitFor()
+    const reloadFocus = await focus()
+    await confirmed.press('Enter')
+    const confirmedDetail = await dialog.innerText()
+    const targetHref = await dialog.getByRole('link', { name: '目标 Java 后端' }).getAttribute('href')
+    await page.keyboard.press('Escape')
+    const closeFocus = await focus()
+    await page.goBack()
+    await first.waitFor()
+    const backHash = new URL(page.url()).hash
+    await page.goForward()
+    await confirmed.waitFor()
+    const forwardFocus = await focus()
+    await area.getByRole('button', { name: '是否为 DevOps 目标单独设置周末作息例外？' }).press('Enter')
+    const skipped = await dialog.innerText()
+    expect(JSON.stringify({ ...rendered, pending, confirmedDetail,
+      targetHref: targetHref?.split('/').slice(0, 2).join('/'), closeFocus, dependencyFocus, reloadFocus, backHash, forwardFocus, skipped,
+    }, null, 2)).toMatchSnapshot('decisions-browser.json')
+
     expect.soft(JSON.stringify(measurements, null, 2)).toMatchSnapshot('decisions-overflow.json')
     if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
       expect(JSON.stringify(formal, null, 2)).toMatchSnapshot('decisions-formal.json')
@@ -216,28 +241,42 @@ test.describe('决策画板', () => {
 
 test('决策读取失败后可原地重读，引用目标退出后仍可回看原规划结论', async ({ page, service }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const { create, send, web } = await decisionSession(page, service)
+  const { create, send, fixtures, web } = await decisionSession(page, service)
+  await page.goto(service.url + '/rules#decisions')
+  const section = page.getByRole('region', { name: '决策', exact: true })
+  const empty = await section.getByRole('status').getByText('还没有决策', { exact: true }).textContent()
+  const { links } = await fixtures()
+  const task = links.find((link: { targetType: string }) => link.targetType === 'TASK')
+  const taskPath = '/tasks/' + task.targetId
   const target = (await create('/goals', 'decision-target', { name: '将移除的目标' })).goal.goal
   const targetPath = '/goals/' + target.goalId
   const dependency = await create('/decisions', 'decision-dependency', { question: '下次查阅原始记录？', status: 'PENDING' })
   await create('/decisions', 'decision-kept', { question: '如何续接规划？', status: 'CONFIRMED',
     conclusion: '保留已经商定的范围。', dependsOnDecisionIds: [dependency.decisionId],
-    links: [{ targetType: 'GOAL', targetId: target.goalId }],
+    links: [{ targetType: 'GOAL', targetId: target.goalId }, task],
   })
   await page.route('**/api/decisions', route => route.fulfill({ status: 503, contentType: 'application/problem+json',
     body: JSON.stringify({ type: 'about:blank', title: '暂不可用', detail: '暂时无法读取决策。', status: 503, code: 'SERVICE_UNAVAILABLE' }),
   }), { times: 1 })
-  await page.goto(service.url + '/rules')
-  const section = page.getByRole('region', { name: '决策', exact: true })
+  await page.reload()
   const alert = section.getByRole('alert')
   const message = await alert.getByText('暂时无法读取决策。', { exact: true }).textContent()
   await alert.getByRole('button', { name: '重新读取', exact: true }).press('Enter')
-  const conclusion = section.getByRole('region', { name: '已确认' }).getByText('保留已经商定的范围。')
-  await conclusion.waitFor()
+  const record = section.getByRole('button', { name: '如何续接规划？', exact: true })
+  await record.waitFor()
   const focusAfterRetry = await section.getByRole('heading', { name: '决策', exact: true }).and(page.locator(':focus')).count()
-  const ruleFlow = section.getByText(/已确认只表示规划结论已定/)
-  const readOnlyCopy = await ruleFlow.textContent()
-  const targetLink = section.getByRole('link', { name: '目标 将移除的目标' })
+  await record.press('Enter')
+  const dialog = page.getByRole('dialog', { name: '如何续接规划？' })
+  const conclusion = dialog.getByText('保留已经商定的范围。', { exact: true })
+  const shownConclusion = await conclusion.textContent()
+  const taskRead = page.waitForResponse(response => response.request().method() === 'GET' && response.url().endsWith('/api' + taskPath))
+  await dialog.getByRole('link', { name: '任务 实现事务' }).press('Enter')
+  const taskResponse = await taskRead
+  await page.waitForURL('**' + taskPath)
+  const taskVisit = { path: new URL(page.url()).pathname.split('/')[1], status: taskResponse.status() }
+  await page.goBack()
+  await record.press('Enter')
+  const targetLink = dialog.getByRole('link', { name: '目标 将移除的目标' })
   await targetLink.waitFor()
   const preview = await send('POST', targetPath + '/deletion-preview', 'preview-missing-decision-target', undefined, web)
   const deleteQuery = new URLSearchParams({ baseVersion: '0', previewBasis: preview.data.previewBasis })
@@ -250,12 +289,13 @@ test('决策读取失败后可原地重读，引用目标退出后仍可回看�
   const recovery = { status: response.status(), reason: await missingHeading.textContent(),
     retry: await page.getByRole('button', { name: '重新读取', exact: true }).count() }
   await page.goBack()
-  await conclusion.waitFor()
+  await record.press('Enter')
+  const returnedConclusion = await conclusion.textContent()
   const after = await send('GET', '/decisions', 'decision-read-after-removal')
   const confirmed = after.data.items.find((item: { status: string }) => item.status === 'CONFIRMED')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(JSON.stringify({ message, focusAfterRetry, readOnlyCopy, deleted: deleted.status, recovery,
-    returned: new URL(page.url()).pathname, confirmed: [confirmed.status, confirmed.conclusion, confirmed.links.length,
+  expect(JSON.stringify({ empty, message, focusAfterRetry, shownConclusion, taskVisit, returnedConclusion, deleted: deleted.status, recovery,
+    returned: new URL(page.url()).hash, confirmed: [confirmed.status, confirmed.conclusion, confirmed.links.length,
       confirmed.dependsOn.map((item: { question: string }) => item.question)], overflow,
   }, null, 2) + '\n').toMatchSnapshot('decisions-narrow-read-recovery.json')
 })

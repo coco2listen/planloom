@@ -1,0 +1,6 @@
+{
+  "textDraftRetainedOnReopen": true,
+  "scopeDraftRetainedOnReopen": true,
+  "readOnlyActionsBlocked": true,
+  "interceptedWriteRequests": []
+}

@@ -43,7 +43,13 @@ test('作息首次读取失败显示重试，放弃未保存草稿前确认', as
   const draftPreserved = {
     path: new URL(page.url()).pathname,
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    navBackground: await page.locator('.topbar').evaluate(element => getComputedStyle(element).backgroundColor),
+    navBackground: await page.locator('.topbar').evaluate(element => {
+      for (let layer: Element | null = element; layer; layer = layer.parentElement) {
+        const color = getComputedStyle(layer).backgroundColor;
+        if (color !== 'rgba(0, 0, 0, 0)') return color;
+      }
+      return 'transparent';
+    }),
     canSave: await page.getByRole('button', { name: '保存作息' }).isEnabled(),
   };
   await rules.click();
