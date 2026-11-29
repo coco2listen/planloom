@@ -65,7 +65,7 @@ function overrideChanges(base: GridCell[], override: GridCell[]) {
   return result;
 }
 
-export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled, highlighted,
+export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, suggestions, disabled, highlighted,
   removedOverrides, cellDraft, cellDirty, editCell, setCell, focusForCell, rememberCellFocus, onChange, applyCell,
   addOverride, removeOverride, undoOverride }: {
   grid: TemplateGrid;
@@ -86,6 +86,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
   addOverride: (weekday: number) => void;
   removeOverride: (weekday: number) => void;
   undoOverride: (weekday: number) => void;
+  restoreAction?: ReactNode;
 }) {
   const selection = cellDraft?.selection;
   const gridId = useId();
@@ -406,6 +407,7 @@ export function ScheduleWeekMatrix({ grid, boundary, tags, suggestions, disabled
               setTapRange(undefined);
               setShowGrid(!gridVisible);
             }}>{gridVisible ? '查看概览' : '打开时间网格'}</Button>
+          {gridVisible && restoreAction}
           {gridVisible && <Button className="schedule-multiselect" type="button" variant="ghost" size="sm"
             aria-pressed={!!tapRange} disabled={disabled || cellDirty}
             onClick={() => { closeEditor(false); setTapRange(tapRange ? undefined : 'start'); }}>选择多格</Button>}

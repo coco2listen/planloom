@@ -1,5 +1,5 @@
 .task-create-dialog { width: min(560px, calc(100% - 32px)); padding: 20px; font-size: var(--text-sm); }
-.task-create-dialog h2 { margin-bottom: 8px; font-size: var(--text-lg); }
+.task-create-dialog h2 { margin-bottom: 8px; font-size: var(--text-xl); line-height: var(--leading-xl); }
 .task-create-dialog fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
 .task-create-dialog label { display: grid; gap: 4px; min-width: 0; }
 .task-create-dialog select, .task-create-dialog textarea {

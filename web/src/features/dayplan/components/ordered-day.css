@@ -51,7 +51,7 @@
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--day-plan-tag-accent) 26%, var(--color-page-day-formal-border));
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: var(--color-page-day-text);
   font-size: 14px;
@@ -106,7 +106,7 @@
   inline-size: 100%;
   border-radius: 2px;
   font-size: 15px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.45;
   overflow-wrap: anywhere;
   text-align: start;
@@ -245,6 +245,7 @@
 
 .day-timeline-entry button:not(:disabled) { cursor: pointer; }
 .day-timeline-slot { padding-inline: 8px; border: 1px dashed var(--color-page-day-formal-border); }
+.day-timeline-slot[data-static] { border-color: transparent; color: var(--color-subtle-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .day-timeline-slot:hover:enabled { border-color: var(--color-page-day-field-border); }
 }
@@ -256,7 +257,7 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.day-timeline-activity[aria-pressed=true] { color: #4e3b65; font-weight: 650; }
+.day-timeline-activity[aria-pressed=true] { color: #4e3b65; font-weight: 600; }
 .day-ordered-timeline [data-task-completed=true] .day-timeline-activity {
   padding-inline: 6px;
   background: var(--day-completed-fill);
@@ -288,7 +289,7 @@
   min-block-size: 0;
   padding: 0;
   border-color: transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: inherit;
 }

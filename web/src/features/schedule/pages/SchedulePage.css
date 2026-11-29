@@ -2,7 +2,7 @@
   max-width: 1600px;
   min-height: calc(100dvh - var(--spacing-ui-nav));
   margin-inline: auto;
-  padding: var(--spacing-ui-4) clamp(14px, 4.4vw, 64px) 108px;
+  padding: var(--spacing-ui-4) clamp(14px, 2.2vw, 32px) 108px;
   background: var(--color-ui-canvas);
 }
 
@@ -26,8 +26,9 @@
 .schedule-matrix {
   --schedule-columns: clamp(44px, 4.4vw, 62px) repeat(8, minmax(0, 1fr));
   padding: 0 var(--spacing-ui-2) var(--spacing-ui-2);
-  border-radius: var(--radius-ui-2xl);
-  background: var(--color-ui-accent-soft);
+  border: 1px solid var(--color-ui-subtle);
+  border-radius: var(--radius-ui-lg);
+  background: var(--color-card);
 }
 
 .schedule-matrix-header, .schedule-matrix-body {
@@ -282,6 +283,8 @@
 .schedule-tag-references a { color: var(--color-ui-accent-strong); font-weight: var(--font-weight-semibold); }
 
 @media (max-width: 640px) {
+  .schedule-page-actions .schedule-restore-top { display: none; }
+
   .schedule-page { padding-inline: var(--spacing-ui-2); padding-bottom: 150px; }
   .schedule-matrix {
     --schedule-columns: 52px minmax(0, 1fr);

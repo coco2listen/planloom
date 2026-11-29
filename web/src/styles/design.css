@@ -313,7 +313,7 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 
 .ui-field-value { min-width: 0; overflow-wrap: anywhere; }
 .ui-field-action { display: flex; align-items: center; gap: var(--spacing-ui-2); flex: none; }
-.ui-field-copy, .ui-detail-list > summary { color: var(--color-ui-accent-strong); }
+.ui-field-copy, .ui-detail-list > summary { color: var(--color-accent-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .ui-field-copy:hover { color: var(--color-ui-primary); }
 }

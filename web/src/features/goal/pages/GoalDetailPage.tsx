@@ -294,7 +294,8 @@ function GoalDetailLoading() {
 function GoalAttributes({ data, progress }: { data: GoalDetail['goal']; progress: GoalDetail['progress'] }) {
   const [impact, setImpact] = useState<string>();
   const headingId = useId();
-  return <section className="goal-detail-attributes" aria-labelledby={headingId}>
+  const empty = !data.currentLevel?.trim() && !data.resourceLimits?.trim() && !progress.totalInvestmentSeconds;
+  return <section className="goal-detail-attributes" data-empty={empty || undefined} aria-labelledby={headingId}>
     <div className="goal-edit-heading">
       <h2 id={headingId}>目标属性</h2>
       {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"

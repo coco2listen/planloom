@@ -46,7 +46,7 @@
   gap: 3px;
   padding: 3px;
   border: 1px solid var(--color-page-day-detail-border);
-  border-radius: 16px;
+  border-radius: 14px;
   background: transparent;
   color: var(--color-page-day-text);
   container-type: inline-size;
@@ -69,7 +69,7 @@
 
 .day-compact-heading h2 {
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -113,7 +113,7 @@
 }
 
 .day-compact-time > span {
-  font-weight: 550;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -137,7 +137,7 @@
   align-items: center;
   min-block-size: 30px;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.45;
 }
 
@@ -148,7 +148,7 @@
   max-block-size: 10rem;
   padding: 8px 10px;
   border: 1px solid var(--color-page-day-field-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   font-size: 14px;
   line-height: 20px;
@@ -194,7 +194,7 @@
   inline-size: 32px;
   block-size: 32px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .day-compact-detail :is(.day-compact-close, .day-compact-more) svg {
@@ -217,7 +217,7 @@
   block-size: 28px;
   padding: 0 10px;
   border-radius: 10px;
-  font-size: 12.8px;
+  font-size: 13px;
   line-height: 1.45;
   white-space: nowrap;
 }

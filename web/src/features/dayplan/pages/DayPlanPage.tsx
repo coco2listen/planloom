@@ -614,7 +614,7 @@ export function DayPlanPage({ date }: { date: string }) {
             <div className="day-activity-actual">
               {activity.voided ? <span className="day-badge">已作废 · 不计入</span>
                 : <>{runningTimer?.ownerId === activity.unplannedActivityId ? '计时中' : displayActivityDuration(activity.actualSeconds)}
-                  {activity.actualSeconds != null && <small>实际耗时</small>}</>}
+                  </>}
             </div>
             <div className="day-activity-action">
               <TimerButtons date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled}

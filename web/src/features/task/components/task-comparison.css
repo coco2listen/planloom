@@ -63,11 +63,11 @@
 .comparison-due-col { inline-size: 17%; }
 .comparison-time-col { inline-size: 29%; }
 .comparison-table :is(th, td) { padding: 11px 14px; border-block-end: 1px solid var(--comparison-rule); vertical-align: middle; text-align: start; overflow-wrap: anywhere; }
-.comparison-table thead th { background: #f1f2ed; color: var(--comparison-muted); font-size: 12px; font-weight: 550; }
+.comparison-table thead th { background: #f1f2ed; color: var(--comparison-muted); font-size: 12px; font-weight: 500; }
 .comparison-table :is(.comparison-col-priority, .comparison-col-due) { text-align: center; }
 .comparison-table td.comparison-col-due { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .comparison-table :is(thead th:first-child, th[scope=row]) { position: sticky; inset-inline-start: 0; z-index: 1; }
-.comparison-table th[scope=row] { background: var(--comparison-bg); font-weight: 580; }
+.comparison-table th[scope=row] { background: var(--comparison-bg); font-weight: 500; }
 .comparison-table th[scope=rowgroup] { padding-block: 0.55rem; background: #eeeee8; color: #3f4c45; font-size: 13px; font-weight: 600; }
 .comparison-table th[scope=rowgroup] > span { display: block; position: sticky; inset-inline-start: 12px; inline-size: fit-content; max-inline-size: min(44rem, 80cqw); }
 .comparison-table th[scope=rowgroup] a { border-radius: 2px; color: var(--color-accent-foreground); }
@@ -84,7 +84,7 @@
 .comparison-table tr[data-highlighted] > * { background: var(--color-accent); }
 .comparison-table .task-link { border-radius: 2px; text-align: start; }
 .comparison-badges:empty { display: none; }
-.comparison-badges { display: flex; flex-wrap: wrap; gap: 6px; color: #735a3e; font-size: 11px; font-weight: 500; }
+.comparison-badges { display: flex; flex-wrap: wrap; gap: 6px; color: #735a3e; font-size: 12px; font-weight: 500; }
 .comparison-priority { display: inline-grid; place-items: center; inline-size: 30px; block-size: 28px; vertical-align: middle; color: #544a65; }
 .comparison-table .goal-priority-glyph[data-priority=HIGH] { color: #8a4e25; }
 .comparison-table .goal-priority-glyph[data-priority=LOW] { color: #69746b; }

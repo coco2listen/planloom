@@ -1,15 +1,15 @@
 .goal-page.goal-detail-page {
-  --goal-page-inset: min(4.444vw, 64px);
+  --goal-page-inset: min(2.22vw, 32px);
   --goal-detail-row-border: color-mix(in srgb, var(--color-ui-subtle) 68%, var(--color-ui-surface));
   --goal-detail-panel-surface: #fcfbfa;
   color: var(--color-page-day-text);
 }
 @media (width > 1000px) {
   .goal-page.goal-detail-page.page-frame {
-    max-inline-size: calc(clamp(896px, 76vw, 1184px) + 2 * var(--goal-page-inset));
+    max-inline-size: calc(clamp(896px, 80vw, 1120px) + 64px);
   }
 }
-body:has(.goal-detail-page) { background: var(--color-page-day-background); }
+body:has(.goal-detail-page) { background: var(--color-background); }
 .goal-detail-page .goal-breadcrumb {
   margin-inline: 0;
   margin-bottom: var(--spacing-ui-4);
@@ -38,7 +38,7 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   margin: 0;
   overflow-wrap: anywhere;
 }
-.goal-detail-page .goal-detail-heading .page-title { font-size: clamp(22px, 3vw, 32px); font-weight: 700; line-height: 1.28; }
+.goal-detail-page .goal-detail-heading .page-title { font-size: clamp(22px, 3vw, 32px); font-weight: 600; line-height: 1.28; }
 .goal-detail-heading .goal-lifecycle-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -79,7 +79,7 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   background: transparent;
   color: var(--color-page-day-text);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 18px;
   white-space: nowrap;
 }
@@ -240,7 +240,7 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   gap: var(--spacing-ui-2);
 }
 .goal-route-heading h2, .goal-milestone-section h2, .goal-task-section h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: var(--tracking-tight);
@@ -418,7 +418,8 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
 @media (hover: hover) and (pointer: fine) {
   .goal-task-blockers summary:hover { color: var(--color-page-day-text); }
 }
-.goal-task-blocker-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-task-blocker-summary { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .goal-task-blocker-summary { white-space: normal; } }
 .goal-task-blocker-toggle { inline-size: 14px; font-size: 16px; line-height: 1; text-align: center; }
 .goal-task-blocker-toggle::before { content: "+"; }
 .goal-task-blockers[open] .goal-task-blocker-toggle::before { content: "−"; }
@@ -480,3 +481,5 @@ body:has(.goal-detail-page) { background: var(--color-page-day-background); }
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+
+.goal-detail-attributes[data-empty] { padding-inline: 0; border: 0; background: transparent; }

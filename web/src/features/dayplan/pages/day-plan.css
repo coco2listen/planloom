@@ -1,7 +1,7 @@
 body:has(.day-formal-page) {
-  background: var(--color-page-day-formal-background);
-  color: var(--color-page-day-text);
-  font: 14px/1.45 var(--font-page-day);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font: var(--text-base)/var(--leading-base) var(--font-sans);
 }
 
 .day-formal-page.page-frame { gap: 20px; }
@@ -45,7 +45,7 @@ body:has(.day-formal-page) {
   min-block-size: 0;
   padding: 0;
   border-color: transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   background-clip: padding-box;
   color: var(--color-page-day-text);
@@ -83,7 +83,7 @@ body:has(.day-formal-page) {
   margin-block-end: 4px;
   padding-inline-start: 0;
 }
-.day-unplanned-card .day-panel-title h2 { font-weight: 650; line-height: 1.35; }
+.day-unplanned-card .day-panel-title h2 { font-weight: 600; line-height: 1.35; }
 .day-unplanned-card[data-empty=true] > p { color: var(--color-page-day-muted); font-size: 13px; }
 .day-plan-card.day-unplanned-card .day-panel-title > .button-secondary {
   min-block-size: 28px;
@@ -93,7 +93,7 @@ body:has(.day-formal-page) {
   background: #f8f7f4;
   background-clip: padding-box;
   color: var(--color-page-day-text);
-  font-size: 12.8px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.45;
 }

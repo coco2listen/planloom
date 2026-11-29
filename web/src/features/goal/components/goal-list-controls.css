@@ -34,7 +34,7 @@
   min-height: 36px;
   padding-inline: 10px;
   border: 1px solid var(--goal-control-border);
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--color-ui-primary);
   font-size: 13px;
@@ -89,7 +89,7 @@
   position: relative;
   overflow: auto;
   border: 1px solid var(--goal-control-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--color-ui-surface);
   box-shadow: 0 4px 10px rgb(38 51 49 / 12%);
 }
@@ -117,7 +117,7 @@
 .goal-sort-option[data-state="checked"] {
   border-color: var(--goal-control-border);
   color: var(--goal-control-selected);
-  font-weight: 620;
+  font-weight: 600;
 }
 
 .goal-sort-option[data-highlighted] {
@@ -153,12 +153,12 @@
   gap: 8px;
 }
 
-.goal-filter-dialog h2 { font-size: var(--text-lg); font-weight: 650; }
+.goal-filter-dialog h2 { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: 600; }
 .goal-filter-form { display: grid; gap: 13px; margin-top: 6px; }
-.goal-filter-name { display: grid; gap: 5px; font-weight: 620; }
+.goal-filter-name { display: grid; gap: 5px; font-weight: 600; }
 
 .goal-filter-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.goal-filter-dialog legend { padding: 0 0 5px; font-weight: 620; }
+.goal-filter-dialog legend { padding: 0 0 5px; font-weight: 600; }
 .goal-filter-options { display: flex; flex-wrap: wrap; gap: 5px; }
 .goal-filter-priorities, .goal-filter-states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .goal-filter-choice { position: relative; min-width: 0; }

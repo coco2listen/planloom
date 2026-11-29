@@ -157,7 +157,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   }
 
   async function submit() {
-    if (isFirstStep || disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
+    if (disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
     const send = original.current ?? prepareWrite();
     if (!send) return;
     pending.current = true;
@@ -266,11 +266,12 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
       </p>}
       <button type="button" ref={cancel} className="button-secondary" onClick={close} disabled={busy}>{undo && !reviewImpactInSteps ? '返回' : '取消'}</button>
+      {reviewImpactInSteps && isFirstStep && <button type="button" className="button-secondary" ref={nextButton}
+        onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button>}
       {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
         onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || readBackPending || uncertain || recovery.required}>上一步</button>}
-      {isFirstStep ? <button type="button" className="button-primary" ref={nextButton}
-        onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button> : <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
+      <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
+        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
     </footer>
   </Dialog>;
 }

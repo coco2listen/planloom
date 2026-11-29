@@ -145,7 +145,7 @@
   overflow: auto;
   padding: 4px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   color: #212726;
   box-shadow: 0 0 0 1px rgb(38 51 49 / 10%), 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
 }
@@ -177,7 +177,7 @@
   gap: 12px;
   overflow: hidden;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   color: #212726;
   box-shadow: 0 0 0 1px rgb(38 51 49 / 10%);
   font-size: 14px;
@@ -213,7 +213,7 @@
 
 .day-plan-calendar-body .rdp-day_button.button-secondary {
   border: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   font-size: 14px;
@@ -263,7 +263,7 @@
   line-height: 20px;
 }
 
-.day-plan-calendar .day-plan-calendar-month > .button-secondary:first-child { border-radius: 12px 0 0 12px; border-inline-end: 0; }
+.day-plan-calendar .day-plan-calendar-month > .button-secondary:first-child { border-radius: 10px 0 0 12px; border-inline-end: 0; }
 .day-plan-calendar .day-plan-calendar-month > .button-secondary:last-child { border-radius: 0 12px 12px 0; }
 .day-plan-calendar-month > :focus-visible { position: relative; }
 .day-plan-calendar .day-plan-calendar-month-group > .button-secondary { border-color: transparent; background: transparent; }

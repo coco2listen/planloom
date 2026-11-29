@@ -57,7 +57,7 @@
   }
 }
 
-.app-dialog { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: auto; }
+.app-dialog { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: auto; border-radius: var(--radius-ui-xl); }
 .app-dialog::backdrop { background: var(--color-overlay); }
 .app-dialog-overlay { position: fixed; inset: 0; z-index: 40; background: var(--color-overlay); }
 .app-dialog[data-state] {

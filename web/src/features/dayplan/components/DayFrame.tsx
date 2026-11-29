@@ -373,9 +373,10 @@ export function Timeline({ day, slots, freeSlots, items, activeId, select, forma
         const label = `空时段 ${displayRange(slot, day.zoneId)} · ${slot.activityTag?.name ?? '未安排'}`;
         const start = Math.ceil(Date.parse(slot.startAt) / 60_000) * 60_000;
         const end = Math.floor(Date.parse(slot.endAt) / 60_000) * 60_000;
+        if (!createInSlot || start >= end) return <span key={slot.startAt} className="day-track-free" data-static style={position(slot)} />;
         return <button key={slot.startAt} type="button" className="day-track-free" title={label} aria-label={label}
-          style={position(slot)} disabled={!createInSlot || start >= end}
-          onClick={() => createInSlot?.({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}>
+          style={position(slot)}
+          onClick={() => createInSlot({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}>
           <Plus size={12} aria-hidden />
         </button>;
       })}

@@ -1,5 +1,5 @@
 @theme {
-  --color-background: #F8F7F6;
+  --color-background: #FAF7F2;
   --color-card: #FFFFFF;
   --color-foreground: #1F2124;
   --color-foreground-soft: #3D4046;
@@ -75,11 +75,11 @@
   --color-rules-focus: #7959A2;
   --color-rules-muted: #586460;
   --color-rules-glyph: #766585;
-  --color-settings-action-fill: #EFEAF9;
-  --color-settings-action-ink: #493478;
-  --color-settings-action-hover: #E6DBF6;
-  --color-settings-action-border: #CBBCE6;
-  --color-settings-action-focus: #61479E;
+  --color-settings-action-fill: #ECE5FA;
+  --color-settings-action-ink: #4E3B65;
+  --color-settings-action-hover: #E2D7F5;
+  --color-settings-action-border: #D8CBEC;
+  --color-settings-action-focus: #6F5A8C;
   --color-page-day-background: #FAF9F6;
   --color-page-day-border: #E5E8E7;
   --color-page-day-detail-border: #B8C4C8;
@@ -120,7 +120,7 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --radius-xs: 3px;
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 8px;
   --radius-lg: 10px;
   --radius-full: 9999px;
@@ -220,8 +220,8 @@
   --color-ui-tag-free-700: #5C544A;
   --radius-ui-sm: 6px;
   --radius-ui-md: 8px;
-  --radius-ui-lg: 12px;
-  --radius-ui-xl: 18px;
+  --radius-ui-lg: 14px;
+  --radius-ui-xl: 14px;
   --radius-ui-2xl: 24px;
   --radius-ui-pill: 999px;
   --spacing-ui-1: 4px;

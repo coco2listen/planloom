@@ -56,6 +56,6 @@
 .entity-history-dialog[data-entity="TASK"] {
   width: min(38rem,calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fcfbfa;
 }

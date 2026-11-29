@@ -47,7 +47,7 @@ export function StatsBreakdown({ data }: { data: StatsVO }) {
           </div>
           <div className="stats-category-track" aria-hidden="true">
             {row.actualSeconds != null && <i
-              style={{ insetInlineStart: `${100 * row.actualSeconds / ceiling}%`, backgroundColor: `color-mix(in srgb, ${row.fill} 68%, var(--color-foreground))` }} />}
+              style={{ width: `${100 * row.actualSeconds / ceiling}%`, backgroundColor: `color-mix(in srgb, ${row.fill} 68%, var(--color-foreground))` }} />}
           </div>
         </li>)}
       </ul>

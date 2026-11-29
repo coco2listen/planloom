@@ -159,9 +159,11 @@ export function OrderedDayTimeline({ entries, zone, selectedId, selectedSchedule
               const end = Math.floor(Date.parse(slot.endAt) / 60_000) * 60_000;
               const range = displayTimelineRange(slot, zone);
               const label = `空时段 ${range} · ${slot.activityTag?.name ?? '未安排'}`;
+              if (!createInSlot || start >= end) return <span key={slot.startAt} className="day-timeline-slot" data-static>
+                <time dateTime={slot.startAt}>{range}</time>
+              </span>;
               return <button type="button" key={slot.startAt} className="day-timeline-slot" title={label} aria-label={label}
-                disabled={!createInSlot || start >= end}
-                onClick={() => createInSlot?.({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}>
+                onClick={() => createInSlot({ ...slot, startAt: new Date(start).toISOString(), endAt: new Date(end).toISOString() })}>
                 <Plus size={14} aria-hidden="true" />
                 <time dateTime={slot.startAt}>{range}</time>
               </button>;

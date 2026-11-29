@@ -7,20 +7,21 @@
 .day-grid { display: grid; align-items: start; gap: 16px; grid-template-columns: 128px minmax(0, 1fr) minmax(300px, 33%); }
 .day-main, .day-sidebar { display: grid; gap: 16px; min-width: 0; }
 .day-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
-.day-panel-title h2, .day-sidebar h2 { margin: 0; font-size: 16px; }
+.day-panel-title h2, .day-sidebar h2 { margin: 0; font-size: 16px; line-height: 24px; }
 .day-sidebar, .day-timeline { transform: translateY(var(--sidebar-shift, 0)); }
 .day-timeline { padding: 8px 4px 16px !important; overflow: hidden; }
 .day-track-label { display: grid; grid-template-columns: 40px 46px 24px; gap: 3px; font-size: 12px; }
 .day-track { position: relative; margin-top: 8px; }
 .day-hour { position: absolute; left: 0; font-size: 12px; }
 .day-slot, .day-track-item { position: absolute; min-height: 2px; border-radius: 4px; overflow: hidden; }
-.day-slot { left: 42px; width: 45px; background: var(--day-tone, var(--color-neutral-soft)); display: grid; place-content: center; font-size: 11px; text-align: center; }
+.day-slot { left: 42px; width: 45px; background: var(--day-tone, var(--color-neutral-soft)); display: grid; place-content: center; font-size: 12px; text-align: center; }
 .day-track-item { left: 92px; width: 24px; background: var(--day-accent, var(--color-brand-soft)); }
 .day-track-free { position: absolute; left: 92px; width: 24px; min-height: 2px; overflow: hidden; display: grid; place-items: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-xs); color: var(--color-muted-foreground); background: var(--color-neutral-soft); }
 .day-track-free:focus-visible { color: var(--color-primary); border-color: var(--color-primary); }
 @media (hover: hover) and (pointer: fine) {
   .day-track-free:enabled:hover { color: var(--color-primary); border-color: var(--color-primary); }
 }
+.day-track-free[data-static] { border-style: solid; border-color: var(--color-subtle); background: transparent; }
 .day-track-free:disabled { cursor: default; }
 .day-slot [tabindex] { display: grid; place-items: center; }
 .day-track-continuations { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }
@@ -107,7 +108,7 @@
 .day-reached-time { background: var(--color-warning-soft); color: var(--color-warning); }
 .day-over-duration { display: block; color: var(--color-warning); }
 
-body:has(.day-plan-page) { background: var(--color-page-day-background); }
+body:has(.day-plan-page) { background: var(--color-background); }
 .day-plan-page { gap: 16px; }
 .day-plan-page .day-total { margin-inline-start: 12px; border-inline-start: 1px solid var(--color-border-strong); padding-inline-start: 12px; }
 .day-plan-page .day-header-controls .day-link { font-size: var(--text-sm); padding: 2px; }

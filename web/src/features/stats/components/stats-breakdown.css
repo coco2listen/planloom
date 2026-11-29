@@ -36,24 +36,26 @@
 .stats-category-track {
   position: relative;
   height: 18px;
-  margin-inline: 7px;
-  background-image:
-    linear-gradient(var(--color-border-strong), var(--color-border-strong)),
-    linear-gradient(var(--color-border-strong), var(--color-border-strong)),
-    linear-gradient(var(--color-border-strong), var(--color-border-strong)),
-    linear-gradient(var(--color-border-strong), var(--color-border-strong));
-  background-size: 100% 1px, 1px 12px, 1px 12px, 1px 12px;
-  background-position: center, left center, center, right center;
-  background-repeat: no-repeat;
+  margin-inline: 0;
+}
+
+.stats-category-track::before {
+  position: absolute;
+  inset-block: 5px;
+  inset-inline: 0;
+  border-radius: 999px;
+  background: var(--color-divider);
+  content: '';
 }
 
 .stats-category-track i {
   position: absolute;
   inset-block-start: 50%;
-  width: 10px;
-  height: 10px;
-  translate: -50% -50%;
-  border-radius: 50%;
+  inset-inline-start: 0;
+  min-width: 2px;
+  height: 8px;
+  translate: 0 -50%;
+  border-radius: 999px;
 }
 
 .stats-category-axis {

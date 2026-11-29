@@ -36,7 +36,7 @@
 [data-task-draft] .day-timeline .day-hour { line-height: 14px; }
 [data-task-draft] .day-item-title { font-weight: var(--font-weight-medium); }
 
-body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--color-page-day-background); }
+body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--color-background); }
 .day-draft-page[data-task-draft-unconfigured] { -webkit-font-smoothing: antialiased; }
 [data-task-draft-unconfigured] .day-header-controls { gap: 12px; }
 [data-task-draft-unconfigured] .day-header-controls > *,

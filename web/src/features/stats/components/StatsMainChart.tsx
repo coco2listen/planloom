@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import {
-  Bar, CartesianGrid, ComposedChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { displayTime } from '../../dayplan/components/DayFrame';
 import type { StatsBucket, StatsVO } from '../types/stats';
@@ -42,8 +42,6 @@ export function StatsMainChart({ data, zone }: { data: StatsVO; zone?: string })
         <ComposedChart data={buckets} barGap={1} barCategoryGap="18%" margin={{ top: 8, left: 0, bottom: 0, right: 0 }} accessibilityLayer
           aria-label="投入与预计" desc="使用左右方向键查看各时段或日期的投入与预计。">
           <CartesianGrid vertical={false} stroke="var(--color-divider)" />
-          {buckets.filter(bucket => bucket.weekend).map(bucket => <ReferenceArea key={bucket.startAt} x1={bucket.label}
-            x2={bucket.label} y1={0} y2={top * 1.04} fill="var(--color-secondary)" fillOpacity={1} strokeOpacity={0} />)}
           <XAxis dataKey="label" tickLine={false} tickMargin={2} minTickGap={5} stroke="var(--color-border-strong)"
             tick={{ fill: 'var(--color-muted-foreground)', fontSize: 12 }} height={24} />
           <YAxis width={56} ticks={ticks} domain={[0, top * 1.04]} axisLine={false} tickLine={false}

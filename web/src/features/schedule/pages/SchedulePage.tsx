@@ -123,12 +123,14 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             }}>
             采用建议
           </Button>}
-          {canRestore && <Button className="schedule-restore" variant="ghost" disabled={disabled || template.cellDirty} onClick={() => showPanel('restore')}>恢复整点网格</Button>}
+          {canRestore && <Button className="schedule-restore schedule-restore-top" variant="ghost" disabled={disabled || template.cellDirty} onClick={() => showPanel('restore')}>恢复整点网格</Button>}
           <Button ref={tagsTrigger} variant="pill-neutral" disabled={suspended} onClick={() => showPanel('tags')}>活动标签</Button>
           <Button variant="pill-neutral" disabled={suspended} onClick={() => showPanel('preferences')}>时长与偏好</Button>
         </div>
       </header>
-      <ScheduleWeekMatrix grid={current.grid} boundary={current.boundary} tags={data.activityTags}
+      <ScheduleWeekMatrix restoreAction={canRestore ? <Button className="schedule-restore" type="button" variant="ghost" size="sm"
+        disabled={disabled || template.cellDirty} onClick={() => showPanel('restore')}>恢复整点网格</Button> : null}
+        grid={current.grid} boundary={current.boundary} tags={data.activityTags}
         suggestions={suggestions} disabled={disabled} highlighted={highlighted} removedOverrides={current.removed}
         cellDraft={template.cell} cellDirty={template.cellDirty} editCell={template.editCell} setCell={template.setCell}
         focusForCell={template.focusForCell} rememberCellFocus={template.rememberCellFocus}

@@ -82,10 +82,14 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
       badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
-        {past && <span className="day-total">业务日已结束，计划已冻结</span>}
-        <span className="day-total">共 {formalPlan.itemCount} 项</span>
-        <span className="day-counts">{(['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const).map(status =>
-          <span data-status={status} key={status}>{statusLabels[status]} {items.filter(row => row.item.execution.status === status).length}</span>)}</span>
+        {past && <span className="day-total">计划已冻结</span>}
+        {(() => {
+          const counts = (['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const)
+            .map(status => ({ status, count: items.filter(row => row.item.execution.status === status).length }))
+            .filter(entry => entry.count > 0);
+          return counts.length > 0 && <span className="day-counts">{counts.map(({ status, count }) =>
+            <span data-status={status} key={status}>{statusLabels[status]} {count}</span>)}</span>;
+        })()}
       </> : '无正式计划'}
       controls={<>
         {confirmation && <p ref={confirmationStatus} className="review-confirmation-times" role="status" tabIndex={-1}>
@@ -343,7 +347,7 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
     <div className="day-activity-actual">
       {activity.voided ? '已作废 · 不计入' : running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity.unplannedActivityId
         ? '计时中' : activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}
-      {!activity.voided && activity.actualSeconds != null && <small>实际耗时</small>}
+      
     </div>
     {!activity.voided && activity.review?.passedAt && <small className="review-passed">第 {activity.review.round} 轮已达标</small>}
   </article>;

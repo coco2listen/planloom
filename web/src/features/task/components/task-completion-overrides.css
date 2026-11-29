@@ -27,7 +27,7 @@
 }
 .task-completion-progress [aria-current='step'] {
   color: var(--color-foreground);
-  font-weight: 650;
+  font-weight: 600;
 }
 .task-completion-steps h3 {
   font-size: 14px;

@@ -1,15 +1,15 @@
 body:has(.rules-workbench) {
-  --rules-surface: var(--color-page-day-formal-background);
+  --rules-surface: var(--color-background);
   background: var(--rules-surface);
 }
 
 .rules-workbench {
-  width: min(100%, 960px);
+  width: min(100%, 1184px);
   margin-inline: auto;
   padding: 26px 32px 64px;
   color: var(--color-ui-primary);
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 14px;
+  line-height: 1.57;
 }
 .rules-workbench :is(a, button, input, textarea):focus-visible {
   outline: 2px solid var(--color-rules-focus);
@@ -31,7 +31,7 @@ body:has(.rules-workbench) {
 .rules-workbench button { font: inherit; }
 .rules-workbench :is(.actions button, .record-actions button, .record-dialog-body button, .record-close, .record-actions a) {
   min-height: 36px; padding: 5px 12px; color: var(--color-accent-foreground); background: transparent;
-  border: 1px solid var(--color-rules-line); border-radius: 9px;
+  border: 1px solid var(--color-rules-line); border-radius: 8px;
 }
 .rules-workbench :is(button.primary, .button-primary, .button-danger) { border-color: var(--color-rules-selected); }
 .rules-workbench .actions, .rules-workbench .record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
@@ -41,7 +41,7 @@ body:has(.rules-workbench) {
 .rules-workbench #review:not(:empty) { margin-bottom: 30px; }
 .rules-workbench #review .row, .rules-workbench .record-entry {
   display: flex; align-items: center; gap: 12px; min-height: 72px; min-width: 0;
-  padding: 14px 18px; background: transparent; border: 1px solid var(--color-rules-line); border-radius: 11px;
+  padding: 14px 18px; background: transparent; border: 1px solid var(--color-rules-line); border-radius: 10px;
 }
 .rules-workbench #review .row { flex-wrap: nowrap; justify-content: space-between; gap: 18px; }
 .rules-workbench #review .row > :first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -75,7 +75,7 @@ body:has(.rules-workbench) {
 .rules-workbench .rules-dialog {
   box-sizing:border-box; position:fixed; inset:0; width:min(460px,calc(100% - 32px));
   max-height:calc(100dvh - 40px); margin:auto; padding:24px; background:var(--rules-surface);
-  border:1px solid var(--color-rules-line); border-radius:16px; color:inherit; overflow:auto; overscroll-behavior:contain;
+  border:1px solid var(--color-rules-line); border-radius: 14px; color:inherit; overflow:auto; overscroll-behavior:contain;
 }
 .rules-dialog::backdrop { background:color-mix(in srgb, var(--color-ui-primary) 18%, transparent); }
 .rules-dialog .record-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
