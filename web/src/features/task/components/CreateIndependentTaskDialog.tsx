@@ -1,6 +1,7 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../settings/api/health';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { DateField } from '../../../components/common/DateField';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -29,6 +30,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
   const original = useRef<IndependentTaskInput>(undefined);
   const [pending, setPending] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [dueDate, setDueDate] = useState('');
   const [fields, setFields] = useState<Fields>({});
   const [error, setError] = useState<unknown>();
   const writing = useRef(false);
@@ -108,7 +110,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
           <label>优先级<select name="priority" defaultValue="MEDIUM">
             {Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select></label>
-          <label>期限<Input name="dueDate" type="date" /></label>
+          <label>期限<DateField name="dueDate" value={dueDate} onChange={setDueDate} /></label>
           <label>预计耗时（分钟）<Input name="estimatedMinutes" type="number" min={1} max={2147483647} step={1} />
             {fields.estimatedMinutes && <small role="alert">{fields.estimatedMinutes}</small>}
           </label>

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Check, ChevronDown, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
+import { DateField } from '../../../components/common/DateField';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Input } from '../../../components/ui/input';
 import { Dialog } from '../../../components/common/Dialog';
@@ -142,11 +143,11 @@ export function GoalListFilters({ search, disabled, change }: {
                 </label>)}
               </div>
               {range && <div className="goal-filter-date-range">
-                <label>开始日期<Input type="date" required value={from} max={to || undefined}
-                  onChange={event => update({ deadlineFrom: event.target.value })} /></label>
-                <label>结束日期<Input type="date" required value={to} min={from || undefined}
-                  aria-invalid={rangeError ? true : undefined} aria-describedby={rangeError ? 'goal-filter-date-error' : undefined}
-                  onChange={event => update({ deadlineTo: event.target.value })} /></label>
+                <label>开始日期<DateField required value={from} max={to || undefined}
+                  onChange={value => update({ deadlineFrom: value })} /></label>
+                <label>结束日期<DateField required value={to} min={from || undefined} invalid={!!rangeError}
+                  describedBy={rangeError ? 'goal-filter-date-error' : undefined}
+                  onChange={value => update({ deadlineTo: value })} /></label>
                 {rangeError && <p id="goal-filter-date-error" className="goal-filter-error" role="alert">{rangeError}</p>}
               </div>}
             </fieldset>

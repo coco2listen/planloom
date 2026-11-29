@@ -1,6 +1,7 @@
 import { Link, linkOptions, useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Check, CircleCheck, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { DateField } from '../../../components/common/DateField';
 import { Dialog } from '../../../components/common/Dialog';
 import { SelectMenu } from '../../../components/common/ListFilters';
 import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
@@ -308,8 +309,8 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
           deadline: value as TaskListSearch['deadline'] || undefined, deadlineFrom: undefined, deadlineTo: undefined,
         })} />
         {draft.deadline === 'RANGE' && <>
-          <label>开始日期<input type="date" value={draft.deadlineFrom ?? ''} max={draft.deadlineTo} onChange={event => update({ deadlineFrom: event.target.value })} /></label>
-          <label>结束日期<input type="date" value={draft.deadlineTo ?? ''} min={draft.deadlineFrom} onChange={event => update({ deadlineTo: event.target.value })} /></label>
+          <label>开始日期<DateField value={draft.deadlineFrom ?? ''} max={draft.deadlineTo} onChange={value => update({ deadlineFrom: value })} /></label>
+          <label>结束日期<DateField value={draft.deadlineTo ?? ''} min={draft.deadlineFrom} onChange={value => update({ deadlineTo: value })} /></label>
         </>}
         <ChoiceGroup label="状态" current={draft.status === 'all' ? '' : draft.status} options={taskStatuses} change={value => update({ status: value || undefined })} />
         <ChoiceGroup label="开始情况" current={draft.started} options={startedOptions} change={value => update({ started: value as TaskListSearch['started'] || undefined })} />
