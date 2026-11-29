@@ -14,9 +14,11 @@ function focusHeading(heading: HTMLHeadingElement | null) {
 
 export function RouteRecovery({ data }: NotFoundRouteProps) {
   const reason = data === invalidBusinessDate ? '业务日期无效' : '找不到这个页面';
-  return <main className="page-frame">
+  return <main className="page-frame recovery-page">
     <title>{reason + ' · Planloom'}</title>
-    <h1 tabIndex={-1} ref={focusHeading}>{reason}</h1>
-    <Link to="/day" className="button-secondary">返回日计划</Link>
+    <section className="panel recovery-card">
+      <h1 tabIndex={-1} ref={focusHeading}>{reason}</h1>
+      <Link to="/day" className="button-secondary">返回日计划</Link>
+    </section>
   </main>;
 }

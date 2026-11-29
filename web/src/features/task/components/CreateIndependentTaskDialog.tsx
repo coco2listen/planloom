@@ -94,7 +94,7 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
     <DialogTrigger ref={trigger} className="comparison-control task-create" disabled={disabled || disconnected}>新建独立任务</DialogTrigger>
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建独立任务</DialogTitle>
-      <DialogDescription className="muted">独立任务不归属任何目标。归属目标、子任务与依赖由 Goal Planning 对话维护。</DialogDescription>
+      <DialogDescription className="muted">独立任务不归属任何目标。目标、子任务与依赖在目标页维护。</DialogDescription>
       <form onSubmit={event => void submit(event)} onChange={() => setDirty(true)}>
         <fieldset disabled={pending || !!original.current}>
           <label className="task-form-wide">名称（必填）
@@ -114,7 +114,6 @@ export function CreateIndependentTaskDialog({ disabled, tags, onCreated, readLat
           </label>
           <label className="task-form-wide">完成标准<textarea name="completionCriteria" rows={3} maxLength={4000} /></label>
         </fieldset>
-        <p className="muted">类型只列出任务类活动标签，可不选。优先级默认为「中」。</p>
         {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
         <Feedback error={recovery.error} />
         {Object.entries(fields).filter(([field]) => field !== 'name' && field !== 'estimatedMinutes')

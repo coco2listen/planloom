@@ -7,31 +7,31 @@
     "coords": {
       "start": {
         "y": 0,
-        "limit": 452,
+        "limit": 454,
         "viewport": 900,
         "timeline": [
-          360,
-          1026,
+          362,
+          1028,
           160,
           288
         ],
         "main": [
-          360,
-          1316,
+          362,
+          1318,
           304,
           830
         ],
         "detail": [
-          360,
-          939,
+          362,
+          941,
           850,
           1280
         ],
-        "regionBottom": 1316
+        "regionBottom": 1318
       },
       "end": {
-        "y": 452,
-        "limit": 452,
+        "y": 454,
+        "limit": 454,
         "viewport": 900,
         "timeline": [
           16,
@@ -55,27 +55,27 @@
       },
       "returned": {
         "y": 0,
-        "limit": 452,
+        "limit": 454,
         "viewport": 900,
         "timeline": [
-          360,
-          1026,
+          362,
+          1028,
           160,
           288
         ],
         "main": [
-          360,
-          1316,
+          362,
+          1318,
           304,
           830
         ],
         "detail": [
-          360,
-          939,
+          362,
+          941,
           850,
           1280
         ],
-        "regionBottom": 1316
+        "regionBottom": 1318
       },
       "violations": []
     }
@@ -88,31 +88,31 @@
     "coords": {
       "start": {
         "y": 0,
-        "limit": 584,
+        "limit": 586,
         "viewport": 768,
         "timeline": [
-          360,
-          1026,
+          362,
+          1028,
           123,
           251
         ],
         "main": [
-          360,
-          1316,
+          362,
+          1318,
           267,
           793
         ],
         "detail": [
-          360,
-          939,
+          362,
+          941,
           813,
           1243
         ],
-        "regionBottom": 1316
+        "regionBottom": 1318
       },
       "end": {
-        "y": 584,
-        "limit": 584,
+        "y": 586,
+        "limit": 586,
         "viewport": 768,
         "timeline": [
           16,
@@ -136,27 +136,27 @@
       },
       "returned": {
         "y": 0,
-        "limit": 584,
+        "limit": 586,
         "viewport": 768,
         "timeline": [
-          360,
-          1026,
+          362,
+          1028,
           123,
           251
         ],
         "main": [
-          360,
-          1316,
+          362,
+          1318,
           267,
           793
         ],
         "detail": [
-          360,
-          939,
+          362,
+          941,
           813,
           1243
         ],
-        "regionBottom": 1316
+        "regionBottom": 1318
       },
       "violations": []
     }

@@ -57,6 +57,11 @@
   }
 }
 
+.recovery-page { display: grid; place-items: center; min-height: calc(100dvh - 56px); }
+.recovery-card { display: grid; justify-items: start; gap: 16px; max-width: 360px; padding: 24px; }
+.recovery-card h1 { font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: 600; outline: none; }
+.recovery-card h1:focus, .recovery-card h1:focus-visible { outline: none; }
+
 .app-dialog { width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; overflow: auto; border-radius: var(--radius-ui-xl); }
 .app-dialog::backdrop { background: var(--color-overlay); }
 .app-dialog-overlay { position: fixed; inset: 0; z-index: 40; background: var(--color-overlay); }

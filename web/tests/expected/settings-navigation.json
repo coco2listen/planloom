@@ -154,7 +154,7 @@
       "width": 320,
       "navigation": "顶部",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     },
@@ -162,7 +162,7 @@
       "width": 390,
       "navigation": "顶部",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     },
@@ -170,7 +170,7 @@
       "width": 700,
       "navigation": "顶部",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     },
@@ -178,7 +178,7 @@
       "width": 701,
       "navigation": "顶部",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     },
@@ -186,7 +186,7 @@
       "width": 1024,
       "navigation": "侧栏",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     },
@@ -194,7 +194,7 @@
       "width": 1280,
       "navigation": "侧栏",
       "selected": "location",
-      "color": "rgb(239, 234, 249)",
+      "color": "rgb(236, 229, 250)",
       "rowOverflow": 0,
       "overflow": 0
     }

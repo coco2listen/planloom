@@ -149,7 +149,7 @@ test('统计趋势、构成、共享及日分桶在筛选和周期切换中保�
   const distribution = () => breakdown.locator('.stats-category-plot').evaluate(plot => ({
     rows: Array.from(plot.querySelectorAll('.stats-category-rows li'), row => ({
       values: Array.from(row.querySelectorAll('.stats-category-caption > *'), item => item.textContent),
-      position: row.querySelector('i')?.style.insetInlineStart ?? null,
+      extent: row.querySelector('i')?.style.width ?? null,
     })),
     scale: Array.from(plot.querySelectorAll('.stats-category-axis > span'), item => item.textContent),
   }));

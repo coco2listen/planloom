@@ -237,7 +237,7 @@ test('复盘正式画板：当日待核对、过去版本、未来回跳与双�
   }
   await page.goto(service.url + `/day/${frozenDate}/review`);
   await selectBoardItem(page);
-  const layer = await page.locator('.day-summary').getByText('业务日已结束，计划已冻结').innerText();
+  const layer = await page.locator('.day-summary').getByText('计划已冻结').innerText();
   const version = await page.locator('.day-summary').getByText('正式计划 · 第 2 版').innerText();
   for (const viewport of widths) {
     await page.setViewportSize(viewport);
