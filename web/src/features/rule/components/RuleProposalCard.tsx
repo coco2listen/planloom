@@ -68,7 +68,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
   onResult: (result: RuleProposal, restoreFocus: boolean) => void;
   onDismiss: () => void;
 }) {
-  const [dialog, setDialog] = useState<'details' | 'reject'>();
+  const [dialog, setDialog] = useState<'details' | 'reject' | 'confirm'>();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<PendingChangeAction | 'READ'>();
   const [error, setError] = useState<unknown>();
@@ -88,6 +88,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
   const { body, scope, impact } = describe(change, rule);
   const restoreFocus = () => Boolean(card.current?.contains(document.activeElement));
   const actionLabel = actions[change.changeType];
+  const needsConfirm = change.changeType === 'RULE_DISABLE';
   const original = change.changeType === 'RULE_SCOPE_CHANGE' ? change.ruleScopeChange.before : undefined;
 
   function accept(result: RuleProposal, hadFocus: boolean) {
@@ -162,7 +163,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
         {change.allowedActions.includes('REJECT') && <button type="button" className="quiet" disabled={unavailable || !!busy}
           onClick={() => setDialog('reject')}>拒绝</button>}
         <button type="button" className="primary" aria-describedby={consequence} disabled={unavailable || !!busy || !change.allowedActions.includes('CONFIRM')}
-          onClick={() => void submit('CONFIRM')}>{busy === 'CONFIRM' ? '执行中…' : actionLabel}</button>
+          onClick={() => needsConfirm ? setDialog('confirm') : void submit('CONFIRM')}>{busy === 'CONFIRM' ? '执行中…' : actionLabel}</button>
       </> : <button type="button" className="quiet" onClick={onDismiss}>知道了</button>}
     </div>
     {dialog === 'details' && <RulesDialog title="提议详情" onClose={() => setDialog(undefined)} busy={!!busy}>
@@ -178,6 +179,18 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
       <output role="status">{feedback}</output>
       {isPending && change.allowedActions.includes('REVALIDATE') && <button type="button" className="quiet"
         disabled={unavailable || !!busy} onClick={() => void submit('REVALIDATE')}>{busy === 'REVALIDATE' ? '校验中…' : '重新校验'}</button>}
+    </RulesDialog>}
+    {isPending && needsConfirm && <RulesDialog open={dialog === 'confirm'} confirm title={actionLabel} onClose={() => setDialog(undefined)} busy={!!busy}>
+      <p>{body}</p>
+      <p>{scopeSummary(scope)}</p>
+      <p>{impact}</p>
+      {failure}
+      <div className="actions">
+        <button type="button" className="quiet" disabled={!!busy} onClick={() => setDialog(undefined)}>取消</button>
+        <button type="button" className="primary" disabled={unavailable || !!busy} onClick={() => void submit('CONFIRM')}>
+          {busy === 'CONFIRM' ? '执行中…' : actionLabel}
+        </button>
+      </div>
     </RulesDialog>}
     {isPending && change.allowedActions.includes('REJECT') && <RulesDialog open={dialog === 'reject'} confirm title="拒绝提议" onClose={() => setDialog(undefined)} busy={!!busy}>
       <form onSubmit={event => { event.preventDefault(); void submit('REJECT'); }}>

@@ -131,6 +131,9 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
   const [filter, setFilter] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const compact = narrow && !fullComparison;
+  const showPriority = !compact;
+  const showDue = !compact || items.some(item => item.dueDate);
+  const columnCount = 1 + Number(showPriority) + Number(showDue) + 1;
   const [filterSearch, setFilterSearch] = useState<TaskListSearch>();
   const searchBox = useRef<HTMLInputElement>(null);
   const filterTrigger = useRef<HTMLButtonElement>(null);
@@ -192,14 +195,14 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
       <div ref={scroller} className="comparison-scroll table-scroll" role="region" aria-label="任务比较表" tabIndex={0}>
         <table className="comparison-table" id="task-comparison-table">
           <caption className="sr-only">按目标分组的任务比较表</caption>
-          <colgroup><col className="comparison-name-col" /><col className="comparison-priority-col" /><col className="comparison-due-col" /><col className="comparison-time-col" /></colgroup>
-          <thead><tr><th scope="col">任务名</th><th scope="col">优先级</th><th scope="col">截止日期</th><th scope="col">
+          <colgroup><col className="comparison-name-col" />{showPriority && <col className="comparison-priority-col" />}{showDue && <col className="comparison-due-col" />}<col className="comparison-time-col" /></colgroup>
+          <thead><tr><th scope="col">任务名</th>{showPriority && <th scope="col">优先级</th>}{showDue && <th scope="col">截止日期</th>}<th scope="col">
             <span className="comparison-time-heading"><span><i data-series="estimate">预计</i><i data-series="actual">已用</i></span>
-              <abbr title="分钟" aria-hidden="true">m</abbr><span className="sr-only">分钟</span>
+              <span className="comparison-time-unit" aria-hidden="true">分</span><span className="sr-only">分钟</span>
             </span>
           </th></tr></thead>
           {groups.map(group => <tbody key={JSON.stringify(group.ids)}>
-            <tr><th scope="rowgroup" colSpan={compact ? 3 : 4}><span>
+            <tr><th scope="rowgroup" colSpan={columnCount}><span>
               {group.ids.length === 0 ? independentLabel : group.ids.map((goalId, index) => <span key={goalId}>
                 {index > 0 && '、'}<Link to="/goals/$goalId" params={{ goalId }}>{goals.get(goalId)}</Link>
               </span>)}
@@ -227,11 +230,11 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                     {item.archived && <span>已归档</span>}{item.hasPendingChange && <span>待确认</span>}
                   </div>
                 </th>
-                <td><span className="comparison-priority" role="img" aria-label={`优先级：${priorities[item.priority]}`}>
+                {showPriority && <td className="comparison-col-priority"><span className="comparison-priority" role="img" aria-label={`优先级：${priorities[item.priority]}`}>
                   <PriorityGlyph priority={item.priority} />
-                </span></td>
-                <td>{item.dueDate ? <time dateTime={item.dueDate}>{deadline(item.dueDate, today)}</time> : <span className="comparison-missing-date">无期限</span>}</td>
-                <td><TimeReading item={item} maximum={maximum} /></td>
+                </span></td>}
+                {showDue && <td className="comparison-col-due">{item.dueDate ? <time dateTime={item.dueDate}>{deadline(item.dueDate, today)}</time> : <span className="comparison-missing-date">无期限</span>}</td>}
+                <td className="comparison-col-time"><TimeReading item={item} maximum={maximum} /></td>
               </tr>;
             })}
           </tbody>)}

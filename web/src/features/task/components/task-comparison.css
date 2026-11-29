@@ -64,8 +64,8 @@
 .comparison-time-col { inline-size: 29%; }
 .comparison-table :is(th, td) { padding: 11px 14px; border-block-end: 1px solid var(--comparison-rule); vertical-align: middle; text-align: start; overflow-wrap: anywhere; }
 .comparison-table thead th { background: #f1f2ed; color: var(--comparison-muted); font-size: 12px; font-weight: 550; }
-.comparison-table tr > :is(th, td):is(:nth-child(2), :nth-child(3)) { text-align: center; }
-.comparison-table td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.comparison-table :is(.comparison-col-priority, .comparison-col-due) { text-align: center; }
+.comparison-table td.comparison-col-due { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .comparison-table :is(thead th:first-child, th[scope=row]) { position: sticky; inset-inline-start: 0; z-index: 1; }
 .comparison-table th[scope=row] { background: var(--comparison-bg); font-weight: 580; }
 .comparison-table th[scope=rowgroup] { padding-block: 0.55rem; background: #eeeee8; color: #3f4c45; font-size: 13px; font-weight: 600; }
@@ -93,7 +93,7 @@
 .comparison-time-heading > span:first-child { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 12px; }
 .comparison-time-heading i { font-style: normal; }
 .comparison-time-heading i::before { margin-inline-end: 5px; vertical-align: 1px; }
-.comparison-time-heading abbr { justify-self: end; inline-size: 2ch; text-align: center; font-size: 13px; text-decoration: none; }
+.comparison-time-heading .comparison-time-unit { justify-self: end; inline-size: 2ch; text-align: center; font-size: 13px; }
 .comparison-time { position: relative; }
 .comparison-time-axis { position: relative; margin-inline: 24px 4px; block-size: 18px; background: linear-gradient(#d9dbd3, #d9dbd3) center / 100% 1px no-repeat; }
 .comparison-time-axis i { position: absolute; inline-size: 8px; block-size: 8px; background: currentColor; translate: -50% 0; }
@@ -141,10 +141,8 @@
   .comparison-mode { display: block; margin-block-end: 6px; margin-inline-start: auto; }
   .task-comparison[data-compact] .comparison-table { min-inline-size: 0; font-size: 13px; }
   .task-comparison[data-compact] .comparison-name-col { inline-size: auto; }
-  .task-comparison[data-compact] .comparison-priority-col,
-  .task-comparison[data-compact] .comparison-table :is(thead th, tbody td):nth-child(2) { display: none; }
   .task-comparison[data-compact] .comparison-due-col { inline-size: 5.1rem; }
-  .task-comparison[data-compact] .comparison-time-col { inline-size: 4.2rem; }
+  .task-comparison[data-compact] .comparison-time-col { inline-size: 4.8rem; }
   .task-comparison[data-compact] .comparison-table :is(th, td) { padding-inline: 5px; }
   .task-comparison[data-compact] .comparison-table :is(thead th:first-child, th[scope=row]) { box-shadow: none; }
   .task-comparison[data-compact] .comparison-time-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 0; }

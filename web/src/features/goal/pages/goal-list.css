@@ -158,23 +158,18 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 .goal-progress-native::-webkit-progress-value { border-radius: 99px; background: var(--progress-ink); }
 .goal-progress-native::-moz-progress-bar { border-radius: 99px; background: var(--progress-ink); }
 
-.goal-deadline-graphic {
-  --deadline-guide: #747f7b;
+.goal-deadline-reading {
   --deadline-today: #534481;
   --deadline-overdue: #963d33;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   color: #43544e;
+  white-space: nowrap;
 }
-.goal-deadline-graphic[data-deadline-state="today"] { color: var(--deadline-today); }
-.goal-deadline-graphic[data-deadline-state="overdue"] { color: var(--deadline-overdue); }
-.goal-deadline-graphic > svg { flex: none; }
-.goal-deadline-guide, .goal-deadline-reference, .goal-deadline-arrow { fill: none; stroke-width: 1.1; stroke-linecap: round; }
-.goal-deadline-guide { stroke: var(--deadline-guide); }
-.goal-deadline-reference { stroke: var(--deadline-today); stroke-dasharray: 2 2; }
-.goal-deadline-arrow { stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
-.goal-deadline-marker { fill: currentColor; }
+.goal-deadline-reading[data-deadline-state="today"] { color: var(--deadline-today); }
+.goal-deadline-reading[data-deadline-state="overdue"] { color: var(--deadline-overdue); }
+.goal-deadline-reading > svg { flex: none; }
 
 .goal-card-skeleton[data-slot="skeleton"] { background: var(--color-ui-muted); }
 
@@ -206,5 +201,5 @@ body:has(.goal-list-page) { background: var(--color-page-day-formal-background);
 @media (forced-colors: active) {
   .goal-card[data-selected] { outline: 2px solid Highlight; }
   .goal-progress-graphic { --progress-ink: Highlight; --progress-track: GrayText; --progress-empty-track: GrayText; }
-  .goal-deadline-graphic { --deadline-guide: CanvasText; --deadline-today: CanvasText; --deadline-overdue: CanvasText; color: CanvasText; }
+  .goal-deadline-reading { --deadline-today: CanvasText; --deadline-overdue: CanvasText; color: CanvasText; }
 }
