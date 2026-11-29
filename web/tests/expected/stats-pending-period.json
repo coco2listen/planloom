@@ -6,11 +6,11 @@
     "active": "BODY",
     "status": "",
     "chart": [
-      270,
+      268,
       320
     ],
     "buckets": "30",
-    "analysisTop": 606,
+    "analysisTop": 604,
     "overflow": 0
   },
   "awaitingStats": {
@@ -20,11 +20,11 @@
     "active": "日",
     "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      270,
+      268,
       320
     ],
     "buckets": "30",
-    "analysisTop": 606,
+    "analysisTop": 604,
     "overflow": 0
   },
   "requested": [
@@ -39,11 +39,11 @@
     "active": "上一个周期",
     "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      270,
+      268,
       320
     ],
     "buckets": "30",
-    "analysisTop": 606,
+    "analysisTop": 604,
     "overflow": 0
   },
   "day": {
@@ -53,11 +53,11 @@
     "active": "上一个周期",
     "status": "",
     "chart": [
-      270,
+      268,
       348
     ],
     "buckets": "6",
-    "analysisTop": 634,
+    "analysisTop": 632,
     "overflow": 0
   },
   "afterFirst": {
@@ -67,11 +67,11 @@
     "active": "上一个周期",
     "status": "",
     "chart": [
-      270,
+      268,
       348
     ],
     "buckets": "6",
-    "analysisTop": 634,
+    "analysisTop": 632,
     "overflow": 0
   }
 }
