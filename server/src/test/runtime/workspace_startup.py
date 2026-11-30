@@ -93,6 +93,8 @@ def upgraded_workspace(job, status):
         "初始配置写入次数": query(source, "SELECT count(*) FROM operation_record"
                                           " WHERE operation_type='PROVISION_PLANNING_SPACE'"),
         "业务读回": workspace_business(job),
+        "完整性": query(source, "PRAGMA integrity_check"),
+        "外键问题数": query(source, "SELECT count(*) FROM pragma_foreign_key_check"),
         "临时升级目录数": len(list(job.workspace.glob(".planloom-workspace-*"))),
     }
 
@@ -517,6 +519,27 @@ def observe(java, jar, root):
                     legacy.kill_paused(pid)
             status, timing[scenario] = legacy.ready()
             results[scenario + "的旧库升级"] = {"升级前": prior, "升级后": upgraded_workspace(legacy, status)}
+            legacy.unload()
+
+        for version in ["11", "12"]:
+            legacy = job(f"legacy-delete-{version}", legacy_version=version)
+            source = legacy.workspace / "planloom.db"
+            seed_legacy_planning_space(source, False)
+            with closing(sqlite3.connect(source)) as connection:
+                connection.executescript("""
+                    PRAGMA foreign_keys = ON;
+                    INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+                    VALUES (3, 'WEB', 'DELETE_EXECUTION_SEGMENT', 2500);
+                    INSERT INTO deletion_record (id, entity_type, entity_id, operation_id, deleted_at)
+                    VALUES (1, 'EXECUTION_SEGMENT', 31, 3, 2500);
+                    """)
+            prior = migration_versions(source)
+            status, timing[f"V{version} 升级"] = legacy.ready()
+            results[f"V{version} 旧库升级"] = {
+                "升级前": prior, "升级后": upgraded_workspace(legacy, status),
+                "历史删除记录数": query(source, "SELECT count(*) FROM deletion_record"),
+                "删除业务日关联数": query(source, "SELECT count(*) FROM execution_deletion_day"),
+            }
             legacy.unload()
 
         for mode in ["normal", "move-copy"]:

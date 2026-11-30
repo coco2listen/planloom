@@ -151,8 +151,9 @@ public class DayReviewServiceImpl implements DayReviewService {
             .map(ExecutionSegmentVO::segmentId));
 
         Long executionUpdate = entities.isEmpty() ? null : reviews.lastExecutionUpdate(entities, row);
+        Long executionDeletion = reviews.lastExecutionDeletion(day, row);
         Long passUpdate = reviews.lastPassUpdate(day, row);
-        OffsetDateTime last = Stream.of(executionUpdate, passUpdate).filter(Objects::nonNull)
+        OffsetDateTime last = Stream.of(executionUpdate, executionDeletion, passUpdate).filter(Objects::nonNull)
             .max(Long::compare).map(DayReviewServiceImpl::at).orElse(null);
         return new DayReviewConfirmationStateVO(at(row.confirmedAt()), last != null, last);
     }

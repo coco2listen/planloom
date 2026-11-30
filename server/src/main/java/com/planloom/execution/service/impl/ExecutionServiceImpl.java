@@ -1245,7 +1245,10 @@ public class ExecutionServiceImpl implements ExecutionService {
             if (segment.getEndedAt() == null) {
                 throw timerConflict(TIMER_RUNNING, segment);
             }
-            deleteSegmentFacts(id, operation, now);
+            LocalDate ownerDate = segment.getPlanItemId() == null
+                ? LocalDate.parse(activities.selectById(segment.getUnplannedActivityId()).getBusinessDate())
+                : planItemDate(segment.getPlanItemId());
+            deleteSegmentFacts(segment, ownerDate, operation, now);
         });
     }
 
@@ -1263,6 +1266,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 new Change("voided", record.getVoidedAt() != null, null)));
             feedback.deleteById(id);
             audit.recordDeletion(operation, FEEDBACK, id, null, now);
+            audit.recordExecutionDeletionDay(operation, planItemDate(record.getPlanItemId()));
         });
     }
 
@@ -1285,6 +1289,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             record.setUpdatedAt(now.toEpochMilli());
             requireUpdated(record.getVersion(), executions.updateById(record));
             audit.recordFieldDeletion(operation, PLAN_EXECUTION, id, NOTE_FIELD, now, NOTE_VOIDED_FIELD);
+            audit.recordExecutionDeletionDay(operation, planItemDate(id));
         });
     }
 
@@ -1311,15 +1316,26 @@ public class ExecutionServiceImpl implements ExecutionService {
             record.setUpdatedAt(now.toEpochMilli());
             requireUpdated(record.getVersion(), activities.updateById(record));
             audit.recordFieldDeletion(operation, ACTIVITY, id, NOTE_FIELD, now, NOTE_VOIDED_FIELD);
+            audit.recordExecutionDeletionDay(operation, LocalDate.parse(record.getBusinessDate()));
         });
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void deleteSegmentFacts(long id, long operation, Instant now) {
+    public void deleteSegmentFacts(ExecutionSegment segment, LocalDate ownerDate, long operation, Instant now) {
+        long id = segment.getId();
         attributions.removeForSegment(id);
         segments.deleteById(id);
         audit.recordDeletion(operation, SEGMENT, id, null, now);
+        LocalDate actualDate = LocalDate.parse(segment.getBusinessDate());
+        audit.recordExecutionDeletionDay(operation, actualDate);
+        if (!actualDate.equals(ownerDate)) {
+            audit.recordExecutionDeletionDay(operation, ownerDate);
+        }
+    }
+
+    private LocalDate planItemDate(long planItemId) {
+        return items.businessDates(Set.of(planItemId)).get(planItemId);
     }
 
     private void permanentDelete(long id, String key, long baseVersion, String operationId, String type,

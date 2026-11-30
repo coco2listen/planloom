@@ -220,6 +220,121 @@ class ExecutionContractTest {
     }
 
     @Test
+    void permanentExecutionDeletesUpdateOnlyTheAffectedConfirmedReviews() throws Exception {
+        initializeWorkspace("UTC");
+        String task = createReviewTask();
+        String item = "/api/plan-items/" + publishTask(task.substring(task.lastIndexOf('/') + 1));
+        String execution = item + "/execution";
+        JsonNode planNote = send(patch(execution), execution, "plan-note",
+            "{\"baseVersion\":0,\"note\":\"将清除的计划备注\"}").body().path("data").path("execution");
+        String feedbacks = item + "/quick-feedback";
+        JsonNode feedback = send(post(feedbacks), feedbacks, "feedback",
+            "{\"kind\":\"TIME_LONG\",\"reasonableMinutes\":30}").body().path("data");
+        String collection = DAY + "/unplanned-activities";
+        String tag = firstTag();
+        JsonNode activity = send(post(collection), collection, "activity",
+            activityInput("活动", tag, ",\"note\":\"将清除的活动备注\"")).body().path("data");
+        JsonNode cascade = send(post(collection), collection, "cascade",
+            activityInput("待删除活动", tag, ",\"timeRange\":" + range("10:00", "10:30"))).body().path("data");
+        String cascadePath = ACTIVITY + cascade.path("unplannedActivityId").asString();
+        JsonNode voided = send(post(cascadePath + "/void"), cascadePath + "/void", "void-cascade", ZERO)
+            .body().path("data");
+        String previewPath = cascadePath + "/deletion-preview";
+        JsonNode preview = send(post(previewPath), previewPath, "cascade-preview", "").body().path("data");
+
+        String actualDay = "/api/days/2026-11-20";
+        String unrelated = "/api/days/2026-11-18";
+        clockAt("2026-11-20T10:00:00Z");
+        String timerPath = item + "/timer";
+        JsonNode timer = send(post(timerPath), timerPath, "start-cross-day", "{\"baseVersion\":"
+            + planNote.path("version").asLong() + "}").body().path("data");
+        String segment = SEGMENT + timer.path("segmentId").asString();
+        clockAt("2026-11-20T10:30:00Z");
+        JsonNode ended = send(post(segment + "/stop"), segment + "/stop", "stop-cross-day", ZERO)
+            .body().path("data");
+        List<Integer> confirmations = new ArrayList<>();
+        for (String date : List.of(DAY, actualDay, unrelated)) {
+            String confirmation = date + "/review/confirmation";
+            confirmations.add(send(post(confirmation), confirmation, "confirm-" + date, "").status());
+        }
+
+        List<Object> observed = new ArrayList<>();
+        observed.add(confirmations);
+        observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
+        clockAt("2026-11-20T10:31:00Z");
+        long version = ended.path("version").asLong();
+        observed.add(deleteResult(segment, version, "delete-cross-day"));
+        observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
+        clockAt("2026-11-20T10:32:00Z");
+        observed.add(deleteResult(segment, version, "delete-cross-day"));
+        observed.add(reviewState(actualDay));
+
+        String feedbackPath = "/api/quick-feedback/" + feedback.path("quickFeedbackId").asString();
+        observed.add(deleteResult(feedbackPath, feedback.path("version").asLong(), "delete-feedback"));
+        observed.add(reviewState(DAY));
+        clockAt("2026-11-20T10:33:00Z");
+        long itemVersion = day().path("items").path(0).path("execution").path("version").asLong();
+        observed.add(deleteResult(execution + "/note", itemVersion, "delete-plan-note"));
+        observed.add(reviewState(DAY));
+        clockAt("2026-11-20T10:34:00Z");
+        String activityNote = ACTIVITY + activity.path("unplannedActivityId").asString() + "/note";
+        observed.add(deleteResult(activityNote, activity.path("version").asLong(), "delete-activity-note"));
+        observed.add(reviewState(DAY));
+        clockAt("2026-11-20T10:35:00Z");
+        observed.add(send(delete(cascadePath).param("baseVersion", voided.path("version").asString())
+            .param("previewBasis", preview.path("previewBasis").asString()), cascadePath, "delete-cascade", "")
+            .status());
+        observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
+        observed.add(executionDeletionDays());
+
+        assertThat(json.readTree(json.writeValueAsString(observed))).isEqualTo(json.readTree("""
+            [
+              [201,201,201],
+              [["2026-11-20T10:30:00Z",false,"-",0],["2026-11-20T10:30:00Z",false,"-",1800],
+               ["2026-11-20T10:30:00Z",false,"-",0]],
+              [200,"SUCCESS"],
+              [["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],
+               ["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],["2026-11-20T10:30:00Z",false,"-",0]],
+              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],
+              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:32:00Z",0],
+              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:33:00Z",0],
+              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:34:00Z",0],
+              200,[["2026-11-20T10:30:00Z",true,"2026-11-20T10:35:00Z",0],
+                   ["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],["2026-11-20T10:30:00Z",false,"-",0]],
+              ["2026-11-19 DELETE_EXECUTION_SEGMENT","2026-11-19 DELETE_QUICK_FEEDBACK",
+               "2026-11-19 DELETE_PLAN_ITEM_NOTE","2026-11-19 DELETE_UNPLANNED_ACTIVITY_NOTE",
+               "2026-11-19 DELETE_UNPLANNED_ACTIVITY","2026-11-20 DELETE_EXECUTION_SEGMENT"]
+            ]
+            """));
+    }
+
+    private List<Object> reviewState(String dayPath) throws Exception {
+        String review = dayPath + "/review";
+        JsonNode data = request(get(review), review).body().path("data");
+        JsonNode confirmation = data.path("confirmation");
+        return List.of(confirmation.path("firstConfirmedAt").asString(),
+            confirmation.path("updatedAfterConfirmation").asBoolean(), confirmation.path("lastUpdatedAt").asString("-"),
+            data.path("summary").path("plannedActualSeconds").asInt());
+    }
+
+    private static List<String> executionDeletionDays() throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("Planloom/planloom.db"));
+            Statement statement = connection.createStatement();
+            ResultSet row = statement.executeQuery("""
+                SELECT affected.business_date, operation.operation_type
+                FROM execution_deletion_day AS affected
+                JOIN operation_record AS operation ON operation.id = affected.operation_id
+                ORDER BY affected.business_date, affected.operation_id
+                """)) {
+            List<String> observed = new ArrayList<>();
+            while (row.next()) {
+                observed.add(row.getString(1) + " " + row.getString(2));
+            }
+            return observed;
+        }
+    }
+
+    @Test
     void permanentDeletionRollsBackOnIdempotencyWriteFailureAndCanRetry() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
@@ -261,8 +376,8 @@ class ExecutionContractTest {
         assertThat(json.readTree(json.writeValueAsString(observation))).isEqualTo(json.readTree("""
             [
               [[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"]],
-              [1,1,1,1,0,0], [1,1,1,1,0,0],
-              [200,"SUCCESS"], [200,"SUCCESS"], [1,1,1,0,1,1]
+              [1,1,1,1,0,0,0], [1,1,1,1,0,0,0],
+              [200,"SUCCESS"], [200,"SUCCESS"], [1,1,1,0,1,1,1]
             ]
             """));
     }
@@ -282,13 +397,14 @@ class ExecutionContractTest {
                        (SELECT COUNT(*) FROM plan_item_execution WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM unplanned_activity WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM idempotency_record WHERE idempotency_key LIKE 'delete-%')
+                       (SELECT COUNT(*) FROM idempotency_record WHERE idempotency_key LIKE 'delete-%'),
+                       (SELECT COUNT(*) FROM execution_deletion_day)
                 """)) {
             if (!row.next()) {
                 throw new IllegalStateException("删除事务没有可观察的数据库状态");
             }
             return List.of(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5),
-                row.getInt(6));
+                row.getInt(6), row.getInt(7));
         }
     }
 
@@ -750,8 +866,12 @@ class ExecutionContractTest {
     }
 
     private static void clock(String time) throws Exception {
+        clockAt("2026-11-19T" + time + "Z");
+    }
+
+    private static void clockAt(String timestamp) throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
-            "{\"mode\":\"FIXED\",\"instant\":\"2026-11-19T" + time + "Z\"}");
+            "{\"mode\":\"FIXED\",\"instant\":\"" + timestamp + "\"}");
     }
 
     private Reply send(MockHttpServletRequestBuilder builder, String path, String key, String payload)

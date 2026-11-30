@@ -2,6 +2,7 @@ package com.planloom.audit.service;
 
 import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -191,6 +192,14 @@ public interface AuditService {
      * @param now 当前时刻
      */
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
+     * 保留删除执行事实影响的业务日，同一操作与业务日只记一次。
+     *
+     * @param operation 删除操作标识
+     * @param date 受影响的业务日期
+     */
+    public void recordExecutionDeletionDay(long operation, LocalDate date);
 
     /**
      * 记录退出当前工作的对象并保留其已有修订。

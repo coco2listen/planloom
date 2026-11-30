@@ -19,6 +19,7 @@ import com.planloom.common.exception.ProblemCode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -182,6 +183,11 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
         recordOwnedDeletion(operation, type, id, goalId == null ? null : "GOAL", goalId, now);
+    }
+
+    @Override
+    public void recordExecutionDeletionDay(long operation, LocalDate date) {
+        deletions.addExecutionBusinessDay(operation, date);
     }
 
     @Override

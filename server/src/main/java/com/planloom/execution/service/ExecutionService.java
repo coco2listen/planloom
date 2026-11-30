@@ -11,6 +11,7 @@ import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
 import com.planloom.execution.model.dto.StartUnplannedActivityTimerDTO;
 import com.planloom.execution.model.dto.StopTimerDTO;
 import com.planloom.execution.model.dto.UpdateExecutionSegmentDTO;
+import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.dto.UpdateDispositionDTO;
 import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
@@ -440,9 +441,10 @@ public interface ExecutionService {
     /**
      * 在外层永久删除事务内，清除指定时段及其归属、修订与历史内容。
      *
-     * @param id 时段标识
+     * @param segment 已读取的执行时段
+     * @param ownerDate 承载该时段的计划项或计划外活动的所属业务日期
      * @param operation 关联的删除操作
      * @param now 本次请求的业务时刻
      */
-    public void deleteSegmentFacts(long id, long operation, Instant now);
+    public void deleteSegmentFacts(ExecutionSegment segment, LocalDate ownerDate, long operation, Instant now);
 }

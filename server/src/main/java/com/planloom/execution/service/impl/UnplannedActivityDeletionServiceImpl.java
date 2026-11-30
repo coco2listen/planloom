@@ -22,6 +22,7 @@ import com.planloom.repetition.service.ReviewPassDeletionService;
 import com.planloom.repetition.service.ReviewPassDeletionService.Pass;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -83,9 +84,10 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         }
         Instant now = clock.instant();
         long operation = audit.operation(OPERATION, false, now);
+        LocalDate ownerDate = LocalDate.parse(activity.getBusinessDate());
         passes.removeRevokedForActivity(id);
-        for (long segment : impact.segmentIds()) {
-            execution.deleteSegmentFacts(segment, operation, now);
+        for (ExecutionSegment segment : impact.segments()) {
+            execution.deleteSegmentFacts(segment, ownerDate, operation, now);
         }
         dispositions.delete(Wrappers.<Disposition>query().eq("unplanned_activity_id", id));
         for (long disposition : impact.dispositionIds()) {
@@ -96,6 +98,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         }
         activities.deleteById(id);
         audit.recordDeletion(operation, RESOURCE, id, null, now);
+        audit.recordExecutionDeletionDay(operation, ownerDate);
         audit.record(key, OPERATION, false, request, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
     }
 
@@ -130,7 +133,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         List<Long> revoked = reviewPasses.stream().filter(pass -> pass.revokedAt() != null).map(Pass::id).toList();
         return new Impact(new UnplannedActivityDeletionPreviewVO(Long.toString(id), basis, blockers.isEmpty(), blockers,
             rows.size(), dispositionsForActivity.size(), revoked.size(), visible),
-            rows.stream().map(ExecutionSegment::getId).toList(),
+            rows,
             dispositionsForActivity.stream().map(Disposition::getId).toList(), revoked);
     }
 
@@ -142,7 +145,7 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         return activity;
     }
 
-    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<Long> segmentIds, List<Long> dispositionIds,
-        List<Long> revokedPassIds) {
+    private record Impact(UnplannedActivityDeletionPreviewVO preview, List<ExecutionSegment> segments,
+        List<Long> dispositionIds, List<Long> revokedPassIds) {
     }
 }

@@ -6,7 +6,7 @@
 
 ## 初始化、升级与回退
 
-本发布基线由 `V1` 至 `V12` 组成。空库依次执行全部迁移。已有库先用 Flyway 验证已应用的迁移，再从下一版本继续。保留历史脚本的名称、版本和内容，后续结构变化以新版本追加。
+本发布基线由 `V1` 至 `V13` 组成。空库依次执行全部迁移。已有库先用 Flyway 验证已应用的迁移，再从下一版本继续。保留历史脚本的名称、版本和内容，后续结构变化以新版本追加。
 
 | 版本 | 对已有库的影响 |
 |---|---|
@@ -16,6 +16,7 @@
 | `V10` | 移除首次引导进度字段，保留初始配置标记和业务数据。见 [ADR 0018](../../adr/0018-remove-first-run-guide.md)。 |
 | `V11` | 保留执行时段及其目标归属，新增作息卡的执行记录。计划项和作息记录允许跨业务日执行。 |
 | `V12` | 保留有效的例外时段，建立到已存在例外修订的复合外键。若历史库有缺失修订引用，自动升级失败并保留原库。 |
+| `V13` | 为新的执行记录永久删除保留受影响的业务日期和审计操作标识。已有删除记录照常保留，业务日期无法可靠判定的历史删除不会回填。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
@@ -35,7 +36,7 @@
 
 | 模块 | 业务范围 | 表 |
 |---|---|---|
-| `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`idempotency_record` |
+| `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day`、`idempotency_record` |
 | `setup` | 初始化与规划空间 | `planning_space` |
 | `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
@@ -1644,6 +1645,8 @@ GROUP BY p.business_date;
 
 
 ### `dayreview`：复盘确认
+
+首次确认后的最新更新时间来自执行事实修订、复习达标及撤销、永久删除执行事实。永久删除在同一事务中将受影响的业务日期写入 `execution_deletion_day`，以 `(business_date, operation_id)` 为联合主键，并引用 `business_day` 与 `operation_record`。同一次删除可能影响执行时段的实际业务日和承载记录的所属业务日。备注、时段起止、反馈值和其他已删除内容仅按永久删除规则清除。
 
 #### `day_review_confirmation`
 
