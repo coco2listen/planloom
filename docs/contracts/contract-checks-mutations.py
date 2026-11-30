@@ -10,13 +10,17 @@ import tempfile
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-base = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
+if len(sys.argv) != 2:
+    sys.exit(f"用法：{sys.argv[0]} <openapi.yaml>")
+with open(sys.argv[1], encoding='utf-8') as source:
+    base = yaml.safe_load(source)
+HTTP_METHODS = {'get', 'head', 'post', 'put', 'patch', 'delete', 'options', 'trace'}
 
 
 def op(spec, oid):
     for methods in spec['paths'].values():
-        for o in methods.values():
-            if o['operationId'] == oid:
+        for method, o in methods.items():
+            if method in HTTP_METHODS and o.get('operationId') == oid:
                 return o
     raise KeyError(oid)
 
@@ -62,10 +66,20 @@ MUTATIONS = [body_not_dto, write_without_idempotency, code_status_mismatch, unty
 for mutate in MUTATIONS:
     spec = copy.deepcopy(base)
     mutate(spec)
-    with tempfile.NamedTemporaryFile('w', suffix='.yaml', delete=False, encoding='utf-8') as f:
-        yaml.safe_dump(spec, f, allow_unicode=True, sort_keys=False)
-    r = subprocess.run([sys.executable, os.path.join(HERE, 'contract-checks.py'), f.name], capture_output=True, text=True)
-    os.unlink(f.name)
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, 'openapi.yaml')
+        with open(path, 'w', encoding='utf-8') as output:
+            yaml.safe_dump(spec, output, allow_unicode=True, sort_keys=False)
+        try:
+            r = subprocess.run([sys.executable, os.path.join(HERE, 'contract-checks.py'), path],
+                               capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired as error:
+            diagnostic = (error.stderr or b'').decode(errors='replace')
+            sys.exit(f'{mutate.__name__}: contract checker timed out: {error}: {diagnostic}')
+        except OSError as error:
+            sys.exit(f'{mutate.__name__}: contract checker failed: {error}')
+        if r.returncode != 1 or r.stderr.strip() or not any(line.startswith('ERROR ') for line in r.stdout.splitlines()):
+            sys.exit(f'{mutate.__name__}: expected contract rejection, exit {r.returncode}: {r.stderr or r.stdout}')
     print(f'== {mutate.__name__} (exit {r.returncode})')
     for line in r.stdout.splitlines():
         if line.startswith('ERROR'):

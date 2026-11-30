@@ -67,7 +67,46 @@ paths:
                 $ref: '#/components/schemas/AVOResult'
         '401':
           description: invalid token
+  /api/bad/result:
+    post:
+      operationId: readBadResult
+      summary: 成功回读的每个分支都须使用 Result
+      security:
+        - {}
+      responses:
+        '200':
+          description: mixed result
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/AVOResult'
+                  - $ref: '#/components/schemas/AVO'
+        '401':
+          description: invalid token
+        '403':
+          description: forbidden
+  /api/shared:
+    get:
+      operationId: getShared
+      summary: 共享响应使用相同的成功信封约定
+      security:
+        - {}
+      responses:
+        '200':
+          $ref: '#/components/responses/InvalidSuccess'
+        '401':
+          description: invalid token
+        '403':
+          description: forbidden
 components:
+  responses:
+    InvalidSuccess:
+      description: shared without Result
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AVO'
   securitySchemes:
     mcpBearer:
       type: http

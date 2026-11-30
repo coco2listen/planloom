@@ -1,21 +1,23 @@
 validating redocly-bad-fixture.yaml...
 redocly-bad-fixture.yaml:
-  14:9   error    planloom/mcp-security        x-mcp-tool "get_a" requires a security requirement with mcpBearer.
-  16:9   error    planloom/security-responses  Every operation must declare a 401 response.
-  16:9   error    planloom/security-responses  Every operation must declare a 403 response.
-  29:9   error    planloom/mcp-security        Operations without x-mcp-tool must not accept mcpBearer.
-  31:9   error    planloom/security-responses  Every operation must declare a 401 response.
-  31:9   error    planloom/security-responses  Every operation must declare a 403 response.
-  34:13  error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
-  43:19  error    planloom/mcp-security        x-mcp-tool must be snake_case of operationId (get_cthing).
-  47:9   error    planloom/security-responses  Every operation must declare a 401 response.
-  47:9   error    planloom/security-responses  Every operation must declare a 403 response.
-  92:13  error    planloom/nullable-ref-idiom  anyOf is only allowed as [{$ref}, {type: null}] without sibling keywords.
-  96:13  error    planloom/nullable-ref-idiom  oneOf is outside the contract subset.
-  62:9   error    planloom/security-responses  Every operation must declare a 403 response.
+  14:9    error    planloom/mcp-security        x-mcp-tool "get_a" requires a security requirement with mcpBearer.
+  16:9    error    planloom/security-responses  Every operation must declare a 401 response.
+  16:9    error    planloom/security-responses  Every operation must declare a 403 response.
+  29:9    error    planloom/mcp-security        Operations without x-mcp-tool must not accept mcpBearer.
+  31:9    error    planloom/security-responses  Every operation must declare a 401 response.
+  31:9    error    planloom/security-responses  Every operation must declare a 403 response.
+  34:13   error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
+  43:19   error    planloom/mcp-security        x-mcp-tool must be snake_case of operationId (get_cthing).
+  47:9    error    planloom/security-responses  Every operation must declare a 401 response.
+  47:9    error    planloom/security-responses  Every operation must declare a 403 response.
+  131:13  error    planloom/nullable-ref-idiom  anyOf is only allowed as [{$ref}, {type: null}] without sibling keywords.
+  135:13  error    planloom/nullable-ref-idiom  oneOf is outside the contract subset.
+  62:9    error    planloom/security-responses  Every operation must declare a 403 response.
+  80:13   error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
+  97:11   error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
 
 redocly-bad-fixture.yaml: validated
 
-❌ Validation failed with 13 errors.
+❌ Validation failed with 15 errors.
 run `redocly lint --generate-ignore-file` to add all problems to the ignore file.
 

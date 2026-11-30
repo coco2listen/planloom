@@ -11,7 +11,11 @@
 import sys
 import yaml
 
-spec = yaml.safe_load(open(sys.argv[1], encoding='utf-8'))
+if len(sys.argv) != 2:
+    sys.exit(f"用法：{sys.argv[0]} <openapi.yaml>")
+with open(sys.argv[1], encoding='utf-8') as source:
+    spec = yaml.safe_load(source)
+HTTP_METHODS = {'get', 'head', 'post', 'put', 'patch', 'delete', 'options', 'trace'}
 schemas = spec['components']['schemas']
 responses = spec['components']['responses']
 pc = schemas['ProblemCode']
@@ -29,12 +33,17 @@ def ref_name(node):
 def success_results(response):
     shared = ref_name(response)
     if shared:
-        response = responses[shared]
-    schema = response['content']['application/json']['schema']
+        response = responses.get(shared)
+    schema = (response or {}).get('content', {}).get('application/json', {}).get('schema', {})
     return [ref_name(choice) for choice in schema.get('oneOf', [schema])]
 
 for path, methods in spec['paths'].items():
     for method, op in methods.items():
+        if method not in HTTP_METHODS:
+            continue
+        if not isinstance(op, dict) or not {'operationId', 'responses'} <= op.keys():
+            errors.append(f"#/paths/{path.replace('~', '~0').replace('/', '~1')}/{method}: operationId and responses required")
+            continue
         oid = op['operationId']
         body = op.get('requestBody', {}).get('content', {}).get('application/json', {}).get('schema')
         if body is not None and not (ref_name(body) or '').endswith('DTO'):
@@ -43,10 +52,13 @@ for path, methods in spec['paths'].items():
             if not str(st).startswith('2'):
                 continue
             for result in success_results(resp):
-                if result not in schemas:
+                if result not in schemas or not result.endswith('Result'):
                     errors.append(f'{oid}: {st} response must reference a Result schema')
                     continue
-                data = schemas[result]['properties']['data']
+                data = schemas[result].get('properties', {}).get('data')
+                if not isinstance(data, dict):
+                    errors.append(f'{oid}: {st} {result} must declare data')
+                    continue
                 for choice in data.get('oneOf', data.get('anyOf', [data])):
                     target = ref_name(choice)
                     if target is None and choice.get('type') != 'null':
@@ -89,8 +101,10 @@ for name, sch in schemas.items():
         else:
             errors.append(f'schema {name}: object without properties (generates Object)')
 
-ops = sum(len(m) for m in spec['paths'].values())
-tools = sorted(op['x-mcp-tool'] for m in spec['paths'].values() for op in m.values() if 'x-mcp-tool' in op)
+operations = [op for methods in spec['paths'].values() for method, op in methods.items()
+              if method in HTTP_METHODS and isinstance(op, dict)]
+ops = len(operations)
+tools = sorted(op['x-mcp-tool'] for op in operations if 'x-mcp-tool' in op)
 print(f'operations={ops} schemas={len(schemas)} mcp_tools={len(tools)}: {", ".join(tools)}')
 for p in pending:
     print('PENDING', p)

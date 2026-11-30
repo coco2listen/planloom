@@ -37,26 +37,32 @@ function securityResponses() {
 
 function resultWrapper() {
   return {
-    Response: {
-      enter(response, ctx) {
-        const status = ctx.key;
-        if (!SUCCESS.test(String(status))) return;
-        const schema = ctx.rawNode?.content?.['application/json']?.schema ?? response.content?.['application/json']?.schema;
-        const ref = ctx.rawNode?.content?.['application/json']?.schema?.$ref;
-        if (!schema || !ref || !/^#\/components\/schemas\/[A-Za-z0-9]+Result$/.test(ref)) {
-          ctx.report({ message: `${status} response must use application/json with a $ref to a *Result schema.`, location: ctx.location.child('content') });
+    Operation: {
+      enter(op, ctx) {
+        const isResultQuery = ctx.location.pointer.endsWith('~1result/post');
+        for (const [status, raw] of Object.entries(op.responses ?? {})) {
+          if (!SUCCESS.test(status)) continue;
+          const response = raw.$ref ? ctx.resolve(raw).node : raw;
+          const schema = response?.content?.['application/json']?.schema;
+          const location = ctx.location.child('responses').child(status);
+          const branches = isResultQuery && status === '200' && Array.isArray(schema?.oneOf) ? schema.oneOf : [schema];
+          if (!branches.length || !branches.every(branch => /^#\/components\/schemas\/[A-Za-z0-9]+Result$/.test(branch?.$ref))) {
+            ctx.report({ message: `${status} response must use application/json with a $ref to a *Result schema.`,
+              location: raw.$ref ? location : location.child('content') });
+          }
         }
       },
     },
   };
 }
 
-// anyOf 只允许可空引用写法 [{$ref}, {type: 'null'}]，且不得带同级关键字（Orval 会丢掉 null 分支）
+// anyOf 只允许可空引用写法 [{$ref}, {type: 'null'}]，且不得带同级关键字（项目采用的 OpenAPI 3.1 可空引用约定，ADR 0014）
 function nullableRefIdiom() {
   return {
     Schema: {
       enter(schema, ctx) {
-        for (const kw of ['oneOf', 'not']) if (schema[kw]) ctx.report({ message: `${kw} is outside the contract subset.`, location: ctx.location.child(kw) });
+        const resultUnion = /~1result\/post\/responses\/200\/content\/application~1json\/schema$/.test(ctx.location.pointer);
+        for (const kw of resultUnion ? ['not'] : ['oneOf', 'not']) if (schema[kw]) ctx.report({ message: `${kw} is outside the contract subset.`, location: ctx.location.child(kw) });
         if (!schema.anyOf) return;
         const [a, b, ...rest] = schema.anyOf;
         const ok = rest.length === 0 && a?.$ref && Object.keys(a).length === 1 && b?.type === 'null' && Object.keys(b).length === 1;

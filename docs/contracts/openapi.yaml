@@ -18,6 +18,7 @@ info:
       渠道与适用的 CSRF 校验通过后，PID 不符的请求返回 409 `SERVICE_PROCESS_CHANGED`，不分派操作。无该头的请求沿用原语义。
       作息模板保存沿用其 `VERSION_CONFLICT`。MCP 沿用现有令牌和渠道规则。上述进程条件是全局请求级响应。
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
+      请求通过前置检查后，MVC 层返回 405 `METHOD_NOT_ALLOWED` 或 415 `UNSUPPORTED_MEDIA_TYPE` 时保留协议响应头。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
       安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）
@@ -1275,7 +1276,7 @@ paths:
       - execution
       operationId: updatePlanItemDisposition
       summary: 写入计划项处置意愿（MCP）
-      description: MCP only; the only execution-side write MCP may perform (04 Q8). Shares the execution layer version and field conflict detection with Web.
+      description: MCP only; updates a plan item disposition (04 Q8). Shares the execution layer version and field conflict detection with Web.
       x-mcp-tool: update_plan_item_disposition
       security:
       - mcpBearer: []
@@ -14530,7 +14531,7 @@ components:
         message:
           type: string
         data:
-          oneOf:
+          anyOf:
           - $ref: '#/components/schemas/PlanItemWriteResultVO'
           - type: 'null'
     PlanVersionPageVOResult:
@@ -20893,6 +20894,8 @@ components:
       - CHANNEL_FORBIDDEN
       - REQUEST_REJECTED
       - NOT_FOUND
+      - METHOD_NOT_ALLOWED
+      - UNSUPPORTED_MEDIA_TYPE
       - VERSION_CONFLICT
       - PENDING_CHANGE_EXISTS
       - PLAN_ALREADY_PUBLISHED
@@ -20984,6 +20987,8 @@ components:
         CHANNEL_FORBIDDEN: 403
         REQUEST_REJECTED: 403
         NOT_FOUND: 404
+        METHOD_NOT_ALLOWED: 405
+        UNSUPPORTED_MEDIA_TYPE: 415
         VERSION_CONFLICT: 409
         PENDING_CHANGE_EXISTS: 409
         PLAN_ALREADY_PUBLISHED: 409
