@@ -23,7 +23,7 @@ import { SettingsPathCopy, SettingsPathRow, shortSettingsPath } from './Settings
 import { SettingsReadState } from './SettingsReadState';
 import './PlanningSpacePanel.css';
 
-type SpaceNotice = { label: string; title: string; path?: string; kind: 'error' | 'warning'; changeLocation?: boolean };
+type SpaceNotice = { label: string; title: string; reason?: string; path?: string; kind: 'error' | 'warning'; changeLocation?: boolean };
 type PendingRelocation = NonNullable<PlanningSpaceVO['pendingRelocation']>;
 
 const cloudProviders = {
@@ -55,7 +55,8 @@ function spaceNotices(data: PlanningSpaceVO, degraded: boolean): SpaceNotice[] {
       path: data.relocationFailureTargetPath ?? undefined });
   }
   if (degraded || data.status === 'UNAVAILABLE') {
-    notices.push({ kind: 'error', label: '数据库不可用', title: '数据库无法打开', path: data.database.path });
+    notices.push({ kind: 'error', label: '数据库不可用', title: '数据库无法打开',
+      reason: data.reason ?? undefined, path: data.database.path });
   }
   return notices;
 }
@@ -166,7 +167,8 @@ export function PlanningSpacePanel({ read, current, pid, verified, degraded, res
       open={!closing} onClosed={() => setDialog(current => current === activeDialog ? undefined : current)} close={() => setClosing(true)} scheduled={relocation => setDialog({ kind: 'restart', owner: activeDialog.owner, relocation })}
       restart={startRestart} />}
     {notice && <DesignAlert className="settings-surface" kind={notice.kind} title={notice.title} onClose={() => setNotice(undefined)}
-      objects={notice.path ? <li>{notice.path}</li> : undefined}
+      objects={notice.reason || notice.path ? <>{notice.reason && <li>{notice.reason}</li>}
+        {notice.path && <li>{notice.path}</li>}</> : undefined}
       action={notice.changeLocation && enabled ? '更换位置' : undefined}
       confirm={() => { setNotice(undefined); openDialog(); }} />}
     {restart.state === 'failed' && restartTarget && <DesignAlert className="settings-surface" kind="error" title="重启失败" onClose={restart.dismissNotice}

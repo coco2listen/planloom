@@ -167,6 +167,62 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
+    void preservesV1WeekTemplatesAndCanOpenANewPlanningSpace() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("legacy-template"));
+        Path database = workspace.resolve(DATABASE);
+        Path recovery = home.resolve("recovery");
+        int port = config(home, workspace);
+        migrate(database, "1");
+        execute(database, """
+            INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+            VALUES (1, 'WEB', 'SAVE_SCHEDULE_TEMPLATE', 1)
+            """);
+        execute(database, """
+            INSERT INTO week_template_version (id, effective_from_date, operation_id, created_at, updated_at)
+            VALUES (2, '2026-11-29', 1, 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+            VALUES (3, '学习', 'TASK', 'study', 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO week_template_slot (id, template_version_id, weekday, start_time, end_time, activity_tag_id,
+                activity_name) VALUES (4, 2, 7, '09:00', '10:00', 3, '旧安排')
+            """);
+        Path original = Files.copy(database, home.resolve("before-upgrade.db"));
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            observed.add(running.status() + " " + state.path("status").asString());
+            observed.add(state.path("reason").asString());
+            observed.add("业务: " + running.problem(running.request(get(TAGS))));
+            observed.add("搬迁: " + running.schedule("MOVE", recovery, false, null));
+            observed.add("新建: " + running.schedule("NEW", recovery, false, null));
+        }
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            observed.add(running.status() + " " + state.path("status").asString() + " "
+                + Path.of(state.path("directory").asString()).getFileName());
+        }
+        observed.add("旧库: " + migrationVersions(database) + " " + query(database,
+            "SELECT weekday || ':' || start_time || '–' || end_time || ':' || activity_name FROM week_template_slot"));
+        observed.add("旧库字节变化位置: " + Files.mismatch(original, database));
+        observed.add("原目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED UNAVAILABLE
+            数据库包含 V1 旧周模板，暂不能升级。原库已保留。请使用原版本读取旧安排，或在设置中新建空规划空间并保留原目录。
+            业务: 503 SERVICE_UNAVAILABLE
+            搬迁: 422 PLANNING_SPACE_LOCATION_INVALID
+            新建: 200 NEW recovery false
+            200 UP AVAILABLE recovery
+            旧库: 1 7:09:00–10:00:旧安排
+            旧库字节变化位置: -1
+            原目录: [planloom.db]
+            """.strip());
+    }
+
+    @Test
     void retainsCompatibleBackupAndOriginalWhenUpgradeFails() throws Exception {
         Path home = home();
         Path workspace = Files.createDirectory(home.resolve("broken-upgrade"));

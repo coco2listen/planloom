@@ -46,6 +46,8 @@ import org.sqlite.SQLiteDataSource;
 @Component
 @RequiredArgsConstructor
 class WorkspaceDatabase {
+    static final String LEGACY_WEEK_TEMPLATE_REASON =
+        "数据库包含 V1 旧周模板，暂不能升级。原库已保留。请使用原版本读取旧安排，或在设置中新建空规划空间并保留原目录。";
     /** 规划空间中 SQLite 主数据库的文件名。 */
     static final String DATABASE_NAME = "planloom.db";
     /** Flyway 与目标版本探测共享同一迁移资源目录。 */
@@ -74,9 +76,23 @@ class WorkspaceDatabase {
             if (!flyway(readOnlySource(file)).validateWithResult().validationSuccessful) {
                 return SchemaCompatibility.UNREADABLE;
             }
+            if (comparison < 0 && hasLegacyWeekTemplate(statement, version)) {
+                return SchemaCompatibility.LEGACY_WEEK_TEMPLATE;
+            }
             return comparison == 0 ? SchemaCompatibility.CURRENT : SchemaCompatibility.UPGRADE_REQUIRED;
         } catch (SQLException | RuntimeException e) {
             return SchemaCompatibility.UNREADABLE;
+        }
+    }
+
+    private static boolean hasLegacyWeekTemplate(Statement statement, String version) throws SQLException {
+        if (!"1".equals(version)) {
+            return false;
+        }
+        try (ResultSet row = statement.executeQuery("""
+            SELECT EXISTS (SELECT 1 FROM week_template_version) OR EXISTS (SELECT 1 FROM week_template_slot)
+            """)) {
+            return row.next() && row.getBoolean(1);
         }
     }
 
@@ -140,7 +156,12 @@ class WorkspaceDatabase {
             .ignoreMigrationPatterns("*:pending").load();
     }
 
-    void upgrade(Path file) {
+    void upgrade(Path file) throws SQLException {
+        try (Connection connection = openReadOnly(file); Statement statement = connection.createStatement()) {
+            if (hasLegacyWeekTemplate(statement, version(statement))) {
+                throw new SQLException(LEGACY_WEEK_TEMPLATE_REASON);
+            }
+        }
         Flyway migration = flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED));
         migration.validate();
         migration.migrate();

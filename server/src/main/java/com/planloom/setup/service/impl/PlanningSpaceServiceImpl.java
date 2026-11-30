@@ -168,6 +168,10 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
                 reason = "无法读取规划空间数据库或验证其结构";
                 return;
             }
+            if (status == SchemaCompatibility.LEGACY_WEEK_TEMPLATE) {
+                reason = WorkspaceDatabase.LEGACY_WEEK_TEMPLATE_REASON;
+                return;
+            }
             if (status == SchemaCompatibility.UPGRADE_REQUIRED) {
                 try {
                     upgrades.upgrade(workspace, file, staging, now);
