@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { date, id, queryPath, text, version } from "./schemas.js";
-import { pendingChangeResponse } from "./rule-create.js";
+import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
+import { pendingChangeResponse } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
@@ -79,11 +79,6 @@ const correctionProposal = z.looseObject({
     }),
   }),
 });
-
-function uniqueFilter<T extends z.ZodType<string>>(item: T) {
-  return z.array(item).min(1).refine(values => new Set(values).size === values.length, "Values must be unique.")
-    .meta({ uniqueItems: true }).optional();
-}
 
 export function registerTaskTools(server: McpServer) {
   registerReadTool(server, "list_tasks", {

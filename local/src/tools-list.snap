@@ -2000,7 +2000,33 @@
         "entityId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "entityType": {
+            "enum": [
+              "SCHEDULE_SETTING",
+              "REPETITION_SETTING"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "entityId": {
+            "const": "current"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "entityId": {
+            "not": {
+              "const": "current"
+            }
+          }
+        }
+      }
     }
   },
   {
@@ -2169,7 +2195,18 @@
         }
       },
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "goalIds": [
+          "date"
+        ]
+      },
+      "not": {
+        "required": [
+          "date",
+          "includeDisabled"
+        ]
+      }
     }
   },
   {

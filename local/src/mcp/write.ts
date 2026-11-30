@@ -2,21 +2,33 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
 import { invalidResponse, type PlanloomRequest, requestPlanloom } from "./http.js";
+import { webReviewPath } from "./schemas.js";
 import { registerPlanloomTool } from "./tools.js";
 
-export const webReviewPath = z.string().regex(/^\/(goals|tasks|rules)(\/[0-9]{1,19})?$/);
 const pendingReview = z.object({ webPath: webReviewPath });
+
+const wrappedPending = z.object({ pendingChange: pendingReview });
+type OutcomeOptions = { outcome?: "wrapped"; appliedField?: "rule" | "milestone" };
 
 type WriteRequest = PlanloomRequest<Record<number, z.ZodType>> & {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
 };
 
-export async function writePlanloom(request: WriteRequest, outcome?: "wrapped") {
+export async function writePlanloom(request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {}) {
   const { status, data } = await requestPlanloom({
     ...request,
     headers: { ...request.headers, "Idempotency-Key": randomUUID() },
   }, true);
   if (outcome === "wrapped") {
+    if (status === 202) {
+      const proposal = wrappedPending.safeParse(data);
+      if (!proposal.success) throw invalidResponse(status);
+      return { ...data as Record<string, unknown>, webPath: proposal.data.pendingChange.webPath };
+    }
+    if (appliedField) {
+      const applied = data as Record<string, unknown>;
+      return { ...applied, data: applied[appliedField] };
+    }
     return data;
   }
   if (status === 202) {
@@ -32,13 +44,12 @@ export async function writePlanloom(request: WriteRequest, outcome?: "wrapped") 
 export function registerWriteTool<Input extends z.ZodObject>(
   server: McpServer,
   name: string,
-  options: {
+  options: OutcomeOptions & {
     description: string;
     inputSchema: Input;
-    outcome?: "wrapped";
     request: (args: z.output<Input>) => WriteRequest;
   },
 ) {
   return registerPlanloomTool(server, name, options, false, (args, signal) =>
-    writePlanloom({ ...options.request(args), signal }, options.outcome));
+    writePlanloom({ ...options.request(args), signal }, options));
 }

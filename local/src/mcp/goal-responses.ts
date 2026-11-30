@@ -1,9 +1,9 @@
 import { z } from "zod/v4";
-import { pendingChangeResponse } from "./rule-create.js";
+import { goalStatus } from "./goal-status.js";
+import { pendingChangeResponse } from "./pending-change-response.js";
 import { date, id, text, timestamp, version } from "./schemas.js";
 
 export const priority = z.enum(["HIGH", "MEDIUM", "LOW"]);
-export const goalStatus = z.enum(["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]);
 const phaseStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]);
 const milestoneStatus = z.enum(["NOT_ACHIEVED", "PAUSED", "ACHIEVED", "CANCELLED"]);
 

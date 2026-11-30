@@ -7,9 +7,15 @@ export const version = z.int().nonnegative();
 export const text = z.string();
 export const timeRange = z.looseObject({ startAt: timestamp, endAt: timestamp });
 
-export function uniqueStrings<T extends z.ZodType<string>>(schema: z.ZodArray<T>) {
-  return schema.refine(values => new Set(values).size === values.length, "Values must be unique.")
+export const webReviewPath = z.string().regex(/^\/(goals|tasks|rules)(\/[0-9]{1,19})?$/);
+
+export function uniqueStrings<T extends z.ZodType<string>>(schema: z.ZodArray<T>, message = "Values must be unique.") {
+  return schema.refine(values => new Set(values).size === values.length, message)
     .meta({ uniqueItems: true });
+}
+
+export function uniqueFilter<T extends z.ZodType<string>>(item: T, message?: string) {
+  return uniqueStrings(z.array(item).min(1), message).optional();
 }
 
 export function queryPath(path: string, args: Record<string, string | number | boolean | readonly string[] | undefined>) {
