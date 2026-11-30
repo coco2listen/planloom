@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises'
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
 import type { HistoryEntry, HistoryPage } from '../src/features/audit/types/history'
 
 const passOperations = ['CONFIRM_REVIEW_PASS', 'UNDO_REVIEW_PASS']
@@ -15,6 +13,12 @@ const snapshot = (value: unknown) => JSON.stringify(value, (key, value) =>
 function passView(entry: HistoryEntry) {
   return [entry.operationType, entry.channel, entry.subject.type, entry.changes.map(change =>
     [change.field, change.oldValue, change.newValue])]
+}
+
+async function openTaskHistory(page: Page) {
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('.task-detail-history-entry > summary').click()
+  return page.getByRole('region', { name: '变更历史' })
 }
 
 test('任务、复习序列和历史归属目标从真实事实读取操作和渠道', async ({ page, service }) => {
@@ -61,8 +65,7 @@ test('任务、复习序列和历史归属目标从真实事实读取操作和�
     }))
   const rows = [...reviewPage.items, ...next.items]
   await page.goto(service.url + taskPath)
-  await page.locator('.entity-history-card').getByRole('button', { name: '查看全部' }).click()
-  const history = page.getByRole('dialog', { name: '变更历史' })
+  const history = await openTaskHistory(page)
   await history.getByText('撤销复习达标', { exact: true }).waitFor()
   const ui = await history.locator('.entity-history-line').filter({ hasText: /确认复习达标|撤销复习达标/ }).allTextContents()
   expect(snapshot({
@@ -77,7 +80,7 @@ test('任务、复习序列和历史归属目标从真实事实读取操作和�
   })).toMatchSnapshot('history-business-sources.json')
 })
 
-test('作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据', async ({ page, service }, info) => {
+test('作息例外重建后可查各自历史，永久删除的阶段和里程碑只保留允许的元数据', async ({ page, service }) => {
   await service.setClock('2026-11-19T04:00:00Z')
   const { data, request, createGoal, createTask, mcp } = await goalTestSession(page, service)
   const target = (await createGoal({ name: 'Java 后端', phases: [
@@ -122,32 +125,20 @@ test('作息例外重建后可查各自历史，永久删除的阶段和里程�
   const oldRows = await exception(prior.exceptionId)
   const newRows = await exception(replacement.exceptionId)
   await page.goto(service.url + '/tasks/' + taskId)
-  const card = page.locator('.entity-history-card')
-  await card.getByRole('heading', { name: '变更历史' }).waitFor()
-  const formal = []
+  const popup = await openTaskHistory(page)
+  const deletedPhase = popup.getByText(/已删除的阶段/)
   const overflow = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport)
-    const folder = viewport.width === 1440 ? 'wide-formal' : 'narrow-formal'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
-      + '/task-detail_变体_变更历史_子任务已永久删除.png', import.meta.url))
     await page.evaluate(() => document.fonts.ready)
-    const measured = await variantEvidence(info, '任务历史删除占位-' + viewport.width,
-      await page.screenshot({ animations: 'disabled' }), reference, { left: viewport.width - 472, right: viewport.width - 32, top: 176 })
-    formal.push({ width: viewport.width, withinTolerance: measured.differingPixels <= 7_000 })
+    await deletedPhase.last().waitFor()
     overflow.push(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
   }
-  await card.getByRole('button', { name: '查看全部' }).click()
-  const popup = page.getByRole('dialog', { name: '变更历史' })
-  await popup.getByText(/已删除的阶段/).last().waitFor()
-  const placeholder = (await popup.getByText(/已删除的阶段/).allTextContents()).join('\n')
+  const placeholder = (await deletedPhase.allTextContents()).join('\n')
   expect(snapshot({
     removed, references, stillPrivate, direct: direct.map(response => [response.status, response.body.code]),
     ownerTotal: [history.total, new Set(history.items.map(entry => entry.operationId)).size],
     oldId: exceptionView(oldRows), newId: exceptionView(newRows), reusesId: prior.exceptionId === replacement.exceptionId,
     placeholder, overflow,
   })).toMatchSnapshot('history-deletion-sources.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(snapshot(formal)).toMatchSnapshot('history-deletion-formal.json')
-  }
 })

@@ -82,19 +82,13 @@
     "missing": {
       "tone": "missing",
       "hint": "兼容性未验证",
-      "frame": {
-        "width": "1px",
-        "color": "color(srgb 0.899804 0.751569 0.762549)"
-      },
+      "frame": null,
       "actionInset": 12
     },
     "unverified": {
       "tone": "unverified",
       "hint": "兼容性未验证",
-      "frame": {
-        "width": "1px",
-        "color": "color(srgb 0.926588 0.785412 0.568)"
-      },
+      "frame": null,
       "actionInset": 12
     },
     "verified": {

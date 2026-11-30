@@ -2,11 +2,12 @@
   "path": "/tasks",
   "query": "比较删除",
   "sorting": "名称",
-  "direction": "排序方向：降序",
+  "direction": "排序方向：逆序",
   "remaining": [
     "比较删除 03",
     "比较删除 01"
   ],
+  "comparisonMode": "紧凑列表",
   "scrollLeft": 70,
   "horizontalPageOverflow": 0,
   "focus": [

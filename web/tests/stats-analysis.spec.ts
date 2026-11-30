@@ -320,6 +320,7 @@ test.describe('窄屏统计的键盘与触点', () => {
     const detailOverflow = await detail.evaluate(node => node.scrollWidth - node.clientWidth);
     await page.keyboard.press('Escape');
     await detail.waitFor({ state: 'hidden' });
+    await detailTrigger.and(page.locator(':focus')).waitFor();
     const detailFocusRestored = await detailTrigger.evaluate(node => node === document.activeElement);
     const trendSeries = page.getByRole('group', { name: '趋势指标' });
     const readTrendSeries = () => trend.evaluate(node => Array.from(node.querySelectorAll('.recharts-line path'),

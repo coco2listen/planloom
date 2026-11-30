@@ -1,3 +1,4 @@
+import { openDayExecution } from './day-plan-interactions'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
@@ -200,6 +201,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     await data('POST', '/execution-segments/' + segment.segmentId + '/void', { baseVersion: segment.version })
     await page.setViewportSize(viewport)
     await page.goto(service.url + '/day/' + businessDate)
+    await openDayExecution(page)
     const segmentMenu = page.locator('summary[aria-label="执行时段操作"]')
     const segmentDelete = page.locator('.day-segment').getByRole('button', { name: '永久删除', exact: true })
     await segmentMenu.click()
@@ -207,6 +209,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
     const confirmation = page.getByRole('dialog', { name: '永久删除执行时段？' })
     const segmentConfirmation = await confirmationContent(confirmation)
     await confirmation.getByRole('button', { name: '取消', exact: true }).click()
+    await confirmation.waitFor({ state: 'hidden' })
     const cancellation = await data('GET', '/days/' + businessDate)
     const layout = {
       segmentsAfterCancel: cancellation.items[0].execution.segments.length,

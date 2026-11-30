@@ -28,7 +28,7 @@
     }
   ],
   "taskPath": true,
-  "referencedChild": "待办实验子任务依赖不满足",
+  "referencedChild": "实验子任务",
   "afterDependency": 0,
   "stale": "影响预览已过期。请刷新预览，核对后再次确认。",
   "staleActions": [

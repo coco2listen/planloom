@@ -434,10 +434,11 @@ test('从任务比较表永久删除后，保留比较条件并聚焦相邻任�
   await page.goto(service.url + '/tasks');
   const search = page.getByRole('searchbox', { name: '搜索名称' });
   await search.fill('比较删除');
-  await page.getByRole('button', { name: '排序字段：期限' }).click();
+  await page.getByRole('button', { name: '排序字段：截止日期' }).click();
   await page.getByRole('menuitemradio', { name: '名称' }).press('Enter');
-  await page.getByRole('button', { name: '排序方向：升序' }).click();
-  const tableScroll = page.getByRole('region', { name: '任务比较表，可横向滚动' });
+  await page.getByRole('button', { name: '排序方向：正序' }).click();
+  await page.getByRole('button', { name: '完整对比', exact: true }).click();
+  const tableScroll = page.getByRole('region', { name: '任务比较表' });
   await tableScroll.evaluate(region => { region.scrollLeft = 70; });
   await page.getByRole('link', { name: '比较删除 02' }).press('Enter');
   await page.getByRole('button', { name: '更多操作' }).press('Enter');
@@ -451,8 +452,9 @@ test('从任务比较表永久删除后，保留比较条件并聚焦相邻任�
     path: new URL(page.url()).pathname,
     query: await search.inputValue(),
     sorting: await page.getByRole('button', { name: '排序字段：名称' }).textContent().then(text => text.trim()),
-    direction: await page.getByRole('button', { name: '排序方向：降序' }).getAttribute('aria-label'),
+    direction: await page.getByRole('button', { name: '排序方向：逆序' }).getAttribute('aria-label'),
     remaining: await tableScroll.locator('.task-link').allTextContents(),
+    comparisonMode: await page.getByRole('button', { name: '紧凑列表', exact: true }).textContent(),
     scrollLeft: await tableScroll.evaluate(region => region.scrollLeft),
     horizontalPageOverflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
     focus: await page.locator(':focus').allTextContents(),
