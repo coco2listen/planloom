@@ -1,5 +1,21 @@
 # macOS 验证与发行
 
+## 在 dev 启动开发页面
+
+在仓库根目录执行 `git switch dev` 和 `npm ci --engine-strict`。Web 使用 Vite 热更新，通过同源代理访问后端。先启动使用独立规划空间的开发后端；下面的例子把所有业务数据写入新建的临时目录。需要保留数据时，保存终端打印的目录。
+
+```bash
+./local/release/build.sh 0.1.0-dev
+dev_space=$(mktemp -d)
+mkdir -p "$dev_space/app" "$dev_space/profile"
+node -e 'const fs = require("node:fs"); const root = process.argv[1]; fs.writeFileSync(root + "/app/config.json", JSON.stringify({port: 18081, workspace: root + "/workspace"}))' "$dev_space"
+echo "$dev_space"
+PLANLOOM_HOME="$dev_space/app" "$(/usr/libexec/java_home -v 25)/bin/java" \
+  --enable-native-access=ALL-UNNAMED "-Duser.home=$dev_space/profile" -jar dist/Planloom-0.1.0-dev/server.jar
+```
+
+在另一个终端的仓库根目录运行 `PLANLOOM_DEV_API=http://127.0.0.1:18081 npm run dev -w web`，打开 Vite 输出的地址。浏览器中的写入会发往上述隔离后端。两处前台进程均可用 Ctrl+C 结束。
+
 ## 在开发环境验证
 
 准备 JDK 25、Node 24、Maven、Python 3 和 Chromium。macOS 账户应有可用的 `launchd` GUI 会话。Node 由 NVM 管理时，先在当前 shell 加载对应版本。
