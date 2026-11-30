@@ -16,17 +16,13 @@ stage() {
 source scripts/toolchain.sh
 planloom_prepare_toolchain
 
-case "${1:-}" in
+verification_mode=${1:-full}
+case "$verification_mode" in
   --preflight)
     swift .github/scripts/ci-visual-font.swift
     exit 0
     ;;
-  --hosted)
-    export PLANLOOM_VERIFY_HOSTED=1
-    ;;
-  '')
-    unset PLANLOOM_VERIFY_HOSTED
-    ;;
+  --hosted|full) ;;
   *) fail '用法：verify.sh [--preflight|--hosted]' ;;
 esac
 
@@ -65,14 +61,14 @@ python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_T
 stage '打包 JAR 的页面直达和刷新'
 npm run test:e2e -w web -- --grep @packaged-smoke --update-snapshots=none
 
-stage 'Chromium 回归'
-npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
-
-if [[ "${PLANLOOM_VERIFY_HOSTED:-}" != 1 ]]; then
+if [[ "$verification_mode" == --hosted ]]; then
+  stage '托管 macOS 的 HTTP 契约、请求保护与核心业务流程'
+  npm run test:e2e -w web -- '(-http|core-loop|s2-journey|request-protection)\.spec\.ts$' --update-snapshots=none
+else
+  stage 'Chromium 回归'
+  npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
   stage '任务永久删除弹窗双视口严格视觉'
   PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
-else
-  stage '字体相关的像素比较由完整视觉验证执行'
 fi
 
 stage '隔离 launchd CLI 和启动恢复'

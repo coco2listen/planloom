@@ -34,7 +34,7 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 
 涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录包含候选提交、实际命令、退出结果与证据。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
 
-直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。该模式运行 Chromium 业务交互、可访问性和布局快照，把依赖下载版 PingFang SC 的作息、设置、连接状态、活动删除和正式任务删除画板像素对照留给完整验证。
+直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。托管模式运行后端、Web/MCP 单元测试、打包路由、HTTP、请求保护、核心业务流程和真实启动恢复。在参考字体环境中，第二项检查用默认模式运行整个 Chromium 套件，包括可访问性、布局快照和正式任务删除严格视觉。两项检查均是发布条件。
 
 ## 从 `dev` 发布到 `main`
 

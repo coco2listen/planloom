@@ -3,7 +3,7 @@ import { basename, join, resolve } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
 import { codexInstall, stageCodex } from './integration-fixture';
-import { compareBaselineScreenshots, componentEvidence } from './visual-evidence';
+import { componentEvidence } from './visual-evidence';
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup';
 import type { RelocationVO } from '../src/features/setup/types/setup';
 
@@ -82,39 +82,37 @@ test.describe('当前设置默认画板', () => {
     await page.getByRole('button', { name: '更换位置', exact: true }).waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
-    if (compareBaselineScreenshots) {
-      const evidence = [];
-      for (const viewport of viewports) {
-        const { width, height } = viewport;
-        await page.setViewportSize(viewport);
-        const reference = await readFile(new URL(`../../docs/design/frontend/exports/settings-${width}.png`, import.meta.url));
-        const actual = await page.screenshot({ animations: 'disabled' });
-        const label = `settings-P1-${width}`;
-        const full = { right: width, bottom: height };
-        await componentEvidence(info, label, actual, reference, full, full);
+    const evidence = [];
+    for (const viewport of viewports) {
+      const { width, height } = viewport;
+      await page.setViewportSize(viewport);
+      const reference = await readFile(new URL(`../../docs/design/frontend/exports/settings-${width}.png`, import.meta.url));
+      const actual = await page.screenshot({ animations: 'disabled' });
+      const label = `settings-P1-${width}`;
+      const full = { right: width, bottom: height };
+      await componentEvidence(info, label, actual, reference, full, full);
 
-        // 分类导航和日期控件沿用既有布局，归档画板中对应区域位于原页标题下方。
-        const left = (width - 1120) / 2 - 8;
-        const region = { left, right: left + 1136, top: 82, bottom: 200 };
-        const referenceRegion = { ...region, top: region.top + 48, bottom: region.bottom + 48 };
-        const shiftPixels = 4;
-        const toleratedPixels = 100;
-        const layout = await componentEvidence(info, label + '-布局', actual, reference, region, referenceRegion);
-        const shifted = await componentEvidence(info, label + '-偏移校准', actual, reference,
-          { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, referenceRegion);
-        evidence.push({ viewport, region, toleratedPixels, shiftPixels,
-          pixels: layout.differingPixels, totalPixels: layout.totalPixels,
-          withinTolerance: layout.differingPixels <= toleratedPixels,
-          shiftedPixels: shifted.differingPixels, deliberateShiftRejected: shifted.differingPixels > toleratedPixels,
-          dividerRows: await page.locator('.settings-sections .details-list > div').evaluateAll(rows => rows.filter(row => {
-            const style = getComputedStyle(row);
-            return style.borderBlockStartWidth !== '0px' || style.borderBlockEndWidth !== '0px';
-          }).length),
-          overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-          businessDate: await businessDateLayout(businessDate) });
-      }
-      expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('settings-p1-visual.json');
+      // 分类导航和日期控件沿用既有布局，归档画板中对应区域位于原页标题下方。
+      const left = (width - 1120) / 2 - 8;
+      const region = { left, right: left + 1136, top: 82, bottom: 200 };
+      const referenceRegion = { ...region, top: region.top + 48, bottom: region.bottom + 48 };
+      const shiftPixels = 4;
+      const toleratedPixels = 100;
+      const layout = await componentEvidence(info, label + '-布局', actual, reference, region, referenceRegion);
+      const shifted = await componentEvidence(info, label + '-偏移校准', actual, reference,
+        { ...region, left: region.left + shiftPixels, right: region.right + shiftPixels }, referenceRegion);
+      evidence.push({ viewport, region, toleratedPixels, shiftPixels,
+        pixels: layout.differingPixels, totalPixels: layout.totalPixels,
+        withinTolerance: layout.differingPixels <= toleratedPixels,
+        shiftedPixels: shifted.differingPixels, deliberateShiftRejected: shifted.differingPixels > toleratedPixels,
+        dividerRows: await page.locator('.settings-sections .details-list > div').evaluateAll(rows => rows.filter(row => {
+          const style = getComputedStyle(row);
+          return style.borderBlockStartWidth !== '0px' || style.borderBlockEndWidth !== '0px';
+        }).length),
+        overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+        businessDate: await businessDateLayout(businessDate) });
     }
+    expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('settings-p1-visual.json');
 
     const responsiveBusinessDate = [];
     const alignment = [];

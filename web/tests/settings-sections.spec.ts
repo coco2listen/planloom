@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { stageCodex } from './integration-fixture'
 import { prepareWorkspace, test } from './isolated-server'
-import { compareBaselineScreenshots } from './visual-evidence'
 
 const sections = [
   {
@@ -78,9 +77,7 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
       height: action.getBoundingClientRect().height,
     }))),
   }
-  if (compareBaselineScreenshots) {
-    await expect.soft(actions).toHaveScreenshot('topbar-connection-connected.png', { maxDiffPixels: 8 })
-  }
+  await expect.soft(actions).toHaveScreenshot('topbar-connection-connected.png', { maxDiffPixels: 8 })
   const ai = page.getByRole('region', { name: 'AI 集成', exact: true })
   const { project } = await stageCodex(service)
   await ai.getByRole('button', { name: '编辑项目目录', exact: true }).click()
