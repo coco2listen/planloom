@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
-import { displayTime } from '../../dayplan/components/DayFrame';
+import { displayTime } from '../../../lib/business-time';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
 import type { DayReviewVO, PendingCheckVO } from '../types/dayreview';
 

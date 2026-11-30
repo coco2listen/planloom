@@ -1,4 +1,4 @@
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { CircleCheck, CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ProblemError, TransportError } from '../../../lib/http';

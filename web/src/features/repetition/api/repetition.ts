@@ -22,7 +22,7 @@ export function updateRepetitionSettings(payload: UpdateRepetitionSettingsDTO, h
 }
 
 export function readRepetitionSettingsResult(payload: UpdateRepetitionSettingsDTO, headers: HeadersInit) {
-  return request<RepetitionSettingsVO | null>('/api/repetition/settings/result', { method: 'POST', json: payload, headers });
+  return request<RepetitionSettingsVO | null>('/api/repetition/settings/result', { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function useDueReviewRounds(date: string, enabled = true) {

@@ -489,7 +489,7 @@ test('保存回执存在但读回失败时保留待核实，随后读回确认�
     if (puts) {
       readsFailed += 1
       return route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
-        status: 500, title: '内部错误', detail: '测试中的读回失败。', code: 'INTERNAL_ERROR',
+        type: 'urn:planloom:problem:internal-error', status: 500, title: '内部错误', detail: '测试中的读回失败。', code: 'INTERNAL_ERROR',
       } })
     }
     return route.continue()

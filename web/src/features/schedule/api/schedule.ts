@@ -40,7 +40,7 @@ export function listActivityTags(params?: ActivityTagsParams, signal?: AbortSign
 }
 
 export function useGetSchedulePage(
-  options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'refetchInterval' | 'refetchOnMount'>,
+  options?: Pick<UseQueryOptions<ApiResponse<SchedulePageVO>>, 'enabled' | 'refetchInterval' | 'refetchOnMount'>,
 ) {
   return useQuery({
     queryKey: schedulePageQueryKey(),
@@ -80,7 +80,7 @@ export function saveScheduleTemplate(payload: SaveScheduleTemplateDTO, headers: 
 
 export function readScheduleTemplateResult(payload: SaveScheduleTemplateDTO, key: string) {
   return request<ScheduleTemplateVersionVO | null>('/api/schedule/template/result', {
-    method: 'POST', json: payload, headers: { 'Idempotency-Key': key },
+    method: 'POST', readOnly: true, json: payload, headers: { 'Idempotency-Key': key },
   });
 }
 
@@ -119,5 +119,5 @@ export function updateScheduleSettings(payload: UpdateScheduleSettingsDTO, heade
 }
 
 export function readScheduleSettingsResult(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
-  return request<ScheduleSettingsVO | null>('/api/schedule/settings/result', { method: 'POST', json: payload, headers });
+  return request<ScheduleSettingsVO | null>('/api/schedule/settings/result', { method: 'POST', readOnly: true, json: payload, headers });
 }

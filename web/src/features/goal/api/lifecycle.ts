@@ -30,9 +30,9 @@ export function useGoalLifecycle(goalId: string) {
     void query.invalidateQueries({ queryKey: ['app-shell'] });
   }
 
-  async function write<T>(path: string, json: object, headers?: HeadersInit) {
+  async function submit<T>(path: string, json: object, options?: { headers?: HeadersInit; readOnly?: boolean }) {
     try {
-      return (await request<T>(path, { method: 'POST', json, headers })).data.data;
+      return (await request<T>(path, { method: 'POST', json, ...options })).data.data;
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.status === 409) refresh();
       throw failure;
@@ -40,17 +40,17 @@ export function useGoalLifecycle(goalId: string) {
   }
 
   function preview(target: LifecycleTarget, action: LifecycleAction, baseVersion: number) {
-    return write<LifecycleImpact>(operationPath(target, action) + '/preview', { baseVersion });
+    return submit<LifecycleImpact>(operationPath(target, action) + '/preview', { baseVersion }, { readOnly: true });
   }
 
   function previewCompletion(target: LifecycleTarget, baseVersion: number) {
-    return write<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', { baseVersion });
+    return submit<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', { baseVersion }, { readOnly: true });
   }
 
   async function apply(target: LifecycleTarget, action: LifecycleAction | CompletionAction, baseVersion: number,
     headers: HeadersInit, previewBasis?: string) {
-    const result = await write<GoalHeader | { goal?: GoalHeader; milestone?: Milestone }>(
-      operationPath(target, action), { baseVersion, previewBasis }, headers);
+    const result = await submit<GoalHeader | { goal?: GoalHeader; milestone?: Milestone }>(
+      operationPath(target, action), { baseVersion, previewBasis }, { headers });
     query.setQueryData<GoalDetail>(queryKey, previous => {
       if (!previous) return previous;
       if ('goalId' in result) return { ...previous, goal: result };

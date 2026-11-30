@@ -2,11 +2,12 @@ import { Link, Outlet, useLocation, useRouter } from '@tanstack/react-router';
 import { CalendarClock, ChartSpline, CloudAlert, CloudCheck, CloudOff, Goal, ListTodo, MoonStar, Settings2, Workflow } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
-import { useGetHealth, WorkspaceAdmissionContext } from '../features/settings/api/health';
+import { useGetHealth } from '../app/service-health';
+import { publishWorkspaceAdmission, WorkspaceAdmissionContext } from '../app/workspace-admission';
 import { useAppShell } from '../features/settings/api/app-shell';
 import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
-import { healthQueryKey, localServiceResource, serviceUnavailable, setWorkspaceAdmission } from '../lib/http';
+import { healthQueryKey, localServiceResource, serviceUnavailable } from '../lib/http';
 import { Brand } from '../components/common/Brand';
 import { planningSpaceQueryKey, useGetPlanningSpace } from '../features/setup/api/setup';
 import { Feedback } from '../components/common/Feedback';
@@ -22,8 +23,6 @@ const connectionStates = {
   unavailable: { label: '服务不可用', Icon: CloudOff },
   verifying: { label: '正在核实规划空间', Icon: CloudAlert },
 };
-
-const workspaceScopedDrafts = new Set(['goal-archive', 'route-deletion-write']);
 
 function healthUpdatedAt() {
   return queryClient.getQueryState(healthQueryKey)?.dataUpdatedAt ?? 0;
@@ -41,7 +40,6 @@ export function MainLayout() {
   const interrupted = useRef<{ pid?: number } | undefined>(undefined);
   const service = health.data?.data.data;
   const pid = service?.pid;
-  const initialPid = useRef<number | undefined>(undefined);
   const deletion = useDesignToast();
   const clearDeletion = useEffectEvent(deletion.dismissToast);
   useEffect(() => { clearDeletion(); }, [service?.pid]);
@@ -74,7 +72,9 @@ export function MainLayout() {
   const verifying = ready && !workspaceReady && Boolean(workspace);
   const readOnly = !workspaceReady && Boolean(workspace);
   const generation = workspace?.generation ?? 0;
-  const admission = useMemo(() => ({ generation, readOnly, workspace }), [generation, readOnly, workspace]);
+  const admission = useMemo(() => ({
+    generation, readOnly, workspace, ready: workspaceReady, identityError: planning.error,
+  }), [generation, readOnly, workspace, workspaceReady, planning.error]);
 
   useLayoutEffect(() => {
     if (candidatePath && pid !== undefined) {
@@ -82,7 +82,7 @@ export function MainLayout() {
         // 此时旧业务页面已卸载，仅丢弃与原规划空间绑定的查询。
         queryClient.removeQueries({ predicate: query => {
           const [resource] = query.queryKey;
-          return typeof resource === 'string' && !localServiceResource(resource) && !workspaceScopedDrafts.has(resource);
+          return typeof resource === 'string' && !localServiceResource(resource) && !query.meta?.retainOnWorkspaceChange;
         } });
       }
       if (workspace?.pid !== pid || workspace.path !== candidatePath) {
@@ -91,11 +91,7 @@ export function MainLayout() {
     }
   }, [candidatePath, generation, pid, switchingWorkspace, workspace]);
 
-  useLayoutEffect(() => {
-    // 设置恢复在规划空间未核实或不可用时也可进入，先绑定首个健康回执。
-    if (pid !== undefined) initialPid.current ??= pid;
-    setWorkspaceAdmission(workspace?.pid ?? initialPid.current, readOnly);
-  }, [pid, readOnly, workspace?.pid]);
+  useLayoutEffect(() => publishWorkspaceAdmission(admission), [admission]);
 
   const confirmPath = useEffectEvent(() => health.refetch({ cancelRefetch: false }));
   useEffect(() => {

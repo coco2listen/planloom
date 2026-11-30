@@ -17,9 +17,9 @@ export function useRuleWrite(id: string) {
   const path = '/api/rules/' + encodeURIComponent(id);
   const refresh = () => query.invalidateQueries({ queryKey: ['rules'] });
 
-  async function write<T>(path: string, method: string, json: unknown, headers?: HeadersInit) {
+  async function submit<T>(path: string, method: string, json: unknown, options?: { headers?: HeadersInit; readOnly?: boolean }) {
     try {
-      return (await request<T>(path, { method, json, headers })).data.data;
+      return (await request<T>(path, { method, json, ...options })).data.data;
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.status === 409) await refresh();
       throw failure;
@@ -27,18 +27,18 @@ export function useRuleWrite(id: string) {
   }
 
   async function edit(json: { baseVersion: number; body: string }, headers: HeadersInit) {
-    const updated = await write<Rule>(path, 'PATCH', ruleTextSchema.parse(json), headers);
+    const updated = await submit<Rule>(path, 'PATCH', ruleTextSchema.parse(json), { headers });
     await refresh();
     return updated;
   }
 
   async function preview(action: RuleMajorAction, json: RuleDraft) {
-    return write<RuleMajorPreview>(path + '/' + action + '/preview', 'POST', ruleMajorSchema(action, false).parse(json));
+    return submit<RuleMajorPreview>(path + '/' + action + '/preview', 'POST', ruleMajorSchema(action, false).parse(json), { readOnly: true });
   }
 
   async function apply(action: RuleMajorAction, json: RuleDraft & { previewBasis: string }, headers: HeadersInit) {
-    await write<{ outcome: 'APPLIED'; rule: Rule }>(path + '/' + action, action === 'scope' ? 'PUT' : 'POST',
-      ruleMajorSchema(action, true).parse(json), headers);
+    await submit<{ outcome: 'APPLIED'; rule: Rule }>(path + '/' + action, action === 'scope' ? 'PUT' : 'POST',
+      ruleMajorSchema(action, true).parse(json), { headers });
     await refresh();
   }
 

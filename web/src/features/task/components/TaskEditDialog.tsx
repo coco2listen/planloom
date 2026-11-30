@@ -6,7 +6,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';

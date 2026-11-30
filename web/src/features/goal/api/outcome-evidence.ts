@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ProblemError, request } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 
 export interface EvidenceInput {
   baseVersion: number;

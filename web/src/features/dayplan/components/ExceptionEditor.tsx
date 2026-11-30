@@ -14,7 +14,7 @@ import { formatUtcOffset, localPointForInstant, possibleOffsets } from '../../..
 import type { LocalDateTimeDTO } from '../../../types/business-time';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import type { BusinessDayVO } from '../types/dayplan';
-import { formatLocal } from './DayFrame';
+import { formatLocal } from '../../../lib/business-time';
 
 type ExceptionChange =
   | { kind: 'create'; payload: CreateScheduleExceptionDTO }

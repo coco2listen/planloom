@@ -236,7 +236,7 @@
 
 .day-compact-execution { display: grid; gap: 12px; }
 
-.day-compact-menu {
+.list-menu.day-compact-menu {
   z-index: 52;
   pointer-events: auto;
   border: 1px solid var(--color-page-day-formal-border);

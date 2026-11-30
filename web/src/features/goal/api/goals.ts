@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
+import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
 import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
@@ -15,22 +16,16 @@ function enumList<T extends string>(value: unknown, values: Record<T, string>): 
     .map(item => item.toLowerCase()).join(',') || undefined;
 }
 
-function isoDate(value: unknown) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
-}
-
 export function goalSearch(search: Record<string, unknown>): GoalSearch {
   const deadline = enumValue(search.deadline, deadlines);
-  const deadlineFrom = isoDate(search.deadlineFrom);
-  const deadlineTo = isoDate(search.deadlineTo);
-  const validRange = deadlineFrom && deadlineTo && deadlineFrom <= deadlineTo;
+  const range = deadline === 'RANGE' ? parseDeadlineRange(search) : undefined;
   return {
     q: typeof search.q === 'string' ? search.q.slice(0, 200) || undefined : undefined,
     status: search.status === 'all' ? 'all' : enumList(search.status, goalStatuses),
     priority: enumList(search.priority, priorities),
-    deadline: deadline === 'RANGE' && !validRange ? undefined : deadline,
-    deadlineFrom: deadline === 'RANGE' && validRange ? deadlineFrom : undefined,
-    deadlineTo: deadline === 'RANGE' && validRange ? deadlineTo : undefined,
+    deadline: deadline === 'RANGE' && !range ? undefined : deadline,
+    deadlineFrom: range?.deadlineFrom,
+    deadlineTo: range?.deadlineTo,
     includeArchived: search.includeArchived === true || undefined,
     sort: search.sort === 'UPDATED_AT' ? 'CREATED_AT' : enumValue(search.sort, sorts),
     direction: search.direction === 'asc' || search.direction === 'desc' ? search.direction : undefined,

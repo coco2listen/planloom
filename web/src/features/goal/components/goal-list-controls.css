@@ -92,9 +92,6 @@
   border-radius: 10px;
   background: var(--color-ui-surface);
   box-shadow: 0 4px 10px rgb(38 51 49 / 12%);
-}
-
-.goal-sort-menu {
   width: 152px;
   max-height: min(var(--radix-dropdown-menu-content-available-height), calc(100dvh - 16px));
   padding: 4px;
@@ -149,7 +146,6 @@
 .goal-filter-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 

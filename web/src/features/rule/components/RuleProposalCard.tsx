@@ -5,7 +5,7 @@ import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { usePendingChangeReview } from '../../pendingchange/api/pending-changes';
 import type { PendingChangeAction } from '../../pendingchange/types/pending-change';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import type { Rule, RuleProposal, RuleScope, RuleScopePreview } from '../types/rule';
 import { scopeSummary, shortDate } from './RuleScope';
 

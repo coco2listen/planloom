@@ -86,7 +86,7 @@ export function publishDraft(draftId: string, payload: PublishDraftDTO, headers:
 }
 
 export function readPublishDraftResult(draftId: string, payload: PublishDraftDTO, headers: HeadersInit) {
-  return request<FormalPlanSummaryVO | null>(`/api/drafts/${draftId}/publish/result`, { method: 'POST', json: payload, headers });
+  return request<FormalPlanSummaryVO | null>(`/api/drafts/${draftId}/publish/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function rejectDraft(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
@@ -94,7 +94,7 @@ export function rejectDraft(draftId: string, payload: RejectDraftDTO, headers: H
 }
 
 export function readRejectDraftResult(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
-  return request<DraftRecordVO | null>(`/api/drafts/${draftId}/reject/result`, { method: 'POST', json: payload, headers });
+  return request<DraftRecordVO | null>(`/api/drafts/${draftId}/reject/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function createPlanItem(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
@@ -102,7 +102,7 @@ export function createPlanItem(date: string, payload: CreatePlanItemDTO, headers
 }
 
 export function readCreatePlanItemResult(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
-  return request<PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items/result`, { method: 'POST', json: payload, headers });
+  return request<PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function updatePlanItem(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
@@ -110,7 +110,7 @@ export function updatePlanItem(planItemId: string, payload: UpdatePlanItemDTO, h
 }
 
 export function readUpdatePlanItemResult(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
-  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/update/result`, { method: 'POST', json: payload, headers });
+  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/update/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function deletePlanItem(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
@@ -122,7 +122,7 @@ export function deletePlanItem(planItemId: string, basePlanVersion: number, head
 
 export function readDeletePlanItemResult(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
   return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/delete/result?basePlanVersion=${basePlanVersion}`, {
-    method: 'POST',
+    method: 'POST', readOnly: true,
     headers,
   });
 }

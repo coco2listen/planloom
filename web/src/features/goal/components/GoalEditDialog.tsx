@@ -8,7 +8,7 @@ import { DateField } from '../../../components/common/DateField';
 import { Input } from '../../../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { Textarea } from '../../../components/ui/textarea';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';

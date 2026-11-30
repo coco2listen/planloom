@@ -1,12 +1,5 @@
 import { ChevronRight, CircleCheck, Clock3, CloudOff, Dot, LoaderCircle, LockKeyhole, TriangleAlert } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
-import { Button } from '../ui/button';
-
-export function EntryPill({ tone, ...props }: Omit<ComponentProps<typeof Button>, 'variant'> & {
-  tone: 'tags' | 'prefs';
-}) {
-  return <Button variant="ghost" type="button" data-entry-pill={tone} {...props} />;
-}
+import type { ReactNode } from 'react';
 
 const statuses = {
   saved: { label: '已保存', icon: CircleCheck },

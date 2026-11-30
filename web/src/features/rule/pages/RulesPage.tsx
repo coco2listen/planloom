@@ -1,7 +1,7 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useRules } from '../api/rules';
 import { RuleCard } from '../components/RuleCard';
 import { RuleProposalCard } from '../components/RuleProposalCard';

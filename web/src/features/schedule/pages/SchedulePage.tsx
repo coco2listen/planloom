@@ -1,10 +1,10 @@
 import { LoaderCircle } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
-import { useGetHealth } from '../../settings/api/health';
+import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { schedulePageQueryKey, useGetSchedulePage } from '../api/schedule';
 import { SchedulePreferencesDialog } from '../components/SchedulePreferencesDialog';
 import { ScheduleWeekMatrix } from '../components/ScheduleWeekMatrix';
@@ -23,10 +23,9 @@ import './SchedulePage.css';
 type SchedulePanel = 'tags' | 'preferences' | 'restore';
 
 export function SchedulePage() {
-  const schedule = useGetSchedulePage({ refetchInterval: 15000 });
+  const admission = useContext(WorkspaceAdmissionContext);
+  const schedule = useGetSchedulePage({ enabled: admission.ready, refetchInterval: 15000 });
   const data = schedule.data?.data.data;
-  const health = useGetHealth(undefined, false);
-  const status = health.data?.data.data;
 
   async function readLatest() {
     const latest = await schedule.refetch({ throwOnError: true, cancelRefetch: false });
@@ -39,9 +38,9 @@ export function SchedulePage() {
   });
   return <main className="ui-theme schedule-page">
     <ScheduleConnectionBanner state={connectionBanner} />
-    <ScheduleReadState pending={schedule.isPending || (!!data && !space && !identityError)} fetching={schedule.isFetching}
+    <ScheduleReadState pending={schedule.isPending && (admission.ready || (!connectionBanner && !identityError))} fetching={schedule.isFetching}
       error={!data ? schedule.error ?? undefined : identityError ?? undefined} retry={() => void retry().catch(() => {})} />
-    {space && <ScheduleWorkspace key={space} space={space} pid={status?.pid} data={data} readLatest={readLatest}
+    {space && <ScheduleWorkspace key={space} space={space} pid={admission.workspace?.pid} data={data} readLatest={readLatest}
       suspended={suspended} />}
   </main>;
 }

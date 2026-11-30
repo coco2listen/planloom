@@ -1,4 +1,5 @@
-import { useServiceUnavailable } from '../../settings/api/health';
+import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
 import { quickFeedbackLabels, statusLabels } from '../../execution/types/execution';
-import { displayDuration } from '../../dayplan/components/DayFrame';
+import { displayDuration } from '../../../lib/business-time';
 import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
 import { investment } from '../../goal/pages/goal-display';
 import { EntityHistory } from '../../audit/components/EntityHistory';
@@ -344,6 +345,8 @@ function localTime(instant: string) {
 
 function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDetail }) {
   const entry = useLocation({ select: location => location.state.__TSR_key ?? location.href });
+  const { workspace } = useContext(WorkspaceAdmissionContext);
+  const viewKey = workspace && JSON.stringify([workspace.path, entry]);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const heading = useRef<HTMLElement>(null);
   const pageStart = useRef<number>(undefined);
@@ -352,14 +355,14 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
   const pages = older.data?.pages.flatMap(page => page.items) ?? [];
   const days = [...data.recentExecutionDays, ...pages.filter(day => !initial.has(day.businessDate))];
   const hasMore = data.executionHistoryNextCursor && (!older.data || older.hasNextPage);
-  const returning = executionHistoryViews.get(entry);
+  const returning = viewKey ? executionHistoryViews.get(viewKey) : undefined;
   const anchorAvailable = days.some(day => day.businessDate === returning?.date);
 
   useLayoutEffect(() => {
-    if (!returning) return;
+    if (!returning || !viewKey) return;
     if (disclosure.current) disclosure.current.open = true;
     const frame = requestAnimationFrame(() => {
-      executionHistoryViews.delete(entry);
+      executionHistoryViews.delete(viewKey);
       if (document.activeElement !== document.body) return;
       const anchor = anchorAvailable ? document.getElementById('task-history-day-' + returning.date) : null;
       if (!anchor) {
@@ -372,7 +375,7 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
       if (top < 0 || bottom > window.innerHeight) anchor.scrollIntoView({ block: 'nearest' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [anchorAvailable, entry, returning]);
+  }, [anchorAvailable, viewKey, returning]);
 
   useLayoutEffect(() => {
     const index = pageStart.current;
@@ -390,8 +393,8 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
   }
 
   function rememberDay(event: MouseEvent, date: string) {
-    if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    executionHistoryViews.set(entry, { date, scroll: window.scrollY });
+    if (!viewKey || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    executionHistoryViews.set(viewKey, { date, scroll: window.scrollY });
   }
 
   return <details ref={disclosure} className="panel task-detail-section task-detail-collapse task-history-panel">

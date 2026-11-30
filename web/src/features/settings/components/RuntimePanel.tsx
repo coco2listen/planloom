@@ -12,7 +12,7 @@ import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import type { ApiResponse, Problem } from '../../../types/api';
 import { useGetPlanningSpace } from '../../setup/api/setup';
-import { useOnServiceRecovery } from '../api/health';
+import { useOnServiceRecovery } from '../../../app/service-health';
 import { runtimeQueryKey, updateLaunchMode, useGetRuntimeStatus } from '../api/settings';
 import type { LaunchMode, LaunchModeTarget, RuntimeStatusVO, UpdateLaunchModeDTO } from '../types/settings';
 import { SettingsPathRow } from './SettingsPathRow';

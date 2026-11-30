@@ -1,5 +1,5 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { DateField } from '../../../components/common/DateField';
 import { Feedback } from '../../../components/common/Feedback';

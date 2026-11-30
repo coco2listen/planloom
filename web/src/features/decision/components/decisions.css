@@ -10,7 +10,7 @@
 .decision-loading span {
   height: 2.5rem;
   border-radius: .5rem;
-  background: var(--muted);
+  background: var(--color-muted);
 }
 
 .decision-references {

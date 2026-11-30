@@ -9,18 +9,6 @@ import type { HistoryEntityType, HistoryEntry } from '../types/history';
 import { historyChangeText, historyDate, historySource, historyTitle, proposalStatuses } from './history-display';
 import './entity-history.css';
 
-export function HistoryCard({ type, id, entries }: { type: 'GOAL' | 'TASK'; id: string; entries: HistoryEntry[] }) {
-  const compact = type === 'GOAL' && entries.length < 2;
-  return <section className="panel entity-history-card" data-entity={type}>
-    <h2>{compact ? <EntityHistory type={type} id={id} heading /> : '变更历史'}</h2>
-    {entries.length === 0 && <p className="muted">暂无变更历史</p>}
-    {entries.length > 0 && <ol className="entity-history-list">
-      {entries.map(entry => <HistoryLine key={entry.operationId} entry={entry} />)}
-    </ol>}
-    {!compact && <EntityHistory type={type} id={id} trigger="查看全部" />}
-  </section>;
-}
-
 export function EntityHistory({ type, id, trigger = '变更历史', heading = false, showChevron = false, inline = false }: {
   type: HistoryEntityType; id: string; trigger?: string; heading?: boolean; showChevron?: boolean; inline?: boolean;
 }) {

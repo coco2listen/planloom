@@ -20,7 +20,7 @@ function executionWrite<Payload, Response>(path: string, method: 'POST' | 'PATCH
   return {
     write: (json, headers) => request<Response>(path, { method, json, headers }),
     readResult: async (json, headers) => {
-      const { data } = await request<{ committed: boolean }>(path + '/result', { method: 'POST', json, headers });
+      const { data } = await request<{ committed: boolean }>(path + '/result', { method: 'POST', readOnly: true, json, headers });
       return data.data.committed;
     },
   };
@@ -49,7 +49,7 @@ export function restoreUnplannedActivity(id: string, payload: VersionedActionDTO
 
 export function previewUnplannedActivityDeletion(id: string, signal?: AbortSignal) {
   return request<UnplannedActivityDeletionPreviewVO>(`/api/unplanned-activities/${id}/deletion-preview`, {
-    method: 'POST', signal,
+    method: 'POST', readOnly: true, signal,
   });
 }
 
@@ -126,7 +126,7 @@ export function startPlanItemTimer(id: string, payload: StartPlanItemTimerDTO, h
 }
 
 export function readStartPlanItemTimerResult(id: string, payload: StartPlanItemTimerDTO, headers: HeadersInit) {
-  return request<ExecutionSegmentVO | null>(`/api/plan-items/${id}/timer/result`, { method: 'POST', json: payload, headers });
+  return request<ExecutionSegmentVO | null>(`/api/plan-items/${id}/timer/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function startUnplannedActivityTimer(id: string, payload: StartUnplannedActivityTimerDTO, headers: HeadersInit) {
@@ -134,7 +134,7 @@ export function startUnplannedActivityTimer(id: string, payload: StartUnplannedA
 }
 
 export function readStartUnplannedActivityTimerResult(id: string, payload: StartUnplannedActivityTimerDTO, headers: HeadersInit) {
-  return request<ExecutionSegmentVO | null>(`/api/unplanned-activities/${id}/timer/result`, { method: 'POST', json: payload, headers });
+  return request<ExecutionSegmentVO | null>(`/api/unplanned-activities/${id}/timer/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function stopTimer(id: string, payload: StopTimerDTO, headers: HeadersInit) {
@@ -142,7 +142,7 @@ export function stopTimer(id: string, payload: StopTimerDTO, headers: HeadersIni
 }
 
 export function readStopTimerResult(id: string, payload: StopTimerDTO, headers: HeadersInit) {
-  return request<ExecutionSegmentVO | null>(`/api/execution-segments/${id}/stop/result`, { method: 'POST', json: payload, headers });
+  return request<ExecutionSegmentVO | null>(`/api/execution-segments/${id}/stop/result`, { method: 'POST', readOnly: true, json: payload, headers });
 }
 
 export function createPlanItemExecutionSegment(id: string) {

@@ -3,7 +3,7 @@ import { Dialog } from '../../../components/common/Dialog';
 import {
   Bar, CartesianGrid, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { displayTime } from '../../dayplan/components/DayFrame';
+import { displayTime } from '../../../lib/business-time';
 import type { StatsBucket, StatsVO } from '../types/stats';
 import { shortStatsDate, statsDuration } from './StatsDuration';
 

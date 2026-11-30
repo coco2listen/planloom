@@ -22,13 +22,13 @@
   "afterCreate": {
     "active": "回看 JVM 内存模型笔记",
     "overflow": 0,
-    "scroll": true
+    "visible": true
   },
   "stillSelected": "true",
   "afterRemove": {
     "active": "整理面试笔记",
     "overflow": 0,
-    "scroll": true
+    "visible": true
   },
   "selectedAfterRemove": "true",
   "recordedAfterRemoval": {

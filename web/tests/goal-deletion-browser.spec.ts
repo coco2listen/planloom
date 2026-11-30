@@ -187,7 +187,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
     original.push({ key: req.headers()['idempotency-key'], search: new URL(req.url()).search });
     if (original.length === 1) {
       await route.fulfill({ status: 503, contentType: 'application/problem+json', json: {
-        code: 'SQLITE_BUSY', title: '暂时无法删除', detail: '业务数据正在写入，请稍后重试。',
+        type: 'urn:planloom:problem:sqlite-busy', status: 503, code: 'SQLITE_BUSY', title: '暂时无法删除', detail: '业务数据正在写入，请稍后重试。',
       } });
     } else if (original.length === 2) {
       const committed = await route.fetch();

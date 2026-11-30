@@ -127,33 +127,6 @@ async function attachComparison(info: TestInfo, label: string, actual: Buffer, o
   return measurement
 }
 
-export async function pixelCalibration(info: TestInfo, original: Buffer, repeat: Buffer, options: {
-  board: string; width: number; toleratedPixels: number; shiftPixels: number; top?: number; reference?: Buffer; region?: Region;
-}) {
-  const { board, width, toleratedPixels, shiftPixels, top = 0, region = { top } } = options;
-  const label = board + '-' + width;
-  const design = options.reference ? PNG.sync.read(options.reference) : await loadBoard(board, width);
-  const [first, reference] = withReference(PNG.sync.read(original), design, region);
-  const shifted = new PNG(first);
-  const bytesPerRow = first.width * 4;
-  const shiftBytes = shiftPixels * 4;
-  for (let row = 0; row < first.height; row++) {
-    const offset = row * bytesPerRow;
-    for (let pixel = 0; pixel < shiftBytes; pixel += 4) first.data.copy(shifted.data, offset + pixel, offset, offset + 4);
-    first.data.copy(shifted.data, offset + shiftBytes, offset, offset + bytesPerRow - shiftBytes);
-  }
-  const repeated = compare(first, cropRegion(PNG.sync.read(repeat), region));
-  const shiftedAgainstBoard = compare(reference, shifted);
-  await info.attach(label + '-重复', { body: repeat, contentType: 'image/png' });
-  await info.attach(label + '-偏移后与正式图差异', { body: shiftedAgainstBoard.image, contentType: 'image/png' });
-  const calibrationPath = info.outputPath(label + '.calibration.json');
-  await writeFile(calibrationPath, JSON.stringify({
-    repeat: repeated.pixels, shiftedAgainstBoard: shiftedAgainstBoard.pixels, shiftPixels, toleratedPixels, region,
-  }));
-  await info.attach(label + '-校准计数', { path: calibrationPath, contentType: 'application/json' });
-  return { repeatedPixels: repeated.pixels, deliberateShiftRejected: shiftedAgainstBoard.pixels > toleratedPixels };
-}
-
 function translateDialog(image: Image, xOffset: number, yOffset: number) {
   const { width, height } = image;
   const shifted = new PNG({ width, height });

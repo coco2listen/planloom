@@ -1,3 +1,4 @@
+import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { CircleHelp, Copy } from 'lucide-react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
@@ -48,7 +49,6 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
   const restoredSelection = useRef<string | undefined>(undefined);
-  const focusedCard = useRef<{ element: HTMLElement; view: GoalListView }>(undefined);
   const selectedId = selection?.selected;
   const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
   const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
@@ -86,27 +86,9 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
   }, [goals.data, goals.isFetching, loading, selectedId, selection, deletedGoalId, returningWhileWriting]);
 
-  useLayoutEffect(() => {
-    const removed = focusedCard.current;
-    if (loading || !removed || removed.element.isConnected) return;
-    focusedCard.current = undefined;
-    if (document.activeElement === document.body) {
-      restoreSelection(removed.view.selected, { ...removed.view, scroll: window.scrollY });
-    }
-  }, [goals.data, loading]);
-
-  useEffect(() => {
-    function releaseCard(event: Event) {
-      const element = focusedCard.current?.element;
-      if (element && event.target instanceof Node && !element.contains(event.target)) focusedCard.current = undefined;
-    }
-    document.addEventListener('focusin', releaseCard);
-    document.addEventListener('pointerdown', releaseCard);
-    return () => {
-      document.removeEventListener('focusin', releaseCard);
-      document.removeEventListener('pointerdown', releaseCard);
-    };
-  }, []);
+  const focusedCard = useRemovedListFocus<GoalListView>(!loading, view => {
+    restoreSelection(view.selected, { ...view, scroll: window.scrollY });
+  });
 
   useEffect(() => {
     if (!selectedId) return;

@@ -1,5 +1,5 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { Navigate } from '@tanstack/react-router';
 import { useGetBusinessDaySettings } from '../../settings/api/settings';
 import { ProblemError } from '../../../lib/http';

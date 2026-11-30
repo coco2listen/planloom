@@ -7,7 +7,7 @@ import { describeTaskPredecessors } from '../../task/components/TaskDependencyLo
 import { taskStatuses } from '../../task/types/task';
 import type { DraftItemVO, FreeSlotVO } from '../types/dayplan';
 import { errorMessage, RangeFields, TagField, type DayFields } from './DayDialog';
-import { displayRange, formatLocal } from './DayFrame';
+import { displayRange, formatLocal } from '../../../lib/business-time';
 
 export function PlanItemFields({ item, freeSlot, tags, zone, nextPlanVersion, dueRounds = [] }: {
   item?: DraftItemVO;

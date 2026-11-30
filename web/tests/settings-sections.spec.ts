@@ -37,7 +37,7 @@ test('设置读取分别显示加载、失败和重试恢复，AI 刷新失败�
       await failure
       try {
         await route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
-          code: 'INTERNAL_ERROR', detail: '测试读取失败',
+          type: 'urn:planloom:problem:internal-error', status: 500, title: '内部错误', code: 'INTERNAL_ERROR', detail: '测试读取失败',
         } })
       } catch (error) {
         if (!(error instanceof Error) || !error.message.includes('Route is already handled')) throw error

@@ -8,7 +8,7 @@ test('作息首次读取失败显示重试，放弃未保存草稿前确认', as
   await page.route(service.url + '/api/schedule', route => route.fulfill({
     status: 503,
     contentType: 'application/problem+json',
-    json: { title: '作息读取失败' },
+    json: { type: 'urn:planloom:problem:internal-error', code: 'INTERNAL_ERROR', status: 503, title: '作息读取失败' },
   }), { times: 1 });
   await page.goto(service.url + '/schedule');
   const readError = page.getByRole('alertdialog', { name: '读取失败' });
@@ -23,7 +23,7 @@ test('作息首次读取失败显示重试，放弃未保存草稿前确认', as
   await page.route(service.url + '/api/schedule/template', route => route.fulfill({
     status: 503,
     contentType: 'application/problem+json',
-    json: { title: '作息暂未保存。' },
+    json: { type: 'urn:planloom:problem:internal-error', code: 'INTERNAL_ERROR', status: 503, title: '作息暂未保存。' },
   }), { times: 1 });
   await page.clock.install();
   await page.getByRole('button', { name: '保存作息' }).click();
@@ -120,4 +120,34 @@ test('作息保存响应丢失后读回并按原幂等键重试', async ({ page,
     savedSlots: afterRetry.template.baseSlots.map(({ startTime, endTime }: { startTime: string; endTime: string }) => [startTime, endTime]),
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }, null, 2) + '\n')
     .toMatchSnapshot('schedule-uncertain-save-trim.json');
+});
+
+test('首次健康检查失败后，作息读回等待当前进程的规划空间', async ({ page, service }) => {
+  const workspaceRequested = Promise.withResolvers<void>();
+  const confirmWorkspace = Promise.withResolvers<void>();
+  const reads: string[] = [];
+  let healthy = false;
+  await page.route('**/api/health', route => healthy ? route.continue() : route.abort());
+  await page.route('**/api/settings/planning-space', async route => {
+    workspaceRequested.resolve();
+    await confirmWorkspace.promise;
+    await route.continue();
+  });
+  await page.route('**/api/schedule', async route => {
+    reads.push(route.request().headers()['x-planloom-service-pid'] === String(service.pid) ? '已绑定进程' : '缺少当前进程');
+    await route.continue();
+  });
+
+  await page.goto(service.url + '/schedule');
+  const retry = page.getByRole('button', { name: '立即重试', exact: true });
+  await retry.waitFor();
+  const afterFailure = [...reads];
+  healthy = true;
+  await retry.click();
+  await workspaceRequested.promise;
+  const whileVerifying = [...reads];
+  confirmWorkspace.resolve();
+  await page.getByRole('button', { name: '时长与偏好', exact: true }).waitFor();
+  expect(JSON.stringify({ afterFailure, whileVerifying, afterVerified: reads }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-initial-workspace-admission.json');
 });

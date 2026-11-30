@@ -1,3 +1,4 @@
+import { goalTestSession } from './goal-detail-fixture';
 import { expect, type Page, type Request } from '@playwright/test';
 import { openDayExecution } from './day-plan-interactions';
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
@@ -247,4 +248,30 @@ test('自动建库后记录计划外活动，处理运行中冲突并恢复作�
     layout: await sampleLayouts(page, adjacentActivity.activityTag.activityTagId),
   };
   expect(JSON.stringify(projection, null, 2) + '\n').toMatchSnapshot('unplanned-activity.json');
+});
+
+test.describe('触屏备注菜单', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('计划外活动备注操作默认可见并可以触摸打开', async ({ page, service }) => {
+    const { data } = await goalTestSession(page, service);
+    const { items } = await data('GET', '/activity-tags');
+    await data('POST', '/days/' + date + '/unplanned-activities', {
+      name: '触屏备注活动', activityTagId: items.find((item: { name: string }) => item.name === '用餐').activityTagId,
+      note: '触屏操作',
+    });
+    await page.reload();
+    await page.getByRole('button', { name: '触屏备注活动', exact: true }).tap();
+    await page.getByRole('button', { name: '更多操作', exact: true }).tap();
+    await page.getByRole('menuitem', { name: '查看执行记录', exact: true }).tap();
+    await page.getByRole('region', { name: '执行记录', exact: true }).waitFor();
+    const action = page.getByLabel('备注操作', { exact: true });
+    const initial = await action.evaluate(node => ({
+      hoverFine: matchMedia('(hover: hover) and (pointer: fine)').matches,
+      opacity: getComputedStyle(node.parentElement!).opacity,
+    }));
+    await action.tap();
+    expect(JSON.stringify({ initial, menu: await page.getByRole('button', { name: '作废备注', exact: true }).isVisible() }, null, 2) + '\n')
+      .toMatchSnapshot('unplanned-note-touch-actions.json');
+  });
 });

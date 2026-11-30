@@ -177,13 +177,16 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
   });
   await create.getByRole('button', { name: '新增', exact: true }).click();
   await create.waitFor({ state: 'hidden' });
-  const capture = () => page.evaluate(() => new Promise<{ active: string; overflow: number; scroll: boolean }>(resolve => {
+  const capture = () => page.evaluate(() => new Promise<{ active: string; overflow: number; visible: boolean }>(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const active = document.activeElement;
       const focused = active?.querySelector('.day-timeline-title')?.textContent
         ?? active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '';
+      const bounds = active?.getBoundingClientRect();
+      const scrollport = active?.closest('.day-drawer-scroll')?.getBoundingClientRect();
       resolve({ active: active === document.body ? 'BODY' : active?.matches('[role="dialog"]') ? 'DIALOG' : focused,
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, scroll: window.scrollY > 0 });
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        visible: !!bounds && bounds.top >= (scrollport?.top ?? 0) && bounds.bottom <= (scrollport?.bottom ?? innerHeight) });
     }));
   }));
   const afterCreate = await capture();
@@ -211,6 +214,7 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
   const remove = page.getByRole('dialog', { name: '删除计划项' });
   await remove.getByRole('button', { name: '确认删除', exact: true }).click();
   await remove.waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: '计划详情', exact: true }).waitFor({ state: 'hidden' });
   const afterRemove = await capture();
   const selectedAfterRemove = await page.locator('.day-formal-plan-item')
     .filter({ has: page.getByRole('button', { name: previous, exact: true }) }).getAttribute('data-selected');

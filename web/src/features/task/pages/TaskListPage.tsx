@@ -1,3 +1,4 @@
+import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
@@ -54,7 +55,6 @@ export function TaskListPage({ search, change }: {
   const createTrigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const focusedRow = useRef<{ element: HTMLElement; neighbors: string[] }>(undefined);
   const [created, setCreated] = useState<{ taskId: string; name: string }>();
   const createdVisibility = created && tasks.isSuccess && !tasks.isPlaceholderData
     ? items.some(item => item.taskId === created.taskId) : undefined;
@@ -88,25 +88,7 @@ export function TaskListPage({ search, change }: {
     }
   }, [deletedTask, router, tasks.data, tasks.isFetching, tasks.isPlaceholderData, selectedId, view, empty, allTasks.isPending]);
 
-  useLayoutEffect(() => {
-    const previous = focusedRow.current;
-    if (!previous || previous.element.isConnected) return;
-    focusedRow.current = undefined;
-    if (document.activeElement === document.body) focusTask(previous.neighbors);
-  }, [tasks.data]);
-
-  useEffect(() => {
-    function releaseRow(event: Event) {
-      const element = focusedRow.current?.element;
-      if (element && event.target instanceof Node && !element.contains(event.target)) focusedRow.current = undefined;
-    }
-    document.addEventListener('focusin', releaseRow);
-    document.addEventListener('pointerdown', releaseRow);
-    return () => {
-      document.removeEventListener('focusin', releaseRow);
-      document.removeEventListener('pointerdown', releaseRow);
-    };
-  }, []);
+  const focusedRow = useRemovedListFocus<string[]>(true, focusTask);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -180,7 +162,7 @@ export function TaskListPage({ search, change }: {
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
       createAction={<CreateIndependentTaskDialog trigger={createTrigger} readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
         disabled={tasks.isError || tasks.isPending} tags={tagOptions} onCreated={task => void revealCreated(task)} />}
-      onFocus={(event, id) => { focusedRow.current = { element: event.currentTarget, neighbors: neighbors(id) }; }} />
+      onFocus={(event, id) => { focusedRow.current = { element: event.currentTarget, view: neighbors(id) }; }} />
     <p className="sr-only" role="status">{createdVisibility ? '已新建独立任务' : ''}</p>
     <aside className="panel task-toast" hidden={!showCreationNotice} inert={!showCreationNotice}>
       <p role="status">已新建独立任务，不在当前筛选结果中</p>

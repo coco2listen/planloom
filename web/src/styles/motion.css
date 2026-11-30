@@ -74,7 +74,7 @@
     transition: scale 100ms cubic-bezier(.23,1,.32,1), background-color 100ms ease;
     &:active:not(:disabled, [aria-disabled="true"]) { scale: .98; transition-duration: 0s; }
   }
-  html[data-input="pointer"] :where(.ui-detail-list > summary svg, [data-slot="switch-thumb"]) {
+  html[data-input="pointer"] :where([data-slot="switch-thumb"]) {
     transition-duration: 120ms;
     transition-property: transform, translate;
     transition-timing-function: cubic-bezier(.77,0,.175,1);

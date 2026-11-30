@@ -97,7 +97,7 @@ test('响应丢失后仅重新读回，失败和 UNKNOWN 都保留待核实状�
     reads++
     if (reads === 1) {
       await route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
-        code: 'INTERNAL_ERROR', detail: '测试读回失败',
+        type: 'urn:planloom:problem:internal-error', status: 500, title: '内部错误', code: 'INTERNAL_ERROR', detail: '测试读回失败',
       } })
     } else if (reads === 2) {
       const response = await forwardRuntime(route)
@@ -143,7 +143,7 @@ test('本地服务分别显示加载、读取失败和重试恢复', async ({ pa
   await page.route('**/api/settings/runtime', async route => {
     await failure
     await route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
-      code: 'INTERNAL_ERROR', detail: '测试读取失败',
+      type: 'urn:planloom:problem:internal-error', status: 500, title: '内部错误', code: 'INTERNAL_ERROR', detail: '测试读取失败',
     } })
   }, { times: 1 })
   await page.goto(service.url + '/settings?category=local-service')
@@ -317,8 +317,8 @@ test('写入失败、launchctl 失败和超时各自显示原因与实际方式'
     await page.route('**/api/settings/runtime/launch-mode', route => {
       writes++
       return route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
-        code: 'LAUNCH_MODE_UPDATE_FAILED',
-        launchModeFailure: { reason, actualMode, ...(actualMode !== 'UNKNOWN' ? { path: configFile } : {}) },
+        type: 'urn:planloom:problem:launch-mode-update-failed', status: 500, title: '启动方式更新失败',
+        code: 'LAUNCH_MODE_UPDATE_FAILED', launchModeFailure: { reason, actualMode, ...(actualMode !== 'UNKNOWN' ? { path: configFile } : {}) },
       } })
     })
     const stopReadBack = (route: Route) => route.abort()

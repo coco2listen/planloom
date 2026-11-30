@@ -28,12 +28,14 @@ import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type Execut
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
 import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage,
   isDeletedResource, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
-import { displayBusinessTime, displayDuration, displayRange, displayTime, displayTimelineRange, formatLocal } from '../../dayplan/components/DayFrame';
+import { displayBusinessTime, displayDuration, displayRange, displayTime, displayTimelineRange, formatLocal } from '../../../lib/business-time';
 import type { Problem } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { useGetDayReview } from '../../dayreview/api/dayreview';
 import { useDayWorkspace } from '../../dayplan/hooks/useDayCommandRecovery';
+import '../../../components/common/list-filters.css';
+import '../../dayplan/components/day.css';
 import './ExecutionDetails.css';
 
 type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedActivityVO; item?: never };

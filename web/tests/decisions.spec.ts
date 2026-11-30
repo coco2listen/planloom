@@ -299,3 +299,20 @@ test('决策读取失败后可原地重读，引用目标退出后仍可回看�
       confirmed.dependsOn.map((item: { question: string }) => item.question)], overflow,
   }, null, 2) + '\n').toMatchSnapshot('decisions-narrow-read-recovery.json')
 })
+
+test('读取决策期间显示使用主题背景的三个骨架', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const release = Promise.withResolvers<void>()
+  await page.route('**/api/decisions', async route => {
+    await release.promise
+    await route.continue()
+  })
+  await page.goto(service.url + '/rules#decisions')
+  const loading = page.getByRole('status', { name: '正在读取决策' })
+  await loading.waitFor()
+  const backgrounds = await loading.locator('span').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).backgroundColor))
+  release.resolve()
+  await loading.waitFor({ state: 'hidden' })
+  expect(JSON.stringify(backgrounds) + '\n').toMatchSnapshot('decision-loading-background.json')
+})

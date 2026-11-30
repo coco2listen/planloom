@@ -1,15 +1,10 @@
-import { createContext, useContext, useEffect, useEffectEvent, useRef } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { healthQueryKey, request, serviceUnavailable } from '../../../lib/http';
-import type { HealthVO } from '../types/health';
+import { healthQueryKey, request, serviceUnavailable } from '../lib/http';
+import type { HealthVO } from '../features/settings/types/health';
 
-export { healthQueryKey } from '../../../lib/http';
-
-export const WorkspaceAdmissionContext = createContext<{
-  generation: number;
-  readOnly: boolean;
-  workspace?: { pid: number; path: string };
-}>({ generation: 0, readOnly: false });
+import { WorkspaceAdmissionContext } from './workspace-admission';
+export { healthQueryKey } from '../lib/http';
 
 export function getHealth(signal?: AbortSignal) {
   return request<HealthVO>(healthQueryKey[0], { signal });

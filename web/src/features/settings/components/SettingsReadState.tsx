@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '../../../components/reui/alert';
 import { Button } from '../../../components/ui/button';
-import { useServiceUnavailable } from '../api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import './SettingsReadState.css';
 
 type SettingsReadStateProps = {

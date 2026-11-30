@@ -8,7 +8,7 @@ import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { ProblemError, TransportError } from '../../../lib/http';
-import { useOnServiceRecovery } from '../../settings/api/health';
+import { useOnServiceRecovery } from '../../../app/service-health';
 import { SettingsPathRow, shortSettingsPath } from '../../settings/components/SettingsPathRow';
 import { SettingsReadState } from '../../settings/components/SettingsReadState';
 import {

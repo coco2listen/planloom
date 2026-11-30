@@ -49,7 +49,7 @@ export function useRouteDeletion(goalId?: string) {
     const [row, space] = await Promise.all([readTarget(target, signal), readSpace(signal)]);
 
     if (!row) throw new Error('该对象已从目标路线移除');
-    const result = (await request<DeletionPreview>(path(target) + '/deletion-preview', { method: 'POST', signal })).data.data;
+    const result = (await request<DeletionPreview>(path(target) + '/deletion-preview', { method: 'POST', readOnly: true, signal })).data.data;
     return { result, version: row.version, name: row.name, space };
   }
 

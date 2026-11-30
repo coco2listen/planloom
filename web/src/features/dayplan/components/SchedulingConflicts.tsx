@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { notSchedulableReasons } from '../../task/types/task';
 import type { SchedulingConflictType, SchedulingConflictVO } from '../types/dayplan';
-import { displayDuration, displayRange, displayTime } from './DayFrame';
+import { displayDuration, displayRange, displayTime } from '../../../lib/business-time';
 
 export const schedulingConflictLabels: Record<SchedulingConflictType, string> = {
   TIME_OVERLAP: '计划时段重叠',

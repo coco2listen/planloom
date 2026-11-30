@@ -3,7 +3,7 @@ import type { KeyboardEventHandler, ReactNode } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import type { UnplannedActivityVO } from '../../execution/types/execution';
 import type { DayPlanItemVO, FreeSlotVO, ScheduleTrackSegmentVO } from '../types/dayplan';
-import { displayTimelineRange } from './DayFrame';
+import { displayTimelineRange } from '../../../lib/business-time';
 import './ordered-day.css';
 
 export type ScheduleEntry = {

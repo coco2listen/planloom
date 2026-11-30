@@ -10,12 +10,12 @@ import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { readEditorSelection, restoreEditorSelection, type EditorSelection } from '../../../lib/editorDraft';
 import type { Problem } from '../../../types/api';
 import { taskStatuses } from '../../task/types/task';
-import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
+import { displayBusinessTime, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import {
   checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest, useDayWorkspace,
   type DayCommandRecovery, type DayRequest,

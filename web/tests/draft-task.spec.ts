@@ -588,6 +588,9 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
     playwright.push({ width: viewport.width,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
   }
+  const dueColors = () => page.locator('.draft-due-rounds small').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).color))
+  const eligibleColors = await dueColors()
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const form = page.getByRole('dialog', { name: '新增计划项' })
   await form.getByRole('radio', { name: /到期复习/ }).check()
@@ -601,6 +604,9 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
   const blocked = await read<DraftVO>('GET', draftPath)
   await page.reload()
   await page.getByText('上级任务已暂停或已取消', { exact: true }).first().waitFor()
+  await page.locator('.draft-due-rounds small').filter({ hasText: '不可排程' }).waitFor()
+  expect(JSON.stringify({ eligible: eligibleColors, blocked: await dueColors() }) + '\n')
+    .toMatchSnapshot('draft-due-rounds-colors.json')
   const results = [notCurrent, crossDate, wrongTask, wrongKind]
   expect(JSON.stringify({
     web: brief(saved), mcp: brief(all), errors: results.map(row => [row.status, row.body.code]),

@@ -52,7 +52,7 @@
 .goal-lifecycle-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; }
 .goal-lifecycle-controls { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .goal-lifecycle-heading .goal-lifecycle-controls > button { min-height: 30px; padding-block: 4px; line-height: 20px; }
-.goal-milestone-actions { display: inline-flex; align-items: center; flex-wrap: wrap; width: 100%; gap: .5rem; margin-block: .5rem; }
+.goal-milestone-actions { display: inline-flex; align-items: center; flex-wrap: wrap; width: 100%; }
 .goal-milestone-actions:empty { display: none; }
 .app-dialog.goal-lifecycle-dialog {
   display: grid; width: min(518px, calc(100vw - 2rem)); padding: 23px;

@@ -1,5 +1,5 @@
 import { useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';

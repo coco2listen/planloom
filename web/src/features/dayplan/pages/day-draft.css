@@ -165,7 +165,7 @@ body:has(.day-draft-page[data-task-draft-unconfigured]) { background: var(--colo
 }
 
 .draft-due-rounds small {
-  color: var(--muted-foreground);
+  color: var(--color-muted-foreground);
 }
 
 .draft-revisions > summary {

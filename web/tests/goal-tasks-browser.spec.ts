@@ -285,7 +285,8 @@ test('目标内容保留，关联任务区显示加载、读取失败和重试�
   const gate = new Promise<void>(resolve => { release = resolve })
   await page.route(listRequest, async route => {
     await gate
-    await route.fulfill({ status: 503, contentType: 'application/problem+json', json: { detail: '暂时无法读取关联任务' } })
+    await route.fulfill({ status: 503, contentType: 'application/problem+json',
+      json: { type: 'urn:planloom:problem:internal-error', status: 503, code: 'INTERNAL_ERROR', title: '暂时无法读取关联任务' } })
   })
   await page.goto(service.url + '/goals/' + goalId)
   const area = page.getByRole('region', { name: '关联任务', exact: true })

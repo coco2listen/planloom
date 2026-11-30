@@ -253,3 +253,24 @@ test.describe('目标卡片的新版排版', () => {
     }, null, 2) + '\n').toMatchSnapshot('goal-list-boards.json');
   });
 });
+
+test('目标与任务入口可恢复损坏的列表快照，并一致处理日期范围', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('planloom:goals:view', '{}');
+    sessionStorage.setItem('planloom:tasks:view:comparison', '{"selected":"1","scroll":5,"search":[],"neighbors":42}');
+  });
+
+  const results = [];
+  for (const section of ['goals', 'tasks']) {
+    for (const date of ['2026-02-30', '2028-02-29']) {
+      const received = page.waitForRequest(request => new URL(request.url()).pathname === '/api/' + section);
+      const query = new URLSearchParams({ deadline: 'RANGE', deadlineFrom: date, deadlineTo: date });
+      await page.goto(service.url + '/' + section + '?' + query);
+      await page.getByRole('heading', { name: section === 'goals' ? '目标' : '任务', exact: true }).waitFor();
+      const params = new URL((await received).url()).searchParams;
+      results.push({ section, date, filter: Object.fromEntries([...params].filter(([key]) => key.startsWith('deadline'))) });
+    }
+  }
+  expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('list-view-restoration-date-range.json');
+});

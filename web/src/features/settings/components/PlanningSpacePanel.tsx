@@ -16,7 +16,7 @@ import { ProblemError } from '../../../lib/http';
 import { cancelRelocation, planningSpaceProcessQueryKey, planningSpaceQueryKey, scheduleRelocation, type useGetPlanningSpace } from '../../setup/api/setup';
 import type { PlanningSpaceVO, RelocationVO } from '../../setup/types/setup';
 import type { ApiResponse } from '../../../types/api';
-import { healthQueryKey } from '../api/health';
+import { healthQueryKey } from '../../../app/service-health';
 import type { HealthVO } from '../types/health';
 import type { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { SettingsPathCopy, SettingsPathRow, shortSettingsPath } from './SettingsPathRow';

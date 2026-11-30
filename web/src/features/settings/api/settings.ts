@@ -52,7 +52,7 @@ export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO,
 export function readBusinessDaySettingsResult(payload: UpdateBusinessDaySettingsDTO, headers: HeadersInit) {
   const json = updateBusinessDaySettingsSchema.parse(payload);
   return request<BusinessDaySettingsOutcomeVO | null>(businessDaySettingsQueryKey[0] + '/result', {
-    method: 'POST', json, headers,
+    method: 'POST', readOnly: true, json, headers,
   });
 }
 

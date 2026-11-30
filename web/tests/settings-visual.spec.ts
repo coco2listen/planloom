@@ -329,7 +329,8 @@ test('重启明确失败后可重新提交，断开连接后只读回健康状�
     posts++;
     if (posts === 1) {
       return route.fulfill({ status: 500, contentType: 'application/problem+json',
-        json: { code: 'SERVICE_RESTART_FAILED', detail: '无法准备本地服务重启。' } });
+        json: { type: 'urn:planloom:problem:service-restart-failed', status: 500, title: '服务重启失败',
+          code: 'SERVICE_RESTART_FAILED', detail: '无法准备本地服务重启。' } });
     }
     disconnected = true;
     return route.abort();

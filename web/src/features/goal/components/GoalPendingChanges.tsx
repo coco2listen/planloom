@@ -8,7 +8,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { usePendingChangeReview } from '../../pendingchange/api/pending-changes';
 import type { PendingChangeAction } from '../../pendingchange/types/pending-change';
 import { historyDate } from '../../audit/components/history-display';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { goalStatuses, milestoneStatuses, phaseStatuses, type Milestone, type Phase } from '../types/goal';
 import { EvidenceConditions } from './OutcomeEvidence';
 import { LifecycleImpactContent } from './GoalLifecycleActions';

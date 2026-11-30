@@ -98,7 +98,7 @@ body:has(.task-detail-page) { background: var(--color-background); }
 .task-relation-group li a { grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; padding: 8px 13px; min-height: 44px; color: inherit; }
 .task-relation-group li:first-child a { border-start-start-radius: 10px; border-start-end-radius: 10px; }
 .task-relation-group li:last-child a { border-end-start-radius: 10px; border-end-end-radius: 10px; }
-.task-relation-group li a:focus-visible { color: inherit; background: transparent; outline: 1px solid var(--relation-outline); outline-offset: -1px; }
+.task-relation-group li a:focus-visible { color: inherit; background: transparent; outline: solid var(--relation-outline); }
 @media (hover: hover) and (pointer: fine) {
   .task-relation-group li a:hover { color: inherit; background: transparent; outline: 1px solid var(--relation-outline); outline-offset: -1px; }
 }

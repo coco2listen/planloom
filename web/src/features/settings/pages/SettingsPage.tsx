@@ -4,12 +4,13 @@ import { DesignConnectionBanner } from '../../../components/common/DesignFeedbac
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { useRestartLocalService } from '../hooks/useRestartLocalService';
 import { useGetPlanningSpace } from '../../setup/api/setup';
-import { useGetHealth, useServiceUnavailable, WorkspaceAdmissionContext } from '../api/health';
+import { useGetHealth, useServiceUnavailable } from '../../../app/service-health';
+import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { BusinessDayPanel } from '../components/BusinessDayPanel';
 import { PlanningSpacePanel } from '../components/PlanningSpacePanel';
 import { RuntimePanel } from '../components/RuntimePanel';
 import { IntegrationPanel } from '../../integration/components/IntegrationPanel';
-import { Route, type SettingsCategory } from '../../../routes/settings';
+import type { SettingsCategory } from '../../../routes/settings';
 import './SettingsPage.css';
 
 const sections: ReadonlyArray<{ category: SettingsCategory; title: string }> = [
@@ -30,9 +31,10 @@ function anchorPosition(section: HTMLElement) {
   };
 }
 
-export function SettingsPage() {
-  const { category } = Route.useSearch();
-  const navigate = Route.useNavigate();
+export function SettingsPage({ category, onCategoryChange }: {
+  category?: SettingsCategory;
+  onCategoryChange: (category: SettingsCategory, options?: { replace?: boolean; resetScroll?: boolean }) => void;
+}) {
   const health = useGetHealth();
   const restart = useRestartLocalService(health.data?.data.data.pid);
   const planningSpace = useGetPlanningSpace();
@@ -72,7 +74,7 @@ export function SettingsPage() {
       return;
     }
     const target = enteredDegraded ? 'data' : category;
-    if (enteredDegraded) void navigate({ search: { category: 'data' }, replace: true });
+    if (enteredDegraded) onCategoryChange('data', { replace: true });
     if (enteredDegraded || category !== previous) {
       if (target) {
         enteringAnchor.current = target;
@@ -89,12 +91,12 @@ export function SettingsPage() {
       window.scrollTo(0, 0);
       setActive('business-day');
     }
-  }, [category, degraded, navigate]);
+  }, [category, degraded, onCategoryChange]);
 
   const syncScrolledCategory = useEffectEvent((next: SettingsCategory) => {
     if (next === category || scrollSelection.current === next) return;
     scrollSelection.current = next;
-    void navigate({ search: { category: next }, replace: true, resetScroll: false });
+    onCategoryChange(next, { replace: true, resetScroll: false });
   });
 
   useLayoutEffect(() => {
@@ -187,7 +189,7 @@ export function SettingsPage() {
               event.preventDefault();
               scrollSelection.current = undefined;
               if (category === key) jumpTo(key, true);
-              else void navigate({ search: { category: key }, resetScroll: false });
+              else onCategoryChange(key, { resetScroll: false });
             }}>
             <span>{title}</span>
             {key === active && <ChevronRight className="settings-active-chevron" size={14} aria-hidden="true" />}

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { usePlanVersions } from '../api/dayplan';
-import { displayRange, formatLocal } from './DayFrame';
+import { displayRange, formatLocal } from '../../../lib/business-time';
 import './plan-versions.css';
 
 export function PlanVersions({ date, zone, close, select, inDrawer = false }: {

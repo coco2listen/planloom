@@ -21,8 +21,7 @@
 @media (hover: hover) and (pointer: fine) {
   .day-track-free:enabled:hover { color: var(--color-primary); border-color: var(--color-primary); }
 }
-.day-track-free:disabled { border-color: transparent; background: transparent; }
-.day-track-free:disabled { cursor: default; }
+.day-track-free:disabled { border-color: transparent; background: transparent; cursor: default; }
 .day-slot [tabindex] { display: grid; place-items: center; }
 .day-track-continuations { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-xs); }
 .day-track-continuations span { display: block; }
@@ -360,10 +359,8 @@ body:has(.day-plan-page) { background: var(--color-background); }
 }
 .day-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .day-note-actions { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; }
-.day-note-actions:not([open]):not(:focus-within) { opacity: 0; }
-.day-note:focus-within .day-note-actions { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
-  .day-note:hover .day-note-actions { opacity: 1; }
+  .day-note:not(:hover):not(:focus-within) .day-note-actions:not([open]) { opacity: 0; }
 }
 .day-plan-time { justify-content: space-between; min-height: 28px; }
 .day-selected-item .day-item-reason h3 {

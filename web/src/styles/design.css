@@ -313,28 +313,7 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 
 .ui-field-value { min-width: 0; overflow-wrap: anywhere; }
 .ui-field-action { display: flex; align-items: center; gap: var(--spacing-ui-2); flex: none; }
-.ui-field-copy, .ui-detail-list > summary { color: var(--color-accent-foreground); }
+.ui-field-copy { color: var(--color-accent-foreground); }
 @media (hover: hover) and (pointer: fine) {
   .ui-field-copy:hover { color: var(--color-ui-primary); }
 }
-
-.ui-detail-list > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-ui-1);
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
-}
-.ui-detail-list > summary::-webkit-details-marker { display: none; }
-.ui-detail-collapse, .ui-detail-list[open] .ui-detail-expand { display: none; }
-.ui-detail-list[open] .ui-detail-collapse { display: inline; }
-.ui-detail-list[open] > summary svg { transform: rotate(180deg); }
-.ui-detail-list > .details-list {
-  margin-block-start: var(--spacing-ui-2);
-  padding: var(--spacing-ui-2) var(--spacing-ui-3);
-  border-radius: var(--radius-ui-md);
-  background: var(--color-ui-canvas);
-}
-.ui-detail-list .details-list > div { border: 0; }
-.ui-detail-list .ui-field-row > dd { justify-content: flex-start; }

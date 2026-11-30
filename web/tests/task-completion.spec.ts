@@ -53,7 +53,7 @@ test('任务完成与撤销共用对话框外壳，并在回执后只重试读�
   await page.route('**/api' + path, async route => {
     if (writes && !allowReadBack) {
       await route.fulfill({ status: 503, contentType: 'application/problem+json',
-        json: { title: '暂时无法读取', status: 503, detail: '暂时无法读取' } });
+        json: { type: 'urn:planloom:problem:internal-error', code: 'INTERNAL_ERROR', title: '暂时无法读取', status: 503 } });
     } else {
       await route.continue();
     }

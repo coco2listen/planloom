@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
 import { transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
