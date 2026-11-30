@@ -147,6 +147,20 @@ function readOptionalFile(path: string) {
   }
 }
 
+function linkedWorktreeMainDirectory(worktree: string) {
+  const { status, stdout } = spawnSync('/usr/bin/git', ['-C', worktree, 'worktree', 'list', '--porcelain', '-z'], {
+    env: { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    encoding: 'utf-8',
+    timeout: 1000,
+    killSignal: 'SIGKILL',
+    maxBuffer: 128 * 1024,
+  });
+  if (status !== 0) return undefined;
+  const [main, ...linked] = stdout.split('\0\0').map(entry => entry.split('\0')[0]);
+  if (!main.startsWith('worktree ') || !linked.includes('worktree ' + worktree)) return undefined;
+  return main.slice('worktree '.length);
+}
+
 function saveAtomically(path: string, content: Buffer, previous: Buffer | undefined, mode = 0o600) {
   if (previous?.equals(content)) return;
   const temporaryDirectory = mkdtempSync(join(dirname(path), '.planloom-integration-'));
@@ -514,7 +528,7 @@ class IntegrationInstaller {
   #releaseManifest() {
     const bytes = readOptionalFile(join(this.#app, integrationManifest));
     if (!bytes) {
-      if (isFile(join(this.#app, 'local/dist/integration-release.js'))) {
+      if (lstatSync(join(this.#app, 'local/dist/integration-release.js'), { throwIfNoEntry: false })) {
         throw new InstallerError('INVALID_INTEGRATION_RELEASE');
       }
       return undefined;
@@ -607,10 +621,12 @@ class IntegrationInstaller {
       if (!source) return false;
       const projects = record(configData(source, true).projects);
       if (projects && Object.hasOwn(projects, project)) return record(projects[project])?.trust_level === 'trusted';
-      // Codex 0.169.0 优先匹配工作目录，再查找 Git 仓库根。
-      for (let parent = dirname(project); parent !== dirname(parent); parent = dirname(parent)) {
-        if (lstatSync(join(parent, '.git'), { throwIfNoEntry: false })) {
-          return record(projects?.[parent])?.trust_level === 'trusted';
+      // 独立仓库使用最近的 Git 根，已登记的 linked worktree 使用主工作树。
+      for (let directory = project; directory !== dirname(directory); directory = dirname(directory)) {
+        const marker = lstatSync(join(directory, '.git'), { throwIfNoEntry: false });
+        if (marker) {
+          const main = marker.isFile() ? linkedWorktreeMainDirectory(directory) : undefined;
+          return record(projects?.[main ?? directory])?.trust_level === 'trusted';
         }
       }
       return false;
@@ -774,13 +790,12 @@ class IntegrationInstaller {
     if (current.state === 'UNKNOWN') return failure(item, 'EXECUTION_FAILED');
     if (current.state === 'INSTALLED') return { ...item, outcome: 'ALREADY_INSTALLED' };
 
-    let written = false;
-    let timedOut = false;
+    let writeResult: 'written' | 'timed-out' | 'failed' = 'failed';
     try {
       if (item.client === 'CODEX') {
-        written = this.#writeCodex(item, project, node);
+        writeResult = this.#writeCodex(item, project, node) ? 'written' : 'failed';
       } else {
-        ({ written, timedOut } = this.#writeClaude(project, program.programPath, node));
+        writeResult = this.#writeClaude(project, program.programPath, node);
       }
     } catch {
       // 写入返回失败时仍读回可观察结果。
@@ -792,8 +807,8 @@ class IntegrationInstaller {
       return { ...item, outcome: 'INSTALLED' };
     }
     if (actual.state === 'CONFLICT' && !actual.outdated) return { ...item, outcome: 'CONFLICT', conflict: actual.conflict };
-    if (written) return { ...item, outcome: 'UNCONFIRMED' };
-    return failure(item, timedOut ? 'TIMEOUT' : 'EXECUTION_FAILED');
+    if (writeResult === 'written') return { ...item, outcome: 'UNCONFIRMED' };
+    return failure(item, writeResult === 'timed-out' ? 'TIMEOUT' : 'EXECUTION_FAILED');
   }
 
   #ownsClaudeRegistration(project: string, registration: unknown) {
@@ -802,11 +817,11 @@ class IntegrationInstaller {
     return Array.isArray(owned) && owned.some(entry => isDeepStrictEqual(entry, registration));
   }
 
-  #writeClaude(project: string, program: string, node: string) {
+  #writeClaude(project: string, program: string, node: string): 'written' | 'timed-out' | 'failed' {
     const { path, info } = this.#mcpFile('CLAUDE_CODE', project);
     const previous = readOptionalFile(path);
     const existing = previous && record(configData(previous, false).mcpServers)?.[serverName];
-    if (existing !== undefined && !this.#ownsClaudeRegistration(project, existing)) return { written: false, timedOut: false };
+    if (existing !== undefined && !this.#ownsClaudeRegistration(project, existing)) return 'failed';
     // 官方 CLI 会重排 .mcp.json，并移除 mcpServers 之外的字段。只取其生成的 Planloom 注册。
     const staging = mkdtempSync(join(this.#app, '.integration-claude-project-'));
     try {
@@ -814,11 +829,11 @@ class IntegrationInstaller {
       const result = this.#callClaude(program,
         ['mcp', 'add', '--scope', 'project', '--transport', 'stdio', serverName, ...environment, '--', node, this.#entry],
         staging);
-      const outcome = { written: result.status === 0, timedOut: errorCode(result.error) === 'ETIMEDOUT' };
+      const incomplete = errorCode(result.error) === 'ETIMEDOUT' ? 'timed-out' : 'failed';
       const generated = readOptionalFile(fixedFile(staging, '.mcp.json').path);
-      if (!generated) return outcome;
+      if (!generated) return incomplete;
       const entry = record(configData(generated, false).mcpServers)?.[serverName];
-      if (claudeRegistration(entry, node, this.#entry, this.#isolation).state !== 'INSTALLED') return outcome;
+      if (claudeRegistration(entry, node, this.#entry, this.#isolation).state !== 'INSTALLED') return incomplete;
       const content = writeClaudeRegistration(previous, entry);
       configData(content, false);
       this.#mcpFile('CLAUDE_CODE', project);
@@ -827,7 +842,7 @@ class IntegrationInstaller {
       saveRecord(receipt, existing === undefined ? [entry] : [existing, entry]);
       saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
       saveRecord(receipt, [entry]);
-      return outcome;
+      return 'written';
     } finally {
       rmSync(staging, { recursive: true, force: true });
     }
@@ -937,13 +952,14 @@ class IntegrationInstaller {
           failed = true;
         }
       }
-      saveRecord(this.#receiptPath(item, project, true), { digest, owned: Object.fromEntries([...owned].sort()) });
+      try {
+        saveRecord(this.#receiptPath(item, project, true), { digest, owned: Object.fromEntries([...owned].sort()) });
+      } catch {
+        return failure(item, 'EXECUTION_FAILED', 'Skill 链接可能已更新，但安装回执未能保存。');
+      }
       const after = this.#skillStatus(item.client, project);
       if (after.conflicts[0]) return { ...item, outcome: 'CONFLICT', conflict: after.conflicts[0] };
-      if (after.state === 'INSTALLED') {
-        const changed = checks.some(({ check }) => check.state !== 'INSTALLED') || obsolete.length || receipt.digest !== digest;
-        return { ...item, outcome: changed ? 'INSTALLED' : 'ALREADY_INSTALLED' };
-      }
+      if (after.state === 'INSTALLED') return { ...item, outcome: 'INSTALLED' };
       return failed ? failure(item, 'EXECUTION_FAILED') : { ...item, outcome: 'UNCONFIRMED' };
     } catch {
       return failure(item, 'VERIFICATION_FAILED', '无法核对发行包或已安装的 Skill 文件。');

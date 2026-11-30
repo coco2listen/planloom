@@ -6,7 +6,9 @@ import {
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { lockLocalFile } from './local-file-lock.js';
+import { inspectLaunchJob, readOwnedLaunchConfiguration } from './launchd.js';
 
 const label = 'com.planloom.local';
 const payload = ['server.jar', 'local', 'skills'] as const;
@@ -20,9 +22,9 @@ function validateRuntime(program: string, args: string[], version: RegExp, name:
     fail('RUNTIME_PATH_INVALID', name + ' 的入口已失效：' + program);
   }
   const resolved = spawnSync(program, args, { encoding: 'utf8', timeout: 5000 });
-  const output = (resolved.stdout + resolved.stderr).trim();
+  const output = ((resolved.stdout ?? '') + (resolved.stderr ?? '')).trim();
   if (resolved.status !== 0 || !version.test(output)) {
-    fail('RUNTIME_VERSION_INVALID', '无法验证 ' + name + '：' + program);
+    fail('RUNTIME_VERSION_INVALID', '无法验证 ' + name + '：' + program + (output ? '\n' + output : ''));
   }
   return output.split('\n')[0];
 }
@@ -42,8 +44,9 @@ function ensureLink(path: string, target: string) {
   const entry = lstatSync(path, { throwIfNoEntry: false });
   if (!entry) symlinkSync(target, path);
   else if (!entry.isSymbolicLink() || readlinkSync(path) !== target) {
-    fail('INSTALL_PATH_CONFLICT', '已有其他文件：' + path);
+    return false;
   }
+  return true;
 }
 
 function escapeXml(value: string) {
@@ -76,19 +79,13 @@ function plist(home: string, app: string, java: string, logs: string, login: boo
 async function checkStopped(port: number, manual: string, automatic: string) {
   const domain = 'gui/' + process.getuid!();
   const target = domain + '/' + label;
-  const job = spawnSync('/bin/launchctl', ['print', target], {
-    encoding: 'utf8', timeout: 5000,
-  });
-  if (job.error || (job.status !== 0 && !job.stderr?.includes('Could not find service'))) {
-    fail('SERVICE_UNKNOWN', '无法确认 launchd 作业的状态。');
-  }
-  if (job.status === 0) {
-    const state = /^\tstate = (.+)$/mu.exec(job.stdout)?.[1];
-    if ((state !== 'not running' && state !== 'exited') || /^\tpid = \d+$/mu.test(job.stdout)) {
+  const job = inspectLaunchJob(target, [manual, automatic], 5000);
+  if (job === undefined) fail('SERVICE_UNKNOWN', '无法确认 launchd 作业的状态。');
+  if (job) {
+    if ((job.state !== 'not running' && job.state !== 'exited') || job.pid !== undefined) {
       fail('SERVICE_RUNNING', '请先停止运行中的 Planloom 并确认退出后再安装。');
     }
-    const path = /^\tpath = (.+)$/mu.exec(job.stdout)?.[1];
-    if (path !== manual && path !== automatic) fail('SERVICE_UNKNOWN', '无法确认 launchd 作业属于本次安装。');
+    if (!job.path) fail('SERVICE_UNKNOWN', '无法确认 launchd 作业属于本次安装。');
   }
   const listener = createServer();
   await new Promise<void>((resolve, reject) => {
@@ -100,27 +97,17 @@ async function checkStopped(port: number, manual: string, automatic: string) {
     if (error.code === 'EADDRINUSE') fail('PORT_IN_USE', '端口 ' + port + ' 已有监听进程。');
     fail('SERVICE_UNKNOWN', '无法核实服务端口 ' + port + '。');
   });
-  return job.status === 0 ? target : undefined;
+  return job ? target : undefined;
 }
 
 function existingLoginConfiguration(path: string, app: string) {
   const file = lstatSync(path, { throwIfNoEntry: false });
   if (!file) return false;
-  if (file.isFile()) {
-    const read = spawnSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', path], {
-      encoding: 'utf8', timeout: 5000,
-    });
-    if (read.status === 0) {
-      const config = JSON.parse(read.stdout);
-      if (config.Label === label && config.RunAtLoad === true && config.KeepAlive === undefined &&
-          config.WorkingDirectory === app && Array.isArray(config.ProgramArguments) &&
-          config.ProgramArguments.at(-1) === join(app, 'server.jar')) return true;
-    }
-  }
+  if (file.isFile() && readOwnedLaunchConfiguration(path, label, app, true, 5000)) return true;
   fail('INSTALL_PATH_CONFLICT', '已有其他启动配置：' + path);
 }
 
-async function install([release, javaPath, codex, claude, node = process.execPath]: string[]) {
+async function install(release: string, javaPath: string, codex?: string, claude?: string, node = process.execPath) {
   if (Object.entries(process.env).some(([key, value]) =>
     key === 'PLANLOOM_HOME' || key.startsWith('PLANLOOM_TEST_')
       || key === 'SPRING_PROFILES_ACTIVE' && value?.split(/[,\s]+/u).includes('test'))) {
@@ -134,7 +121,7 @@ async function install([release, javaPath, codex, claude, node = process.execPat
   }
   const java = realpathSync(javaPath);
   const javaVersion = validateRuntime(java, ['-version'], /\bversion "25(?:[.+\-"])/u, 'Java 25');
-  const nodeVersion = validateRuntime(node, ['--version'], /^v24\./u, 'Node 24');
+  const nodeVersion = validateRuntime(node, [fileURLToPath(new URL('../bin/check-node.cjs', import.meta.url))], /^v\d+\.\d+\.\d+$/u, 'Node');
   for (const [name, program] of Object.entries({ codex, claude })) {
     if (program) validateRuntime(program, ['--version'], /\d+\.\d+/u, name);
   }
@@ -167,7 +154,10 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     }
     try {
       for (const name of payload) cpSync(join(release, name), join(directory, name), { recursive: true, verbatimSymlinks: true });
-      for (const name of payload) ensureLink(join(app, name), join('current', name));
+      for (const name of payload) {
+        const path = join(app, name);
+        if (!ensureLink(path, join('current', name))) fail('INSTALL_PATH_CONFLICT', '已有其他文件：' + path);
+      }
       // launchd 保留已加载的参数，即使同一路径的 plist 已更新。
       if (loadedJob && spawnSync('/bin/launchctl', ['bootout', loadedJob], { timeout: 5000 }).status !== 0) {
         fail('SERVICE_UNKNOWN', '无法卸载已停止的 Planloom 作业。');
@@ -192,14 +182,17 @@ async function install([release, javaPath, codex, claude, node = process.execPat
     console.log('已安装 Planloom 到 ' + app + '。');
     if (previous) console.log('若 Codex 仍打开，请重启 Codex，再在原项目调用 Planloom 的 get_health。');
     const cli = join(app, 'local/bin/planloom');
-    if (statSync(cli, { throwIfNoEntry: false })?.isFile()) {
-      const bin = join(home, '.local/bin');
-      mkdirSync(bin, { recursive: true });
-      try {
-        ensureLink(join(bin, 'planloom'), cli);
-      } catch {
-        console.warn('保留已有的命令行入口。请直接运行：' + cli);
+    try {
+      if (statSync(cli, { throwIfNoEntry: false })?.isFile()) {
+        const bin = join(home, '.local/bin');
+        mkdirSync(bin, { recursive: true });
+        if (!ensureLink(join(bin, 'planloom'), cli)) {
+          console.warn('保留已有的命令行入口。请直接运行：' + cli);
+        }
       }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? 'UNKNOWN';
+      console.warn('无法建立命令行入口（' + code + '）。请直接运行：' + cli);
     }
     console.log(javaVersion + '（' + java + '）');
     console.log('Node ' + nodeVersion + '（' + node + '）');
@@ -209,7 +202,9 @@ async function install([release, javaPath, codex, claude, node = process.execPat
 }
 
 try {
-  await install(process.argv.slice(2));
+  const [release, javaPath, codex, claude, node] = process.argv.slice(2);
+  if (!release || !javaPath) fail('INSTALL_ARGUMENTS_INVALID', '用法：install-planloom <release> <javaPath> [codex] [claude] [node]');
+  await install(release, javaPath, codex, claude, node);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

@@ -24,9 +24,9 @@ if [[ "$node_path" != /* || ! -f "$node_path" || ! -x "$node_path" ]]; then
   exit 1
 fi
 
-node_version=$("$node_path" --version 2>/dev/null)
-if [[ "$node_version" != v24.* ]]; then
-  print -r -- '{"error":"NODE_VERSION_INVALID","detail":"运行 AI 集成安装器需要 Node 24。"}'
+node_version=$("$node_path" "${0:A:h}/local/bin/check-node.cjs")
+if [[ $? -ne 0 ]]; then
+  print -r -- '{"error":"NODE_VERSION_INVALID","detail":"Node 版本不符合发行清单要求。"}'
   exit 1
 fi
 if [[ -t 0 ]]; then

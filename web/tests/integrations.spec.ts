@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, readFile, readdir, readlink, realpath, rename, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, readlink, realpath, rename, symlink, unlink, writeFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
@@ -55,7 +55,7 @@ async function stageInstaller(service: IntegrationFixture) {
   const release = resolve(clientDirectory, 'release')
   const project = await stageInstallerFiles(service)
   await mkdir(clientDirectory)
-  await writeFile(mode, 'unconfirmed')
+  await writeFile(mode, 'no-registration')
   await writeFile(claude, `#!/usr/bin/env node
 const fs = require('node:fs');
 const mode = fs.readFileSync(${JSON.stringify(mode)}, 'utf8');
@@ -148,6 +148,35 @@ test('真实安装器通过打包 JAR 返回实际安装结果并拒绝第二个
     concurrent: [second.status(), (await second.json()).code],
     first: [completed.status(), summarize((await completed.json()).data as IntegrationInstallResultVO)],
   }, null, 2) + '\n').toMatchSnapshot('integration-http-install.json')
+})
+
+test('打包 JAR 拒绝损坏安装回执并允许立即重试，只返回有效请求项', async ({ request, service }) => {
+  const { project } = await stageInstaller(service)
+  const installer = resolve(service.home, 'local/dist/planloom-integrations.js')
+  await unlink(installer)
+  await writeFile(installer, 'process.stdout.write("{")')
+  const install = await webInstall(request, service.url)
+  const data = { ...codexSelection, directory: project }
+  const status = await getStatus(request, service.url, project)
+  const broken = await install(data)
+
+  const mixed = {
+    status: null,
+    items: [
+      { client: 'CODEX', kind: 'MCP', outcome: 'INSTALLED' },
+      { client: 'CODEX', kind: 'SKILL', outcome: 'FAILED' },
+      { client: 'CLAUDE_CODE', kind: 'MCP', outcome: 'INSTALLED' },
+    ],
+  }
+  await writeFile(installer, 'process.stdout.write(' + JSON.stringify(JSON.stringify(mixed)) + ')')
+  const retried = await install(data)
+  const before = await status.json() as { data: IntegrationStatusVO }
+  expect(JSON.stringify({
+    status: [status.status(), before.data.clients.map(({ client, mcp, skills }) =>
+      [client, mcp.state, mcp.checkFailure, skills.state, skills.checkFailure])],
+    broken: [broken.status(), (await broken.json()).code],
+    retried: [retried.status(), summarize((await retried.json()).data)],
+  }, null, 2) + '\n').toMatchSnapshot('integration-http-receipt.json')
 })
 
 test('回车和失焦自动检查目录，过期响应无法覆盖最新目录', async ({ page, service }) => {
@@ -331,7 +360,7 @@ test('分别安装两个客户端，逐次打开结果，仅重试各自明确�
   }
 })
 
-test('真实冲突、待核实和无法确认显示对应弹窗，保留既有配置', async ({ page, service }) => {
+test('冲突、待核实和无法确认显示对应弹窗，保留既有配置', async ({ page, service }) => {
   const fixture = await stageInstaller(service)
   const configBefore = await readFile(fixture.codexConfig)
   const projectCodex = resolve(fixture.project, '.codex')
@@ -360,6 +389,15 @@ test('真实冲突、待核实和无法确认显示对应弹窗，保留既有�
     response.url().endsWith('/api/integrations/install') && response.request().postDataJSON().items[0].client === client))
   await codex.getByRole('button', { name: '安装 Codex 集成' }).click()
   await partialReplies[0]
+  // 用协议回执覆盖待核实弹窗。无注册的暂存命令由 HTTP 测试验证为执行失败。
+  await page.route('**/api/integrations/install', async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const mcp = body.data.items.find((item: IntegrationInstallItemVO) => item.kind === 'MCP')
+    mcp.outcome = 'UNCONFIRMED'
+    delete mcp.failure
+    await route.fulfill({ response, json: body })
+  }, { times: 1 })
   await claude.getByRole('button', { name: '安装 Claude Code 集成' }).click()
   const responses = await Promise.all(partialReplies)
   const responseTexts = await Promise.all(responses.map(response => response.text()))

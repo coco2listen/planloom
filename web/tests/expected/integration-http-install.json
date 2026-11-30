@@ -63,7 +63,8 @@
     [
       {
         "item": "CLAUDE_CODE MCP",
-        "outcome": "UNCONFIRMED"
+        "outcome": "FAILED",
+        "failure": "EXECUTION_FAILED"
       }
     ]
   ]

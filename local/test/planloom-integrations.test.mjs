@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { integrationRelease } from '../dist/integration-release.js';
 import { once } from 'node:events';
 import {
@@ -114,6 +114,50 @@ test('首次写入与读回幂等、保留 TOML 原字节、记录单一目录�
     globalSkills: readFileSync(join(f.globalSkills, 'existing'), 'utf-8'),
     userSkillCreated: existsSync(join(f.globalSkills, 'goal-planning')),
   });
+});
+
+test('Codex MCP 状态优先读取项目目录的信任设置，其次读取最近的 Git 根', (t) => {
+  const f = fixture(t);
+  const child = join(f.project, 'child');
+  const nested = join(f.project, 'nested');
+  const separate = join(f.project, 'separate');
+  const worktree = join(f.project, 'worktree');
+  const gitOptions = { env: { ...f.env, GIT_CONFIG_NOSYSTEM: '1' } };
+  mkdirSync(child);
+  execFileSync('git', ['init', '-q', f.project], gitOptions);
+  execFileSync('git', ['-C', f.project, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-qm', 'fixture', '--allow-empty'], gitOptions);
+  execFileSync('git', ['-C', f.project, 'worktree', 'add', '-qb', 'linked', worktree], gitOptions);
+  execFileSync('git', ['init', '-q', nested], gitOptions);
+  execFileSync('git', ['init', '-q', '--separate-git-dir', join(f.root, 'separate.git'), separate], gitOptions);
+  const trust = (project, level) => `[projects.${JSON.stringify(project)}]\ntrust_level = "${level}"\n`;
+  const outerTrusted = approval + trust(f.project, 'trusted');
+  writeFileSync(f.config, outerTrusted);
+  for (const project of [child, nested, separate, worktree]) {
+    f.call('install', project, 'CODEX', 'MCP');
+  }
+  const status = (project) => f.call('status', project).output.clients.find(client => client.client === 'CODEX').mcp.state;
+  const observed = {
+    普通子目录: status(child),
+    嵌套仓库: status(nested),
+    Git文件指向独立仓库: status(separate),
+    关联工作树: status(worktree),
+  };
+  writeFileSync(f.config, outerTrusted + trust(child, 'untrusted') + trust(nested, 'trusted'));
+  expect({
+    ...observed,
+    普通子目录显式不信任: status(child),
+    嵌套仓库显式信任: status(nested),
+  }).toMatchInlineSnapshot(`
+    {
+      "Git文件指向独立仓库": "WRITTEN_UNTRUSTED",
+      "关联工作树": "INSTALLED",
+      "嵌套仓库": "WRITTEN_UNTRUSTED",
+      "嵌套仓库显式信任": "INSTALLED",
+      "普通子目录": "INSTALLED",
+      "普通子目录显式不信任": "WRITTEN_UNTRUSTED",
+    }
+  `);
 });
 
 test('向已有 MCP 内联表写入 Planloom，保留其余 TOML 字节', (t) => {
@@ -590,6 +634,79 @@ test('Claude Code 保留项目内自有同名 Skill、第三方注册及已更�
       "otherSkill": "<sandbox>/app/skills/plan-tomorrow",
       "thirdPartyMcpPreserved": true,
       "thirdPartySkill": "third-party content",
+    }
+  `);
+});
+
+test('发行标记无法核实及 Skill 回执写入失败分别返回对应的安装结果', (t) => {
+  const f = fixture(t);
+  const marker = join(f.app, 'local/dist/integration-release.js');
+  symlinkSync(marker, marker);
+  const failedVerification = f.call('install', f.project, 'CODEX', 'SKILL').output.items;
+  rmSync(marker);
+
+  const loader = join(f.root, 'receipt-write-fault.cjs');
+  writeFileSync(loader, `
+    const fs = require('node:fs');
+    const makeTemp = fs.mkdtempSync;
+    fs.mkdtempSync = (path, ...args) => {
+      if (path.includes('/integration-receipts/')) throw new Error('模拟回执目录写入故障');
+      return makeTemp(path, ...args);
+    };
+    require('node:module').syncBuiltinESMExports();
+  `);
+  const failedReceipt = f.observe(f.run(process.execPath,
+    ['--require', loader, f.installer, 'install', f.project, 'CODEX', 'SKILL'])).output.items;
+  expect({ failedVerification, failedReceipt,
+    links: skillNames.map(name => existsSync(join(f.project, '.agents/skills', name))),
+  }).toMatchInlineSnapshot(`
+    {
+      "failedReceipt": [
+        {
+          "client": "CODEX",
+          "failure": {
+            "code": "EXECUTION_FAILED",
+            "detail": "Skill 链接可能已更新，但安装回执未能保存。",
+          },
+          "kind": "SKILL",
+          "outcome": "FAILED",
+        },
+      ],
+      "failedVerification": [
+        {
+          "client": "CODEX",
+          "failure": {
+            "code": "VERIFICATION_FAILED",
+            "detail": "无法核对发行包或已安装的 Skill 文件。",
+          },
+          "kind": "SKILL",
+          "outcome": "FAILED",
+        },
+      ],
+      "links": [
+        true,
+        true,
+      ],
+    }
+  `);
+});
+
+test('Claude Code 暂存命令成功但未生成注册时报告执行失败', (t) => {
+  const f = fixture(t);
+  f.pathRecord({ claude: '/usr/bin/true' });
+  const result = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
+  expect({
+    receipt: result.output.items.map(item => [item.outcome, item.failure?.code]),
+    projectFile: existsSync(join(f.project, '.mcp.json')),
+  }).toMatchInlineSnapshot(`
+    {
+      "projectFile": false,
+      "receipt": [
+        [
+          "FAILED",
+          "EXECUTION_FAILED",
+        ],
+      ],
     }
   `);
 });

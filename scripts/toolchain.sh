@@ -10,11 +10,8 @@ planloom_prepare_toolchain() {
   local maven_jdk_pattern='Java[[:space:]]version:[[:space:]]25([.+,-]|$)'
 
   node_path=$(command -v node) || planloom_toolchain_fail '当前 PATH 找不到 Node 24。'
-  node_version=$("$node_path" --version) || planloom_toolchain_fail "无法运行 Node：$node_path"
-  case "$node_version" in
-    v24.*) ;;
-    *) planloom_toolchain_fail "需要 Node 24，当前为 $node_version（$node_path）。" ;;
-  esac
+  node_version=$("$node_path" local/bin/check-node.cjs 2>&1) ||
+    planloom_toolchain_fail "$node_version（$node_path）"
   npm_path=$(command -v npm) || planloom_toolchain_fail '当前 PATH 找不到 npm。'
   npm_version=$("$npm_path" --version) || planloom_toolchain_fail "无法运行 npm：$npm_path"
   printf 'Node %s (%s)\nnpm %s (%s)\n' "$node_version" "$node_path" "$npm_version" "$npm_path"

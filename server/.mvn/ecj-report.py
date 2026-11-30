@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
@@ -77,9 +78,10 @@ def main():
     os.chdir(Path(__file__).resolve().parents[1])
     status = "before" if args.include_unchecked_nulls else "shared"
     directory = Path("target/ecj")
+    directory.mkdir(parents=True, exist_ok=True)
+    directory = Path(tempfile.mkdtemp(prefix=f"{status}-", dir=directory)).resolve()
     main_cp = directory / "main-classpath.txt"
     test_cp = directory / "test-classpath.txt"
-    directory.mkdir(parents=True, exist_ok=True)
     maven = ["./mvnw", "-q", "-B"]
     subprocess.run([
         *maven, "test-compile", "dependency:build-classpath", f"-Dmdep.outputFile={test_cp}",
@@ -101,13 +103,23 @@ def main():
         for input_list in sorted(compiler_status.glob("*/*/inputFiles.lst")):
             for source in input_list.read_text().splitlines():
                 print(f'"{source}"', file=output)
-    with (directory / f"{status}.log").open("w") as output:
-        result = subprocess.run([
-            java, f"-javaagent:{lombok}", "-jar", ecj, "-25", "-proc:none", "-d", "none",
-            "-cp", os.pathsep.join(classpath), "-properties", prefs, "-log", report,
-            f"@{sources}",
-        ], stdout=output, stderr=subprocess.STDOUT)
-    print_counts(report)
+    log = directory / f"{status}.log"
+    try:
+        with log.open("w") as output:
+            result = subprocess.run([
+                java, f"-javaagent:{lombok}", "-jar", ecj, "-25", "-proc:none", "-d", "none",
+                "-cp", os.pathsep.join(classpath), "-properties", prefs, "-log", report,
+                f"@{sources}",
+            ], stdout=output, stderr=subprocess.STDOUT)
+    except OSError as error:
+        print(f"无法运行 ECJ：{error}；日志：{log}", file=sys.stderr)
+        return 1
+    try:
+        print_counts(report)
+    except (OSError, ET.ParseError) as error:
+        print(f"ECJ 退出码 {result.returncode}，报告读取失败：{error}；日志：{log}", file=sys.stderr)
+        return result.returncode or 1
+    print(f"ECJ 退出码 {result.returncode}；日志：{log}", file=sys.stderr)
     return result.returncode
 
 

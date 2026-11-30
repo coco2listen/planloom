@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { lockLocalFile } from './local-file-lock.js';
+import { inspectLaunchJob, readOwnedLaunchConfiguration } from './launchd.js';
 
 type LaunchJob = {
   path: string;
@@ -22,14 +23,6 @@ type Inspection =
 
 const startTimeout = 35_000;
 const stopTimeout = 20_000;
-
-function field(output: string, key: string) {
-  return output.split('\n').find(line => line.startsWith('\t' + key + ' = '))?.split(' = ').slice(1).join(' = ');
-}
-
-function number(value: string | undefined) {
-  return value && /^-?\d+$/u.test(value) ? Number(value) : undefined;
-}
 
 function occupied(port: number) {
   return new Promise<boolean | undefined>(resolve => {
@@ -63,7 +56,14 @@ class Runtime {
       ? 'com.planloom.test.' + createHash('sha256').update(this.app).digest('hex').slice(0, 16)
       : 'com.planloom.local';
     this.target = 'gui/' + process.getuid!() + '/' + this.label;
-    const config = JSON.parse(readFileSync(join(this.app, 'config.json'), 'utf8'));
+    const configPath = join(this.app, 'config.json');
+    const configText = readFileSync(configPath, 'utf8');
+    let config;
+    try {
+      config = JSON.parse(configText);
+    } catch (error) {
+      throw new Error('INVALID_CONFIG：Planloom 本地配置不是有效的 JSON：' + configPath, { cause: error });
+    }
     if (!Number.isInteger(config?.port) || config.port < 1 || config.port > 65535) {
       throw new Error('Planloom 本地配置的端口无效。');
     }
@@ -80,34 +80,17 @@ class Runtime {
   }
 
   job(): LaunchJob | null | undefined {
-    const job = this.#launchctl(['print', this.target]);
-    if (job.status !== 0) {
-      return job.stderr?.includes('Could not find service') ? null : undefined;
-    }
-    const path = field(job.stdout, 'path');
-    if (!path || ![this.manual, this.automatic].includes(path)) return undefined;
-    return {
-      path,
-      state: field(job.stdout, 'state'),
-      pid: number(field(job.stdout, 'pid')),
-      exitCode: number(field(job.stdout, 'last exit code')),
-      signal: field(job.stdout, 'last terminating signal'),
-    };
+    const job = inspectLaunchJob(this.target, [this.manual, this.automatic], 3000);
+    if (!job) return job;
+    return job.path ? { ...job, path: job.path } : undefined;
   }
 
   launchConfiguration() {
-    const automatic = lstatSync(this.automatic, { throwIfNoEntry: false });
+    const automatic = Boolean(lstatSync(this.automatic, { throwIfNoEntry: false }));
     const path = automatic ? this.automatic : this.manual;
-    const result = spawnSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', path], {
-      encoding: 'utf8', timeout: 3000,
-    });
-    if (result.status !== 0) return undefined;
-    const plist = JSON.parse(result.stdout);
-    const args: unknown = plist.ProgramArguments;
-    if (plist.Label !== this.label || plist.RunAtLoad !== Boolean(automatic) ||
-      plist.KeepAlive !== undefined || !Array.isArray(args) || typeof args[0] !== 'string' ||
-      !isAbsolute(args[0]) || args.at(-1) !== join(this.app, 'server.jar')) return undefined;
-    return { path, java: args[0] as string, automatic: Boolean(automatic) };
+    const config = readOwnedLaunchConfiguration(path, this.label, this.app, automatic, 3000);
+    if (typeof config?.java !== 'string' || !isAbsolute(config.java)) return undefined;
+    return { path, java: config.java, automatic };
   }
 
   async inspect(job: LaunchJob | null | undefined): Promise<Inspection> {

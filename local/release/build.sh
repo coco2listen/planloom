@@ -21,13 +21,14 @@ planloom_prepare_toolchain
 
 npm run build --workspace web
 "$PLANLOOM_MAVEN" -f server/pom.xml "-Drevision=$version" -DskipTests package
-npm exec --workspace local -- tsc -p tsconfig.json
 
 mkdir -p "$root/dist"
 temporary=$(mktemp -d "$root/dist/.release-XXXXXXXX")
 trap 'rm -rf -- "$temporary"' EXIT
 staging="$temporary/Planloom-$version"
 mkdir -p "$staging/local" "$temporary/dependencies/web" "$temporary/dependencies/local"
+npm exec --workspace local -- tsc -p tsconfig.json --outDir "$staging/local/dist"
+chmod +x "$staging/local/dist/planloom-integrations.js"
 
 # 按锁文件安装发行运行时需要的生产依赖。
 cp package.json package-lock.json "$temporary/dependencies/"
@@ -38,14 +39,15 @@ rm -f "$temporary/dependencies/node_modules/@planloom/local"
 mv "$temporary/dependencies/node_modules" "$staging/local/"
 cp "server/target/planloom-$version.jar" "$staging/server.jar"
 cp local/package.json "$staging/local/"
-cp -R local/dist local/bin "$staging/local/"
+cp -R local/bin "$staging/local/"
 cp -R skills "$staging/"
 node --input-type=module - "$staging" <<'NODE'
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { integrationManifest, integrationRelease } from './local/dist/integration-release.js';
+import { pathToFileURL } from 'node:url';
 
 const staging = process.argv[2];
+const { integrationManifest, integrationRelease } = await import(pathToFileURL(join(staging, 'local/dist/integration-release.js')).href);
 writeFileSync(join(staging, integrationManifest), JSON.stringify(integrationRelease(staging)) + '\n');
 NODE
 cp '安装 Planloom.command' '安装 AI 集成.command' "$staging/"
