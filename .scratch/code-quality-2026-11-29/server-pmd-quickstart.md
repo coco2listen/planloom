@@ -1,0 +1,1813 @@
+# server PMD Quickstart 独立扫描明细
+
+PMD 7.30.0 的 Quickstart 规则在 122 个命中文件报告 563 个原始位置。解析错误 0 条，规则配置错误 0 条。仓库 Maven 流程另采用锁定的 PMD 6 p3c 规则。独立扫描与 desloppify 的同一源位置可重叠。
+
+## AssignmentInOperand（6 条）
+
+表达式同时读取和更新计数器。
+
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/goal/service/GoalRouteExecutor.java::205:63**（待核查，PMD 优先级 3）
+  - 证据 `Phase.Status.NOT_STARTED, null, null, order++, 0, 0, 0));`。规则描述 `Avoid assignment to order in operand`。 [server/src/main/java/com/planloom/goal/service/GoalRouteExecutor.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalRouteExecutor.java:205>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/goal/service/GoalRouteExecutor.java::528:21**（待核查，PMD 优先级 3）
+  - 证据 `order++, 0, time, time));`。规则描述 `Avoid assignment to order in operand`。 [server/src/main/java/com/planloom/goal/service/GoalRouteExecutor.java:528](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalRouteExecutor.java:528>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java::417:95**（待核查，PMD 优先级 3）
+  - 证据 `new OutcomeCondition(id, milestoneId, phaseId, input.content(), referencedId, order++, 0, now, now));`。规则描述 `Avoid assignment to order in operand`。 [server/src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java:417](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java:417>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::191:81**（待核查，PMD 优先级 3）
+  - 证据 `insertCondition(operation, id, null, condition.content(), null, order++, time);`。规则描述 `Avoid assignment to order in operand`。 [server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:191](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:191>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::202:93**（待核查，PMD 优先级 3）
+  - 证据 `insertCondition(operation, null, phaseId, condition.content(), milestoneId, order++, time);`。规则描述 `Avoid assignment to order in operand`。 [server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:202](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:202>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+- **PMD::AssignmentInOperand::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::205:25**（待核查，PMD 优先级 3）
+  - 证据 `int start = minute++;`。规则描述 `Avoid assignment to minute in operand`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:205>)
+  - 建议 将赋值单独成句，验证初值、每次自增位置和结束边界保持一致。
+
+## AvoidInstanceofChecksInCatchClause（4 条）
+
+catch 内通过 instanceof 选择处理。
+
+- **PMD::AvoidInstanceofChecksInCatchClause::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::113:46**（待核查，PMD 优先级 3）
+  - 证据 `Path affected = e instanceof FileSystemException fileError`。规则描述 `An instanceof check is being performed on the caught exception. Create a separate catch clause for FileSystemException.`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:113](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:113>)
+  - 建议 核对异常各分支如何映射路径和 Problem。可清楚拆分时按更具体异常先捕获，保留受影响路径和错误码。
+- **PMD::AvoidInstanceofChecksInCatchClause::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::116:44**（待核查，PMD 优先级 3）
+  - 证据 `throw failure(e instanceof AccessDeniedException ? "PERMISSION_DENIED" : "WRITE_FAILED",`。规则描述 `An instanceof check is being performed on the caught exception. Create a separate catch clause for AccessDeniedException.`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:116](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:116>)
+  - 建议 核对异常各分支如何映射路径和 Problem。可清楚拆分时按更具体异常先捕获，保留受影响路径和错误码。
+- **PMD::AvoidInstanceofChecksInCatchClause::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::206:36**（待核查，PMD 优先级 3）
+  - 证据 `failure = e instanceof AccessDeniedException ? "PERMISSION_DENIED" : "LAUNCHCTL_FAILED";`。规则描述 `An instanceof check is being performed on the caught exception. Create a separate catch clause for AccessDeniedException.`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:206](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:206>)
+  - 建议 核对异常各分支如何映射路径和 Problem。可清楚拆分时按更具体异常先捕获，保留受影响路径和错误码。
+- **PMD::AvoidInstanceofChecksInCatchClause::src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java::113:48**（待核查，PMD 优先级 3）
+  - 证据 `String detail = failure instanceof IOException ? failure.getMessage() : "复制或校验新规划空间失败";`。规则描述 `An instanceof check is being performed on the caught exception. Create a separate catch clause for IOException.`。 [server/src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java:113](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java:113>)
+  - 建议 核对异常各分支如何映射路径和 Problem。可清楚拆分时按更具体异常先捕获，保留受影响路径和错误码。
+
+## AvoidUsingHardCodedIP（2 条）
+
+源码固定了回环地址。
+
+- **PMD::AvoidUsingHardCodedIP::src/main/java/com/planloom/config/SecurityConfig.java::176:67**（符合约定，PMD 优先级 3）
+  - 证据 `allowedAuthorities = port == 80 ? Set.of("localhost", "127.0.0.1", "localhost:80", "127.0.0.1:80")`。规则描述 `Do not hard code the IP address '127.0.0.1'`。 [server/src/main/java/com/planloom/config/SecurityConfig.java:176](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SecurityConfig.java:176>)
+  - 建议 保留回环限制。需要兼容不同本地地址表示时集中定义并验证允许范围。
+- **PMD::AvoidUsingHardCodedIP::src/test/runtime/ClockSampleBreakpoint.java::24:45**（符合约定，PMD 优先级 3）
+  - 证据 `parameters.get("hostname").setValue("127.0.0.1");`。规则描述 `Do not hard code the IP address '127.0.0.1'`。 [server/src/test/runtime/ClockSampleBreakpoint.java:24](</Users/silas/workspace/planloom/server/src/test/runtime/ClockSampleBreakpoint.java:24>)
+  - 建议 保留回环限制。需要兼容不同本地地址表示时集中定义并验证允许范围。
+
+## AvoidUsingVolatile（3 条）
+
+共享字段通过 volatile 发布。
+
+- **PMD::AvoidUsingVolatile::src/main/java/com/planloom/config/LocalEnvironment.java::37:31**（待核查，PMD 优先级 2）
+  - 证据 `private volatile Settings settings;`。规则描述 `Use of modifier volatile is not recommended.`。 [server/src/main/java/com/planloom/config/LocalEnvironment.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/LocalEnvironment.java:37>)
+  - 建议 按读写路径确认单值可见性是否满足业务不变量。只有复合状态需要一致性时才改为单一快照或已有锁。
+- **PMD::AvoidUsingVolatile::src/main/java/com/planloom/config/RoutingDataSource.java::27:39**（待核查，PMD 优先级 2）
+  - 证据 `private volatile HikariDataSource readPool;`。规则描述 `Use of modifier volatile is not recommended.`。 [server/src/main/java/com/planloom/config/RoutingDataSource.java:27](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/RoutingDataSource.java:27>)
+  - 建议 按读写路径确认单值可见性是否满足业务不变量。只有复合状态需要一致性时才改为单一快照或已有锁。
+- **PMD::AvoidUsingVolatile::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::68:30**（待核查，PMD 优先级 2）
+  - 证据 `private volatile boolean started;`。规则描述 `Use of modifier volatile is not recommended.`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:68](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:68>)
+  - 建议 按读写路径确认单值可见性是否满足业务不变量。只有复合状态需要一致性时才改为单一快照或已有锁。
+
+## CheckResultSet（4 条）
+
+游标推进结果未检查。
+
+- **PMD::CheckResultSet::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::254:17**（待核查，PMD 优先级 3）
+  - 证据 `result.next();`。规则描述 `Always check the return of one of the navigation method (next,previous,first,last) of a ResultSet.`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:254](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:254>)
+  - 建议 快照结果应能区分零行和一行。读取列前处理 next 为 false，并保留 Expect Test 约定。
+- **PMD::CheckResultSet::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::294:13**（待核查，PMD 优先级 3）
+  - 证据 `result.next();`。规则描述 `Always check the return of one of the navigation method (next,previous,first,last) of a ResultSet.`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:294](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:294>)
+  - 建议 快照结果应能区分零行和一行。读取列前处理 next 为 false，并保留 Expect Test 约定。
+- **PMD::CheckResultSet::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::1341:13**（待核查，PMD 优先级 3）
+  - 证据 `result.next();`。规则描述 `Always check the return of one of the navigation method (next,previous,first,last) of a ResultSet.`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1341](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1341>)
+  - 建议 快照结果应能区分零行和一行。读取列前处理 next 为 false，并保留 Expect Test 约定。
+- **PMD::CheckResultSet::src/test/java/com/planloom/goal/GoalTransactionTest.java::610:13**（待核查，PMD 优先级 3）
+  - 证据 `result.next();`。规则描述 `Always check the return of one of the navigation method (next,previous,first,last) of a ResultSet.`。 [server/src/test/java/com/planloom/goal/GoalTransactionTest.java:610](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:610>)
+  - 建议 快照结果应能区分零行和一行。读取列前处理 next 为 false，并保留 Expect Test 约定。
+
+## ClassWithOnlyPrivateConstructorsShouldBeFinal（1 条）
+
+私有构造的辅助类未声明 final。
+
+- **PMD::ClassWithOnlyPrivateConstructorsShouldBeFinal::src/test/java/com/planloom/SqlObservation.java::41:26**（待核查，PMD 优先级 1）
+  - 证据 `private static class Recording {`。规则描述 `This class has only private constructors and may be final`。 [server/src/test/java/com/planloom/SqlObservation.java:41](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:41>)
+  - 建议 确认类仅作为测试工具后以 final 表明不可扩展。
+
+## CloseResource（15 条）
+
+资源关闭路径待确认。
+
+- **PMD::CloseResource::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::145:25**（待核查，PMD 优先级 3）
+  - 证据 `InputStream input = holder.getInputStream();`。规则描述 `Ensure that resources like this InputStream object are closed after use`。 子进程输出流用于读取持锁信号，成功后将子进程输入端交给调用者。失败时关闭其输入端并销毁子进程。 [LaunchConfiguration.java:154](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:154>) [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:145](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:145>)
+  - 建议 明确锁进程双向管道的所有权。确认读取信号后可关闭读端，同时保证写端关闭抛出异常时仍能终止持锁子进程。
+- **PMD::CloseResource::src/main/java/com/planloom/settings/service/impl/RuntimeRestart.java::105:25**（待核查，PMD 优先级 3）
+  - 证据 `InputStream output = handoff.getInputStream();`。规则描述 `Ensure that resources like this InputStream object are closed after use`。 准备成功后方法返回子进程。准备失败时强制终止。读取就绪信号的流关闭路径取决于交接生命周期。 [RuntimeRestart.java:114](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/RuntimeRestart.java:114>) [server/src/main/java/com/planloom/settings/service/impl/RuntimeRestart.java:105](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/RuntimeRestart.java:105>)
+  - 建议 核对移交后子进程是否还写标准输出。由交接生命周期统一控制信号管道的关闭，覆盖成功、超时和子进程提前退出。
+- **PMD::CloseResource::src/test/java/com/planloom/SqlObservation.java::88:28**（误报，PMD 优先级 3）
+  - 证据 `Connection connection = (Connection)invocation.getArgs()[0];`。规则描述 `Ensure that resources like this Connection object are closed after use`。 MyBatis 将当前 JDBC 连接传给拦截器。观察回调结束后才调用 `invocation.proceed()`。 [SqlObservation.java:94](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:94>) [server/src/test/java/com/planloom/SqlObservation.java:88](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:88>)
+  - 建议 由 MyBatis 和事务管理方按原生命周期归还连接。可在 StatementSample 的文档标明连接为借用资源。
+- **PMD::CloseResource::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::327:28**（已核对异常路径，PMD 优先级 3）
+  - 证据 `Connection connection = source.getConnection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `pending`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:328>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:340>) [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:327](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:327>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::339:29**（已核对异常路径，PMD 优先级 3）
+  - 证据 `for (Connection connection : pending) {`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `pending`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:328>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:340>) [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:339](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:339>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/decision/DecisionTransactionTest.java::191:28**（已核对异常路径，PMD 优先级 3）
+  - 证据 `Connection connection = write.getConnection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:192>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:205>) [server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:191](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:191>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/decision/DecisionTransactionTest.java::204:29**（已核对异常路径，PMD 优先级 3）
+  - 证据 `for (Connection connection : connections) {`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:192>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:205>) [server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:204](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:204>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/decision/DecisionTransactionTest.java::246:24**（误报，PMD 优先级 3）
+  - 证据 `Connection connection = statement.connection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 MyBatis 将当前 JDBC 连接传给拦截器。观察回调结束后才调用 `invocation.proceed()`。 [SqlObservation.java:94](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:94>) [server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:246](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:246>)
+  - 建议 由 MyBatis 和事务管理方按原生命周期归还连接。可在 StatementSample 的文档标明连接为借用资源。
+- **PMD::CloseResource::src/test/java/com/planloom/execution/ExecutionContractTest.java::431:24**（误报，PMD 优先级 3）
+  - 证据 `Connection connection = sample.connection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 MyBatis 将当前 JDBC 连接传给拦截器。观察回调结束后才调用 `invocation.proceed()`。 [SqlObservation.java:94](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:94>) [server/src/test/java/com/planloom/execution/ExecutionContractTest.java:431](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/execution/ExecutionContractTest.java:431>)
+  - 建议 由 MyBatis 和事务管理方按原生命周期归还连接。可在 StatementSample 的文档标明连接为借用资源。
+- **PMD::CloseResource::src/test/java/com/planloom/goal/GoalTransactionTest.java::777:28**（已核对异常路径，PMD 优先级 3）
+  - 证据 `Connection connection = write.getConnection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:778>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:791>) [server/src/test/java/com/planloom/goal/GoalTransactionTest.java:777](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:777>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/goal/GoalTransactionTest.java::790:29**（已核对异常路径，PMD 优先级 3）
+  - 证据 `for (Connection connection : connections) {`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:778>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:791>) [server/src/test/java/com/planloom/goal/GoalTransactionTest.java:790](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:790>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/goal/GoalTransactionTest.java::839:24**（误报，PMD 优先级 3）
+  - 证据 `Connection connection = statement.connection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 MyBatis 将当前 JDBC 连接传给拦截器。观察回调结束后才调用 `invocation.proceed()`。 [SqlObservation.java:94](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:94>) [server/src/test/java/com/planloom/goal/GoalTransactionTest.java:839](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/goal/GoalTransactionTest.java:839>)
+  - 建议 由 MyBatis 和事务管理方按原生命周期归还连接。可在 StatementSample 的文档标明连接为借用资源。
+- **PMD::CloseResource::src/test/java/com/planloom/task/TaskTransactionTest.java::488:28**（已核对异常路径，PMD 优先级 3）
+  - 证据 `Connection connection = write.getConnection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:489>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:502>) [server/src/test/java/com/planloom/task/TaskTransactionTest.java:488](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:488>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/task/TaskTransactionTest.java::501:29**（已核对异常路径，PMD 优先级 3）
+  - 证据 `for (Connection connection : connections) {`。规则描述 `Ensure that resources like this Connection object are closed after use`。 连接先放入 `connections`，已在 finally 顺序关闭。任一 `close()` 抛异常会跳过后续连接。 [加入列表](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:489>) · [关闭语句](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:502>) [server/src/test/java/com/planloom/task/TaskTransactionTest.java:501](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:501>)
+  - 建议 保留同时占用连接以安装 BusyHandler 的行为。清理时对每次 close 独立尝试，保留主要异常并附加清理异常，确保遍历完整列表。
+- **PMD::CloseResource::src/test/java/com/planloom/task/TaskTransactionTest.java::547:24**（误报，PMD 优先级 3）
+  - 证据 `Connection connection = statement.connection();`。规则描述 `Ensure that resources like this Connection object are closed after use`。 MyBatis 将当前 JDBC 连接传给拦截器。观察回调结束后才调用 `invocation.proceed()`。 [SqlObservation.java:94](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/SqlObservation.java:94>) [server/src/test/java/com/planloom/task/TaskTransactionTest.java:547](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/task/TaskTransactionTest.java:547>)
+  - 建议 由 MyBatis 和事务管理方按原生命周期归还连接。可在 StatementSample 的文档标明连接为借用资源。
+
+## ConstantsInInterface（1 条）
+
+接口声明常量。
+
+- **PMD::ConstantsInInterface::src/main/java/com/planloom/goal/model/dto/RouteEditDTO.java::38:12**（待核查，PMD 优先级 3）
+  - 证据 `String ID = "[0-9]{1,19}";`。规则描述 `Using constants in interfaces is a bad practice.`。 [server/src/main/java/com/planloom/goal/model/dto/RouteEditDTO.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/RouteEditDTO.java:38>)
+  - 建议 核对常量是否属于该接口协议。仅为实现服务的常量放回业务归属类型，核对调用方和注解用法。
+
+## EmptyCatchBlock（1 条）
+
+清理遇到用户目录非空时继续。
+
+- **PMD::EmptyCatchBlock::src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java::285:11**（符合约定，PMD 优先级 3）
+  - 证据 `} catch (DirectoryNotEmptyException userFiles) {`。规则描述 `Avoid empty catch blocks`。 [server/src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java:285](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/WorkspaceRelocation.java:285>)
+  - 建议 保持仅清除迁移数据库的约定，保留非空用户目录和现有注释。
+
+## GuardLogStatement（1 条）
+
+日志调用未显式检查级别。
+
+- **PMD::GuardLogStatement::src/main/java/com/planloom/common/exception/GlobalExceptionHandler.java::146:9**（待核查，PMD 优先级 2）
+  - 证据 `org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).error("业务请求失败，异常类型={}",`。规则描述 `Logger calls should be surrounded by log level guards.`。 [server/src/main/java/com/planloom/common/exception/GlobalExceptionHandler.java:146](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/common/exception/GlobalExceptionHandler.java:146>)
+  - 建议 确认日志参数求值的开销和日志级别。若参数昂贵，使用级别判断或惰性构造，保持错误可观测性。
+
+## LiteralsFirstInComparisons（12 条）
+
+字符串比较先解引用变量。
+
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/config/BusinessClockConfig.java::156:27**（待核查，PMD 优先级 3）
+  - 证据 `running = mode.equals("RUNNING");`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/config/BusinessClockConfig.java:156](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/BusinessClockConfig.java:156>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/config/SecurityConfig.java::137:20**（待核查，PMD 优先级 3）
+  - 证据 `|| path.equals("/api/schedule/template") && !SAFE_METHODS.contains(request.getMethod());`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/config/SecurityConfig.java:137](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SecurityConfig.java:137>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/config/SecurityConfig.java::205:34**（待核查，PMD 优先级 3）
+  - 证据 `boolean healthRead = uri.equals("/api/health") && (method.equals("GET") || method.equals("HEAD"));`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/config/SecurityConfig.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SecurityConfig.java:205>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/config/SecurityConfig.java::205:64**（待核查，PMD 优先级 3）
+  - 证据 `boolean healthRead = uri.equals("/api/health") && (method.equals("GET") || method.equals("HEAD"));`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/config/SecurityConfig.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SecurityConfig.java:205>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/config/SecurityConfig.java::205:88**（待核查，PMD 优先级 3）
+  - 证据 `boolean healthRead = uri.equals("/api/health") && (method.equals("GET") || method.equals("HEAD"));`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/config/SecurityConfig.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SecurityConfig.java:205>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1251:29**（待核查，PMD 优先级 3）
+  - 证据 `sources.add(revisions.get(from + index).channel().equals("MCP") ? DiffSource.AI : DiffSource.WEB);`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1251](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1251>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::2094:65**（待核查，PMD 优先级 3）
+  - 证据 `return revisions.reversed().stream().filter(revision -> revision.channel().equals("MCP")).findFirst()`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2094](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2094>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::738:35**（待核查，PMD 优先级 3）
+  - 证据 `case String text when field.equals("colorKey") -> FieldValue.enumValue(text);`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:738](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:738>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/main/java/com/planloom/settings/service/impl/BusinessDaySettingsServiceImpl.java::271:25**（待核查，PMD 优先级 3）
+  - 证据 `return "UTC" + (offset.equals("Z") ? "+00:00" : offset) + " · "`。规则描述 `Position literals first in String comparisons`。 [server/src/main/java/com/planloom/settings/service/impl/BusinessDaySettingsServiceImpl.java:271](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/BusinessDaySettingsServiceImpl.java:271>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/test/java/com/planloom/execution/ExecutionContractTest.java::376:32**（待核查，PMD 优先级 3）
+  - 证据 `.filter(row -> row.path("builtinCode").asString().equals("STUDY"))`。规则描述 `Position literals first in String comparisons`。 [server/src/test/java/com/planloom/execution/ExecutionContractTest.java:376](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/execution/ExecutionContractTest.java:376>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/test/runtime/ClockSampleBreakpoint.java::22:38**（待核查，PMD 优先级 3）
+  - 证据 `.filter(connector -> connector.name().equals("com.sun.jdi.SocketAttach")).findFirst().orElseThrow();`。规则描述 `Position literals first in String comparisons`。 [server/src/test/runtime/ClockSampleBreakpoint.java:22](</Users/silas/workspace/planloom/server/src/test/runtime/ClockSampleBreakpoint.java:22>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+- **PMD::LiteralsFirstInComparisons::src/test/runtime/ClockSampleBreakpoint.java::45:21**（待核查，PMD 优先级 3）
+  - 证据 `if (entered.method().name().equals("read") && entered.method().signature().startsWith("(Z)")) {`。规则描述 `Position literals first in String comparisons`。 [server/src/test/runtime/ClockSampleBreakpoint.java:45](</Users/silas/workspace/planloom/server/src/test/runtime/ClockSampleBreakpoint.java:45>)
+  - 建议 核对变量可空性，语义一致时用字面量调用 equals，避免空值使比较抛异常。
+
+## LooseCoupling（49 条）
+
+变量或签名绑定到具体集合实现。
+
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::268:9**（待核查，PMD 优先级 3）
+  - 证据 `EnumMap<ExecutionStatus, Integer> counts = new EnumMap<>(ExecutionStatus.class);`。规则描述 `Avoid using implementation types like 'EnumMap'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:268](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:268>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1009:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<PlanVersionVO> history = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1009](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1009>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1081:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftAction> allowed = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1081](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1081>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1082:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftBlockedActionVO> blocked = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1082](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1082>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1154:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftItemVO> views = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1154](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1154>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1155:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftItemVO> removed = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1155](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1155>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1162:13**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftItemChangeVO> changes = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1162](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1162>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1221:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DraftAdjudicationVO> adjudications = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1221](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1221>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1246:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashSet<DiffSource> sources = new LinkedHashSet<>();`。规则描述 `Avoid using implementation types like 'LinkedHashSet'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1246](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1246>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1308:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<PlanItemAction> allowed = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1308](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1308>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1309:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<PlanItemBlockedActionVO> blocked = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1309](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1309>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1447:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<ExecutionFact> facts = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1447](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1447>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1582:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<VersionConflictField> fields = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1582](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1582>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1715:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<SchedulingConflictVO> result = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1715](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1715>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1716:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Item> active = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1716](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1716>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::1717:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Item> unconfiguredTasks = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1717](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:1717>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::273:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<ExecutionFact> facts = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:273](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:273>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::504:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Change> changes = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:504](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:504>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::1679:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<UnplannedActivityAction> allowed = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1679](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1679>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::1680:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<UnplannedActivityBlockedActionVO> blocked = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1680](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1680>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::1829:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<VersionConflictField> fields = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1829](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1829>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java::127:13**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashMap<IntegrationItemDTO, IntegrationInstallItemVO> results = new LinkedHashMap<>();`。规则描述 `Avoid using implementation types like 'LinkedHashMap'; use the interface instead`。 [server/src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java:127](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java:127>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java::304:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashSet<String> search = new LinkedHashSet<>();`。规则描述 `Avoid using implementation types like 'LinkedHashSet'; use the interface instead`。 [server/src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java:304](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java:304>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::285:9**（待核查，PMD 优先级 3）
+  - 证据 `TreeSet<Instant> boundaries = new TreeSet<>();`。规则描述 `Avoid using implementation types like 'TreeSet'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:285](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:285>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::418:13**（待核查，PMD 优先级 3）
+  - 证据 `TreeSet<Instant> boundaries = new TreeSet<>();`。规则描述 `Avoid using implementation types like 'TreeSet'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:418](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:418>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::517:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<FieldError> locked = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:517](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:517>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::530:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Change> fields = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:530](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:530>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::641:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Change> fields = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:641](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:641>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::717:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<VersionConflictField> conflicts = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:717](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:717>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::796:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<ActivityTagAction> actions = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:796](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:796>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::826:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashMap<ActivityTagRefVO, Long> byTag = new LinkedHashMap<>();`。规则描述 `Avoid using implementation types like 'LinkedHashMap'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:826](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:826>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java::1209:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<ScheduleExceptionSlot> result = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:1209](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleServiceImpl.java:1209>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::70:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<ResolvedSlot> resolved = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:70](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:70>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::71:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<BusinessDayExceptionIssueVO> issues = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:71](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:71>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::99:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<EffectiveSlotVO> output = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:99](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:99>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::130:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<EffectiveSlotVO> resolved = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:130](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:130>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::164:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<EffectiveSlotVO> output = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:164](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:164>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java::196:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DayAction> allowed = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java:196](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java:196>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java::197:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<DayBlockedActionVO> blocked = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java:197](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/BusinessDayServiceImpl.java:197>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java::25:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayDeque<Path> missing = new ArrayDeque<>();`。规则描述 `Avoid using implementation types like 'ArrayDeque'; use the interface instead`。 [server/src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java:25>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::697:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<String> observations = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:697](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:697>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::912:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashMap<String, Object> expectation = new LinkedHashMap<>();`。规则描述 `Avoid using implementation types like 'LinkedHashMap'; use the interface instead`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:912](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:912>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::1062:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<String> pageAnchors = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1062](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1062>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/dayplan/DayPlanContractTest.java::1063:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Integer> counts = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1063](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java:1063>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/execution/ExecutionContractTest.java::130:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashMap<String, Object> projection = new LinkedHashMap<>();`。规则描述 `Avoid using implementation types like 'LinkedHashMap'; use the interface instead`。 [server/src/test/java/com/planloom/execution/ExecutionContractTest.java:130](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/execution/ExecutionContractTest.java:130>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/execution/ExecutionContractTest.java::735:9**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<String> sources = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/execution/ExecutionContractTest.java:735](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/execution/ExecutionContractTest.java:735>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/setup/PersistenceRoutingTest.java::82:9**（待核查，PMD 优先级 3）
+  - 证据 `LinkedHashMap<String, Object> observed = new LinkedHashMap<>();`。规则描述 `Avoid using implementation types like 'LinkedHashMap'; use the interface instead`。 [server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:82](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:82>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/setup/PersistenceRoutingTest.java::131:17**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Future<Integer>> contending = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:131](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:131>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+- **PMD::LooseCoupling::src/test/java/com/planloom/setup/PersistenceRoutingTest.java::143:17**（待核查，PMD 优先级 3）
+  - 证据 `ArrayList<Integer> sqliteCodes = new ArrayList<>();`。规则描述 `Avoid using implementation types like 'ArrayList'; use the interface instead`。 [server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:143](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/setup/PersistenceRoutingTest.java:143>)
+  - 建议 确认是否依赖有序性、EnumMap 或具体操作。若仅使用接口成员，用接口声明并保留原构造类型的行为。
+
+## NoPackage（2 条）
+
+独立运行时夹具使用默认包。
+
+- **PMD::NoPackage::src/test/runtime/ClockSampleBreakpoint.java::19:7**（符合约定，PMD 优先级 3）
+  - 证据 `class ClockSampleBreakpoint {`。规则描述 `All classes, interfaces, enums and annotations must belong to a named package`。 [server/src/test/runtime/ClockSampleBreakpoint.java:19](</Users/silas/workspace/planloom/server/src/test/runtime/ClockSampleBreakpoint.java:19>)
+  - 建议 保持现有独立 Java 启动方式，PMD 如用于项目门禁可排除这类夹具。
+- **PMD::NoPackage::src/test/runtime/WorkspaceStartupFixture.java::12:7**（符合约定，PMD 优先级 3）
+  - 证据 `class WorkspaceStartupFixture {`。规则描述 `All classes, interfaces, enums and annotations must belong to a named package`。 [server/src/test/runtime/WorkspaceStartupFixture.java:12](</Users/silas/workspace/planloom/server/src/test/runtime/WorkspaceStartupFixture.java:12>)
+  - 建议 保持现有独立 Java 启动方式，PMD 如用于项目门禁可排除这类夹具。
+
+## PreserveStackTrace（43 条）
+
+异常转换丢失原始 cause。
+
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java::414:23**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid("无效的对象标识");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'failure' on all code paths`。 [server/src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java:414](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java:414>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java::437:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid("无效的历史游标");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'failure' on all code paths`。 [server/src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java:437](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java:437>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::478:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "ID 超出有效范围");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:478](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:478>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/decision/controller/DecisionController.java::138:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(field, "参数值无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/decision/controller/DecisionController.java:138](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/controller/DecisionController.java:138>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/decision/controller/DecisionController.java::149:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(field, "标识超出有效范围");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/decision/controller/DecisionController.java:149](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/controller/DecisionController.java:149>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/decision/service/impl/DecisionServiceImpl.java::356:19**（待核查，PMD 优先级 3）
+  - 证据 `throw referenceInvalid("关联标识超出有效范围");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/decision/service/impl/DecisionServiceImpl.java:356](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/impl/DecisionServiceImpl.java:356>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/execution/controller/ExecutionController.java::1020:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/execution/controller/ExecutionController.java:1020](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/controller/ExecutionController.java:1020>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java::1890:19**（待核查，PMD 优先级 3）
+  - 证据 `throw unavailableTag();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalidId' on all code paths`。 [server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1890](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/impl/ExecutionServiceImpl.java:1890>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/controller/GoalController.java::101:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid("goalId");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/controller/GoalController.java:101](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/controller/GoalController.java:101>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/controller/GoalController.java::177:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(key);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/controller/GoalController.java:177](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/controller/GoalController.java:177>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/controller/GoalController.java::203:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(key);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/controller/GoalController.java:203](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/controller/GoalController.java:203>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/controller/GoalDeletionController.java::82:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/goal/controller/GoalDeletionController.java:82](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/controller/GoalDeletionController.java:82>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/controller/GoalEditController.java::167:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "标识无效",`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/controller/GoalEditController.java:167](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/controller/GoalEditController.java:167>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/service/GoalChangeSupport.java::154:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidReference("引用标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/service/GoalChangeSupport.java:154](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalChangeSupport.java:154>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java::498:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidReference("引用标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java:498](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalEditServiceImpl.java:498>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/pendingchange/controller/PendingChangeController.java::123:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/pendingchange/controller/PendingChangeController.java:123](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/controller/PendingChangeController.java:123>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/repetition/controller/ReviewPassController.java::87:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "复习序列标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/repetition/controller/ReviewPassController.java:87](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/controller/ReviewPassController.java:87>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/repetition/controller/ReviewSequenceController.java::106:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidSequenceId();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/repetition/controller/ReviewSequenceController.java:106](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/controller/ReviewSequenceController.java:106>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java::246:23**（待核查，PMD 优先级 3）
+  - 证据 `throw alreadyPassed();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java:246](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java:246>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java::275:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidCarrier();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java:275](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/impl/ReviewPassServiceImpl.java:275>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/rule/controller/RuleController.java::201:19**（待核查，PMD 优先级 3）
+  - 证据 `throw RuleCoreService.invalid("date", "须提供有效的业务日期");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/rule/controller/RuleController.java:201](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/controller/RuleController.java:201>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/rule/service/RuleCoreService.java::160:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(field, "标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/rule/service/RuleCoreService.java:160](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleCoreService.java:160>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java::230:23**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.RULE_SCOPE_INVALID,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java:230](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java:230>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::116:23**（待核查，PMD 优先级 3）
+  - 证据 `throw failure(e instanceof AccessDeniedException ? "PERMISSION_DENIED" : "WRITE_FAILED",`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:116](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:116>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::119:23**（待核查，PMD 优先级 3）
+  - 证据 `throw failure("TIMEOUT", path, read().status().launchMode());`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:119](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:119>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::122:23**（待核查，PMD 优先级 3）
+  - 证据 `throw failure("TIMEOUT", path, LaunchMode.UNKNOWN);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:122](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:122>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::131:19**（待核查，PMD 优先级 3）
+  - 证据 `throw failure("TIMEOUT", path, LaunchMode.UNKNOWN);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:131](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:131>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::134:19**（待核查，PMD 优先级 3）
+  - 证据 `throw failure("WRITE_FAILED", path, read().status().launchMode());`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:134](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:134>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java::237:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.PLANNING_SPACE_LOCATION_INVALID,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'failure' on all code paths`。 [server/src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java:237](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java:237>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java::277:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'failure' on all code paths`。 [server/src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java:277](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/PlanningSpaceServiceImpl.java:277>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java::107:19**（待核查，PMD 优先级 3）
+  - 证据 `throw failure.getCause();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'failure' on all code paths`。 [server/src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java:107](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/impl/WorkspaceFiles.java:107>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/stats/controller/StatsController.java::89:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid("anchor");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/stats/controller/StatsController.java:89](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/stats/controller/StatsController.java:89>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/stats/controller/StatsController.java::98:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(name);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/stats/controller/StatsController.java:98](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/stats/controller/StatsController.java:98>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/stats/service/impl/StatsServiceImpl.java::186:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidReference();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/stats/service/impl/StatsServiceImpl.java:186](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/stats/service/impl/StatsServiceImpl.java:186>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/controller/TaskController.java::464:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid("taskId");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/controller/TaskController.java:464](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/controller/TaskController.java:464>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/controller/TaskController.java::512:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(name);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/controller/TaskController.java:512](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/controller/TaskController.java:512>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/controller/TaskController.java::538:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(key);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/controller/TaskController.java:538](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/controller/TaskController.java:538>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/controller/TaskController.java::564:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(key);`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/controller/TaskController.java:564](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/controller/TaskController.java:564>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/controller/TaskDeletionController.java::75:19**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'invalid' on all code paths`。 [server/src/main/java/com/planloom/task/controller/TaskDeletionController.java:75](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/controller/TaskDeletionController.java:75>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/service/AttributionCorrectionExecutor.java::89:23**（待核查，PMD 优先级 3）
+  - 证据 `throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID,`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/task/service/AttributionCorrectionExecutor.java:89](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/AttributionCorrectionExecutor.java:89>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/service/impl/TaskAttributionCorrectionServiceImpl.java::124:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(List.of(new FieldError(field, "资源标识无效")));`。规则描述 `Thrown exception does not preserve the stack trace of exception 'e' on all code paths`。 [server/src/main/java/com/planloom/task/service/impl/TaskAttributionCorrectionServiceImpl.java:124](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskAttributionCorrectionServiceImpl.java:124>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java::222:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalidHistoryCursor();`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:222](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:222>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+- **PMD::PreserveStackTrace::src/main/java/com/planloom/task/service/impl/TaskServiceImpl.java::684:19**（待核查，PMD 优先级 3）
+  - 证据 `throw invalid(code, "引用的标识无效");`。规则描述 `Thrown exception does not preserve the stack trace of exception 'error' on all code paths`。 [server/src/main/java/com/planloom/task/service/impl/TaskServiceImpl.java:684](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskServiceImpl.java:684>)
+  - 建议 区分预期的输入校验与意外运行错误。预期错误保留脱敏的 Problem 响应，意外错误向内部异常链保留 cause 或带结构化日志。
+
+## ReturnEmptyCollectionRatherThanNull（2 条）
+
+结果集合保留 null。
+
+- **PMD::ReturnEmptyCollectionRatherThanNull::src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java::85:9**（待核查，PMD 优先级 1）
+  - 证据 `return items == null ? null : items.stream().map(row -> new PendingChangeInvalidationVO(row.pendingChangeId(),`。规则描述 `Return an empty collection rather than null.`。 [server/src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java:85](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java:85>)
+  - 建议 对照 OpenAPI 和客户端区别 null、空数组、缺失字段的语义。只有契约允许且语义相同时才返回空数组。
+- **PMD::ReturnEmptyCollectionRatherThanNull::src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java::90:9**（待核查，PMD 优先级 1）
+  - 证据 `return refs == null ? null : refs.stream().map(mapper).toList();`。规则描述 `Return an empty collection rather than null.`。 [server/src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java:90](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/vo/LifecycleProposalVO.java:90>)
+  - 建议 对照 OpenAPI 和客户端区别 null、空数组、缺失字段的语义。只有契约允许且语义相同时才返回空数组。
+
+## SimplifyBooleanReturns（1 条）
+
+条件分支可直接返回布尔表达式。
+
+- **PMD::SimplifyBooleanReturns::src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java::305:13**（待核查，PMD 优先级 3）
+  - 证据 `if (scope.isEmpty()) {`。规则描述 `` This if statement can be replaced by `return {condition} || {elseBranch};` ``。 [server/src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java:305](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/impl/RuleServiceImpl.java:305>)
+  - 建议 保持短路求值顺序。只有表达式更易读时才用布尔表达式替代。
+
+## UnnecessaryAnnotationValueElement（8 条）
+
+单项注解显式书写 value。
+
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::138:13**（已核对样式，PMD 优先级 3）
+  - 证据 `@Min(value = 1) @Max(value = 10) @Valid @RequestParam(value = "limit", required = false,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:138](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:138>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::138:29**（已核对样式，PMD 优先级 3）
+  - 证据 `@Min(value = 1) @Max(value = 10) @Valid @RequestParam(value = "limit", required = false,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:138](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:138>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::161:13**（已核对样式，PMD 优先级 3）
+  - 证据 `@Min(value = 1) @Max(value = 200) @Valid @RequestParam(value = "limit", required = false,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:161](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:161>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::161:29**（已核对样式，PMD 优先级 3）
+  - 证据 `@Min(value = 1) @Max(value = 200) @Valid @RequestParam(value = "limit", required = false,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:161](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:161>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::267:22**（已核对样式，PMD 优先级 3）
+  - 证据 `@NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseDraftVersion", required = true) Long base,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:267](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:267>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::421:22**（已核对样式，PMD 优先级 3）
+  - 证据 `@NotNull @Min(value = 0L) @Valid @RequestParam(value = "basePlanVersion", required = true) Long base,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:421](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:421>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/dayplan/controller/DayPlanController.java::457:22**（已核对样式，PMD 优先级 3）
+  - 证据 `@NotNull @Min(value = 0L) @RequestParam("basePlanVersion") Long base,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:457](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/controller/DayPlanController.java:457>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+- **PMD::UnnecessaryAnnotationValueElement::src/main/java/com/planloom/schedule/controller/ScheduleController.java::352:22**（已核对样式，PMD 优先级 3）
+  - 证据 `@NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseVersion", required = true) Long baseVersion,`。规则描述 `Avoid the use of value in annotations when its the only element`。 [server/src/main/java/com/planloom/schedule/controller/ScheduleController.java:352](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/controller/ScheduleController.java:352>)
+  - 建议 确认 value 是注解唯一提供的成员后简化为位置参数，保持参数绑定语义。
+
+## UnnecessaryFullyQualifiedName（7 条）
+
+类型名重复声明包限定。
+
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/config/LocalEnvironment.java::122:17**（已核对样式，PMD 优先级 4）
+  - 证据 `java.nio.channels.FileChannel.open(temporary, java.nio.file.StandardOpenOption.WRITE)) {`。规则描述 `Unnecessary qualifier 'java.nio.channels': 'FileChannel' is already in scope because it is imported in this file`。 [server/src/main/java/com/planloom/config/LocalEnvironment.java:122](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/LocalEnvironment.java:122>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/config/LocalEnvironment.java::123:37**（已核对样式，PMD 优先级 4）
+  - 证据 `ByteBuffer buffer = java.nio.ByteBuffer.wrap(data);`。规则描述 `Unnecessary qualifier 'java.nio': 'ByteBuffer' is already in scope because it is imported in this file`。 [server/src/main/java/com/planloom/config/LocalEnvironment.java:123](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/LocalEnvironment.java:123>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/config/SqliteDataSources.java::54:10**（已核对样式，PMD 优先级 4）
+  - 证据 `@java.lang.Override`。规则描述 `Unnecessary qualifier 'java.lang': 'Override' is already in scope because it is declared in java.lang`。 [server/src/main/java/com/planloom/config/SqliteDataSources.java:54](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/config/SqliteDataSources.java:54>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::2061:37**（已核对样式，PMD 优先级 4）
+  - 证据 `if (!start.isBefore(end) || java.time.Duration.between(start, end).toMinutes() > Integer.MAX_VALUE) {`。规则描述 `Unnecessary qualifier 'java.time': 'Duration' is already in scope because it is imported in this file`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2061](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2061>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::2070:49**（已核对样式，PMD 优先级 4）
+  - 证据 `private Map<Long, ActivityTagVO> lookupTags(java.util.Collection<Item> items) {`。规则描述 `Unnecessary qualifier 'java.util': 'Collection' is already in scope because it is imported in this file`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2070](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2070>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java::2311:39**（已核对样式，PMD 优先级 4）
+  - 证据 `Map<Long, Item> indexed = new java.util.LinkedHashMap<>();`。规则描述 `Unnecessary qualifier 'java.util': 'LinkedHashMap' is already in scope because it is imported in this file`。 [server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2311](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/impl/DayPlanServiceImpl.java:2311>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+- **PMD::UnnecessaryFullyQualifiedName::src/test/java/com/planloom/schedule/ScheduleContractTest.java::760:33**（已核对样式，PMD 优先级 4）
+  - 证据 `Duration overlapRange = java.time.Duration.between(`。规则描述 `Unnecessary qualifier 'java.time': 'Duration' is already in scope because it is imported in this file`。 [server/src/test/java/com/planloom/schedule/ScheduleContractTest.java:760](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/schedule/ScheduleContractTest.java:760>)
+  - 建议 确认导入及名称解析唯一后，用短名替代限定名，避免同一文件同时采用两种写法。
+
+## UnnecessaryImport（63 条）
+
+导入多余或未使用。
+
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::5:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::5`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.Valid;`。规则描述 `Unused import 'jakarta.validation.Valid'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::6`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.constraints.NotNull;`。规则描述 `Unused import 'jakarta.validation.constraints.NotNull'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::7`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:7](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.constraints.Min;`。规则描述 `Unused import 'jakarta.validation.constraints.Min'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::9`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::11:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::11`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:11](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:11>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java::unused_import::12`。 [server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/model/dto/CreateGoalTaskDependencyDTO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.common.exception.PreviewRefVO;`。规则描述 `Unused import 'com.planloom.common.exception.PreviewRefVO'`。 对应 `unused::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::unused_import::7`。 [server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:7](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.common.exception.RefTargetType;`。规则描述 `Unused import 'com.planloom.common.exception.RefTargetType'`。 对应 `unused::src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java::unused_import::9`。 [server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/impl/GoalServiceImpl.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/mapper/TaskGoalLinkMapper.java::5:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/mapper/TaskGoalLinkMapper.java::unused_import::5`。 [server/src/main/java/com/planloom/task/mapper/TaskGoalLinkMapper.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/TaskGoalLinkMapper.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/mapper/TaskGoalPeriodMapper.java::5:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/mapper/TaskGoalPeriodMapper.java::unused_import::5`。 [server/src/main/java/com/planloom/task/mapper/TaskGoalPeriodMapper.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/TaskGoalPeriodMapper.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.Valid;`。规则描述 `Unused import 'jakarta.validation.Valid'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java::unused_import::6`。 [server/src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/CreateIndependentTaskDTO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::5:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::5`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.Valid;`。规则描述 `Unused import 'jakarta.validation.Valid'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::6`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.constraints.Min;`。规则描述 `Unused import 'jakarta.validation.constraints.Min'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::9`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::10:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.constraints.Size;`。规则描述 `Unused import 'jakarta.validation.constraints.Size'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::10`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:10](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:10>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::11:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::11`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:11](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:11>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskAttributionDTO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::5:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::unused_import::5`。 [server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.Valid;`。规则描述 `Unused import 'jakarta.validation.Valid'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::unused_import::6`。 [server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.validation.constraints.Min;`。规则描述 `Unused import 'jakarta.validation.constraints.Min'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::unused_import::9`。 [server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::11:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::unused_import::11`。 [server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:11](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:11>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/dto/TaskDependencyDTO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/entity/TaskDependency.java::3:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.baomidou.mybatisplus.annotation.IdType;`。规则描述 `Unused import 'com.baomidou.mybatisplus.annotation.IdType'`。 对应 `unused::src/main/java/com/planloom/task/model/entity/TaskDependency.java::unused_import::3`。 [server/src/main/java/com/planloom/task/model/entity/TaskDependency.java:3](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/entity/TaskDependency.java:3>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/entity/TaskDependency.java::4:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.baomidou.mybatisplus.annotation.TableId;`。规则描述 `Unused import 'com.baomidou.mybatisplus.annotation.TableId'`。 对应 `unused::src/main/java/com/planloom/task/model/entity/TaskDependency.java::unused_import::4`。 [server/src/main/java/com/planloom/task/model/entity/TaskDependency.java:4](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/entity/TaskDependency.java:4>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::3:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;`。规则描述 `Unused static import 'com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::3`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:3](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:3>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::5:1**（待核查，PMD 优先级 4）
+  - 证据 `import com.fasterxml.jackson.annotation.JsonInclude;`。规则描述 `Unused import 'com.fasterxml.jackson.annotation.JsonInclude'`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.common.exception.PreviewRefVO;`。规则描述 `Unused import 'com.planloom.common.exception.PreviewRefVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::6`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::7`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:7](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::8:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.vo.DueHintVO;`。规则描述 `Unused import 'com.planloom.goal.model.vo.DueHintVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::8`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:8](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:8>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.schedule.model.vo.ActivityTagRefVO;`。规则描述 `Unused import 'com.planloom.schedule.model.vo.ActivityTagRefVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::9`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::10:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.NotSchedulableReason;`。规则描述 `Unused import 'com.planloom.task.model.enums.NotSchedulableReason'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::10`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:10](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:10>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskField;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskField'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::13:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskStatus;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskStatus'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::13`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:13](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:13>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::14:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.Instant;`。规则描述 `Unused import 'java.time.Instant'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::14`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:14](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:14>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::15:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::15`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:15](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:15>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::16:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java::unused_import::16`。 [server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:16](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskBlockedActionVO.java:16>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::7`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:7](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::8:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.vo.DueHintVO;`。规则描述 `Unused import 'com.planloom.goal.model.vo.DueHintVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::8`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:8](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:8>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.schedule.model.vo.ActivityTagRefVO;`。规则描述 `Unused import 'com.planloom.schedule.model.vo.ActivityTagRefVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::9`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::10:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.NotSchedulableReason;`。规则描述 `Unused import 'com.planloom.task.model.enums.NotSchedulableReason'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::10`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:10](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:10>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::11:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskAction;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskAction'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::11`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:11](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:11>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskField;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskField'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::13:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskStatus;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskStatus'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::13`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:13](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:13>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::14:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.Instant;`。规则描述 `Unused import 'java.time.Instant'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::14`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:14](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:14>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::15:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::15`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:15](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:15>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::16:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.util.List;`。规则描述 `Unused import 'java.util.List'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java::unused_import::16`。 [server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:16](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListAttributionVO.java:16>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::3:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;`。规则描述 `Unused static import 'com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::3`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:3](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:3>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::5:1**（待核查，PMD 优先级 4）
+  - 证据 `import com.fasterxml.jackson.annotation.JsonInclude;`。规则描述 `Unused import 'com.fasterxml.jackson.annotation.JsonInclude'`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:5](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:5>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::6:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.common.exception.PreviewRefVO;`。规则描述 `Unused import 'com.planloom.common.exception.PreviewRefVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::6`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:6](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:6>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.entity.Goal.Priority;`。规则描述 `Unused import 'com.planloom.goal.model.entity.Goal.Priority'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::7`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:7](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::8:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.goal.model.vo.DueHintVO;`。规则描述 `Unused import 'com.planloom.goal.model.vo.DueHintVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::8`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:8](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:8>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::9:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.schedule.model.vo.ActivityTagRefVO;`。规则描述 `Unused import 'com.planloom.schedule.model.vo.ActivityTagRefVO'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::9`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:9](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:9>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::10:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.NotSchedulableReason;`。规则描述 `Unused import 'com.planloom.task.model.enums.NotSchedulableReason'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::10`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:10](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:10>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::11:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskAction;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskAction'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::11`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:11](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:11>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::12:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskField;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskField'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::12`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:12](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:12>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::13:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.TaskStatus;`。规则描述 `Unused import 'com.planloom.task.model.enums.TaskStatus'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::13`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:13](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:13>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::14:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.Instant;`。规则描述 `Unused import 'java.time.Instant'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::14`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:14](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:14>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskListVO.java::15:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import java.time.LocalDate;`。规则描述 `Unused import 'java.time.LocalDate'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskListVO.java::unused_import::15`。 [server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:15](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskListVO.java:15>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/model/vo/TaskVO.java::10:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.model.enums.NotSchedulableReason;`。规则描述 `Unused import 'com.planloom.task.model.enums.NotSchedulableReason'`。 对应 `unused::src/main/java/com/planloom/task/model/vo/TaskVO.java::unused_import::10`。 [server/src/main/java/com/planloom/task/model/vo/TaskVO.java:10](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/model/vo/TaskVO.java:10>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/service/impl/TaskCompletionServiceImpl.java::20:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.mapper.TaskMapper.DependencyRow;`。规则描述 `Unused import 'com.planloom.task.mapper.TaskMapper.DependencyRow'`。 对应 `unused::src/main/java/com/planloom/task/service/impl/TaskCompletionServiceImpl.java::unused_import::20`。 [server/src/main/java/com/planloom/task/service/impl/TaskCompletionServiceImpl.java:20](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskCompletionServiceImpl.java:20>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java::60:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import com.planloom.task.mapper.TaskMapper.ExecutionRow;`。规则描述 `Unused import 'com.planloom.task.mapper.TaskMapper.ExecutionRow'`。 对应 `unused::src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java::unused_import::60`。 [server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:60](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:60>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+- **PMD::UnnecessaryImport::src/test/java/com/planloom/decision/DecisionTransactionTest.java::7:1**（与 desloppify 重叠，PMD 优先级 4）
+  - 证据 `import jakarta.servlet.http.Cookie;`。规则描述 `Unused import 'jakarta.servlet.http.Cookie'`。 对应 `unused::src/test/java/com/planloom/decision/DecisionTransactionTest.java::unused_import::7`。 [server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:7](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/decision/DecisionTransactionTest.java:7>)
+  - 建议 用实际编译器确认导入可移除后删除精确导入。复核与同一行的 desloppify 未使用导入信号。
+
+## UnnecessaryModifier（333 条）
+
+声明使用 Java 隐式提供的修饰符。
+
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/AuditMapper.java::32:19**（符合约定，PMD 优先级 3）
+  - 证据 `public Change source(@Param("type") String type, @Param("id") long id,`。规则描述 `Unnecessary modifier 'public' on method 'source': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/AuditMapper.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/AuditMapper.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/AuditMapper.java::44:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long countRevisionVersions(@Param("type") String type, @Param("id") long id,`。规则描述 `Unnecessary modifier 'public' on method 'countRevisionVersions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/AuditMapper.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/AuditMapper.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::28:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> goalChildren(@Param("table") ReferenceTable table, @Param("id") long id);`。规则描述 `Unnecessary modifier 'public' on method 'goalChildren': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::37:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> goalConditions(@Param("phases") List<Long> phases, @Param("milestones") List<Long> milestones);`。规则描述 `Unnecessary modifier 'public' on method 'goalConditions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:37>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::45:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> goalEvidence(@Param("conditions") List<Long> conditions);`。规则描述 `Unnecessary modifier 'public' on method 'goalEvidence': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:45](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:45>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::58:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<OperationRow> revisionOperations(@Param("scope") List<ScopeEntry> scope,`。规则描述 `Unnecessary modifier 'public' on method 'revisionOperations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:58](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:58>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::72:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long revisionTotal(@Param("scope") List<ScopeEntry> scope, @Param("fields") List<String> fields,`。规则描述 `Unnecessary modifier 'public' on method 'revisionTotal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:72](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:72>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::82:17**（符合约定，PMD 优先级 3）
+  - 证据 `public Long ruleContentOperation(@Param("id") long id, @Param("operations") List<String> operations);`。规则描述 `Unnecessary modifier 'public' on method 'ruleContentOperation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:82](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:82>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::93:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<RevisionRow> revisions(@Param("scope") List<ScopeEntry> scope, @Param("parent") String parent,`。规则描述 `Unnecessary modifier 'public' on method 'revisions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:93](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:93>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::105:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<OperationRow> proposalOperations(@Param("scope") List<ScopeEntry> scope,`。规则描述 `Unnecessary modifier 'public' on method 'proposalOperations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:105](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:105>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::115:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long proposalTotal(@Param("scope") List<ScopeEntry> scope, @Param("operations") List<String> operations);`。规则描述 `Unnecessary modifier 'public' on method 'proposalTotal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:115](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:115>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::123:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ProposalRow> proposals(@Param("operations") List<Long> operations);`。规则描述 `Unnecessary modifier 'public' on method 'proposals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:123](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:123>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::131:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ProposalRow> appliedSources(@Param("operations") List<Long> operations);`。规则描述 `Unnecessary modifier 'public' on method 'appliedSources': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:131](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:131>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::142:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<OperationRow> deletionOperations(@Param("type") RefTargetType type, @Param("id") long id,`。规则描述 `Unnecessary modifier 'public' on method 'deletionOperations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:142](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:142>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::152:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long deletionTotal(@Param("type") RefTargetType type, @Param("id") long id);`。规则描述 `Unnecessary modifier 'public' on method 'deletionTotal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:152](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:152>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::162:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<DeletionRow> ownedDeletions(@Param("type") RefTargetType type, @Param("id") long id,`。规则描述 `Unnecessary modifier 'public' on method 'ownedDeletions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:162](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:162>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::171:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> reviewSequences(@Param("task") long task);`。规则描述 `Unnecessary modifier 'public' on method 'reviewSequences': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:171](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:171>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::181:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<OperationRow> reviewPassOperations(@Param("sequences") List<Long> sequences,`。规则描述 `Unnecessary modifier 'public' on method 'reviewPassOperations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:181](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:181>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::190:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long reviewPassTotal(@Param("sequences") List<Long> sequences);`。规则描述 `Unnecessary modifier 'public' on method 'reviewPassTotal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:190](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:190>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::199:32**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ReviewPassRow> reviewPasses(@Param("sequences") List<Long> sequences,`。规则描述 `Unnecessary modifier 'public' on method 'reviewPasses': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:199](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:199>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::211:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<OperationRow> correctionOperations(@Param("type") RefTargetType type, @Param("id") long id,`。规则描述 `Unnecessary modifier 'public' on method 'correctionOperations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:211](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:211>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::221:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long correctionTotal(@Param("type") RefTargetType type, @Param("id") long id);`。规则描述 `Unnecessary modifier 'public' on method 'correctionTotal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:221](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:221>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::229:32**（符合约定，PMD 优先级 3）
+  - 证据 `public List<CorrectionRow> corrections(@Param("operations") List<Long> operations);`。规则描述 `Unnecessary modifier 'public' on method 'corrections': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:229](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:229>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::237:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<DeletionRow> deletions(@Param("scope") List<ScopeEntry> scope);`。规则描述 `Unnecessary modifier 'public' on method 'deletions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:237](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:237>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::246:26**（符合约定，PMD 优先级 3）
+  - 证据 `public List<NameRow> names(@Param("table") ReferenceTable table, @Param("ids") List<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'names': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:246](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:246>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::254:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<EvidenceRow> evidence(@Param("ids") List<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'evidence': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:254](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:254>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java::262:17**（已核对样式，PMD 优先级 3）
+  - 证据 `public enum ReferenceTable {`。规则描述 `Unnecessary modifier 'public' on enum 'ReferenceTable': the enum is declared in an interface type`。 [server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:262](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/mapper/EntityHistoryMapper.java:262>)
+  - 建议 仓库显式 public 要求覆盖公共方法。此处为接口中声明的嵌套类型，可在保留现有可见性的前提下省略 Java 隐式修饰符。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::50:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long operation(String operationId, boolean mcp, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'operation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:50](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:50>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::59:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long systemOperation(String operationId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'systemOperation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:59](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:59>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::74:26**（符合约定，PMD 优先级 3）
+  - 证据 `public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,`。规则描述 `Unnecessary modifier 'public' on method 'replay': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:74](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:74>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::91:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void record(String key, String operationId, boolean mcp, Object request, Object scope,`。规则描述 `Unnecessary modifier 'public' on method 'record': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:91](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:91>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::105:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void revision(long operationId, String entityType, long entityId, long version,`。规则描述 `Unnecessary modifier 'public' on method 'revision': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:105](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:105>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::116:40**（符合约定，PMD 优先级 3）
+  - 证据 `public Optional<OperationRevision> operationRevision(long operation, String type, String field);`。规则描述 `Unnecessary modifier 'public' on method 'operationRevision': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:116](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:116>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::136:33**（符合约定，PMD 优先级 3）
+  - 证据 `public Optional<LastChange> source(String entityType, long id, String field, long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'source': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:136](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:136>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::144:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, LastChange> sources(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'sources': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:144](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:144>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::152:23**（符合约定，PMD 优先级 3）
+  - 证据 `public LastChange source(long operationId);`。规则描述 `Unnecessary modifier 'public' on method 'source': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:152](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:152>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::161:19**（符合约定，PMD 优先级 3）
+  - 证据 `public String previewBasis(String operationId, Object facts);`。规则描述 `Unnecessary modifier 'public' on method 'previewBasis': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:161](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:161>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::172:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'recordDeletion': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:172](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:172>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::183:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void recordSoftDeletion(long operation, String type, long id, Long goalId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'recordSoftDeletion': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:183](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:183>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::193:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void recordTaskDeletion(long operation, long id, Long parentId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'recordTaskDeletion': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:193](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:193>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::205:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void recordFieldDeletion(long operation, String type, long id, String field, Instant now,`。规则描述 `Unnecessary modifier 'public' on method 'recordFieldDeletion': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:205](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:205>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::218:33**（符合约定，PMD 优先级 3）
+  - 证据 `public Optional<LastChange> fieldDeletionSource(String type, long id, String field, long baseVersion,`。规则描述 `Unnecessary modifier 'public' on method 'fieldDeletionSource': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:218](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:218>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::228:20**（符合约定，PMD 优先级 3）
+  - 证据 `public boolean deleted(String type, long id);`。规则描述 `Unnecessary modifier 'public' on method 'deleted': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:228](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:228>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/AuditService.java::237:24**（符合约定，PMD 优先级 3）
+  - 证据 `public Set<String> previousNames(String type, long id);`。规则描述 `Unnecessary modifier 'public' on method 'previousNames': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/AuditService.java:237](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/AuditService.java:237>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/EntityHistoryService.java::24:26**（符合约定，PMD 优先级 3）
+  - 证据 `public HistoryPageVO page(HistoryEntityType type, String entityId, String before, int limit);`。规则描述 `Unnecessary modifier 'public' on method 'page': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/EntityHistoryService.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/EntityHistoryService.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/audit/service/EntityHistoryService.java::33:33**（符合约定，PMD 优先级 3）
+  - 证据 `public List<HistoryEntryVO> recent(HistoryEntityType type, long id);`。规则描述 `Unnecessary modifier 'public' on method 'recent': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/audit/service/EntityHistoryService.java:33](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/audit/service/EntityHistoryService.java:33>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::28:27**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Revision> latestDraftRevisions(String draftIds);`。规则描述 `Unnecessary modifier 'public' on method 'latestDraftRevisions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::88:28**（符合约定，PMD 优先级 3）
+  - 证据 `public default DayPlan plan(String date) {`。规则描述 `Unnecessary modifier 'public' on method 'plan': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:88](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:88>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::100:24**（符合约定，PMD 优先级 3）
+  - 证据 `public CurrentItem currentExecutionItem(@Param("id") long id, @Param("dayPlanId") long dayPlanId,`。规则描述 `Unnecessary modifier 'public' on method 'currentExecutionItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:100](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:100>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::111:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<RoundPlanRow> reviewRoundItems(@Param("planId") long planId, @Param("versionNo") int versionNo,`。规则描述 `Unnecessary modifier 'public' on method 'reviewRoundItems': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:111](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:111>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::129:27**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Revision> revisions(@Param("draftIds") List<Long> draftIds);`。规则描述 `Unnecessary modifier 'public' on method 'revisions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:129](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:129>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::137:27**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Revision> recentRevisions(@Param("draftId") long draftId);`。规则描述 `Unnecessary modifier 'public' on method 'recentRevisions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:137](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:137>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::145:24**（符合约定，PMD 优先级 3）
+  - 证据 `public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);`。规则描述 `Unnecessary modifier 'public' on method 'draftOrigin': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:145](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:145>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::154:32**（符合约定，PMD 优先级 3）
+  - 证据 `public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);`。规则描述 `Unnecessary modifier 'public' on method 'snapshots': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:154](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:154>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::163:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void insertUnscheduled(@Param("revision") long revision, @Param("taskId") long taskId,`。规则描述 `Unnecessary modifier 'public' on method 'insertUnscheduled': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:163](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:163>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::172:33**（符合约定，PMD 优先级 3）
+  - 证据 `public List<UnscheduledRow> unscheduled(@Param("revisions") Set<Long> revisions);`。规则描述 `Unnecessary modifier 'public' on method 'unscheduled': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:172](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:172>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::189:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> draftItemIdentities(@Param("draft") long draft);`。规则描述 `Unnecessary modifier 'public' on method 'draftItemIdentities': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:189](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:189>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::206:28**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ItemTitle> historicalTitles(@Param("ids") Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'historicalTitles': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:206](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:206>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::214:17**（符合约定，PMD 优先级 3）
+  - 证据 `public Long historicalTaskId(long id);`。规则描述 `Unnecessary modifier 'public' on method 'historicalTaskId': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:214](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:214>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java::222:17**（符合约定，PMD 优先级 3）
+  - 证据 `public Long rejectionOperation(@Param("id") long id);`。规则描述 `Unnecessary modifier 'public' on method 'rejectionOperation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:222](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DayPlanMapper.java:222>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DraftMapper.java::24:26**（符合约定，PMD 优先级 3）
+  - 证据 `public default Draft active(String date) {`。规则描述 `Unnecessary modifier 'public' on method 'active': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DraftMapper.java::38:32**（符合约定，PMD 优先级 3）
+  - 证据 `public default List<Draft> page(String date, String status, Long before, int limit) {`。规则描述 `Unnecessary modifier 'public' on method 'page': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DraftMapper.java::52:24**（符合约定，PMD 优先级 3）
+  - 证据 `public default int count(String date, String status) {`。规则描述 `Unnecessary modifier 'public' on method 'count': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:52](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DraftMapper.java:52>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/DraftRevisionMapper.java::24:34**（符合约定，PMD 优先级 3）
+  - 证据 `public default DraftRevision latest(long draft) {`。规则描述 `Unnecessary modifier 'public' on method 'latest': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/DraftRevisionMapper.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/DraftRevisionMapper.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java::25:32**（符合约定，PMD 优先级 3）
+  - 证据 `public default PlanVersion version(long plan, int number) {`。规则描述 `Unnecessary modifier 'public' on method 'version': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java::38:38**（符合约定，PMD 优先级 3）
+  - 证据 `public default List<PlanVersion> page(long plan, Long before, int limit) {`。规则描述 `Unnecessary modifier 'public' on method 'page': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/mapper/PlanVersionMapper.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::45:37**（符合约定，PMD 优先级 3）
+  - 证据 `public List<DraftTaskReference> activeDraftTaskReferences(Set<Long> taskIds, LocalDate currentDate);`。规则描述 `Unnecessary modifier 'public' on method 'activeDraftTaskReferences': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:45](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:45>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::53:20**（符合约定，PMD 优先级 3）
+  - 证据 `public boolean exists(long id);`。规则描述 `Unnecessary modifier 'public' on method 'exists': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:53](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:53>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::61:30**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, String> titles(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'titles': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:61](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:61>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::69:33**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, LocalDate> businessDates(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'businessDates': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:69](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:69>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::77:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Optional<CurrentItem> currentItem(long id);`。规则描述 `Unnecessary modifier 'public' on method 'currentItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:77](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:77>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::85:17**（符合约定，PMD 优先级 3）
+  - 证据 `public Long historicalTaskId(long id);`。规则描述 `Unnecessary modifier 'public' on method 'historicalTaskId': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:85](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:85>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java::94:55**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<ReviewRoundKey, List<RoundPlanItemVO>> reviewRoundItems(LocalDate date, Set<Long> sequenceIds);`。规则描述 `Unnecessary modifier 'public' on method 'reviewRoundItems': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:94](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanItemLookupService.java:94>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::37:22**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanVO dayPlan(LocalDate date, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'dayPlan': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:37>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::47:22**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanVO readForReview(LocalDate date, boolean mcp, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'readForReview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:47](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:47>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::56:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO item(long id);`。规则描述 `Unnecessary modifier 'public' on method 'item': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:56](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:56>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::66:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO item(long id, boolean mcp, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'item': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:66](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:66>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::75:20**（符合约定，PMD 优先级 3）
+  - 证据 `public DraftVO draft(LocalDate date, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'draft': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:75](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:75>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::87:31**（符合约定，PMD 优先级 3）
+  - 证据 `public DraftHistoryPageVO draftHistory(LocalDate date, DraftStatus status, String before, int limit);`。规则描述 `Unnecessary modifier 'public' on method 'draftHistory': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:87](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:87>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::98:30**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanVersionPageVO planHistory(LocalDate date, String before, int limit);`。规则描述 `Unnecessary modifier 'public' on method 'planHistory': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:98](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:98>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::109:28**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftVO> replaceDraft(LocalDate date, String key, ReplaceDraftDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'replaceDraft': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:109](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:109>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::120:28**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftVO> createDraftItem(long draft, String key, CreateDraftItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createDraftItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:120](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:120>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::132:28**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftVO> updateDraftItem(long draft, long item, String key, UpdateDraftItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateDraftItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:132](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:132>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::144:28**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftVO> deleteDraftItem(long draft, long item, long base, String key);`。规则描述 `Unnecessary modifier 'public' on method 'deleteDraftItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:144](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:144>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::155:40**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<FormalPlanSummaryVO> publish(long draft, String key, PublishDraftDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'publish': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:155](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:155>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::165:40**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<FormalPlanSummaryVO> readPublishResult(long draft, String key, PublishDraftDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readPublishResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:165](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:165>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::176:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftRecordVO> reject(long draft, String key, RejectDraftDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'reject': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:176](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:176>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::186:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DraftRecordVO> readRejectResult(long draft, String key, RejectDraftDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readRejectResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:186](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:186>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::197:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createPlanItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:197](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:197>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::208:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DayPlanItemVO> updatePlanItem(long item, String key, UpdatePlanItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updatePlanItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:208](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:208>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::219:40**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<FormalPlanSummaryVO> deletePlanItem(long item, long base, String key);`。规则描述 `Unnecessary modifier 'public' on method 'deletePlanItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:219](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:219>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::229:34**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readCreatePlanItemResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:229](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:229>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::239:34**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanItemWriteResultVO readUpdatePlanItemResult(long item, String key, UpdatePlanItemDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readUpdatePlanItemResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:239](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:239>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayplan/service/DayPlanService.java::249:34**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanItemWriteResultVO readDeletePlanItemResult(long item, long base, String key);`。规则描述 `Unnecessary modifier 'public' on method 'readDeletePlanItemResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:249](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayplan/service/DayPlanService.java:249>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayreview/service/DayReviewService.java::22:24**（符合约定，PMD 优先级 3）
+  - 证据 `public DayReviewVO review(LocalDate date, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'review': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayreview/service/DayReviewService.java:22](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayreview/service/DayReviewService.java:22>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/dayreview/service/DayReviewService.java::31:44**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DayReviewConfirmationVO> confirm(LocalDate date, String key);`。规则描述 `Unnecessary modifier 'public' on method 'confirm': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/dayreview/service/DayReviewService.java:31](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/dayreview/service/DayReviewService.java:31>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::29:27**（符合约定，PMD 优先级 3）
+  - 证据 `public DecisionListVO list(List<DecisionStatus> statuses, LinkTargetType type, Long id);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:29](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:29>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::38:31**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DecisionVO> create(CreateDecisionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'create': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::48:31**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'update': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:48](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:48>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::57:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> linkedDecisions(LinkTargetType type, long id);`。规则描述 `Unnecessary modifier 'public' on method 'linkedDecisions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:57](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:57>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::67:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void unlinkDeletedTarget(LinkTargetType type, long id, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'unlinkDeletedTarget': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:67](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:67>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/decision/service/DecisionService.java::76:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'unlinkDeletedTargets': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/decision/service/DecisionService.java:76](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/decision/service/DecisionService.java:76>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::48:35**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionWriteResultVO readWriteResult(String operationId, Object scope, String key, Object request);`。规则描述 `Unnecessary modifier 'public' on method 'readWriteResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:48](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:48>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::56:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void initialize(long planItemId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'initialize': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:56](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:56>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::66:32**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanItemExecutionVO planItemExecution(long planItemId, String title, LocalDate ownerDate);`。规则描述 `Unnecessary modifier 'public' on method 'planItemExecution': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:66](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:66>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::75:43**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, PlanItemExecutionVO> planItemExecutions(Map<Long, String> titles, LocalDate ownerDate);`。规则描述 `Unnecessary modifier 'public' on method 'planItemExecutions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:75](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:75>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::83:32**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ExecutionFact> facts(long planItemId);`。规则描述 `Unnecessary modifier 'public' on method 'facts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:83](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:83>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::93:38**（符合约定，PMD 优先级 3）
+  - 证据 `public List<UnplannedActivityVO> unplannedActivities(LocalDate date, LocalDate currentDate, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'unplannedActivities': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:93](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:93>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::102:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewCarrierFacts reviewCarrier(long activityId);`。规则描述 `Unnecessary modifier 'public' on method 'reviewCarrier': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:102](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:102>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::120:38**（符合约定，PMD 优先级 3）
+  - 证据 `public List<UnplannedActivityVO> unplannedActivitiesForReview(LocalDate date, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'unplannedActivitiesForReview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:120](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:120>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::127:41**（符合约定，PMD 优先级 3）
+  - 证据 `public Optional<ExecutionSegmentVO> runningTimer();`。规则描述 `Unnecessary modifier 'public' on method 'runningTimer': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:127](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:127>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::135:37**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ExecutionSegmentVO> executionSegmentsOn(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'executionSegmentsOn': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:135](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:135>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::146:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO ensureScheduleActivity(LocalDate date, String key, CreateScheduleActivityDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'ensureScheduleActivity': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:146](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:146>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::157:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO createUnplannedActivity(LocalDate date, String key, CreateUnplannedActivityDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createUnplannedActivity': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:157](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:157>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::168:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO updateUnplannedActivity(long id, String key, UpdateUnplannedActivityDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateUnplannedActivity': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:168](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:168>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::179:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO updateUnplannedActivityDisposition(long id, String key, UpdateDispositionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateUnplannedActivityDisposition': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:179](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:179>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::191:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO setActivityVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setActivityVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:191](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:191>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::203:32**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityVO setActivityNoteVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setActivityNoteVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:203](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:203>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::214:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void updatePlanItemExecution(long id, String key, UpdatePlanItemExecutionDTO request, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'updatePlanItemExecution': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:214](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:214>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::225:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'updatePlanItemDisposition': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:225](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:225>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::235:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void updatePlanItemStatus(long id, String key, UpdateExecutionStatusDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updatePlanItemStatus': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:235](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:235>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::246:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long completeLinkedTaskItem(long id, CompletePlanItemWithTaskDTO request, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'completeLinkedTaskItem': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:246](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:246>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::257:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void setPlanItemNoteVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setPlanItemNoteVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:257](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:257>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::268:28**（符合约定，PMD 优先级 3）
+  - 证据 `public QuickFeedbackVO createQuickFeedback(long id, String key, CreateQuickFeedbackDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createQuickFeedback': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:268](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:268>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::279:28**（符合约定，PMD 优先级 3）
+  - 证据 `public QuickFeedbackVO updateQuickFeedback(long id, String key, UpdateQuickFeedbackDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateQuickFeedback': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:279](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:279>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::291:28**（符合约定，PMD 优先级 3）
+  - 证据 `public QuickFeedbackVO setQuickFeedbackVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setQuickFeedbackVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:291](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:291>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::302:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO startPlanItemTimer(long id, String key, StartPlanItemTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'startPlanItemTimer': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:302](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:302>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::312:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO readStartPlanItemTimerResult(long id, String key, StartPlanItemTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readStartPlanItemTimerResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:312](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:312>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::323:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO startActivityTimer(long id, String key, StartUnplannedActivityTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'startActivityTimer': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:323](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:323>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::333:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO readStartActivityTimerResult(long id, String key, StartUnplannedActivityTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readStartActivityTimerResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:333](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:333>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::344:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO stopTimer(long id, String key, StopTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'stopTimer': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:344](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:344>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::354:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO readStopTimerResult(long id, String key, StopTimerDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readStopTimerResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:354](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:354>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::365:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO createPlanItemSegment(long id, String key, CreatePlanItemSegmentDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createPlanItemSegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:365](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:365>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::376:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO createActivitySegment(long id, String key, CreateUnplannedActivitySegmentDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createActivitySegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:376](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:376>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::387:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO updateSegment(long id, String key, UpdateExecutionSegmentDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateSegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:387](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:387>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::399:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ExecutionSegmentVO setSegmentVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setSegmentVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:399](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:399>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::408:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteSegment(long id, String key, long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'deleteSegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:408](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:408>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::417:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteQuickFeedback(long id, String key, long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'deleteQuickFeedback': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:417](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:417>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::426:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deletePlanItemNote(long id, String key, long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'deletePlanItemNote': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:426](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:426>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::435:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteActivityNote(long id, String key, long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'deleteActivityNote': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:435](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:435>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/ExecutionService.java::444:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteSegmentFacts(long id, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'deleteSegmentFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/ExecutionService.java:444](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/ExecutionService.java:444>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java::28:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO updateNote(long id, String key, UpdatePlanItemExecutionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateNote': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java::38:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO updateDisposition(long id, String key, UpdateDispositionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateDisposition': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java::49:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO updateStatus(long id, String key, UpdateExecutionStatusDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateStatus': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:49](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:49>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java::59:37**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanItemTaskCompletionVO completeWithTask(long id, String key, CompletePlanItemWithTaskDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'completeWithTask': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:59](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:59>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java::71:26**（符合约定，PMD 优先级 3）
+  - 证据 `public DayPlanItemVO setNoteVoided(long id, String key, VersionedActionDTO request, boolean voided);`。规则描述 `Unnecessary modifier 'public' on method 'setNoteVoided': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:71](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/PlanItemExecutionWriteService.java:71>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java::18:47**（符合约定，PMD 优先级 3）
+  - 证据 `public UnplannedActivityDeletionPreviewVO preview(long id);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java:18](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java:18>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java::28:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void delete(long id, long baseVersion, String previewBasis, String key);`。规则描述 `Unnecessary modifier 'public' on method 'delete': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/execution/service/UnplannedActivityDeletionService.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/mapper/GoalAttributionMapper.java::37:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Long> deletedGoals(String ids);`。规则描述 `Unnecessary modifier 'public' on method 'deletedGoals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/mapper/GoalAttributionMapper.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/mapper/GoalAttributionMapper.java:37>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalAttributionService.java::25:23**（符合约定，PMD 优先级 3）
+  - 证据 `public References references(Set<Long> goals, Set<Long> phases, Set<Long> milestones);`。规则描述 `Unnecessary modifier 'public' on method 'references': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalAttributionService.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalAttributionService.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalAttributionService.java::33:36**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, PreviewRefVO> previewReferences(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'previewReferences': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalAttributionService.java:33](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalAttributionService.java:33>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalCompletionService.java::22:36**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalCompletionPreviewVO preview(long id, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:22](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:22>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalCompletionService.java::32:25**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalHeaderVO complete(long id, PreviewedActionDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'complete': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalCompletionService.java::42:25**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalHeaderVO undo(long id, VersionedActionDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'undo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:42](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalCompletionService.java:42>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalDeletionService.java::21:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<BlockReason> restrictions(long id);`。规则描述 `Unnecessary modifier 'public' on method 'restrictions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:21](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:21>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalDeletionService.java::29:34**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalDeletionPreviewVO preview(long id);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:29](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:29>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalDeletionService.java::38:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void delete(long id, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'delete': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalDeletionService.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::30:31**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalUpdateResultVO updateGoal(long goalId, UpdateGoalDTO input, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'updateGoal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:30](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:30>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::40:20**（符合约定，PMD 优先级 3）
+  - 证据 `public PhaseVO createPhase(long goalId, CreatePhaseDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'createPhase': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:40](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:40>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::50:20**（符合约定，PMD 优先级 3）
+  - 证据 `public PhaseVO updatePhase(long phaseId, UpdatePhaseDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updatePhase': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:50](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:50>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::60:20**（符合约定，PMD 优先级 3）
+  - 证据 `public PhaseVO updatePhaseInfo(long phaseId, UpdateInfoDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updatePhaseInfo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:60](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:60>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::70:24**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneVO createMilestone(long goalId, CreateMilestoneDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'createMilestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:70](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:70>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::80:36**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneWriteOutcomeVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updateMilestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:80](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:80>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalEditService.java::90:24**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneVO updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updateMilestoneInfo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalEditService.java:90](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalEditService.java:90>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::27:31**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalStatusImpactVO previewGoal(long id, Action action, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'previewGoal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:27](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:27>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::37:36**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneStatusImpactVO previewMilestone(long id, Action action, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'previewMilestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:37>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::49:31**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'goal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:49](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:49>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::61:36**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'milestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:61](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:61>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::72:25**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'archive': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:72](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:72>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalLifecycleService.java::83:25**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalHeaderVO archiveResult(long id, boolean archive, VersionedActionDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'archiveResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:83](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalLifecycleService.java:83>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalService.java::24:26**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalCreatedVO create(CreateGoalDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'create': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalService.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalService.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalService.java::34:25**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalDetailVO detail(long id, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'detail': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalService.java:34](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalService.java:34>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/GoalService.java::42:23**（符合约定，PMD 优先级 3）
+  - 证据 `public GoalListVO list(GoalListQueryDTO filters);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/GoalService.java:42](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/GoalService.java:42>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java::23:31**（符合约定，PMD 优先级 3）
+  - 证据 `public OutcomeConditionVO record(long conditionId, RecordEvidenceDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'record': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:23](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:23>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java::33:31**（符合约定，PMD 优先级 3）
+  - 证据 `public OutcomeConditionVO withdraw(long conditionId, VersionedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'withdraw': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:33](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:33>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java::44:24**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneVO achievement(long milestoneId, VersionedActionDTO input, String key, boolean undo);`。规则描述 `Unnecessary modifier 'public' on method 'achievement': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/OutcomeEvidenceService.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/RouteDeletionService.java::20:35**（符合约定，PMD 优先级 3）
+  - 证据 `public PhaseDeletionPreviewVO previewPhase(long id);`。规则描述 `Unnecessary modifier 'public' on method 'previewPhase': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:20](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:20>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/RouteDeletionService.java::28:39**（符合约定，PMD 优先级 3）
+  - 证据 `public MilestoneDeletionPreviewVO previewMilestone(long id);`。规则描述 `Unnecessary modifier 'public' on method 'previewMilestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/RouteDeletionService.java::37:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deletePhase(long id, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'deletePhase': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:37](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:37>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/goal/service/RouteDeletionService.java::46:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteMilestone(long id, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'deleteMilestone': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:46](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/goal/service/RouteDeletionService.java:46>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/integration/service/IntegrationService.java::21:32**（符合约定，PMD 优先级 3）
+  - 证据 `public IntegrationStatusVO status(String directory);`。规则描述 `Unnecessary modifier 'public' on method 'status': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/integration/service/IntegrationService.java:21](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/integration/service/IntegrationService.java:21>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/integration/service/IntegrationService.java::30:39**（符合约定，PMD 优先级 3）
+  - 证据 `public IntegrationInstallResultVO install(InstallIntegrationsDTO body);`。规则描述 `Unnecessary modifier 'public' on method 'install': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/integration/service/IntegrationService.java:30](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/integration/service/IntegrationService.java:30>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/model/vo/PendingChangePreviewVO.java::18:19**（符合约定，PMD 优先级 3）
+  - 证据 `public String previewBasis();`。规则描述 `Unnecessary modifier 'public' on method 'previewBasis': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/model/vo/PendingChangePreviewVO.java:18](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/model/vo/PendingChangePreviewVO.java:18>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::25:30**（符合约定，PMD 优先级 3）
+  - 证据 `public PendingChangeType type();`。规则描述 `Unnecessary modifier 'public' on method 'type': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::32:21**（符合约定，PMD 优先级 3）
+  - 证据 `public Class<P> payloadType();`。规则描述 `Unnecessary modifier 'public' on method 'payloadType': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::39:21**（符合约定，PMD 优先级 3）
+  - 证据 `public Class<V> previewType();`。规则描述 `Unnecessary modifier 'public' on method 'previewType': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:39](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:39>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::50:24**（符合约定，PMD 优先级 3）
+  - 证据 `public Prepared<V> prepare(Long targetId, P payload, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'prepare': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:50](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:50>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::62:32**（符合约定，PMD 优先级 3）
+  - 证据 `public default Prepared<V> prepareForReview(Long targetId, P payload, Instant now, long pendingId, V original) {`。规则描述 `Unnecessary modifier 'public' on method 'prepareForReview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:62](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:62>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::72:22**（符合约定，PMD 优先级 3）
+  - 证据 `public default V store(V preview) {`。规则描述 `Unnecessary modifier 'public' on method 'store': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:72](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:72>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::82:28**（符合约定，PMD 优先级 3）
+  - 证据 `public default List<V> displayAll(List<V> stored) {`。规则描述 `Unnecessary modifier 'public' on method 'displayAll': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:82](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:82>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::93:27**（符合约定，PMD 优先级 3）
+  - 证据 `public default String invalidReason(V original, V current) {`。规则描述 `Unnecessary modifier 'public' on method 'invalidReason': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:93](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:93>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::115:22**（已核对样式，PMD 优先级 3）
+  - 证据 `public interface Execution {`。规则描述 `Unnecessary modifier 'public' on interface 'Execution': the interface is declared in an interface type`。 [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:115](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:115>)
+  - 建议 仓库显式 public 要求覆盖公共方法。此处为接口中声明的嵌套类型，可在保留现有可见性的前提下省略 Java 隐式修饰符。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java::122:21**（符合约定，PMD 优先级 3）
+  - 证据 `public long apply(long operation);`。规则描述 `Unnecessary modifier 'public' on method 'apply': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:122](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeExecutor.java:122>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::33:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'propose': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:33](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:33>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::42:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PendingChangeVO get(long id, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'get': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:42](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:42>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::51:34**（符合约定，PMD 优先级 3）
+  - 证据 `public List<PendingChangeVO> forGoal(long goalId, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'forGoal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:51](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:51>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::60:34**（符合约定，PMD 优先级 3）
+  - 证据 `public List<PendingChangeVO> forTask(long taskId, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'forTask': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:60](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:60>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::72:32**（符合约定，PMD 优先级 3）
+  - 证据 `public PendingChangePageVO list(Filter filter, String before, int limit, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:72](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:72>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::80:34**（符合约定，PMD 优先级 3）
+  - 证据 `public List<PendingChangeVO> forRules(boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'forRules': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:80](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:80>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::87:19**（符合约定，PMD 优先级 3）
+  - 证据 `public Counts counts();`。规则描述 `Unnecessary modifier 'public' on method 'counts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:87](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:87>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/pendingchange/service/PendingChangeService.java::99:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'review': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:99](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/pendingchange/service/PendingChangeService.java:99>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/RepetitionSettingService.java::19:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void initializeDefaults(Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'initializeDefaults': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:19](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:19>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/RepetitionSettingService.java::26:33**（符合约定，PMD 优先级 3）
+  - 证据 `public RepetitionSettingsVO defaults();`。规则描述 `Unnecessary modifier 'public' on method 'defaults': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:26](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:26>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/RepetitionSettingService.java::36:33**（符合约定，PMD 优先级 3）
+  - 证据 `public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateSettings': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:36](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:36>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/RepetitionSettingService.java::46:33**（符合约定，PMD 优先级 3）
+  - 证据 `public RepetitionSettingsVO readSettingsResult(String key, UpdateRepetitionSettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readSettingsResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:46](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/RepetitionSettingService.java:46>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java::18:23**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Pass> forActivity(long id);`。规则描述 `Unnecessary modifier 'public' on method 'forActivity': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java:18](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java:18>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java::25:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void removeRevokedForActivity(long id);`。规则描述 `Unnecessary modifier 'public' on method 'removeRevokedForActivity': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassDeletionService.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java::19:35**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, CarrierPass> planItems(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'planItems': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:19](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:19>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java::27:35**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, CarrierPass> activities(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'activities': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:27](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:27>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java::36:33**（符合约定，PMD 优先级 3）
+  - 证据 `public CarrierConfirmations confirmations(Set<Long> planItemIds, Set<Long> activityIds);`。规则描述 `Unnecessary modifier 'public' on method 'confirmations': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:36](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassLookupService.java:36>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassService.java::24:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewSequenceVO confirm(long sequenceId, int round, String key, ConfirmReviewPassDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'confirm': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassService.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassService.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewPassService.java::36:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewSequenceVO undo(long sequenceId, int round, String key, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'undo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewPassService.java:36](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewPassService.java:36>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java::26:33**（符合约定，PMD 优先级 3）
+  - 证据 `public DueReviewRoundListVO dueRounds(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'dueRounds': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:26](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:26>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java::35:52**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<ReviewRoundKey, PlanningRoundFacts> planningFacts(Set<ReviewRoundKey> keys, LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'planningFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:35](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:35>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java::44:46**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<ReviewRoundKey, RoundDetails> rounds(Set<ReviewRoundKey> keys, LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'rounds': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java::54:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void validateActivityRound(long taskId, ReviewRoundKey key, LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'validateActivityRound': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:54](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewRoundQueryService.java:54>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewSequenceService.java::23:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewSequenceVO pause(long id, String key, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'pause': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:23](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:23>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewSequenceService.java::34:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewSequenceVO resume(long id, String key, VersionedActionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'resume': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:34](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:34>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/repetition/service/ReviewSequenceService.java::45:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ReviewSequenceVO updateIntervals(long id, String key, UpdateReviewIntervalsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateIntervals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:45](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/repetition/service/ReviewSequenceService.java:45>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::35:23**（符合约定，PMD 优先级 3）
+  - 证据 `public RuleListVO list(LocalDate date, List<Long> goals, boolean includeDisabled, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:35](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:35>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::44:52**（符合约定，PMD 优先级 3）
+  - 证据 `public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'create': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::55:19**（符合约定，PMD 优先级 3）
+  - 证据 `public RuleVO update(long id, UpdateRuleTextDTO input, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'update': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:55](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:55>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::64:31**（符合约定，PMD 优先级 3）
+  - 证据 `public RuleScopePreviewVO previewScope(long id, RuleScopeDraftDTO input);`。规则描述 `Unnecessary modifier 'public' on method 'previewScope': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:64](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:64>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::73:32**（符合约定，PMD 优先级 3）
+  - 证据 `public RuleStatusPreviewVO previewDisable(long id, long version);`。规则描述 `Unnecessary modifier 'public' on method 'previewDisable': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:73](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:73>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::82:32**（符合约定，PMD 优先级 3）
+  - 证据 `public RuleStatusPreviewVO previewEnable(long id, EnableRuleDraftDTO input);`。规则描述 `Unnecessary modifier 'public' on method 'previewEnable': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:82](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:82>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::93:52**（符合约定，PMD 优先级 3）
+  - 证据 `public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'scope': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:93](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:93>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::104:52**（符合约定，PMD 优先级 3）
+  - 证据 `public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'disable': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:104](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:104>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/rule/service/RuleService.java::115:52**（符合约定，PMD 优先级 3）
+  - 证据 `public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'enable': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/rule/service/RuleService.java:115](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/rule/service/RuleService.java:115>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java::24:25**（符合约定，PMD 优先级 3）
+  - 证据 `public List<String> referencedDates(@Param("id") long id, @Param("today") String today);`。规则描述 `Unnecessary modifier 'public' on method 'referencedDates': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java:24](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java:24>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java::34:20**（符合约定，PMD 优先级 3）
+  - 证据 `public boolean hasEffectiveRevision(@Param("date") String date,`。规则描述 `Unnecessary modifier 'public' on method 'hasEffectiveRevision': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java:34](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/mapper/ScheduleExceptionMapper.java:34>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::44:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void initializeDefaults(long operationId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'initializeDefaults': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::52:35**（符合约定，PMD 优先级 3）
+  - 证据 `public EffectiveScheduleDayVO effectiveDay(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'effectiveDay': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:52](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:52>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::61:32**（符合约定，PMD 优先级 3）
+  - 证据 `public ScheduleExceptionVO dayException(LocalDate date, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'dayException': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:61](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:61>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::68:16**（符合约定，PMD 优先级 3）
+  - 证据 `public int restMinutes();`。规则描述 `Unnecessary modifier 'public' on method 'restMinutes': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:68](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:68>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::77:26**（符合约定，PMD 优先级 3）
+  - 证据 `public ActivityTagVO tag(String id);`。规则描述 `Unnecessary modifier 'public' on method 'tag': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:77](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:77>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::85:37**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, ActivityTagVO> tags(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'tags': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:85](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:85>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::93:40**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, ActivityTagRefVO> tagReferences(Set<Long> ids);`。规则描述 `Unnecessary modifier 'public' on method 'tagReferences': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:93](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:93>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::102:29**（符合约定，PMD 优先级 3）
+  - 证据 `public ActivityTagRefVO tagRef(String id);`。规则描述 `Unnecessary modifier 'public' on method 'tagRef': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:102](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:102>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::112:28**（符合约定，PMD 优先级 3）
+  - 证据 `public List<LocalDate> invalidExceptionDates(LocalDate from, Instant now, Function<LocalDate, Day> resolver);`。规则描述 `Unnecessary modifier 'public' on method 'invalidExceptionDates': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:112](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:112>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::119:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void reanchorPendingSchedule(Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'reanchorPendingSchedule': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:119](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:119>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::126:27**（符合约定，PMD 优先级 3）
+  - 证据 `public SchedulePageVO page();`。规则描述 `Unnecessary modifier 'public' on method 'page': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:126](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:126>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::136:32**（符合约定，PMD 优先级 3）
+  - 证据 `public EffectiveScheduleVO effective(LocalDate from, LocalDate to);`。规则描述 `Unnecessary modifier 'public' on method 'effective': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:136](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:136>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::145:30**（符合约定，PMD 优先级 3）
+  - 证据 `public ActivityTagListVO listTags(ActivityTagCategory category, boolean includeDisabled);`。规则描述 `Unnecessary modifier 'public' on method 'listTags': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:145](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:145>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::156:46**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,`。规则描述 `Unnecessary modifier 'public' on method 'saveTemplate': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:156](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:156>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::167:56**（符合约定，PMD 优先级 3）
+  - 证据 `public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readTemplateResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:167](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:167>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::177:34**（符合约定，PMD 优先级 3）
+  - 证据 `public Replay<ActivityTagVO> createTag(String key, CreateActivityTagDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createTag': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:177](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:177>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::188:26**（符合约定，PMD 优先级 3）
+  - 证据 `public ActivityTagVO updateTag(String id, String key, UpdateActivityTagDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateTag': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:188](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:188>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::200:26**（符合约定，PMD 优先级 3）
+  - 证据 `public ActivityTagVO setTagEnabled(String id, String key, VersionedActionDTO request, boolean enabled);`。规则描述 `Unnecessary modifier 'public' on method 'setTagEnabled': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:200](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:200>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::210:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateSettings': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:210](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:210>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::220:31**（符合约定，PMD 优先级 3）
+  - 证据 `public ScheduleSettingsVO readSettingsResult(String key, UpdateScheduleSettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readSettingsResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:220](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:220>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::230:32**（符合约定，PMD 优先级 3）
+  - 证据 `public ScheduleExceptionVO createException(String key, CreateScheduleExceptionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'createException': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:230](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:230>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::241:32**（符合约定，PMD 优先级 3）
+  - 证据 `public ScheduleExceptionVO updateException(String id, String key, UpdateScheduleExceptionDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'updateException': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:241](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:241>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/schedule/service/ScheduleService.java::251:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteException(String id, String key, Long baseVersion);`。规则描述 `Unnecessary modifier 'public' on method 'deleteException': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/schedule/service/ScheduleService.java:251](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/ScheduleService.java:251>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::34:22**（符合约定，PMD 优先级 3）
+  - 证据 `public LocalDate today();`。规则描述 `Unnecessary modifier 'public' on method 'today': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:34](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:34>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::43:22**（符合约定，PMD 优先级 3）
+  - 证据 `public LocalDate currentDate(Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'currentDate': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:43](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:43>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::52:16**（符合约定，PMD 优先级 3）
+  - 证据 `public Day day(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'day': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:52](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:52>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::61:32**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<LocalDate, Day> days(Set<LocalDate> dates);`。规则描述 `Unnecessary modifier 'public' on method 'days': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:61](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:61>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::72:22**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Day> days(LocalDate from, LocalDate to);`。规则描述 `Unnecessary modifier 'public' on method 'days': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:72](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:72>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::81:16**（符合约定，PMD 优先级 3）
+  - 证据 `public Day fix(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'fix': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:81](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:81>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::90:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void markPublished(LocalDate date, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'markPublished': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:90](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:90>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::99:26**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDayVO businessDay(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'businessDay': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:99](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:99>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::108:26**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDayVO businessDay(LocalDate date, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'businessDay': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:108](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:108>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::117:26**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDayVO freeze(LocalDate date);`。规则描述 `Unnecessary modifier 'public' on method 'freeze': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:117](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:117>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDayService.java::128:20**（符合约定，PMD 优先级 3）
+  - 证据 `public Instant resolve(String local, Integer offsetMinutes, ZoneId zone);`。规则描述 `Unnecessary modifier 'public' on method 'resolve': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDayService.java:128](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDayService.java:128>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java::25:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void initializeDefaults(ZoneId zone, LocalTime boundary, long operationId, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'initializeDefaults': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java::34:34**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDaySettingsVO read(boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'read': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:34](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:34>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java::44:41**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDaySettingsOutcomeVO readUpdateResult(String key, UpdateBusinessDaySettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'readUpdateResult': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:44](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:44>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java::54:41**（符合约定，PMD 优先级 3）
+  - 证据 `public BusinessDaySettingsOutcomeVO update(String key, UpdateBusinessDaySettingsDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'update': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:54](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/BusinessDaySettingsService.java:54>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::22:21**（符合约定，PMD 优先级 3）
+  - 证据 `public HealthVO health();`。规则描述 `Unnecessary modifier 'public' on method 'health': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:22](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:22>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::29:23**（符合约定，PMD 优先级 3）
+  - 证据 `public AppShellVO appShell();`。规则描述 `Unnecessary modifier 'public' on method 'appShell': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:29](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:29>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::36:27**（符合约定，PMD 优先级 3）
+  - 证据 `public TimeZoneListVO timeZones();`。规则描述 `Unnecessary modifier 'public' on method 'timeZones': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:36](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:36>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::43:28**（符合约定，PMD 优先级 3）
+  - 证据 `public RuntimeStatusVO status();`。规则描述 `Unnecessary modifier 'public' on method 'status': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:43](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:43>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::51:28**（符合约定，PMD 优先级 3）
+  - 证据 `public RuntimeStatusVO updateLaunchMode(UpdateLaunchModeDTO body);`。规则描述 `Unnecessary modifier 'public' on method 'updateLaunchMode': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:51](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:51>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/settings/service/RuntimeSettingsService.java::60:21**（符合约定，PMD 优先级 3）
+  - 证据 `public Runnable prepareRestart(UUID relocationId);`。规则描述 `Unnecessary modifier 'public' on method 'prepareRestart': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:60](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/RuntimeSettingsService.java:60>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/setup/service/PlanningSpaceService.java::20:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanningSpaceVO planningSpace();`。规则描述 `Unnecessary modifier 'public' on method 'planningSpace': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:20](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:20>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/setup/service/PlanningSpaceService.java::28:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanningSpaceVO scheduleRelocation(RelocationDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'scheduleRelocation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/setup/service/PlanningSpaceService.java::36:28**（符合约定，PMD 优先级 3）
+  - 证据 `public PlanningSpaceVO cancelRelocation(UUID relocationId);`。规则描述 `Unnecessary modifier 'public' on method 'cancelRelocation': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:36](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:36>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/setup/service/PlanningSpaceService.java::45:21**（符合约定，PMD 优先级 3）
+  - 证据 `public Runnable prepareRelocationRestart(UUID relocationId, Supplier<Runnable> prepare);`。规则描述 `Unnecessary modifier 'public' on method 'prepareRelocationRestart': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:45](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/setup/service/PlanningSpaceService.java:45>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/stats/service/StatsService.java::20:20**（符合约定，PMD 优先级 3）
+  - 证据 `public StatsVO stats(StatsQueryDTO query);`。规则描述 `Unnecessary modifier 'public' on method 'stats': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/stats/service/StatsService.java:20](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/stats/service/StatsService.java:20>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/AttributionCorrectionMapper.java::32:40**（符合约定，PMD 优先级 3）
+  - 证据 `public List<AttributionCorrection> intersecting(@Param("taskId") long taskId, @Param("from") LocalDate from,`。规则描述 `Unnecessary modifier 'public' on method 'intersecting': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/AttributionCorrectionMapper.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/AttributionCorrectionMapper.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::26:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteForSegment(long segmentId);`。规则描述 `Unnecessary modifier 'public' on method 'deleteForSegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:26](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:26>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::41:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void insertFromPeriods(@Param("segmentId") long segmentId, @Param("taskId") long taskId,`。规则描述 `Unnecessary modifier 'public' on method 'insertFromPeriods': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:41](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:41>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::56:35**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ExecutionSegment> planned(@Param("taskId") long taskId, @Param("from") LocalDate from,`。规则描述 `Unnecessary modifier 'public' on method 'planned': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:56](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:56>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::71:35**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ExecutionSegment> unplanned(@Param("taskId") long taskId, @Param("from") LocalDate from,`。规则描述 `Unnecessary modifier 'public' on method 'unplanned': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:71](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:71>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::84:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<SegmentGoal> materialized(String segments);`。规则描述 `Unnecessary modifier 'public' on method 'materialized': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:84](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:84>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::99:30**（符合约定，PMD 优先级 3）
+  - 证据 `public List<SegmentGoal> periodGoals(@Param("taskId") long taskId, @Param("segments") String segments);`。规则描述 `Unnecessary modifier 'public' on method 'periodGoals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:99](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:99>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::107:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteForSegments(String segments);`。规则描述 `Unnecessary modifier 'public' on method 'deleteForSegments': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:107](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:107>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java::118:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void insertGoals(String rows);`。规则描述 `Unnecessary modifier 'public' on method 'insertGoals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:118](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/mapper/ExecutionSegmentGoalMapper.java:118>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/GoalTaskAttributionService.java::22:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<AffectedTask> affected(long goalId);`。规则描述 `Unnecessary modifier 'public' on method 'affected': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:22](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:22>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/GoalTaskAttributionService.java::30:31**（符合约定，PMD 优先级 3）
+  - 证据 `public List<AffectedTask> withDescendants(List<AffectedTask> roots);`。规则描述 `Unnecessary modifier 'public' on method 'withDescendants': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:30](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:30>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/GoalTaskAttributionService.java::38:52**（符合约定，PMD 优先级 3）
+  - 证据 `public List<TaskDependencyDeletionReferenceVO> externalDependencies(List<AffectedTask> exclusiveTasks);`。规则描述 `Unnecessary modifier 'public' on method 'externalDependencies': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/GoalTaskAttributionService.java::46:33**（符合约定，PMD 优先级 3）
+  - 证据 `public List<TaskGoalPeriod> periodsForGoal(long goalId);`。规则描述 `Unnecessary modifier 'public' on method 'periodsForGoal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:46](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:46>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/GoalTaskAttributionService.java::57:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void deleteForGoal(long goalId, List<AffectedTask> exclusive, List<AffectedTask> shared,`。规则描述 `Unnecessary modifier 'public' on method 'deleteForGoal': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:57](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/GoalTaskAttributionService.java:57>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java::23:43**（符合约定，PMD 优先级 3）
+  - 证据 `public AttributionCorrectionPreviewVO preview(long id, AttributionCorrectionScopeDTO request);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java:23](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java:23>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java::35:42**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'correct': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java:35](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskAttributionCorrectionService.java:35>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionParticipant.java::20:26**（符合约定，PMD 优先级 3）
+  - 证据 `public List<Integer> currentIntervals();`。规则描述 `Unnecessary modifier 'public' on method 'currentIntervals': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:20](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:20>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionParticipant.java::32:17**（符合约定，PMD 优先级 3）
+  - 证据 `public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals);`。规则描述 `Unnecessary modifier 'public' on method 'open': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionParticipant.java::41:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void voidSequence(long sequenceId, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'voidSequence': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:41](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:41>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionParticipant.java::51:35**（符合约定，PMD 优先级 3）
+  - 证据 `public List<ReviewSequenceVO> sequences(long taskId, LocalDate today, boolean web);`。规则描述 `Unnecessary modifier 'public' on method 'sequences': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:51](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionParticipant.java:51>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::25:36**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskCompletionPreviewVO preview(long taskId, VersionedActionDTO input);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:25](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:25>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::35:35**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskCompletionResultVO complete(long taskId, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'complete': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:35](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:35>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::46:35**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskCompletionResultVO completeLinked(long taskId, PreviewedActionDTO input, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'completeLinked': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:46](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:46>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::55:35**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskCompletionResultVO replay(long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'replay': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:55](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:55>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::64:40**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskCompletionUndoPreviewVO previewUndo(long taskId, VersionedActionDTO input);`。规则描述 `Unnecessary modifier 'public' on method 'previewUndo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:64](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:64>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::74:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO undo(long taskId, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'undo': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:74](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:74>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskCompletionService.java::85:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO setArchived(long taskId, VersionedActionDTO input, String key, boolean archive);`。规则描述 `Unnecessary modifier 'public' on method 'setArchived': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskCompletionService.java:85](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskCompletionService.java:85>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskDeletionService.java::19:34**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskDeletionPreviewVO preview(long id);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskDeletionService.java:19](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskDeletionService.java:19>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskDeletionService.java::28:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void delete(long id, PreviewedActionDTO input, String key);`。规则描述 `Unnecessary modifier 'public' on method 'delete': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskDeletionService.java:28](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskDeletionService.java:28>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java::23:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void materialize(long segmentId, Long taskId, LocalDate businessDate, long startedAt);`。规则描述 `Unnecessary modifier 'public' on method 'materialize': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:23](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:23>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java::30:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void removeForSegment(long segmentId);`。规则描述 `Unnecessary modifier 'public' on method 'removeForSegment': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:30](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:30>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java::38:32**（符合约定，PMD 优先级 3）
+  - 证据 `public List<SegmentChange> preview(AttributionCorrection candidate);`。规则描述 `Unnecessary modifier 'public' on method 'preview': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:38](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:38>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java::45:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void replace(List<SegmentChange> changes);`。规则描述 `Unnecessary modifier 'public' on method 'replace': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:45](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskExecutionAttributionService.java:45>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::39:25**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskDetailVO detail(long taskId, boolean mcp, List<PendingChangeVO> pendingChanges);`。规则描述 `Unnecessary modifier 'public' on method 'detail': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:39](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:39>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::49:39**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);`。规则描述 `Unnecessary modifier 'public' on method 'executionHistory': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:49](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:49>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::57:28**（符合约定，PMD 优先级 3）
+  - 证据 `public SchedulingFacts scheduling(long taskId);`。规则描述 `Unnecessary modifier 'public' on method 'scheduling': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:57](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:57>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::75:37**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, PlanTaskFacts> planFacts(Set<Long> taskIds);`。规则描述 `Unnecessary modifier 'public' on method 'planFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:75](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:75>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::83:37**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds);`。规则描述 `Unnecessary modifier 'public' on method 'historicalPlanFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:83](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:83>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::91:48**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, List<GoalDependencyTask>> goalDependencyTasks(Set<Long> goalIds);`。规则描述 `Unnecessary modifier 'public' on method 'goalDependencyTasks': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:91](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:91>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::108:39**（符合约定，PMD 优先级 3）
+  - 证据 `public Map<Long, ReviewTaskFacts> reviewFacts(Set<Long> taskIds);`。规则描述 `Unnecessary modifier 'public' on method 'reviewFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:108](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:108>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::126:20**（符合约定，PMD 优先级 3）
+  - 证据 `public boolean referencesExist(Set<Long> taskIds);`。规则描述 `Unnecessary modifier 'public' on method 'referencesExist': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:126](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:126>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::149:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO view(long taskId, LocalDate today, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'view': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:149](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:149>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::157:23**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskListVO list(TaskListQueryDTO filters);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:157](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:157>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskQueryService.java::166:37**（符合约定，PMD 优先级 3）
+  - 证据 `public List<LifecycleTaskFacts> lifecycleFacts(long goalId, Long milestoneId);`。规则描述 `Unnecessary modifier 'public' on method 'lifecycleFacts': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskQueryService.java:166](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskQueryService.java:166>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::32:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO create(CreateTaskDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'create': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:32](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:32>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::41:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO createIndependent(CreateIndependentTaskDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'createIndependent': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:41](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:41>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::50:17**（符合约定，PMD 优先级 3）
+  - 证据 `public void createNested(List<NestedTask> tasks, long operation, Instant now);`。规则描述 `Unnecessary modifier 'public' on method 'createNested': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:50](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:50>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::58:23**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskListVO list(TaskListQueryDTO query);`。规则描述 `Unnecessary modifier 'public' on method 'list': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:58](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:58>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::67:25**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskDetailVO detail(long id, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'detail': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:67](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:67>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::77:39**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);`。规则描述 `Unnecessary modifier 'public' on method 'executionHistory': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:77](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:77>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::87:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO update(long id, UpdateTaskDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'update': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:87](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:87>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::97:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updateDetails': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:97](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:97>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::108:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request, String key);`。规则描述 `Unnecessary modifier 'public' on method 'updateAttributions': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:108](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:108>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+- **PMD::UnnecessaryModifier::src/main/java/com/planloom/task/service/TaskService.java::120:19**（符合约定，PMD 优先级 3）
+  - 证据 `public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp);`。规则描述 `Unnecessary modifier 'public' on method 'transition': the method is declared in an interface type`。 仓库 §5 要求手写生产和测试 Java 的公共方法显式写 public，范围包括 Mapper。 [代码结构规范](</Users/silas/workspace/planloom/docs/engineering/code-structure.md:200>) [server/src/main/java/com/planloom/task/service/TaskService.java:120](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/TaskService.java:120>)
+  - 建议 保留公共方法的显式 public。在 PMD 门禁中记录此仓库规则例外。
+
+## UnusedLocalVariable（1 条）
+
+变量仅承担资源生命周期。
+
+- **PMD::UnusedLocalVariable::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::94:27**（符合约定，PMD 优先级 3）
+  - 证据 `try (OutputStream lock = acquireRuntimeLock()) {`。规则描述 `Avoid unused local variables such as 'lock'.`。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:94](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:94>)
+  - 建议 维持 try-with-resources 对锁的作用域和自动关闭。对规则记录此例的生命周期用途。
+
+## UnusedPrivateMethod（1 条）
+
+私有测试方法无调用。
+
+- **PMD::UnusedPrivateMethod::src/test/java/com/planloom/schedule/ScheduleContractTest.java::882:43**（待核查，PMD 优先级 3）
+  - 证据 `private MockHttpServletRequestBuilder confirmBoundary(ObjectNode change, JsonNode preview, String key) {`。规则描述 `Avoid unused private methods such as 'confirmBoundary(ObjectNode, JsonNode, String)'.`。 [server/src/test/java/com/planloom/schedule/ScheduleContractTest.java:882](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/schedule/ScheduleContractTest.java:882>)
+  - 建议 核对反射和测试辅助入口。确认无调用后可移除，缺失的回归场景另按测试语义处理。
+
+## UselessParentheses（3 条）
+
+表达式带额外括号。
+
+- **PMD::UselessParentheses::src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java::283:40**（待核查，PMD 优先级 4）
+  - 证据 `return LocalTime.ofSecondOfDay((minute % DAY) * 60L).toString();`。规则描述 `` Useless parentheses around `minute % DAY`. ``。 [server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:283](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/schedule/service/impl/ScheduleSlots.java:283>)
+  - 建议 核对运算符优先级和文本块边界后移除实际冗余的括号。
+- **PMD::UselessParentheses::src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java::336:16**（待核查，PMD 优先级 4）
+  - 证据 `return ("""`。规则描述 `` Useless parentheses around `""" ⏎             <?xml version="1.0" encoding="U...`. ``。 [server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:336](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/settings/service/impl/LaunchConfiguration.java:336>)
+  - 建议 核对运算符优先级和文本块边界后移除实际冗余的括号。
+- **PMD::UselessParentheses::src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java::682:44**（待核查，PMD 优先级 4）
+  - 证据 `&& (query.started() == null || (query.started() == StartedFilter.STARTED) == started)`。规则描述 `` Useless parentheses around `query.started() == StartedFilter.STARTED`. ``。 [server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:682](</Users/silas/workspace/planloom/server/src/main/java/com/planloom/task/service/impl/TaskQueryServiceImpl.java:682>)
+  - 建议 核对运算符优先级和文本块边界后移除实际冗余的括号。
+
+## 项目 Maven PMD 6 p3c
+
+- **PMD6::ThreadPoolCreationRule::server/src/test/java/com/planloom/execution/ExecutionContractTest.java:603**（项目已抑制）。手动创建线程池，效果会更好哦。该测试方法显式声明 `@SuppressWarnings("PMD.ThreadPoolCreationRule")`。核对现有测试执行器和关闭生命周期后保留对应注解。 [server/src/test/java/com/planloom/execution/ExecutionContractTest.java:603](</Users/silas/workspace/planloom/server/src/test/java/com/planloom/execution/ExecutionContractTest.java:603>)
+
+Maven 最终输出 `BUILD SUCCESS`。规则计算遇到 `maximum Iterations exceeded` 499 次及 `Use of deprecated attribute AdditiveExpression/@Image` 2 次，可能影响 p3c 规则的实际覆盖。
