@@ -18,6 +18,8 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 from zipfile import ZipFile
 
+from cleanup import cleanup
+
 
 OBSERVATION_TIMEOUT = 90
 
@@ -178,15 +180,17 @@ class Job:
         began = time.monotonic()
         pid = self.kick()
         deadline = began + OBSERVATION_TIMEOUT
+        last = "未收到响应"
         while time.monotonic() < deadline:
             try:
                 response, _ = self.call("/api/health")
                 if response["pid"] == pid:
                     return response["status"], round(time.monotonic() - began, 3)
-            except OSError:
-                pass
+                last = f"响应 PID={response.get('pid')}"
+            except OSError as error:
+                last = repr(error)
             time.sleep(0.05)
-        raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：{self.log}")
+        raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：pid={pid}，{last}，日志 {self.log}")
 
     def csrf(self):
         _, headers = self.call("/api/health")
@@ -212,12 +216,17 @@ class Job:
                 if copied > 0:
                     os.kill(pid, signal.SIGSTOP)
                     try:
+                        status = "尚未观测"
                         while time.monotonic() < deadline:
-                            status = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "stat="], text=True)
+                            try:
+                                status = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "stat="],
+                                    text=True, timeout=max(0, deadline - time.monotonic()))
+                            except subprocess.TimeoutExpired as error:
+                                raise RuntimeError(f"ps 查询超时：pid={pid}，最后状态={status.strip()}") from error
                             if status.strip().startswith("T"):
                                 return pid, copied
                             time.sleep(0.01)
-                        raise RuntimeError("临时 launchd 进程未进入暂停状态")
+                        raise RuntimeError(f"临时 launchd 进程未进入暂停状态：pid={pid}，最后状态={status.strip()}")
                     except BaseException:
                         self.kill_paused(pid)
                         raise
@@ -523,8 +532,7 @@ def observe(java, jar, root):
                     print(log.read_text()[-5000:])
         raise
     finally:
-        for instance in reversed(jobs):
-            instance.unload()
+        cleanup(*(instance.unload for instance in reversed(jobs)))
 
 
 if __name__ == "__main__":

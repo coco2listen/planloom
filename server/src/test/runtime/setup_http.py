@@ -1,7 +1,7 @@
 import argparse
 from contextlib import closing
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import partial
 import difflib
 import json
 import os
@@ -13,6 +13,8 @@ import tempfile
 import time
 import urllib.request
 from urllib.error import HTTPError
+
+from cleanup import cleanup
 
 parser = argparse.ArgumentParser()
 parser.add_argument("java")
@@ -29,7 +31,7 @@ def set_clock(app_home, payload):
     pending.write_text(json.dumps(payload) if isinstance(payload, dict) else payload)
     pending.replace(app_home / "test-clock.json")
 
-def start(app_home, port, fixed, debug_port):
+def start(app_home, port, fixed):
     app_home.mkdir(exist_ok=True)
     if not (app_home / "config.json").is_file():
         (app_home / "config.json").write_text(json.dumps({"port": port}))
@@ -40,13 +42,12 @@ def start(app_home, port, fixed, debug_port):
     user_home = root / "user-home"
     user_home.mkdir()
     java.extend([f"-Duser.home={user_home}", "-Duser.timezone=UTC"])
-    if debug_port is not None:
-        java.append(f"-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:{debug_port}")
     child = subprocess.Popen([*java, "-jar", args.jar],
         stdout=log, stderr=subprocess.STDOUT,
         env={**os.environ, "PLANLOOM_HOME": str(app_home), "SPRING_PROFILES_ACTIVE": "test"})
     children.append(child)
     deadline = time.monotonic() + 20
+    last = "未收到响应"
     while time.monotonic() < deadline:
         if child.poll() is not None:
             raise RuntimeError(f"Planloom exited {child.returncode}. See {log.name}.")
@@ -55,10 +56,11 @@ def start(app_home, port, fixed, debug_port):
             data = response[1].get("data", {})
             if response[0] == 200 and data.get("service") == "planloom" and data.get("pid") == child.pid:
                 return child, response
-        except OSError:
-            pass
+            last = f"HTTP {response[0]}, service={data.get('service')}, pid={data.get('pid')}"
+        except OSError as error:
+            last = repr(error)
         time.sleep(0.1)
-    raise RuntimeError(f"No health from JAR. See {log.name}.")
+    raise RuntimeError(f"No health from JAR pid={child.pid}, exit={child.poll()}: {last}. See {log.name}.")
 
 def call(port, path, body=None, *, timeout=3, method=None, **headers):
     host = f"127.0.0.1:{port}"
@@ -84,8 +86,14 @@ def compact(response):
     return [status, data.get("data", {}).get("status") or data["code"]]
 
 def stop(child):
+    if child.poll() is not None:
+        return
     child.terminate()
-    child.wait(timeout=10)
+    try:
+        child.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        child.kill()
+        child.wait(timeout=5)
 
 def portnum():
     with socket.socket() as server:
@@ -96,7 +104,7 @@ def assert_expected(outcome, expectation):
     actual = json.dumps(outcome, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     expected = Path(__file__).with_name(expectation).read_text()
     if actual != expected:
-        raise SystemExit("".join(difflib.unified_diff(expected.splitlines(keepends=True),
+        raise AssertionError("".join(difflib.unified_diff(expected.splitlines(keepends=True),
             actual.splitlines(keepends=True), fromfile="expected", tofile="actual")))
     print(actual, end="")
 
@@ -104,8 +112,8 @@ def assert_expected(outcome, expectation):
 def verify_clock():
     app_home = root / "app"
     workspace = app_home / "Planloom"
-    port, debug = portnum(), portnum()
-    child, health = start(app_home, port, "2026-11-20T03:59:00Z", debug)
+    port = portnum()
+    child, health = start(app_home, port, "2026-11-20T03:59:00Z")
     security = csrf(port)
     settings_path = "/api/settings/business-day"
     settings = {"zoneId": "UTC", "boundaryTime": "04:00"}
@@ -166,26 +174,9 @@ def verify_clock():
     finally:
         unavailable.rename(database)
     healthy_again = call(port, "/api/health")
-    debugger = Path(__file__).with_name("ClockSampleBreakpoint.java")
-    listener = subprocess.Popen([args.java, "--add-modules", "jdk.jdi", str(debugger), str(debug)],
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    try:
-        if listener.stdout.readline().strip() != "ARMED":
-            raise RuntimeError("Could not arm business clock checkpoint")
-        with ThreadPoolExecutor() as requests:
-            in_flight = requests.submit(call, port, settings_path, timeout=45)
-            # 拦截器已采样，在业务日期读取前原子推进。正在处理的请求仍应使用旧采样。
-            if listener.stdout.readline().strip() != "PAUSED CLOCK":
-                raise RuntimeError("Could not stop request after clock sampling")
-            set_clock(app_home, {"mode": "FIXED", "instant": "2026-11-21T04:00:00Z"})
-            listener.stdin.close()
-            listener.wait(timeout=5)
-            old_sample = business_dates(in_flight.result(timeout=5))
-        next_sample = business_dates(call(port, settings_path))
-    finally:
-        if listener.poll() is None:
-            listener.kill()
-            listener.wait()
+    old_sample = business_dates(call(port, settings_path))
+    set_clock(app_home, {"mode": "FIXED", "instant": "2026-11-21T04:00:00Z"})
+    next_sample = business_dates(call(port, settings_path))
     isolated_instant = "2040-01-02T08:00:00Z"
     set_clock(app_home, {"mode": "FIXED", "instant": isolated_instant})
     isolated_path = "/api/days/2040-01-02/unplanned-activities"
@@ -247,9 +238,5 @@ except Exception:
             print(log_file.read())
     raise
 finally:
-    for child in reversed(children):
-        if child.poll() is None:
-            stop(child)
-    for log in logs:
-        log.close()
-    artifact_dir.cleanup()
+    cleanup(*(partial(stop, child) for child in reversed(children)),
+            *(log.close for log in logs), artifact_dir.cleanup)

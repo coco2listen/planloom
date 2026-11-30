@@ -218,20 +218,22 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
             }
             destination = WorkspaceFiles.physicalPath(requestPath(request.directory()));
             relocations.validateTarget(source, destination);
-            if (move && !routing.available()) {
-                throw new IOException("当前规划空间不可用，请选择新建空规划空间");
-            }
             if (deleteOld && !source.toString().equals(request.confirmation())) {
                 throw new IOException("请完整输入将永久删除的当前规划空间路径");
             }
+            if (move) {
+                try {
+                    databaseKey = WorkspaceFiles.databaseIdentity(source.resolve(WorkspaceDatabase.DATABASE_NAME));
+                } catch (IOException failure) {
+                    log.warn("安排规划空间搬迁时无法核实源数据库身份，原因={}", failure.getClass().getSimpleName());
+                    throw new IOException("无法核实当前规划空间的数据库。请检查原位置的数据库文件是否存在且可读，再重试。", failure);
+                }
+            }
             if (move || deleteOld) {
                 if (!routing.available()) {
-                    throw new IOException("无法确认原位置是规划空间，请保留原目录");
+                    throw new IOException(move ? "当前规划空间不可用，请选择新建空规划空间" : "无法确认原位置是规划空间，请保留原目录");
                 }
                 key = relocations.checkDelete(source);
-            }
-            if (move) {
-                databaseKey = WorkspaceFiles.databaseIdentity(source.resolve(WorkspaceDatabase.DATABASE_NAME));
             }
         } catch (IOException | InvalidPathException failure) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.PLANNING_SPACE_LOCATION_INVALID,

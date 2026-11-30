@@ -283,6 +283,36 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
+    void reportsMissingSourceDatabaseWhenSchedulingRelocation() throws Exception {
+        Path home = home();
+        Path source = root.toRealPath().resolve("move-source-missing-file");
+        Path target = root.toRealPath().resolve("move-target-unused");
+        Path database = source.resolve(DATABASE);
+        Path parked = source.resolve("parked.db");
+        int port = config(home, source);
+        try (Session running = start(home, port)) {
+            Files.move(database, parked);
+            try {
+                MvcResult response = running.write(post(RELOCATION), running.json().writeValueAsString(
+                    new RelocationFixture("MOVE", target.toString(), false, null)));
+                String detail = running.json().readTree(response.getResponse().getContentAsByteArray())
+                    .path("detail").asString();
+                JsonNode space = running.data(running.request(get(SPACE)));
+                assertThat(String.join("\n", running.problem(response), detail,
+                    "目标目录存在: " + Files.exists(target), "无待处理搬迁: " + space.path("pendingRelocation").isMissingNode()))
+                    .isEqualTo("""
+                        422 PLANNING_SPACE_LOCATION_INVALID
+                        无法核实当前规划空间的数据库。请检查原位置的数据库文件是否存在且可读，再重试。
+                        目标目录存在: false
+                        无待处理搬迁: true
+                        """.strip());
+            } finally {
+                Files.move(parked, database);
+            }
+        }
+    }
+
+    @Test
     void newSpaceRequiresExactDeleteConfirmationAndCanCancel() throws Exception {
         Path home = home();
         Path old = root.toRealPath().resolve("new-source");
