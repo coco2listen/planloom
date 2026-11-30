@@ -382,7 +382,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         List<Item> items = replacementDraftItems(current, request.items(), day, now);
         rejectFixedOverlaps(items, effective);
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective).stream()
+        List<SchedulingConflictVO> conflicts = conflicts(items, effective, true).stream()
             .filter(conflict -> conflict.type() != SchedulingConflictType.SLEEP_OR_FREE_TIME)
             .toList();
         if (!conflicts.isEmpty()) {
@@ -710,7 +710,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         DraftRevision revision = draftRevisions.latest(id);
         List<Item> items = draftItems(revision.getId());
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective);
+        List<SchedulingConflictVO> conflicts = conflicts(items, effective, false);
         if (!conflicts.isEmpty()) {
             throw conflicts(HttpStatus.CONFLICT, SCHEDULING_CONFLICTS_UNRESOLVED, conflicts);
         }
@@ -1077,7 +1077,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         boolean expired = active && !now.isBefore(effective.endAt().toInstant());
         Map<Long, PlanTaskFacts> taskFacts = active && !expired ? draftTaskFacts(items) : historicalTaskFacts(items);
         Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(items, effective.businessDate());
-        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts, reviews);
+        List<SchedulingConflictVO> conflicts = conflicts(items, effective, activityTags, taskFacts, reviews, false);
         ArrayList<DraftAction> allowed = new ArrayList<>();
         ArrayList<DraftBlockedActionVO> blocked = new ArrayList<>();
         if (!mcp && active) {
@@ -1351,7 +1351,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private List<SchedulingConflictVO> formalConflicts(List<Item> items, EffectiveScheduleDayVO effective,
         Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> tasks, Map<ReviewRoundKey, PlanningRoundFacts> reviews,
         BusinessDayVO day) {
-        List<SchedulingConflictVO> warnings = conflicts(items, effective, tags, tasks, reviews);
+        List<SchedulingConflictVO> warnings = conflicts(items, effective, tags, tasks, reviews, false);
         Set<String> completedOrFrozen = items.stream().filter(item -> item.review() != null)
             .filter(item -> day.planLayerFrozen() || passedOnDate(reviews.get(item.review()), day.businessDate()))
             .map(item -> text(item.planItemId())).collect(Collectors.toSet());
@@ -1695,23 +1695,15 @@ public class DayPlanServiceImpl implements DayPlanService {
             problem -> problem.setVersionConflict(details));
     }
 
-    private List<SchedulingConflictVO> conflicts(List<Item> items, EffectiveScheduleDayVO scheduleDay) {
-        return conflicts(items, scheduleDay, lookupTags(items));
-    }
-
     private List<SchedulingConflictVO> conflicts(List<Item> items, EffectiveScheduleDayVO scheduleDay,
-        Map<Long, ActivityTagVO> tags) {
-        return conflicts(items, scheduleDay, tags, draftTaskFacts(items));
-    }
-
-    private List<SchedulingConflictVO> conflicts(List<Item> items, EffectiveScheduleDayVO scheduleDay,
-        Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> taskFacts) {
-        return conflicts(items, scheduleDay, tags, taskFacts, planningFacts(items, scheduleDay.businessDate()));
+        boolean automaticDraft) {
+        return conflicts(items, scheduleDay, lookupTags(items), draftTaskFacts(items),
+            planningFacts(items, scheduleDay.businessDate()), automaticDraft);
     }
 
     private List<SchedulingConflictVO> conflicts(List<Item> items, EffectiveScheduleDayVO scheduleDay,
         Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> taskFacts,
-        Map<ReviewRoundKey, PlanningRoundFacts> reviews) {
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews, boolean automaticDraft) {
         ArrayList<SchedulingConflictVO> result = new ArrayList<>();
         ArrayList<Item> active = new ArrayList<>();
         ArrayList<Item> unconfiguredTasks = new ArrayList<>();
@@ -1729,7 +1721,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                     SchedulingConflictType.TIME_OVERLAP));
             }
             active.add(item);
-            List<SchedulingConflictVO> fixedConflicts = fixedOverlaps(item, scheduleDay);
+            List<EffectiveSlotVO> slots = scheduleSlots(item, scheduleDay);
+            List<SchedulingConflictVO> fixedConflicts = fixedOverlaps(item, slots);
             if (!fixedConflicts.isEmpty()) {
                 result.addAll(fixedConflicts);
                 continue;
@@ -1741,7 +1734,18 @@ public class DayPlanServiceImpl implements DayPlanService {
                 continue;
             }
             boolean tagEligible = tag != null && tag.disabledAt() == null && (task || tag.includeInPlan());
-            if (tagEligible && fitsSchedule(item, scheduleDay)) {
+            long endOfDay = millis(scheduleDay.endAt());
+            boolean crossesDay = item.kind() == PlanItemKind.TASK && item.endAt() > endOfDay;
+            String tagId = text(item.activityTagId());
+            // 单独核对跨日部分，开始日允许提示的生活时段不能掩盖次日容量不足。
+            if (crossesDay && !fitsSchedule(slots, tagId, endOfDay, item.endAt(), automaticDraft)) {
+                result.add(capacityConflict(item, scheduleDay.configured()));
+                continue;
+            }
+            long firstDayEnd = crossesDay ? endOfDay : item.endAt();
+            boolean requiresAssignedSlot = crossesDay && automaticDraft;
+            if (tagEligible && fitsSchedule(scheduleDay.slots(), tagId, item.startAt(), firstDayEnd,
+                requiresAssignedSlot)) {
                 continue;
             }
             EffectiveSlotVO conflictingSlot = scheduleDay.slots().stream()
@@ -1796,21 +1800,21 @@ public class DayPlanServiceImpl implements DayPlanService {
         return free;
     }
 
-    private static boolean fitsSchedule(Item item, EffectiveScheduleDayVO effective) {
-        long cursor = item.startAt();
-        String tagId = text(item.activityTagId());
-        for (EffectiveSlotVO slot : effective.slots()) {
+    private static boolean fitsSchedule(List<EffectiveSlotVO> slots, String tagId, long cursor, long endAt,
+        boolean requiresAssignedSlot) {
+        for (EffectiveSlotVO slot : slots) {
             long start = millis(slot.timeRange().startAt());
             long end = millis(slot.timeRange().endAt());
             if (end <= cursor) {
                 continue;
             }
-            boolean differentTag = slot.activityTag() != null && !tagId.equals(slot.activityTag().activityTagId());
-            if (start > cursor || differentTag) {
+            boolean matches = slot.activityTag() == null ? !requiresAssignedSlot
+                : tagId.equals(slot.activityTag().activityTagId());
+            if (start > cursor || !matches) {
                 return false;
             }
             cursor = end;
-            if (cursor >= item.endAt()) {
+            if (cursor >= endAt) {
                 return true;
             }
         }
@@ -1821,23 +1825,28 @@ public class DayPlanServiceImpl implements DayPlanService {
         return item.startAt() < millis(slot.timeRange().endAt()) && item.endAt() > millis(slot.timeRange().startAt());
     }
 
-    private List<SchedulingConflictVO> fixedOverlaps(Item item, EffectiveScheduleDayVO effective) {
-        List<SchedulingConflictVO> fixed = new ArrayList<>();
-        EffectiveScheduleDayVO day = effective;
-        while (true) {
-            day.slots().stream().filter(EffectiveSlotVO::fixedOccupied).filter(slot -> overlaps(item, slot))
-                .map(slot -> occupationConflict(item, slot, SchedulingConflictType.FIXED_OCCUPATION))
-                .forEach(fixed::add);
-            if (item.endAt() <= millis(day.endAt())) {
-                return fixed;
-            }
-            day = schedule.effectiveDay(day.businessDate().plusDays(1));
+    private List<EffectiveSlotVO> scheduleSlots(Item item, EffectiveScheduleDayVO day) {
+        if (item.endAt() <= millis(day.endAt())) {
+            return day.slots();
         }
+        // 跨日计划项按开始日归属，容量和固定占用检查均覆盖到实际结束时刻。
+        List<EffectiveSlotVO> slots = new ArrayList<>(day.slots());
+        do {
+            day = schedule.effectiveDay(day.businessDate().plusDays(1));
+            slots.addAll(day.slots());
+        } while (item.endAt() > millis(day.endAt()));
+        return slots;
+    }
+
+    private static List<SchedulingConflictVO> fixedOverlaps(Item item, List<EffectiveSlotVO> slots) {
+        return slots.stream().filter(EffectiveSlotVO::fixedOccupied).filter(slot -> overlaps(item, slot))
+            .map(slot -> occupationConflict(item, slot, SchedulingConflictType.FIXED_OCCUPATION)).toList();
     }
 
     private void rejectFixedOverlaps(List<Item> items, EffectiveScheduleDayVO effective) {
-        List<SchedulingConflictVO> conflicts = items.stream().flatMap(item -> fixedOverlaps(item, effective).stream())
-            .toList();
+        List<SchedulingConflictVO> conflicts =
+            items.stream().flatMap(item -> fixedOverlaps(item, scheduleSlots(item, effective)).stream())
+                .toList();
         if (!conflicts.isEmpty()) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, FIXED_OCCUPATION_OVERLAP,
                 "计划项与固定占用时段重叠，请调整时间", problem -> problem.setSchedulingConflicts(conflicts));

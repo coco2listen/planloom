@@ -679,6 +679,51 @@ class DayPlanContractTest {
                 """);
     }
 
+    @Test
+    void ordinaryTaskAcrossBoundaryNeedsContinuousMatchingCapacity() throws Exception {
+        String study = tagId("STUDY");
+        String task = createDraftTask("跨日学习", study);
+        saveTemplate(List.of(slot("04:00", "04:00", study, false)));
+        List<String> observed = new ArrayList<>();
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 21), task, study, "04:05", study);
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 23), task, study, "04:00", tagId("WORK"));
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 25), task, study, null, null);
+        assertThat(String.join("\n", observed) + "\n").isEqualTo("""
+            例外 201
+            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
+            例外 201
+            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
+            草稿 201/SUCCESS []
+            发布 201
+            """);
+    }
+
+    private void submitBoundaryDraft(List<String> observed, LocalDate date, String task, String study,
+        String exceptionStart, String exceptionTag) throws Exception {
+        clock(caseHome(), date.minusDays(2) + "T12:00:00Z");
+        if (exceptionStart != null) {
+            String exception = """
+                {"businessDate":"%s","slots":[{"start":{"local":"%sT%s"},"end":{"local":"%sT05:00"},
+                "activityTagId":"%s","fixedOccupied":false}]}
+                """.formatted(date, date, exceptionStart, date, exceptionTag);
+            observed.add("例外 " + write(post("/api/schedule/exceptions"), date.toString(), exception, false).status());
+        }
+        String input = """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
+             "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":{
+             "start":{"local":"%sT03:50"},"end":{"local":"%sT04:10"}},"aiReason":null}]}
+            """.formatted(task, study, date, date);
+        Reply draft = write(put("/api/days/" + date.minusDays(1) + "/draft"),
+            "cross-" + date, input, true);
+        observed.add("草稿 " + draft.status() + "/" + draft.body().path("code").asString() + " "
+            + draft.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
+                .toList());
+        if (draft.status() == HttpStatus.CREATED.value()) {
+            observed.add("发布 " + write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
+                "publish-" + date, "{\"baseDraftVersion\":0}", false).status());
+        }
+    }
+
     private String createDraftTask(String name, String tag) throws Exception {
         Reply created = write(post("/api/tasks/independent"), "create-" + name, """
             {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
