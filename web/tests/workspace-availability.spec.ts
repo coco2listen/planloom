@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
+import { compareBaselineScreenshots } from './visual-evidence';
 
 test('数据库不可用时设置仍能显示原因，连接恢复后读回业务设置，服务停止后显示断连', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
@@ -52,7 +53,9 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     await form.getByRole('button', { name: '取消', exact: true }).click();
     const currentQuery = new URL(page.url()).search;
     const disabledBusinessWrite = { boundary: await boundary.isDisabled(), timeZone: await timeZone.isDisabled() };
-    await expect.soft(actions).toHaveScreenshot('topbar-connection-degraded.png', { maxDiffPixels: 8 });
+    if (compareBaselineScreenshots) {
+      await expect.soft(actions).toHaveScreenshot('topbar-connection-degraded.png', { maxDiffPixels: 8 });
+    }
     return { status: health.status, keys: Object.keys(health).sort(), http: read.status(), workspace: data.status,
       pathMatches: data.directory === service.workspace, reason,
       currentQuery, disabledBusinessWrite, recovery, restartAvailable, pendingAfterCancel: (await service.readWorkspace()).pendingRelocation ?? null,
@@ -66,7 +69,9 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   await service.stopProcess();
   const disconnected = actions.getByRole('button', { name: '服务不可用，刷新状态', exact: true });
   await disconnected.waitFor();
-  await expect.soft(actions).toHaveScreenshot('topbar-connection-unavailable.png', { maxDiffPixels: 8 });
+  if (compareBaselineScreenshots) {
+    await expect.soft(actions).toHaveScreenshot('topbar-connection-unavailable.png', { maxDiffPixels: 8 });
+  }
   const unavailable = { connection: await disconnected.ariaSnapshot(), overflow: await measureOverflow() };
   expect(JSON.stringify({ settings, resumed, unavailable }, null, 2) + '\n')
     .toMatchSnapshot('workspace-availability-trim.json');

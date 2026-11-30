@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import type { TestInfo } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 
+export const compareBaselineScreenshots = process.env.PLANLOOM_VERIFY_HOSTED !== '1'
+
 type Image = { width: number; height: number; data: Buffer }
 type Region = { top?: number; left?: number; right?: number; bottom?: number }
 type PixelmatchOptions = Parameters<typeof pixelmatch>[5];

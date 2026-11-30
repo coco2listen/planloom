@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 import type { ActivityTagVO, SaveScheduleTemplateDTO, ScheduleTemplateVO } from '../src/features/schedule/types/schedule';
+import { compareBaselineScreenshots } from './visual-evidence';
 
 test('作息首次加载显示骨架，断连保留矩阵并限制编辑，恢复后重新读取', async ({ page, service }) => {
   await goalTestSession(page, service);
@@ -152,14 +153,18 @@ test('作息格子编辑器在四个窗口尺寸保持活动标签、时间和�
   await page.goto(service.url + '/schedule');
   const suggest = page.getByRole('button', { name: '采用建议', exact: true });
   await suggest.waitFor();
-  await expect.soft(page.locator('main > header')).toHaveScreenshot('schedule-unconfigured-heading.png', {
-    animations: 'disabled', maxDiffPixels: 24,
-  });
+  if (compareBaselineScreenshots) {
+    await expect.soft(page.locator('main > header')).toHaveScreenshot('schedule-unconfigured-heading.png', {
+      animations: 'disabled', maxDiffPixels: 24,
+    });
+  }
   await suggest.click();
   await page.getByRole('button', { name: '基础模板 12:00 – 13:00 用餐' }).click();
   const editor = page.getByRole('dialog', { name: '编辑作息格子' });
   await editor.waitFor();
-  await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
+  if (compareBaselineScreenshots) {
+    await expect.soft(editor).toHaveScreenshot('schedule-cell-editor-pills.png', { animations: 'disabled', maxDiffPixels: 24 });
+  }
   const appearance = (name: string) => editor.getByRole('button', { name, exact: true }).evaluate(button => ({
     pressed: button.getAttribute('aria-pressed'), background: getComputedStyle(button).backgroundColor,
   }));
@@ -261,7 +266,9 @@ test('已配置作息的周矩阵视觉基线', async ({ page, service }) => {
   await data('PUT', '/schedule/template', payload);
   await page.goto(service.url + '/schedule');
   await page.getByRole('region', { name: '作息周矩阵' }).waitFor();
-  await expect(page).toHaveScreenshot('schedule-week-matrix-1440.png', { animations: 'disabled', maxDiffPixels: 24 });
+  if (compareBaselineScreenshots) {
+    await expect(page).toHaveScreenshot('schedule-week-matrix-1440.png', { animations: 'disabled', maxDiffPixels: 24 });
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(String(overflow) + '\n').toMatchSnapshot('schedule-week-matrix-1440-overflow.txt');
 });
@@ -362,10 +369,14 @@ test('作息时间滚轮与分钟段光标的视觉基线', async ({ page, servi
       - Math.min(editorBox.y, wheelBox.y) + 16,
   };
   const capture = { animations: 'disabled', caret: 'initial' } as const;
-  await expect.soft(page).toHaveScreenshot('schedule-time-wheel-open.png', { ...capture, clip, maxDiffPixels: 24 });
+  if (compareBaselineScreenshots) {
+    await expect.soft(page).toHaveScreenshot('schedule-time-wheel-open.png', { ...capture, clip, maxDiffPixels: 24 });
+  }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect.soft(String(overflow) + '\n').toMatchSnapshot('schedule-time-wheel-open-overflow.txt');
   await start.press('ArrowRight');
   await start.press('Enter');
-  await expect(start).toHaveScreenshot('schedule-time-input-caret.png', capture);
+  if (compareBaselineScreenshots) {
+    await expect(start).toHaveScreenshot('schedule-time-input-caret.png', capture);
+  }
 });

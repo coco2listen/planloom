@@ -18,13 +18,29 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 
 涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录包含候选提交、实际命令、退出结果与证据。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
 
-直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。该入口运行工程和 API 契约检查。面向 `main` 的发布 PR 自动运行完整发布门禁。
+直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。该模式运行 Chromium 业务交互、可访问性和布局快照，把依赖下载版 PingFang SC 的作息、设置、连接状态、活动删除和正式任务删除画板像素对照留给完整验证。
 
 ## 从 `dev` 发布到 `main`
 
-日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，再从同仓 `dev` 向 `main` 创建 PR。GitHub 托管的 macOS 运行器验证 PR 的合并候选树。合并前确认该提交的「macOS 仓库与发布门禁」完成且通过，然后使用保留祖先关系的 merge commit。保护功能可用时，在 `main` 要求通过 PR 合并、要求该检查并禁止绕过。 [工作流](../../.github/workflows/verify.yml) · [发行说明](../../local/release/RELEASE-NOTES.md)
+日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，再从同仓 `dev` 向 `main` 创建 PR。合并前确认同一合并候选的「macOS 托管工程与安装验证」和「macOS 完整视觉与仓库验证」均明确成功，再使用保留祖先关系的 merge commit。私有仓库计划支持分支保护时，在 `main` 启用 PR 合并、要求两项检查并禁止绕过。分支保护不可用时，由合并者核对两项结果。 [工作流](../../.github/workflows/verify.yml) · [发行说明](../../local/release/RELEASE-NOTES.md)
 
 面向 `main` 的候选包从归档重新解压，在独立 macOS 用户内执行正式安装、自动建库、真实 `launchd` 启停以及浏览器新建任务。重启服务后验证新进程仍能读到该任务，并检查 SQLite 完整性。为避免接触已有数据，请在无 Planloom 安装的专用用户或 VM 运行安装冒烟。 [安装验证脚本](../../.github/scripts/verify-release.mjs)
+
+### 准备一次性视觉运行器
+
+1. 在有 GUI 会话的受信 macOS 用户或 VM 准备 JDK 25、Node 24、Maven、Python 3、Swift 和下载版 PingFang SC。先运行 `bash scripts/verify.sh --preflight`。从 GitHub 的官方发布下载对应架构的运行器并校验摘要，在仓库外的临时目录解包。 [GitHub Actions runner 发布](https://github.com/actions/runner/releases)
+2. 确认已审阅同仓 `dev` PR 和确切的合并候选 SHA，且「macOS 完整视觉与仓库验证」已排队。查看该作业的 `planloom-candidate-<SHA>` 标签。只有要执行该候选时，才获取该仓库的一次性注册令牌并注册两个标签。将 `<SHA>` 替换为合并候选 SHA。
+
+   ```bash
+   ./config.sh --url https://github.com/coco2listen/planloom \
+     --ephemeral --no-default-labels \
+     --labels "planloom-visual-macos,planloom-candidate-<SHA>"
+   ./run.sh
+   ```
+
+3. 前台运行器处理一次任务后退出并解除注册。完整验证使用隔离的工作区、数据库和 `launchd` 作业标签。该运行器专用于已核实候选，注册窗口内保持候选不变，禁止接收 fork 和未经审阅的分支。正式安装由托管运行器完成。
+
+### 发布制品
 
 从通过的 PR 运行下载 `planloom-release-<候选提交>`，将 `source.txt` 中的 `tree` 与 `git rev-parse '<main 合并提交>^{tree}'` 对照，并在归档所在目录执行 `shasum -a 256 -c SHA256SUMS`。两项一致后，在合并提交创建 `v<revision>` 的 GitHub Release，附上经过验证的 `Planloom-<revision>.tar.gz`、`SHA256SUMS` 和对应版本的发行说明。发布后把 `main` 合入 `dev`，使两条分支保留相同的发布历史。
 

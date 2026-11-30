@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
+import { compareBaselineScreenshots } from './visual-evidence';
 
 test.describe('隔离业务时钟', () => {
   test.use({ initialClock: '2026-11-18T00:00:00Z' })
@@ -110,7 +111,9 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
     await open();
     const dialog = page.getByRole('dialog', { name: '永久删除计划外活动「' + name + '」？' });
     await dialog.getByText('以下文字提到了该名称，删除后不会自动修改').waitFor();
-    await expect(dialog).toHaveScreenshot('s5-unplanned-preview-' + viewport.width + '.png', { maxDiffPixels: 24 });
+    if (compareBaselineScreenshots) {
+      await expect(dialog).toHaveScreenshot('s5-unplanned-preview-' + viewport.width + '.png', { maxDiffPixels: 24 });
+    }
     await page.screenshot({ path: info.outputPath('activity-preview-' + viewport.width + '.png') });
     observations.push({
       width: viewport.width, state: 'preview',
@@ -123,7 +126,9 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
     await open();
     const blocked = page.getByRole('dialog', { name: '不能永久删除计划外活动「' + name + '」' });
     await blocked.getByText('未作废：只能永久删除已作废的计划外活动').waitFor();
-    await expect(blocked).toHaveScreenshot('s5-unplanned-blocked-' + viewport.width + '.png', { maxDiffPixels: 24 });
+    if (compareBaselineScreenshots) {
+      await expect(blocked).toHaveScreenshot('s5-unplanned-blocked-' + viewport.width + '.png', { maxDiffPixels: 24 });
+    }
     await page.screenshot({ path: info.outputPath('activity-blocked-' + viewport.width + '.png') });
     observations.push({
       width: viewport.width, state: 'blocked',

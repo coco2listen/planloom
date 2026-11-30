@@ -16,10 +16,19 @@ stage() {
 source scripts/toolchain.sh
 planloom_prepare_toolchain
 
-if [[ "${1:-}" == --preflight ]]; then
-  swift .github/scripts/ci-visual-font.swift
-  exit 0
-fi
+case "${1:-}" in
+  --preflight)
+    swift .github/scripts/ci-visual-font.swift
+    exit 0
+    ;;
+  --hosted)
+    export PLANLOOM_VERIFY_HOSTED=1
+    ;;
+  '')
+    unset PLANLOOM_VERIFY_HOSTED
+    ;;
+  *) fail '用法：verify.sh [--preflight|--hosted]' ;;
+esac
 
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   stage '检查产品树中的开发过程文件'
@@ -59,8 +68,12 @@ npm run test:e2e -w web -- --grep @packaged-smoke --update-snapshots=none
 stage 'Chromium 回归'
 npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
 
-stage '任务永久删除弹窗双视口严格视觉'
-PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
+if [[ "${PLANLOOM_VERIFY_HOSTED:-}" != 1 ]]; then
+  stage '任务永久删除弹窗双视口严格视觉'
+  PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
+else
+  stage '字体相关的像素比较由完整视觉验证执行'
+fi
 
 stage '隔离 launchd CLI 和启动恢复'
 npm exec -w local -- vitest run --maxWorkers=1 test/planloom-cli-launchd.test.mjs
