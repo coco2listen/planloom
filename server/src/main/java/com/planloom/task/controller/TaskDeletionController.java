@@ -1,8 +1,5 @@
 package com.planloom.task.controller;
 
-import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.FieldError;
-import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.task.model.vo.TaskDeletionPreviewVO;
@@ -11,9 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Pattern;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.common.web.RecordIds.recordId;
 
 /**
  * 任务的 Web 永久删除入口。
@@ -43,7 +39,7 @@ public class TaskDeletionController {
     public Result<TaskDeletionPreviewVO> previewTaskDeletion(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id) {
 
-        return Result.success(service.preview(parseId(id)));
+        return Result.success(service.preview(recordId(id)));
     }
 
     /**
@@ -63,17 +59,8 @@ public class TaskDeletionController {
         @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
 
-        service.delete(parseId(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
+        service.delete(recordId(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
         return Result.success(null);
     }
 
-    private static long parseId(String id) {
-        try {
-            return Long.parseLong(id);
-        } catch (NumberFormatException invalid) {
-            String message = "记录标识超出允许范围";
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,
-                problem -> problem.setFieldErrors(List.of(new FieldError("id", message))));
-        }
-    }
 }

@@ -25,7 +25,9 @@
   cursor: pointer;
 }
 
-.activity-deletion-close:hover:not(:disabled) { background: var(--color-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .activity-deletion-close:hover:not(:disabled) { background: var(--color-secondary); }
+}
 
 .activity-deletion-group {
   display: grid;

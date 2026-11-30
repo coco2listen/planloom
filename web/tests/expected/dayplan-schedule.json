@@ -12,39 +12,45 @@
   "nameFields": 0,
   "overflow": 0,
   "initial": {
-    "slots": [
-      "用餐",
-      "学习"
+    "fixed": [
+      "用餐"
     ],
     "free": [
       "空时段 09:00–10:00 · 学习",
       "空时段 11:00–17:00 · 学习",
-      "空时段 17:00–04:00 · 未安排"
+      "空时段 17:00–次日 04:00 · 未安排"
     ],
     "fixedConflicts": []
   },
   "saved": {
-    "slots": [
-      "用餐",
+    "fixed": [
       "用餐",
       "学习"
     ],
     "free": [
-      "空时段 17:00–04:00 · 未安排"
+      "空时段 17:00–次日 04:00 · 未安排"
     ],
     "fixedConflicts": [
       "学习 · 09:00–17:00"
     ]
   },
+  "deleteStep": {
+    "sameDialog": true,
+    "sameOverlay": true,
+    "focused": "取消"
+  },
+  "returnedStep": {
+    "editorOpen": true,
+    "focusRestored": true
+  },
   "restored": {
-    "slots": [
-      "用餐",
-      "学习"
+    "fixed": [
+      "用餐"
     ],
     "free": [
       "空时段 09:00–10:00 · 学习",
       "空时段 11:00–17:00 · 学习",
-      "空时段 17:00–04:00 · 未安排"
+      "空时段 17:00–次日 04:00 · 未安排"
     ],
     "fixedConflicts": []
   },

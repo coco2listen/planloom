@@ -1,5 +1,5 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
@@ -114,7 +114,6 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       void prepare();
     } else {
       menu?.close();
-      setPreview(undefined);
       idempotency.clear();
     }
   }

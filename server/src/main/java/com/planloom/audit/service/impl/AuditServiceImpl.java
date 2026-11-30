@@ -19,6 +19,7 @@ import com.planloom.common.exception.ProblemCode;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.HexFormat;
@@ -131,6 +132,13 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
+    public void initialRevision(long operationId, String entityType, long entityId, String field, Object value) {
+        if (value != null) {
+            revision(operationId, entityType, entityId, 0, field, null, value);
+        }
+    }
+
+    @Override
     public Optional<OperationRevision> operationRevision(long operation, String type, String field) {
         return Optional.ofNullable(revisions.selectOne(Wrappers.<FieldRevision>query()
             .eq("operation_id", operation).eq("entity_type", type).eq("field_name", field)))
@@ -166,8 +174,20 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
+    public void requireCurrentPreview(String current, String supplied, String message) {
+        if (!current.equals(supplied)) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, message);
+        }
+    }
+
+    @Override
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
         recordOwnedDeletion(operation, type, id, goalId == null ? null : "GOAL", goalId, now);
+    }
+
+    @Override
+    public void recordExecutionDeletionDay(long operation, LocalDate date) {
+        deletions.addExecutionBusinessDay(operation, date);
     }
 
     @Override

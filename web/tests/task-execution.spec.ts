@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { openDayExecution } from './day-plan-interactions';
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
@@ -206,6 +207,7 @@ test('日计划显示重新锁定的执行原因，拒绝早先打开的切换�
   await switchDialog.getByRole('button', { name: '读取最新反馈' }).click()
   await switchDialog.waitFor({ state: 'hidden' })
   await title.click()
+  await openDayExecution(page)
   const details = page.getByRole('region', { name: '执行概况' })
   const restriction = await details.getByText('等待前置任务 「完成简历准备」（待办）', { exact: true }).innerText()
   const locked = await timer.isDisabled()
@@ -325,6 +327,7 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   const taskId = await task('可记录执行的任务')
   await publish(taskId)
   await page.goto(service.url + '/day/' + date)
+  await openDayExecution(page)
   const timeLong = page.getByRole('button', { name: '时间太长', exact: true })
   await timeLong.click()
   const extra = page.getByRole('button', { name: '附加信息', exact: true })
@@ -349,6 +352,7 @@ test('正式计划的任务反馈和活动关联能使用 Web 控件保存', asy
   await create.getByRole('button', { name: '保存' }).click()
   await create.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: 'Web 关联活动', exact: true }).click()
+  await openDayExecution(page)
   const sidebar = page.locator('.day-sidebar')
   const link = sidebar.getByRole('link', { name: '可记录执行的任务', exact: true })
   const actual = {
@@ -429,6 +433,7 @@ test('计划项确认弹层可只标记执行或同时完成任务，关闭还�
   await task('SQL 优化与执行计划（第 36–50 题）', { parentTaskId: parent })
   await publish(parent)
   await page.goto(service.url + '/day/' + planDate)
+  await openDayExecution(page)
   const status = page.getByRole('button', { name: '执行状态', exact: true })
   const selectStatus = async (label: string) => {
     await status.press('Enter')
@@ -549,11 +554,15 @@ test('任务当前归属仅允许 MCP 修改，Web 显示新的继承归属', as
     summarize(await send('PATCH', moveRoute, { ...move, clearOwnAttributions: true }, true)),
   ]
   await page.goto(service.url + moveRoute)
-  const attribution = page.getByRole('heading', { name: '目标归属 继承根任务' })
+  const attribution = page.getByRole('heading', { name: '目标归属', exact: true })
   await attribution.waitFor()
   const panel = attribution.locator('..')
-  const visible = [await attribution.innerText(), await panel.getByRole('link').allTextContents()]
-  const relation = page.getByRole('heading', { name: '父任务 目标归属沿用根任务', exact: true }).locator('..')
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
+  const inheritance = page.getByText('继承根任务的目标归属', { exact: true })
+  const visible = [await attribution.innerText(), await panel.getByRole('link').allTextContents(),
+    await inheritance.innerText()]
+  const relation = page.getByRole('heading', { name: '父任务', exact: true }).locator('..')
   const parentRows = []
   for (const [width, height] of [[1440, 900], [1366, 768]]) {
     await page.setViewportSize({ width, height })
@@ -789,7 +798,7 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   async function compare(variant: string, width: number) {
     await page.evaluate(async () => { await document.fonts.ready })
     const folder = width === 1440 ? 'formal' : 'narrow-formal'
-    const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const path = new URL('./fixtures/design/' + folder
       + '/task-detail_变体_' + variant + '.png', import.meta.url)
     const comparison = await variantEvidence(info, variant + '-' + width,
       await page.screenshot({ animations: 'disabled' }), await readFile(path), { top: 56 })
@@ -844,6 +853,8 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   await write('/unplanned-activities/' + late.unplannedActivityId + '/void', { baseVersion: 0 })
   await page.reload()
 
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
   await page.getByRole('button', { name: '更正历史归属', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '更正历史归属' })
   await dialog.getByLabel('开始日期', { exact: true }).fill(dateFrom)
@@ -879,18 +890,20 @@ test('保持任务页与筛选时重新读取外部计时结果', async ({ page,
   const plan = await publish(taskId)
   const timerRead = page.waitForResponse(response => response.url().endsWith('/api/days/' + date))
   await page.goto(service.url + '/tasks?started=STARTED')
-  await page.getByText('没有符合筛选条件的任务', { exact: true }).waitFor()
+  await page.getByText('没有符合条件的任务', { exact: true }).waitFor()
   await timerRead
   const before = page.url()
   const running = await read<import('../src/features/execution/types/execution').ExecutionSegmentVO>(
     'POST', '/plan-items/' + plan + '/timer', { baseVersion: 0 })
-  const row = page.getByRole('link', { name: /观察跨客户端计时/ })
+  const taskName = page.getByRole('link', { name: '观察跨客户端计时', exact: true })
+  const row = page.getByRole('row').filter({ has: taskName })
   await row.waitFor()
   await service.setClock('2026-11-19T03:15:00Z')
   await read('POST', '/execution-segments/' + running.segmentId + '/stop', { baseVersion: running.version })
-  await row.getByText(/15 分/).waitFor()
-  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await row.locator('strong').textContent(),
-    actual: await row.getByText(/15 分/).textContent() }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+  const actual = row.getByRole('img', { name: '已用 15 分钟' })
+  await actual.waitFor()
+  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await taskName.textContent(),
+    actual: await actual.getAttribute('aria-label') }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
 })
 
 test('已删任务的复习记录仍可回看和补录，不能用于新的执行或安排', async ({ page, service }) => {

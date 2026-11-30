@@ -6,7 +6,7 @@
       "学习"
     ],
     "fixed": true,
-    "grid": "1 处未保存",
+    "grid": "- status:\n  - strong: 1 处未保存 格内有未应用改动",
     "focus": {
       "active": true,
       "selection": [
@@ -34,7 +34,7 @@
           "学习"
         ],
         "fixed": true,
-        "grid": "1 处未保存",
+        "grid": "- status:\n  - strong: 1 处未保存 格内有未应用改动",
         "focus": {
           "active": true,
           "selection": [
@@ -57,7 +57,7 @@
           "学习"
         ],
         "fixed": true,
-        "grid": "1 处未保存",
+        "grid": "- status:\n  - strong: 1 处未保存 格内有未应用改动",
         "focus": {
           "active": true,
           "selection": [
@@ -75,7 +75,7 @@
       "学习"
     ],
     "fixed": true,
-    "grid": "1 处未保存",
+    "grid": "- status:\n  - strong: 1 处未保存 格内有未应用改动",
     "focus": {
       "active": true,
       "selection": [

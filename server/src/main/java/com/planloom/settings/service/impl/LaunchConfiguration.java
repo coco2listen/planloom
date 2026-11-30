@@ -53,6 +53,8 @@ class LaunchConfiguration {
     private static final String MISSING_JOB = "Could not find service";
     private static final String MANAGED = "MANAGED";
     private static final int COMMAND_TIMEOUT_SECONDS = 2;
+    /** 持锁子进程成功取得锁后发出的单字节信号。 */
+    private static final int LOCK_ACQUIRED = '1';
     private static final String STOP_FILE = "runtime-last-normal-stop";
     private static final Set<String> PLIST_KEYS = Set.of("Label", "RunAtLoad", "ProgramArguments",
         "WorkingDirectory", "StandardOutPath", "StandardErrorPath", "EnvironmentVariables");
@@ -140,24 +142,31 @@ class LaunchConfiguration {
         Process holder = new ProcessBuilder("/usr/bin/lockf", "-k", "-s", "-t", "1", file.toString(),
             "/bin/sh", "-c", "printf 1; exec /bin/cat >/dev/null")
             .redirectError(ProcessBuilder.Redirect.DISCARD).start();
-        boolean acquired = false;
-        try {
-            InputStream input = holder.getInputStream();
+        return awaitRuntimeLock(holder);
+    }
+
+    static OutputStream awaitRuntimeLock(Process holder) throws IOException, InterruptedException {
+        try (InputStream input = holder.getInputStream()) {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(COMMAND_TIMEOUT_SECONDS);
             while (input.available() == 0 && holder.isAlive() && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
-            acquired = input.available() > 0 && input.read() == '1';
-            if (!acquired) {
+            if (input.available() == 0 || input.read() != LOCK_ACQUIRED) {
                 throw new IOException("无法获取本机操作锁");
             }
             // 关闭调用方的写入端后，持锁进程收到 EOF 并退出。
             return holder.getOutputStream();
-        } finally {
-            if (!acquired) {
-                holder.getOutputStream().close();
-                holder.destroyForcibly();
+        } catch (IOException | InterruptedException | RuntimeException failure) {
+            try {
+                try {
+                    holder.destroyForcibly();
+                } finally {
+                    holder.getOutputStream().close();
+                }
+            } catch (IOException | RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
+            throw failure;
         }
     }
 
@@ -431,9 +440,7 @@ class LaunchConfiguration {
             Process process =
                 new ProcessBuilder(arguments).redirectErrorStream(true).redirectOutput(output.toFile()).start();
             try {
-                if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                    throw new TimeoutException(arguments[0]);
-                }
+                awaitCommand(process, arguments[0], arguments[1]);
                 return new Command(process.exitValue(), Files.readString(output));
             } finally {
                 if (process.isAlive()) {
@@ -442,6 +449,16 @@ class LaunchConfiguration {
             }
         } finally {
             Files.deleteIfExists(output);
+        }
+    }
+
+    static void awaitCommand(Process process, String executable, String action)
+        throws InterruptedException, TimeoutException {
+        if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+            // 可执行文件和动作由调用点固定，后续参数可能含本机路径。
+            log.warn("启动方式命令超时，命令={}，动作={}，限时={}秒",
+                Path.of(executable).getFileName(), action, COMMAND_TIMEOUT_SECONDS);
+            throw new TimeoutException(executable);
         }
     }
 

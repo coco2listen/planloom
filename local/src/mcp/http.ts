@@ -137,10 +137,12 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   const timeout = AbortSignal.timeout(10_000);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
 
+  const reading = request.method === undefined || request.method === "GET";
   let response: Response;
   try {
     response = await fetch(url, { method: request.method ?? "GET", body, headers, signal, redirect: "manual" });
   } catch (error) {
+    if (reading && signal.aborted && Object.is(signal.reason, request.signal?.reason)) request.signal?.throwIfAborted();
     const cause = error instanceof Error ? error.cause : undefined;
     throw errorCode(cause) === "ECONNREFUSED" ? unavailable() : uncertain();
   }
@@ -149,6 +151,7 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   try {
     payload = await response.json();
   } catch (error) {
+    if (reading && signal.aborted && Object.is(signal.reason, request.signal?.reason)) request.signal?.throwIfAborted();
     throw response.ok && !(error instanceof SyntaxError) ? uncertain() : invalidResponse(response.status);
   }
 

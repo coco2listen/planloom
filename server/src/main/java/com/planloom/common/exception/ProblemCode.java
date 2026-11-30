@@ -19,6 +19,10 @@ public enum ProblemCode {
     REQUEST_REJECTED,
     /** 找不到指定的资源或操作。 */
     NOT_FOUND,
+    /** 操作不支持请求使用的 HTTP 方法。 */
+    METHOD_NOT_ALLOWED,
+    /** 操作不支持请求体的媒体类型。 */
+    UNSUPPORTED_MEDIA_TYPE,
     /** 请求基于旧版本，与资源的当前字段值冲突。 */
     VERSION_CONFLICT,
     /** 已有待确认变更阻止本次操作。 */
@@ -111,8 +115,6 @@ public enum ProblemCode {
     ROUTE_CHANGE_REQUIRED,
     /** 当前状态不允许请求的状态转换。 */
     INVALID_STATUS_TRANSITION,
-    /** 完成首次引导所需的设置尚未就绪。 */
-    WELCOME_STEP_INVALID,
     /** 当前操作无权修改受保护的字段。 */
     FIELD_LOCKED,
     /** 目标当前状态与所请求的变更冲突。 */

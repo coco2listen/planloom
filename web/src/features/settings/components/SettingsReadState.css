@@ -1,42 +1,19 @@
+.settings-loading { display: grid; gap: var(--spacing-ui-1); }
+
 .settings-loading > div {
   display: grid;
-  grid-template-columns: 124px minmax(0, 1fr);
+  grid-template-columns: 104px minmax(0, 1fr);
   align-items: center;
-  min-height: 52px;
+  gap: var(--spacing-ui-2);
+  min-height: 36px;
 }
 
-.settings-loading > div + div { border-top: 1px solid var(--color-divider); min-height: 53px; }
 .settings-loading span {
   height: 12px;
-  width: 96px;
+  width: 88px;
   max-width: 100%;
   border-radius: var(--radius-full);
   background: var(--color-muted);
 }
 
-.settings-read-failure {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-destructive-soft);
-  color: var(--color-destructive-hover);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}
-
-.settings-read-failure svg { flex: none; }
-.settings-recovery { display: grid; justify-items: start; gap: 4px; }
-.settings-recovery .settings-retry {
-  min-height: 24px;
-  padding: 2px;
-  color: var(--color-primary);
-  font-size: inherit;
-  line-height: inherit;
-}
-.settings-retry:hover:not(:disabled) { text-decoration: underline; }
-
-@media (max-width: 470px) {
-  .settings-loading > div { grid-template-columns: 100px minmax(0, 1fr); }
-}
+.settings-read-failure [data-slot="alert-title"] { overflow-wrap: anywhere; }

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronDown, TriangleAlert } from 'lucide-react';
 import type { Problem } from '../../../types/api';
-import { formatLocal } from '../../dayplan/components/DayFrame';
+import { formatLocal } from '../../../lib/business-time';
 import type { DayForm } from '../../dayplan/components/DayDialog';
 import { z } from 'zod';
 import { dispositionSchema } from '../api/validation';

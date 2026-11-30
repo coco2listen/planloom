@@ -52,7 +52,7 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await page.route(api + '/confirm', handler => handler.fulfill({
     status: 500,
     contentType: 'application/problem+json',
-    json: { title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
+    json: { type: 'urn:planloom:problem:internal-error', title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
   }), { times: 1 })
   await confirm.click()
   const failed = await card.getByRole('alert').innerText()

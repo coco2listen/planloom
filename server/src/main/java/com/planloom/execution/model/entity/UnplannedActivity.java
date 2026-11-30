@@ -22,6 +22,8 @@ public class UnplannedActivity {
     private String businessDate;
     private String name;
     private Long activityTagId;
+    private Long scheduleStartAt;
+    private Long scheduleEndAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long taskId;
     private Boolean isReview;

@@ -1,4 +1,0 @@
-{
-  "exit": 1,
-  "message": "RUNTIME_VERSION_INVALID：无法验证 Java 25：<隔离 Java 入口>"
-}

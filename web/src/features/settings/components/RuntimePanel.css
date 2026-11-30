@@ -1,21 +1,56 @@
-.runtime-panel { gap: 0; }
-.runtime-panel > .ui-detail-list {
-  border-top: 1px solid var(--color-divider);
-  padding-block-start: var(--spacing-ui-2);
+.runtime-panel .details-list > div:first-child {
+  grid-template-columns: minmax(0, 1fr);
 }
-.runtime-panel .ui-detail-list > .details-list { margin-top: var(--spacing-ui-2); }
-.runtime-panel .ui-detail-list .details-list > div { min-height: 30px; padding-block: 2px; }
-.runtime-panel button.runtime-refresh { color: var(--color-ui-accent-strong); }
-.runtime-panel .runtime-refresh:not(:disabled):hover { text-decoration: underline; }
-.runtime-panel .runtime-refresh:disabled { opacity: .58; }
-.runtime-panel .settings-read-failure { margin-block: 8px 0; }
-.runtime-panel .settings-read-failure:only-child { margin-block: 0; padding-block: 12px; }
-.runtime-launch-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-ui-2); }
-.runtime-panel .ui-segmented > button { min-height: 26px; padding-block: 2px; }
-.runtime-panel .ui-status-pill { min-height: 28px; }
-.app-dialog.ui-dialog.runtime-recovery-dialog { width: min(400px, calc(100% - var(--spacing-ui-8))); }
 
-@media (max-width: 520px) {
-  .settings-panel.runtime-panel .details-list > div { grid-template-columns: minmax(0, 1fr); gap: var(--spacing-ui-1); }
-  .runtime-panel .ui-detail-list .ui-field-row > dd { flex-wrap: wrap; }
+.runtime-panel .details-list > div:first-child dt { position: absolute; }
+.runtime-panel .ui-field-action { flex-wrap: wrap; gap: var(--spacing-ui-1); }
+.runtime-panel .ui-field-value:has(> .runtime-launch-controls) { margin-inline-start: auto; }
+.runtime-launch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--spacing-ui-2);
 }
+.runtime-launch-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--color-ui-border-default);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+}
+.runtime-launch-segments > button {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-ui-1);
+  max-inline-size: 100%;
+  min-block-size: 34px;
+  padding-inline: 8px;
+  border-radius: var(--radius-full);
+  color: var(--color-foreground);
+  font-size: var(--text-ui-label);
+}
+.runtime-launch-segments > button[data-state="on"] {
+  color: var(--settings-action-ink);
+  background: var(--settings-action-fill);
+}
+@media (hover: hover) and (pointer: fine) {
+  .runtime-launch-segments > button:not(:disabled, [aria-disabled], [data-state="on"]):hover {
+    color: var(--settings-action-ink);
+    background: var(--settings-action-hover);
+  }
+}
+.runtime-launch-segments > button:focus-visible {
+  outline: 2px solid var(--settings-action-focus);
+  outline-offset: 2px;
+}
+.runtime-launch-segments svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .runtime-launch-segments > button { transition: background-color 100ms ease; }
+}
+.app-dialog.ui-dialog.runtime-recovery-dialog { width: min(400px, calc(100% - var(--spacing-ui-8))); }

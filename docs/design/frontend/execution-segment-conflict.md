@@ -1,10 +1,10 @@
 # 执行时段冲突反馈规范
 
-本文规定所有写入执行时段的 Web 入口在时段重叠被拒绝时共用的文案结构、操作与验收条件。决定见 [day-review 状态变体](../../../.scratch/planloom-clarify/issues/42-day-review-state-variants.md) Comments（2026-11-16 用户决定 1）。
+本文规定所有写入执行时段的 Web 入口在时段重叠被拒绝时共用的文案结构、操作与验收条件。决定见 [day-review 状态变体](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/42-day-review-state-variants.md) Comments（2026-11-16 用户决定 1）。
 
 ## 规则依据
 
-1. 同一规划空间内所有有效执行时段不得重叠，区间前闭后开，首尾相接不算重叠；作废时段不参与判断（[执行记录与复盘口径](../../../.scratch/planloom-clarify/issues/04-execution-and-review.md) Q16）。
+1. 同一规划空间内所有有效执行时段不得重叠，区间前闭后开，首尾相接不算重叠；作废时段不参与判断（[执行记录与复盘口径](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/04-execution-and-review.md) Q16）。
 2. 计时不会自动停止（同上 Q14）。运行中的计时从开始时刻起占用时间，直到用户停止或修正结束时刻；在此之前，开始时刻之后的任何时段都与它重叠（`docs/design/database/schema.md` 执行时段约束）。
 3. 本规范不改变以上约束与计时机制，也不允许通过修改运行中计时的开始时刻规避重叠。
 
@@ -34,7 +34,7 @@
 
 ## 接口要求
 
-服务端拒绝时返回每个冲突时段的类型（已结束 / 运行中）、所属对象类型（计划项 / 计划外活动）与名称、业务日期、开始时刻，已结束时段另返回结束时刻。前端只按这些字段组织文案，不自行推断冲突。记录于 [API 草案与 MCP 工具映射](../../../.scratch/planloom-clarify/issues/15-api-draft.md) Comments。
+服务端拒绝时返回每个冲突时段的类型（已结束 / 运行中）、所属对象类型（计划项 / 计划外活动）与名称、业务日期、开始时刻，已结束时段另返回结束时刻。前端只按这些字段组织文案，不自行推断冲突。记录于 [API 草案与 MCP 工具映射](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/15-api-draft.md) Comments。
 
 ## 验收条件（Playwright）
 

@@ -1,14 +1,15 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { usePlanVersions } from '../api/dayplan';
-import { displayRange, formatLocal } from './DayFrame';
+import { displayRange, formatLocal } from '../../../lib/business-time';
 import './plan-versions.css';
 
-export function PlanVersions({ date, zone, close, select }: {
+export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
   date: string;
   zone: string;
   close: () => void;
   select: (id: string) => void;
+  inDrawer?: boolean;
 }) {
   const panel = useRef<HTMLElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -17,6 +18,7 @@ export function PlanVersions({ date, zone, close, select }: {
   const query = usePlanVersions(date);
 
   useEffect(() => {
+    if (inDrawer) return;
     const trigger = document.activeElement;
     closeButton.current?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent) => {
@@ -28,7 +30,7 @@ export function PlanVersions({ date, zone, close, select }: {
       document.removeEventListener('pointerdown', onPointerDown);
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, []);
+  }, [inDrawer]);
 
   const versions = query.data?.pages.flatMap((page) => page.items) ?? [];
   const total = query.data?.pages[0].total;

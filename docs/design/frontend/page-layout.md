@@ -1,6 +1,6 @@
 # 页面布局与滚动规范
 
-适用于全部 Web 页面的跨页布局规则。页面画板见[前端设计索引](README.md)。本文规定跨页滚动行为及其验收条件。决定来源：[day-review 设计](../../../.scratch/planloom-clarify/issues/31-day-review-design.md) Comments（2026-11-16 用户决定）。
+适用于全部 Web 页面的跨页布局规则。页面画板见[前端设计索引](README.md)。本文规定跨页滚动行为及其验收条件。决定来源：[day-review 设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/31-day-review-design.md) Comments（2026-11-16 用户决定）。
 
 ## 整页滚动
 
@@ -25,7 +25,7 @@
 | `setup` | 单栏（内容列 720 水平居中，无主导航与连接状态）：logo、标题、焦点卡、任务列表 | 无（单栏页面不吸附） |
 | `day-versions` | 覆盖层（Popover/Panel），不受本规范约束 | 宿主 `day-plan` 的主栏与吸附不变 |
 
-各页主栏的决定来源：`task-detail` 见 [task-detail 设计](../../../.scratch/planloom-clarify/issues/33-task-detail-design.md)，`task-list`、`goal-list` 见各自设计 ticket，`day-versions` 见 [day-versions 设计](../../../.scratch/planloom-clarify/issues/32-day-versions-design.md)；本表于 2026-11-18 [跨页一致性收口](../../../.scratch/planloom-clarify/issues/19-full-replica.md) 补全。设置与作息的代码入口和交互规格见[前端索引](README.md)。
+各页主栏的决定来源：`task-detail` 见 [task-detail 设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/33-task-detail-design.md)，`task-list`、`goal-list` 见各自设计 ticket，`day-versions` 见 [day-versions 设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/32-day-versions-design.md)；本表于 2026-11-18 [跨页一致性收口](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/19-full-replica.md) 补全。设置与作息的代码入口和交互规格见[前端索引](README.md)。
 
 **术语**：可用高度 = 视口高度 − 32（上下各留 16px）。侧栏高度不超过可用高度为**短侧栏**，超过为**长侧栏**；同一侧栏可能因内容变化（如切换选中计划项）在两者之间切换，按当前高度判断。
 

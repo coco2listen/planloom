@@ -2,76 +2,76 @@
   "month": {
     "search": "",
     "period": "月",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "BODY",
-    "status": "不完整",
+    "status": "",
     "chart": [
-      318,
-      302
+      268,
+      320
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 604,
     "overflow": 0
   },
   "awaitingStats": {
     "search": "?period=DAY",
     "period": "日",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "日",
-    "status": "读取中，仍显示 2026年11月 的统计",
+    "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      318,
-      302
+      268,
+      320
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 604,
     "overflow": 0
   },
   "requested": [
     "DAY",
-    "2026-11-18",
-    "2026-11-18"
+    "2026-11-17",
+    "2026-11-17"
   ],
   "awaitingZone": {
-    "search": "?period=DAY&anchor=2026-11-18",
+    "search": "?period=DAY&anchor=2026-11-17",
     "period": "日",
-    "date": "2026年11月",
+    "date": "2026年11月至今",
     "active": "上一个周期",
-    "status": "读取中，仍显示 2026年11月 的统计",
+    "status": "读取中，仍显示 2026年11月至今 的统计",
     "chart": [
-      318,
-      302
+      268,
+      320
     ],
     "buckets": "30",
-    "analysisTop": 636,
+    "analysisTop": 604,
     "overflow": 0
   },
   "day": {
-    "search": "?period=DAY&anchor=2026-11-18",
+    "search": "?period=DAY&anchor=2026-11-17",
     "period": "日",
-    "date": "11月18日 周三",
+    "date": "11月17日 周二",
     "active": "上一个周期",
-    "status": "已结束",
+    "status": "",
     "chart": [
-      318,
-      302
+      268,
+      348
     ],
     "buckets": "6",
-    "analysisTop": 636,
+    "analysisTop": 632,
     "overflow": 0
   },
   "afterFirst": {
-    "search": "?period=DAY&anchor=2026-11-18",
+    "search": "?period=DAY&anchor=2026-11-17",
     "period": "日",
-    "date": "11月18日 周三",
+    "date": "11月17日 周二",
     "active": "上一个周期",
-    "status": "已结束",
+    "status": "",
     "chart": [
-      318,
-      302
+      268,
+      348
     ],
     "buckets": "6",
-    "analysisTop": 636,
+    "analysisTop": 632,
     "overflow": 0
   }
 }

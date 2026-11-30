@@ -1,7 +1,7 @@
 {
   "focusAfterEscape": true,
-  "draftAfterSwitch": "带回的草稿",
-  "dirtyLabel": "有未保存的修改",
+  "attributeFocusAfterOutside": true,
+  "draftAfterContinuing": "带回的草稿",
   "focusAfterSave": true,
   "savedValue": "带回的草稿",
   "blockedAction": 0,
@@ -77,12 +77,12 @@
         "height": 768
       },
       "collapsed": {
-        "short": false,
+        "short": true,
         "moved": true,
         "atPageEdge": true,
         "atStartAligned": true,
-        "topPinned": false,
-        "bottomPinned": true,
+        "topPinned": true,
+        "bottomPinned": false,
         "internalScroll": 0,
         "overflow": 0,
         "violations": []
@@ -92,7 +92,7 @@
         "moved": true,
         "atPageEdge": true,
         "atStartAligned": null,
-        "topPinned": false,
+        "topPinned": true,
         "bottomPinned": true,
         "internalScroll": 0,
         "overflow": 0,

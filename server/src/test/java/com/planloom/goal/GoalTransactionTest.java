@@ -43,7 +43,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.sqlite.BusyHandler;
 import org.sqlite.SQLiteConnection;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -92,8 +91,8 @@ class GoalTransactionTest {
 
     /** 阶段聚合查询的 SQL 片段。 */
     private static final String PHASE_READ_SQL = "from phase where";
-    /** 完整阶段图校验的 SQL 前缀。 */
-    private static final String PHASE_GRAPH_SQL = "with recursive edges";
+    /** 完整阶段图校验的 Mapper 方法。 */
+    private static final String PHASE_GRAPH_QUERY = "com.planloom.goal.mapper.GoalMapper.findPrecedenceCycle";
 
     @TempDir
     static Path root;
@@ -160,12 +159,11 @@ class GoalTransactionTest {
     @Test
     void stageGraphUsesOneImmediateTransactionAndAggregateStaysOnItsReadSnapshot() throws Exception {
         List<String> writeDetails = new ArrayList<>();
-        Sample<MvcResult> written = sql.measure(() -> send(create("small", """
+        Sample<MvcResult> written = sql.measureStatements(() -> send(create("small", """
             {"name":"短路线","deadlineDate":"2026-11-19",
              "phases":[{"clientRef":"a","name":"A"},{"clientRef":"b","name":"B","predecessorRefs":["a"]}],
              "milestones":[{"clientRef":"m","phaseRef":"b","name":"M"}]}
-            """)), statement -> statement.startsWith(PHASE_GRAPH_SQL)
-            || statement.contains("into phase_precedence") || statement.startsWith("begin"),
+            """)), GoalTransactionTest::stageGraphStatement,
             statement -> writeDetails.add(mode(statement)));
         JsonNode shortRoute = data(written.response()).path("goal");
         String shortId = shortRoute.path("goal").path("goalId").asString();
@@ -217,7 +215,7 @@ class GoalTransactionTest {
             {"baseVersion":0,"name":"追加","predecessorPhaseIds":["%s"]}
             """.formatted(phaseId);
 
-        CountDownLatch graphReading = new CountDownLatch(1);
+        CountDownLatch firstHasLock = new CountDownLatch(1);
         CountDownLatch secondBlocked = new CountDownLatch(1);
         CountDownLatch firstFinished = new CountDownLatch(1);
         AtomicInteger collisions = new AtomicInteger();
@@ -227,21 +225,19 @@ class GoalTransactionTest {
             new LinkedBlockingQueue<>(), Thread.ofPlatform().name("goal-edit-race-", 0).factory())) {
             Future<Sample<MvcResult>> added = workers.submit(() -> {
                 try {
-                    return sql.measure(() -> send(write(post(path + "/phases"), "append", append)),
-                        statement -> statement.startsWith(PHASE_GRAPH_SQL)
-                            || statement.contains("into phase_precedence") || statement.startsWith("begin"),
+                    return sql.measureStatements(() -> send(write(post(path + "/phases"), "append", append)),
                         statement -> {
-                            observedSql.add(mode(statement));
-                            if (statement.sql().startsWith(PHASE_GRAPH_SQL)) {
-                                graphReading.countDown();
+                            if (firstHasLock.getCount() != 0 && holdsImmediateWriteLock(statement.connection())) {
+                                firstHasLock.countDown();
                                 await(secondBlocked);
                             }
-                        });
+                            return stageGraphStatement(statement);
+                        }, statement -> observedSql.add(mode(statement)));
                 } finally {
                     firstFinished.countDown();
                 }
             });
-            await(graphReading);
+            await(firstHasLock);
             Future<MvcResult> updated = workers.submit(() -> send(write(patch("/api/phases/" + phaseId), "rename-race",
                 """
                     {"baseVersion":0,"name":"已改名"}
@@ -771,26 +767,11 @@ class GoalTransactionTest {
     private void installBusyHandler(CountDownLatch secondIsBusy, CountDownLatch firstCommitted,
         AtomicInteger collisions) throws SQLException {
         DataSource write = routing.getResolvedDataSources().get(false);
-        List<Connection> connections = new ArrayList<>();
-        try {
-            for (int index = 0; index < WRITE_POOL_SIZE; index++) {
-                Connection connection = write.getConnection();
-                connections.add(connection);
-                BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
-                    @Override
-                    protected int callback(int attempts) {
-                        collisions.incrementAndGet();
-                        secondIsBusy.countDown();
-                        await(firstCommitted);
-                        return 1;
-                    }
-                });
-            }
-        } finally {
-            for (Connection connection : connections) {
-                connection.close();
-            }
-        }
+        IsolatedWorkspace.observeWriteLocks(write, WRITE_POOL_SIZE, () -> {
+            collisions.incrementAndGet();
+            secondIsBusy.countDown();
+            await(firstCommitted);
+        });
     }
 
     private static void await(CountDownLatch latch) {
@@ -831,9 +812,24 @@ class GoalTransactionTest {
         return "{\"mode\":\"FIXED\",\"instant\":\"" + instant + "\"}";
     }
 
+    private static boolean stageGraphStatement(SqlObservation.StatementSample statement) {
+        return PHASE_GRAPH_QUERY.equals(statement.statementId()) || statement.sql().contains("into phase_precedence")
+            || statement.sql().startsWith("begin");
+    }
+
+    private static boolean holdsImmediateWriteLock(Connection connection) {
+        try {
+            return !connection.getAutoCommit()
+                && connection.unwrap(SQLiteConnection.class)
+                    .getCurrentTransactionMode() == org.sqlite.SQLiteConfig.TransactionMode.IMMEDIATE;
+        } catch (SQLException error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static String mode(SqlObservation.StatementSample statement) {
         try {
-            String operation = statement.sql().startsWith(PHASE_GRAPH_SQL) ? "图校验:"
+            String operation = PHASE_GRAPH_QUERY.equals(statement.statementId()) ? "图校验:"
                 : statement.sql().contains("into phase_precedence") ? "关系写入:"
                     : statement.sql().startsWith("begin") ? "重复 BEGIN:" : "";
             Connection connection = statement.connection();

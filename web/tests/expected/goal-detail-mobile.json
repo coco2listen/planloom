@@ -2,5 +2,10 @@
   "heading": "求职冲刺",
   "pageOverflow": 0,
   "panelOverflow": 0,
-  "navigationFocus": "统计"
+  "navigationFocus": "统计",
+  "graph": {
+    "hint": "横向滚动查看完整阶段路线\n↔",
+    "keyboardTarget": "0",
+    "edges": 4
+  }
 }

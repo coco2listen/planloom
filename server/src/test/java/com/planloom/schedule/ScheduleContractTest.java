@@ -879,11 +879,6 @@ class ScheduleContractTest {
         return write(put(SETTINGS), key, change.deepCopy().set("baseVersion", settings.path("version")).toString());
     }
 
-    private MockHttpServletRequestBuilder confirmBoundary(ObjectNode change, JsonNode preview, String key) {
-        return write(put(SETTINGS), key, change.deepCopy()
-            .put("previewBasis", preview.path("previewBasis").asString()).toString());
-    }
-
     private static String businessDate(JsonNode settings) {
         return settings.path("currentBusinessDay").path("businessDate").asString();
     }

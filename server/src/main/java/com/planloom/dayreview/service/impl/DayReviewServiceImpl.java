@@ -23,7 +23,9 @@ import com.planloom.execution.model.enums.SegmentState;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
+import com.planloom.execution.service.ExecutionService;
 import com.planloom.settings.model.enums.DayAction;
+import com.planloom.settings.model.enums.DayRelation;
 import com.planloom.settings.model.vo.BusinessDayVO;
 import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
@@ -60,6 +62,7 @@ public class DayReviewServiceImpl implements DayReviewService {
     private static final String REVIEW_RESOURCE_TYPE = "DAY_REVIEW";
 
     private final DayPlanService plans;
+    private final ExecutionService execution;
     private final BusinessDayService days;
     private final DayReviewMapper reviews;
     private final AuditService audit;
@@ -71,31 +74,36 @@ public class DayReviewServiceImpl implements DayReviewService {
     }
 
     private DayReviewVO aggregate(LocalDate date, boolean mcp, DayPlanVO plan) {
-        Stream<ExecutionSegmentVO> planned = plan.items().stream()
-            .flatMap(item -> item.execution().segments().stream()).filter(segment -> !segment.voided());
-        Stream<ExecutionSegmentVO> unplanned =
-            plan.unplannedActivities().stream().filter(activity -> !activity.voided())
-                .flatMap(activity -> activity.segments().stream()).filter(segment -> !segment.voided());
-        List<ExecutionSegmentVO> plannedSegments = planned.toList();
-        List<ExecutionSegmentVO> unplannedSegments = unplanned.toList();
-        List<ExecutionSegmentVO> timers = Stream.concat(plannedSegments.stream(), unplannedSegments.stream())
-            .filter(segment -> segment.state() == SegmentState.RUNNING).toList();
-        ExecutionSegmentVO timer = timers.isEmpty() ? null : timers.getFirst();
+        List<ExecutionSegmentVO> segments = plan.day().relation() == DayRelation.FUTURE ? List.of()
+            : execution.executionSegmentsOn(date);
+        List<ExecutionSegmentVO> valid = segments.stream().filter(segment -> !segment.voided()).toList();
+        List<ExecutionSegmentVO> plannedSegments = valid.stream()
+            .filter(segment -> segment.ownerType() == SegmentOwnerType.PLAN_ITEM).toList();
+        List<ExecutionSegmentVO> unplannedSegments = valid.stream()
+            .filter(segment -> segment.ownerType() == SegmentOwnerType.UNPLANNED_ACTIVITY).toList();
+        ExecutionSegmentVO actualTimer =
+            valid.stream().filter(DayReviewServiceImpl::isRunning).findFirst().orElse(null);
+        ExecutionSegmentVO timer = actualTimer != null ? actualTimer
+            : ownedSegments(plan).filter(DayReviewServiceImpl::isRunning).findFirst().orElse(null);
         Long plannedMinutes = plan.formalPlan() == null ? null
             : plan.items().stream().mapToLong(DayPlanItemVO::plannedMinutes).sum();
         long plannedMillis = endedMillis(plannedSegments);
         long unplannedMillis = endedMillis(unplannedSegments);
-        long itemsWithRecords = plan.items().stream().filter(item -> item.execution().actualSeconds() != null).count();
-        long activityCount = plan.unplannedActivities().stream().filter(activity -> !activity.voided()).count();
+        long itemsWithRecords = plannedSegments.stream().filter(segment -> segment.endedAt() != null)
+            .map(ExecutionSegmentVO::ownerId).distinct().count();
+        long activityCount = Stream.concat(
+            plan.unplannedActivities().stream().filter(activity -> !activity.voided())
+                .map(UnplannedActivityVO::unplannedActivityId),
+            unplannedSegments.stream().map(ExecutionSegmentVO::ownerId)).distinct().count();
         DayReviewSummaryVO summary = new DayReviewSummaryVO(plannedMinutes, plannedMillis / 1_000,
             unplannedMillis / 1_000, (plannedMillis + unplannedMillis) / 1_000, itemsWithRecords, activityCount,
-            timers.size(), timer == null ? null : timer.startedAt());
+            actualTimer == null ? 0 : 1, actualTimer == null ? null : actualTimer.startedAt());
         List<DayReviewItemVO> items = plan.items().stream().map(item -> new DayReviewItemVO(item,
             item.execution().actualSeconds() == null ? null
                 : item.execution().actualSeconds() - item.plannedMinutes() * 60L))
             .toList();
         return new DayReviewVO(dayView(plan.day(), mcp), plan.formalPlan(), pendingChecks(plan.items(), timer), summary,
-            items, plan.unplannedActivities(), timer, confirmationState(date, plan));
+            items, plan.unplannedActivities(), timer, confirmationState(date, plan, segments));
     }
 
     @Override
@@ -126,7 +134,8 @@ public class DayReviewServiceImpl implements DayReviewService {
         return new Replay<>(status, new DayReviewConfirmationVO(date, at(now.toEpochMilli())));
     }
 
-    private DayReviewConfirmationStateVO confirmationState(LocalDate date, DayPlanVO plan) {
+    private DayReviewConfirmationStateVO confirmationState(LocalDate date, DayPlanVO plan,
+        List<ExecutionSegmentVO> segments) {
         String day = date.toString();
         Confirmation row = reviews.confirmation(day);
         if (row == null) {
@@ -138,14 +147,13 @@ public class DayReviewServiceImpl implements DayReviewService {
             plan.unplannedActivities().stream().map(UnplannedActivityVO::unplannedActivityId));
         addEntities(entities, "QUICK_FEEDBACK", plan.items().stream()
             .flatMap(item -> item.execution().quickFeedback().stream()).map(QuickFeedbackVO::quickFeedbackId));
-        addEntities(entities, "EXECUTION_SEGMENT", Stream.concat(
-            plan.items().stream().flatMap(item -> item.execution().segments().stream()),
-            plan.unplannedActivities().stream().flatMap(activity -> activity.segments().stream()))
+        addEntities(entities, "EXECUTION_SEGMENT", Stream.concat(ownedSegments(plan), segments.stream())
             .map(ExecutionSegmentVO::segmentId));
 
         Long executionUpdate = entities.isEmpty() ? null : reviews.lastExecutionUpdate(entities, row);
+        Long executionDeletion = reviews.lastExecutionDeletion(day, row);
         Long passUpdate = reviews.lastPassUpdate(day, row);
-        OffsetDateTime last = Stream.of(executionUpdate, passUpdate).filter(Objects::nonNull)
+        OffsetDateTime last = Stream.of(executionUpdate, executionDeletion, passUpdate).filter(Objects::nonNull)
             .max(Long::compare).map(DayReviewServiceImpl::at).orElse(null);
         return new DayReviewConfirmationStateVO(at(row.confirmedAt()), last != null, last);
     }
@@ -193,6 +201,15 @@ public class DayReviewServiceImpl implements DayReviewService {
     private static boolean hasTimer(DayPlanItemVO item, ExecutionSegmentVO timer) {
         return timer != null && timer.ownerType() == SegmentOwnerType.PLAN_ITEM
             && timer.ownerId().equals(item.planItemId());
+    }
+
+    private static Stream<ExecutionSegmentVO> ownedSegments(DayPlanVO plan) {
+        return Stream.concat(plan.items().stream().flatMap(item -> item.execution().segments().stream()),
+            plan.unplannedActivities().stream().flatMap(activity -> activity.segments().stream()));
+    }
+
+    private static boolean isRunning(ExecutionSegmentVO segment) {
+        return !segment.voided() && segment.state() == SegmentState.RUNNING;
     }
 
     private static long endedMillis(List<ExecutionSegmentVO> segments) {

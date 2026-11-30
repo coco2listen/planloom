@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import type { TaskDetail, TaskExecutionDay } from '../src/features/task/types/task'
+import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
 import { taskDetailFixture } from './task-detail-fixture'
 import { componentEvidence } from './visual-evidence'
@@ -71,6 +73,7 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
   await page.goto(service.url + '/day/2026-11-16')
   await page.getByRole('link', { name: '刷 MySQL 面试题', exact: true }).click()
   await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+  await page.locator('summary').filter({ hasText: '执行历史' }).click()
   const more = page.getByRole('button', { name: '加载更多', exact: true })
   await more.waitFor()
   const layouts = []
@@ -79,7 +82,7 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
     await page.setViewportSize(viewport)
     await page.evaluate(() => document.fonts.ready)
     const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const reference = await readFile(new URL('./fixtures/design/' + folder
       + '/task-detail_变体_执行历史_加载更多.png', import.meta.url))
     const region = { top: 56, bottom: viewport.height }
     const result = await componentEvidence(info, '任务执行历史-' + viewport.width,
@@ -142,4 +145,33 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
     expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('s3-task-execution-history-formal.json')
   }
+})
+
+test('旧历史条目的执行展开状态不会应用于另一规划空间的相同任务', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service)
+  const { taskId } = await taskDetailFixture(page, service)
+  await page.goto(service.url + '/tasks/' + taskId)
+  const history = page.locator('.task-history-panel')
+  await history.locator('summary').click()
+  const link = history.getByRole('link', { name: '查看当日', exact: true }).first()
+  const dayPath = await link.getAttribute('href')
+  await link.click()
+  await page.waitForURL(service.url + dayPath)
+  await page.locator('.day-plan-header').waitFor()
+  const oldSpace = await service.readWorkspace()
+  await data('POST', '/settings/planning-space/relocation', {
+    mode: 'MOVE', directory: join(service.userHome, 'history-workspace'), deleteOldDirectory: false,
+  })
+  await service.stopProcess()
+  await page.getByRole('button', { name: '服务不可用，刷新状态', exact: true }).waitFor()
+  await service.restartInitialized()
+  await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+  await page.goBack()
+  await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+  const current = await service.readWorkspace()
+  expect(JSON.stringify({
+    changedWorkspace: current.database.path !== oldSpace.database.path,
+    sameTask: new URL(page.url()).pathname === '/tasks/' + taskId,
+    historyOpen: await history.evaluate(node => (node as HTMLDetailsElement).open),
+  }, null, 2) + '\n').toMatchSnapshot('task-execution-history-workspace.json')
 })

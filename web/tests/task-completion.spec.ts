@@ -1,12 +1,86 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
+import { openDayExecution } from './day-plan-interactions';
 import { prepareWorkspace, test } from './isolated-server'
+import { goalTestSession } from './goal-detail-fixture';
 
 async function data(response: APIResponse) {
   const body = await response.json();
   if (!response.ok()) throw new Error(`HTTP ${response.status()} ${JSON.stringify(body)}`);
   return body.data;
 }
+
+test('任务完成与撤销共用对话框外壳，并在回执后只重试读回', async ({ page, service }) => {
+  const { createTask } = await goalTestSession(page, service);
+  const id = await createTask({ name: '核对交互完成流程', completionCriteria: '确认写入与读回' });
+  const path = '/tasks/' + id;
+  await page.goto(service.url + path);
+  const trigger = page.getByRole('button', { name: '确认任务完成', exact: true });
+  const dialog = page.getByRole('dialog');
+  const next = dialog.getByRole('button', { name: '查看影响', exact: true });
+  const previous = dialog.getByRole('button', { name: '上一步', exact: true });
+  const impact = dialog.getByRole('heading', { name: '本次操作的影响' });
+  const focused = page.locator(':focus');
+  const interaction = [];
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
+    await trigger.click();
+    await dialog.getByText('确认写入与读回').waitFor();
+    await dialog.evaluate(node => node.setAttribute('data-tested-shell', 'true'));
+    await page.locator('[data-slot="dialog-overlay"]').evaluate(node => node.setAttribute('data-tested-overlay', 'true'));
+    await next.focus();
+    await page.keyboard.press('Enter');
+    const forwardFocus = await impact.and(focused).textContent();
+    const sameShell = await dialog.getAttribute('data-tested-shell');
+    const sameOverlay = await page.locator('[data-slot="dialog-overlay"]').getAttribute('data-tested-overlay');
+    await previous.focus();
+    await page.keyboard.press('Enter');
+    const backwardFocus = await next.and(focused).textContent();
+    await page.keyboard.press('Escape');
+    const returnedFocus = await trigger.and(focused).textContent();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    interaction.push({ width, forwardFocus, sameShell, sameOverlay, backwardFocus, returnedFocus, overflow });
+  }
+
+  let writes = 0;
+  let allowReadBack = false;
+  await page.route('**/api' + path + '/complete', async route => {
+    const response = await route.fetch({ maxRetries: 0 });
+    writes++;
+    await route.fulfill({ response });
+  });
+  await page.route('**/api' + path, async route => {
+    if (writes && !allowReadBack) {
+      await route.fulfill({ status: 503, contentType: 'application/problem+json',
+        json: { type: 'urn:planloom:problem:internal-error', code: 'INTERNAL_ERROR', title: '暂时无法读取', status: 503 } });
+    } else {
+      await route.continue();
+    }
+  });
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await next.click();
+  const confirm = dialog.getByRole('button', { name: '确认完成', exact: true });
+  await confirm.click();
+  const failure = await dialog.getByRole('alert').textContent();
+  const disabled = await confirm.isDisabled();
+  allowReadBack = true;
+  await dialog.getByRole('button', { name: '重新读取' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const undoTrigger = page.getByRole('button', { name: '撤销完成', exact: true });
+  await undoTrigger.and(focused).waitFor();
+  const completed = await page.locator('.task-detail-meta').getByText('已完成').textContent();
+  await undoTrigger.click();
+  await dialog.evaluate(node => node.setAttribute('data-tested-shell', 'true'));
+  await next.click();
+  const undoSameShell = await dialog.getAttribute('data-tested-shell');
+  await dialog.getByRole('button', { name: '撤销完成', exact: true }).click();
+  await trigger.and(focused).waitFor();
+  const restored = await page.locator('.task-detail-meta').getByText('待办').textContent();
+  expect(JSON.stringify({ interaction, failure, disabled, completed, undoSameShell, restored, writes }, null, 2) + '\n')
+    .toMatchSnapshot('task-completion-shell-readback.json');
+});
 
 test('任务完成保留子任务、快照五轮复习间隔并可撤销和归档', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
@@ -77,6 +151,21 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   expect(JSON.stringify(snapshot, null, 2) + '\n').toMatchSnapshot('task-completion-http.json');
 });
 
+test('任务完成预览只接受非负整数版本', async ({ page, service }) => {
+  const { createTask, web } = await goalTestSession(page, service);
+  const taskId = await createTask({ name: '核对完成预览的基准版本' });
+  const url = service.url + '/api/tasks/' + taskId + '/complete/preview';
+  const outcomes = [];
+  for (const baseVersion of ['0', '0.0', '0.5', '-0.5', '-1']) {
+    const response = await page.request.post(url, {
+      headers: { ...web, 'Content-Type': 'application/json' },
+      data: '{"baseVersion":' + baseVersion + '}',
+    });
+    outcomes.push(`${baseVersion} ${response.status()} ${(await response.json()).code}`);
+  }
+  expect(outcomes.join('\n') + '\n').toMatchSnapshot('task-completion-preview-version.txt');
+});
+
 test('任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
@@ -93,6 +182,7 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
     headers: { ...web, 'Idempotency-Key': randomUUID() },
   }));
   await page.getByRole('button', { name: '排查订单超时' }).click();
+  await openDayExecution(page);
   await page.getByRole('button', { name: '确认任务完成' }).click();
   const completion = page.getByRole('dialog', { name: '确认完成「回看订单接口」？' });
   const due = await completion.getByText('第 1 轮于', { exact: false }).textContent();
@@ -103,18 +193,51 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
   const undoTrigger = page.getByRole('button', { name: '撤销完成' });
   await undoTrigger.click();
   const undo = page.getByRole('dialog', { name: '撤销「回看订单接口」的完成确认？' });
+  await undo.getByRole('button', { name: '查看影响' }).click();
   const warns = await undo.getByText('当前序列将作废', { exact: false }).textContent();
   await undo.getByRole('button', { name: '撤销完成' }).click();
   await undo.waitFor({ state: 'hidden' });
-  const sequence = await page.locator('.task-review-sequence h3').innerText();
-  const cancel = page.getByRole('button', { name: '取消任务' });
+  await page.locator('.task-review-panel > summary').click();
+  const sequence = await page.locator('.task-review-sequence-head').locator('h3, p').allTextContents();
+  const more = page.getByRole('button', { name: '更多操作' });
+  await more.click();
+  const cancel = page.getByRole('button', { name: '取消任务', exact: true });
   await cancel.click();
   await page.getByRole('button', { name: '恢复任务' }).waitFor();
-  await page.getByRole('button', { name: '更多操作' }).click();
+  await more.click();
   await page.getByRole('button', { name: '归档任务' }).click();
   await page.getByRole('button', { name: '取消归档' }).click();
   await page.getByRole('button', { name: '恢复任务' }).waitFor();
-  const taskTitle = await page.locator('.task-detail-title').innerText();
-  expect(JSON.stringify({ due, warns, sequence, taskTitle }, null, 2) + '\n')
+  const taskTitle = await page.getByRole('heading', { level: 1 }).innerText();
+  const taskStatus = await page.locator('.task-detail-meta').getByText('已取消', { exact: true }).innerText();
+  expect(JSON.stringify({ due, warns, sequence, taskTitle, taskStatus }, null, 2) + '\n')
     .toMatchSnapshot('task-completion-detail-browser.json');
+});
+
+test('前置任务未完成时仍可手动完成，后续任务随之满足依赖', async ({ page, service }, info) => {
+  const { createTask, data } = await goalTestSession(page, service);
+  const prerequisite = await createTask({ name: '复核原始资料' });
+  const taskId = await createTask({ name: '提交汇总', dependencies: [{ dependsOnTaskId: prerequisite }] });
+  const successor = await createTask({ name: '分发汇总', dependencies: [{ dependsOnTaskId: taskId }] });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + '/tasks/' + taskId);
+  const scope = page.getByText('前置未完成 · 暂不可排程或开始执行', { exact: true });
+  await scope.waitFor();
+  await page.screenshot({ path: info.outputPath('dependency-390.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '确认任务完成', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  const impact = await dialog.getByText('任务依赖', { exact: true }).locator('..').innerText();
+  await page.screenshot({ path: info.outputPath('completion-impact-390.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '撤销完成', exact: true }).waitFor();
+  const [before, completed, after] = await Promise.all([prerequisite, taskId, successor].map(id => data('GET', '/tasks/' + id)));
+  expect(JSON.stringify({
+    impact,
+    predecessorStatus: before.task.status,
+    completedStatus: completed.task.status,
+    successorStatus: after.task.status,
+    successorDependencySatisfied: after.predecessors[0].satisfied,
+  }, null, 2) + '\n').toMatchSnapshot('task-completion-with-dependencies.json');
 });

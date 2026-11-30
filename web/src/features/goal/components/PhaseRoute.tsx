@@ -41,15 +41,20 @@ export function PhaseRoute({ phases, renderPhase }: { phases: Phase[]; renderPha
   const hasLongEdge = phases.some(phase => phase.predecessorPhaseIds.some(id =>
     (ranks.get(phase.phaseId) ?? 0) - (ranks.get(id) ?? 0) > 1));
   const graph = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const markerId = useId();
+  const hintId = useId();
+  const [overflow, setOverflow] = useState(false);
   const [edges, setEdges] = useState<Edge[]>([]);
 
   useLayoutEffect(() => {
     const container = graph.current;
-    if (!container) return;
+    const viewport = scroller.current;
+    if (!container || !viewport) return;
     const nodes = Array.from(container.querySelectorAll<HTMLElement>('[data-phase-id]'));
     const nodeById = new Map(nodes.map(node => [node.dataset.phaseId, node]));
     const locateEdges = () => {
+      setOverflow(viewport.scrollWidth > viewport.clientWidth);
       const origin = container.getBoundingClientRect();
       setEdges(phases.flatMap(phase => {
         const destination = nodeById.get(phase.phaseId)?.getBoundingClientRect();
@@ -71,26 +76,30 @@ export function PhaseRoute({ phases, renderPhase }: { phases: Phase[]; renderPha
     };
     locateEdges();
     const resize = new ResizeObserver(locateEdges);
-    for (const node of [container, ...nodes]) resize.observe(node);
+    for (const node of [viewport, container, ...nodes]) resize.observe(node);
     return () => resize.disconnect();
   }, [phases, ranks]);
 
   const tracks = columns.map(column => column.length > 1 ? 'minmax(144px, 1.18fr)' : 'minmax(144px, 1fr)').join(' ');
   const style = { '--goal-route-columns': columns.length, '--goal-route-tracks': tracks } as CSSProperties;
 
-  return <div className="goal-phase-scroll">
-    <div className="goal-phase-route" ref={graph} style={style} data-long-edge={hasLongEdge || undefined}>
-      <svg className="goal-phase-edges" width="100%" height="100%" aria-hidden="true">
-        <defs><marker id={markerId} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="4" markerHeight="5" orient="auto">
-          <path d="M0 0 L6 4 L0 8 Z" fill="currentColor" />
-        </marker></defs>
-        {edges.map(edge => <path key={edge.id} d={edge.path} fill="none" stroke="currentColor" markerEnd={`url(#${markerId})`} />)}
-      </svg>
-      {columns.map((column, index) => <div className="goal-phase-column" key={index}>
-        {column.map(phase => <div key={phase.phaseId} data-phase-id={phase.phaseId} data-phase-status={phase.status}>
-          {renderPhase(phase)}
+  return <>
+    {overflow && <p className="goal-phase-scroll-hint" id={hintId}>横向滚动查看完整阶段路线 <span aria-hidden="true">↔</span></p>}
+    <div className="goal-phase-scroll" ref={scroller} tabIndex={overflow ? 0 : undefined}
+      role={overflow ? 'group' : undefined} aria-describedby={overflow ? hintId : undefined}>
+      <div className="goal-phase-route" ref={graph} style={style} data-long-edge={hasLongEdge || undefined}>
+        <svg className="goal-phase-edges" width="100%" height="100%" aria-hidden="true">
+          <defs><marker id={markerId} viewBox="0 0 6 8" refX="6" refY="4" markerWidth="4" markerHeight="5" orient="auto">
+            <path d="M0 0 L6 4 L0 8 Z" fill="currentColor" />
+          </marker></defs>
+          {edges.map(edge => <path key={edge.id} d={edge.path} fill="none" stroke="currentColor" markerEnd={`url(#${markerId})`} />)}
+        </svg>
+        {columns.map((column, index) => <div className="goal-phase-column" key={index}>
+          {column.map(phase => <div key={phase.phaseId} data-phase-id={phase.phaseId} data-phase-status={phase.status}>
+            {renderPhase(phase)}
+          </div>)}
         </div>)}
-      </div>)}
+      </div>
     </div>
-  </div>;
+  </>;
 }

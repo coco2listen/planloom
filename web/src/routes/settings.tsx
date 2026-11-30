@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { SettingsPage } from '../features/settings/pages/SettingsPage';
 
@@ -12,5 +13,14 @@ export function validateSettingsSearch(search: Record<string, unknown>): { categ
 
 export const Route = createFileRoute('/settings')({
   validateSearch: validateSettingsSearch,
-  component: SettingsPage,
+  component: SettingsRoute,
 });
+
+function SettingsRoute() {
+  const { category } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const onCategoryChange = useCallback((category: SettingsCategory, options?: { replace?: boolean; resetScroll?: boolean }) => {
+    void navigate({ search: { category }, ...options });
+  }, [navigate]);
+  return <><title>设置 · Planloom</title><SettingsPage category={category} onCategoryChange={onCategoryChange} /></>;
+}

@@ -1,0 +1,15 @@
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.date-field > input {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.date-field-popover {
+  width: auto;
+  padding: 8px;
+}

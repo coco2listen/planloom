@@ -58,8 +58,6 @@ class PlanningSpaceStartupTest {
     private static final String HEALTH = "/api/health";
     /** 需要访问业务数据库的标签读取。 */
     private static final String TAGS = "/api/activity-tags";
-    /** 首次引导的进度读取入口。 */
-    private static final String WELCOME = "/api/welcome";
     /** 只观察 HTTP 响应与数据库发布后的文件。 */
     private static final String DATABASE = "planloom.db";
     /** 默认 Flyway 迁移的位置。 */
@@ -169,30 +167,59 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void upgradesCompletedWelcomeWithoutTemplate() throws Exception {
+    void preservesLegacyWeekTemplatesWhenOpeningNewSpace() throws Exception {
         Path home = home();
-        Path workspace = Files.createDirectory(home.resolve("legacy-welcome"));
-        int port = config(home, workspace);
+        Path workspace = Files.createDirectory(home.resolve("legacy-template"));
         Path database = workspace.resolve(DATABASE);
-        migrate(database, "4");
+        Path recovery = home.resolve("recovery");
+        int port = config(home, workspace);
+        migrate(database, "1");
         execute(database, """
-            INSERT INTO planning_space (id, created_at, updated_at, welcome_step, welcome_ai_skipped,
-              welcome_completed_at) VALUES (1, 1, 1, 'FINISH', 1, 42)
+            INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+            VALUES (1, 'WEB', 'SAVE_SCHEDULE_TEMPLATE', 1)
             """);
-
+        execute(database, """
+            INSERT INTO week_template_version (id, effective_from_date, operation_id, created_at, updated_at)
+            VALUES (2, '2026-11-29', 1, 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+            VALUES (3, '学习', 'TASK', 'study', 1, 1)
+            """);
+        execute(database, """
+            INSERT INTO week_template_slot (id, template_version_id, weekday, start_time, end_time, activity_tag_id,
+                activity_name) VALUES (4, 2, 7, '09:00', '10:00', 3, '旧安排')
+            """);
+        Path original = Files.copy(database, home.resolve("before-upgrade.db"));
+        List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            MvcResult progress = running.request(get(WELCOME));
-            MvcResult retry = running.write(post(WELCOME + "/complete"), "{\"aiSkipped\":false}");
-            String schema = query(database,
-                "SELECT count(*) FROM pragma_table_info('planning_space') WHERE name='welcome_step'");
-            assertThat(String.join("\n", running.status(), "旧列: " + schema,
-                progress.getResponse().getStatus() + " " + running.data(progress),
-                retry.getResponse().getStatus() + " " + running.data(retry))).isEqualTo("""
-                    200 UP
-                    旧列: 0
-                    200 {"aiSkipped":true,"completedAt":"1970-01-01T00:00:00.042Z"}
-                    200 {"aiSkipped":true,"completedAt":"1970-01-01T00:00:00.042Z"}""");
+            JsonNode state = running.data(running.request(get(SPACE)));
+            observed.add(running.status() + " " + state.path("status").asString());
+            observed.add(state.path("reason").asString());
+            observed.add("业务: " + running.problem(running.request(get(TAGS))));
+            observed.add("搬迁: " + running.schedule("MOVE", recovery, false, null));
+            observed.add("新建: " + running.schedule("NEW", recovery, false, null));
         }
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            observed.add(running.status() + " " + state.path("status").asString() + " "
+                + Path.of(state.path("directory").asString()).getFileName());
+        }
+        observed.add("旧库: " + migrationVersions(database) + " " + query(database,
+            "SELECT weekday || ':' || start_time || '–' || end_time || ':' || activity_name FROM week_template_slot"));
+        observed.add("旧库字节变化位置: " + Files.mismatch(original, database));
+        observed.add("原目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED UNAVAILABLE
+            数据库包含 V1 旧周模板，暂不能升级。原库已保留。请使用原版本读取旧安排，或在设置中新建空规划空间并保留原目录。
+            业务: 503 SERVICE_UNAVAILABLE
+            搬迁: 422 PLANNING_SPACE_LOCATION_INVALID
+            新建: 200 NEW recovery false
+            200 UP AVAILABLE recovery
+            旧库: 1 7:09:00–10:00:旧安排
+            旧库字节变化位置: -1
+            原目录: [planloom.db]
+            """.strip());
     }
 
     @Test
@@ -281,7 +308,7 @@ class PlanningSpaceStartupTest {
         int port = config(home, old);
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            insertExistingGoal(old.resolve(DATABASE));
             Files.createDirectory(old.resolve("snapshot"));
             Files.writeString(old.resolve("snapshot/custom.html"), "以前的快照");
             Files.createSymbolicLink(old.resolve("snapshot/symlink"), home.resolve("config.json"));
@@ -296,7 +323,7 @@ class PlanningSpaceStartupTest {
             observed.add("旧链接保留: "
                 + Files.readSymbolicLink(old.resolve("snapshot/symlink")).equals(home.resolve("config.json")));
             observed.add("新空间包含历史文件目录: " + Files.exists(target.resolve("snapshot")));
-            observed.add("引导状态: " + query(target.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
+            observed.add("搬迁后目标: " + restarted.goalNames());
             observed.add("新库: " + query(target.resolve(DATABASE), "PRAGMA integrity_check"));
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
@@ -306,9 +333,39 @@ class PlanningSpaceStartupTest {
             旧文件: 用户文件 以前的快照
             旧链接保留: true
             新空间包含历史文件目录: false
-            引导状态: 42
+            搬迁后目标: [原有目标]
             新库: ok
             """.strip());
+    }
+
+    @Test
+    void reportsMissingSourceDatabaseWhenSchedulingRelocation() throws Exception {
+        Path home = home();
+        Path source = root.toRealPath().resolve("move-source-missing-file");
+        Path target = root.toRealPath().resolve("move-target-unused");
+        Path database = source.resolve(DATABASE);
+        Path parked = source.resolve("parked.db");
+        int port = config(home, source);
+        try (Session running = start(home, port)) {
+            Files.move(database, parked);
+            try {
+                MvcResult response = running.write(post(RELOCATION), running.json().writeValueAsString(
+                    new RelocationFixture("MOVE", target.toString(), false, null)));
+                String detail = running.json().readTree(response.getResponse().getContentAsByteArray())
+                    .path("detail").asString();
+                JsonNode space = running.data(running.request(get(SPACE)));
+                assertThat(String.join("\n", running.problem(response), detail,
+                    "目标目录存在: " + Files.exists(target), "无待处理搬迁: " + space.path("pendingRelocation").isMissingNode()))
+                    .isEqualTo("""
+                        422 PLANNING_SPACE_LOCATION_INVALID
+                        无法核实当前规划空间的数据库。请检查原位置的数据库文件是否存在且可读，再重试。
+                        目标目录存在: false
+                        无待处理搬迁: true
+                        """.strip());
+            } finally {
+                Files.move(parked, database);
+            }
+        }
     }
 
     @Test
@@ -319,7 +376,7 @@ class PlanningSpaceStartupTest {
         int port = config(home, old);
         List<String> observed = new ArrayList<>();
         try (Session running = start(home, port)) {
-            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            insertExistingGoal(old.resolve(DATABASE));
             observed.add(running.schedule("NEW", target, true, "错误路径"));
             observed.add(running.schedule("NEW", target, false, null));
             observed.add("重复安排: " + running.schedule("NEW", root.toRealPath().resolve("other"), false, null));
@@ -329,8 +386,7 @@ class PlanningSpaceStartupTest {
         }
         try (Session restarted = start(home, port)) {
             observed.add(restarted.status() + " 旧空间保留: " + Files.exists(old));
-            observed.add("新空间引导: " + query(target.resolve(DATABASE),
-                "SELECT coalesce(welcome_completed_at, '未开始') FROM planning_space"));
+            observed.add("新空间目标: " + restarted.goalNames());
             Path second = root.toRealPath().resolve("second-new");
             observed.add(restarted.schedule("NEW", second, true, target.toString()));
         }
@@ -344,7 +400,7 @@ class PlanningSpaceStartupTest {
             取消: true
             200 NEW new-destination false
             200 UP 旧空间保留: true
-            新空间引导: 未开始
+            新空间目标: []
             200 NEW second-new true
             200 UP 确认的旧空间保留: false
             """.strip());
@@ -362,7 +418,7 @@ class PlanningSpaceStartupTest {
             observed.add(running.schedule("MOVE", target, false, null) + " " + Files.readString(added));
             Files.delete(added);
             observed.add(running.schedule("MOVE", target, false, null));
-            execute(old.resolve(DATABASE), "UPDATE planning_space SET welcome_completed_at=42");
+            insertExistingGoal(old.resolve(DATABASE));
         }
         Path replacement = Files.copy(old.resolve(DATABASE), old.resolve("replacement.db"));
         Files.move(replacement, old.resolve(DATABASE), StandardCopyOption.REPLACE_EXISTING);
@@ -372,7 +428,7 @@ class PlanningSpaceStartupTest {
             observed.add(state.path("relocationFailure").asString() + " " + workspaceListing(target));
             observed.add("失败目标: " + Path.of(state.path("relocationFailureTargetPath").asString()).getFileName()
                 + " 待处理: " + state.path("pendingRelocation").getNodeType());
-            observed.add("旧库引导状态: " + query(old.resolve(DATABASE), "SELECT welcome_completed_at FROM planning_space"));
+            observed.add("旧库目标: " + restarted.goalNames());
         }
         assertThat(String.join("\n", observed)).isEqualTo("""
             422 PLANNING_SPACE_LOCATION_INVALID 其他文件
@@ -380,7 +436,7 @@ class PlanningSpaceStartupTest {
             200 UP rollback-source
             当前规划空间数据库已更换 []
             失败目标: rollback-destination 待处理: MISSING
-            旧库引导状态: 42
+            旧库目标: [原有目标]
             """.strip());
     }
 
@@ -560,6 +616,10 @@ class PlanningSpaceStartupTest {
         config.load().migrate();
     }
 
+    private static void insertExistingGoal(Path db) throws SQLException {
+        execute(db, "INSERT INTO goal (id, name, created_at, updated_at) VALUES (11, '原有目标', 1, 1)");
+    }
+
     private static void execute(Path db, String sql) throws SQLException {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + db);
             Statement statement = connection.createStatement()) {
@@ -629,6 +689,11 @@ class PlanningSpaceStartupTest {
 
         JsonNode data(MvcResult result) throws IOException {
             return json.readTree(result.getResponse().getContentAsByteArray()).path("data");
+        }
+
+        List<String> goalNames() throws Exception {
+            return data(request(get("/api/goals"))).get("items").valueStream()
+                .map(row -> row.path("name").asString()).toList();
         }
 
         String status() throws Exception {

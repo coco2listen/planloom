@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { TransportError, type ProblemError } from '../../../lib/http';
-import { useGetHealth } from '../../settings/api/health';
+import { useGetHealth } from '../../../app/service-health';
 import { getPlanningSpace, useGetPlanningSpace } from '../../setup/api/setup';
 import type { DayFields, DayForm } from '../components/DayDialog';
 

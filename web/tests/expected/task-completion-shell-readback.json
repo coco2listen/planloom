@@ -1,0 +1,28 @@
+{
+  "interaction": [
+    {
+      "width": 1440,
+      "forwardFocus": "本次操作的影响",
+      "sameShell": "true",
+      "sameOverlay": "true",
+      "backwardFocus": "查看影响",
+      "returnedFocus": "确认任务完成",
+      "overflow": 0
+    },
+    {
+      "width": 390,
+      "forwardFocus": "本次操作的影响",
+      "sameShell": "true",
+      "sameOverlay": "true",
+      "backwardFocus": "查看影响",
+      "returnedFocus": "确认任务完成",
+      "overflow": 0
+    }
+  ],
+  "failure": "已收到提交回执，暂时无法读回。请重新读取最新状态。重新读取",
+  "disabled": true,
+  "completed": "已完成",
+  "undoSameShell": "true",
+  "restored": "待办",
+  "writes": 1
+}

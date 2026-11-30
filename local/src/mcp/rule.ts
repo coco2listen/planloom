@@ -1,9 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import {
-  pendingChangeResponse, registerCreateRuleTool, ruleProposalInput, ruleResponse,
-  ruleScopeInput, ruleScopePreview, ruleStatusPreview, ruleText,
+  registerCreateRuleTool, ruleProposalInput, ruleResponse, ruleScopeInput, ruleText,
 } from "./rule-create.js";
+import { pendingChangeResponse } from "./pending-change-response.js";
+import { ruleScopePreview, ruleStatusPreview } from "./rule-preview.js";
 import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
@@ -43,6 +44,13 @@ export function registerRuleTools(server: McpServer) {
       includeDisabled: z.boolean().optional().meta({ default: false }).describe("Only without a date."),
       date: date.optional(),
       goalIds: uniqueStrings(z.array(id).min(1)).optional().describe("Only with a date."),
+    }).refine(args => args.date === undefined || args.includeDisabled === undefined, {
+      path: ["includeDisabled"], error: "includeDisabled is only allowed without a date.",
+    }).refine(args => args.goalIds === undefined || args.date !== undefined, {
+      path: ["goalIds"], error: "goalIds requires a date.",
+    }).meta({
+      dependentRequired: { goalIds: ["date"] },
+      not: { required: ["date", "includeDisabled"] },
     }),
     request: args => ({ path: queryPath("/api/rules", args), responses: { 200: ruleList } }),
   });

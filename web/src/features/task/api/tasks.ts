@@ -1,9 +1,10 @@
 import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -17,26 +18,24 @@ function isId(value: string) {
   return /^\d{1,19}$/.test(value);
 }
 
-function isDate(value: unknown): value is string {
-  return z.iso.date().safeParse(value).success;
-}
-
-export function taskSearch(search: Record<string, unknown>): TaskSearch {
+export function taskSearch(search: Record<string, unknown>): TaskListSearch {
   const deadline = option(search.deadline, taskDeadlines);
-  const validRange = isDate(search.deadlineFrom) && isDate(search.deadlineTo) && search.deadlineFrom <= search.deadlineTo;
+  const range = deadline === 'RANGE' ? parseDeadlineRange(search) : undefined;
   return {
     q: typeof search.q === 'string' ? search.q.slice(0, 200) || undefined : undefined,
     goalIds: csv(search.goalIds, isId),
     includeIndependent: search.includeIndependent === true || undefined,
     activityTagIds: csv(search.activityTagIds, isId),
     priority: csv(search.priority, value => Object.hasOwn(priorities, value)),
-    deadline: deadline !== 'RANGE' || validRange ? deadline : undefined,
-    deadlineFrom: deadline === 'RANGE' && validRange ? search.deadlineFrom as string : undefined,
-    deadlineTo: deadline === 'RANGE' && validRange ? search.deadlineTo as string : undefined,
+    deadline: deadline === 'RANGE' && !range ? undefined : deadline,
+    deadlineFrom: range?.deadlineFrom,
+    deadlineTo: range?.deadlineTo,
     status: search.status === 'all' ? 'all' : csv(search.status, value => Object.hasOwn(taskStatuses, value)),
     started: option(search.started, startedOptions),
     includeArchived: search.includeArchived === true || undefined,
     sort: option(search.sort, taskSorts),
+    direction: search.direction === 'desc' ? 'desc' : undefined,
+    includeUntagged: search.includeUntagged === true || undefined,
   };
 }
 
@@ -139,13 +138,13 @@ export function readTaskDetail(taskId: string, signal?: AbortSignal) {
 
 export function previewTaskCompletion(taskId: string, baseVersion: number, signal?: AbortSignal) {
   return request<TaskCompletionPreview>(`/api/tasks/${taskId}/complete/preview`, {
-    method: 'POST', json: { baseVersion }, signal,
+    method: 'POST', readOnly: true, json: { baseVersion }, signal,
   }).then(result => result.data.data);
 }
 
 export function previewTaskCompletionUndo(taskId: string, baseVersion: number, signal?: AbortSignal) {
   return request<TaskCompletionUndoPreview>(`/api/tasks/${taskId}/undo-completion/preview`, {
-    method: 'POST', json: { baseVersion }, signal,
+    method: 'POST', readOnly: true, json: { baseVersion }, signal,
   }).then(result => result.data.data);
 }
 

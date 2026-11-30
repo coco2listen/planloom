@@ -1,14 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
-import { designEvidence, pixelCalibration } from './visual-evidence'
 
-const contentPixelLimit = 7_000
-const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
+const viewports = [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 844 }]
 
 test.use({ initialClock: '2026-11-16T14:00:00Z' })
 
-test('任务列表按正式画板的数据与状态比较双视口布局', async ({ page, request, service }, info) => {
+test('任务表保留归属分组和投入读数，窄屏可在紧凑和完整比较间切换', async ({ page, request, service }, info) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const get = async (path: string) => {
@@ -84,25 +82,49 @@ test('任务列表按正式画板的数据与状态比较双视口布局', async
   await page.goto(service.url + '/tasks')
   await page.getByText('共 14 项', { exact: true }).waitFor()
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  const list = await page.locator('.task-row-link').evaluateAll(rows => rows.map(row =>
-    [row.querySelector('strong')?.textContent, row.children[1]?.textContent?.replace(/(待办|已暂停)/, '$1 / ')]))
-  const screenshots = []
-  const formal = []
+  const groups = await page.locator('.comparison-table tbody').evaluateAll(bodies => bodies.map(body => ({
+    goal: body.querySelector('th[scope=rowgroup]')?.textContent,
+    tasks: Array.from(body.querySelectorAll('tr[data-id]'), row => ({
+      name: row.querySelector('a.task-link')?.textContent,
+      reading: Array.from(row.querySelectorAll('.comparison-time-values [role=img]'), value => value.getAttribute('aria-label')),
+    })),
+  })))
+  const scroller = page.getByRole('region', { name: /任务比较表/ })
+  const layout = []
+  const compact = []
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const actual = await page.screenshot({ animations: 'disabled' })
-    const repeat = await page.screenshot({ animations: 'disabled' })
-    const measurement = await designEvidence(info, 'task-list', viewport.width, actual, 56)
-    const calibration = await pixelCalibration(info, actual, repeat, {
-      board: 'task-list', width: viewport.width, toleratedPixels: contentPixelLimit, shiftPixels: 1, top: 56,
+    if (viewport.width < 640) {
+      const known = page.getByRole('row').filter({ hasText: '订单服务接口文档' });
+      const noDeadline = page.getByRole('row').filter({ hasText: 'Docker 入门：镜像与容器' });
+      const actual = known.getByRole('img', { name: '已用 60 分钟', exact: true });
+      const bounds = (await actual.boundingBox())!;
+      compact.push({
+        width: viewport.width,
+        horizontalOverflow: await scroller.evaluate(element => element.scrollWidth - element.clientWidth),
+        actual: await actual.textContent(),
+        actualInViewport: bounds.x >= 0 && bounds.x + bounds.width <= viewport.width,
+        displaysEmptyDeadline: await noDeadline.getByText('无期限').isVisible(),
+      });
+      await page.screenshot({ path: info.outputPath(`compact-tasks-${viewport.width}.png`), animations: 'disabled' });
+      await page.getByRole('button', { name: '完整对比', exact: true }).press('Enter');
+    }
+    const geometry = await scroller.evaluate(element => {
+      const name = element.querySelector('tbody th[scope=row]')!
+      const end = element.querySelector('tbody tr[data-id] td:last-child')!
+      const startX = name.getBoundingClientRect().left
+      element.scrollLeft = element.scrollWidth
+      return {
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        scrolled: element.scrollLeft > 0,
+        nameStayedVisible: Math.abs(name.getBoundingClientRect().left - startX) <= 1,
+        endVisible: end.getBoundingClientRect().right <= element.getBoundingClientRect().right + 1,
+      }
     })
-    screenshots.push({ width: viewport.width, overflow, ...calibration })
-    formal.push({ width: viewport.width, withinTolerance: measurement.differingPixels <= contentPixelLimit })
+    layout.push({ width: viewport.width, ...geometry })
+    await info.attach('任务表 ' + viewport.width, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    if (viewport.width < 640) await page.getByRole('button', { name: '紧凑列表', exact: true }).press('Enter');
   }
-  expect.soft(JSON.stringify({ list, screenshots }, null, 2) + '\n').toMatchSnapshot('tasks-visual.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('tasks-list-formal.json')
-  }
+  expect(JSON.stringify({ groups, layout, compact }, null, 2) + '\n').toMatchSnapshot('tasks-visual.json')
 })

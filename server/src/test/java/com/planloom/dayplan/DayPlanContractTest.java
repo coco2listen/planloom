@@ -1,5 +1,6 @@
 package com.planloom.dayplan;
 
+import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.config.RoutingDataSource;
 import jakarta.servlet.http.Cookie;
@@ -35,7 +36,6 @@ import javax.sql.DataSource;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
-import org.sqlite.BusyHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -321,25 +321,10 @@ class DayPlanContractTest {
 
     private void observeReviewPassLock(CountDownLatch waited, CountDownLatch released) throws SQLException {
         DataSource source = routing.getResolvedDataSources().get(false);
-        List<Connection> pending = new ArrayList<>();
-        try {
-            for (int index = 0; index < WRITE_POOL_SIZE; index++) {
-                Connection connection = source.getConnection();
-                pending.add(connection);
-                BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
-                    @Override
-                    protected int callback(int attempts) {
-                        waited.countDown();
-                        awaitReviewPass(released);
-                        return 1;
-                    }
-                });
-            }
-        } finally {
-            for (Connection connection : pending) {
-                connection.close();
-            }
-        }
+        IsolatedWorkspace.observeWriteLocks(source, WRITE_POOL_SIZE, () -> {
+            waited.countDown();
+            awaitReviewPass(released);
+        });
     }
 
     private static void awaitReviewPass(CountDownLatch latch) {
@@ -408,6 +393,38 @@ class DayPlanContractTest {
                 connection/mode: 1/[DEFERRED/false/true]
                 mutating statements: []
                 relation: TODAY → PAST
+                """);
+    }
+
+    @Test
+    void statsHasNoPlannedShareWhenRecordedTimeIsLessThanOneSecond() throws Exception {
+        JsonNode draft = lifeDraft(enableAndConfigure());
+        String draftId = draft.path("draftId").asString();
+        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        String itemId = draft.path(ITEMS).path(0).path("planItemId").asString();
+        clock(caseHome(), "2026-11-20T10:00:00Z");
+        Reply started = write(post("/api/plan-items/" + itemId + "/timer"), "start-short-timer",
+            "{\"baseVersion\":0}", false);
+        String segment = started.data().path("segmentId").asString();
+        clock(caseHome(), "2026-11-20T10:00:00.600Z");
+        Reply stopped = write(post("/api/execution-segments/" + segment + "/stop"), "stop-short-timer",
+            "{\"baseVersion\":0}", false);
+
+        Reply stats = read(get("/api/stats"));
+        JsonNode measures = stats.data().path("measures");
+        assertThat("""
+            timer: %d
+            stats: %d
+            recordedSegments: %s
+            totalActualSeconds: %s
+            plannedActualShareBasisPoints: %s
+            """.formatted(stopped.status(), stats.status(), measures.path("recordedSegmentCount"),
+            measures.path("totalActualSeconds"), measures.path("plannedActualShareBasisPoints"))).isEqualTo("""
+                timer: 200
+                stats: 200
+                recordedSegments: 1
+                totalActualSeconds: 0
+                plannedActualShareBasisPoints: null
                 """);
     }
 
@@ -679,6 +696,51 @@ class DayPlanContractTest {
                 """);
     }
 
+    @Test
+    void ordinaryTaskAcrossBoundaryNeedsContinuousMatchingCapacity() throws Exception {
+        String study = tagId("STUDY");
+        String task = createDraftTask("跨日学习", study);
+        saveTemplate(List.of(slot("04:00", "04:00", study, false)));
+        List<String> observed = new ArrayList<>();
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 21), task, study, "04:05", study);
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 23), task, study, "04:00", tagId("WORK"));
+        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 25), task, study, null, null);
+        assertThat(String.join("\n", observed) + "\n").isEqualTo("""
+            例外 201
+            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
+            例外 201
+            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
+            草稿 201/SUCCESS []
+            发布 201
+            """);
+    }
+
+    private void submitBoundaryDraft(List<String> observed, LocalDate date, String task, String study,
+        String exceptionStart, String exceptionTag) throws Exception {
+        clock(caseHome(), date.minusDays(2) + "T12:00:00Z");
+        if (exceptionStart != null) {
+            String exception = """
+                {"businessDate":"%s","slots":[{"start":{"local":"%sT%s"},"end":{"local":"%sT05:00"},
+                "activityTagId":"%s","fixedOccupied":false}]}
+                """.formatted(date, date, exceptionStart, date, exceptionTag);
+            observed.add("例外 " + write(post("/api/schedule/exceptions"), date.toString(), exception, false).status());
+        }
+        String input = """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
+             "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":{
+             "start":{"local":"%sT03:50"},"end":{"local":"%sT04:10"}},"aiReason":null}]}
+            """.formatted(task, study, date, date);
+        Reply draft = write(put("/api/days/" + date.minusDays(1) + "/draft"),
+            "cross-" + date, input, true);
+        observed.add("草稿 " + draft.status() + "/" + draft.body().path("code").asString() + " "
+            + draft.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
+                .toList());
+        if (draft.status() == HttpStatus.CREATED.value()) {
+            observed.add("发布 " + write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
+                "publish-" + date, "{\"baseDraftVersion\":0}", false).status());
+        }
+    }
+
     private String createDraftTask(String name, String tag) throws Exception {
         Reply created = write(post("/api/tasks/independent"), "create-" + name, """
             {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
@@ -918,8 +980,6 @@ class DayPlanContractTest {
               "published":201,
               "futureNote":[200,"未来备注"],
               "illegalPatch":[400,"VALIDATION_FAILED"],
-              "futureStatus":[422,"DATE_NOT_OPEN"],
-              "futureStart":[422,"START_OUTSIDE_BUSINESS_DATE"],
               "atPlannedStart":["NOT_STARTED",true],
               "started":201,
               "inconsistent":[409,"EXECUTION_STATUS_INCONSISTENT"],
@@ -930,7 +990,8 @@ class DayPlanContractTest {
               "liveOverrun":[true,60],
               "crossDay":[true,"2026-11-20",200],
               "final":["IN_PROGRESS",600,1,true],
-              "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1]
+              "restoredAfterReset":[200,200,"IN_PROGRESS",6,540,1],
+              "startedOnLaterDate":[201,"2026-11-21","2026-11-20"]
             }
             """));
     }
@@ -1084,10 +1145,6 @@ class DayPlanContractTest {
             "{\"baseVersion\":0,\"note\":\"未来备注\"}", false);
         Reply illegalPatch = write(patch(item + "/execution"), "illegal-status-patch",
             "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStatus = write(post(item + "/execution/status"), "future-status",
-            "{\"baseVersion\":1,\"status\":\"COMPLETED\"}", false);
-        Reply futureStart = write(post(item + "/timer"), "future-start", "{\"baseVersion\":1}", false);
-
         clock(caseHome(), "2026-11-20T10:00:00Z");
         JsonNode atStart = read(get(DAY)).data().path("items").path(0);
         Reply started = write(post(item + "/timer"), "life-start", "{\"baseVersion\":1}", false);
@@ -1106,8 +1163,6 @@ class DayPlanContractTest {
         expectation.put("futureNote",
             List.of(futureNote.status(), futureNote.data().path("execution").path("note").path("text").asString()));
         expectation.put("illegalPatch", List.of(illegalPatch.status(), illegalPatch.body().path("code").asString()));
-        expectation.put("futureStatus", List.of(futureStatus.status(), futureStatus.body().path("code").asString()));
-        expectation.put("futureStart", List.of(futureStart.status(), futureStart.body().path("code").asString()));
         expectation.put("atPlannedStart", List.of(atStart.path("execution").path("status").asString(),
             atStart.path("hints").path("reachedPlannedTime").asBoolean()));
         expectation.put("started", started.status());
@@ -1153,6 +1208,10 @@ class DayPlanContractTest {
             List.of(reset.status(), restored.status(), afterRestore.path("status").asString(),
                 afterRestore.path("version").asInt(), afterRestore.path("actualSeconds").asInt(),
                 restoredDay.path("formalPlan").path("versionNo").asInt()));
+        Reply startedLater = write(post(item + "/timer"), "start-past-item", "{\"baseVersion\":6}", false);
+        expectation.put("startedOnLaterDate", List.of(startedLater.status(),
+            startedLater.data().path("businessDate").asString(),
+            startedLater.data().path("ownerBusinessDate").asString()));
     }
 
     @Test

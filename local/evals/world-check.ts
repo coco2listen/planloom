@@ -1,17 +1,15 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { absoluteSetting, IsolatedInstance, isolatedRoot, midnightTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot, midnightTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { applySteps, buildWorld, copyWorld } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', resolve(evals, '.cache'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, 'world-clone-'))
-console.log('评估证据 ' + evidence)
+const jar = evaluationJar()
+const evidence = await evidenceDirectory(evals, 'world-clone')
 
 await isolatedRoot(async root => {
   const sources = {

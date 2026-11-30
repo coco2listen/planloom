@@ -68,11 +68,11 @@ public class BusinessClockConfig {
      * @author silas
      * @since 2026-11-20
      */
-    private static final class RequestClock extends Clock {
+    static final class RequestClock extends Clock {
         private final Supplier<Instant> source;
         private final ZoneId zone;
 
-        private RequestClock(Supplier<Instant> source, ZoneId zone) {
+        RequestClock(Supplier<Instant> source, ZoneId zone) {
             this.source = source;
             this.zone = zone;
         }

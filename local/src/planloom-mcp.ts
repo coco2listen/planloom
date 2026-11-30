@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { registerPlanTools } from "./mcp/plan.js";
@@ -10,10 +11,12 @@ import { registerPendingChangeTools } from "./mcp/pending-change.js";
 import { registerTaskTools } from "./mcp/task.js";
 import { registerReadContextTools } from "./mcp/read-context.js";
 
+const metadata = createRequire(import.meta.url)("../package.json") as { version?: string };
+
 serveStdio(() => {
-  const server = new McpServer({ name: "planloom", version: "0.0.1" }, {
+  const server = new McpServer({ name: "planloom", version: metadata.version ?? "0.0.1" }, {
     instructions: "For navigation questions, answer directly with the Planloom Web entry point. " +
-      "Edit a date exception at /schedule. Review and publish a candidate at /day/<businessDate>/draft. " +
+      "Edit a date exception from /day/<businessDate> using 「调整当日作息」. Review and publish a candidate at /day/<businessDate>/draft. " +
       "Confirm task completion at /tasks/<taskId> with 「确认任务完成」. " +
       "Confirm a review-round pass at /day/<businessDate> on its review plan item or eligible unplanned activity. " +
       "Recording execution does not confirm a review pass. " +

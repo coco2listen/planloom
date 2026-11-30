@@ -15,7 +15,9 @@ test('从任务返回日计划时恢复该项、滚动位置及触发链接的�
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.goto(service.url + path);
-    await page.getByRole('button', { name: task, exact: true }).click();
+    const planItem = page.getByRole('button', { name: task, exact: true });
+    await planItem.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await planItem.click();
     const trigger = page.getByRole('link', { name: task, exact: true });
     await trigger.focus();
     await page.waitForFunction(() => scrollY > 0);

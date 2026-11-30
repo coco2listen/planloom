@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useOnServiceRecovery } from '../features/settings/api/health';
+import { useRef, useState } from 'react';
+import { useOnServiceRecovery } from '../app/service-health';
 import { TransportError } from './http';
 
 export function isUncertainWrite(error: unknown): boolean {
@@ -7,6 +7,7 @@ export function isUncertainWrite(error: unknown): boolean {
 }
 
 export function useWriteReadBack(readLatest: () => Promise<unknown>) {
+  const readInFlight = useRef(false);
   const [required, setRequired] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<Error>();
@@ -23,7 +24,8 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
   }
 
   async function read() {
-    if (reading) return;
+    if (readInFlight.current) return;
+    readInFlight.current = true;
     setReading(true);
     setError(undefined);
     try {
@@ -32,6 +34,7 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
     } catch (failure) {
       setError(new Error('读回失败。请恢复连接后重新读回，再重试原请求。', { cause: failure }));
     } finally {
+      readInFlight.current = false;
       setReading(false);
     }
   }

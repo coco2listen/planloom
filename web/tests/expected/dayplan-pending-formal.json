@@ -22,6 +22,23 @@
   ],
   "datePicker": {
     "focusReturned": true,
-    "day": "2026-11-16"
+    "planDate": "/day/2026-11-16",
+    "draftDate": "/day/2026-11-16/draft",
+    "returned": "/day/2026-11-16",
+    "reviewDate": "/day/2026-11-15/review"
+  },
+  "conflictShortcut": {
+    "blocked": true,
+    "inFirstViewport": true,
+    "focusedConflict": true,
+    "fullConflict": "计划时段重叠 · 18:10定位到计划项"
+  },
+  "unsavedEditor": {
+    "dateWhileEditing": "/day/2026-11-17/draft",
+    "retainedValue": "2026-11-17T18:01",
+    "warning": "有尚未保存的修改。再次取消将丢弃本次输入。",
+    "retainedAfterBack": "2026-11-17T18:01",
+    "backDestination": "/day/2026-11-17/draft",
+    "forwardDestination": "/day/2026-11-16/draft"
   }
 }

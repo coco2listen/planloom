@@ -12,3 +12,21 @@ local/evals/.cache/
 local/evals/.runs/
 
 /dist/
+
+/.scratch/
+__pycache__/
+*.py[cod]
+
+# Archived design and ideation files may remain in existing working copies.
+/docs/design/frontend/planloom.fig
+/docs/design/frontend/prompts/goal-detail.md
+/docs/design/frontend/prompts/goal-detail-replica.md
+/docs/design/frontend/reference/goal-detail-v1.png
+/docs/ideas/ideas.md
+/docs/design/frontend/exports/*.png
+!/docs/design/frontend/exports/day-review-1366.png
+!/docs/design/frontend/exports/day-review-1440.png
+!/docs/design/frontend/exports/settings-1366.png
+!/docs/design/frontend/exports/settings-1440.png
+!/docs/design/frontend/exports/s5-delete-activity-note-confirm.png
+!/docs/design/frontend/exports/s5-delete-feedback-confirm.png

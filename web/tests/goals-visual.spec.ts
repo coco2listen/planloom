@@ -37,8 +37,11 @@ test('从详情返回、浏览器后退和刷新都恢复原列表的查询、�
   await settle(page);
   const filterFocus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
 
-  await page.getByRole('button', { name: /排序/ }).click();
-  await page.getByRole('menuitemradio', { name: '截止（近到远）', exact: true }).click();
+  const sort = page.getByRole('button', { name: /^排序字段/ });
+  await sort.click();
+  await page.getByRole('menuitemradio', { name: '优先级', exact: true }).click();
+  await sort.click();
+  await page.getByRole('menuitemradio', { name: '截止日期', exact: true }).click();
   await list.getByText('共 23 个', { exact: true }).waitFor();
   const listPath = new URL(page.url()).pathname + new URL(page.url()).search;
   const target = list.getByRole('link', { name: 'Java 目标 99', exact: true });
@@ -58,7 +61,7 @@ test('从详情返回、浏览器后退和刷新都恢复原列表的查询、�
 
   await target.click();
   await detail.waitFor();
-  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '目标' }).click();
+  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回目标列表', exact: true }).click();
   const returned = await restored();
   await page.reload();
   const refreshed = await restored();
@@ -101,7 +104,15 @@ test('目标改名后焦点回退到相邻目标或列表标题，保留已经�
   const link = (index: number) => list.getByRole('link', { name: goalName(index), exact: true });
   await link(17).scrollIntoViewIfNeeded();
   await link(17).focus();
+  const previousRow = link(17).locator('xpath=ancestor::li');
   await page.keyboard.press('Tab');
+  await previousRow.getByRole('button', { name: /^优先级/ }).and(page.locator(':focus')).waitFor();
+  await page.keyboard.press('Tab');
+  await previousRow.getByRole('button', { name: /^进度/ }).and(page.locator(':focus')).waitFor();
+  await page.keyboard.press('Tab');
+  await previousRow.getByRole('button', { name: /^截止日期/ }).and(page.locator(':focus')).waitFor();
+  await page.keyboard.press('Tab');
+  await link(18).and(page.locator(':focus')).waitFor();
   const before = await link(18).evaluate(node => ({ focused: node === document.activeElement, scrolled: window.scrollY > 0 }));
   const path = page.url();
   await rename(ids[18], '已改名的第十八个目标');
@@ -124,11 +135,15 @@ test('目标改名后焦点回退到相邻目标或列表标题，保留已经�
   const searchKeptFocus = await searchbox.evaluate(node => node === document.activeElement);
 
   await searchbox.fill('单条核验');
-  await list.getByRole('link', { name: '单条核验', exact: true }).focus();
+  const onlyLink = list.getByRole('link', { name: '单条核验', exact: true });
+  await onlyLink.focus();
+  await onlyLink.and(page.locator(':focus')).waitFor();
   await rename(onlyId, '最后一个也已改名');
   await list.getByRole('heading', { name: '没有匹配的目标' }).waitFor();
   await settle(page);
-  const fellBack = await page.getByRole('heading', { name: '目标', exact: true, level: 1 }).evaluate(node => node === document.activeElement);
+  const heading = page.getByRole('heading', { name: '目标', exact: true, level: 1 });
+  await heading.and(page.locator(':focus')).waitFor();
+  const fellBack = await heading.evaluate(node => node === document.activeElement);
   expect(JSON.stringify({ before, neighbor, sameQuery, searchKeptFocus, fellBack }, null, 2) + '\n')
     .toMatchSnapshot('goal-list-live-rename-focus.json');
 });

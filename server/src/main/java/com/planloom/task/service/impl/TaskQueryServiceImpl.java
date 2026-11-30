@@ -8,6 +8,7 @@ import com.planloom.task.mapper.TaskMapper.PlanPredecessorRow;
 import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
+import com.planloom.execution.converter.QuickFeedbackConverter;
 import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
@@ -43,9 +44,9 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
-import com.planloom.goal.mapper.GoalAttributionMapper.GoalRow;
-import com.planloom.goal.mapper.GoalAttributionMapper.MilestoneRow;
-import com.planloom.goal.mapper.GoalAttributionMapper.PhaseRow;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
+import com.planloom.goal.service.GoalAttributionService.MilestoneRow;
+import com.planloom.goal.service.GoalAttributionService.PhaseRow;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
@@ -57,7 +58,6 @@ import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
-import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
 import com.planloom.task.mapper.TaskMapper.LifecycleTaskRow;
 import com.planloom.task.model.dto.TaskListQueryDTO;
@@ -246,7 +246,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                     : new ExecutionOwner(SegmentOwnerType.PLAN_ITEM, segment.getPlanItemId())));
         Map<Long, List<QuickFeedbackVO>> feedback = tasks.recentQuickFeedback(planIds.toString()).stream()
             .collect(Collectors.groupingBy(QuickFeedback::getPlanItemId,
-                Collectors.mapping(TaskQueryServiceImpl::quickFeedbackView, Collectors.toList())));
+                Collectors.mapping(QuickFeedbackConverter::toView, Collectors.toList())));
         return history.stream().collect(Collectors.groupingBy(RecentExecutionRow::businessDate,
             LinkedHashMap::new, Collectors.toList())).entrySet().stream()
             .map(day -> new TaskExecutionDayVO(day.getKey(), seconds(day.getValue().getFirst().dayMillis()),
@@ -263,7 +263,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
             seconds(row.durationMillis()), row.estimatedProgress(),
             segments.getOrDefault(new ExecutionOwner(row.kind(), row.id()), List.of()).stream()
-                .map(segment -> new ExecutionSegmentVO(row.businessDate(), at(segment.getEndedAt(), zone), id,
+                .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
+                    row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
+                    at(segment.getEndedAt(), zone), id,
                     row.title(),
                     row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
                     segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
@@ -283,12 +285,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
      * @since 2026-11-20
      */
     private record ExecutionOwner(SegmentOwnerType kind, long id) {
-    }
-
-    private static QuickFeedbackVO quickFeedbackView(QuickFeedback record) {
-        return new QuickFeedbackVO(record.getKind(), Long.toString(record.getPlanItemId()),
-            Long.toString(record.getId()), record.getReasonableMinutes(), record.getReconsiderDate(),
-            record.getVersion(), false);
     }
 
     private static OffsetDateTime at(Long millis, ZoneId zone) {

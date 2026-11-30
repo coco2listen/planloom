@@ -1,5 +1,6 @@
 package com.planloom.task.model.dto;
 
+import com.planloom.common.model.dto.BaseVersionDeserializer;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.Min;
@@ -10,6 +11,7 @@ import java.time.LocalDate;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 携带 Web 预览依据或 MCP 提议信息的历史归属更正。
@@ -20,7 +22,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 @Builder
 @Jacksonized
 public record CorrectTaskAttributionDTO(
-    @NotNull @Min(0) Long baseVersion,
+    @JsonDeserialize(using = BaseVersionDeserializer.class) @NotNull @Min(0) Long baseVersion,
     @NotNull LocalDate dateFrom,
     @NotNull LocalDate dateTo,
     @NotNull @Pattern(regexp = "[0-9]{1,19}") String fromGoalId,

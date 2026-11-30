@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -32,11 +33,25 @@ test('未启动的独立实例区分状态查询、重复停止和端口冲突',
 
     const conflict = await run('start');
     await new Promise(resolve => occupied.close(resolve));
-    expect({ conflict, status: await run('status'), stop: await run('stop') }).toMatchInlineSnapshot(`
+    const status = await run('status');
+    const stop = await run('stop');
+    const label = 'com.planloom.test.' + createHash('sha256').update(app).digest('hex').slice(0, 16);
+    await writeFile(join(app, label + '.plist'), JSON.stringify({
+      Label: label, RunAtLoad: false, ProgramArguments: ['/usr/bin/java', '-jar', join(app, 'server.jar')],
+      WorkingDirectory: directory,
+    }));
+    const wrongWorkingDirectory = await run('status');
+    await writeFile(join(app, 'config.json'), '{');
+    const invalidConfig = await run('status');
+    expect({ conflict, status, stop, invalidConfig, wrongWorkingDirectory }).toMatchInlineSnapshot(`
       {
         "conflict": [
           1,
           "端口 <端口> 已被占用。",
+        ],
+        "invalidConfig": [
+          1,
+          "INVALID_CONFIG：Planloom 本地配置不是有效的 JSON：<应用目录>/config.json",
         ],
         "status": [
           1,
@@ -48,6 +63,13 @@ test('未启动的独立实例区分状态查询、重复停止和端口冲突',
         "stop": [
           0,
           "Planloom 已停止。",
+        ],
+        "wrongWorkingDirectory": [
+          1,
+          "Planloom 已停止。
+      启动方式：启动配置无法识别
+      服务地址：http://127.0.0.1:<端口>
+      日志：<应用目录>/logs",
         ],
       }
     `);

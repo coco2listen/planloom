@@ -37,11 +37,15 @@ public class PhaseGraphService {
         }
         String cycle = mapper.findPrecedenceCycle(goalId, added);
         if (cycle != null) {
-            GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
-                GraphViolation.Kind.CYCLE, List.of(cycle.split(",")));
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
-                "阶段先后关系存在环", problem -> problem.setGraphViolation(violation));
+            throw cycleError(cycle);
         }
         added.forEach(mapper::insertPrecedence);
+    }
+
+    static BusinessException cycleError(String cycle) {
+        GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
+            GraphViolation.Kind.CYCLE, List.of(cycle.split(",")));
+        return new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
+            "阶段先后关系存在环", problem -> problem.setGraphViolation(violation));
     }
 }

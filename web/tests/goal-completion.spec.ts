@@ -216,11 +216,11 @@ test('从目标详情核对影响、刷新过期预览、确认完成并撤销',
   const completed = await page.locator('main[data-goal-status]').getAttribute('data-goal-status')
   const completedLayout = await captureCompletionState(page, info, 'S21')
 
-  const attributes = page.getByRole('button', { name: '目标属性', exact: true })
-  await attributes.click()
-  const criterion = page.locator('.goal-attributes > div').filter({ hasText: '完成标准' }).locator('dd')
-  const locked = await criterion.textContent()
-  await attributes.click()
+  const summary = page.getByRole('region', { name: '说明与成果验收', exact: true })
+  const criterion = summary.getByText('拿到至少一个 Java 后端岗位录用通知', { exact: true })
+  const lock = summary.getByText('已锁定', { exact: true })
+  await lock.waitFor()
+  const locked = (await criterion.textContent()) + ' · ' + (await lock.textContent())
 
   const undo = page.getByRole('button', { name: '撤销完成', exact: true })
   await undo.click()
@@ -233,7 +233,7 @@ test('从目标详情核对影响、刷新过期预览、确认完成并撤销',
   await header.and(page.locator(':focus')).waitFor()
   const focusedAfterUndo = await focusedControl()
   const undoneLayout = await captureCompletionState(page, info, 'S23')
-  await attributes.click()
+  await lock.waitFor({ state: 'detached' })
   const unlocked = await criterion.textContent()
 
   await page.getByRole('button', { name: '变更历史', exact: true }).click()

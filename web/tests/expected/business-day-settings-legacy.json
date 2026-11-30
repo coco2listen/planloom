@@ -2,7 +2,7 @@
   "whenUnchanged": {
     "value": "04:30",
     "fractionalDisabled": true,
-    "saveDisabled": true
+    "actions": 0
   },
   "conflict": {
     "status": 409,

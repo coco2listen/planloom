@@ -1,4 +1,4 @@
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
@@ -78,7 +78,8 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
   await connection.filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
   const arrival = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
-  await page.route(service.url + '/api/welcome', async route => {
+  await page.route(service.url + '/api/settings/planning-space', async route => {
+    if (route.request().headers()['x-planloom-service-pid'] === String(pid)) return route.fallback()
     observingAdmission = true
     arrival.resolve()
     await release.promise
@@ -114,7 +115,7 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
 test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间', async ({ page, browser, request, service }) => {
   await prepareWorkspace(page, service.url)
   const oldSpace = (await service.readWorkspace()).database.path
-  await page.getByRole('link', { name: '任务', exact: true }).click()
+  await page.goto(service.url + '/tasks')
   const connection = page.locator('.connection')
   await connection.getByText('已连接', { exact: true }).waitFor()
   await page.getByRole('button', { name: '新建独立任务' }).click()
@@ -168,7 +169,7 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
 
 test('旧页面在核实新规划空间前不会显示新库任务', async ({ page, browser, service }) => {
   await prepareWorkspace(page, service.url)
-  await page.getByRole('link', { name: '任务', exact: true }).click()
+  await page.goto(service.url + '/tasks')
   await page.getByRole('button', { name: '新建独立任务', exact: true }).waitFor()
   const release = Promise.withResolvers<void>()
   const taskReads = Promise.withResolvers<void>()
@@ -215,7 +216,7 @@ test('旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁
   await page.goto(service.url + '/settings?category=data')
   const firstSpace = await service.readWorkspace()
   const target = await mkdtemp(join(service.userHome, 'relocate-target-'))
-  const data = page.getByRole('region', { name: '数据', exact: true })
+  const data = page.getByRole('region', { name: '数据存储', exact: true })
   await data.getByRole('button', { name: '更换位置', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '更换规划空间位置', exact: true })
   await dialog.getByRole('textbox', { name: '新位置', exact: true }).fill(target)
@@ -261,23 +262,13 @@ test('旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁
   }
 })
 
-test('首次设置的引导请求未返回时，旧业务日期也不能写入新规划空间', async ({ page, browser, request, service }) => {
-  const original = await browser.newPage()
-  try {
-    await prepareWorkspace(original, service.url)
-  } finally {
-    await original.close()
-  }
-
+test('设置未读到新 PID 时，旧业务日期表单不能写入新规划空间', async ({ page, browser, request, service }) => {
   const release = Promise.withResolvers<void>()
-  await page.route(service.url + '/api/welcome', async route => {
-    await release.promise
-    await route.continue().catch(() => {})
-  })
   const path = '/api/settings/business-day'
   const businessDay = page.getByRole('region', { name: '业务日期', exact: true })
   await page.goto(service.url + '/settings')
-  await businessDay.getByRole('button', { name: '修改', exact: true }).click()
+  await businessDay.getByRole('combobox', { name: '业务时区', exact: true, disabled: false })
+    .and(page.locator('input:not([readonly])')).waitFor()
   await businessDay.getByRole('combobox', { name: '日界（整点）', exact: true }).selectOption('06:00')
 
   await page.route(service.url + '/api/**', async route => {
@@ -294,7 +285,7 @@ test('首次设置的引导请求未返回时，旧业务日期也不能写入�
       await next.close()
     }
     const result = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PUT')
-    await businessDay.getByRole('button', { name: '保存', exact: true }).press('Enter')
+    await businessDay.getByRole('button', { name: '保存', exact: true, disabled: false }).press('Enter')
     const response = await result
     const current = await request.get(service.url + path, { headers: { 'Sec-Fetch-Site': 'same-origin' } })
     expect(JSON.stringify({ status: response.status(), code: (await response.json()).code,
@@ -304,4 +295,60 @@ test('首次设置的引导请求未返回时，旧业务日期也不能写入�
   } finally {
     release.resolve()
   }
+})
+
+test('数据库降级时从设置恢复，重启后同一设置页可进入新规划空间', async ({ page, service }) => {
+  const old = await service.health()
+  const target = join(service.userHome, 'replacement')
+  const retained = join(service.workspace, 'notes.txt')
+  await writeFile(retained, '用户文件')
+  const path = () => {
+    const { pathname, search } = new URL(page.url())
+    return pathname + search
+  }
+  const nav = page.getByRole('navigation', { name: '主导航', exact: true })
+  const change = page.getByRole('button', { name: '更换位置', exact: true })
+  const degraded = await service.withoutDatabase(async () => {
+    await page.goto(service.url + '/schedule')
+    await page.waitForURL('**/settings?category=data')
+    const data = page.getByRole('region', { name: '数据存储', exact: true })
+    await data.getByRole('button', { name: '数据库不可用', exact: true }).waitFor()
+    const entry = { path: path(), mainNavigation: await nav.count() }
+    await change.click()
+    const form = page.getByRole('dialog', { name: '更换规划空间位置' })
+    const options = {
+      moveDisabled: await form.getByRole('radio', { name: '搬迁当前数据' }).isDisabled(),
+      newSelected: await form.getByRole('radio', { name: '在新位置新建' }).isChecked(),
+      deleteOld: await form.getByRole('checkbox').count(),
+    }
+    await form.getByRole('textbox', { name: '新位置' }).fill(target)
+    const scheduled = page.waitForResponse(response => response.url().endsWith('/relocation') && response.request().method() === 'POST')
+    await form.getByRole('button', { name: '确认更换' }).click()
+    const write = await scheduled
+    await page.getByRole('dialog', { name: '现在重启 Planloom？' }).waitFor()
+    return { ...entry, options, write: [write.status(), write.request().postDataJSON().mode, write.request().postDataJSON().deleteOldDirectory] }
+  })
+
+  const lifecycle = await page.locator('main.settings-frame').elementHandle()
+  // 隔离夹具替换进程，位置更换仍使用真实服务与数据库。
+  await page.route('**/api/settings/runtime/restart', route => route.abort(), { times: 1 })
+  await page.getByRole('button', { name: '现在重启' }).click()
+  const retry = page.getByRole('button', { name: '立即重试', exact: true })
+  await retry.waitFor()
+  await service.restartInitialized()
+  const replacement = await service.health()
+  await retry.waitFor({ state: 'hidden' })
+  await page.getByText('~/replacement', { exact: true }).waitFor()
+  await change.and(page.locator(':enabled')).waitFor()
+  await nav.waitFor()
+  const recovered = {
+    path: path(), updatedPid: replacement.pid !== old.pid, mainNavigation: await nav.count(),
+    sameSettingsPage: await lifecycle.evaluate(node => node === document.querySelector('main.settings-frame')),
+    canRelocate: await change.isEnabled(),
+    retained: await readFile(retained, 'utf8'),
+  }
+  await nav.getByRole('link', { name: '日计划', exact: true }).click()
+  await page.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+  expect(JSON.stringify({ degraded, recovered, currentDay: path() }, null, 2) + '\n')
+    .toMatchSnapshot('workspace-degraded-recovery.json')
 })

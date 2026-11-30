@@ -53,6 +53,21 @@ public interface DayReviewMapper {
         @Param("confirmation") Confirmation confirmation);
 
     /**
+     * 查找首次确认后影响该业务日的最后一次执行记录删除。
+     *
+     * @param date 业务日期
+     * @param confirmation 首次确认
+     * @return 最新删除时刻（UTC 毫秒），无删除时为空
+     */
+    @Select("""
+        SELECT MAX(operation.occurred_at)
+        FROM execution_deletion_day AS affected
+        JOIN operation_record AS operation ON operation.id = affected.operation_id
+        WHERE affected.business_date = #{date} AND affected.operation_id > #{confirmation.operationId}
+        """)
+    Long lastExecutionDeletion(@Param("date") String date, @Param("confirmation") Confirmation confirmation);
+
+    /**
      * 查找该业务日期首次确认之后的复习达标或撤销。
      *
      * @param date 业务日期

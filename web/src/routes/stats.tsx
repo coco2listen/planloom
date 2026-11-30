@@ -4,5 +4,5 @@ import { StatsPage } from '../features/stats/pages/StatsPage';
 
 export const Route = createFileRoute('/stats')({
   validateSearch: statsSearch,
-  component: StatsPage,
+  component: () => <><title>统计 · Planloom</title><StatsPage /></>,
 });

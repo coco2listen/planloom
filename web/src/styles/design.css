@@ -54,15 +54,19 @@
   color: var(--color-ui-secondary);
   background: var(--color-ui-muted);
 }
-.button-pill-neutral:hover:not(:disabled) { background: var(--color-ui-subtle); }
-.button-pill-warning:hover:not(:disabled) {
-  color: var(--color-ui-warning-strong);
-  background: var(--color-ui-warning-soft);
+@media (hover: hover) and (pointer: fine) {
+  .button-pill-neutral:hover:not(:disabled) { background: var(--color-ui-subtle); }
+  .button-pill-warning:hover:not(:disabled) {
+    color: var(--color-ui-warning-strong);
+    background: var(--color-ui-warning-soft);
+  }
 }
 
 [data-entry-pill="tags"][data-slot="button"] { color: var(--color-ui-tags-fg); background: var(--color-ui-tags-bg); }
 [data-entry-pill="prefs"][data-slot="button"] { color: var(--color-ui-prefs-fg); background: var(--color-ui-prefs-bg); }
-[data-entry-pill]:hover:not(:disabled) { filter: brightness(.96); }
+@media (hover: hover) and (pointer: fine) {
+  [data-entry-pill]:hover:not(:disabled) { filter: brightness(.96); }
+}
 
 .ui-status-pill {
   display: inline-flex;
@@ -119,25 +123,6 @@
 }
 
 body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
-
-@media (max-width: 700px) {
-  .topbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "brand actions" "nav nav";
-    reading-flow: grid-rows;
-    gap: var(--spacing-ui-1) var(--spacing-ui-2);
-    padding-inline: var(--spacing-ui-3);
-  }
-  .topbar .brand-link { grid-area: brand; }
-  .topbar .topbar-actions { grid-area: actions; }
-  .topbar nav {
-    grid-area: nav;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    border-radius: var(--radius-ui-xl);
-  }
-  .topbar nav a { justify-content: center; white-space: nowrap; }
-}
 
 .ui-alert[data-slot="alert-dialog-content"] {
   width: min(400px, calc(100% - var(--spacing-ui-8)));
@@ -227,7 +212,7 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
   color: var(--color-ui-warning-strong);
 }
 .ui-connection-banner[data-kind="restored"] { background: var(--color-ui-accent-soft); color: var(--color-ui-accent-strong); }
-.ui-connection-banner button, .ui-feedback-action { color: inherit; text-decoration: underline; font-weight: var(--font-weight-medium); }
+.ui-connection-banner button, .ui-feedback-action { color: inherit; font-weight: var(--font-weight-semibold); }
 
 .ui-toast {
   position: fixed;
@@ -299,7 +284,9 @@ body:has(.topbar[data-schedule]) { background: var(--color-ui-canvas); }
 
 .ui-status-pill[data-kind="success"] svg { color: var(--color-ui-accent-strong); }
 
-button.ui-status-pill:hover { filter: brightness(.94); }
+@media (hover: hover) and (pointer: fine) {
+  button.ui-status-pill:hover { filter: brightness(.94); }
+}
 
 .ui-alert[data-kind="warning"] .ui-alert-icon {
   background: var(--color-ui-warning-soft);
@@ -326,26 +313,7 @@ button.ui-status-pill:hover { filter: brightness(.94); }
 
 .ui-field-value { min-width: 0; overflow-wrap: anywhere; }
 .ui-field-action { display: flex; align-items: center; gap: var(--spacing-ui-2); flex: none; }
-.ui-field-copy, .ui-detail-list > summary { color: var(--color-ui-accent-strong); }
-.ui-field-copy:hover { text-decoration: underline; }
-
-.ui-detail-list > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-ui-1);
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
+.ui-field-copy { color: var(--color-accent-foreground); }
+@media (hover: hover) and (pointer: fine) {
+  .ui-field-copy:hover { color: var(--color-ui-primary); }
 }
-.ui-detail-list > summary::-webkit-details-marker { display: none; }
-.ui-detail-collapse, .ui-detail-list[open] .ui-detail-expand { display: none; }
-.ui-detail-list[open] .ui-detail-collapse { display: inline; }
-.ui-detail-list[open] > summary svg { transform: rotate(180deg); }
-.ui-detail-list > .details-list {
-  margin-block-start: var(--spacing-ui-2);
-  padding: var(--spacing-ui-2) var(--spacing-ui-3);
-  border-radius: var(--radius-ui-md);
-  background: var(--color-ui-canvas);
-}
-.ui-detail-list .details-list > div { border: 0; }
-.ui-detail-list .ui-field-row > dd { justify-content: flex-start; }

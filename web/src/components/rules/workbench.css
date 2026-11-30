@@ -1,0 +1,120 @@
+body:has(.rules-workbench) {
+  --rules-surface: var(--color-background);
+  background: var(--rules-surface);
+}
+
+.rules-workbench {
+  width: min(100%, 1184px);
+  margin-inline: auto;
+  padding: 26px 32px 64px;
+  color: var(--color-ui-primary);
+  font-size: 14px;
+  line-height: 1.57;
+}
+.rules-workbench :is(a, button, input, textarea):focus-visible {
+  outline: 2px solid var(--color-rules-focus);
+  outline-offset: 2px;
+}
+.rules-workbench a { text-decoration: none; }
+.rules-workbench .rules-views { display: flex; align-items: center; gap: 6px; margin-bottom: 26px; }
+.rules-views a, .rules-workbench .record-filter {
+  display: inline-flex; align-items: center; position: relative; cursor: pointer;
+  padding: 5px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--color-rules-muted);
+}
+.rules-views a { padding: 6px 18px; border-radius: 99px; }
+.rules-workbench :is(.rules-views [aria-current=page], .record-filter:has(:checked), button.primary, .button-primary, .button-danger) {
+  color: var(--color-accent-foreground); border-color: var(--color-rules-selected); font-weight: 600; background: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench :is(.rules-views a:hover, .record-filter:hover) { border-color: var(--color-rules-focus); }
+}
+.rules-workbench button { font: inherit; }
+.rules-workbench :is(.actions button, .record-actions button, .record-dialog-body button, .record-close, .record-actions a) {
+  min-height: 36px; padding: 5px 12px; color: var(--color-accent-foreground); background: transparent;
+  border: 1px solid var(--color-rules-line); border-radius: 8px;
+}
+.rules-workbench :is(button.primary, .button-primary, .button-danger) { border-color: var(--color-rules-selected); }
+.rules-workbench .actions, .rules-workbench .record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.rules-workbench :is(#review, #rule-records) > h2 { font-size: var(--text-lg); font-weight: 600; }
+.rules-workbench #rule-records > h2 { margin-bottom: 8px; }
+.rules-workbench #review { display: grid; gap: 10px; }
+.rules-workbench #review:not(:empty) { margin-bottom: 30px; }
+.rules-workbench #review .row, .rules-workbench .record-entry {
+  display: flex; align-items: center; gap: 12px; min-height: 72px; min-width: 0;
+  padding: 14px 18px; background: transparent; border: 1px solid var(--color-rules-line); border-radius: 10px;
+}
+.rules-workbench #review .row { flex-wrap: nowrap; justify-content: space-between; gap: 18px; }
+.rules-workbench #review .row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.rules-workbench #review .actions { flex-shrink: 0; }
+.rules-workbench #review .primary { background: var(--color-brand); }
+.rules-workbench .rule-proposal-impact { margin-top: 4px; font-size: var(--text-sm); }
+.rules-workbench #rule-records .record-list { gap: 2px; }
+.rules-workbench #rule-records .record-entry {
+  min-height: 44px; padding: 8px 10px; border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench #rule-records .record-entry:hover { background: var(--color-nav-hover); }
+}
+.rules-workbench .actions .proposal-info { display:inline-grid; place-items:center; padding:4px 8px; border-color:transparent; }
+.rules-workbench .record-filters {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0; border: 0; margin: 0 0 12px;
+}
+.rules-workbench .record-filter { font-size:14px; }
+.rules-workbench .record-filter input { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.rules-workbench .record-filter:has(:focus-visible) { outline:2px solid var(--color-rules-focus); outline-offset:2px; }
+.rules-workbench .record-list { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+.rules-workbench .record-entry { width:100%; text-align:start; color:inherit; }
+.rules-workbench .record-symbol, .rules-workbench .record-chevron { flex:none; color:var(--color-rules-glyph); }
+.rules-workbench .record-symbol { display:grid; place-items:center; width:20px; }
+.rules-workbench .record-content { flex:1; min-width:0; }
+.rules-workbench .record-text { overflow-wrap:anywhere; }
+.rules-workbench .record-entry .record-text { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .rules-workbench :is(.record-entry,.record-actions a,.actions button,.record-close):hover { border-color:var(--color-rules-selected); }
+}
+.rules-workbench .rules-dialog {
+  box-sizing:border-box; position:fixed; inset:0; width:min(460px,calc(100% - 32px));
+  max-height:calc(100dvh - 40px); margin:auto; padding:24px; background:var(--rules-surface);
+  border:1px solid var(--color-rules-line); border-radius: 14px; color:inherit; overflow:auto; overscroll-behavior:contain;
+}
+.rules-dialog::backdrop { background:color-mix(in srgb, var(--color-ui-primary) 18%, transparent); }
+.rules-dialog .record-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; }
+.rules-dialog .record-dialog-header h2 { font-weight:600; font-size:16px; }
+.rules-dialog .record-close { margin-inline-start:auto; min-width:36px; font-size:18px; line-height:1; }
+.rules-dialog .record-dialog-body { overflow-wrap:anywhere; }
+.rules-dialog .record-actions { margin-top:14px; }
+.rules-dialog :is(.meta,.record-meta) { color:var(--color-rules-muted); font-size:13px; }
+.rules-dialog textarea { display:block; width:100%; min-height:110px; background:transparent; margin:5px 0 10px; }
+@media (max-width:640px) {
+  .rules-workbench { padding:18px 14px 48px; }
+  .rules-workbench .rules-views { margin-bottom:18px; }
+  .rules-workbench #review .row { flex-wrap:wrap; padding:12px 14px; gap:8px; }
+  .rules-workbench #review:not(:empty) { margin-bottom:22px; }
+  .rules-workbench .record-entry { padding:12px 14px; min-height:60px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion] {
+    transition: opacity 120ms, scale 120ms, display 120ms allow-discrete, overlay 120ms allow-discrete;
+    transition-timing-function: cubic-bezier(.23,1,.32,1);
+    opacity: 0;
+    scale: .985;
+    &[open] {
+      transition-duration: 180ms;
+      opacity: 1;
+      scale: none;
+      @starting-style { opacity: 0; scale: .985; }
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion]::backdrop {
+    opacity: 0;
+    transition: opacity 120ms cubic-bezier(.23,1,.32,1), display 120ms allow-discrete, overlay 120ms allow-discrete;
+  }
+  html[data-input="pointer"] .rules-dialog[data-confirm-motion][open]::backdrop {
+    opacity: 1;
+    transition-duration: 180ms;
+    @starting-style { opacity: 0; }
+  }
+}

@@ -120,6 +120,15 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     }
 
     @Override
+    public Map<Long, LocalDate> businessDates(Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return items.selectByIds(ids).stream().collect(
+            Collectors.toMap(PlanItem::getId, item -> LocalDate.parse(item.getBusinessDate())));
+    }
+
+    @Override
     public Optional<CurrentItem> currentItem(long id) {
         PlanItem item = items.selectById(id);
         DayPlan plan = item == null ? null : mapper.plan(item.getBusinessDate());

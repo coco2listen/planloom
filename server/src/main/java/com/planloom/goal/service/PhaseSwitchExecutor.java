@@ -18,6 +18,7 @@ import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
 import java.time.Instant;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
@@ -62,6 +63,24 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
     }
 
     @Override
+    public Map<Long, PendingChangeBlockReason> displayBlocks(List<PendingDisplay<ProposalVO>> pending) {
+        List<Long> phases = pending.stream().flatMap(change -> completingPhases(change.preview()).stream())
+            .distinct().toList();
+        Map<Long, List<Check>> checks = evidence.forPhases(phases);
+        Map<Long, PendingChangeBlockReason> blocks = HashMap.newHashMap(pending.size());
+        for (PendingDisplay<ProposalVO> change : pending) {
+            boolean active = Goal.Status.ACTIVE.name().equals(change.goalStatus());
+            boolean missing = completingPhases(change.preview()).stream()
+                .flatMap(id -> checks.getOrDefault(id, List.of()).stream()).anyMatch(item -> !item.valid());
+            PendingChangeBlockReason reason = blockReason(active, missing);
+            if (reason != null) {
+                blocks.put(change.id(), reason);
+            }
+        }
+        return blocks;
+    }
+
+    @Override
     public Class<ProposalVO> previewType() {
         return ProposalVO.class;
     }
@@ -99,15 +118,12 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
         ProposalVO preview = new ProposalVO(new PhaseSwitchPreviewVO(basis, completion,
             start.stream().map(PhaseSwitchExecutor::ref).toList(), active));
 
-        PendingChangeBlockReason block = null;
-        BusinessException error = null;
-        if (!active) {
-            block = PendingChangeBlockReason.GOAL_NOT_ACTIVE;
-            error = GoalChangeSupport.goalConflict(goal);
-        } else if (!missing.isEmpty()) {
-            block = PendingChangeBlockReason.EVIDENCE_MISSING;
-            error = OutcomeEvidenceReadService.incomplete(missing);
-        }
+        PendingChangeBlockReason block = blockReason(active, !missing.isEmpty());
+        BusinessException error = switch (block) {
+            case GOAL_NOT_ACTIVE -> GoalChangeSupport.goalConflict(goal);
+            case EVIDENCE_MISSING -> OutcomeEvidenceReadService.incomplete(missing);
+            case null -> null;
+        };
         return new Prepared<>(preview, versions, block, error, operation -> {
             long time = now.toEpochMilli();
             complete.forEach(phase -> {
@@ -121,6 +137,17 @@ public class PhaseSwitchExecutor implements PendingChangeExecutor<PhaseSwitchExe
             start.forEach(phase -> support.setPhaseStatus(phase, Phase.Status.IN_PROGRESS, false, operation, time));
             return targetId;
         });
+    }
+
+    private static PendingChangeBlockReason blockReason(boolean active, boolean missing) {
+        if (!active) {
+            return PendingChangeBlockReason.GOAL_NOT_ACTIVE;
+        }
+        return missing ? PendingChangeBlockReason.EVIDENCE_MISSING : null;
+    }
+
+    private static List<Long> completingPhases(ProposalVO preview) {
+        return preview.phaseSwitch().complete().stream().map(item -> Long.valueOf(item.phase().id())).toList();
     }
 
     private static List<Phase> selected(Map<Long, Phase> phases, List<Long> ids, Phase.Status expected) {

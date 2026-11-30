@@ -1,10 +1,19 @@
-import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
-import { expect } from '@playwright/test';
-import type { GoalDetail } from '../src/features/goal/types/goal';
+import { errors, expect, type Locator } from '@playwright/test';
+import type { GoalDetail, GoalList } from '../src/features/goal/types/goal';
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule';
 import { prepareWorkspace, test } from './isolated-server';
-import { pixelCalibration, variantEvidence } from './visual-evidence';
+
+async function waitForFocus(control: Locator) {
+  const element = await control.elementHandle();
+  try {
+    await control.page().waitForFunction(node => node === document.activeElement, element, { timeout: 1_200 });
+  } catch (error) {
+    if (!(error instanceof errors.TimeoutError)) throw error;
+  } finally {
+    await element.dispose();
+  }
+}
 
 test('同时应用状态、归档、优先级与截止草稿，独立移除条件并保留排序', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url);
@@ -56,8 +65,7 @@ test('同时应用状态、归档、优先级与截止草稿，独立移除条�
   await filters.getByRole('checkbox', { name: '已暂停', exact: true }).uncheck();
   await filters.getByRole('checkbox', { name: '包含已归档', exact: true }).check();
   await filters.getByRole('button', { name: '高', exact: true }).click();
-  await filters.getByRole('button', { name: '截止：不限', exact: true }).click();
-  await page.getByRole('menuitemradio', { name: '自定义区间', exact: true }).click();
+  await filters.getByRole('radio', { name: '自定义区间', exact: true }).check();
   const from = filters.getByLabel('开始日期');
   const to = filters.getByLabel('结束日期');
   await from.fill('2026-12-12');
@@ -71,10 +79,14 @@ test('同时应用状态、归档、优先级与截止草稿，独立移除条�
   await filters.getByRole('button', { name: '应用筛选' }).click();
   await list.getByRole('link', { name: '取消 · 未归档', exact: true }).waitFor();
   const afterApply = await read(2);
+  await waitForFocus(trigger);
   const focus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
 
-  await page.getByRole('button', { name: /排序/ }).click();
-  await page.getByRole('menuitemradio', { name: '截止（近到远）', exact: true }).click();
+  const sort = page.getByRole('button', { name: /^排序字段/ });
+  await sort.click();
+  await page.getByRole('menuitemradio', { name: '优先级', exact: true }).click();
+  await sort.click();
+  await page.getByRole('menuitemradio', { name: '截止日期', exact: true }).click();
   await page.getByRole('button', { name: '移除优先级筛选' }).click();
   const withoutPriority = await read(3);
   await page.getByRole('button', { name: '移除归档筛选' }).click();
@@ -86,10 +98,10 @@ test('同时应用状态、归档、优先级与截止草稿，独立移除条�
     withoutPriority, withoutArchived, cleared }, null, 2) + '\n').toMatchSnapshot('goal-list-filters.json');
 });
 
-test.describe('目标横卡的定稿画板', () => {
+test.describe('目标卡片的新版排版', () => {
   test.use({ initialClock: '2026-11-10T04:00:00Z' });
 
-  test('以真实进展核对双视口横卡，并经独立入口打开待确认变更', async ({ page, service }, info) => {
+  test('以真实进展核对目标卡片断点，并经独立入口打开待确认变更', async ({ page, service }, info) => {
     await prepareWorkspace(page, service.url);
     const bearer = { Authorization: 'Bearer ' + await service.mcpToken() };
     const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
@@ -150,72 +162,115 @@ test.describe('目标横卡的定稿画板', () => {
     await target.waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const row = target.locator('xpath=ancestor::li');
-    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    const boards = [
-      { name: 'L1', viewport: { width: 1440, height: 900 } },
-      { name: 'L16', viewport: { width: 1366, height: 768 } },
-    ] as const;
-    // 容差由实际画板差异和 8px 位移探针标定。
-    const tolerances = { L1: 26_500, L16: 25_500, L3: 28_500 };
-    async function compareBoard(name: keyof typeof tolerances, width: number) {
-      const reference = await readFile(new URL(`../../docs/design/frontend/exports/goal-list-${name}-${width}.png`, import.meta.url));
-      const screenshot = await page.screenshot({ animations: 'disabled' });
-      const repeat = await page.screenshot({ animations: 'disabled' });
-      const region = { top: 65, bottom: 646 };
-      const toleratedPixels = tolerances[name];
-      const { differingPixels } = await variantEvidence(info, name, screenshot, reference, region);
-      const calibration = await pixelCalibration(info, screenshot, repeat, {
-        board: name, width, reference, region, shiftPixels: 8, toleratedPixels,
+    const progress = row.getByRole('button', { name: '进度：任务完成 8 / 17', exact: true });
+    const deadline = row.getByRole('button', { name: /截止日期：2027 年 3 月 31 日/ });
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const sizes = [1440, 1366, 1047, 901, 899, 521, 520, 390, 320];
+    const layout = [];
+
+    for (const width of sizes) {
+      await page.setViewportSize({ width, height: 844 });
+      const card = (await row.boundingBox())!;
+      const title = (await target.boundingBox())!;
+      const p1 = (await progress.boundingBox())!;
+      const d2 = (await deadline.boundingBox())!;
+      const minHeight = await row.evaluate(node => parseFloat(getComputedStyle(node).minHeight));
+      layout.push({
+        width,
+        overflow: await overflow(),
+        minHeight,
+        heightRespectsMinimum: card.height >= minHeight,
+        rowGap: await row.evaluate(node => getComputedStyle(node.parentElement!).rowGap),
+        metricTargetsAtLeast44: p1.height >= 44 && d2.height >= 44,
+        metricsOnSameRowInOrder: p1.y === d2.y && p1.x < d2.x,
+        titleFitsLayout: width <= 520
+          ? title.y + title.height <= p1.y
+          : Math.abs(title.y + title.height / 2 - p1.y - p1.height / 2) <= 1,
       });
-      return { withinBoardTolerance: differingPixels <= toleratedPixels, ...calibration };
+      if (width === 1440 || width === 1366 || width === 390) {
+        await info.attach(width + ' × 844 目标列表', {
+          body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png',
+        });
+      }
+    }
+    const visibleCardText = await row.innerText();
+    await progress.press('Enter');
+    const progressPanel = page.getByRole('dialog', { name: '进度' });
+    const visibleProgress = await progressPanel.getByText('任务完成 8 / 17', { exact: true }).textContent();
+    await page.keyboard.press('Escape');
+    await progressPanel.waitFor({ state: 'hidden' });
+    await waitForFocus(progress);
+    const progressRefocused = await progress.evaluate(node => node === document.activeElement);
+
+    const goalsResponse = await page.request.get(service.url + '/api/goals', { headers: web });
+    if (!goalsResponse.ok()) throw new Error(await goalsResponse.text());
+    const { data: goalsList } = await goalsResponse.json() as { data: GoalList };
+    const goal = goalsList.items.find(item => item.name === 'Java 后端');
+    if (!goal) throw new Error('目标列表未返回 Java 后端');
+    const { milestones: milestoneProgress, tasks: taskProgress, deadlineDate, totalInvestmentSeconds, priority } = goal;
+
+    const mobileFilters = [];
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const trigger = page.getByRole('button', { name: '筛选目标' });
+      const filter = page.getByRole('dialog', { name: '筛选目标' });
+      await trigger.click();
+      await filter.waitFor();
+      const bounds = (await filter.boundingBox())!;
+      const pageOverflow = await overflow();
+      const filterOverflow = await filter.evaluate(node => node.scrollWidth - node.clientWidth);
+      const screenshot = await page.screenshot({ animations: 'disabled' });
+      await info.attach(width + ' × 844 列表筛选', { body: screenshot, contentType: 'image/png' });
+      await page.keyboard.press('Escape');
+      await filter.waitFor({ state: 'hidden' });
+      await waitForFocus(trigger);
+      mobileFilters.push({
+        width, pageOverflow, filterOverflow,
+        insetAtLeast8: bounds.x >= 8 && bounds.x + bounds.width <= width - 8,
+        triggerRefocused: await trigger.evaluate(node => node === document.activeElement),
+      });
     }
 
-    const layout = [];
-    for (const { name, viewport } of boards) {
-      await page.setViewportSize(viewport);
-      const comparison = await compareBoard(name, viewport.width);
-      const card = (await row.boundingBox())!;
-      layout.push({ name, viewport, overflow: await overflow(), comparison,
-        card: [card.x, card.y, card.width, card.height].map(Math.round),
-      });
-    }
-    await page.setViewportSize({ width: 390, height: 844 });
-    const mobilePageOverflow = await overflow();
-    const mobileListScreenshot = info.outputPath('mobile-goal-list.png');
-    await page.screenshot({ path: mobileListScreenshot, animations: 'disabled' });
-    await info.attach('390×844 目标列表', { path: mobileListScreenshot, contentType: 'image/png' });
-    await page.getByRole('button', { name: '筛选目标' }).click();
-    const mobileFilter = page.getByRole('dialog', { name: '筛选目标' });
-    const mobile = {
-      page: mobilePageOverflow,
-      openFilter: await overflow(),
-      filterContent: await mobileFilter.evaluate(node => node.scrollWidth - node.clientWidth),
-    };
-    const mobileFilterScreenshot = info.outputPath('mobile-goal-filter.png');
-    await page.screenshot({ path: mobileFilterScreenshot, animations: 'disabled' });
-    await info.attach('390×844 列表筛选', { path: mobileFilterScreenshot, contentType: 'image/png' });
-    await page.setViewportSize(boards[0].viewport);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(service.url + '/goals?priority=high&deadline=RANGE&deadlineFrom=2026-11-20&deadlineTo=2027-03-31&includeArchived=true');
     await target.waitFor();
     await page.getByRole('button', { name: '筛选目标' }).click();
     const filters = page.getByRole('dialog', { name: '筛选目标' });
     await filters.getByLabel('名称', { exact: true }).fill('Java 后端');
+    await filters.getByRole('button', { name: '高', exact: true }).click();
     await filters.getByRole('button', { name: '低', exact: true }).click();
-    await page.mouse.move(1415, 650);
-    const filter = { comparison: await compareBoard('L3', 1440), overflow: { 1440: await overflow(), 1366: 0 } };
-    await page.setViewportSize(boards[1].viewport);
-    filter.overflow[1366] = await overflow();
+    const lowSelected = await filters.getByRole('button', { name: '低', exact: true }).getAttribute('aria-pressed');
     await filters.getByRole('button', { name: '应用筛选' }).click();
-    await list.getByRole('heading', { name: '没有匹配的目标' }).waitFor();
     const noMatch = await list.getByRole('heading', { name: '没有匹配的目标' }).textContent();
     await list.getByRole('button', { name: '清除筛选' }).click();
     await target.waitFor();
-    const progress = (await row.innerText()).replaceAll('\n', ' ').replace(/ +/g, ' ').trim();
     await row.getByRole('link', { name: 'Java 后端：待确认变更' }).press('Enter');
     await page.getByRole('heading', { name: 'Java 后端', exact: true }).waitFor();
-    const pendingURL = new URL(page.url());
-
-    expect(JSON.stringify({ layout, mobile, filter, noMatch, progress, pending: pendingURL.search }, null, 2) + '\n')
-      .toMatchSnapshot('goal-list-boards.json');
+    expect(JSON.stringify({
+      layout, visibleCardText, visibleProgress, progressRefocused,
+      listValues: { milestones: milestoneProgress, tasks: taskProgress, deadlineDate, totalInvestmentSeconds, priority },
+      mobileFilters, lowSelected, noMatch, pending: new URL(page.url()).search,
+    }, null, 2) + '\n').toMatchSnapshot('goal-list-boards.json');
   });
+});
+
+test('目标与任务入口可恢复损坏的列表快照，并一致处理日期范围', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('planloom:goals:view', '{}');
+    sessionStorage.setItem('planloom:tasks:view:comparison', '{"selected":"1","scroll":5,"search":[],"neighbors":42}');
+  });
+
+  const results = [];
+  for (const section of ['goals', 'tasks']) {
+    for (const date of ['2026-02-30', '2028-02-29']) {
+      const received = page.waitForRequest(request => new URL(request.url()).pathname === '/api/' + section);
+      const query = new URLSearchParams({ deadline: 'RANGE', deadlineFrom: date, deadlineTo: date });
+      await page.goto(service.url + '/' + section + '?' + query);
+      await page.getByRole('heading', { name: section === 'goals' ? '目标' : '任务', exact: true }).waitFor();
+      const params = new URL((await received).url()).searchParams;
+      results.push({ section, date, filter: Object.fromEntries([...params].filter(([key]) => key.startsWith('deadline'))) });
+    }
+  }
+  expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('list-view-restoration-date-range.json');
 });

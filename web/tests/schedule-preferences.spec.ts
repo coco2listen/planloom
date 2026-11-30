@@ -198,3 +198,35 @@ test('时长与偏好写入成功但读回失败，重新打开仍显示确认�
   expect(JSON.stringify({ failedRead, focus: await focus.inputValue(), round: await round.inputValue() }, null, 2) + '\n')
     .toMatchSnapshot('schedule-preference-confirmed-without-readback.json');
 });
+
+test('作息设置同一渲染周期的两次读回操作共用一个在途请求', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.route('**/api/schedule/settings', route => route.abort(), { times: 1 });
+  const receiptStarted = Promise.withResolvers<void>();
+  const finishReceipt = Promise.withResolvers<void>();
+  const attempts: string[] = [];
+  await page.route('**/api/schedule/settings/result', async route => {
+    attempts.push(route.request().method());
+    receiptStarted.resolve();
+    await finishReceipt.promise;
+    await route.continue();
+  });
+  await page.goto(service.url + '/schedule');
+  await page.getByRole('button', { name: '时长与偏好' }).click();
+  const dialog = page.getByRole('dialog', { name: '时长与偏好' });
+  await dialog.getByRole('spinbutton', { name: '每段专注' }).fill('55');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  const read = dialog.getByRole('button', { name: '读回', exact: true });
+  await read.evaluate(button => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await receiptStarted.promise;
+  const cancel = dialog.getByRole('button', { name: '取消', exact: true });
+  const retry = dialog.getByRole('button', { name: '重试作息设置', exact: true });
+  const pending = { read: await read.isDisabled(), cancel: await cancel.isDisabled(), retry: await retry.isDisabled() };
+  finishReceipt.resolve();
+  await read.waitFor({ state: 'hidden' });
+  expect(JSON.stringify({ attempts, pending, retryEnabled: await retry.isEnabled() }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preferences-read-in-flight.json');
+});

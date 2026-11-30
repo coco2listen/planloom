@@ -2,6 +2,10 @@
   "no-preference": {
     "initialCentered": true,
     "neighborRotates": true,
+    "afterEnd": {
+      "value": "09:59",
+      "offset": 0
+    },
     "hadCapture": true,
     "lost": true,
     "beforeRelease": "09:30",
@@ -15,7 +19,7 @@
     },
     "rapidRepress": {
       "advanced": true,
-      "centeredOnRepress": true,
+      "repressDisplacement": "0",
       "kept": true
     },
     "afterEscape": {
@@ -26,6 +30,10 @@
   "reduce": {
     "initialCentered": true,
     "neighborRotates": false,
+    "afterEnd": {
+      "value": "09:59",
+      "offset": 0
+    },
     "hadCapture": true,
     "lost": true,
     "beforeRelease": "09:30",
@@ -39,12 +47,26 @@
     },
     "rapidRepress": {
       "advanced": true,
-      "centeredOnRepress": true,
+      "repressDisplacement": "0",
       "kept": true
     },
     "afterEscape": {
       "open": false,
       "focus": "开始时间"
     }
+  },
+  "touch": {
+    "offsets": [
+      0,
+      -14,
+      -28
+    ],
+    "value": "09:31",
+    "innerEscape": {
+      "sheetOpen": true,
+      "focus": true
+    },
+    "outerFocus": true,
+    "overflow": 0
   }
 }

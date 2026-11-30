@@ -196,7 +196,11 @@ class WorkspaceRelocation {
             verifyMoveDatabase(current, request.sourceDatabaseVersion());
             database.backup(current, candidate);
             verifyMoveDatabase(current, request.sourceDatabaseVersion());
-            if (database.inspect(candidate) == SchemaCompatibility.UPGRADE_REQUIRED) {
+            SchemaCompatibility status = database.inspect(candidate);
+            if (status == SchemaCompatibility.LEGACY_WEEK_TEMPLATE) {
+                throw new IOException(WorkspaceDatabase.LEGACY_WEEK_TEMPLATE_REASON);
+            }
+            if (status == SchemaCompatibility.UPGRADE_REQUIRED) {
                 database.upgrade(candidate);
             }
         } else {

@@ -6,8 +6,10 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   await prepareWorkspace(page, service.url)
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const viewports = [
-    { width: 360, height: 800 }, { width: 375, height: 800 }, { width: 390, height: 844 },
+    { width: 320, height: 844 }, { width: 360, height: 800 }, { width: 375, height: 800 }, { width: 390, height: 844 },
     { width: 700, height: 900 }, { width: 701, height: 900 }, { width: 735, height: 900 },
+    { width: 539, height: 844 }, { width: 540, height: 844 },
+    { width: 759, height: 900 }, { width: 760, height: 900 },
     { width: 1366, height: 768 }, { width: 1440, height: 900 },
   ]
   const views = [
@@ -18,8 +20,10 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   for (const [view, path] of views) {
     await page.goto(service.url + path)
     await nav.waitFor()
-    await page.locator('h1').first().waitFor()
+    const ready = path === '/rules' ? page.getByRole('main', { name: '规则与决策' }) : page.locator('h1').first()
+    await ready.waitFor()
     const widths = []
+    const activeLabels = new Set<string>()
     for (const size of viewports) {
       await page.setViewportSize(size)
       const overflow = await page.evaluate(async () => {
@@ -29,8 +33,10 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
         return root.scrollWidth - root.clientWidth
       })
       widths.push(overflow)
+      const label = nav.locator('[aria-current="page"] .topbar-nav-label')
+      activeLabels.add(await label.isVisible() ? await label.innerText() : '')
     }
-    results.push([view, widths])
+    results.push({ view, overflow: widths, activeLabels: [...activeLabels], landmarks: await page.getByRole('main').count() })
   }
   expect(JSON.stringify(results) + '\n').toMatchSnapshot('shell-narrow-root-overflow.json')
 })
@@ -56,9 +62,26 @@ test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', asy
   expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
 })
 
-test('已转交前端的未知路径可键盘返程，服务未匹配路径仍返回 Problem', async ({ page, service }) => {
+test('当前日入口读取失败时可直接重试业务日期', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
-  const unknown = await page.request.get(service.url + '/unknown-workbench', { headers: { Accept: 'text/html' } })
+  const endpoint = '**/api/settings/business-day'
+  await page.route(endpoint, route => route.fulfill({ status: 500, contentType: 'text/plain', body: '' }))
+  await page.goto(service.url + '/day')
+  const main = page.getByRole('main')
+  await main.getByRole('alert').waitFor()
+  const failed = await main.ariaSnapshot()
+  const connection = await page.locator('.topbar .connection').getAttribute('aria-label')
+  await page.unroute(endpoint)
+  const read = page.waitForResponse(endpoint)
+  await main.getByRole('button', { name: '重新读取' }).click()
+  await page.waitForURL('**/day/2026-11-19')
+  expect(JSON.stringify({ failed, connection, status: (await read).status(), path: new URL(page.url()).pathname }, null, 2)
+    + '\n').toMatchSnapshot('shell-business-day-retry.json')
+})
+
+test('已转交前端的未知路径可键盘返程，服务旧书签返回 HTTP 404', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url)
+  const retired = await page.request.get(service.url + '/welcome', { headers: { Accept: 'text/html' } })
   const unmatched = await page.goto(service.url + '/day/2026-11-19/unmatched-view')
   const message = page.getByText(/^(Not Found|找不到这个页面)$/)
   await message.waitFor()
@@ -71,7 +94,7 @@ test('已转交前端的未知路径可键盘返程，服务未匹配路径仍�
     await page.waitForURL('**/day/2026-11-19')
     await message.waitFor({ state: 'hidden' })
   }
-  expect(JSON.stringify({ http: [unknown.status(), unknown.headers()['content-type'], (await unknown.json()).code],
+  expect(JSON.stringify({ http: [retired.status(), retired.headers()['content-type'], (await retired.json()).code],
     spa: [unmatched?.status(), await message.count(), focus, canReturn, new URL(page.url()).pathname],
   }) + '\n').toMatchSnapshot('shell-error-return.json')
 })
@@ -88,38 +111,39 @@ test('窄屏触点可打开日期浮层、辨认多位徽标和连接异常并�
     }
     await page.goto(service.url + '/day/2026-11-19')
     const nav = page.getByRole('navigation', { name: '主导航', exact: true })
-    const rules = nav.getByRole('link', { name: /规则与决策.*12/ })
+    const rules = nav.getByRole('link', { name: '规则与决策', exact: true }).and(page.locator('[aria-description="12 项待处理"]'))
+    const badge = page.locator('nav[aria-label="主导航"] a[href="/rules"] .pending-change-nav-badge')
     const date = page.getByRole('button', { name: '打开日期选择器', exact: true })
     const picker = page.getByRole('dialog', { name: '选择业务日期', exact: true })
     await rules.waitFor()
     await date.tap()
     await picker.waitFor()
     await context.setOffline(true)
-    const offline = page.getByRole('button', { name: '服务不可用，刷新状态', exact: true })
+    const offline = page.locator('button.connection[aria-label="服务不可用，刷新状态"]')
     await offline.waitFor()
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     const paused = {
       overflow: await overflow(), picker: await picker.isVisible(), connection: await offline.textContent(),
-      count: await rules.locator('.pending-change-nav-badge').textContent(),
-      countInsideLink: await rules.evaluate(node => {
-        const link = node.getBoundingClientRect()
-        const count = node.lastElementChild!.getBoundingClientRect()
+      count: await badge.textContent(),
+      countInsideLink: await badge.evaluate(node => {
+        const link = node.closest('a')!.getBoundingClientRect()
+        const count = node.getBoundingClientRect()
         return Math.round(count.left) >= Math.round(link.left) && Math.round(count.right) <= Math.round(link.right)
       }),
     }
     await context.setOffline(false)
-    await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+    await page.locator('button.connection[aria-label="已连接，刷新状态"]').waitFor()
     await page.keyboard.press('Escape')
     await picker.waitFor({ state: 'hidden' })
     await rules.tap()
     await page.waitForURL('**/rules')
-    await page.getByRole('heading', { name: '规则与决策', exact: true }).waitFor()
+    await page.getByRole('main', { name: '规则与决策', exact: true }).waitFor()
     expect(JSON.stringify({ paused, rules: { overflow: await overflow(), current: await rules.getAttribute('aria-current') } }) + '\n')
       .toMatchSnapshot('shell-touch-badges-offline.json')
   } finally { await context.close() }
 })
 
-test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确页面', async ({ page, service }) => {
+test('原设置入口、品牌和浏览器历史继续打开相应业务页面', async ({ page, service }) => {
   const location = () => {
     const { pathname, search } = new URL(page.url())
     return pathname + search
@@ -127,28 +151,11 @@ test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确�
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const brand = page.getByRole('link', { name: 'Planloom 首页', exact: true })
   const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
-  const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: /^数据(?: |$)/ })
-  await page.goto(service.url + '/')
-  await page.getByRole('heading', { name: '欢迎使用 Planloom', exact: true }).waitFor()
-  const fresh = { location: location(), navigation: await nav.count() }
+  const data = page.getByRole('navigation', { name: '设置分类', exact: true }).getByRole('link', { name: '数据存储', exact: true })
   await page.goto(service.url + '/setup')
   await page.waitForURL('**/settings?category=data')
   await data.waitFor()
-  const initial = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
-
-  await prepareWorkspace(page, service.url)
-  const progress = await page.request.get(service.url + '/api/welcome',
-    { headers: { 'Sec-Fetch-Site': 'same-origin', Origin: service.url } })
-  await page.goto(service.url + '/')
-  await day.waitFor()
-  const root = { location: location(), legacy: (await progress.json()).data }
-  await page.goto(service.url + '/welcome')
-  await page.getByRole('heading', { name: '目标', exact: true }).waitFor()
   await nav.waitFor()
-  const replay = location()
-  await page.goto(service.url + '/setup')
-  await page.waitForURL('**/settings?category=data')
-  await data.waitFor()
   const old = { location: location(), section: await data.getAttribute('aria-current'), navigation: await nav.count() }
   await brand.focus()
   await page.keyboard.press('Enter')
@@ -161,16 +168,16 @@ test('旧版完成记录可从旧入口、品牌与浏览器历史返回正确�
   await day.waitFor()
   const forward = location()
   await nav.getByRole('link', { name: '规则与决策', exact: true }).click()
-  await page.getByRole('heading', { name: '规则与决策', exact: true }).waitFor()
+  await page.getByRole('main', { name: '规则与决策', exact: true }).waitFor()
   const degradedBack = await service.withoutDatabase(async () => {
     await page.goBack()
     await page.waitForURL('**/settings?category=data')
-    const unavailable = page.getByText('数据库暂时不可用，依赖数据库的设置无法读取或修改。', { exact: true })
+    const unavailable = page.getByRole('main').getByRole('status').filter({ hasText: /^数据库不可用$/ })
     await unavailable.waitFor()
     return { location: location(), notice: await unavailable.textContent() }
   })
 
-  expect(JSON.stringify({ fresh, initial, root, replay, old, home, back, forward, degradedBack }, null, 2) + '\n')
+  expect(JSON.stringify({ old, home, back, forward, degradedBack }, null, 2) + '\n')
     .toMatchSnapshot('shell-entry-history.json')
 })
 

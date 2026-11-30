@@ -17,7 +17,6 @@ import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.mapper.TaskMapper;
-import com.planloom.task.mapper.TaskMapper.DependencyRow;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.enums.TaskStatus;

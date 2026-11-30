@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert, Unplug, X } from 'lucide-react';
 import { createContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../ui/button';
@@ -6,7 +7,7 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from '../ui/alert-dialog';
 
-type DesignAlertProps = { title: string; fallbackFocus?: () => void } & (
+type DesignAlertProps = { title: string; open?: boolean; fallbackFocus?: () => void; className?: string } & (
   | {
     kind: 'error' | 'warning';
     objects?: ReactNode;
@@ -39,8 +40,8 @@ export function DesignAlert(props: DesignAlertProps) {
   const busy = Boolean(props.kind && props.actionBusy);
   const Icon = kind ? TriangleAlert : !props.kind && props.showIcon ? CircleAlert : undefined;
 
-  return <AlertDialog open onOpenChange={open => { if (!open) close?.(); }}>
-    <AlertDialogContent className="ui-theme ui-alert" overlayClassName="ui-alert-scrim" data-kind={kind}
+  return <AlertDialog open={props.open ?? true} onOpenChange={open => { if (!open) close?.(); }}>
+    <AlertDialogContent className={cn("ui-theme ui-alert", props.className)} overlayClassName="ui-alert-scrim" data-kind={kind}
       {...(!objects && !children ? { 'aria-describedby': undefined } : {})}
       onEscapeKeyDown={event => { if (!close || busy) event.preventDefault(); }}
       onOpenAutoFocus={event => {
@@ -50,7 +51,6 @@ export function DesignAlert(props: DesignAlertProps) {
         actionRef.current?.focus();
       }}
       onCloseAutoFocus={event => {
-        if (!kind && !props.fallbackFocus) return;
         event.preventDefault();
         if (trigger.current?.isConnected && trigger.current !== document.body) {
           trigger.current.focus({ preventScroll: true });
@@ -123,7 +123,7 @@ export const DeletionNoticeContext = createContext<(message: string) => void>(()
 export function useDesignToast() {
   const [toast, setToast] = useState<DesignToastValue>();
   useEffect(() => {
-    if (toast?.kind !== 'success' || toast.action) return;
+    if (toast?.kind !== 'success' || toast.action || toast.retry) return;
     const timer = window.setTimeout(() => setToast(undefined), 4000);
     return () => window.clearTimeout(timer);
   }, [toast]);
@@ -132,19 +132,26 @@ export function useDesignToast() {
 }
 
 export function DesignToast({ toast, dismiss }: { toast?: DesignToastValue; dismiss: () => void }) {
-  if (!toast) return null;
-  const Icon = toast.kind === 'success' ? CircleCheck : toast.kind === 'error' ? CircleAlert : Info;
-  return <aside className="ui-theme ui-toast" data-kind={toast.kind} role={toast.kind === 'error' ? 'alert' : 'status'}>
+  // 仅保留成功提示的视觉退场。操作和读屏通知随业务状态立即结束。
+  const [lastSuccess, setLastSuccess] = useState<DesignToastValue>();
+  const retain = toast?.kind === 'success' ? toast : undefined;
+  if (toast && lastSuccess !== retain) setLastSuccess(retain);
+  const notice = toast ?? lastSuccess;
+  if (!notice) return null;
+  const Icon = notice.kind === 'success' ? CircleCheck : notice.kind === 'error' ? CircleAlert : Info;
+  return <aside inert={!toast} aria-hidden={!toast || undefined} data-state={toast ? 'open' : 'closed'}
+    onAnimationEnd={event => { if (!toast && event.target === event.currentTarget) setLastSuccess(undefined); }}
+    className="ui-theme ui-toast" data-kind={notice.kind} role={notice.kind === 'error' ? 'alert' : 'status'}>
     <span className="ui-toast-icon"><Icon size={16} aria-hidden="true" /></span>
     <div className="ui-toast-message">
-      <strong>{toast.message}</strong>
-      {toast.detail && <p>{toast.detail}</p>}
+      <strong>{notice.message}</strong>
+      {notice.detail && <p>{notice.detail}</p>}
     </div>
-    {toast.retry && <button type="button" className="ui-feedback-action" onClick={() => { dismiss(); toast.retry?.(); }}>重试</button>}
-    {toast.action && <Button type="button" variant="ghost" size="sm" onClick={toast.action.run}>
-      {toast.action.label}
+    {notice.retry && <button type="button" className="ui-feedback-action" onClick={() => { dismiss(); notice.retry?.(); }}>重试</button>}
+    {notice.action && <Button type="button" variant="ghost" size="sm" onClick={notice.action.run}>
+      {notice.action.label}
     </Button>}
-    {(toast.kind !== 'success' || toast.action) &&
+    {(notice.kind !== 'success' || notice.action || notice.retry) &&
       <Button type="button" variant="ghost" size="icon-sm" onClick={dismiss} aria-label="关闭提示">
         <X size={16} aria-hidden="true" />
       </Button>}

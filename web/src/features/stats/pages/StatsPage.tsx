@@ -1,20 +1,20 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, TriangleAlert } from 'lucide-react';
+import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Info } from 'lucide-react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Feedback } from '../../../components/common/Feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
-import { displayTime } from '../../dayplan/components/DayFrame';
+import { displayBusinessTime } from '../../../lib/business-time';
 import { useListGoals } from '../../goal/api/goals';
 import { useListActivityTags } from '../../schedule/api/schedule';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useStats } from '../api/stats';
 import { statsDuration, shortStatsDate } from '../components/StatsDuration';
 import { StatsBreakdown } from '../components/StatsBreakdown';
 import { StatsTrend } from '../components/StatsTrend';
-import { StatsMainChart } from '../components/StatsMainChart';
+import { StatsMainChart, statsBucketLabel } from '../components/StatsMainChart';
 import type { StatsPeriod, StatsSearch, StatsVO } from '../types/stats';
 import './stats.css';
 
@@ -30,13 +30,14 @@ function nextAnchor(period: StatsPeriod, anchor: string, interval: number) {
 }
 
 function periodLabel(data: StatsVO) {
+  const suffix = data.range.complete ? '' : '至今';
   const [year, month] = data.range.startDate.split('-');
-  if (data.period === 'MONTH') return `${year}年${Number(month)}月`;
+  if (data.period === 'MONTH') return `${year}年${Number(month)}月${suffix}`;
   const local = (date: string) => shortStatsDate(date).replace('/', '月') + '日';
-  if (data.period === 'WEEK') return `${local(data.range.startDate)}–${local(data.range.endDate)}`;
+  if (data.period === 'WEEK') return `${local(data.range.startDate)}${suffix || `–${local(data.range.endDate)}`}`;
   const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', timeZone: 'UTC' })
     .format(new Date(data.range.startDate + 'T12:00:00Z'));
-  return `${local(data.range.startDate)} ${weekday}`;
+  return `${local(data.range.startDate)} ${weekday}${suffix ? ` · ${suffix}` : ''}`;
 }
 
 export function StatsPage() {
@@ -61,6 +62,9 @@ export function StatsPage() {
   const readError = stats.error ?? zoneError;
   const reading = !currentRead && !readError;
   const unavailable = useServiceUnavailable();
+  const empty = data && !data.measures.recordedSegmentCount && data.measures.plannedMinutes == null;
+  const showBreakdown = !!data?.breakdown.items.length;
+  const showTrend = data?.trend.points.some(point => point.actualSeconds != null || point.plannedMinutes != null);
   const period = search.period ?? 'MONTH';
   const anchor = search.anchor ?? data?.currentBusinessDate;
   const following = anchor && nextAnchor(period, anchor, 1);
@@ -92,7 +96,7 @@ export function StatsPage() {
   }
 
   return <main className="page-frame stats-page">
-    <h1 className="page-title">统计</h1>
+    <h1 className="sr-only">统计</h1>
     <section className="panel stats-filters" aria-label="统计筛选">
       <div className="stats-segmented" aria-label="周期">{periods.map(([option, label]) => <button key={option}
         ref={period === option ? selectedPeriod : null} type="button" disabled={unavailable} aria-pressed={period === option}
@@ -109,10 +113,10 @@ export function StatsPage() {
             onClick={() => move(1)}><ChevronRight size={16} aria-hidden /></button>
           <button type="button" className="stats-today" disabled={unavailable}
             onClick={() => change({ anchor: undefined })}>今天</button>
-          <small className="stats-period-state" role="status" data-complete={!reading && data.range.complete}>
+          <span className="stats-period-state" role="status">
             {reading ? <>读取中<span className="sr-only">，仍显示 {periodLabel(data)} 的统计</span></>
-              : data.range.complete ? '已结束' : '不完整'}
-          </small>
+              : null}
+          </span>
         </div>
         <div className="stats-filter-end">
           <div className="stats-segmented stats-dimension" aria-label="统计维度">{dimensions.map(([dimension, label]) =>
@@ -120,6 +124,7 @@ export function StatsPage() {
               disabled={unavailable} onClick={() => change({ dimension, filter: undefined })}>{label}</button>)}</div>
           <ScopePicker data={data} disabled={unavailable || data.dimension !== (search.dimension ?? 'GOAL')}
             change={filter => change({ filter })} />
+          <StatsMethod data={data} zone={zone} />
         </div>
       </>}
     </section>
@@ -131,15 +136,61 @@ export function StatsPage() {
       无法读取该业务日的时区。{data && '正在显示上次读取的统计。'}
     </Feedback>}
     {data ? <>
-      <StatsKpis data={data} />
-      {data.runningSegment && zone && <p className="stats-timer"><TriangleAlert size={16} aria-hidden />
-        有尚未计入的执行时段：{shortStatsDate(data.runningSegment.businessDate).replace('/', '月')}日 {displayTime(data.runningSegment.startedAt, zone)}
-        {' '}开始的计时仍在进行中，结束后按开始业务日期计入统计。
-      </p>}
-      <StatsMainChart data={data} zone={zone} />
-      <div className="stats-analysis"><StatsBreakdown data={data} /><StatsTrend data={data} /></div>
+      {empty ? <p className="panel stats-empty">所选范围本期没有正式计划或执行记录。</p> : <>
+        <StatsKpis data={data} />
+        <StatsMainChart data={data} zone={zone} />
+      </>}
+      {(showBreakdown || showTrend) && <div className="stats-analysis">
+        {showBreakdown && <StatsBreakdown data={data} />}
+        {showTrend && <StatsTrend data={data} />}
+      </div>}
     </> : !readError && <div className="panel stats-loading" role="status">正在读取统计…</div>}
   </main>;
+}
+
+function StatsMethod({ data, zone }: { data: StatsVO; zone?: string }) {
+  const isGoal = data.dimension === 'GOAL';
+  const span = { DAY: '业务日', WEEK: '周', MONTH: '月' }[data.period];
+  const hasFilter = data.filter.kind !== 'ALL';
+  const { measures, peakBucket, trend } = data;
+  const day = data.period === 'DAY';
+  const peakDayBucket = day && zone && data.buckets.find(bucket => bucket.startAt === peakBucket?.startAt);
+  const peakLabel = peakBucket && (peakDayBucket && zone
+    ? statsBucketLabel(peakDayBucket, zone)
+    : shortStatsDate(peakBucket.startDate));
+  const trendPeakLabel = trend.peak && (data.period === 'MONTH'
+    ? `${Number(trend.peak.startDate.slice(5, 7))}月`
+    : shortStatsDate(trend.peak.startDate));
+  return <Popover>
+    <PopoverTrigger asChild><button type="button" className="stats-method-trigger"
+      aria-label="统计口径" title="统计口径"><Info size={17} aria-hidden /></button></PopoverTrigger>
+    <PopoverContent className="stats-method" aria-labelledby="stats-method-title" align="end">
+      <h2 id="stats-method-title">统计口径</h2>
+      <dl>
+        {data.runningSegment && zone && <div>
+          <dt>尚未计入的执行时段</dt>
+          <dd>{displayBusinessTime(data.runningSegment.startedAt, zone)} 开始的计时仍在进行中，结束后按开始业务日期计入统计。</dd>
+        </div>}
+        <div><dt>预计时长</dt><dd>取各业务日最后有效正式版本，仅与计划内投入比较。</dd></div>
+        <div><dt>平均时长</dt><dd>{data.period !== 'DAY' && '记录日均只计有投入记录的日期。'}
+          跨周期均值只计已结束且有记录的{span}。{data.period === 'WEEK' && '每周从周一开始。'}</dd></div>
+        <div><dt>分类投入</dt><dd>{isGoal
+          ? '按时段发生时的目标归属统计。共享投入会计入多个目标，占比合计可超过 100%。'
+          : '按计划项与计划外活动的活动标签统计，每段投入只属于一个类别。'}
+          {hasFilter && (isGoal
+            ? '指标和投入与预计按所选范围统计。分类投入仍显示全部目标。'
+            : '指标和投入与预计按所选范围统计。分类投入仍显示全部活动类别。')}</dd></div>
+        {measures.recordedSegmentCount > 0 && <div><dt>当前范围</dt><dd>
+          {day ? `有记录 ${data.recordedBucketCount} 个时段` : `有记录 ${measures.recordedDateCount} 天`}
+          {peakBucket && `，最高 ${peakLabel} ${statsDuration(peakBucket.actualSeconds)}`}
+          {measures.plannedActualShareBasisPoints != null
+            && `，计划内占比 ${Math.round(measures.plannedActualShareBasisPoints / 100)}%`}。
+        </dd></div>}
+        {trend.peak && <div><dt>跨周期最高投入</dt>
+          <dd>{trendPeakLabel} · {statsDuration(trend.peak.actualSeconds)}</dd></div>}
+      </dl>
+    </PopoverContent>
+  </Popover>;
 }
 
 function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filter?: string) => void; disabled: boolean }) {
@@ -201,7 +252,7 @@ function StatsKpis({ data }: { data: StatsVO }) {
       note: delta == null ? undefined : delta === 0 ? '与预计相同' : `比预计${delta < 0 ? '少' : '多'} ${statsDuration(Math.abs(delta))}` },
     { label: '计划外实际投入', value: m.unplannedActualSeconds, Icon: ChartSpline },
   ];
-  return <dl className="panel stats-kpis" aria-label="统计口径">{cards.map(({ label, value, Icon, note }) =>
+  return <dl className="panel stats-kpis" aria-label="投入指标">{cards.map(({ label, value, Icon, note }) =>
     <div key={label}><dt><Icon size={14} aria-hidden />{label}</dt><dd>{statsDuration(value)}</dd>{note && <small>{note}</small>}</div>
   )}</dl>;
 }

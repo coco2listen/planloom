@@ -18,6 +18,8 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 from zipfile import ZipFile
 
+from cleanup import cleanup
+
 
 OBSERVATION_TIMEOUT = 90
 
@@ -35,6 +37,66 @@ def query(file, sql):
 
 def migration_versions(file):
     return query(file, "SELECT group_concat(version) FROM (SELECT version FROM flyway_schema_history ORDER BY installed_rank)")
+
+
+def planning_space_columns(file):
+    return query(file, "SELECT group_concat(name) FROM (SELECT name FROM pragma_table_info('planning_space') ORDER BY cid)")
+
+
+def seed_legacy_planning_space(database, completed):
+    with closing(sqlite3.connect(database)) as connection:
+        connection.executescript("""
+            PRAGMA foreign_keys = ON;
+            INSERT INTO planning_space (id, setup_completed_at, created_at, updated_at)
+            VALUES (1, 1000, 1000, 1000);
+            INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+            VALUES (1, 'SYSTEM', 'PROVISION_PLANNING_SPACE', 1000), (2, 'WEB', 'SAVE_SCHEDULE_TEMPLATE', 1500);
+            INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id, created_at)
+            VALUES (1, '2000-01-01', '06:00', 'Asia/Shanghai', 1, 1000);
+            INSERT INTO schedule_setting (id, focus_minutes, rest_minutes, updated_at) VALUES (1, 45, 15, 1000);
+            INSERT INTO repetition_setting (id, updated_at) VALUES (1, 1000);
+            INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+            VALUES (42, '旧作息标签', 'LIFE', 'free', 1500, 1500);
+            INSERT INTO schedule_template_version (id, effective_at, saved_at, weekday_mask, operation_id)
+            VALUES (1, 1500, 1500, 0, 2);
+            INSERT INTO schedule_template_slot (id, template_version_id, weekday, start_time, end_time, activity_tag_id)
+            VALUES (1, 1, 0, '06:00', '06:00', 42);
+            INSERT INTO task (id, name, created_at, updated_at) VALUES (21, '旧任务', 1000, 1000);
+        """)
+        if completed:
+            with connection:
+                connection.execute("UPDATE planning_space SET welcome_ai_skipped=1, welcome_completed_at=2000")
+
+
+def workspace_business(job):
+    goal = job.call("/api/goals/11")[0]["goal"]
+    task = job.call("/api/tasks/21")[0]["task"]
+    schedule = job.call("/api/schedule")[0]
+    business_day = job.call("/api/settings/business-day")[0]["current"]
+    return {
+        "目标": goal["name"],
+        "任务": task["name"],
+        "作息": [[slot["startTime"], slot["endTime"], slot["activityTag"]["name"]]
+                 for slot in schedule["template"]["baseSlots"]],
+        "专注及休息分钟": [schedule["settings"]["focusMinutes"], schedule["settings"]["restMinutes"]],
+        "业务日期配置": [business_day["zoneId"], business_day["boundaryTime"]],
+    }
+
+
+def upgraded_workspace(job, status):
+    source = job.workspace / "planloom.db"
+    return {
+        "启动状态": status,
+        "迁移版本": migration_versions(source),
+        "规划空间列": planning_space_columns(source),
+        "初始配置标记": query(source, "SELECT setup_completed_at FROM planning_space"),
+        "初始配置写入次数": query(source, "SELECT count(*) FROM operation_record"
+                                          " WHERE operation_type='PROVISION_PLANNING_SPACE'"),
+        "业务读回": workspace_business(job),
+        "完整性": query(source, "PRAGMA integrity_check"),
+        "外键问题数": query(source, "SELECT count(*) FROM pragma_foreign_key_check"),
+        "临时升级目录数": len(list(job.workspace.glob(".planloom-workspace-*"))),
+    }
 
 
 def launchctl(*args, check=True):
@@ -120,15 +182,17 @@ class Job:
         began = time.monotonic()
         pid = self.kick()
         deadline = began + OBSERVATION_TIMEOUT
+        last = "未收到响应"
         while time.monotonic() < deadline:
             try:
                 response, _ = self.call("/api/health")
                 if response["pid"] == pid:
                     return response["status"], round(time.monotonic() - began, 3)
-            except OSError:
-                pass
+                last = f"响应 PID={response.get('pid')}"
+            except OSError as error:
+                last = repr(error)
             time.sleep(0.05)
-        raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：{self.log}")
+        raise RuntimeError(f"launchd 作业未能在 {OBSERVATION_TIMEOUT} 秒内返回健康检查：pid={pid}，{last}，日志 {self.log}")
 
     def csrf(self):
         _, headers = self.call("/api/health")
@@ -154,12 +218,17 @@ class Job:
                 if copied > 0:
                     os.kill(pid, signal.SIGSTOP)
                     try:
+                        status = "尚未观测"
                         while time.monotonic() < deadline:
-                            status = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "stat="], text=True)
+                            try:
+                                status = subprocess.check_output(["/bin/ps", "-p", str(pid), "-o", "stat="],
+                                    text=True, timeout=max(0, deadline - time.monotonic()))
+                            except subprocess.TimeoutExpired as error:
+                                raise RuntimeError(f"ps 查询超时：pid={pid}，最后状态={status.strip()}") from error
                             if status.strip().startswith("T"):
                                 return pid, copied
                             time.sleep(0.01)
-                        raise RuntimeError("临时 launchd 进程未进入暂停状态")
+                        raise RuntimeError(f"临时 launchd 进程未进入暂停状态：pid={pid}，最后状态={status.strip()}")
                     except BaseException:
                         self.kill_paused(pid)
                         raise
@@ -406,7 +475,15 @@ def observe(java, jar, root):
     try:
         fresh = job("fresh")
         status, timing["建库"] = fresh.ready()
-        results["建库"] = [status, len(fresh.call("/api/activity-tags")[0]["items"])]
+        fresh_db = fresh.workspace / "planloom.db"
+        results["建库"] = {
+            "启动状态": status,
+            "迁移版本": migration_versions(fresh_db),
+            "规划空间列": planning_space_columns(fresh_db),
+            "初始配置已写入": query(fresh_db, "SELECT setup_completed_at FROM planning_space") is not None,
+            "默认标签数": len(fresh.call("/api/activity-tags")[0]["items"]),
+            "默认日界": fresh.call("/api/settings/business-day")[0]["current"]["boundaryTime"],
+        }
         fresh.unload()
 
         normal_upgrade = job("normal-upgrade", legacy_version="6")
@@ -426,19 +503,44 @@ def observe(java, jar, root):
             legacy_html.read_text(), (normal_upgrade.home / "runtime-snapshot.json").exists(),
         ]
 
-        interrupted = job("interrupted-upgrade", legacy_version="1")
-        source = interrupted.workspace / "planloom.db"
-        add_copy_payload(source)
-        pid, copied = interrupted.pause_during_copy(interrupted.workspace, ".planloom-workspace-*/backup.partial")
-        try:
-            results["升级中断"] = [interrupted.listening(), migration_versions(source),
-                                 0 < copied < source.stat().st_size]
-        finally:
-            interrupted.kill_paused(pid)
-        status, timing["升级恢复"] = interrupted.ready()
-        results["升级恢复"] = [status, migration_versions(source), query(source, "SELECT name FROM goal WHERE id=11"),
-                              len(list(interrupted.workspace.glob(".planloom-workspace-*")))]
-        interrupted.unload()
+        for completed in [False, True]:
+            scenario = "已完成引导" if completed else "未完成引导"
+            legacy = job("completed-upgrade" if completed else "uncompleted-upgrade", legacy_version="9")
+            source = legacy.workspace / "planloom.db"
+            seed_legacy_planning_space(source, completed)
+            prior = [migration_versions(source), query(source, "SELECT welcome_completed_at FROM planning_space")]
+            if completed:
+                add_copy_payload(source)
+                pid, copied = legacy.pause_during_copy(legacy.workspace, ".planloom-workspace-*/backup.partial")
+                try:
+                    results["升级中断"] = [legacy.listening(), migration_versions(source),
+                                         0 < copied < source.stat().st_size]
+                finally:
+                    legacy.kill_paused(pid)
+            status, timing[scenario] = legacy.ready()
+            results[scenario + "的旧库升级"] = {"升级前": prior, "升级后": upgraded_workspace(legacy, status)}
+            legacy.unload()
+
+        for version in ["11", "12"]:
+            legacy = job(f"legacy-delete-{version}", legacy_version=version)
+            source = legacy.workspace / "planloom.db"
+            seed_legacy_planning_space(source, False)
+            with closing(sqlite3.connect(source)) as connection:
+                connection.executescript("""
+                    PRAGMA foreign_keys = ON;
+                    INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+                    VALUES (3, 'WEB', 'DELETE_EXECUTION_SEGMENT', 2500);
+                    INSERT INTO deletion_record (id, entity_type, entity_id, operation_id, deleted_at)
+                    VALUES (1, 'EXECUTION_SEGMENT', 31, 3, 2500);
+                    """)
+            prior = migration_versions(source)
+            status, timing[f"V{version} 升级"] = legacy.ready()
+            results[f"V{version} 旧库升级"] = {
+                "升级前": prior, "升级后": upgraded_workspace(legacy, status),
+                "历史删除记录数": query(source, "SELECT count(*) FROM deletion_record"),
+                "删除业务日关联数": query(source, "SELECT count(*) FROM execution_deletion_day"),
+            }
+            legacy.unload()
 
         for mode in ["normal", "move-copy"]:
             observe_move(job(mode), root, mode, results, timing)
@@ -453,8 +555,7 @@ def observe(java, jar, root):
                     print(log.read_text()[-5000:])
         raise
     finally:
-        for instance in reversed(jobs):
-            instance.unload()
+        cleanup(*(instance.unload for instance in reversed(jobs)))
 
 
 if __name__ == "__main__":

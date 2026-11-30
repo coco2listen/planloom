@@ -1,3 +1,4 @@
+import { evidenceDirectory, installationReceipt, installStatus, parseEvidence } from './evidence.ts'
 import { chromium } from '@playwright/test'
 import { execFile, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -7,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { parse } from 'smol-toml'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 type ToolResponse<T> = { structuredContent: T; isError?: boolean }
@@ -22,13 +23,10 @@ type InstallState = { clients: { client: string; mcp: { state: string }; skills:
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const inspector = absoluteSetting('PLANLOOM_TEST_INSPECTOR')
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 const exec = promisify(execFile)
-await mkdir(outputRoot, { recursive: true, mode: 0o700 })
-const evidence = await mkdtemp(join(outputRoot, 'inspector-journey-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, 'inspector-journey')
 
 await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))
@@ -51,10 +49,7 @@ await isolatedRoot(async root => {
     cwd: project, env: { ...service.env, PATH: [programs, '/usr/bin', '/bin'].join(':') },
     input: project + '\n', encoding: 'utf8', timeout: 30_000,
   })
-  if (installation.status !== 0) throw new Error('项目安装入口退出 ' + (installation.status ?? installation.signal))
-  const installationResult = JSON.parse(installation.stdout) as {
-    items: { client: string; kind: string; outcome: string }[]; status: InstallState;
-  }
+  const installationResult = await installationReceipt(installation, evidence)
   const preservedApproval = await readFile(userConfig, 'utf8') === defaultConfig
   // 由夹具控制项目的信任状态，安装器只读该状态。
   await writeFile(userConfig, defaultConfig + `[projects.${JSON.stringify(project)}]\ntrust_level = "trusted"\n`)
@@ -141,7 +136,6 @@ await isolatedRoot(async root => {
       baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: tag.activityTagId, fixedOccupied: false }],
       weekdayOverrides: [],
     } })
-    await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     const reviewTask = await read<{ outcome: string; data: { taskId: string } }>('create_task', {
       name: '数列独立回忆', activityTagId: tag.activityTagId, needsReview: true,
       executionScope: '数列两章公式、例题与模拟实践', completionCriteria: '闭卷回忆并独立完成两章、例题与实践', estimatedMinutes: 30,
@@ -182,7 +176,7 @@ await isolatedRoot(async root => {
     await compareSnapshot(join(evals, 'expected/inspector-journey.snap'), evidence, {
       install: {
         codexWrites: installationResult.items.filter(item => item.client === 'CODEX').map(item => [item.kind, item.outcome]),
-        beforeTrust: installed(installationResult.status), afterTrust: installed(JSON.parse(checked.stdout)),
+        beforeTrust: installed(installationResult.status), afterTrust: installed(parseEvidence(checked.stdout, '核对安装状态', installStatus)),
         recordedProject: installationResult.status.recordedDirectory.path === project,
         preservedApproval, approvalRule: registered.tools.create_goal.approval_mode,
         skills: await Promise.all(['goal-planning', 'plan-tomorrow'].map(async name =>

@@ -1,0 +1,14 @@
+{
+  "initialEmpty": true,
+  "filteredEmpty": {
+    "focus": [
+      "清除搜索与筛选"
+    ],
+    "retainedFilter": true
+  },
+  "focused": [
+    "新建独立任务"
+  ],
+  "path": "/tasks",
+  "createEntry": true
+}

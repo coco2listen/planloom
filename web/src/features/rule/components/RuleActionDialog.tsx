@@ -1,10 +1,9 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Dialog } from '../../../components/common/Dialog';
+import { RulesDialog } from '../../../components/rules/RulesDialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { useListGoals } from '../../goal/api/goals';
 import { goalStatuses } from '../../goal/types/goal';
@@ -24,11 +23,13 @@ const labels = {
 
 export type RuleActionDraft = RuleActionForm;
 
-export function RuleActionDialog({ rule, action, staged, close }: {
+export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly }: {
   rule: Rule;
+  readOnly: boolean;
   action: RuleMajorAction;
   staged?: RuleActionDraft;
   close: (draft?: RuleActionDraft) => void;
+  onBack: () => void;
 }) {
   const reselect = action === 'enable' && rule.disabledReason === 'GOAL_SCOPE_EMPTIED';
   const selects = action === 'scope' || reselect;
@@ -50,7 +51,6 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   const processing = useRef(false);
   const api = useRuleWrite(rule.ruleId);
   const keys = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
   const original = useRef<RuleDraft & { previewBasis: string }>(undefined);
   const recovery = useWriteReadBack(api.readLatest);
   const uncertain = isUncertainWrite(error);
@@ -89,7 +89,7 @@ export function RuleActionDialog({ rule, action, staged, close }: {
   }
 
   async function submit(data: RuleActionForm, apply: boolean) {
-    if (disconnected || recovery.required || processing.current) return;
+    if (readOnly || recovery.required || processing.current) return;
     processing.current = true;
     const input = original.current ?? (apply && impact ? { ...draft(data), previewBasis: impact.previewBasis } : undefined);
     setBusy(input ? 'apply' : 'preview');
@@ -118,7 +118,7 @@ export function RuleActionDialog({ rule, action, staged, close }: {
     }
   }
 
-  return <Dialog className={action === "scope" ? "rule-edit-dialog" : "rule-status-dialog"} title={labels[action].title} close={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
+  return <RulesDialog title={labels[action].title} onClose={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
     <form className="stack rule-form" onSubmit={event => {
       if (original.current) {
         event.preventDefault();
@@ -162,13 +162,13 @@ export function RuleActionDialog({ rule, action, staged, close }: {
       <Feedback error={recovery.error} />
       {!selects && initial.isError && !impact && <Feedback error={initial.error} />}
       <footer className="rule-dialog-footer">
-        <button type="button" className="button-secondary" disabled={Boolean(busy)} onClick={() => close()}>取消</button>
+        <button type="button" className="quiet" disabled={Boolean(busy)} onClick={onBack}>返回规则详情</button>
         <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
-          disabled={disconnected || recovery.required || Boolean(busy) || (!original.current
+          disabled={readOnly || recovery.required || Boolean(busy) || (!original.current
             && (!form.formState.isValid || (!selects && initial.isFetching) || (selects && (!options || goals.isError))))}>
           {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : uncertain && original.current ? '按原请求重试' : impact ? labels[action].apply : '预览影响'}
         </button>
       </footer>
     </form>
-  </Dialog>;
+  </RulesDialog>;
 }

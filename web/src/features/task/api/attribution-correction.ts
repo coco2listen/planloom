@@ -25,7 +25,7 @@ export function useAttributionCorrectionPreview(taskId: string, scope: Scope | u
     retry: false,
     gcTime: 0,
     queryFn: ({ signal }) => request<AttributionCorrectionPreview>(path(taskId) + '/preview', {
-      method: 'POST', json: scope, signal,
+      method: 'POST', readOnly: true, json: scope, signal,
     }).then(response => response.data.data),
   });
 }

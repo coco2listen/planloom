@@ -6,6 +6,6 @@ export const Route = createFileRoute('/day/$date')({
   beforeLoad: ({ params }) => requireBusinessDate(params.date),
   component: function DayPlanRoute() {
     const { date } = Route.useParams();
-    return <DayPlanPage key={date} date={date} />;
+    return <><title>{`日计划 · ${date} · Planloom`}</title><DayPlanPage key={date} date={date} /></>;
   },
 });

@@ -34,6 +34,11 @@ export interface TaskSearch {
   sort?: TaskSort;
 }
 
+export interface TaskListSearch extends TaskSearch {
+  direction?: 'desc';
+  includeUntagged?: true;
+}
+
 type Ref = { id: string; name: string };
 type Attribution = { goal: Ref; phase: Ref | null; milestone: Ref | null };
 

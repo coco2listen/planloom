@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, readFile, readdir, stat } from 'node:fs/promises'
+import { evidenceDirectory, jsonLines } from './evidence.ts'
+import { mkdir, readFile, readdir, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { day, planTomorrowWorld, today } from './plan-tomorrow-world.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
@@ -46,8 +47,8 @@ async function summarizeRollout(codexHome: string, sessionId: string, prompt: st
   const rollouts = (await readdir(sessions, { recursive: true })).filter(file =>
     basename(file).startsWith('rollout-') && file.endsWith('-' + sessionId + '.jsonl'))
   if (rollouts.length !== 1) throw new Error('原生会话记录缺失或不唯一')
-  const rows = (await readFile(join(sessions, rollouts[0]), 'utf8')).split('\n').filter(Boolean)
-    .map(line => JSON.parse(line) as RolloutEvent)
+  const path = join(sessions, rollouts[0])
+  const rows = jsonLines<RolloutEvent>(await readFile(path, 'utf8'), path, true)
   const items = rows.filter(row => row.type === 'response_item').flatMap(row => row.payload ?? [])
   const messages = items.filter(item => item.type === 'message')
   const user = messages.filter(item => item.role === 'user').flatMap(item => textParts(item.content))
@@ -91,13 +92,11 @@ const controls: Scenario[] = [{
 
 const executable = process.env.PLANLOOM_EVAL_CODEX ?? 'codex'
 const version = execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim()
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
 if (((await stat(authFile)).mode & 0o777) !== 0o600) throw new Error('隔离评估要求授权文件权限为 0600')
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(output, { mode: 0o700, recursive: true })
 const evidence = await isolatedRoot(async root => {
   const { template } = await buildWorld({ definition: join(evals, 'seeds/full-world.yaml'), jar, cache,
     reference: join(evals, 'expected/full-world.snap'), log: join(root, 'seed.log') })
@@ -133,6 +132,5 @@ const evidence = await isolatedRoot(async root => {
   for (let start = 0; start < negatives.length; start += 4) results.push(...await Promise.all(negatives.slice(start, start + 4).map(run)))
   return { version, controls: controlResults, negatives: results }
 })
-const result = await mkdtemp(join(output, 'skill-rollout-'))
-console.log('评估证据 ' + result)
+const result = await evidenceDirectory(evals, 'skill-rollout')
 await compareSnapshot(join(evals, 'expected/skill-rollout.snap'), result, evidence)

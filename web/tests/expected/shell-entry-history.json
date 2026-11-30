@@ -1,21 +1,4 @@
 {
-  "fresh": {
-    "location": "/welcome",
-    "navigation": 0
-  },
-  "initial": {
-    "location": "/settings?category=data",
-    "section": "location",
-    "navigation": 0
-  },
-  "root": {
-    "location": "/day/2026-11-19",
-    "legacy": {
-      "aiSkipped": true,
-      "completedAt": "2026-11-19T04:00:00Z"
-    }
-  },
-  "replay": "/goals",
   "old": {
     "location": "/settings?category=data",
     "section": "location",
@@ -29,6 +12,6 @@
   "forward": "/day/2026-11-19",
   "degradedBack": {
     "location": "/settings?category=data",
-    "notice": "数据库暂时不可用，依赖数据库的设置无法读取或修改。"
+    "notice": "数据库不可用"
   }
 }

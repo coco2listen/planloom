@@ -2,6 +2,7 @@ package com.planloom.audit.service;
 
 import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -106,6 +107,17 @@ public interface AuditService {
         String field, Object before, Object after);
 
     /**
+     * 以版本 0 记录有值的初始字段。
+     *
+     * @param operationId 对应的操作记录
+     * @param entityType 实体类型
+     * @param entityId 实体标识
+     * @param field 字段名
+     * @param value 初始值，可为空
+     */
+    public void initialRevision(long operationId, String entityType, long entityId, String field, Object value);
+
+    /**
      * 从已提交的操作读取指定实体类型和字段的唯一修订。
      *
      * @param operation 操作标识
@@ -161,6 +173,16 @@ public interface AuditService {
     public String previewBasis(String operationId, Object facts);
 
     /**
+     * 对照同一写事务重新计算的依据，校验客户端的预览依据。
+     *
+     * @param current 当前依据
+     * @param supplied 客户端提交的依据
+     * @param message 预览过期时的业务提示
+     * @throws com.planloom.common.exception.BusinessException 依据不同时
+     */
+    public void requireCurrentPreview(String current, String supplied, String message);
+
+    /**
      * 清除被删对象自身的修订并留下无内容元数据。
      *
      * @param operation 操作标识
@@ -170,6 +192,14 @@ public interface AuditService {
      * @param now 当前时刻
      */
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now);
+
+    /**
+     * 保留删除执行事实影响的业务日，同一操作与业务日只记一次。
+     *
+     * @param operation 删除操作标识
+     * @param date 受影响的业务日期
+     */
+    public void recordExecutionDeletionDay(long operation, LocalDate date);
 
     /**
      * 记录退出当前工作的对象并保留其已有修订。

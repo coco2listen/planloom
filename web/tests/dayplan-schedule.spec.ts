@@ -31,7 +31,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const confirmDelete = page.getByRole('dialog', { name: '删除 ' + date + ' 作息例外？' });
   async function observeDay() {
     return {
-      slots: await timeline.locator('.day-slot').allTextContents(),
+      fixed: await timeline.locator('.day-timeline-fixed-title').allTextContents(),
       free: await timeline.getByRole('button', { name: /^空时段/ })
         .evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label'))),
       fixedConflicts: await plan.locator('.day-alert').filter({ hasText: /^占用固定活动 ·/ }).locator('p').allTextContents(),
@@ -77,7 +77,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   await write('/api/drafts/' + draft.draftId + '/publish', 'POST', { baseDraftVersion: draft.draftVersion });
   await service.setClock('2026-10-31T08:00:00Z');
   await page.goto(service.url + dayPath);
-  await timeline.getByText('学习', { exact: true }).waitFor();
+  await timeline.getByRole('button', { name: '空时段 09:00–10:00 · 学习', exact: true }).waitFor();
   const initial = await observeDay();
 
   await adjust.click();
@@ -95,16 +95,28 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const saved = await observeDay();
 
   await adjust.click();
-  await editor.getByRole('button', { name: '删除作息例外', exact: true }).click();
-  await confirmDelete.getByRole('button', { name: '取消', exact: true }).click();
-  await editor.getByRole('button', { name: '删除作息例外', exact: true }).click();
+  const outer = await editor.elementHandle();
+  const mask = await page.locator('[data-slot="dialog-overlay"]').elementHandle();
+  const deleteException = editor.getByRole('button', { name: '删除作息例外', exact: true });
+  await deleteException.click();
+  const deleteStep = await confirmDelete.evaluate((element, original) => ({
+    sameDialog: element === original.outer,
+    sameOverlay: document.querySelector('[data-slot="dialog-overlay"]') === original.mask,
+    focused: document.activeElement?.textContent,
+  }), { outer, mask });
+  await page.keyboard.press('Escape');
+  const returnedStep = {
+    editorOpen: await editor.isVisible(),
+    focusRestored: await deleteException.evaluate(button => button === document.activeElement),
+  };
+  await deleteException.click();
   await confirmDelete.getByRole('button', { name: '确认删除', exact: true }).click();
   await confirmDelete.waitFor({ state: 'hidden' });
   await timeline.getByRole('button', { name: '空时段 09:00–10:00 · 学习' }).waitFor();
 
   expect(JSON.stringify({
     unconfiguredEntry, emptyPrefill, newSlotAnchors, copiedTags, nameFields, overflow,
-    initial, saved, restored: await observeDay(), path: new URL(page.url()).pathname,
+    initial, saved, deleteStep, returnedStep, restored: await observeDay(), path: new URL(page.url()).pathname,
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule.json');
 });
 
@@ -158,7 +170,8 @@ test('新建作息例外响应丢失后，恢复连接时保留草稿和原请�
   const failedReadDraft = await selectedTag.textContent();
   await retry.click();
   await editor.waitFor({ state: 'hidden' });
-  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).getByText('用餐', { exact: true });
+  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).locator('.day-timeline-fixed-title')
+    .filter({ hasText: /^用餐$/ });
   await revised.waitFor();
   const [first, replay] = attempts;
   expect(JSON.stringify({ pendingDraft, failedReadDraft, attempts: attempts.map(attempt => attempt.status),

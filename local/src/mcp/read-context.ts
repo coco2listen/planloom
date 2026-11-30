@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
+import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
@@ -106,9 +107,10 @@ export const stats = z.looseObject({
 });
 
 const channel = z.enum(["WEB", "MCP", "SYSTEM"]);
+const settingTypes = ["SCHEDULE_SETTING", "REPETITION_SETTING"] as const;
 const historyEntityType = z.enum([
   "GOAL", "TASK", "RULE", "ACTIVITY_TAG", "SCHEDULE_EXCEPTION", "REVIEW_SEQUENCE",
-  "DECISION", "SCHEDULE_SETTING", "REPETITION_SETTING",
+  "DECISION", ...settingTypes,
 ]);
 const fieldValue = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("TEXT"), text }),
@@ -170,7 +172,7 @@ export const history = z.looseObject({
       proposedChannel: channel, proposedClientLabel: text.nullable(),
     }).nullable(),
     proposal: z.looseObject({
-      pendingChangeId: id, changeType: text, status: z.enum(["PENDING", "APPLIED", "REJECTED", "INVALIDATED", "SUPERSEDED"]),
+      pendingChangeId: id, changeType: text, status: pendingChangeStatus,
       resolvedAt: timestamp.nullable(),
     }).nullable(),
     deletion: z.literal("PERMANENT").nullable(),
@@ -206,7 +208,15 @@ export function registerReadContextTools(server: McpServer) {
       entityId: z.union([id, z.literal("current")]).describe("Use current for SCHEDULE_SETTING or REPETITION_SETTING singletons."),
       before: text.optional().describe("Opaque nextCursor from the previous page."),
       limit: positive.max(200).optional().describe("Defaults to 50."),
-    }),
+    }).refine(({ entityType, entityId }) => {
+      const singleton = settingTypes.some(type => type === entityType);
+      return singleton === (entityId === "current");
+    }, { path: ["entityId"], error: "Use current for setting singletons and a decimal ID for other entities." })
+      .meta({
+        if: { properties: { entityType: { enum: settingTypes } } },
+        then: { properties: { entityId: { const: "current" } } },
+        else: { properties: { entityId: { not: { const: "current" } } } },
+      }),
     request: ({ entityType, entityId, ...query }) => ({
       path: queryPath(`/api/history/${entityType}/${entityId}`, query), responses: { 200: history },
     }),

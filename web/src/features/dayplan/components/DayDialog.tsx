@@ -1,20 +1,21 @@
-import { useLocation } from '@tanstack/react-router';
+import { useBlocker, useLocation } from '@tanstack/react-router';
 import { CircleX, X } from 'lucide-react';
 import { localPointForInstant } from '../../../lib/business-time';
 import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { ZodError } from 'zod';
 import { Dialog } from '../../../components/common/Dialog';
+import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import type { LocalDateTimeDTO, TimeRange } from '../../../types/business-time';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import type { TimeRangeDTO } from '../types/dayplan';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { readEditorSelection, restoreEditorSelection, type EditorSelection } from '../../../lib/editorDraft';
 import type { Problem } from '../../../types/api';
 import { taskStatuses } from '../../task/types/task';
-import { displayBusinessTime, displayRange, displayTime, formatLocal } from './DayFrame';
+import { displayBusinessTime, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import {
   checkDayRequestWorkspace, clearDayRequest, prepareDayRequest, trackDayRequest, useDayWorkspace,
   type DayCommandRecovery, type DayRequest,
@@ -92,6 +93,8 @@ export function DayRecoveryNotice({ recovery, resume }: { recovery: DayCommandRe
   </div>;
 }
 
+const openDaySurface = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
 export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   action: DayForm;
   close: () => void;
@@ -111,10 +114,19 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const savedSelection = useRef(action.editorDraft?.selection);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = useRef(false);
+  const resolvedEdits = useRef(false);
   const retry = useRef<DayRequest | null>(initialRequest ?? null);
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const openDialogsAtCancel = useRef<Set<Element> | null>(null);
   const [dirty, setDirty] = useState(Boolean(action.editorDraft?.data));
   const [discard, setDiscard] = useState(false);
+  const navigation = useBlocker({
+    shouldBlockFn: ({ current, next }) => !busy.current && !resolvedEdits.current && current.pathname !== next.pathname,
+    enableBeforeUnload: false,
+    disabled: !dirty || leaving,
+    withResolver: true,
+  });
   const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
   const [readError, setReadError] = useState(action.initialReadError ?? '');
   const [timerReplayRejected, setTimerReplayRejected] = useState(false);
@@ -147,15 +159,20 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }, [action.editorDraft, error]);
 
   function cancel() {
-    if (busy.current) return;
-    if (dirty && !discard) setDiscard(true);
-    else close();
+    if (busy.current || leaving) return;
+    if (dirty && !discard) {
+      setDiscard(true);
+      return;
+    }
+    openDialogsAtCancel.current = new Set(document.querySelectorAll(openDaySurface));
+    setLeaving(true);
   }
 
   async function finish(request: DayRequest, segmentDeleted = false) {
     await refresh(false, Boolean(action.readResult));
     clearDayRequest(scope, request);
     retry.current = null;
+    resolvedEdits.current = true;
     close();
     if (segmentDeleted) action.onTimerSegmentDeleted?.();
     else action.afterSave?.();
@@ -198,7 +215,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
+    if (leaving || blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
     let request = retry.current;
     busy.current = true;
     setSaving(true);
@@ -334,8 +351,14 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     if (selected) editor.selection = selected;
   }
 
-  return <Dialog title={action.title} close={cancel} busy={saving} className={action.dialogClassName}
-    restoreFocus={action.restoreFocus && (() => { action.restoreFocus?.(); return false; })}
+  return <><Dialog title={action.title} open={!leaving} close={cancel} onClosed={close} busy={saving} className={action.dialogClassName}
+    restoreFocus={() => {
+      const previouslyOpen = openDialogsAtCancel.current;
+      if (previouslyOpen && [...document.querySelectorAll(openDaySurface)].some(dialog => !previouslyOpen.has(dialog))) return false;
+      if (!action.restoreFocus) return true;
+      action.restoreFocus();
+      return false;
+    }}
     initialFocus={() => {
       if (action.confirmationNote) return cancelButton.current;
       const selected = savedSelection.current;
@@ -445,7 +468,18 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         disabled={saving}><X aria-hidden size={16} /></button>}
     </form>
     </FormProvider>
-  </Dialog>;
+  </Dialog>
+    <DesignAlert title="有未保存的修改" open={navigation.status === 'blocked'}
+      cancel="继续编辑" onCancel={navigation.status === 'blocked' ? navigation.reset : undefined}
+      action="放弃并离开" confirm={() => {
+        if (navigation.status !== 'blocked') return;
+        resolvedEdits.current = true;
+        close();
+        navigation.proceed();
+      }} danger>
+      离开后，本次输入将丢失。
+    </DesignAlert>
+  </>;
 }
 
 export function TagField({ tags, value }: { tags: ActivityTagVO[]; value?: string }) {

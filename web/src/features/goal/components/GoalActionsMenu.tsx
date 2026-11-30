@@ -1,6 +1,7 @@
 import { Ellipsis } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 
 export type GoalMenuDialog = {
@@ -29,6 +30,7 @@ export function GoalActionsMenu({ label, entries }: { label: string; entries: Go
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="panel goal-action-menu" align="end" sideOffset={4}
+          onPointerDownOutside={ignoreTriggerPointerOutside(trigger)}
           onCloseAutoFocus={event => {
             if (opening.current) event.preventDefault();
             opening.current = false;

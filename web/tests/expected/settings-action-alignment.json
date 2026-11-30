@@ -1,0 +1,80 @@
+[
+  {
+    "width": 320,
+    "rowInnerEdges": [
+      303
+    ],
+    "actionEdges": [
+      291
+    ],
+    "insets": {
+      "directoryCopy": 12,
+      "codexInstall": 12,
+      "claudeInstall": 12,
+      "serviceDiagnostics": 12,
+      "runtime": 12,
+      "changeLocation": 12
+    },
+    "overflow": 0,
+    "copiedFullPath": true,
+    "opensFullPath": true,
+    "editing": {
+      "controlsFit": true,
+      "inputWidth": 185,
+      "overflow": 0,
+      "pageOverflow": 0
+    }
+  },
+  {
+    "width": 390,
+    "rowInnerEdges": [
+      373
+    ],
+    "actionEdges": [
+      361
+    ],
+    "insets": {
+      "directoryCopy": 12,
+      "codexInstall": 12,
+      "claudeInstall": 12,
+      "serviceDiagnostics": 12,
+      "runtime": 12,
+      "changeLocation": 12
+    },
+    "overflow": 0,
+    "copiedFullPath": true,
+    "opensFullPath": true,
+    "editing": {
+      "controlsFit": true,
+      "inputWidth": 185,
+      "overflow": 0,
+      "pageOverflow": 0
+    }
+  },
+  {
+    "width": 1280,
+    "rowInnerEdges": [
+      1199
+    ],
+    "actionEdges": [
+      1187
+    ],
+    "insets": {
+      "directoryCopy": 12,
+      "codexInstall": 12,
+      "claudeInstall": 12,
+      "serviceDiagnostics": 12,
+      "runtime": 12,
+      "changeLocation": 12
+    },
+    "overflow": 0,
+    "copiedFullPath": true,
+    "opensFullPath": true,
+    "editing": {
+      "controlsFit": true,
+      "inputWidth": 200,
+      "overflow": 0,
+      "pageOverflow": 0
+    }
+  }
+]

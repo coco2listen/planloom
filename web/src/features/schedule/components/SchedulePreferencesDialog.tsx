@@ -16,10 +16,13 @@ import './SchedulePreferencesDialog.css';
 type Settings = Pick<SchedulePageVO, 'settings' | 'repetitionSettings'>;
 const fields = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'] as const;
 
-export function SchedulePreferencesDialog({ settings, repetitionSettings, suspended, readLatest, close, saved }: Settings & {
+export function SchedulePreferencesDialog({ settings, repetitionSettings, suspended, readLatest, open, close, onClosed, restoreFocus, saved }: Settings & {
   suspended: boolean;
   readLatest: () => Promise<Settings>;
+  open: boolean;
   close: () => void;
+  onClosed: () => void;
+  restoreFocus: () => boolean;
   saved: () => void;
 }) {
   const form = usePreferenceFields(settings);
@@ -193,7 +196,7 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
     : repetitionFailed || repetition.retry ? '重试复习间隔'
     : settingsRetry || (settingsFailed && !settingsConflict) ? '重试作息设置' : '保存';
 
-  return <Dialog title="时长与偏好" close={close} busy={busy} design>
+  return <Dialog title="时长与偏好" open={open} close={close} onClosed={onClosed} restoreFocus={restoreFocus} busy={busy} design>
     <form className="schedule-preference-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       <PreferenceFields form={form} disabled={suspended || busy || settingsSaved || !!settingsRetry || settingsConflict}
         status={settingsStatus && <UiStatusPill kind={settingsStatus} />} />

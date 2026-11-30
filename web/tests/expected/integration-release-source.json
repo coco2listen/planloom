@@ -1,5 +1,15 @@
 {
-  "unavailable": "无法确认",
+  "unavailable": {
+    "message": "发行版未知",
+    "retry": true
+  },
+  "recovered": {
+    "http": 200,
+    "display": "Planloom 0.0.1-local.old",
+    "inlineVersion": 0,
+    "inlineRetry": 0,
+    "inlineFeedbackHeight": 0
+  },
   "initial": {
     "display": "Planloom 0.0.1-local.old",
     "receipt": "0.0.1-local.old",

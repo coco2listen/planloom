@@ -29,7 +29,7 @@
     "businessDate": "2026-11-20",
     "hints": {
       "reachedBeforeTimer": true,
-      "notStartedBeforeTimer": 1,
+      "notStartedBeforeTimer": 0,
       "overtimeWhileRunning": true,
       "reachedWhileRunning": false,
       "overtimeAfterStop": false
@@ -57,7 +57,7 @@
     "copiedWorkspace": true
   },
   "viewportOverflow": {
-    "首次引导": [
+    "首页日计划": [
       0,
       0
     ],

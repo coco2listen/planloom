@@ -5,6 +5,10 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   await prepareWorkspace(page, service.url);
   await page.goto(service.url + '/settings?category=business-day');
   await page.getByRole('button', { name: '复制规划空间位置' }).waitFor();
+  const businessDay = page.getByRole('region', { name: '业务日期', exact: true });
+  const boundary = businessDay.getByRole('combobox', { name: '日界（整点）', exact: true });
+  const timeZone = businessDay.getByRole('combobox', { name: '业务时区', exact: true });
+  await boundary.waitFor();
   const actions = page.locator('.topbar-actions');
   async function measureOverflow() {
     const viewport = page.viewportSize()!;
@@ -30,7 +34,6 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     const problem = page.getByRole('alertdialog', { name: '数据库无法打开' });
     const reason = (await problem.ariaSnapshot()).replaceAll(service.userHome, '<隔离目录>');
     await problem.getByRole('button', { name: '关闭' }).click();
-    const businessDay = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
     const change = page.getByRole('button', { name: '更换位置' });
     await change.click();
     const form = page.getByRole('dialog', { name: '更换规划空间位置' });
@@ -48,7 +51,7 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
     await pending.getByRole('button', { name: '取消更换' }).click();
     await form.getByRole('button', { name: '取消', exact: true }).click();
     const currentQuery = new URL(page.url()).search;
-    const disabledBusinessWrite = await businessDay.isDisabled();
+    const disabledBusinessWrite = { boundary: await boundary.isDisabled(), timeZone: await timeZone.isDisabled() };
     await expect.soft(actions).toHaveScreenshot('topbar-connection-degraded.png', { maxDiffPixels: 8 });
     return { status: health.status, keys: Object.keys(health).sort(), http: read.status(), workspace: data.status,
       pathMatches: data.directory === service.workspace, reason,
@@ -57,9 +60,9 @@ test('数据库不可用时设置仍能显示原因，连接恢复后读回业�
   });
   await page.getByRole('button', { name: '已连接，刷新状态' }).waitFor();
   await page.getByRole('link', { name: '业务日期', exact: true }).click();
-  const readAgain = page.getByRole('region', { name: '业务日期', exact: true }).getByRole('button', { name: '修改', exact: true });
-  await readAgain.waitFor();
-  const resumed = await readAgain.isEnabled();
+  await boundary.and(page.locator(':enabled')).waitFor();
+  await timeZone.and(page.locator('input:enabled:not([readonly])')).waitFor();
+  const resumed = { boundary: await boundary.isEnabled(), timeZone: await timeZone.isEnabled() };
   await service.stopProcess();
   const disconnected = actions.getByRole('button', { name: '服务不可用，刷新状态', exact: true });
   await disconnected.waitFor();

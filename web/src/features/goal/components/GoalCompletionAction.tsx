@@ -1,5 +1,5 @@
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -106,7 +106,6 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
       if (!undo) void prepare();
     } else {
       menu?.close();
-      setPreview(undefined);
       idempotency.clear();
     }
   }

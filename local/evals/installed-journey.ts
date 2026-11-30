@@ -1,25 +1,23 @@
+import { evidenceDirectory, installationReceipt } from './evidence.ts'
 import { chromium } from '@playwright/test'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
 import { approvalTurn } from './codex-approval.ts'
 import { goalPlanningJourney } from './goal-planning-journey.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const [journey = 'installed-journey'] = process.argv.slice(2)
 if (!['installed-journey', 'goal-planning-journey', 'goal-creation-approval'].includes(journey)) {
   throw new Error('未知安装验收场景 ' + journey)
 }
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, journey + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, journey)
 
 await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))
@@ -45,11 +43,7 @@ await isolatedRoot(async root => {
     input: working + '\n',
     timeout: 60_000,
   })
-  if (install.status !== 0) throw new Error('安装入口退出 ' + (install.status ?? install.signal))
-  await writeFile(join(evidence, 'install.json'), install.stdout, { mode: 0o600 })
-  const installed = JSON.parse(install.stdout) as {
-    items: Array<{ client: string; kind: string; outcome: string }>;
-  }
+  const installed = await installationReceipt(install, evidence)
   const before = await readFile(configFile, 'utf8')
   if (before !== userConfig) throw new Error('安装后审批策略与预期不符')
   const codex = new CodexSession(service, working, join(programs, 'codex'))
@@ -83,8 +77,6 @@ await isolatedRoot(async root => {
       console.log('Verified ' + journey)
       return
     }
-    const studyTag = await prepareSchedule(service)
-    await service.data('/api/welcome/complete', { method: 'POST', body: { aiSkipped: false } })
     if (journey === 'goal-planning-journey') {
       const projection = await goalPlanningJourney(service, working, join(programs, 'codex'), evidence)
       await compareSnapshot(join(evals, 'expected/goal-planning-journey.snap'), evidence, {
@@ -95,6 +87,7 @@ await isolatedRoot(async root => {
       console.log('Verified ' + journey)
       return
     }
+    const studyTag = await prepareSchedule(service)
     const { goal: original } = await service.data<{ goal: GoalDetail }>('/api/goals', {
       method: 'POST', channel: 'MCP',
       body: {

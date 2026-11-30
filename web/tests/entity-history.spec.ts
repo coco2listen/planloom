@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test, templateFromLegacy } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
 
 type Entry = import('../src/features/audit/types/history').HistoryEntry
 type HistoryPage = import('../src/features/audit/types/history').HistoryPage
@@ -140,7 +138,7 @@ test('历史值反映真实字段类型及同操作的多字段变化', async ({
   expect(JSON.stringify(JSON.parse(normalize(observed)), null, 2) + '\n').toMatchSnapshot('entity-history-values.json')
 })
 
-test('任务、目标和规则用真实历史浮层读来源并继续加载', async ({ page, service }, info) => {
+test('任务内联历史与目标、规则历史浮层显示来源并支持追加记录', async ({ page, service }) => {
   const { data, createGoal, createTask, mcp } = await goalTestSession(page, service)
   const goalId = (await createGoal({ name: 'Java 后端', deadlineDate: '2027-02-28' })).goal.goal.goalId
   await data('PATCH', '/goals/' + goalId, { baseVersion: 0, deadlineDate: '2027-03-31' })
@@ -153,63 +151,61 @@ test('任务、目标和规则用真实历史浮层读来源并继续加载', as
   const ruleId = rule.rule?.ruleId ?? (await data('POST', '/pending-changes/' + rule.pendingChange.pendingChangeId + '/confirm')).target.id
   await data('PATCH', '/rules/' + ruleId, { baseVersion: 0, body: '数据库专项本周只安排复习。' })
   const scenarios = [
-    { route: '/goals/' + goalId, trigger: '变更历史', board: null, label: '更新目标' },
-    { route: '/tasks/' + task, trigger: '查看全部', board: null, label: '更新任务' },
-    { route: '/rules', trigger: '变更历史', board: 'rules_变体_变更历史', label: '修改正文' },
+    { route: '/goals/' + goalId, trigger: '变更历史', label: '更新目标' },
+    { route: '/tasks/' + task, trigger: '变更历史', label: '更新任务' },
+    { route: '/rules', trigger: '变更历史', label: '修改正文' },
   ];
   const overflow: { route: string; width: number; value: number[] }[] = []
-  const formal: { board: string; width: number; withinTolerance: boolean }[] = []
   const observed = []
   for (const scenario of scenarios) {
     await page.goto(service.url + scenario.route)
-    await page.getByRole('button', { name: scenario.trigger, exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: '变更历史' })
-    await dialog.getByText(new RegExp('^' + scenario.label)).first().waitFor()
-    const history = dialog.locator('.entity-history-list > li')
     const route = scenario.route.split('/')[1]
+    const task = route === 'tasks'
+    if (task) await page.getByLabel('更多任务信息', { exact: true }).click()
+    if (scenario.route === '/rules') await page.getByRole('button', { name: '数据库专项本周只安排复习。', exact: true }).click()
+    const trigger = task ? page.locator('.task-detail-history-entry > summary') : page.getByRole('button', { name: scenario.trigger, exact: true })
+    await trigger.click()
+    const surface = page.getByRole(task ? 'region' : 'dialog', { name: '变更历史' })
+    await surface.getByText(new RegExp('^' + scenario.label)).first().waitFor()
+    const history = surface.locator('.entity-history-list > li')
     const latest = await history.first().locator('.entity-history-source').textContent()
     const count = await history.count()
-    for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(size)
       await page.evaluate(() => document.fonts.ready.then(() => undefined))
-      overflow.push({ route, width: size.width, value: await dialog.evaluate(node => [
+      overflow.push({ route, width: size.width, value: await surface.evaluate(node => [
         document.documentElement.scrollWidth - document.documentElement.clientWidth, node.scrollWidth - node.clientWidth,
       ]) })
-      if (scenario.board) {
-        const folder = size.width === 1440 ? 'formal' : 'narrow-formal'
-        const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/' + scenario.board + '.png', import.meta.url)
-        const evidence = await variantEvidence(info, route + '-' + size.width, await page.screenshot({ animations: 'disabled' }),
-          await readFile(path), { top: 56 })
-        formal.push({ board: scenario.board, width: size.width, withinTolerance: evidence.differingPixels <= 7_000 })
-      }
     }
-    if (route === 'tasks') {
+    if (task) {
       const gate = Promise.withResolvers<void>()
       await page.route('**/api/history/TASK/*?before=*', async delayed => {
         const result = await delayed.fetch({ headers: { 'Sec-Fetch-Site': 'same-origin' }, maxRetries: 0 })
         await gate.promise
         await delayed.fulfill({ response: result })
       }, { times: 1 })
-      const more = dialog.getByRole('button', { name: '加载更多', exact: true })
+      const more = surface.getByRole('button', { name: '加载更多', exact: true })
+      await more.scrollIntoViewIfNeeded()
       await more.focus()
       await page.keyboard.press('Enter')
-      const loading = dialog.getByRole('button', { name: '正在加载…', exact: true })
+      const loading = surface.getByRole('button', { name: '正在加载…', exact: true })
       await loading.waitFor()
       const inProgress = await loading.evaluate(node => ({ focusStayed: node === document.activeElement,
-        disabled: node.getAttribute('aria-disabled'), items: node.closest('[role="dialog"]')?.querySelectorAll('.entity-history-list > li').length }))
+        disabled: node.getAttribute('aria-disabled'), items: node.closest('section')?.querySelectorAll('.entity-history-list > li').length,
+        scroll: window.scrollY }))
       gate.resolve()
       await history.getByText(/创建任务/).waitFor()
       const finalPage = await history.nth(count).evaluate(node => ({ focused: node === document.activeElement,
         text: node.querySelector('p')?.textContent }))
-      expect(JSON.stringify({ inProgress, finalPage }, null, 2) + '\n').toMatchSnapshot('entity-history-pagination-focus.json')
+      const { scroll, ...progress } = inProgress
+      const scrollDelta = (await page.evaluate(() => window.scrollY)) - scroll
+      expect(JSON.stringify({ inProgress: progress, finalPage, scrollDelta }, null, 2) + '\n').toMatchSnapshot('entity-history-pagination-focus.json')
     }
     observed.push({ route, latest, count, last: await history.last().locator('p').first().textContent(), viewed: await history.count() })
-    await dialog.getByRole('button', { name: '关闭', exact: true }).click()
+    if (task) await trigger.click()
+    else await surface.getByRole('button', { name: '关闭', exact: true }).click()
   }
   expect(JSON.stringify({ observed, overflow }, null, 2) + '\n').toMatchSnapshot('entity-history-browser.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('entity-history-formal.json')
-  }
 })
 
 test('计划配置、执行专用历史和重启不生成对象历史条目', async ({ page, service }) => {

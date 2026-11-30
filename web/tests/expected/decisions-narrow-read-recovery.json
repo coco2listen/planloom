@@ -1,18 +1,24 @@
 {
+  "empty": "还没有决策",
   "message": "暂时无法读取决策。",
   "focusAfterRetry": 1,
-  "readOnlyCopy": "由规划对话记录，页面不提供修改。已确认只表示规划结论已定，不是重大操作的真实确认；待处理决策不计入导航的待确认数量。",
+  "shownConclusion": "保留已经商定的范围。",
+  "taskVisit": {
+    "path": "tasks",
+    "status": 200
+  },
+  "returnedConclusion": "保留已经商定的范围。",
   "deleted": 200,
   "recovery": {
     "status": 404,
     "reason": "未找到目标",
     "retry": 1
   },
-  "returned": "/rules",
+  "returned": "#decisions",
   "confirmed": [
     "CONFIRMED",
     "保留已经商定的范围。",
-    0,
+    1,
     [
       "下次查阅原始记录？"
     ]

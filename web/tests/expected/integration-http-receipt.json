@@ -1,0 +1,34 @@
+{
+  "status": [
+    200,
+    [
+      [
+        "CODEX",
+        "UNKNOWN",
+        "UNPARSEABLE_OUTPUT",
+        "UNKNOWN",
+        "UNPARSEABLE_OUTPUT"
+      ],
+      [
+        "CLAUDE_CODE",
+        "UNKNOWN",
+        "UNPARSEABLE_OUTPUT",
+        "UNKNOWN",
+        "UNPARSEABLE_OUTPUT"
+      ]
+    ]
+  ],
+  "broken": [
+    500,
+    "INTEGRATION_INSTALLER_UNAVAILABLE"
+  ],
+  "retried": [
+    200,
+    [
+      {
+        "item": "CODEX MCP",
+        "outcome": "INSTALLED"
+      }
+    ]
+  ]
+}

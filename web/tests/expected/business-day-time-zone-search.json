@@ -1,0 +1,13 @@
+{
+  "chinese": "Europe/Paris · 中欧时间",
+  "iana": [
+    "Pacific/Honolulu · 夏威夷-阿留申时间"
+  ],
+  "selected": "Pacific/Honolulu · 夏威夷-阿留申时间",
+  "overflow": 0,
+  "afterEscape": {
+    "selection": "Pacific/Honolulu · 夏威夷-阿留申时间",
+    "focused": 1,
+    "canSave": true
+  }
+}

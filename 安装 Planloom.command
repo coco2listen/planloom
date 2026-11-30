@@ -30,6 +30,7 @@ if [[ -z "$node_path" ]]; then
   print -u2 -r -- 'RUNTIME_PATH_INVALID：找不到 Node 24。'
   exit 1
 fi
+"$node_path" "$release/local/bin/check-node.cjs" >/dev/null
 codex_path=$(program_path codex "${2:-}")
 claude_path=$(program_path claude "${3:-}")
 

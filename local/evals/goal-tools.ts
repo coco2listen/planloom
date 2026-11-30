@@ -1,16 +1,14 @@
-import { mkdir, mkdtemp } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const scenario = 'MCP-directed-goal-tools'
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(output, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(output, scenario + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, scenario)
 
 type JsonObject = Record<string, unknown>
 type Ref = { id: string }
@@ -36,7 +34,7 @@ await isolatedRoot(async root => {
   await mkdir(directory, { mode: 0o700 })
   await service.prepare(setupTime)
   try {
-    await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
+    await service.start(evaluationJar())
     await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const codex = new CodexSession(service, directory, process.env.PLANLOOM_EVAL_CODEX)

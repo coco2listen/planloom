@@ -1,10 +1,9 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
-import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Link, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { DeletionNoticeContext, DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Badge } from '../../../components/reui/badge';
 import { StickySidebar } from '../../../components/common/StickySidebar';
@@ -24,7 +23,8 @@ import { GoalPhasePanel } from '../components/GoalPhasePanel';
 import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
 import { GoalDeletionDialog } from '../components/GoalDeletionDialog';
 import { GoalPendingChanges, GoalPendingReviewResult } from '../components/GoalPendingChanges';
-import { GoalProgress } from '../components/GoalProgress';
+import { GoalInvestment } from '../components/GoalInvestment';
+import { GoalSummary } from '../components/GoalSummary';
 import { GoalTasks } from '../components/GoalTasks';
 import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
@@ -32,7 +32,6 @@ import type { GoalPendingChange } from '../types/pending-changes';
 import {
   goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
 } from '../types/goal';
-import { dateLabel, deadlineHint } from './goal-display';
 import { readGoalListView } from './goal-list-state';
 import './goal.css';
 import './goal-detail.css';
@@ -127,6 +126,7 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const notFound = detail.error instanceof ProblemError && detail.error.status === 404;
   if (!detail.data || notFound) {
     return <main className="page-frame goal-page goal-detail-page" aria-busy={detail.isFetching}>
+      <title>{notFound ? '未找到目标 · Planloom' : '目标 · Planloom'}</title>
       <nav aria-label="当前位置" className="goal-breadcrumb">
         <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
           <ChevronLeft size={14} aria-hidden="true" />目标
@@ -193,9 +193,18 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     }
   }
 
+  const reviewAction = pending.length > 0 && <Button type="button" size="sm" variant="outline" ref={reviewTrigger}
+    className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
+    disabled={reviewLocked} onClick={() => activeReview ? closeReview() : selectReview(initialSelection)}>
+    待确认变更 {pending.length}
+  </Button>;
+
   return <main className="page-frame goal-page goal-detail-page" data-goal-status={goal.status}>
+    <title>{`${goal.name} · 目标 · Planloom`}</title>
     <nav aria-label="当前位置" className="goal-breadcrumb">
-      <Link to="/goals" search={returnSearch} resetScroll={false}><ChevronLeft size={14} aria-hidden="true" />目标</Link>
+      <Link to="/goals" search={returnSearch} resetScroll={false} aria-label="返回目标列表">
+        <ChevronLeft size={14} aria-hidden="true" />目标列表
+      </Link>
     </nav>
     <ConnectionReadStatus time={detail.dataUpdatedAt} />
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
@@ -203,10 +212,13 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       <div className="goal-lifecycle-heading">
         <div className="goal-title-row">
           <h1 className="page-title" ref={heading} tabIndex={-1}>{goal.name}</h1>
-          {goal.status === 'ACTIVE' ? <span className="goal-detail-status">{goalStatuses[goal.status]}</span>
-            : <StatusBadge className="goal-badge" status={goal.status} detail>{goalStatuses[goal.status]}</StatusBadge>}
-          {goal.archivedAt && <StatusBadge className="goal-badge" status="ARCHIVED" detail>已归档</StatusBadge>}
+          <div className="goal-detail-meta">
+            <span className="goal-detail-label" data-kind="status">{goalStatuses[goal.status]}</span>
+            {goal.archivedAt && <span className="goal-detail-label">已归档</span>}
+            <span className="goal-detail-label" data-kind="priority" data-priority={goal.priority}>{priorities[goal.priority]}优先级</span>
+          </div>
         </div>
+        <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         <div className="goal-lifecycle-controls">
           <GoalLifecycleActions goalId={goalId} target={goalTarget} allowed={primaryActions} onApplied={onLifecycleApplied} />
           <GoalArchiveAction archive={archive} goal={goal} fallbackFocus={focusArchive} />
@@ -214,40 +226,27 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
             onLifecycleApplied(message);
             window.setTimeout(() => heading.current?.focus({ preventScroll: true }), 0);
           }} />
-          <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />
         </div>
-      </div>
-      <div className="goal-detail-meta">
-        <span className="goal-priority-pill">优先级 {priorities[goal.priority]}</span>
-        {goal.deadlineDate && <time className="goal-deadline-meta" dateTime={goal.deadlineDate}>截止 {dateLabel(goal.deadlineDate)}</time>}
-        {goal.deadlineHint && goal.deadlineHint.kind !== 'DAYS_LEFT' && <span className={goal.deadlineHint.kind === 'OVERDUE' ? 'goal-overdue' : 'muted'}>
-          {deadlineHint(goal.deadlineHint)}
-        </span>}
       </div>
     </header>
-    <GoalProgress progress={detail.data.progress} />
     <div className="goal-detail-grid">
       <div className="goal-detail-main">
-        <div className="goal-detail-main" role="region" aria-label="目标路线">
-          <section className="goal-route-section" aria-label="阶段路线">
-            <header className="goal-route-heading ui-theme">
-              <h2>{routeIsEmpty ? '阶段路线与里程碑' : '阶段路线'}</h2>
-              {pending.length > 0 && <Button type="button" size="sm" variant="pill-neutral" ref={reviewTrigger}
-                className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
-                disabled={reviewLocked}
-                onClick={() => activeReview ? closeReview() : selectReview(initialSelection)}>
-                待确认变更 {pending.length}
-              </Button>}
-            </header>
-            {phases.length === 0
-              ? <p className="muted">{routeIsEmpty ? '尚未规划阶段或里程碑' : '尚未规划阶段'}</p>
-              : <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
+        <GoalSummary goal={goal} />
+        {(!routeIsEmpty || pending.length > 0) && <div className="goal-detail-main" role="region" aria-label="目标路线">
+          {phases.length > 0
+            ? <section className="goal-route-section" aria-label="阶段路线">
+              <header className="goal-route-heading ui-theme">
+                <h2>阶段路线</h2>
+                {reviewAction}
+              </header>
+              <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
                 phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
-                onApplied={onLifecycleApplied} />} />}
-          </section>
-          {!routeIsEmpty && <Milestones goalId={goalId} phases={phases} milestones={milestones}
+                onApplied={onLifecycleApplied} />} />
+            </section>
+            : reviewAction && <div className="goal-route-heading ui-theme">{reviewAction}</div>}
+          {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones}
             pending={milestonesWithChanges} expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
-        </div>
+        </div>}
         <GoalTasks goalId={goalId} />
       </div>
       <StickySidebar className="goal-detail-sidebar" label="目标属性与变更历史">
@@ -258,8 +257,8 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
               focusSelection={focusReview} onSelect={selectReview} onClose={selection === 'summary' ? closeReview : closeSelectedReview}
               onResult={onReviewResult} onLockChange={setReviewLocked} />}
           </div>
-          <GoalAttributes key={'attributes-' + goalId} data={goal} />
-          <EntityHistory key={'history-' + goalId} type="GOAL" id={goalId} />
+          <GoalAttributes key={'attributes-' + goalId} data={goal} progress={detail.data.progress} />
+          <EntityHistory key={'history-' + goalId} type="GOAL" id={goalId} showChevron />
         </div>
       </StickySidebar>
     </div>
@@ -274,56 +273,53 @@ function initialReviewSelection(changes: GoalPendingChange[]) {
 }
 
 function GoalDetailLoading() {
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowSkeleton(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
   return <div className="goal-detail-loading">
     <p role="status" className="sr-only">正在读取目标…</p>
-    <Skeleton className="h-8 w-48" />
-    <Skeleton className="h-16 w-full" />
-    <div className="flex gap-4">
-      <Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" />
-    </div>
-    <Skeleton className="h-28 w-full" />
+    {showSkeleton && <>
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-16 w-full" />
+      <div className="flex gap-4">
+        <Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" /><Skeleton className="h-14 flex-1" />
+      </div>
+      <Skeleton className="h-28 w-full" />
+    </>}
   </div>;
 }
 
-function GoalAttributes({ data }: { data: GoalDetail['goal'] }) {
-  const [expanded, setExpanded] = useState(false);
+function GoalAttributes({ data, progress }: { data: GoalDetail['goal']; progress: GoalDetail['progress'] }) {
   const [impact, setImpact] = useState<string>();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const attributesId = useId();
-  return <section className="goal-detail-attributes">
+  const headingId = useId();
+  const empty = !data.currentLevel?.trim() && !data.resourceLimits?.trim() && !progress.totalInvestmentSeconds;
+  return <section className="goal-detail-attributes" data-empty={empty || undefined} aria-labelledby={headingId}>
     <div className="goal-edit-heading">
-      <h2><button className="goal-attribute-trigger" ref={trigger} type="button" aria-expanded={expanded}
-        aria-controls={attributesId} onClick={() => setExpanded(!expanded)}>目标属性</button></h2>
+      <h2 id={headingId}>目标属性</h2>
       {data.allowedActions.includes('UPDATE') && <GoalEditDialog title="编辑目标属性" triggerText="编辑目标属性"
-        triggerHidden={!expanded} onResume={() => setExpanded(true)}
         target={{ kind: 'goal', id: data.goalId }} data={data} goalId={data.goalId}
-        onSaved={({ impact }) => {
-          setImpact(impact);
-          if (impact) setExpanded(true);
-        }} />}
+        onSaved={({ impact }) => setImpact(impact)} />}
     </div>
-    <div className="goal-attribute-content" id={attributesId} hidden={!expanded}>
+    <div className="goal-attribute-content">
       <dl className="goal-attributes">
-        <Attribute label="说明" value={data.description} />
-        <Attribute label="期望成果" value={data.expectedOutcome} />
-        <Attribute label="完成标准" value={data.completionCriteria} locked={data.status === 'COMPLETED'} />
         <Attribute label="当前水平" value={data.currentLevel} />
         <Attribute label="资源限制" value={data.resourceLimits} />
-        <Attribute label="优先级" value={priorities[data.priority]} />
-        <Attribute label="截止日期" value={data.deadlineDate ? dateLabel(data.deadlineDate) : null} />
+        <GoalInvestment total={progress.totalInvestmentSeconds} month={progress.monthInvestmentSeconds} />
       </dl>
       {impact && <Feedback>{impact}</Feedback>}
-      <button className="goal-attribute-trigger" type="button" onClick={() => {
-        setExpanded(false);
-        trigger.current?.focus();
-      }}>收起属性</button>
     </div>
   </section>;
 }
 
-function Attribute({ label, value, locked }: { label: string; value: string | null; locked?: boolean }) {
-  return <div><dt>{label}</dt><dd className={value ? undefined : 'muted'}>
-    {value || '未填写'}{locked && <span className="text-muted-foreground"> · 已锁定</span>}
+function Attribute({ label, value }: { label: string; value: string | null }) {
+  const content = value?.trim() ?? '';
+  if (!content) return null;
+  const paragraphs = content.split(/\r?\n[^\S\r\n]*\r?\n/);
+  const stacked = content.length > 24 || content.includes('\n');
+  return <div className="goal-attribute-field" data-stacked={stacked || undefined}><dt>{label}</dt><dd>
+    {paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
   </dd></div>;
 }
 
@@ -343,7 +339,6 @@ function Milestones({ goalId, phases, milestones, pending, expanded, onToggle, o
 }) {
   return <section className="goal-milestone-section" aria-labelledby="goal-milestone-title">
     <h2 id="goal-milestone-title">里程碑</h2>
-    {milestones.length === 0 && <p className="muted">尚未规划里程碑</p>}
     {milestones.map((milestone, index) => <MilestoneDetails key={milestone.milestoneId}
       goalId={goalId} phases={phases} milestones={milestones} milestone={milestone}
       pending={pending.has(milestone.milestoneId)} open={expanded[milestone.milestoneId] ?? index === 0}
@@ -385,8 +380,8 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
     <div className="goal-milestone-overview">
       <button type="button" className="goal-milestone-toggle" id={triggerId} aria-controls={bodyId}
         aria-expanded={open} onClick={onToggle}>
-        <ChevronRight className="goal-milestone-chevron" size={14} aria-hidden="true" />
         <strong>{milestone.name}</strong>
+        <ChevronRight className="goal-milestone-chevron" size={14} aria-hidden="true" />
       </button>
       <div className="goal-milestone-status">
         {milestone.status === 'NOT_ACHIEVED'

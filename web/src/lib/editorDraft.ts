@@ -1,4 +1,4 @@
-import { useGetHealth } from '../features/settings/api/health';
+import { useGetHealth } from '../app/service-health';
 import { getPlanningSpace, useGetPlanningSpace } from '../features/setup/api/setup';
 
 export function useEditorPlanningSpace() {

@@ -7,10 +7,6 @@ import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.goal.model.entity.Goal;
-import com.planloom.goal.model.vo.PhaseSwitchPreviewVO.ProposalVO;
-import com.planloom.goal.service.OutcomeEvidenceReadService;
-import com.planloom.goal.service.OutcomeEvidenceReadService.Check;
 import com.planloom.pendingchange.mapper.PendingChangeMapper;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Filter;
@@ -29,9 +25,11 @@ import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import com.planloom.pendingchange.model.vo.PendingChangeTargetVO;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
+import com.planloom.pendingchange.service.PendingChangeExecutor.PendingDisplay;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -63,7 +61,6 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     private final IdentifierGenerator ids;
     private final ObjectMapper json;
     private final Clock clock;
-    private final OutcomeEvidenceReadService evidence;
     private final List<PendingChangeExecutor<?, ?>> executors;
 
     /**
@@ -288,35 +285,13 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     private List<PendingChangeVO> views(List<PendingChange> changes, boolean mcp) {
         Context context = context(changes);
         Map<Long, PendingChangePreviewVO> previews = HashMap.newHashMap(changes.size());
+        Map<Long, PendingChangeBlockReason> blocks = HashMap.newHashMap(changes.size());
         changes.stream().collect(Collectors.groupingBy(PendingChange::changeType))
-            .forEach((type, group) -> project(executor(type), group, previews));
-        List<Long> phases = changes.stream().filter(change -> change.status() == PendingChangeStatus.PENDING
-            && change.changeType() == PendingChangeType.PHASE_SWITCH)
-            .flatMap(change -> completingPhases((ProposalVO)previews.get(change.id())).stream()).distinct().toList();
-        Map<Long, List<Check>> checks = evidence.forPhases(phases);
+            .forEach((type, group) -> project(executor(type), group, context, previews, blocks));
         return changes.stream().map(change -> {
-            PendingChangePreviewVO preview = previews.get(change.id());
             Observation current = context.objects().get(change.id());
-            PendingChangeBlockReason block = phaseSwitchBlock(change, current, preview, checks);
-            return view(change, preview, current.stale(), block, mcp, context);
+            return view(change, previews.get(change.id()), current.stale(), blocks.get(change.id()), mcp, context);
         }).toList();
-    }
-
-    private static PendingChangeBlockReason phaseSwitchBlock(PendingChange change, Observation current,
-        PendingChangePreviewVO preview, Map<Long, List<Check>> checks) {
-        if (change.changeType() != PendingChangeType.PHASE_SWITCH || change.status() != PendingChangeStatus.PENDING) {
-            return null;
-        }
-        if (!Goal.Status.ACTIVE.name().equals(current.goalStatus())) {
-            return PendingChangeBlockReason.GOAL_NOT_ACTIVE;
-        }
-        return completingPhases((ProposalVO)preview).stream()
-            .flatMap(id -> checks.getOrDefault(id, List.of()).stream()).anyMatch(item -> !item.valid())
-                ? PendingChangeBlockReason.EVIDENCE_MISSING : null;
-    }
-
-    private static List<Long> completingPhases(ProposalVO preview) {
-        return preview.phaseSwitch().complete().stream().map(item -> Long.valueOf(item.phase().id())).toList();
     }
 
     private static <V extends PendingChangePreviewVO> V store(PendingChangeExecutor<?, V> executor,
@@ -389,12 +364,23 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     }
 
     private <P, V extends PendingChangePreviewVO> void project(PendingChangeExecutor<P, V> executor,
-        List<PendingChange> changes, Map<Long, PendingChangePreviewVO> output) {
+        List<PendingChange> changes, Context context, Map<Long, PendingChangePreviewVO> output,
+        Map<Long, PendingChangeBlockReason> blocks) {
         List<V> stored = changes.stream()
             .map(change -> json.readValue(change.preview(), executor.previewType())).toList();
         List<V> displayed = executor.displayAll(stored);
+        List<PendingDisplay<V>> pending = new ArrayList<>();
         for (int index = 0; index < changes.size(); index++) {
-            output.put(changes.get(index).id(), displayed.get(index));
+            PendingChange change = changes.get(index);
+            V preview = displayed.get(index);
+            output.put(change.id(), preview);
+            if (change.status() == PendingChangeStatus.PENDING) {
+                pending
+                    .add(new PendingDisplay<>(change.id(), context.objects().get(change.id()).goalStatus(), preview));
+            }
+        }
+        if (!pending.isEmpty()) {
+            blocks.putAll(executor.displayBlocks(pending));
         }
     }
 

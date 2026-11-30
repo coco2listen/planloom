@@ -1,20 +1,170 @@
 {
-  "wide": {
-    "actionsOnSameRow": true,
-    "actionsBelowInputs": false,
-    "editor": {
-      "overflow": 0,
-      "fitsViewport": true
-    },
+  "lifeLayout": {
+    "panelPadding": [
+      17,
+      17
+    ],
+    "rightEdgeOffsets": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "closeIconOffset": [
+      0,
+      0
+    ],
+    "sectionGaps": [
+      16,
+      16,
+      16
+    ],
+    "timesOnSameRow": true,
+    "operationsWidthDifference": 0,
+    "footerRowOffsets": [
+      0,
+      0
+    ],
+    "footerFitsViewport": true,
+    "fitsViewport": true,
+    "reachesBottom": false,
+    "editorOverflow": 0,
     "pageOverflow": 0
   },
-  "narrow": {
-    "actionsOnSameRow": true,
-    "actionsBelowInputs": true,
-    "editor": {
-      "overflow": 0,
-      "fitsViewport": true
+  "taskLayouts": {
+    "1280×720": {
+      "panelPadding": [
+        17,
+        17
+      ],
+      "rightEdgeOffsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "closeIconOffset": [
+        0,
+        0
+      ],
+      "sectionGaps": [
+        16,
+        16,
+        16
+      ],
+      "timesOnSameRow": true,
+      "operationsWidthDifference": 0,
+      "footerRowOffsets": [
+        0,
+        0,
+        0
+      ],
+      "footerFitsViewport": true,
+      "fitsViewport": true,
+      "reachesBottom": false,
+      "editorOverflow": 0,
+      "pageOverflow": 0
     },
-    "pageOverflow": 0
-  }
+    "768×620": {
+      "panelPadding": [
+        17,
+        17
+      ],
+      "rightEdgeOffsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "closeIconOffset": [
+        0,
+        0
+      ],
+      "sectionGaps": [
+        16,
+        16,
+        16
+      ],
+      "timesOnSameRow": true,
+      "operationsWidthDifference": 0,
+      "footerRowOffsets": [
+        0,
+        0,
+        0
+      ],
+      "footerFitsViewport": true,
+      "fitsViewport": true,
+      "reachesBottom": false,
+      "editorOverflow": 0,
+      "pageOverflow": 0
+    },
+    "390×620": {
+      "panelPadding": [
+        27,
+        27
+      ],
+      "rightEdgeOffsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "closeIconOffset": [
+        0,
+        0
+      ],
+      "sectionGaps": [
+        16,
+        16,
+        29
+      ],
+      "timesOnSameRow": true,
+      "operationsWidthDifference": 0,
+      "footerRowOffsets": [
+        0,
+        0,
+        0
+      ],
+      "footerFitsViewport": true,
+      "fitsViewport": true,
+      "reachesBottom": true,
+      "editorOverflow": 0,
+      "pageOverflow": 0
+    },
+    "320×430": {
+      "panelPadding": [
+        25.5,
+        25.5
+      ],
+      "rightEdgeOffsets": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "closeIconOffset": [
+        0,
+        0
+      ],
+      "sectionGaps": [
+        16,
+        16,
+        29
+      ],
+      "timesOnSameRow": true,
+      "operationsWidthDifference": 0,
+      "footerRowOffsets": [
+        0,
+        0,
+        0
+      ],
+      "footerFitsViewport": true,
+      "fitsViewport": true,
+      "reachesBottom": true,
+      "editorOverflow": 0,
+      "pageOverflow": 0
+    }
+  },
+  "endWheelVisible": true,
+  "focusedCell": "基础模板 12:00 – 13:00 用餐"
 }

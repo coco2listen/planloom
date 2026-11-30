@@ -148,6 +148,19 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
   const firstTick = await timerOutput()
   await page.clock.runFor(3100)
   results['运行中'] = [firstTick, await timerOutput()]
+  const ring = page.getByRole('progressbar', { name: '执行时间进度', exact: true })
+  const ringOutput = () => ring.evaluate(element => ({
+    percent: element.getAttribute('aria-valuenow'),
+    description: element.getAttribute('aria-valuetext'),
+    overtime: element.getAttribute('data-overtime'),
+  }))
+  await page.clock.pauseAt(new Date('2026-11-20T04:05:01Z'))
+  await page.clock.runFor(1000)
+  const halfProgress = await ringOutput()
+  await page.clock.fastForward('06:00')
+  await page.clock.runFor(1000)
+  results['进度环'] = [halfProgress, await ringOutput()]
+  await page.clock.resume()
   await service.setClock('2026-11-20T04:10:00Z')
   await loseReceipt('停止', '/api/execution-segments/' + segment + '/stop', '现在停止', /^(开始|继续)计时$/)
   const versions = await session.data('GET', target + '/plan-versions')
@@ -566,7 +579,7 @@ test('已归因的原发布请求接续到后来合法编辑的正式计划', as
   await page.getByRole('button', { name: '发布草稿', exact: true }).click()
   await page.getByRole('button', { name: '确认发布', exact: true }).click()
   await page.waitForURL(service.url + dayPage)
-  await page.getByText('正式计划 · 第 2 版', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '版本历史', exact: true }).waitFor()
   const versions = await session.data('GET', target + '/plan-versions')
   expect(JSON.stringify({
     responses, focus: await focus(page),
@@ -858,11 +871,10 @@ test('新规划空间同日期可以独立发布，回到原空间才接续原�
     mode: 'NEW', directory: join(service.userHome, 'independent-workspace'), deleteOldDirectory: false,
   })
   await service.restartInitialized()
-  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  await page.getByText('此业务日期没有待审核草稿。', { exact: true }).waitFor({ timeout: 25_000 })
   const setupTab = await page.context().newPage()
   const secondSession = await goalTestSession(setupTab, service)
   const secondDraft = await seedDraft(secondSession)
-  await page.waitForURL(service.url + '/goals')
   await page.getByRole('link', { name: '日计划', exact: true }).click()
   await page.getByRole('button', { name: '后一天', exact: true }).click()
   await page.getByRole('link', { name: '审阅草稿', exact: true }).click()

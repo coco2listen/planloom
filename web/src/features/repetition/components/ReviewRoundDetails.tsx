@@ -1,7 +1,7 @@
 import { ChevronDown, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ReviewRoundVO } from '../../dayplan/types/dayplan';
-import { displayRange } from '../../dayplan/components/DayFrame';
+import { displayRange } from '../../../lib/business-time';
 
 export function reviewRoundAnchor(review: { reviewSequenceId: string; round: number }) {
   return `review-round-${review.reviewSequenceId}-${review.round}`;

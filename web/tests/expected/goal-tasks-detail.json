@@ -8,6 +8,7 @@
     "验证签名 | 阶段：发布准备 | 里程碑：制品已签名 | 待办"
   ],
   "firstProgress": "1 / 5",
+  "duplicateProgress": 0,
   "openedTask": "shared",
   "plainRows": [
     "签名发布制品 | 待办",

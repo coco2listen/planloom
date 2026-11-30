@@ -1,5 +1,7 @@
 .task-detail-section.task-review-panel { padding: 15px 15px 11px; gap: 6px; }
 
+.task-review-next { margin-inline-start: auto; font-size: var(--text-sm); text-align: end; }
+
 .task-review-explanation {
   padding-inline: 10px;
   font-size: var(--text-sm);
@@ -7,8 +9,7 @@
 }
 
 .task-review-explanation summary { min-height: 28px; }
-.task-review-explanation p { color: var(--color-muted-foreground); }
-.task-review-panel > small, .task-review-explanation p { font-size: var(--text-sm); line-height: 18px; }
+.task-review-explanation p { color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: 18px; }
 
 .task-review-sequence { display: grid; gap: 8px; }
 .task-review-sequence-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
@@ -18,7 +19,7 @@
 
 .task-review-sequence li {
   display: grid;
-  grid-template-columns: 48px 64px minmax(0, 1fr) max-content;
+  grid-template-columns: 48px minmax(0, 1fr) max-content;
   gap: 4px 10px;
   align-items: center;
   min-height: 35px;
@@ -30,7 +31,6 @@
 .task-review-sequence li:focus-visible { outline: 2px solid var(--color-ring); outline-offset: -2px; }
 .task-review-sequence li:first-child { min-height: 34px; }
 .task-review-sequence li strong { font-weight: var(--font-weight-medium); }
-.task-review-sequence .task-review-confirm-hint { min-height: 36px; font-size: var(--text-sm); line-height: 18px; }
 .task-review-actions > button { min-height: 32px; }
 .task-review-sequence .task-review-actions > .button { padding-inline: 14px; }
 .task-review-sequence .task-detail-edit { min-height: 32px; padding-inline: 10px; font-size: var(--text-sm); }
@@ -40,5 +40,5 @@
 .task-review-editor-note { padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-info-soft); }
 
 @media (max-width: 380px) {
-  .task-review-sequence li { grid-template-columns: auto auto; padding-block: 4px; }
+  .task-review-sequence li { grid-template-columns: max-content minmax(0, 1fr); padding-block: 4px; }
 }

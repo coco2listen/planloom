@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { expect, test } from 'vitest';
+import { inspectLaunchJob } from '../dist/launchd.js';
 
 const cli = fileURLToPath(new URL('../dist/planloom.js', import.meta.url));
 const domain = 'gui/' + process.getuid();
@@ -64,17 +65,24 @@ async function runProbe(kind) {
     if (kind === 'start-stop') return { start: await run('start'), status: await run('status'), stop: await run('stop') };
     launchctl('bootstrap', domain, config);
     launchctl('kickstart', target);
-    for (let count = 0; count < 50; count++) {
-      if (await fetch('http://127.0.0.1:' + port + '/api/health').then(response => response.ok, () => false)) break;
+    const deadline = Date.now() + 5_000;
+    let ready = false;
+    while (Date.now() < deadline) {
+      ready = await fetch('http://127.0.0.1:' + port + '/api/health', {
+        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      }).then(response => response.ok, () => false);
+      if (ready) break;
       await delay(100);
     }
+    if (!ready) throw new Error(kind + '：健康探测 5 秒内未就绪');
     return { status: await run('status'), stop: await run('stop') };
   } finally {
     try {
-      const job = launchctl('print', target);
-      if (job.includes(config)) {
+      const job = inspectLaunchJob(target, [config], 15_000);
+      if (job === undefined) throw new Error(kind + '：无法核对隔离 launchd 作业');
+      if (job?.path === config) {
         try {
-          if (/\n\tpid = \d+\n/u.test(job)) launchctl('kill', 'SIGKILL', target);
+          if (job.pid) launchctl('kill', 'SIGKILL', target);
         } finally {
           launchctl('bootout', target);
         }

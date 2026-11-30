@@ -5,9 +5,9 @@ info:
   summary: Planloom 本机服务的 HTTP 接口设计契约
   description: |
     Planloom 本机服务的 HTTP 接口设计文档。Web、Spring Boot 与 MCP 在开发前评审确认后，分别参照实现（ADR 0014）。
-    1.0.0 已于 2026-11-19 按 ADR 0006 的原冻结标准冻结（tag `contract-v1.0.0`，对账见 `.scratch/planloom-clarify/issues/20-contract-freeze.md`）。
-    首次引导改版按其 spec 由独立智能体评审。其余契约变更须经 HITL 确认。编辑本文档时可在 `docs/contracts/` 下手动运行 `npm run lint`。
-    全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
+    1.0.0 已于 2026-11-19 按 ADR 0006 的原冻结标准冻结（tag `contract-v1.0.0`，对账见 https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/20-contract-freeze.md）。
+    契约变更须经 HITL 确认。编辑本文档时可在 `docs/contracts/` 下手动运行 `npm run lint`。
+    规则和设计流程见同目录的 `conventions.md`。
 
     全局约定：
     - 路径前缀 `/api/`，不带版本段；资源名复数 kebab-case。
@@ -18,9 +18,9 @@ info:
       渠道与适用的 CSRF 校验通过后，PID 不符的请求返回 409 `SERVICE_PROCESS_CHANGED`，不分派操作。无该头的请求沿用原语义。
       作息模板保存沿用其 `VERSION_CONFLICT`。MCP 沿用现有令牌和渠道规则。上述进程条件是全局请求级响应。
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
+      请求通过前置检查后，MVC 层返回 405 `METHOD_NOT_ALLOWED` 或 415 `UNSUPPORTED_MEDIA_TYPE` 时保留协议响应头。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
       写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
-      幂等键例外：完成首次引导（`completeWelcome`）按已持久化的完成状态保证自然幂等，不带 `Idempotency-Key`。
       安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）
       不与数据库事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全。外部操作失败或
       结果无法确认时重新读取真实状态，不宣称成功。重启本地服务（`restartLocalService`）在同一进程合并重复请求，也不带幂等键。
@@ -68,7 +68,7 @@ servers:
   - url: /
 tags:
   - name: setup
-    description: 规划空间与首次引导
+    description: 规划空间
   - name: dayplan
     description: 日计划、草稿、正式计划、计划版本
   - name: execution
@@ -1276,7 +1276,7 @@ paths:
       - execution
       operationId: updatePlanItemDisposition
       summary: 写入计划项处置意愿（MCP）
-      description: MCP only; the only execution-side write MCP may perform (04 Q8). Shares the execution layer version and field conflict detection with Web.
+      description: MCP only; updates a plan item disposition (04 Q8). Shares the execution layer version and field conflict detection with Web.
       x-mcp-tool: update_plan_item_disposition
       security:
       - mcpBearer: []
@@ -1340,7 +1340,7 @@ paths:
       - execution
       operationId: updatePlanItemExecutionStatus
       summary: 修改计划项执行状态
-      description: Status is a field of the execution layer. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
+      description: Status is a field of the execution layer and can change on any plan date. With a running timer on this item, stopRunningSegmentId must name it; stopping uses the server time in the same transaction. NOT_STARTED is rejected while valid segments exist. A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. Moving a plan item to IN_PROGRESS also requires any linked task to still exist in current work, including a review item.
       security:
       - csrfHeader: []
       parameters:
@@ -1396,7 +1396,6 @@ paths:
         '422':
         - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
         '500':
         - INTERNAL_ERROR
         '503':
@@ -1447,7 +1446,7 @@ paths:
       - execution
       operationId: completePlanItemWithTask
       summary: 标为已完成并同时确认任务完成
-      description: 'One transaction: stop the bound timer if needed, set COMPLETED, confirm the linked task through the task Service (incomplete subtasks are shown by the preview; a review sequence starts when the task needs review). Never an internal HTTP call or another module Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it (ticket 49 Q3).'
+      description: 'One transaction: stop the bound timer if needed, set COMPLETED on any plan date, confirm the linked task through the task Service (incomplete subtasks are shown by the preview; a review sequence starts when the task needs review). Never an internal HTTP call or another module Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it (ticket 49 Q3).'
       security:
       - csrfHeader: []
       parameters:
@@ -1503,7 +1502,6 @@ paths:
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
         - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
         - NOT_LINKED_TO_TASK
         '500':
         - INTERNAL_ERROR
@@ -1515,7 +1513,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
+      description: Server time on any plan date. The actual start determines the segment business date. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
       security:
       - csrfHeader: []
       parameters:
@@ -1575,7 +1573,6 @@ paths:
         '422':
         - REFERENCE_INVALID
         - IDEMPOTENCY_KEY_REUSED
-        - START_OUTSIDE_BUSINESS_DATE
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
@@ -1645,7 +1642,7 @@ paths:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work.
+      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work. Schedule-backed activities can start on any date. Their segments use the actual start business date.
       security:
       - csrfHeader: []
       parameters:
@@ -2408,6 +2405,63 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/schedule-activities:
+    post:
+      tags:
+      - execution
+      operationId: ensureScheduleActivity
+      summary: 准备作息卡执行记录
+      description: Returns the activity for the schedule card or creates it without changing the formal plan. The card must match an effective non-sleep schedule range on its owner date. Existing records can be retrieved after the schedule changes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleActivityDTO'
+      responses:
+        '200':
+          description: Existing or newly created activity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '410':
+        - RESOURCE_DELETED
+        '422':
+        - INVALID_TIME_RANGE
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/days/{businessDate}/unplanned-activities:
     post:
       tags:
@@ -2521,7 +2575,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task.
+      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task. Schedule-backed activities only accept note changes.
       security:
       - csrfHeader: []
       parameters:
@@ -2582,6 +2636,7 @@ paths:
         - NOT_LINKED_TO_TASK
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
+        - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4113,7 +4168,7 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/GoalSort'
-        description: Default PRIORITY (then deadline ascending, no deadline last).
+        description: Default PRIORITY (then deadline ascending, no deadline last). CREATED_AT sorts by creation time, newest first.
       responses:
         '200':
           description: Success.
@@ -10497,7 +10552,7 @@ paths:
       - settings
       operationId: listTimeZones
       summary: 列出业务时区候选
-      description: 'Time zone candidates for setup and the business day settings dialog, from java.time ZoneId.getAvailableZoneIds(). offsetMinutes is the offset at the server current time for display only and is not a fixed yearly offset; displayName is the Chinese display name. Clients submit and the backend computes with zoneId only, never with a display name or offset (ticket 52 Q9). Available before initialization.'
+      description: 'Time zone candidates for the business day settings dialog, from java.time ZoneId.getAvailableZoneIds(). offsetMinutes is the offset at the server current time for display only and is not a fixed yearly offset; displayName is the Chinese display name. Clients submit and the backend computes with zoneId only, never with a display name or offset (ticket 52 Q9). Available when the planning space is unavailable.'
       security:
       - {}
       responses:
@@ -10880,91 +10935,6 @@ paths:
         - REQUEST_REJECTED
         '409':
         - PLANNING_SPACE_RELOCATION_CHANGED
-  /api/welcome:
-    get:
-      tags: [setup]
-      operationId: getWelcomeProgress
-      summary: 读取首次引导
-      description: 读取当前规划空间的首次引导进度。`completedAt` 为 null 时表示引导尚未完成。
-      security:
-      - {}
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WelcomeProgressVOResult'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/welcome/complete:
-    post:
-      tags: [setup]
-      operationId: completeWelcome
-      summary: 完成首次引导
-      description: |
-        首次完成需要已保存的业务日期配置和作息基础模板、可用的规划空间数据库，以及已在记录的项目目录中安装 MCP
-        和 Skill 的同一个客户端。实时安装检查在写事务外完成，写事务复核数据库条件并保存服务端完成时刻。
-        尚未达到完成条件时拒绝写入。请求中的 `aiSkipped` 是兼容字段，新记录固定保存为 false。
-        已完成时直接返回原有进度，包括旧版保存的跳过标记和完成时刻。
-      security:
-      - csrfHeader: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CompleteWelcomeDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WelcomeProgressVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - WELCOME_STEP_INVALID
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/integrations:
     get:
       tags:
@@ -11422,36 +11392,6 @@ components:
         deleteOldDirectory:
           type: boolean
           description: True only for NEW with confirmed removal of the old directory.
-    CompleteWelcomeDTO:
-      type: object
-      additionalProperties: false
-      required: [aiSkipped]
-      properties:
-        aiSkipped:
-          type: boolean
-          description: 兼容旧版客户端所需的字段，首次完成仍须通过 AI 集成检查。
-    WelcomeProgressVO:
-      type: object
-      additionalProperties: false
-      required: [aiSkipped, completedAt]
-      properties:
-        aiSkipped:
-          type: [boolean, 'null']
-          description: 已保存的历史 AI 集成跳过标记，尚未记录时为 null，新完成时为 false。
-        completedAt:
-          type: [string, 'null']
-          format: date-time
-          description: 服务端记录的 UTC 完成时刻，尚未完成时为 null。
-    WelcomeProgressVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/WelcomeProgressVO'
     SaveScheduleTemplateDTO:
       type: object
       additionalProperties: false
@@ -12813,6 +12753,23 @@ components:
           type: integer
           format: int64
           minimum: 0
+    CreateScheduleActivityDTO:
+      type: object
+      required: [activityTagId, timeRange]
+      properties:
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        timeRange:
+          type: object
+          required: [startAt, endAt]
+          properties:
+            startAt:
+              type: string
+              format: date-time
+            endAt:
+              type: string
+              format: date-time
     CreateUnplannedActivityDTO:
       type: object
       description: timeRange is optional so an activity can be created before a timer is started (ticket 48 Q27).
@@ -13172,6 +13129,11 @@ components:
         businessDate:
           type: string
           format: date
+          description: Business date of the actual start.
+        ownerBusinessDate:
+          type: string
+          format: date
+          description: The formal plan or schedule card business date, present when it differs from businessDate.
         startedAt:
           type: string
           format: date-time
@@ -13676,6 +13638,9 @@ components:
           description: Activity version, also the version domain of its disposition.
         name:
           type: string
+        scheduleTimeRange:
+          $ref: '#/components/schemas/TimeRange'
+          description: Origin range for an activity on a schedule card.
         activityTag:
           $ref: '#/components/schemas/ActivityTagRefVO'
         task:
@@ -13752,6 +13717,11 @@ components:
           description: Items of the current (or, when frozen, final) plan version.
         unplannedActivities:
           type: array
+          items:
+            $ref: '#/components/schemas/UnplannedActivityVO'
+        scheduleActivities:
+          type: array
+          description: Materialized execution and notes for schedule cards on this date.
           items:
             $ref: '#/components/schemas/UnplannedActivityVO'
         statusCounts:
@@ -14383,7 +14353,7 @@ components:
           $ref: '#/components/schemas/ExecutionSegmentVO'
     DayReviewSummaryVO:
       type: object
-      description: Four statistics measures (04 Q13); unfinished segments are not counted.
+      description: Four statistics measures (04 Q13). Completed, valid segments contribute to the business date of their actual start.
       required:
       - plannedMinutes
       - plannedActualSeconds
@@ -14432,6 +14402,7 @@ components:
         item:
           $ref: '#/components/schemas/DayPlanItemVO'
         actualMinusPlannedSeconds:
+          description: Cumulative actual time on the original plan item minus its planned duration.
           type:
           - integer
           - 'null'
@@ -14560,7 +14531,7 @@ components:
         message:
           type: string
         data:
-          oneOf:
+          anyOf:
           - $ref: '#/components/schemas/PlanItemWriteResultVO'
           - type: 'null'
     PlanVersionPageVOResult:
@@ -14756,6 +14727,7 @@ components:
       - PRIORITY
       - DEADLINE
       - UPDATED_AT
+      - CREATED_AT
       - INVESTMENT
       - NAME
     TaskSort:
@@ -15671,6 +15643,7 @@ components:
       - tasks
       - totalInvestmentSeconds
       - monthInvestmentSeconds
+      - createdAt
       - updatedAt
       properties:
         goalId:
@@ -15720,6 +15693,9 @@ components:
           - 'null'
           minimum: 0
           description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
+        createdAt:
+          type: string
+          format: date-time
         updatedAt:
           type: string
           format: date-time
@@ -20912,13 +20888,14 @@ components:
       - FIXED_OCCUPATION_OVERLAP
       - PLANNING_SPACE_LOCATION_INVALID
       - PLANNING_SPACE_RELOCATION_CHANGED
-      - WELCOME_STEP_INVALID
       - MALFORMED_REQUEST
       - VALIDATION_FAILED
       - MCP_TOKEN_INVALID
       - CHANNEL_FORBIDDEN
       - REQUEST_REJECTED
       - NOT_FOUND
+      - METHOD_NOT_ALLOWED
+      - UNSUPPORTED_MEDIA_TYPE
       - VERSION_CONFLICT
       - PENDING_CHANGE_EXISTS
       - PLAN_ALREADY_PUBLISHED
@@ -21004,13 +20981,14 @@ components:
         PLANNING_SPACE_RELOCATION_CHANGED: 409
         SERVICE_UNAVAILABLE: 503
         SERVICE_PROCESS_CHANGED: 409
-        WELCOME_STEP_INVALID: 422
         MALFORMED_REQUEST: 400
         VALIDATION_FAILED: 400
         MCP_TOKEN_INVALID: 401
         CHANNEL_FORBIDDEN: 403
         REQUEST_REJECTED: 403
         NOT_FOUND: 404
+        METHOD_NOT_ALLOWED: 405
+        UNSUPPORTED_MEDIA_TYPE: 415
         VERSION_CONFLICT: 409
         PENDING_CHANGE_EXISTS: 409
         PLAN_ALREADY_PUBLISHED: 409

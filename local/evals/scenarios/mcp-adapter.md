@@ -1,6 +1,6 @@
 # MCP 定向验证、异常与隔离
 
-所有 Codex 调用使用实际 stdio 进程和隔离安装，调用轨迹与读回保存在运行目录。除主动构造传输故障的代理外，业务请求发送到实际打包服务。隔离时钟和种子遵循 [种子与场景定稿](../../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。
+所有 Codex 调用使用实际 stdio 进程和隔离安装，调用轨迹与读回保存在运行目录。除主动构造传输故障的代理外，业务请求发送到实际打包服务。隔离时钟和种子遵循 [种子与场景定稿](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。
 
 | 入口（位于 `local/evals/`） | 世界与观察重点 | 快照 |
 | --- | --- | --- |
@@ -17,4 +17,4 @@
 
 运行各入口需 Node 24、Java 25、Codex 0.169.0、已构建的 MCP 和后端 JAR。支持按入口选择场景。发布入口与正式客户端审批在独立目录联验。
 
-从仓库根目录运行 `node local/evals/service-response.ts known-failures` 验证通用读取失败、旧版作息字段缺失与写入结果待核实。此入口直接使用 MCP stdio，Java 服务独立读回，无需 Codex 凭据。`health-reload` 另外需要将 `PLANLOOM_EVAL_LEGACY_MCP` 指向 `898a70ad^` 构建的 `local/dist/planloom-mcp.js`，在隔离目录用同一入口模拟产品升级。历史重放的命令和证据见 [目标规划工单 02](../../../.scratch/goal-planning-and-goal-detail/issues/02-diagnose-invalid-service-response.md#comments)。
+从仓库根目录运行 `node local/evals/service-response.ts known-failures` 验证通用读取失败、旧版作息字段缺失与写入结果待核实。此入口直接使用 MCP stdio，Java 服务独立读回，无需 Codex 凭据。`health-reload` 另外需要将 `PLANLOOM_EVAL_LEGACY_MCP` 指向 `898a70ad^` 构建的 `local/dist/planloom-mcp.js`，在隔离目录用同一入口模拟产品升级。历史重放的命令和证据见 [目标规划工单 02](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-planning-and-goal-detail/issues/02-diagnose-invalid-service-response.md#comments)。

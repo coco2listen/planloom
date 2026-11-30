@@ -12,27 +12,28 @@ stage() {
   printf '\n== %s ==\n' "$1"
 }
 
-# macOS 上的交互式 shell 可能由 jenv 选中了其他 JDK。
-jdk=${PLANLOOM_VERIFY_JAVA_HOME:-}
-if [[ -z "$jdk" && -x /usr/libexec/java_home ]]; then
-  jdk=$(/usr/libexec/java_home -v 25 2>/dev/null) || jdk=
-fi
-export JAVA_HOME=${jdk:-${JAVA_HOME:-}}
-[[ -n "$JAVA_HOME" && -x "$JAVA_HOME/bin/java" && -x "$JAVA_HOME/bin/javac" ]] ||
-  fail '验证需要 JDK 25。请安装 JDK 25 或设置 PLANLOOM_VERIFY_JAVA_HOME。'
-jdk_version=$("$JAVA_HOME/bin/javac" -version 2>&1)
-[[ "$jdk_version" =~ ^javac[[:space:]]25([.+-]|$) ]] ||
-  fail "验证需要 JDK 25，当前为 ${jdk_version}。请检查 PLANLOOM_VERIFY_JAVA_HOME。"
-export PATH="$JAVA_HOME/bin:$PATH"
+# shellcheck source=scripts/toolchain.sh
+source scripts/toolchain.sh
+planloom_prepare_toolchain
 
-maven=$(command -v mvn) || fail '找不到 Maven。'
-if command -v jenv >/dev/null && [[ "$maven" = "$(jenv root)/shims/mvn" ]]; then
-  maven=$(jenv which mvn)
+verification_mode=${1:-full}
+case "$verification_mode" in
+  --preflight)
+    swift .github/scripts/ci-visual-font.swift
+    exit 0
+    ;;
+  --hosted|full) ;;
+  *) fail '用法：verify.sh [--preflight|--hosted]' ;;
+esac
+
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  stage '检查产品树中的开发过程文件'
+  tracked_work_files=$(git ls-files -- .scratch ':(glob)**/__pycache__/**' ':(glob)**/*.py[co]')
+  if [[ -n "$tracked_work_files" ]]; then
+    printf '%s\n' "$tracked_work_files" >&2
+    fail '请将需发布的规范和夹具移入对应模块，并从 Git 索引移除本地过程文件。'
+  fi
 fi
-maven_version=$("$maven" --version)
-[[ "$maven_version" =~ Java[[:space:]]version:[[:space:]]25([.+,-]|$) ]] ||
-  fail "Maven 需要使用 JDK 25。当前环境：$maven_version"
-printf '%s\n' "$jdk_version"
 
 verify_home=$(mktemp -d "${TMPDIR:-/tmp}/planloom-verify.XXXXXXXX")
 trap 'rm -rf -- "$verify_home"' EXIT
@@ -44,7 +45,7 @@ npm run test:e2e:list -w web
 
 stage '构建 Web 并验证后端'
 npm run build -w web
-"$maven" -f server/pom.xml clean verify
+"$PLANLOOM_MAVEN" -f server/pom.xml clean verify
 jars=("$PWD"/server/target/planloom-*.jar)
 [[ "${#jars[@]}" -eq 1 && -f "${jars[0]}" ]] || fail '无法唯一确定本次打包的服务 JAR。'
 export PLANLOOM_TEST_JAR="${jars[0]}"
@@ -60,8 +61,15 @@ python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_T
 stage '打包 JAR 的页面直达和刷新'
 npm run test:e2e -w web -- --grep @packaged-smoke --update-snapshots=none
 
-stage 'Chromium 回归'
-npm run test:e2e -w web -- --grep-invert @packaged-smoke --update-snapshots=none
+if [[ "$verification_mode" == --hosted ]]; then
+  stage '托管 macOS 的 HTTP 契约、请求保护与核心业务流程'
+  npm run test:e2e -w web -- '(-http|core-loop|s2-journey|request-protection)\.spec\.ts$' --update-snapshots=none
+else
+  stage 'Chromium 回归'
+  npm run test:e2e -w web -- --grep-invert '@packaged-smoke|@formal-task-deletion-visual' --update-snapshots=none
+  stage '任务永久删除弹窗双视口严格视觉'
+  PLANLOOM_ENFORCE_FORMAL_VISUAL=1 npm run test:e2e -w web -- --grep '@formal-task-deletion-visual$' --update-snapshots=none
+fi
 
 stage '隔离 launchd CLI 和启动恢复'
 npm exec -w local -- vitest run --maxWorkers=1 test/planloom-cli-launchd.test.mjs

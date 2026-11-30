@@ -20,5 +20,55 @@
   "realMode": "LOGIN",
   "loginFocused": true,
   "runAtLoad": true,
-  "processStillRunning": true
+  "processStillRunning": true,
+  "layouts": [
+    {
+      "width": 320,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    },
+    {
+      "width": 390,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    },
+    {
+      "width": 700,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    },
+    {
+      "width": 701,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    },
+    {
+      "width": 1024,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    },
+    {
+      "width": 1280,
+      "overflow": 0,
+      "rightGap": 0,
+      "outerRadius": "9999px",
+      "selectedRadius": "9999px",
+      "selectedFill": "rgb(236, 229, 250)"
+    }
+  ]
 }

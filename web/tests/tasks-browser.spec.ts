@@ -1,6 +1,79 @@
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 import { sidebarWheel } from './sidebar-wheel'
+import { goalTestSession } from './goal-detail-fixture'
+
+test('任务比较表按目标身份区分同名目标，跨目标任务只出现一次', async ({ page, service }) => {
+  const { createGoal, createTask, data } = await goalTestSession(page, service)
+  const first = (await createGoal({ name: '同名目标' })).goal.goal.goalId
+  const second = (await createGoal({ name: '同名目标' })).goal.goal.goalId
+  await createTask({ name: '任务甲', dueDate: '2026-11-20', attributions: [{ goalId: first }] })
+  const { items: tags } = await data('GET', '/activity-tags?category=TASK')
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId
+  await createTask({ name: '任务乙', dueDate: '2026-11-21', activityTagId, attributions: [{ goalId: second }] })
+  await createTask({ name: '共享任务', dueDate: '2026-11-22', attributions: [{ goalId: second }, { goalId: first }] })
+  await page.goto(service.url + '/tasks')
+  await page.getByText('共 3 项', { exact: true }).waitFor()
+  const table = page.getByRole('table', { name: '按目标分组的任务比较表' })
+  const observeEntry = async () => {
+    await table.waitFor()
+    return { route: new URL(page.url()).pathname, shell: await page.getByRole('navigation', { name: '主导航' }).isVisible(),
+      heading: await page.getByRole('heading', { level: 1 }).textContent(), newTask: await page.getByRole('button', { name: '新建独立任务' }).isEnabled() }
+  }
+  const entries = [await observeEntry()]
+  await page.reload()
+  entries.push(await observeEntry())
+  const mainNav = page.getByRole('navigation', { name: '主导航' })
+  await mainNav.getByRole('link', { name: '目标', exact: true }).click()
+  await page.getByRole('heading', { name: '目标', exact: true }).waitFor()
+  await mainNav.getByRole('link', { name: '任务', exact: true }).click()
+  entries.push(await observeEntry())
+  const groupHeaders = table.locator('th[scope="rowgroup"]')
+  const groups = await groupHeaders.allTextContents()
+  const shared = groupHeaders.filter({ hasText: '同名目标（目标 1）、同名目标（目标 2）' })
+  const destinations = []
+  const goalIds = [first, second]
+  for (const [index, open] of ['click', 'press'].entries()) {
+    const link = shared.getByRole('link', { name: `同名目标（目标 ${index + 1}）`, exact: true })
+    if (open === 'click') await link.click()
+    else await link.press('Enter')
+    const heading = await page.getByRole('heading', { name: '同名目标', exact: true }).textContent()
+    const goalId = new URL(page.url()).pathname.split('/').at(-1)
+    destinations.push({ goal: goalIds.findIndex(id => id === goalId) + 1, heading })
+    await page.goBack()
+    await shared.waitFor()
+  }
+  const filtered = []
+  for (const label of ['同名目标（目标 1）', '同名目标（目标 2）']) {
+    await page.getByRole('button', { name: '筛选', exact: true }).click()
+    const filter = page.getByRole('dialog', { name: '筛选任务' })
+    await filter.getByRole('combobox', { name: '目标', exact: true }).selectOption({ label })
+    await filter.getByRole('button', { name: '应用', exact: true }).click()
+    const unique = label.endsWith('1）') ? '任务甲' : '任务乙'
+    await table.getByRole('link', { name: unique, exact: true }).waitFor()
+    await table.getByRole('link', { name: unique === '任务甲' ? '任务乙' : '任务甲', exact: true }).waitFor({ state: 'hidden' })
+    filtered.push(await table.locator('.task-link').allTextContents())
+  }
+  const currentFilters = page.getByRole('dialog', { name: '筛选任务' })
+  const openFilters = () => page.getByRole('button', { name: '筛选', exact: true }).click()
+  const choose = (name: string, label: string) => currentFilters.getByRole('combobox', { name, exact: true }).selectOption({ label })
+  const applyFilters = () => currentFilters.getByRole('button', { name: '应用', exact: true }).click()
+  await openFilters()
+  await choose('目标', '不限')
+  await choose('类型', '未设置')
+  await applyFilters()
+  await table.getByRole('link', { name: '任务甲' }).waitFor()
+  const untagged = await table.locator('.task-link').allTextContents()
+  await openFilters()
+  await choose('类型', '不限')
+  await currentFilters.getByRole('radio', { name: '自定义区间', exact: true }).check()
+  await currentFilters.getByLabel('开始日期', { exact: true }).fill('2026-11-21')
+  await applyFilters()
+  await table.getByRole('link', { name: '任务乙' }).waitFor()
+  await table.getByRole('link', { name: '任务甲' }).waitFor({ state: 'hidden' })
+  const openEndedRange = await table.locator('.task-link').allTextContents()
+  expect(JSON.stringify({ entries, groups, destinations, filtered, untagged, openEndedRange }, null, 2) + '\n').toMatchSnapshot('task-table-goal-groups.json')
+})
 
 test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
@@ -22,29 +95,29 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
   await dialog.getByLabel('预计耗时（分钟）').fill('30')
   await dialog.getByRole('button', { name: '新建', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
-  await page.getByRole('link', { name: /演练资料备份/ }).waitFor()
+  await page.getByRole('link', { name: '演练资料备份', exact: true }).waitFor()
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.getByRole('searchbox', { name: '搜索名称' }).fill('演练')
-  await page.getByRole('button', { name: '优先级', exact: true }).click()
-  await page.getByRole('menuitemcheckbox', { name: '高', exact: true }).click()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: '开始情况', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: '未开始', exact: true }).click()
-  const target = page.getByRole('link', { name: /演练资料备份/ })
+  await page.getByRole('button', { name: '筛选', exact: true }).click()
+  const filters = page.getByRole('dialog', { name: '筛选任务' })
+  await filters.getByRole('radio', { name: '高', exact: true }).check()
+  await filters.getByRole('radio', { name: '未开始', exact: true }).check()
+  await filters.getByRole('button', { name: '应用', exact: true }).click()
+  const target = page.locator('.task-link').filter({ hasText: /^演练资料备份$/ })
   await target.scrollIntoViewIfNeeded()
   const before = await page.evaluate(() => ({ search: location.search, scroll: window.scrollY }))
-  await target.click()
-  await page.waitForURL(/\/tasks\/\d+$/)
+  await page.getByRole('row').filter({ has: target }).locator('time[datetime="2026-11-24"]').click()
+  await page.waitForURL(/\/tasks\/\d+\?from=task-table$/, { timeout: 5_000 })
   await page.getByRole('heading', { name: '演练资料备份', exact: true }).waitFor()
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
-  await page.locator('.task-row[data-selected="true"]').waitFor()
+  await target.and(page.locator(':focus')).waitFor()
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   const returned = await page.evaluate(view => ({
     sameSearch: location.search === view.search,
     sameScroll: window.scrollY === view.scroll,
     didScroll: window.scrollY > 0,
-    selected: document.querySelector('.task-row[data-selected="true"] strong')?.textContent,
-    focused: document.activeElement?.matches('.task-row[data-selected="true"]'),
+    selected: document.querySelector('.task-link:focus')?.textContent,
+    focused: document.activeElement?.matches('.task-link'),
   }), before)
   const overflow: Record<string, number> = {}
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -56,12 +129,12 @@ test('Web 新建独立任务，组合筛选后返回任务列表恢复视图', a
 
 test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
-  await page.setViewportSize({ width: 390, height: 740 })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(service.url + '/tasks')
+  await page.clock.install()
+  await page.goto(service.url + '/tasks?q=原筛选')
   const firstEmpty = await page.getByText('还没有任务', { exact: true }).textContent()
   const search = page.getByRole('searchbox', { name: '搜索名称' })
-  await search.fill('原筛选')
   await page.getByRole('button', { name: '新建独立任务' }).click()
   const dialog = page.getByRole('dialog', { name: '新建独立任务' })
   const name = dialog.getByLabel('名称（必填）')
@@ -71,9 +144,10 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   const validation = { message: await dialog.getByRole('alert').textContent(), name: await name.inputValue() }
   await name.fill('快速筛选新任务')
   await create.click()
-  const toast = page.locator('.task-toast')
+  const toast = page.locator('.task-toast:not([hidden])')
   const view = toast.getByRole('link', { name: '查看', exact: true })
   await view.waitFor()
+  await page.clock.fastForward(4500)
   const hidden = await toast.getByRole('status').textContent()
   const filter = async (value: string) => {
     const read = page.waitForResponse(response => {
@@ -85,18 +159,19 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   }
   await search.fill('快速')
   await filter('新任务')
-  const row = page.getByRole('link', { name: /快速筛选新任务/ })
+  const row = page.getByRole('link', { name: '快速筛选新任务', exact: true })
   await row.waitFor()
-  const visible = { status: await toast.getByRole('status').textContent(), actions: await view.count(),
+  const visible = { status: await page.getByRole('status').filter({ hasText: /^已新建独立任务$/ }).textContent(), actions: await view.count(),
+    highlighted: await row.evaluate(node => node.closest('tr')?.getAttribute('data-highlighted')),
     focus: await search.evaluate(node => node === document.activeElement) }
   await filter('仍不匹配')
   await view.waitFor()
   await view.click()
   const destination = await page.getByRole('heading', { name: '快速筛选新任务', exact: true }).textContent()
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
-  await page.getByText('没有符合搜索与筛选条件的任务', { exact: true }).waitFor()
-  const returned = { search: await search.inputValue(), focus: await page.getByRole('heading', { name: '任务', exact: true })
-    .evaluate(node => node === document.activeElement) }
+  const reset = page.getByRole('button', { name: '清除搜索与筛选' })
+  await reset.and(page.locator(':focus')).waitFor()
+  const returned = { search: await search.inputValue(), focus: await reset.evaluate(node => node === document.activeElement) }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(JSON.stringify({ firstEmpty, validation, hidden, visible, destination, returned, overflow }, null, 2) + '\n')
     .toMatchSnapshot('task-created-view-context.json')
@@ -122,13 +197,13 @@ test('已筛选任务在详情或列表中被取消后，键盘焦点移到相�
     if (!response.ok()) throw new Error(await response.text())
   }
   const location = service.url + '/tasks?status=TODO&priority=HIGH&sort=NAME'
-  const row = (number: number) => page.getByRole('link', { name: new RegExp(name(number)) })
+  const row = (number: number) => page.getByRole('link', { name: name(number), exact: true })
   const nextPaint = () => page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   const observe = () => page.evaluate(() => ({
-    focus: document.activeElement?.matches('.task-row-link')
-      ? document.activeElement.querySelector('strong')?.textContent : document.activeElement?.tagName,
+    focus: document.activeElement?.matches('.task-link')
+      ? document.activeElement.textContent : document.activeElement?.tagName,
     scrolled: window.scrollY > 0,
-    focusVisible: document.activeElement?.matches('.task-row-link') && document.activeElement.getBoundingClientRect().top >= 0
+    focusVisible: document.activeElement?.matches('.task-link') && document.activeElement.getBoundingClientRect().top >= 0
       && document.activeElement.getBoundingClientRect().bottom <= window.innerHeight,
   }))
   await page.goto(location)
@@ -162,7 +237,7 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
   })
   if (!created.ok()) throw new Error(await created.text())
   await page.goto(service.url + '/tasks')
-  await page.getByRole('link', { name: /父任务/ }).first().click()
+  await page.getByRole('link', { name: '父任务', exact: true }).click()
   await page.getByRole('link', { name: /子任务/ }).first().click()
   await page.getByRole('heading', { name: '子任务', exact: true, level: 1 }).waitFor()
   const api = service.url + '/api' + new URL(page.url()).pathname
@@ -173,6 +248,11 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
 
   const editor = page.getByRole('dialog', { name: '编辑执行详情' })
   const edit = page.getByRole('button', { name: /^编辑执行详情/ })
+  const openEditor = async () => {
+    await edit.click()
+    const summary = editor.locator('summary').filter({ hasText: '资料与步骤' })
+    if (!await summary.evaluate(node => (node.parentElement as HTMLDetailsElement).open)) await summary.click()
+  }
   const materials = editor.getByLabel('资料与出处')
   const save = editor.getByRole('button', { name: '保存', exact: true })
   const fieldState = async () => ({
@@ -181,7 +261,7 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
       selection: [input.selectionStart, input.selectionEnd] })),
   })
   const network = page.locator('.connection')
-  await edit.click()
+  await openEditor()
   await materials.fill('应保留的输入')
   await materials.press('Shift+ArrowLeft')
   await materials.press('Shift+ArrowLeft')
@@ -227,11 +307,11 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
         await new Promise(requestAnimationFrame)
         return document.activeElement === node
       })
-      await edit.click()
+      await openEditor()
       discard = { retained, focused, materials: await materials.inputValue(), steps: await editor.getByLabel('步骤').inputValue() }
     }
   }
-  if (!await editor.isVisible()) await edit.click()
+  if (!await editor.isVisible()) await openEditor()
   await materials.fill('最终资料')
   await save.click()
   await editor.waitFor({ state: 'hidden' })
@@ -261,22 +341,35 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   })
   if (!seeded.ok()) throw new Error('准备详情失败，HTTP ' + seeded.status())
   await page.goto(service.url + '/tasks')
-  await page.getByRole('link', { name: /阅读技术文档/, exact: false }).first().click()
+  await page.getByRole('link', { name: '阅读技术文档', exact: true }).click()
   await page.getByRole('heading', { name: '阅读技术文档' }).waitFor()
   const edit = page.getByRole('button', { name: /^编辑执行详情/ })
   const dialog = page.getByRole('dialog', { name: '编辑执行详情' })
   await edit.click()
-  await dialog.getByLabel('资料与出处').fill('带回的草稿')
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   const focusAfterEscape = await edit.evaluate(node => document.activeElement === node)
-  await page.getByText('任务属性与编辑', { exact: true }).click()
-  await page.getByRole('button', { name: /^编辑任务属性/ }).click()
-  await page.keyboard.press('Escape')
+  await page.locator('summary[aria-label="更多任务信息"]').click()
+  const attributes = page.locator('.task-attributes-panel > summary')
+  await attributes.click()
+  const editAttributes = page.getByRole('button', { name: /^编辑任务属性/ })
+  await editAttributes.click()
+  const attributeDialog = page.getByRole('dialog', { name: '编辑任务属性' })
+  await attributeDialog.waitFor()
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  await page.mouse.click(10, 10)
+  await attributeDialog.waitFor({ state: 'hidden' })
+  await editAttributes.and(page.locator(':focus')).waitFor()
+  const attributeFocusAfterOutside = await editAttributes.evaluate(node => document.activeElement === node)
   await edit.click()
-  const draftAfterSwitch = await dialog.getByLabel('资料与出处').inputValue()
-  const dirtyLabel = await dialog.getByText('有未保存的修改').textContent()
+  await dialog.locator('summary').filter({ hasText: '资料与步骤' }).click()
+  const materialsInput = dialog.getByLabel('资料与出处')
+  await materialsInput.fill('带回的草稿')
+  await page.keyboard.press('Escape')
+  const leave = page.getByRole('alertdialog', { name: '放弃未保存的修改？' })
+  await leave.getByRole('button', { name: '继续编辑' }).click()
+  const draftAfterContinuing = await materialsInput.inputValue()
   await dialog.getByLabel(/^范围/).fill('保留我的范围')
   await dialog.getByLabel(/^步骤/).fill('非冲突步骤')
   const external = await request.patch(service.url + '/api' + new URL(page.url()).pathname, {
@@ -308,7 +401,6 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   await deletion.getByRole('button', { name: '知道了' }).click()
 
   const viewports = []
-  const attributes = page.getByText('任务属性与编辑', { exact: true })
   const selector = '.task-detail-sidebar'
   await attributes.click()
   for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -329,6 +421,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   if (!readBack.ok()) throw new Error('回读任务失败，HTTP ' + readBack.status())
   const { materials, executionScope, steps } = (await readBack.json()).data.task
   expect(JSON.stringify({ conflicted, materials, executionScope, steps }, null, 2) + '\n').toMatchSnapshot('task-detail-conflict.json')
-  const evidence = { focusAfterEscape, draftAfterSwitch, dirtyLabel, focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
+  const evidence = { focusAfterEscape, attributeFocusAfterOutside, draftAfterContinuing,
+    focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
 })

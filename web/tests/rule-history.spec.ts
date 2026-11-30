@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import type { HistoryEntry, HistoryPage } from '../src/features/audit/types/history'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
-import { variantEvidence } from './visual-evidence'
 
 test.use({ initialClock: '2026-11-09T00:30:00Z' })
 
@@ -99,7 +97,8 @@ test('清空范围后的规则恢复写入新生效版本，并保留目标提�
   const resolution = await confirm(resume.pendingChangeId ?? resume.pendingChange?.pendingChangeId)
   const invalidated = await data('GET', history) as HistoryPage
   await page.goto(service.url + '/rules')
-  await page.getByRole('article', { name: '仅针对当前目标' }).getByRole('button', { name: '变更历史', exact: true }).click()
+  await page.getByRole('button', { name: '仅针对当前目标', exact: true }).click()
+  await page.getByRole('dialog', { name: '规则详情' }).getByRole('button', { name: '变更历史', exact: true }).click()
   const scopeLabel = await page.getByRole('dialog', { name: '变更历史' }).getByText(/^目标范围已清空/).textContent()
   expect(JSON.stringify({
     before: project(before.items),
@@ -112,7 +111,7 @@ test('清空范围后的规则恢复写入新生效版本，并保留目标提�
   }, null, 2) + '\n').toMatchSnapshot('rule-history-sources.json')
 })
 
-test('规则历史浮层标记当前范围并保留较新的已拒绝提议', async ({ page, service }, info) => {
+test('规则历史浮层标记当前范围并保留较新的已拒绝提议', async ({ page, service }) => {
   const { data, mcp, createGoal } = await goalTestSession(page, service, '2026-11-09')
   const target = (await createGoal({ name: '数据库专项' })).goal.goal.goalId
   const create = await data('POST', '/rules', { body: '本月先集中复习', goalIds: [target],
@@ -131,7 +130,10 @@ test('规则历史浮层标记当前范围并保留较新的已拒绝提议', as
   await data('POST', '/pending-changes/' + rejected.pendingChange.pendingChangeId + '/reject', { reason: null })
   await service.setClock('2026-11-19T04:00:00Z')
   await page.goto(service.url + '/rules')
-  const historyButton = page.locator('#rule-' + create.rule.ruleId).getByRole('button', { name: '变更历史', exact: true })
+  const ruleRow = page.locator('#rule-' + create.rule.ruleId).locator('button[aria-haspopup="dialog"]')
+  const details = page.getByRole('dialog', { name: '规则详情' })
+  const historyButton = details.getByRole('button', { name: '变更历史', exact: true })
+  await ruleRow.click()
   await historyButton.click()
   const dialog = page.getByRole('dialog', { name: '变更历史' })
   await dialog.getByText('当前', { exact: true }).waitFor()
@@ -140,27 +142,27 @@ test('规则历史浮层标记当前范围并保留较新的已拒绝提议', as
   const rowSources = await rows.locator('.entity-history-source').allTextContents()
   const defaultStatuses = await rows.locator('.entity-history-proposal').allTextContents()
   const overflow = []
-  const formal = []
-  for (const width of [1440, 1366]) {
-    await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 })
+  for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+    await page.setViewportSize(size)
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    overflow.push([width, ...await dialog.evaluate(node => [
+    overflow.push([size.width, ...await dialog.evaluate(node => [
       document.documentElement.scrollWidth - document.documentElement.clientWidth, node.scrollWidth - node.clientWidth,
     ])])
-    const folder = width === 1440 ? 'formal' : 'narrow-formal'
-    const reference = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/rules_变体_变更历史.png', import.meta.url)
-    const pixels = await variantEvidence(info, '规则历史-' + width, await page.screenshot({ animations: 'disabled' }),
-      await readFile(reference), { left: width - 472, right: width - 32, top: 80 })
-    formal.push({ width, withinTolerance: pixels.differingPixels <= 7_000 })
+    if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
+      await expect(dialog).toHaveScreenshot('rule-history-' + size.width + '.png', { maxDiffPixels: 24 })
+    }
   }
-  await dialog.getByRole('button', { name: '关闭' }).click()
-  await data('PATCH', path, { baseVersion: 2, body: '复习后记录仍有疑问的内容。' })
+  await dialog.getByRole('button', { name: '返回规则详情' }).click()
+  await historyButton.waitFor()
+  const focusOnReturn = await historyButton.and(page.locator(':focus')).count()
+  await details.getByRole('button', { name: '关闭' }).click()
+  const focusOnClose = await ruleRow.and(page.locator(':focus')).count()
+  const updatedBody = '复习后记录仍有疑问的内容。'
+  await data('PATCH', path, { baseVersion: 2, body: updatedBody })
+  await ruleRow.click()
   await historyButton.click()
   const updated = rows.filter({ has: page.getByText('当前', { exact: true }) })
     .getByText('修改正文', { exact: true })
   await updated.waitFor()
-  expect(JSON.stringify({ current, rowSources, defaultStatuses, overflow, afterReopen: await updated.textContent() }, null, 2) + '\n').toMatchSnapshot('rule-history-browser.json')
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(formal, null, 2) + '\n').toMatchSnapshot('rule-history-formal.json')
-  }
+  expect(JSON.stringify({ current, rowSources, defaultStatuses, overflow, focusOnReturn, focusOnClose, afterReopen: await updated.textContent() }, null, 2) + '\n').toMatchSnapshot('rule-history-browser.json')
 })

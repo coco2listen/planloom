@@ -1,17 +1,18 @@
-[
-  {
-    "label": "里程碑达成",
-    "value": "1 / 3",
-    "position": 33
-  },
-  {
-    "label": "任务完成",
-    "value": "8 / 17",
-    "position": 47
-  },
-  {
-    "label": "本月投入占比",
+{
+  "investment": {
     "value": "本月 12 小时 10 分，占累计投入 46 小时 30 分的 26%",
     "position": 26
+  },
+  "duplicateProgress": 0,
+  "duplicateDeadline": 0,
+  "listProgress": {
+    "milestones": {
+      "done": 1,
+      "total": 3
+    },
+    "tasks": {
+      "done": 8,
+      "total": 17
+    }
   }
-]
+}

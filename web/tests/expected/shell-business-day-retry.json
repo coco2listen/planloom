@@ -1,0 +1,6 @@
+{
+  "failed": "- main:\n  - alert:\n    - paragraph: 业务日期读取失败。\n    - button \"重新读取\"",
+  "connection": "已连接，刷新状态",
+  "status": 200,
+  "path": "/day/2026-11-19"
+}

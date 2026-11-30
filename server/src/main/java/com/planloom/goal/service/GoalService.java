@@ -5,6 +5,7 @@ import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListVO;
+import com.planloom.goal.model.vo.MilestoneVO;
 
 /**
  * 目标路线创建与聚合读取。
@@ -32,6 +33,16 @@ public interface GoalService {
      * @throws com.planloom.common.exception.BusinessException 目标不存在时
      */
     public GoalDetailVO detail(long id, boolean mcp);
+
+    /**
+     * 从目标详情的读视图获取指定里程碑。
+     *
+     * @param goal 目标标识
+     * @param milestone 里程碑标识
+     * @param mcp 是否通过 MCP 调用
+     * @return 指定渠道的里程碑视图
+     */
+    public MilestoneVO milestone(long goal, long milestone, boolean mcp);
 
     /**
      * 按当前业务日筛选与排序目标。

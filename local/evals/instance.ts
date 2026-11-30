@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, open, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
 import { integrationManifest, integrationRelease } from '../src/integration-release.ts'
 
 export const setupTime = '2026-03-01T13:30:00Z'
@@ -213,4 +215,12 @@ export function absoluteSetting(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback
   if (!value || !isAbsolute(value)) throw new Error(name + ' 必须指向绝对路径')
   return value
+}
+
+export function evaluationJar(): string {
+  if (process.env.PLANLOOM_TEST_JAR !== undefined) return absoluteSetting('PLANLOOM_TEST_JAR')
+  const pom = readFileSync(new URL('../../server/pom.xml', import.meta.url), 'utf8')
+  const version = pom.match(/<revision>([^<]+)<\/revision>/u)?.[1]
+  if (!version) throw new Error('server/pom.xml 缺少发行版本。')
+  return fileURLToPath(new URL(`../../server/target/planloom-${version}.jar`, import.meta.url))
 }

@@ -1,7 +1,0 @@
-{"type":"thread.started","thread_id":"01a217f2-1139-73d3-aca8-30b58ff66e5d"}
-{"type":"turn.started"}
-{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"我会按 `plan-tomorrow` 技能只读取 Planloom 健康状态，拿到结果后结束验收。"}}
-{"type":"item.started","item":{"id":"item_1","type":"mcp_tool_call","server":"planloom","tool":"get_health","arguments":{},"result":null,"error":null,"status":"in_progress"}}
-{"type":"item.completed","item":{"id":"item_1","type":"mcp_tool_call","server":"planloom","tool":"get_health","arguments":{},"result":{"content":[{"type":"text","text":"{\"pid\":67335,\"service\":\"planloom\",\"status\":\"UP\"}"}],"structured_content":{"pid":67335,"service":"planloom","status":"UP"}},"error":null,"status":"completed"}}
-{"type":"item.completed","item":{"id":"item_2","type":"agent_message","text":"Planloom 健康检查返回 `UP`（进程 PID `67335`）。只读验收已结束，未提交任何写入。"}}
-{"type":"turn.completed","usage":{"input_tokens":62826,"cached_input_tokens":55424,"cache_write_input_tokens":0,"output_tokens":126,"reasoning_output_tokens":0}}

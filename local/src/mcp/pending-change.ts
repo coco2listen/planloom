@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { pendingChangeResponse, pendingChangeStatus, pendingChangeTargetType } from "./rule-create.js";
+import { pendingChangeResponse, pendingChangeStatus, pendingChangeTargetType } from "./pending-change-response.js";
 import { id, queryPath, text, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 

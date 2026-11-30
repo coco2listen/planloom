@@ -94,6 +94,37 @@
       "并行核对用例 | 阶段：核对 | 里程碑：接口通过验收 | 待办"
     ]
   },
+  "disclosure": {
+    "blockerLabel": "被 刷 MySQL 面试题 阻塞",
+    "initiallyHidden": true,
+    "initialState": {
+      "open": false,
+      "sign": "+"
+    },
+    "keyboardOpened": [
+      "刷 MySQL 面试题（待办）"
+    ],
+    "keyboardOpenState": {
+      "open": true,
+      "sign": "−"
+    },
+    "keyboardCloseState": {
+      "open": false,
+      "sign": "+"
+    },
+    "narrowOpened": [
+      "核对旧服务规范（已取消）",
+      "确认跨目标测试环境的访问凭证和联调窗口（待办）"
+    ],
+    "narrowOpenState": {
+      "open": true,
+      "sign": "−"
+    },
+    "narrowCloseState": {
+      "open": false,
+      "sign": "+"
+    }
+  },
   "predecessorsInDetail": [
     [
       "刷 MySQL 面试题",

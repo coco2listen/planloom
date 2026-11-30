@@ -85,9 +85,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         }
         Impact impact = inspect(task);
         TaskDeletionPreviewVO preview = impact.preview();
-        if (!preview.previewBasis().equals(input.previewBasis())) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "删除影响已变化，请重新预览");
-        }
+        audit.requireCurrentPreview(preview.previewBasis(), input.previewBasis(), "删除影响已变化，请重新预览");
         if (!preview.deletable()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.DELETION_BLOCKED, "引用或业务历史阻止永久删除",
                 problem -> problem.setDeletionBlockers(preview.blockers()));

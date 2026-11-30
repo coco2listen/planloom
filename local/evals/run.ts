@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { preflightCase, runPreflight } from './preflight.ts'
 import { compareSnapshot } from './snapshots.ts'
 
@@ -10,10 +11,7 @@ const evals = fileURLToPath(new URL('.', import.meta.url))
 const name = process.argv[2] ?? 'MCP-directed-get_health'
 const directed = name === 'MCP-directed-get_health'
 const preflight = directed ? undefined : preflightCase(name)
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, name.replace(':', '-') + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, name.replace(':', '-'))
 
 await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))
@@ -21,7 +19,7 @@ await isolatedRoot(async root => {
   await mkdir(working, { mode: 0o700 })
   await service.prepare(setupTime)
   try {
-    await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
+    await service.start(evaluationJar())
     await service.configureBusinessDay()
     await service.setClock(anchorTime)
     const codex = new CodexSession(service, working, process.env.PLANLOOM_EVAL_CODEX)

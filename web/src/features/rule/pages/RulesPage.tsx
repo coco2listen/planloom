@@ -1,83 +1,93 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { useGetHealth } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { useRules } from '../api/rules';
 import { RuleCard } from '../components/RuleCard';
 import { RuleProposalCard } from '../components/RuleProposalCard';
 import type { Rule, RuleProposal } from '../types/rule';
 import './rules.css';
 
-export function RulesPage({ children }: { children?: ReactNode }) {
-  const [includeDisabled, setIncludeDisabled] = useState(false);
-  const [results, setResults] = useState<RuleProposal[]>([]);
-  const query = useRules(includeDisabled);
+const filters = [
+  ['ACTIVE', '生效中'],
+  ['EXPIRED', '已过期'],
+  ['DISABLED', '已停用'],
+] as const;
+
+export function RulesPage() {
+  const [status, setStatus] = useState<Rule['displayStatus']>('ACTIVE');
+  const [resolved, setResolved] = useState<Record<string, RuleProposal>>({});
+  const [notice, setNotice] = useState<{ message: string }>();
+  const focusAfter = useRef(false);
+  const records = useRef<HTMLElement>(null);
+  const query = useRules(true);
+  const readOnly = useServiceUnavailable() || query.isError;
   const data = query.data;
-  const counts = data?.statusCounts;
-  const health = useGetHealth();
-  const readOnly = health.isError || query.isError;
-
-  function update(result: RuleProposal) {
-    setResults(current => [...current.filter(item => item.pendingChangeId !== result.pendingChangeId), result]);
-  }
-
-  function proposals(current: RuleProposal[], target: string | null) {
-    const visible = [...current.filter(item => !results.some(result =>
-      result.pendingChangeId === item.pendingChangeId && result.status !== 'PENDING')),
-    ...results.filter(item => item.status !== 'PENDING' && (item.changeType === 'RULE_CREATE' ? target === null : item.target.id === target))];
-    return visible.map(result => <RuleProposalCard key={result.pendingChangeId} change={result} readOnly={readOnly}
-      onResult={update}
-      onDismiss={() => setResults(old => old.filter(item => item.pendingChangeId !== result.pendingChangeId))} />);
-  }
-
-  function group(title: string, rules: Rule[]) {
-    if (!rules.length) return null;
-    return <section className="rule-group" aria-label={title}>
-      {rules.map(rule => <RuleCard key={rule.ruleId} rule={rule} readOnly={readOnly}
-        proposal={proposals(rule.pendingChanges, rule.ruleId)} />)}
-    </section>;
-  }
-
   const items = data?.items ?? [];
-  const active = items.filter(rule => rule.displayStatus === 'ACTIVE');
-  const draftItems = data?.newRuleProposals ?? [];
-  const newProposals = proposals(draftItems, null);
-  const pendingCount = draftItems.filter(item => !results.some(result =>
-    result.pendingChangeId === item.pendingChangeId && result.status !== 'PENDING')).length;
-  const showProposals = pendingCount > 0 || results.some(result =>
-    result.changeType === 'RULE_CREATE' && result.status !== 'APPLIED' && result.status !== 'PENDING');
+  const proposals = new Map<string, RuleProposal>();
+  for (const proposal of [...(data?.newRuleProposals ?? []), ...items.flatMap(rule => rule.pendingChanges)]) {
+    proposals.set(proposal.pendingChangeId, proposal);
+  }
+  for (const result of Object.values(resolved)) {
+    if (result.status === 'INVALIDATED') proposals.set(result.pendingChangeId, result);
+    else proposals.delete(result.pendingChangeId);
+  }
 
-  return <main className="page-frame rules-page">
-    <h1 className="page-title">规则与决策</h1>
-    <section className="rules-list" aria-labelledby="rules-heading">
-      <header className="rules-header">
-        <div className="rules-header-title">
-          <h2 id="rules-heading">规则</h2>
-          {counts && <p className="muted">{counts.active} 条生效中 · {counts.expired} 条已过期 · {counts.disabled} 条已停用</p>}
-        </div>
-        <label className="rules-switch">
-          <input type="checkbox" role="switch" checked={includeDisabled} disabled={readOnly} onChange={event => setIncludeDisabled(event.target.checked)} />
-          显示已停用
-        </label>
-      </header>
-      <ConnectionReadStatus time={query.dataUpdatedAt} />
-      {query.isPending && <div className="rule-loading" role="status" aria-label="正在读取规则"><span /><span /><span /></div>}
-      {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
-      <section className={showProposals ? 'rule-new-proposals' : 'contents'}
-        aria-labelledby={showProposals ? 'rule-proposals-heading' : undefined}>
-        {showProposals && <header><h3 id="rule-proposals-heading">新规则提议</h3>
-          {pendingCount > 0 && <span className="pending-change-badge">待确认 {pendingCount} 项</span>}
-        </header>}
-        {newProposals}
-      </section>
-      {group('临时规则', active.filter(rule => rule.scope.kind === 'TEMPORARY'))}
-      {group('长期规则', active.filter(rule => rule.scope.kind !== 'TEMPORARY'))}
-      {group('暂不适用的规则', items.filter(rule => rule.displayStatus !== 'ACTIVE'))}
-      {data && data.items.length === 0 && <div className="panel rule-empty">
-        <strong>{counts?.disabled ? '没有启用的规则' : '还没有规则'}</strong>
-        <p className="muted">{counts?.disabled ? '打开「显示已停用」以查看和恢复规则。' : '在规划对话中提出规则，确认后即可在此查看。'}</p>
-      </div>}
+  useLayoutEffect(() => {
+    if (!focusAfter.current) return;
+    focusAfter.current = false;
+    queueMicrotask(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
+      (document.querySelector<HTMLElement>('#review [data-proposal-detail]') ??
+        records.current?.querySelector<HTMLElement>('input:checked'))?.focus();
+    });
+  }, [resolved]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(undefined), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  function applyResult(result: RuleProposal, restoreFocus: boolean) {
+    if (result.status === 'PENDING') return;
+    focusAfter.current = restoreFocus;
+    setResolved(previous => ({ ...previous, [result.pendingChangeId]: result }));
+    if (result.status === 'APPLIED') setNotice({ message: result.changeType === 'RULE_CREATE' ? '新规则已生效' : '规则变更已生效' });
+    if (result.status === 'REJECTED') setNotice({ message: '已拒绝待确认变更' });
+    if (result.status === 'SUPERSEDED') setNotice({ message: '待确认变更已被取代' });
+  }
+
+  const visible = items.filter(rule => rule.displayStatus === status);
+  return <>
+    <ConnectionReadStatus time={query.dataUpdatedAt} />
+    {query.isPending && <div className="rule-loading" role="status" aria-label="正在读取规则"><span /><span /><span /></div>}
+    {query.isError && <Feedback error={query.error} retry={() => void query.refetch()} />}
+    {proposals.size > 0 && <section id="review" aria-label="提议审核">
+      <h2>待审核提议</h2>
+      {[...proposals.values()].map(change => <RuleProposalCard key={change.pendingChangeId} change={change}
+        rule={items.find(item => item.ruleId === change.target.id)} readOnly={readOnly}
+        onResult={applyResult} onDismiss={() => {
+          focusAfter.current = true;
+          setResolved(previous => ({ ...previous, [change.pendingChangeId]: { ...change, status: 'SUPERSEDED' } }));
+        }} />)}
+    </section>}
+    <div role="status" className={notice ? 'rule-review-result' : 'sr-only'}>{notice?.message}</div>
+    <section ref={records} id="rule-records" aria-label="规则列表">
+      <h2>规则目录</h2>
+      <fieldset className="record-filters">
+        <legend className="sr-only">按规则状态查看</legend>
+        {filters.map(([value, label]) => <label className="record-filter" key={value}>
+          <input type="radio" name="rule-status" checked={status === value} onChange={() => setStatus(value)} />
+          <span>{label}</span>
+        </label>)}
+      </fieldset>
+      <div className="record-list">
+        {visible.map(rule => <RuleCard key={rule.ruleId} rule={rule} readOnly={readOnly}
+          proposal={[...proposals.values()].find(item => item.status === 'PENDING' && item.target.id === rule.ruleId)} />)}
+        {data && visible.length === 0 && <p className="muted">没有{filters.find(([value]) => value === status)?.[1]}的规则</p>}
+      </div>
     </section>
-    {children}
-  </main>;
+  </>;
 }

@@ -335,7 +335,7 @@ function EvidenceValues({ evidence }: { evidence: Evidence }) {
   return <dl className="goal-evidence-values">
     <dt>说明</dt><dd>{evidence.content}</dd>
     {evidence.linkUrl && <><dt>链接</dt><dd>{url
-      ? <a className="underline" href={url} target="_blank" rel="noopener noreferrer">{evidence.linkUrl}</a>
+      ? <a className="text-primary font-semibold hover:text-primary-hover" href={url} target="_blank" rel="noopener noreferrer">{evidence.linkUrl}</a>
       : evidence.linkUrl}</dd></>}
     {evidence.localPath && <><dt>本地路径</dt><dd>{evidence.localPath}</dd></>}
     {evidence.task && <><dt>引用任务</dt><dd>{evidence.task.name}{!evidence.valid ? '（已撤销完成确认）' : ''}</dd></>}

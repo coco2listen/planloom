@@ -4,7 +4,6 @@ import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.config.RoutingDataSource;
-import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -36,7 +35,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.sqlite.BusyHandler;
 import org.sqlite.SQLiteConnection;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -185,26 +183,11 @@ class DecisionTransactionTest {
     private void installBusyHandler(CountDownLatch secondIsBusy, CountDownLatch firstCommitted,
         AtomicInteger collisions) throws SQLException {
         DataSource write = routing.getResolvedDataSources().get(false);
-        List<Connection> connections = new ArrayList<>();
-        try {
-            for (int index = 0; index < WRITE_POOL_SIZE; index++) {
-                Connection connection = write.getConnection();
-                connections.add(connection);
-                BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
-                    @Override
-                    protected int callback(int attempts) {
-                        collisions.incrementAndGet();
-                        secondIsBusy.countDown();
-                        await(firstCommitted);
-                        return 1;
-                    }
-                });
-            }
-        } finally {
-            for (Connection connection : connections) {
-                connection.close();
-            }
-        }
+        IsolatedWorkspace.observeWriteLocks(write, WRITE_POOL_SIZE, () -> {
+            collisions.incrementAndGet();
+            secondIsBusy.countDown();
+            await(firstCommitted);
+        });
     }
 
     private static void await(CountDownLatch latch) {

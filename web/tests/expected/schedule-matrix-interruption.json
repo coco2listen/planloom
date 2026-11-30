@@ -46,8 +46,10 @@
       ],
       "viewports": [
         {
-          "width": 1201,
-          "axis": "horizontal",
+          "width": 1280,
+          "height": 720,
+          "side": "right",
+          "title": "已选 3 格",
           "selected": [
             "09:00",
             "10:00",
@@ -56,8 +58,10 @@
           "overflow": 0
         },
         {
-          "width": 1200,
-          "axis": "vertical",
+          "width": 768,
+          "height": 620,
+          "side": "top",
+          "title": "已选 3 格",
           "selected": [
             "09:00",
             "10:00",
@@ -67,7 +71,9 @@
         },
         {
           "width": 390,
-          "axis": "vertical",
+          "height": 620,
+          "side": null,
+          "title": null,
           "selected": [
             "09:00",
             "10:00",
@@ -76,6 +82,7 @@
           "overflow": 0
         }
       ],
+      "rangeTitle": "已选 3 格",
       "afterEscape": "基础模板 11:00 – 12:00 未安排"
     },
     "reduce": {
@@ -124,8 +131,10 @@
       ],
       "viewports": [
         {
-          "width": 1201,
-          "axis": "horizontal",
+          "width": 1280,
+          "height": 720,
+          "side": "right",
+          "title": "已选 3 格",
           "selected": [
             "09:00",
             "10:00",
@@ -134,8 +143,10 @@
           "overflow": 0
         },
         {
-          "width": 1200,
-          "axis": "vertical",
+          "width": 768,
+          "height": 620,
+          "side": "top",
+          "title": "已选 3 格",
           "selected": [
             "09:00",
             "10:00",
@@ -145,7 +156,9 @@
         },
         {
           "width": 390,
-          "axis": "vertical",
+          "height": 620,
+          "side": null,
+          "title": null,
           "selected": [
             "09:00",
             "10:00",
@@ -154,6 +167,7 @@
           "overflow": 0
         }
       ],
+      "rangeTitle": "已选 3 格",
       "afterEscape": "基础模板 11:00 – 12:00 未安排"
     }
   },

@@ -4,12 +4,13 @@ import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -25,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /**
- * 从 Web HTTP 入口核对首次引导的完成条件与持久化进度。
+ * 核对通过 Web 请求防护后，退役接口和无效请求的通用错误响应。
  *
  * @author silas
  * @since 2026-11-21
@@ -43,6 +44,14 @@ class WelcomeContractTest {
 
     /** Web 请求签发的 CSRF Cookie 名称。 */
     private static final String CSRF_COOKIE = "XSRF-TOKEN";
+    /** 读取决策列表。 */
+    private static final String DECISIONS = "/api/decisions";
+    /** 读取待确认变更列表。 */
+    private static final String PENDING_CHANGES = "/api/pending-changes";
+    /** 确认新任务完成时提交的整数版本。 */
+    private static final String INITIAL_VERSION = "0";
+    /** 曾被绑定层错误截断成初始版本的输入。 */
+    private static final String FRACTIONAL_VERSION = "0.5";
 
     @TempDir
     static Path home;
@@ -60,72 +69,78 @@ class WelcomeContractTest {
     }
 
     @Test
-    void newCompletionRequiresTemplateAndVerifiedAiEvenWithLegacySkipFlag() throws Exception {
-        String initial = observe(send(get(WELCOME)));
-        String rejected = observe(complete("{\"aiSkipped\":true}"));
-        String after = observe(send(get(WELCOME)));
-        int saved = send(put("/api/schedule/template").header("Idempotency-Key", "welcome-template")
-            .contentType(MediaType.APPLICATION_JSON).content("""
-                {"baseSlots":[],"weekdayOverrides":[]}
-                """)).getResponse().getStatus();
-        String aiRequired = observe(complete("{\"aiSkipped\":true}"));
-        String readback = observe(send(get(WELCOME)));
+    void retiredWelcomeRoutesReturnNotFoundForWeb() throws Exception {
+        send(get("/api/health"));
+        String progress = observe(send(get(WELCOME)));
+        String complete = observe(send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"aiSkipped\":false}")));
 
-        assertThat(String.join("\n", initial, rejected, after, "模板 " + saved, aiRequired, readback)).isEqualTo("""
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
-            422 application/problem+json WELCOME_STEP_INVALID
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}
-            模板 201
-            422 application/problem+json WELCOME_STEP_INVALID
-            200 application/json SUCCESS {"aiSkipped":null,"completedAt":null}""");
-    }
-
-    @Test
-    void rejectsMissingNullExtraAndCoercedInput() throws Exception {
-        send(get(WELCOME));
-        String missing = observe(complete("{}"));
-        String explicitNull = observe(complete("{\"aiSkipped\":null}"));
-        String extra = observe(complete("{\"aiSkipped\":true,\"step\":\"FINISH\"}"));
-        String string = observe(complete("{\"aiSkipped\":\"true\"}"));
-        String number = observe(complete("{\"aiSkipped\":0}"));
-
-        assertThat(String.join("\n", missing, explicitNull, extra, string, number)).isEqualTo("""
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json VALIDATION_FAILED
-            400 application/problem+json MALFORMED_REQUEST
-            400 application/problem+json MALFORMED_REQUEST""");
-    }
-
-    @Test
-    void restrictsCompletionToWebWithCsrf() throws Exception {
-        String body = "{\"aiSkipped\":true}";
-        String withoutCsrf = observe(complete(body));
-        String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        String mcpRead = observe(send(get(WELCOME).header("Authorization", "Bearer " + bearer)));
-        String mcpWrite = observe(send(post(COMPLETE).header("Authorization", "Bearer " + bearer)
-            .contentType(MediaType.APPLICATION_JSON).content(body)));
-
-        assertThat(String.join("\n", withoutCsrf, mcpRead, mcpWrite)).isEqualTo("""
-            403 application/problem+json;charset=UTF-8 REQUEST_REJECTED
-            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN
-            403 application/problem+json;charset=UTF-8 CHANNEL_FORBIDDEN""");
-    }
-
-    @Test
-    void removedRoutesReturnNotFound() throws Exception {
-        send(get(WELCOME));
-        String step = observe(send(put(WELCOME + "/step").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"step\":\"FINISH\"}")));
-        String replay = observe(send(post(WELCOME + "/replay")));
-
-        assertThat(String.join("\n", step, replay)).isEqualTo("""
+        assertThat(String.join("\n", progress, complete)).isEqualTo("""
             404 application/problem+json NOT_FOUND
             404 application/problem+json NOT_FOUND""");
     }
 
-    private MvcResult complete(String body) throws Exception {
-        return send(post(COMPLETE).contentType(MediaType.APPLICATION_JSON).content(body));
+    @Test
+    void preservesMvcMethodAndMediaTypeErrorsAfterSecurityChecks() throws Exception {
+        send(get("/api/health"));
+        MvcResult method = send(post("/api/health"));
+        MvcResult media = send(put("/api/settings/runtime/launch-mode").contentType(MediaType.TEXT_PLAIN)
+            .content("invalid"));
+        String observed = observe(method) + " Allow=" + method.getResponse().getHeader("Allow") + "\n"
+            + observe(media) + " Accept=" + media.getResponse().getHeader("Accept");
+
+        assertThat(observed).isEqualTo("""
+            405 application/problem+json METHOD_NOT_ALLOWED Allow=GET
+            415 application/problem+json UNSUPPORTED_MEDIA_TYPE Accept=application/json""");
+    }
+
+    @Test
+    void appliesTheSameFieldNameToInvalidHistoryLimitTypeAndRange() throws Exception {
+        MvcResult type = send(get("/api/history/TASK/1").param("limit", "no"));
+        MvcResult range = send(get("/api/history/TASK/1").param("limit", "201"));
+
+        assertThat(observeField(type) + "\n" + observeField(range)).isEqualTo("""
+            400 application/problem+json VALIDATION_FAILED limit
+            400 application/problem+json VALIDATION_FAILED limit""");
+    }
+
+    @Test
+    void bothLinkedListsNameTheMissingTargetParameter() throws Exception {
+        List<String> observed = new ArrayList<>();
+        for (String path : List.of(DECISIONS, PENDING_CHANGES)) {
+            MvcResult result = send(get(path).param("targetType", "GOAL"));
+            observed.add(observeField(result));
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            400 application/problem+json VALIDATION_FAILED targetId
+            400 application/problem+json VALIDATION_FAILED targetId""");
+    }
+
+    @Test
+    void completionWriteRejectsFractionalVersionAndAllowsCorrectedRetry() throws Exception {
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
+            .header("Idempotency-Key", "completion-version").contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"确认版本校验目标","tasks":[{"clientRef":"task","name":"确认版本校验任务","attribution":{}}]}
+                """));
+        String id = body(created).path("data").path("idMappings").path(0).path("id").asString();
+        send(get("/api/health"));
+        String path = "/api/tasks/" + id + "/complete";
+        String basis = body(send(post(path + "/preview").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"baseVersion\":0}"))).path("data").path("previewBasis").asString();
+        List<String> observed = new ArrayList<>();
+        for (String version : List.of(FRACTIONAL_VERSION, INITIAL_VERSION)) {
+            MvcResult result = send(post(path).header("Idempotency-Key", "confirm-version")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"baseVersion\":" + version + ",\"previewBasis\":\"" + basis + "\"}"));
+            JsonNode body = body(result);
+            observed.add(version + " " + result.getResponse().getStatus() + " " + body.path("code").asString()
+                + " " + body.path("data").path("taskVersion").asString("-"));
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            0.5 400 MALFORMED_REQUEST -
+            0 200 SUCCESS 1
+            """.strip());
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request) throws Exception {
@@ -142,12 +157,17 @@ class WelcomeContractTest {
     }
 
     private String observe(MvcResult result) throws IOException {
-        int status = result.getResponse().getStatus();
-        JsonNode body = json.readTree(result.getResponse().getContentAsString());
-        String outcome = status + " " + result.getResponse().getContentType() + " " + body.path("code").asString();
-        if (status != HttpStatus.OK.value()) {
-            return outcome;
-        }
-        return outcome + " " + body.path("data");
+        JsonNode body = body(result);
+        return result.getResponse().getStatus() + " " + result.getResponse().getContentType() + " "
+            + body.path("code").asString();
+    }
+
+    private String observeField(MvcResult result) throws IOException {
+        JsonNode body = body(result);
+        return observe(result) + " " + body.path("fieldErrors").path(0).path("field").asString();
+    }
+
+    private JsonNode body(MvcResult result) throws IOException {
+        return json.readTree(result.getResponse().getContentAsString());
     }
 }

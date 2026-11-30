@@ -1,18 +1,32 @@
 package com.planloom.common.exception;
 
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.ElementKind;
+import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.StreamSupport;
+import lombok.extern.slf4j.Slf4j;
 import org.sqlite.SQLiteErrorCode;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.InvalidNullException;
@@ -25,6 +39,7 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
  * @since 2026-11-20
  */
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
     /** SQLite 主结果码占扩展结果码的低八位。 */
     private static final int SQLITE_PRIMARY_CODE_MASK = 0xff;
@@ -104,14 +119,39 @@ public class GlobalExceptionHandler {
      * @return 带可定位字段名的校验失败响应
      */
     @ExceptionHandler({ServletRequestBindingException.class, HandlerMethodValidationException.class,
-        MethodArgumentTypeMismatchException.class, jakarta.validation.ConstraintViolationException.class})
+        MethodArgumentTypeMismatchException.class, ConstraintViolationException.class})
     ResponseEntity<Problem> invalidRequest(Exception e) {
-        String field = switch (e) {
-            case org.springframework.web.bind.MissingRequestHeaderException missing -> missing.getHeaderName();
-            case MethodArgumentTypeMismatchException mismatch -> mismatch.getName();
-            default -> "request";
+        List<String> fields = switch (e) {
+            case org.springframework.web.bind.MissingRequestHeaderException missing -> List.of(missing.getHeaderName());
+            case MissingServletRequestParameterException missing -> List.of(missing.getParameterName());
+            case MethodArgumentTypeMismatchException mismatch -> List.of(mismatch.getName());
+            case HandlerMethodValidationException validation -> validation.getParameterValidationResults().stream()
+                .map(result -> parameterName(result.getMethodParameter())).toList();
+            case ConstraintViolationException validation -> validation.getConstraintViolations().stream()
+                .flatMap(violation -> StreamSupport.stream(violation.getPropertyPath().spliterator(), false))
+                .filter(node -> node.getKind() == ElementKind.PARAMETER).map(node -> node.getName())
+                .filter(Objects::nonNull).toList();
+            default -> List.of();
         };
-        return Problems.response(Problems.validation(List.of(new FieldError(field, "请求参数不合法"))));
+        List<FieldError> errors = (fields.isEmpty() ? List.of("request") : fields).stream()
+            .distinct().sorted().map(field -> new FieldError(field, "请求参数不合法")).toList();
+        return Problems.response(Problems.validation(errors));
+    }
+
+    private static String parameterName(MethodParameter parameter) {
+        RequestParam query = parameter.getParameterAnnotation(RequestParam.class);
+        if (query != null && !query.name().isBlank()) {
+            return query.name();
+        }
+        PathVariable path = parameter.getParameterAnnotation(PathVariable.class);
+        if (path != null && !path.name().isBlank()) {
+            return path.name();
+        }
+        RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
+        if (header != null && !header.name().isBlank()) {
+            return header.name();
+        }
+        return Objects.requireNonNullElse(parameter.getParameterName(), "request");
     }
 
     /**
@@ -124,15 +164,32 @@ public class GlobalExceptionHandler {
         return Problems.response(Problems.of(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到该操作"));
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<Problem> unsupportedMethod(HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(e.getStatusCode()).headers(e.getHeaders()).contentType(Problems.PROBLEM_JSON)
+            .body(Problems.of(HttpStatus.METHOD_NOT_ALLOWED, ProblemCode.METHOD_NOT_ALLOWED,
+                "该操作不支持此 HTTP 方法", "HTTP 方法不受支持"));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<Problem> unsupportedMediaType(HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(e.getStatusCode()).headers(e.getHeaders()).contentType(Problems.PROBLEM_JSON)
+            .body(Problems.of(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ProblemCode.UNSUPPORTED_MEDIA_TYPE,
+                "该操作不支持此请求体的媒体类型", "媒体类型不受支持"));
+    }
+
     /**
      * 沿异常链查找业务异常及可识别的 SQLite 错误，其余错误返回通用详情。
      *
      * @param e 未由专门处理器接管的异常
+     * @param request 当前 HTTP 请求，用于记录匹配的路由模板
      * @return 与识别到的原因匹配的错误响应
      */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e) {
+    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+        Throwable root = e;
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            root = cause;
             if (cause instanceof BusinessException business) {
                 return Problems.response(business.problem());
             }
@@ -143,8 +200,11 @@ public class GlobalExceptionHandler {
                 }
             }
         }
-        org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class).error("业务请求失败，异常类型={}",
-            e.getClass().getSimpleName());
+        // 只记录路由模板和代码位置，排除异常消息、请求值和数据库内容。
+        StackTraceElement[] stack = root.getStackTrace();
+        log.error("业务请求失败，方法={}，路由={}，异常={}，根原因={}，位置={}",
+            request.getMethod(), request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE),
+            e.getClass().getSimpleName(), root.getClass().getSimpleName(), stack.length == 0 ? null : stack[0]);
         return Problems.response(Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "服务内部错误"));
     }
 

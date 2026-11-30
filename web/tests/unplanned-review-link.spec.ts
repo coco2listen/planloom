@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
@@ -149,6 +150,7 @@ test('计划外活动更改复习关联并在详情展示冻结范围', async ({
   })
   await page.goto(service.url + '/day/' + date)
   await page.getByRole('button', { name: activityName, exact: true }).click()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '编辑活动', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '编辑计划外活动', exact: true })
   await dialog.getByRole('switch', { name: '标记为复习' }).check()
@@ -165,7 +167,7 @@ test('计划外活动更改复习关联并在详情展示冻结范围', async ({
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0) })
     const screen = await page.screenshot({ animations: 'disabled' })
     const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const reference = await readFile(new URL('./fixtures/design/' + folder
       + '/day-review_变体_计划外活动详情_复习待确认.png', import.meta.url))
     const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: 600 }
     const pixels = await componentEvidence(info, '计划外活动复习关联-' + viewport.width, screen, reference, region, region)

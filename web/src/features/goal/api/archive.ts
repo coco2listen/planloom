@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext } from 'react';
 import { healthQueryKey, ProblemError, request, servicePidHeader, TransportError } from '../../../lib/http';
-import { useOnServiceRecovery, useServiceUnavailable, WorkspaceAdmissionContext } from '../../settings/api/health';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
+import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import type { HealthVO } from '../../settings/types/health';
 import { getPlanningSpace, planningSpaceProcessQueryKey, planningSpaceQueryKey } from '../../setup/api/setup';
 import type { PlanningSpaceVO } from '../../setup/types/setup';
@@ -37,7 +38,7 @@ export function useGoalArchive() {
   const serviceHeaders = workspace ? { [servicePidHeader]: String(workspace.pid) } : undefined;
   const disconnected = useServiceUnavailable();
   const key = ['goal-archive', space] as const;
-  const { data: entries = noEntries } = useQuery<Entries>({ queryKey: key, enabled: false, gcTime: Infinity });
+  const { data: entries = noEntries } = useQuery<Entries>({ queryKey: key, enabled: false, gcTime: Infinity, meta: { retainOnWorkspaceChange: true } });
   const ready = Boolean(workspace && !disconnected);
 
   function replace(goalId: string, entry?: ArchiveEntry) {
@@ -89,7 +90,7 @@ export function useGoalArchive() {
   async function submit<T>(write: Write, receipt = false) {
     const path = goalPath(write.goal.goalId) + '/' + write.action.toLowerCase();
     return (await request<T>(path + (receipt ? '/result' : ''), {
-      method: 'POST', json: { baseVersion: write.goal.version }, headers: { ...serviceHeaders, 'Idempotency-Key': write.key },
+      method: 'POST', readOnly: receipt, json: { baseVersion: write.goal.version }, headers: { ...serviceHeaders, 'Idempotency-Key': write.key },
     })).data.data;
   }
 

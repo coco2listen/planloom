@@ -104,7 +104,7 @@ public interface DayPlanService {
      * @param key 客户端提交的幂等键
      * @param request 草稿标识与基准版本、AI 摘要及整份排程内容
      * @return 含状态码和最新草稿的幂等结果
-     * @throws com.planloom.common.exception.BusinessException 草稿身份或版本不符、日期不开放或排程有冲突时
+     * @throws com.planloom.common.exception.BusinessException 草稿身份或版本不符、日期不开放或存在阻止保存的排程冲突时。仅有生活或空闲时段冲突仍可保存。
      */
     public Replay<DraftVO> replaceDraft(LocalDate date, String key, ReplaceDraftDTO request);
 
@@ -150,7 +150,7 @@ public interface DayPlanService {
      * @param key 客户端提交的幂等键
      * @param request 审核时所见的草稿版本
      * @return 含状态码和正式计划概要的幂等结果
-     * @throws com.planloom.common.exception.BusinessException 草稿已变化、已过期、作息未配置、已有正式计划或排程有冲突时
+     * @throws com.planloom.common.exception.BusinessException 草稿已变化、已过期、作息未配置、已有正式计划或仍有排程冲突（包括生活或空闲时段冲突）时
      */
     public Replay<FormalPlanSummaryVO> publish(long draft, String key, PublishDraftDTO request);
 
@@ -160,7 +160,8 @@ public interface DayPlanService {
      * @param draft 原草稿标识
      * @param key 原请求的幂等键
      * @param request 原请求的数据
-     * @return 已提交的操作结果，无匹配记录时为空
+     * @return 已提交的操作结果，仅在幂等键无记录时为空
+     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
      */
     public Replay<FormalPlanSummaryVO> readPublishResult(long draft, String key, PublishDraftDTO request);
 
@@ -181,7 +182,8 @@ public interface DayPlanService {
      * @param draft 原草稿标识
      * @param key 原请求的幂等键
      * @param request 原请求的数据
-     * @return 已提交的操作结果，无匹配记录时为空
+     * @return 已提交的操作结果，仅在幂等键无记录时为空
+     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
      */
     public Replay<DraftRecordVO> readRejectResult(long draft, String key, RejectDraftDTO request);
 
@@ -224,7 +226,8 @@ public interface DayPlanService {
      * @param date 原请求指定的业务日期
      * @param key 原请求的幂等键
      * @param request 原计划项内容与基准版本
-     * @return 已提交的计划项标识，无匹配记录时为空
+     * @return 已提交的计划项标识，仅在幂等键无记录时为空
+     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
      */
     public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request);
 
@@ -234,7 +237,8 @@ public interface DayPlanService {
      * @param item 原请求的计划项标识
      * @param key 原请求的幂等键
      * @param request 原时段内容与基准版本
-     * @return 已提交的计划项标识，无匹配记录时为空
+     * @return 已提交的计划项标识，仅在幂等键无记录时为空
+     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
      */
     public PlanItemWriteResultVO readUpdatePlanItemResult(long item, String key, UpdatePlanItemDTO request);
 
@@ -244,7 +248,8 @@ public interface DayPlanService {
      * @param item 原请求移除的计划项标识
      * @param base 原请求的计划基准版本
      * @param key 原请求的幂等键
-     * @return 已确认移除的计划项标识，无匹配记录时为空
+     * @return 已确认移除的计划项标识，仅在幂等键无记录时为空
+     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
      */
     public PlanItemWriteResultVO readDeletePlanItemResult(long item, long base, String key);
 }

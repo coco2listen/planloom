@@ -7,6 +7,7 @@ import type { UnplannedActivityVO } from '../src/features/execution/types/execut
 import type { Problem } from '../src/types/api'
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence } from './visual-evidence'
+import { openDayExecution } from './day-plan-interactions'
 
 const date = '2026-11-16'
 const title = '刷 MySQL 面试题'
@@ -172,6 +173,7 @@ test('处置意愿在共用详情中显示来源并由用户选择最新版本',
   await read('POST', activities, { name: '未关联的活动', activityTagId: tag })
   await page.goto(service.url + '/day/' + date)
   const sidebar = page.locator('.day-selected-item')
+  await openDayExecution(page)
   await sidebar.getByText('位置、问题与处置意愿', { exact: true }).click()
   const control = sidebar.getByRole('combobox', { name: '处置意愿', exact: true })
   await control.selectOption('PAUSE')
@@ -187,7 +189,7 @@ test('处置意愿在共用详情中显示来源并由用户选择最新版本',
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0) })
     const screen = await page.screenshot({ animations: 'disabled' })
     const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const reference = await readFile(new URL('./fixtures/design/' + folder
       + '/day-plan_变体_同字段冲突_处置意愿.png', import.meta.url))
     const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: viewport.height }
     const evidence = await componentEvidence(info, '处置意愿同字段冲突-' + viewport.width, screen, reference, region, region)
@@ -202,6 +204,7 @@ test('处置意愿在共用详情中显示来源并由用户选择最新版本',
   await conflict.waitFor({ state: 'hidden' })
   const saved = (await day()).items.find(row => row.planItemId === planItem.planItemId)!.execution.disposition
   await page.getByRole('button', { name: '未关联的活动', exact: true }).click()
+  await openDayExecution(page)
   const hint = await sidebar.getByText('关联任务后才能记录处置意愿', { exact: true }).innerText()
   expect(JSON.stringify({ choices, source, saved, hint, layout }, null, 2) + '\n').toMatchSnapshot('s3-disposition-browser.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {

@@ -178,9 +178,9 @@ public class GoalEditServiceImpl implements GoalEditService {
         mapper.insertPhase(phase);
         graphs.addPrecedences(goalId, added);
         long operation = audit.operation(CREATE_PHASE, true, now);
-        initial(operation, PHASE, id, "name", phase.name());
-        initial(operation, PHASE, id, "description", phase.description());
-        initial(operation, PHASE, id, "status", phase.status());
+        audit.initialRevision(operation, PHASE, id, "name", phase.name());
+        audit.initialRevision(operation, PHASE, id, "description", phase.description());
+        audit.initialRevision(operation, PHASE, id, "status", phase.status());
         insertConditions(operation, null, id, newConditions(input.exitConditions()), now.toEpochMilli());
         long version = goal.version() + 1;
         mapper.updateRouteVersion(goalId, version, now.toEpochMilli());
@@ -261,11 +261,11 @@ public class GoalEditServiceImpl implements GoalEditService {
                 Milestone.Status.NOT_ACHIEVED, null, 0, now.toEpochMilli(), now.toEpochMilli());
         mapper.insertMilestone(milestone);
         long operation = audit.operation(CREATE_MILESTONE, true, now);
-        initial(operation, MILESTONE, id, "name", milestone.name());
-        initial(operation, MILESTONE, id, "description", milestone.description());
-        initial(operation, MILESTONE, id, "phase", phaseId == null ? null : phaseId.toString());
-        initial(operation, MILESTONE, id, EXPECTED_DATE, milestone.expectedDate());
-        initial(operation, MILESTONE, id, "status", milestone.status());
+        audit.initialRevision(operation, MILESTONE, id, "name", milestone.name());
+        audit.initialRevision(operation, MILESTONE, id, "description", milestone.description());
+        audit.initialRevision(operation, MILESTONE, id, "phase", phaseId == null ? null : phaseId.toString());
+        audit.initialRevision(operation, MILESTONE, id, EXPECTED_DATE, milestone.expectedDate());
+        audit.initialRevision(operation, MILESTONE, id, "status", milestone.status());
         insertConditions(operation, id, null, newConditions(input.conditions()), now.toEpochMilli());
         audit.record(key, CREATE_MILESTONE, true, input, goalId, 201, MILESTONE, id, operation, now);
         return milestoneView(milestone, true);
@@ -415,8 +415,8 @@ public class GoalEditServiceImpl implements GoalEditService {
             long id = condition.id();
             mapper.insertCondition(
                 new OutcomeCondition(id, milestoneId, phaseId, input.content(), referencedId, order++, 0, now, now));
-            initial(operation, OUTCOME_CONDITION, id, "content", input.content());
-            initial(operation, OUTCOME_CONDITION, id, "referencedMilestone",
+            audit.initialRevision(operation, OUTCOME_CONDITION, id, "content", input.content());
+            audit.initialRevision(operation, OUTCOME_CONDITION, id, "referencedMilestone",
                 referencedId == null ? null : referencedId.toString());
         }
     }
@@ -425,20 +425,13 @@ public class GoalEditServiceImpl implements GoalEditService {
     private record EditCondition(long id, ConditionDTO data) {
     }
 
-    private void initial(long operation, String type, long id, String field, Object value) {
-        if (value != null) {
-            audit.revision(operation, type, id, 0, field, null, value);
-        }
-    }
-
     private PhaseVO phaseView(Phase phase, boolean mcp) {
         return goals.detail(phase.goalId(), mcp).phases().stream()
             .filter(item -> item.phaseId().equals(Long.toString(phase.id()))).findFirst().orElseThrow();
     }
 
     private MilestoneVO milestoneView(Milestone milestone, boolean mcp) {
-        return goals.detail(milestone.goalId(), mcp).milestones().stream()
-            .filter(item -> item.milestoneId().equals(Long.toString(milestone.id()))).findFirst().orElseThrow();
+        return goals.milestone(milestone.goalId(), milestone.id(), mcp);
     }
 
     private Phase requirePhase(long id) {

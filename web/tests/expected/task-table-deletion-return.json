@@ -1,0 +1,21 @@
+{
+  "path": "/tasks",
+  "query": "比较删除",
+  "sorting": "名称",
+  "direction": "排序方向：逆序",
+  "remaining": [
+    "比较删除 03",
+    "比较删除 01"
+  ],
+  "comparisonMode": "紧凑列表",
+  "scrollLeft": 70,
+  "horizontalPageOverflow": 0,
+  "focus": [
+    "比较删除 01"
+  ],
+  "notice": [
+    "已永久删除「比较删除 02」"
+  ],
+  "deletedReadBack": 404,
+  "noticesAfterReload": 0
+}

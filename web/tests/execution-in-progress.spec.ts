@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { openDayExecution } from './day-plan-interactions';
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
@@ -27,7 +28,7 @@ test('日计划备注遇到另一端同字段更新时保留本地文字、选�
   const other = await page.context().browser()!.newContext()
   try {
     const otherPage = await other.newPage()
-    await otherPage.goto(service.url + '/welcome')
+    await otherPage.goto(service.url + '/')
     const csrf = (await other.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
     await page.goto(service.url + '/day/' + date)
     await page.getByRole('button', { name: '核对记录', exact: true }).click()
@@ -192,6 +193,7 @@ test('执行反馈逐字段解决冲突，干净字段读回后保留另一端�
   const initial = await data('PATCH', endpoint, { baseVersion: activity.version, executionPosition: '原位置', issue: '原问题' })
   await page.goto(service.url + '/day/' + date)
   await page.getByRole('button', { name: '并发反馈', exact: true }).click()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '编辑估计进度', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '编辑执行反馈' })
   const progress = dialog.getByRole('spinbutton', { name: '估计进度（%）' })
@@ -241,7 +243,7 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
   await page.goto(dayPage)
   const create = page.getByRole('button', { name: '记录计划外活动', exact: true })
   const name = '跨业务日补录'
-  const emptyState = page.getByText('此业务日期没有计划外活动。', { exact: true })
+  const emptyState = page.getByText('暂无计划外活动', { exact: true })
   await emptyState.waitFor()
   const empty = await emptyState.isVisible()
   await create.click()
@@ -340,12 +342,12 @@ test('计划外活动表单只在原规划空间和日期恢复', async ({ page,
   await original.data('POST', '/settings/planning-space/relocation', {
     mode: 'NEW', directory: join(service.userHome, 'execution-editor-space'), deleteOldDirectory: false,
   })
+  await service.stopProcess()
+  await page.locator('button[aria-label="服务不可用，刷新状态"]').waitFor({ timeout: 25_000 })
   await service.restartInitialized()
-  await page.waitForURL(service.url + '/welcome', { timeout: 25_000 })
+  await page.locator('button[aria-label="已连接，刷新状态"]').waitFor({ timeout: 25_000 })
   const setup = await page.context().newPage()
   const newSpace = await goalTestSession(setup, service)
-  await page.waitForURL(service.url + '/goals')
-  await page.getByRole('link', { name: '日计划', exact: true }).click()
   await page.waitForURL(dayPage)
   const oldFormVisibleInNewSpace = await dialog.isVisible()
   const differentSpace = (await service.readWorkspace()).database.path !== originalSpace.database.path

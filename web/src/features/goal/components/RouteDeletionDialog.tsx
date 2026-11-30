@@ -1,8 +1,8 @@
-import { useGetHealth, useServiceUnavailable } from '../../settings/api/health';
+import { useGetHealth, useServiceUnavailable } from '../../../app/service-health';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { displayDuration } from '../../dayplan/components/DayFrame';
+import { displayDuration } from '../../../lib/business-time';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -63,7 +63,7 @@ export function RouteDeletionDialog<Kind extends DeletionTarget['kind']>({ goalI
   const workspace = useGetPlanningSpace({ pid, enabled: pid !== undefined && !disconnected });
   const space = workspace.data?.data.data.status === 'AVAILABLE' ? workspace.data.data.data.database.path : undefined;
   const pendingKey = (path?: string) => ['route-deletion-write', target.kind, path, target.id] as const;
-  const { data: pending } = useQuery<PendingDeletion | null>({ queryKey: pendingKey(space), enabled: false });
+  const { data: pending } = useQuery<PendingDeletion | null>({ queryKey: pendingKey(space), enabled: false, meta: { retainOnWorkspaceChange: true } });
   const loading = useRef<AbortController | undefined>(undefined);
   const deleted = useRef(false);
   const sent = useRef(false);

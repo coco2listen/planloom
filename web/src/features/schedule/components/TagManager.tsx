@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { queryClient } from '../../../app/providers';
@@ -33,9 +33,12 @@ type TagAction =
 
 const tagActionId = (id: string, action: 'edit' | 'disable' | 'enable') => 'schedule-tag-' + id + '-' + action;
 
-export function TagManager({ close, reload, page, grid, boundary, locate, suspended }: {
+export function TagManager({ open, close, onClosed, restoreFocus, reload, page, grid, boundary, locate, suspended }: {
   suspended: boolean;
+  open: boolean;
   close: () => void;
+  onClosed: () => void;
+  restoreFocus: () => boolean;
   reload: () => Promise<SchedulePageVO>;
   page: SchedulePageVO;
   grid: TemplateGrid;
@@ -44,6 +47,9 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
 }) {
   const tags = page.activityTags;
   const locating = useRef(false);
+  useLayoutEffect(() => {
+    if (open) locating.current = false;
+  }, [open]);
   const createButton = useRef<HTMLButtonElement>(null);
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
@@ -112,8 +118,8 @@ export function TagManager({ close, reload, page, grid, boundary, locate, suspen
     { name: '已停用', tags: tags.filter(tag => tag.disabledAt) },
   ];
 
-  return <Dialog title="活动标签" close={close} busy={save.isPending || recovery.reading}
-    restoreFocus={() => !locating.current} design className="schedule-tags-dialog">
+  return <Dialog title="活动标签" open={open} close={close} onClosed={onClosed} busy={save.isPending || recovery.reading}
+    restoreFocus={() => !locating.current && restoreFocus()} design className="schedule-tags-dialog">
     <fieldset disabled={suspended || save.isPending || !!retry} className="schedule-tag-list">
       <div className="row between">
         <span className="schedule-muted">{tags.filter(tag => !tag.disabledAt).length} 个启用</span>

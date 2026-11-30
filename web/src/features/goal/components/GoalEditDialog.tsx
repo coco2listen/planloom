@@ -4,10 +4,11 @@ import { DesignAlert, DesignToast, useDesignToast } from '../../../components/co
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { DateField } from '../../../components/common/DateField';
 import { Input } from '../../../components/ui/input';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { Textarea } from '../../../components/ui/textarea';
-import { useServiceUnavailable } from '../../settings/api/health';
+import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
@@ -138,10 +139,10 @@ function GoalPropertyEditor({ triggerText, menu, onSaved, triggerHidden, onResum
           event.preventDefault();
           (menu?.trigger ?? trigger).current?.focus({ preventScroll: true });
         }}>
-        {open && <GoalEditForm {...editor} draftKey={draftKey} space={space} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
+        <GoalEditForm {...editor} draftKey={draftKey} space={space} leaveRef={form} onDismiss={dismiss} onSaved={feedback => {
           showToast({ kind: 'success', message: feedback.message, detail: onSaved ? undefined : feedback.impact });
           onSaved?.(feedback);
-        }} />}
+        }} />
       </DialogContent>
     </Dialog>
     <DesignToast toast={toast} dismiss={dismissToast} />
@@ -318,10 +319,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
               <label htmlFor={id}>{label}</label>
               {field === 'priority' ? <NativeSelect id={id} disabled={disabled} value={value} onChange={event => change(field, event.target.value)}>
                 {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-              </NativeSelect> : field === 'name' || field === 'deadlineDate'
-                ? <Input id={id} data-edit-field={field} disabled={disabled} value={value} type={field === 'deadlineDate' ? 'date' : 'text'} required={field === 'name'}
-                  autoFocus={field === 'name' && !saved?.focus}
-                  maxLength={field === 'name' ? 200 : undefined} onChange={event => change(field, event.target.value)} />
+              </NativeSelect> : field === 'deadlineDate'
+                ? <DateField id={id} editField={field} disabled={disabled} value={value ?? ''} onChange={next => change(field, next)} />
+                : field === 'name'
+                ? <Input id={id} data-edit-field={field} disabled={disabled} value={value} type="text" required
+                  autoFocus={!saved?.focus} maxLength={200} onChange={event => change(field, event.target.value)} />
                 : <Textarea id={id} data-edit-field={field} disabled={disabled} value={value} rows={target.kind === 'goal' ? 1 : 3}
                   maxLength={4000} onChange={event => change(field, event.target.value)} />}
               {changedByOther && <FieldConflictChoices field={changedByOther} label={label}

@@ -1,12 +1,12 @@
 {
   "wide": {
     "visible": true,
-    "category": "数据",
+    "category": "数据存储",
     "overflow": 0
   },
   "narrow": {
     "visible": true,
-    "category": "数据",
+    "category": "数据存储",
     "delta": 0,
     "overflow": [
       0,
@@ -24,7 +24,7 @@
   },
   "pointer": {
     "restored": true,
-    "category": "数据",
+    "category": "数据存储",
     "focus": true,
     "overflow": 0
   }

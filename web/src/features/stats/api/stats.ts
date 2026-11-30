@@ -1,11 +1,12 @@
+import { statsDimensions, statsPeriods } from '../types/stats';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import type { StatsSearch, StatsVO } from '../types/stats';
 
 const filters = /^(ALL|UNASSIGNED|[0-9]{1,19})$/;
-const periodSchema = z.enum(['DAY', 'WEEK', 'MONTH']);
-const dimensionSchema = z.enum(['GOAL', 'ACTIVITY_TAG']);
+const periodSchema = z.enum(statsPeriods);
+const dimensionSchema = z.enum(statsDimensions);
 const dateSchema = z.iso.date();
 
 export function statsSearch(search: Record<string, unknown>): StatsSearch {

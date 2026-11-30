@@ -1,8 +1,0 @@
-
-Running 1 test using 1 worker
-
-(node:56820) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  1 .scratch/site-experience-motion/assets/implementation/10/pre-health/new-workspace-stale-health.spec.ts:4:1 › 浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间 (31.8s)
-
-  1 passed (32.8s)

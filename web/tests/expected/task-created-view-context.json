@@ -8,6 +8,7 @@
   "visible": {
     "status": "已新建独立任务",
     "actions": 0,
+    "highlighted": "true",
     "focus": true
   },
   "destination": "快速筛选新任务",

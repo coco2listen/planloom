@@ -1,9 +1,0 @@
-
-Running 2 tests using 1 worker
-
-(node:27502) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  1 web/tests/workspace-recovery.spec.ts:169:1 › 旧页面在核实新规划空间前不会显示新库任务 (8.4s)
-  ✓  2 web/tests/workspace-recovery.spec.ts:213:1 › 旧设置页在尚未读到新 PID 时不能为新规划空间安排搬迁 (7.2s)
-
-  2 passed (16.3s)

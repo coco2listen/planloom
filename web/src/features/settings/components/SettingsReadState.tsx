@@ -1,7 +1,9 @@
-import { CircleX } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
-import { useServiceUnavailable } from '../api/health';
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '../../../components/reui/alert';
+import { Button } from '../../../components/ui/button';
+import { useServiceUnavailable } from '../../../app/service-health';
 import './SettingsReadState.css';
 
 type SettingsReadStateProps = {
@@ -17,7 +19,7 @@ type SettingsReadStateProps = {
   rows: number;
   lastRowHeight?: number;
   failure: ReactNode;
-  stale?: string;
+  stale?: boolean;
   onRetry?: () => void;
 };
 
@@ -33,12 +35,13 @@ export function SettingsReadState({ read, label, rows, lastRowHeight, failure, s
     </div>;
   }
   if (!read.isError) return null;
-  return <div className="settings-read-failure" role="alert">
-    <CircleX size={16} aria-hidden="true" />
-    <div className="settings-recovery">
-      <div>{failure}{read.data !== undefined && stale && <p>{stale}</p>}</div>
-      <button type="button" className="settings-retry" disabled={read.isFetching}
-        onClick={onRetry ?? (() => void read.refetch())}>重试</button>
-    </div>
-  </div>;
+  return <Alert className="settings-read-failure" variant="destructive">
+    <CircleAlert aria-hidden="true" />
+    <AlertTitle className="line-clamp-none">{failure}</AlertTitle>
+    {read.data !== undefined && stale && <AlertDescription>缓存数据</AlertDescription>}
+    <AlertAction>
+      <Button type="button" variant="outline" size="sm" disabled={read.isFetching}
+        onClick={onRetry ?? (() => void read.refetch())}>重试</Button>
+    </AlertAction>
+  </Alert>;
 }

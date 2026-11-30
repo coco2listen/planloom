@@ -2,11 +2,12 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import {
   createdGoalResponse, goalCancelResponse, goalDetailResponse, goalListResponse, goalPauseResponse,
-  goalResumeResponse, goalStatus, milestoneCancelResponse, milestonePauseResponse, milestonePostponeResponse,
+  goalResumeResponse, milestoneCancelResponse, milestonePauseResponse, milestonePostponeResponse,
   milestoneResponse, milestoneResumeResponse, phaseResponse, phaseSwitchResponse, priority, routeChangeResponse,
   updatedGoalResponse,
 } from "./goal-responses.js";
-import { date, id, queryPath, version } from "./schemas.js";
+import { goalStatus } from "./goal-status.js";
+import { date, id, queryPath, uniqueFilter, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
@@ -115,24 +116,19 @@ const milestoneLifecycle = [
 const pendingOutcome = <S extends z.ZodType>(schema: S) =>
   z.looseObject({ outcome: z.literal("PENDING_CHANGE"), pendingChange: schema });
 
-function uniqueFilters<T extends z.ZodType>(item: T) {
-  return z.array(item).min(1).refine(items => new Set(items).size === items.length, "Filter values must be unique.")
-    .meta({ uniqueItems: true }).optional();
-}
-
 export function registerGoalTools(server: McpServer) {
   registerReadTool(server, "list_goals", {
     description: "List goals matching optional filters. Status defaults to ACTIVE and PAUSED; use ALL alone for all statuses. Deadline RANGE requires both dates.",
     inputSchema: z.strictObject({
       q: z.string().min(1).max(200).optional(),
-      status: uniqueFilters(z.enum([...goalStatus.options, "ALL"])),
-      priority: uniqueFilters(priority),
+      status: uniqueFilter(z.enum([...goalStatus.options, "ALL"]), "Filter values must be unique."),
+      priority: uniqueFilter(priority, "Filter values must be unique."),
       deadline: z.enum(["OVERDUE", "DUE_WITHIN_7_DAYS", "NONE", "RANGE"]).optional(),
       deadlineFrom: date.optional(),
       deadlineTo: date.optional(),
       includeArchived: z.boolean().optional(),
       includeDependencyBlockers: z.boolean().optional().describe("Include direct dependency blockers when all TODO tasks for a goal are locked."),
-      sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "INVESTMENT", "NAME"]).optional(),
+      sort: z.enum(["PRIORITY", "DEADLINE", "UPDATED_AT", "CREATED_AT", "INVESTMENT", "NAME"]).optional(),
     }),
     request: args => ({ path: queryPath("/api/goals", args), responses: { 200: goalListResponse } }),
   });
@@ -236,6 +232,7 @@ export function registerGoalTools(server: McpServer) {
     }, "Supply a milestone property to change. Proposal metadata is only applicable to a date-only postponement.")
       .meta({ minProperties: 3 }),
     outcome: "wrapped",
+    appliedField: "milestone",
     request: ({ milestoneId, ...body }) => ({
       path: `/api/milestones/${milestoneId}`,
       method: "PATCH",

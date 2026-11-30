@@ -141,7 +141,10 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
   const previous = '整理面试笔记';
   await page.goto(service.url + '/day/' + date);
   await page.getByRole('button', { name: previous, exact: true }).click();
-  const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
+  await page.getByRole('button', { name: '关闭详情', exact: true }).click();
+  const openTimeline = page.getByRole('button', { name: '打开时间轴', exact: true });
+  await openTimeline.click();
+  const timeline = page.getByRole('dialog', { name: '时间轴', exact: true });
   const slot = timeline.getByRole('button', { name: '空时段 15:10–16:30 · 未安排', exact: true });
   await slot.click();
   const create = page.getByRole('dialog', { name: '新增计划项' });
@@ -174,16 +177,21 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
   });
   await create.getByRole('button', { name: '新增', exact: true }).click();
   await create.waitFor({ state: 'hidden' });
-  const capture = () => page.evaluate(() => new Promise<{ active: string; overflow: number; scroll: boolean }>(resolve => {
+  const capture = () => page.evaluate(() => new Promise<{ active: string; overflow: number; visible: boolean }>(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const active = document.activeElement;
-      resolve({ active: active === document.body ? 'BODY' : active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '',
-        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, scroll: window.scrollY > 0 });
+      const focused = active?.querySelector('.day-timeline-title')?.textContent
+        ?? active?.getAttribute('aria-label') ?? active?.textContent?.trim() ?? '';
+      const bounds = active?.getBoundingClientRect();
+      const scrollport = active?.closest('.day-drawer-scroll')?.getBoundingClientRect();
+      resolve({ active: active === document.body ? 'BODY' : active?.matches('[role="dialog"]') ? 'DIALOG' : focused,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        visible: !!bounds && bounds.top >= (scrollport?.top ?? 0) && bounds.bottom <= (scrollport?.bottom ?? innerHeight) });
     }));
   }));
   const afterCreate = await capture();
-  const stillSelected = await timeline.getByRole('button', { name: '定位到' + previous }).getAttribute('aria-pressed');
-  const added = timeline.getByRole('button', { name: '定位到' + title });
+  const stillSelected = await timeline.getByRole('button', { name: new RegExp(previous) }).getAttribute('aria-pressed');
+  const added = timeline.getByRole('button', { name: new RegExp(title) });
   await added.click();
   const removePath = service.url + '/api/plan-items/' + savedId;
   await page.route(new RegExp(removePath + '\\?basePlanVersion='), async route => {
@@ -201,12 +209,15 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
       originalBody: new URL(route.request().url()).searchParams.get('basePlanVersion') === deletedVersion });
     await route.fulfill({ response: result });
   });
-  await page.getByRole('button', { name: '删除计划项', exact: true }).click();
+  await page.getByRole('button', { name: '更多操作', exact: true }).click();
+  await page.getByRole('menuitem', { name: '删除计划项', exact: true }).click();
   const remove = page.getByRole('dialog', { name: '删除计划项' });
   await remove.getByRole('button', { name: '确认删除', exact: true }).click();
   await remove.waitFor({ state: 'hidden' });
+  await page.getByRole('dialog', { name: '计划详情', exact: true }).waitFor({ state: 'hidden' });
   const afterRemove = await capture();
-  const selectedAfterRemove = await timeline.getByRole('button', { name: '定位到' + previous }).getAttribute('aria-pressed');
+  const selectedAfterRemove = await page.locator('.day-formal-plan-item')
+    .filter({ has: page.getByRole('button', { name: previous, exact: true }) }).getAttribute('data-selected');
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
   if (!csrf) throw new Error('没有取得 Web CSRF Cookie');
   const headers = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
@@ -217,6 +228,8 @@ test('窄屏从空时段新增和移除计划项时，丢回执可以收敛并�
     headers: { ...headers, 'Idempotency-Key': originalDeleteKey },
   });
   const current = (await (await page.request.get(dayPath, { headers })).json()).data as DayPlanVO;
+  await openTimeline.click();
+  await slot.waitFor();
   expect(JSON.stringify({ prefill, observed, afterCreate, stillSelected, afterRemove, selectedAfterRemove,
     recordedAfterRemoval: { status: remembered.status(), originalItem: (await remembered.json()).data?.planItemId === savedId },
     wrongVersion: { status: mismatch.status(), code: (await mismatch.json()).code },
@@ -266,10 +279,10 @@ test('已提交的时段调整后来被另端移除，读回原操作且跟随�
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     })));
   }));
-  const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
   const current = (await (await page.request.get(day, { headers })).json()).data as DayPlanVO;
   expect(JSON.stringify({ results, verified: [verified.status(), resource.endsWith('/' + receipt.planItemId)],
-    selected: await timeline.getByRole('button', { name: '定位到' + neighbor, exact: true }).getAttribute('aria-pressed'),
+    selected: await page.locator('.day-formal-plan-item')
+      .filter({ has: page.getByRole('button', { name: neighbor, exact: true }) }).getAttribute('data-selected'),
     currentVersion: current.formalPlan?.versionNo, absent: !current.items.some(item => item.title === title), settled,
   }, null, 2) + '\n').toMatchSnapshot('day-plan-edit-later-removed.json');
 });

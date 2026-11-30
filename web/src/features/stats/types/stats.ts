@@ -1,5 +1,8 @@
-export type StatsPeriod = 'DAY' | 'WEEK' | 'MONTH';
-export type StatsDimension = 'GOAL' | 'ACTIVITY_TAG';
+export const statsPeriods = ['DAY', 'WEEK', 'MONTH'] as const;
+export const statsDimensions = ['GOAL', 'ACTIVITY_TAG'] as const;
+
+export type StatsPeriod = typeof statsPeriods[number];
+export type StatsDimension = typeof statsDimensions[number];
 
 export interface StatsSearch {
   period?: StatsPeriod;

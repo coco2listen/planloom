@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
+import { evidenceDirectory, evidenceRoot } from './evidence.ts'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
 
@@ -52,10 +53,9 @@ const goalName = 'SQL 查询优化'
 const matchingGoals = '/api/goals?status=ALL&includeArchived=true&q=' + encodeURIComponent(goalName)
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
+const jar = evaluationJar()
+const output = await evidenceRoot(evals)
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
-await mkdir(output, { mode: 0o700, recursive: true })
 const { template } = await buildWorld({
   definition: join(evals, 'seeds/full-world.yaml'),
   reference: join(evals, 'expected/full-world.snap'),
@@ -63,8 +63,7 @@ const { template } = await buildWorld({
 })
 
 for (const scenario of selected) {
-  const evidence = await mkdtemp(join(output, scenario.name + '-'))
-  console.log('评估证据 ' + evidence)
+  const evidence = await evidenceDirectory(evals, scenario.name)
   await isolatedRoot(async root => {
     const service = new IsolatedInstance(root, join(evidence, 'server.log'))
     const working = join(root, 'conversation')

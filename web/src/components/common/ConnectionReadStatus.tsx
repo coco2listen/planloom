@@ -1,4 +1,4 @@
-import { useServiceUnavailable } from '../../features/settings/api/health';
+import { useServiceUnavailable } from '../../app/service-health';
 import { Feedback } from './Feedback';
 
 export function ConnectionReadStatus({ time }: { time: number }) {

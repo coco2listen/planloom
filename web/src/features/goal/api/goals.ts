@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import { z } from 'zod';
+import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
-import { deadlines, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalSearch, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
+import { deadlines, goalSortDirections, goalStatuses, priorities, sorts, type GoalDetail, type GoalList, type GoalListItem, type GoalSearch, type GoalSort, type GoalUpdateResult, type Milestone, type Phase } from '../types/goal';
 
 function enumValue<T extends string>(value: unknown, values: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(values, value) ? value as T : undefined;
@@ -14,24 +16,19 @@ function enumList<T extends string>(value: unknown, values: Record<T, string>): 
     .map(item => item.toLowerCase()).join(',') || undefined;
 }
 
-function isoDate(value: unknown) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined;
-}
-
 export function goalSearch(search: Record<string, unknown>): GoalSearch {
   const deadline = enumValue(search.deadline, deadlines);
-  const deadlineFrom = isoDate(search.deadlineFrom);
-  const deadlineTo = isoDate(search.deadlineTo);
-  const validRange = deadlineFrom && deadlineTo && deadlineFrom <= deadlineTo;
+  const range = deadline === 'RANGE' ? parseDeadlineRange(search) : undefined;
   return {
     q: typeof search.q === 'string' ? search.q.slice(0, 200) || undefined : undefined,
     status: search.status === 'all' ? 'all' : enumList(search.status, goalStatuses),
     priority: enumList(search.priority, priorities),
-    deadline: deadline === 'RANGE' && !validRange ? undefined : deadline,
-    deadlineFrom: deadline === 'RANGE' && validRange ? deadlineFrom : undefined,
-    deadlineTo: deadline === 'RANGE' && validRange ? deadlineTo : undefined,
+    deadline: deadline === 'RANGE' && !range ? undefined : deadline,
+    deadlineFrom: range?.deadlineFrom,
+    deadlineTo: range?.deadlineTo,
     includeArchived: search.includeArchived === true || undefined,
-    sort: enumValue(search.sort, sorts),
+    sort: search.sort === 'UPDATED_AT' ? 'CREATED_AT' : enumValue(search.sort, sorts),
+    direction: search.direction === 'asc' || search.direction === 'desc' ? search.direction : undefined,
   };
 }
 
@@ -40,9 +37,50 @@ const goalDependencyBlockers = z.array(z.object({
   unmetPredecessors: z.array(taskUnmetPredecessorSchema).min(1),
 }));
 
+const goalSortValue: Record<GoalSort, (item: GoalListItem) => string | number | null> = {
+  DEADLINE: item => item.deadlineDate,
+  PRIORITY: item => item.priority,
+  CREATED_AT: item => item.createdAt,
+  INVESTMENT: item => item.totalInvestmentSeconds,
+  NAME: item => goalNameSortKey(item.name),
+};
+
+function goalNameSortKey(name: string) {
+  // Match the server's Java case-insensitive comparison without expanding characters.
+  let key = '';
+  for (const character of name) {
+    const upper = character.toUpperCase();
+    const lower = ([...upper].length === 1 ? upper : character).toLowerCase();
+    key += lower === 'i\u0307' ? 'i' : lower;
+  }
+  return key;
+}
+
+function reverseGoalOrder(data: GoalList, sort: GoalSort): GoalList {
+  // The API returns the complete list in the field's default direction.
+  // Reverse groups of equal values so the server's secondary ordering is preserved.
+  const groups = new Map<string | number, GoalListItem[]>();
+  const missing: GoalListItem[] = [];
+  for (const item of data.items) {
+    const value = goalSortValue[sort](item);
+    if (value == null) {
+      missing.push(item);
+      continue;
+    }
+    const group = groups.get(value);
+    if (group) group.push(item);
+    else groups.set(value, [item]);
+  }
+  return { ...data, items: [...Array.from(groups.values()).reverse().flat(), ...missing] };
+}
+
 export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: true }, enabled = true) {
   const query = new URLSearchParams();
-  const { status, priority, ...fields } = search;
+  const { direction, ...serverSearch } = search;
+  const { status, priority, ...fields } = serverSearch;
+  const sort = fields.sort;
+  const select = useCallback((data: GoalList) => sort && direction && direction !== goalSortDirections[sort].default
+    ? reverseGoalOrder(data, sort) : data, [direction, sort]);
   for (const [name, value] of Object.entries(fields)) {
     if (value !== undefined) query.append(name, String(value));
   }
@@ -50,8 +88,9 @@ export function useListGoals(search: GoalSearch & { includeDependencyBlockers?: 
     for (const value of values?.split(',') ?? []) query.append(key, value.toUpperCase());
   }
   return useQuery<GoalList>({
-    queryKey: ['goals', 'list', search],
+    queryKey: ['goals', 'list', serverSearch],
     enabled,
+    select,
     queryFn: async ({ signal }) => {
       const { data: { data } } = await request<GoalList>('/api/goals?' + query, { signal });
       if (search.includeDependencyBlockers && data.items.some(item => !goalDependencyBlockers.safeParse(item.dependencyBlockers).success)) {

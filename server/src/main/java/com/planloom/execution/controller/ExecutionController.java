@@ -1,8 +1,6 @@
 package com.planloom.execution.controller;
 
 import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.FieldError;
-import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
@@ -10,6 +8,7 @@ import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
+import com.planloom.execution.model.dto.CreateScheduleActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivityDTO;
 import com.planloom.execution.model.dto.CreateUnplannedActivitySegmentDTO;
 import com.planloom.execution.model.dto.StartPlanItemTimerDTO;
@@ -27,6 +26,7 @@ import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.execution.service.UnplannedActivityDeletionService;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
@@ -37,7 +37,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -52,6 +51,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.common.web.RecordIds.recordId;
 
 /**
  * 提供执行反馈、时段计时和计划外活动的 HTTP 写入接口。
@@ -77,6 +77,29 @@ public class ExecutionController {
     private final ExecutionService execution;
     private final UnplannedActivityDeletionService activityDeletion;
     private final PlanItemExecutionWriteService planItemExecution;
+
+    /**
+     * 读取作息卡的执行记录，必要时为该卡建立记录。
+     *
+     * @param date 作息卡的业务日期
+     * @param key 幂等键
+     * @param request 作息卡的活动标签和时段
+     * @return 封装作息卡执行记录的成功响应
+     * @throws BusinessException 卡片时段不匹配有效作息
+     */
+    @Operation(
+        summary = "准备作息卡执行记录",
+        description = "Returns the activity for the schedule card or creates it without changing the formal plan. "
+            + "The card must match an effective non-sleep schedule range on its owner date. "
+            + "Existing records can be retrieved after the schedule changes.")
+    @PostMapping("/days/{businessDate}/schedule-activities")
+    public Result<UnplannedActivityVO> ensureScheduleActivity(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Valid @RequestBody CreateScheduleActivityDTO request) {
+
+        return Result.success(execution.ensureScheduleActivity(date, key, request));
+    }
 
     /**
      * 在今天或过去的业务日记录活动，并可在同一事务补录执行时段。
@@ -116,7 +139,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreateUnplannedActivityDTO request) {
 
-        return Result.success(execution.readWriteResult("createUnplannedActivity", target, key, request));
+        return Result.success(
+            execution.readWriteResult(ExecutionWriteOperation.CREATE_UNPLANNED_ACTIVITY, target, key, request));
     }
 
     /**
@@ -134,14 +158,15 @@ public class ExecutionController {
             + "linked task; unlinking the task while a valid disposition exists is rejected. "
             + "Reassigning a running activity to a different ordinary task, or removing its review marking "
             + "while it runs, requires all of that task’s direct predecessors to be completed. "
-            + "Creating or changing a review association requires an active reference to its source task.")
+            + "Creating or changing a review association requires an active reference to its source task. "
+            + "Schedule-backed activities only accept note changes.")
     @PatchMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<UnplannedActivityVO> updateUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
-        return Result.success(execution.updateUnplannedActivity(id(activityId), key, request));
+        return Result.success(execution.updateUnplannedActivity(recordId(activityId), key, request));
     }
 
     /**
@@ -159,7 +184,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
-        return Result.success(execution.readWriteResult("updateUnplannedActivity", id(target), key, request));
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.UPDATE_UNPLANNED_ACTIVITY,
+            recordId(target), key, request));
     }
 
     /**
@@ -181,7 +207,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdateDispositionDTO request) {
 
-        return Result.success(execution.updateUnplannedActivityDisposition(id(activityId), key, request));
+        return Result.success(execution.updateUnplannedActivityDisposition(recordId(activityId), key, request));
     }
 
     /**
@@ -203,7 +229,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setActivityVoided(id(activityId), key, request, true));
+        return Result.success(execution.setActivityVoided(recordId(activityId), key, request, true));
     }
 
     /**
@@ -225,7 +251,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setActivityVoided(id(activityId), key, request, false));
+        return Result.success(execution.setActivityVoided(recordId(activityId), key, request, false));
     }
 
     /**
@@ -244,7 +270,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, true));
+        return Result.success(execution.setActivityNoteVoided(recordId(activityId), key, request, true));
     }
 
     /**
@@ -263,7 +289,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setActivityNoteVoided(id(activityId), key, request, false));
+        return Result.success(execution.setActivityNoteVoided(recordId(activityId), key, request, false));
     }
 
     /**
@@ -286,7 +312,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
 
-        return Result.success(planItemExecution.updateNote(id(planItemId), key, request));
+        return Result.success(planItemExecution.updateNote(recordId(planItemId), key, request));
     }
 
     /**
@@ -304,7 +330,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
 
-        return Result.success(execution.readWriteResult("updatePlanItemExecution", id(target), key, request));
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.UPDATE_PLAN_ITEM_EXECUTION,
+            recordId(target), key, request));
     }
 
     /**
@@ -318,7 +345,7 @@ public class ExecutionController {
      */
     @Operation(
         summary = "写入计划项处置意愿（MCP）",
-        description = "MCP only; the only execution-side write MCP may perform (04 Q8). Shares the execution layer "
+        description = "MCP only; updates a plan item disposition (04 Q8). Shares the execution layer "
             + "version and field conflict detection with Web.")
     @McpTool(value = "update_plan_item_disposition", mcpOnly = true)
     @PatchMapping("/plan-items/{planItemId}/disposition")
@@ -327,7 +354,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdateDispositionDTO request) {
 
-        return Result.success(planItemExecution.updateDisposition(id(planItemId), key, request));
+        return Result.success(planItemExecution.updateDisposition(recordId(planItemId), key, request));
     }
 
     /**
@@ -341,7 +368,8 @@ public class ExecutionController {
      */
     @Operation(
         summary = "修改计划项执行状态",
-        description = "Status is a field of the execution layer. With a running timer on this item, "
+        description = "Status is a field of the execution layer and can change on any plan date. "
+            + "With a running timer on this item, "
             + "stopRunningSegmentId must name it; stopping uses the server time in the same "
             + "transaction. NOT_STARTED is rejected while valid segments exist. "
             + "A change to IN_PROGRESS for an ordinary task requires all direct predecessors to be completed. "
@@ -353,7 +381,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdateExecutionStatusDTO request) {
 
-        return Result.success(planItemExecution.updateStatus(id(planItemId), key, request));
+        return Result.success(planItemExecution.updateStatus(recordId(planItemId), key, request));
     }
 
     /**
@@ -371,7 +399,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateExecutionStatusDTO request) {
 
-        return Result.success(execution.readWriteResult("updatePlanItemExecutionStatus", id(target), key, request));
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.UPDATE_PLAN_ITEM_EXECUTION_STATUS,
+            recordId(target), key, request));
     }
 
     /**
@@ -380,14 +409,21 @@ public class ExecutionController {
      * @param request 执行和任务版本、计时及预览依据
      * @return 正式计划项与任务完成确认结果
      */
-    @Operation(summary = "标为已完成并同时确认任务完成")
+    @Operation(
+        summary = "标为已完成并同时确认任务完成",
+        description = "One transaction: stop the bound timer if needed, set COMPLETED on any plan date, "
+            + "confirm the linked task through the task Service (incomplete subtasks are shown by the preview; "
+            + "a review sequence starts when the task needs review). Never an internal HTTP call or another module "
+            + "Mapper. taskPreviewBasis comes from previewTaskCompletion and is recomputed in the same write "
+            + "transaction (409 PREVIEW_OUTDATED on mismatch); the combined action never bypasses it "
+            + "(ticket 49 Q3).")
     @PostMapping("/plan-items/{planItemId}/execution/complete-with-task")
     public Result<PlanItemTaskCompletionVO> completePlanItemWithTask(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CompletePlanItemWithTaskDTO request) {
 
-        return Result.success(planItemExecution.completeWithTask(id(planItemId), key, request));
+        return Result.success(planItemExecution.completeWithTask(recordId(planItemId), key, request));
     }
 
     /**
@@ -406,7 +442,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, true));
+        return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), key, request, true));
     }
 
     /**
@@ -425,7 +461,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(planItemExecution.setNoteVoided(id(planItemId), key, request, false));
+        return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), key, request, false));
     }
 
     /**
@@ -439,7 +475,8 @@ public class ExecutionController {
      */
     @Operation(
         summary = "开始计划项计时",
-        description = "Server time. Optionally stops the bound running timer (stopRunningSegmentId) with the "
+        description = "Server time on any plan date. The actual start determines the segment business date. "
+            + "Optionally stops the bound running timer (stopRunningSegmentId) with the "
             + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
             + "resumeExecution true. status takes part in the field conflict check only when it "
             + "changes. All in one transaction. "
@@ -452,7 +489,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody StartPlanItemTimerDTO request) {
 
-        return Result.success(execution.startPlanItemTimer(id(planItemId), key, request));
+        return Result.success(execution.startPlanItemTimer(recordId(planItemId), key, request));
     }
 
     /**
@@ -467,7 +504,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody StartPlanItemTimerDTO request) {
 
-        return Result.success(execution.readStartPlanItemTimerResult(id(planItemId), key, request));
+        return Result.success(execution.readStartPlanItemTimerResult(recordId(planItemId), key, request));
     }
 
     /**
@@ -484,7 +521,8 @@ public class ExecutionController {
         description = "Same as startPlanItemTimer without any status change (unplanned activities have no "
             + "execution status). An activity linked to an ordinary task requires all direct predecessors "
             + "to be completed before any timer is stopped. Review activities keep their independent rules. "
-            + "Any linked task must still exist in current work.")
+            + "Any linked task must still exist in current work. Schedule-backed activities can start on any date. "
+            + "Their segments use the actual start business date.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/timer")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startUnplannedActivityTimer(
@@ -492,7 +530,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
 
-        return Result.success(execution.startActivityTimer(id(activityId), key, request));
+        return Result.success(execution.startActivityTimer(recordId(activityId), key, request));
     }
 
     /**
@@ -507,7 +545,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
 
-        return Result.success(execution.readStartActivityTimerResult(id(activityId), key, request));
+        return Result.success(execution.readStartActivityTimerResult(recordId(activityId), key, request));
     }
 
     /**
@@ -530,7 +568,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody StopTimerDTO request) {
 
-        return Result.success(execution.stopTimer(id(segmentId), key, request));
+        return Result.success(execution.stopTimer(recordId(segmentId), key, request));
     }
 
     /**
@@ -545,7 +583,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody StopTimerDTO request) {
 
-        return Result.success(execution.readStopTimerResult(id(segmentId), key, request));
+        return Result.success(execution.readStopTimerResult(recordId(segmentId), key, request));
     }
 
     /**
@@ -569,7 +607,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody CreatePlanItemSegmentDTO request) {
 
-        return Result.success(execution.createPlanItemSegment(id(planItemId), key, request));
+        return Result.success(execution.createPlanItemSegment(recordId(planItemId), key, request));
     }
 
     /**
@@ -587,7 +625,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreatePlanItemSegmentDTO request) {
 
-        return Result.success(execution.readWriteResult("createPlanItemExecutionSegment", id(target), key, request));
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.CREATE_PLAN_ITEM_EXECUTION_SEGMENT,
+            recordId(target), key, request));
     }
 
     /**
@@ -607,7 +646,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
 
-        return Result.success(execution.createActivitySegment(id(activityId), key, request));
+        return Result.success(execution.createActivitySegment(recordId(activityId), key, request));
     }
 
     /**
@@ -626,7 +665,8 @@ public class ExecutionController {
         @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
 
         return Result
-            .success(execution.readWriteResult("createUnplannedActivityExecutionSegment", id(target), key, request));
+            .success(execution.readWriteResult(ExecutionWriteOperation.CREATE_UNPLANNED_ACTIVITY_EXECUTION_SEGMENT,
+                recordId(target), key, request));
     }
 
     /**
@@ -647,7 +687,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody UpdateExecutionSegmentDTO request) {
 
-        return Result.success(execution.updateSegment(id(segmentId), key, request));
+        return Result.success(execution.updateSegment(recordId(segmentId), key, request));
     }
 
     /**
@@ -665,7 +705,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateExecutionSegmentDTO request) {
 
-        return Result.success(execution.readWriteResult("updateExecutionSegment", id(target), key, request));
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.UPDATE_EXECUTION_SEGMENT,
+            recordId(target), key, request));
     }
 
     /**
@@ -686,7 +727,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setSegmentVoided(id(segmentId), key, request, true));
+        return Result.success(execution.setSegmentVoided(recordId(segmentId), key, request, true));
     }
 
     /**
@@ -708,7 +749,7 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.setSegmentVoided(id(segmentId), key, request, false));
+        return Result.success(execution.setSegmentVoided(recordId(segmentId), key, request, false));
     }
 
     /**
@@ -726,7 +767,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreateQuickFeedbackDTO request) {
-        return Result.success(execution.createQuickFeedback(id(planItemId), key, request));
+        return Result.success(execution.createQuickFeedback(recordId(planItemId), key, request));
     }
 
     /**
@@ -744,7 +785,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreateQuickFeedbackDTO request) {
 
-        return Result.success(execution.readWriteResult("createQuickFeedback", id(target), key, request));
+        return Result.success(
+            execution.readWriteResult(ExecutionWriteOperation.CREATE_QUICK_FEEDBACK, recordId(target), key, request));
     }
 
     /**
@@ -761,7 +803,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
-        return Result.success(execution.updateQuickFeedback(id(feedbackId), key, request));
+        return Result.success(execution.updateQuickFeedback(recordId(feedbackId), key, request));
     }
 
     /**
@@ -779,7 +821,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
 
-        return Result.success(execution.readWriteResult("updateQuickFeedback", id(target), key, request));
+        return Result.success(
+            execution.readWriteResult(ExecutionWriteOperation.UPDATE_QUICK_FEEDBACK, recordId(target), key, request));
     }
 
     /**
@@ -796,7 +839,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, true));
+        return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), key, request, true));
     }
 
     /**
@@ -814,7 +857,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.readWriteResult("voidQuickFeedback", id(target), key, request));
+        return Result.success(
+            execution.readWriteResult(ExecutionWriteOperation.VOID_QUICK_FEEDBACK, recordId(target), key, request));
     }
 
     /**
@@ -831,7 +875,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(execution.setQuickFeedbackVoided(id(feedbackId), key, request, false));
+        return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), key, request, false));
     }
 
     /**
@@ -849,7 +893,8 @@ public class ExecutionController {
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(execution.readWriteResult("restoreQuickFeedback", id(target), key, request));
+        return Result.success(
+            execution.readWriteResult(ExecutionWriteOperation.RESTORE_QUICK_FEEDBACK, recordId(target), key, request));
     }
 
     /**
@@ -863,7 +908,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
     public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
-        return Result.success(activityDeletion.preview(id(activityId)));
+        return Result.success(activityDeletion.preview(recordId(activityId)));
     }
 
     /**
@@ -886,7 +931,7 @@ public class ExecutionController {
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
-        activityDeletion.delete(id(activityId), baseVersion, basis, key);
+        activityDeletion.delete(recordId(activityId), baseVersion, basis, key);
         return Result.success(null);
     }
 
@@ -908,7 +953,7 @@ public class ExecutionController {
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        execution.deleteSegment(id(segmentId), key, baseVersion);
+        execution.deleteSegment(recordId(segmentId), key, baseVersion);
         return Result.success(null);
     }
 
@@ -929,7 +974,7 @@ public class ExecutionController {
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        execution.deleteQuickFeedback(id(quickFeedbackId), key, baseVersion);
+        execution.deleteQuickFeedback(recordId(quickFeedbackId), key, baseVersion);
         return Result.success(null);
     }
 
@@ -951,7 +996,7 @@ public class ExecutionController {
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        execution.deletePlanItemNote(id(planItemId), key, baseVersion);
+        execution.deletePlanItemNote(recordId(planItemId), key, baseVersion);
         return Result.success(null);
     }
 
@@ -973,17 +1018,8 @@ public class ExecutionController {
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
 
-        execution.deleteActivityNote(id(unplannedActivityId), key, baseVersion);
+        execution.deleteActivityNote(recordId(unplannedActivityId), key, baseVersion);
         return Result.success(null);
     }
 
-    private static long id(String value) {
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException invalid) {
-            String message = "记录标识超出允许范围";
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, message,
-                problem -> problem.setFieldErrors(List.of(new FieldError("id", message))));
-        }
-    }
 }

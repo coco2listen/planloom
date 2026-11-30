@@ -6,10 +6,10 @@
     "dialog": "- alertdialog \"设置已在别处修改\":\n  - heading \"设置已在别处修改\" [level=2]\n  - button \"关闭\"\n  - button \"读回当前配置\""
   },
   "versionRecovery": {
-    "comparison": "- group \"日界冲突\":\n  - text: 日界冲突\n  - term: 当前值\n  - definition: 07:00\n  - term: 我的修改\n  - definition: 06:00\n  - button \"使用当前值\"\n  - button \"保留我的修改\"",
+    "comparison": "- radiogroup \"日界冲突\":\n  - radio \"当前值 07:00 11月19日起生效\":\n    - text: 当前值\n    - strong: 07:00\n    - time: 11月19日起生效\n  - radio \"我的修改 06:00\":\n    - text: 我的修改\n    - strong: 06:00",
     "zoneConflict": 0,
     "boundary": "06:00",
-    "zone": "Asia/Shanghai",
+    "zone": "Asia/Shanghai · 中国时间",
     "disabled": true
   },
   "uncertainDialog": "- alertdialog \"保存结果不确定\":\n  - heading \"保存结果不确定\" [level=2]\n  - button \"关闭\"\n  - button \"读回当前配置\"",
@@ -20,7 +20,9 @@
   "committedWriteRecovery": {
     "accepted": 200,
     "reusedKey": true,
-    "card": "- term: 日界\n- definition: 06:00\n- term: 业务时区\n- definition: Asia/Shanghai · 中国时间\n- term: 当前业务日\n- definition: 11月19日 06:00 — 11月20日 06:00",
+    "boundary": "06:00",
+    "zone": "Asia/Shanghai · 中国时间",
+    "actions": 0,
     "successToasts": 1
   }
 }

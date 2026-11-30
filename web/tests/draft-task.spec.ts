@@ -1,4 +1,5 @@
 import { Client } from '@modelcontextprotocol/client'
+import { openDayExecution } from './day-plan-interactions';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -140,7 +141,7 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
   const edited = await send('PATCH', downstreamPath, { baseDraftVersion: saved.draftVersion, timeRange: range('11:20', '12:00') })
   const cancelledRead = await read<DraftVO>('GET', draftPath, undefined, true)
   await page.goto(service.url + '/day/' + date + '/draft')
-  const dependencyLabel = await page.getByText('排程冲突：依赖不满足（前置已取消）', { exact: true }).textContent()
+  const dependencyLabel = await page.getByText('前置 · 依赖已取消', { exact: true }).textContent()
   await read('POST', '/tasks/' + prerequisite + '/restore', { baseVersion: 3 }, true)
   await completeTask(read, prerequisite, 4)
   const satisfied = await read<DraftVO>('GET', draftPath, undefined, true)
@@ -149,7 +150,7 @@ test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', as
   })
   const pausedDraft = pausedEdit.body.data as DraftVO
   await page.goto(service.url + '/day/' + date + '/draft')
-  const reason = await page.getByText('排程冲突：不可排程（任务已暂停）', { exact: true }).textContent()
+  const reason = await page.getByText('任务已暂停', { exact: true }).textContent()
   await page.getByRole('button', { name: '修改暂停的父任务', exact: true }).click()
   const edit = page.getByRole('dialog', { name: '编辑计划项' })
   await edit.getByRole('combobox', { name: '关联任务', exact: true }).locator('option[value="' + downstream + '"]').waitFor({ state: 'attached' })
@@ -380,9 +381,9 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
   const { task, study, taskId } = await publishTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
-  const heading = page.locator('.day-selected-heading h2')
+  const heading = page.locator('.day-compact-heading h2')
   const row = page.locator('.day-item').filter({ hasText: '刷 MySQL 面试题' })
-  await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
+  await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
   await heading.getByText('刷 MySQL 面试题', { exact: true }).waitFor()
   const visual = []
   for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -471,8 +472,9 @@ for (const state of ['future', 'today'] as const) {
         : { estimatedProgress: 40, executionPosition: '讲到 MVCC', issue: '间隙锁的加锁范围还不清楚', note: '明天先做两道锁相关的题' }),
     })
     await page.goto(service.url + '/day/' + date)
-    await page.getByRole('button', { name: '定位到刷 MySQL 面试题', exact: true }).click()
+    await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
     const right = page.locator('.day-selected-item')
+    await openDayExecution(page)
     const ordinary = []
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport)
@@ -531,7 +533,8 @@ test('未配置作息仍可在草稿加入两项任务并显示发布阻断', as
       blocked: await page.getByRole('button', { name: '发布为正式计划', exact: true }).isDisabled(),
       items: await page.locator('.day-item-title').allTextContents(),
       goalPaths: await page.locator('.day-item-title + small').allTextContents(),
-      conflicts: await page.locator('.draft-item-scheduling').allTextContents(),
+      publishReason: await page.locator('.draft-publish-conflict').textContent(),
+      conflicts: await page.locator('[data-task-conflict] > div').allTextContents(),
       unscheduled: await page.getByText('未安排的任务（3）', { exact: true }).textContent(),
     })
   }
@@ -585,6 +588,9 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
     playwright.push({ width: viewport.width,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
   }
+  const dueColors = () => page.locator('.draft-due-rounds small').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).color))
+  const eligibleColors = await dueColors()
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const form = page.getByRole('dialog', { name: '新增计划项' })
   await form.getByRole('radio', { name: /到期复习/ }).check()
@@ -597,7 +603,10 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
   await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 }, true)
   const blocked = await read<DraftVO>('GET', draftPath)
   await page.reload()
-  await page.getByText('排程冲突：不可排程（上级任务已暂停或已取消）', { exact: true }).first().waitFor()
+  await page.getByText('上级任务已暂停或已取消', { exact: true }).first().waitFor()
+  await page.locator('.draft-due-rounds small').filter({ hasText: '不可排程' }).waitFor()
+  expect(JSON.stringify({ eligible: eligibleColors, blocked: await dueColors() }) + '\n')
+    .toMatchSnapshot('draft-due-rounds-colors.json')
   const results = [notCurrent, crossDate, wrongTask, wrongKind]
   expect(JSON.stringify({
     web: brief(saved), mcp: brief(all), errors: results.map(row => [row.status, row.body.code]),
@@ -643,6 +652,7 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   await page.getByRole('button', { name: 'MySQL 索引原理', exact: true }).waitFor()
+  await openDayExecution(page)
   const scope = page.getByText('复习范围与完成标准', { exact: true })
   await scope.click()
   const warning = await page.getByText('上级任务已暂停或已取消', { exact: true }).first().textContent()
@@ -654,6 +664,7 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   await service.setClock('2026-11-17T01:46:00Z')
   await read('POST', '/execution-segments/' + timer.segmentId + '/stop', { baseVersion: timer.version })
   await page.reload()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '补录时段', exact: true }).click()
   const backfill = page.getByRole('dialog', { name: '补录时段' })
   await backfill.getByLabel('开始时刻').fill(date + 'T09:00')
@@ -748,6 +759,7 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     await gate.promise
     await request.continue()
   })
+  await openDayExecution(page)
   const confirming = page.waitForResponse(response => response.url().endsWith(route(1)) && response.request().method() === 'POST')
   await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '确认复习达标' })
@@ -775,6 +787,7 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   async function openActivityPass(businessDate: string, round: number) {
     await page.goto(service.url + '/day/' + businessDate)
     await page.getByRole('button', { name: '复习练习 ' + round, exact: true }).click()
+    await openDayExecution(page)
     await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
     return page.getByRole('dialog', { name: '确认复习达标' })
   }
@@ -878,7 +891,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   }
   const browserReviewHistory = async () => {
     await page.goto(service.url + scheduled.taskPath)
-    await page.getByRole('heading', { name: /^执行历史/ }).waitFor()
+    await page.locator('.task-history-panel > summary').click()
     const facts = page.locator('.task-history-facts > div:has(> dt:text-is("复习")) dd')
     return {
       labels: await facts.allTextContents(),
@@ -888,6 +901,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const withPlanPass = await reviewHistory()
   const shownPlanPass = await browserReviewHistory()
   await page.goto(service.url + '/day/' + date)
+  await openDayExecution(page)
   const undoAction = page.getByRole('button', { name: '撤销达标', exact: true })
   await undoAction.waitFor()
   await page.getByText('请先撤销达标，再删除计划项', { exact: true }).waitFor()
@@ -1013,6 +1027,7 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   await page.reload()
   await page.getByRole('button', { name: '现在停止', exact: true }).click()
   await page.getByRole('button', { name: /开始计时|继续计时/ }).first().waitFor()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '确认复习达标', exact: true }).click()
   const pass = page.getByRole('dialog', { name: '确认复习达标', exact: true })
   await pass.getByRole('button', { name: '确认达标', exact: true }).click()
@@ -1060,8 +1075,9 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   type History = import('../src/features/audit/types/history').HistoryPage
   const history = await read<History>('GET', '/history/TASK/' + taskId)
   await page.goto(service.url + '/tasks/' + taskId)
-  await page.getByRole('button', { name: '查看全部', exact: true }).click()
-  const historyPanel = page.getByRole('dialog', { name: '变更历史', exact: true })
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('.task-detail-history-entry > summary').click()
+  const historyPanel = page.getByRole('region', { name: '变更历史', exact: true })
   const visiblePass = await historyPanel.getByText('确认复习达标', { exact: true }).innerText()
   const visibleCarrier = await historyPanel.getByText('第 1 轮 · ' + date + ' · 计划项', { exact: true }).innerText()
   const db = new DatabaseSync(space.database.path, { readOnly: true })

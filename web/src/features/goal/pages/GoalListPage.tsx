@@ -1,20 +1,22 @@
+import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { Calendar, ChevronRight, CircleHelp, Clock3, Copy } from 'lucide-react';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
+import { CircleHelp, Copy } from 'lucide-react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
-import { StatusBadge } from '../../../components/common/StatusBadge';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { hasInstalledPlanningIntegration, useGetIntegrationStatus } from '../../integration/api/integration';
 import { useGoalArchive } from '../api/archive';
 import { useListGoals } from '../api/goals';
-import { TaskDependencyLock, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
+import { TaskDependencyLockIcon, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
 import { GoalArchiveFeedback } from '../components/GoalArchiveAction';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
-import { goalStatuses, priorities, type GoalListItem, type GoalSearch, type ProgressRatio } from '../types/goal';
-import { deadlineHint } from './goal-display';
+import { defaultGoalSort, type GoalListItem, type GoalSearch } from '../types/goal';
+import { useAppShell } from '../../settings/api/app-shell';
+import { GoalDeadlineMetric, GoalMetric, GoalPriorityMetric, GoalProgressMetric } from '../components/GoalCardIndicators';
+import { buildGoalDeadlineWindow, type GoalDeadlineWindow } from './goal-deadline-window';
 import { readGoalListView, rememberGoalListView, sameGoalSearch, type GoalListView } from './goal-list-state';
 import './goal.css';
 import './goal-list.css';
@@ -23,7 +25,7 @@ const unfiltered = { status: 'all', includeArchived: true } as const;
 const planningInstruction = '帮我规划一个目标';
 
 export function GoalListPage({ search, change }: { search: GoalSearch; change: (next: GoalSearch, replace?: boolean) => void }) {
-  const goals = useListGoals({ ...search, includeDependencyBlockers: true });
+  const goals = useListGoals({ ...search, sort: search.sort ?? defaultGoalSort, includeDependencyBlockers: true });
   const router = useRouter();
   const archive = useGoalArchive();
   const deletion = useLocation({ select: location => location.state.deletedGoal });
@@ -33,15 +35,20 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const previous = readGoalListView();
   const selection = previous && sameGoalSearch(previous.search, search) ? previous : undefined;
   const empty = goals.data?.total === 0 && !goals.isPlaceholderData;
-  const allGoals = useListGoals(unfiltered, empty);
+  const allGoals = useListGoals(unfiltered);
+  // MainLayout owns polling. This observer uses the same workspace-verified cache.
+  const businessDate = useAppShell(false).data?.currentBusinessDate;
+  const deadlineWindow = useMemo(() => allGoals.data
+    ? buildGoalDeadlineWindow(allGoals.data.items, businessDate) : null, [allGoals.data, businessDate]);
   const loading = goals.isPending || goals.isPlaceholderData || (empty && (allGoals.isPending || allGoals.isPlaceholderData));
+  const coldLoading = !goals.data && goals.isPending;
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const noGoals = empty && allGoals.data?.total === 0;
   const onlySearch = search.q && !search.status && !search.includeArchived && !search.priority && !search.deadline;
   const excludesArchived = search.status === 'all' && !search.includeArchived && !search.q && !search.priority && !search.deadline;
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
   const restoredSelection = useRef<string | undefined>(undefined);
-  const focusedCard = useRef<{ element: HTMLElement; view: GoalListView }>(undefined);
   const selectedId = selection?.selected;
   const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
   const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
@@ -52,6 +59,15 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     router.history.replace(location.href, { ...location.state, deletedGoal: undefined });
   });
   useEffect(() => { if (deletion) showDeletion(deletion); }, [deletion]);
+
+  useEffect(() => {
+    if (!coldLoading) {
+      setShowSkeleton(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSkeleton(true), 300);
+    return () => window.clearTimeout(timer);
+  }, [coldLoading]);
 
   const restoreSelection = useEffectEvent((id: string, view: GoalListView | undefined) => {
     focusGoal(id, view);
@@ -70,27 +86,9 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
   }, [goals.data, goals.isFetching, loading, selectedId, selection, deletedGoalId, returningWhileWriting]);
 
-  useLayoutEffect(() => {
-    const removed = focusedCard.current;
-    if (loading || !removed || removed.element.isConnected) return;
-    focusedCard.current = undefined;
-    if (document.activeElement === document.body) {
-      restoreSelection(removed.view.selected, { ...removed.view, scroll: window.scrollY });
-    }
-  }, [goals.data, loading]);
-
-  useEffect(() => {
-    function releaseCard(event: Event) {
-      const element = focusedCard.current?.element;
-      if (element && event.target instanceof Node && !element.contains(event.target)) focusedCard.current = undefined;
-    }
-    document.addEventListener('focusin', releaseCard);
-    document.addEventListener('pointerdown', releaseCard);
-    return () => {
-      document.removeEventListener('focusin', releaseCard);
-      document.removeEventListener('pointerdown', releaseCard);
-    };
-  }, []);
+  const focusedCard = useRemovedListFocus<GoalListView>(!loading, view => {
+    restoreSelection(view.selected, { ...view, scroll: window.scrollY });
+  });
 
   useEffect(() => {
     if (!selectedId) return;
@@ -129,7 +127,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   }
 
   return <main className="page-frame goal-page goal-list-page ui-theme">
-    <h1 className="page-title" ref={heading} tabIndex={-1}>目标</h1>
+    <h1 className="sr-only" ref={heading} tabIndex={-1}>目标</h1>
     <ConnectionReadStatus time={goals.dataUpdatedAt} />
     <GoalListFilters search={search} change={change} disabled={goals.isError} />
     <section className="goal-list" aria-label="目标列表" aria-busy={loading}>
@@ -137,12 +135,12 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
       {empty && allGoals.error && <Feedback error={allGoals.error} retry={() => void allGoals.refetch()} />}
       <p className="sr-only" role="status">{loading ? '正在读取目标…' : goals.data ? `共 ${goals.data.total} 个` : ''}</p>
       {goals.data && goals.data.items.length > 0 && <ul className="goal-card-stack" role="list">
-        {goals.data.items.map(item => <GoalCard key={item.goalId} item={item} selected={selection?.selected === item.goalId}
+        {goals.data.items.map(item => <GoalCard key={item.goalId} item={item} deadlineWindow={deadlineWindow} selected={selection?.selected === item.goalId}
           onNavigate={event => showDetail(event, item)} onFocus={event => {
             if (event.target instanceof HTMLElement) focusedCard.current = { element: event.target, view: currentView(item.goalId) };
           }} />)}
       </ul>}
-      {loading && !goals.data?.items.length && <div className="goal-card-stack" aria-hidden="true">
+      {coldLoading && showSkeleton && <div className="goal-card-stack" aria-hidden="true">
         {[0, 1, 2].map(index => <Skeleton className="goal-card-skeleton motion-reduce:animate-none" key={index} />)}
       </div>}
       {empty && !loading && !allGoals.error && (noGoals
@@ -168,83 +166,36 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   </main>;
 }
 
-function GoalCard({ item, selected, onNavigate, onFocus }: {
+function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
   item: GoalListItem;
   selected: boolean;
+  deadlineWindow: GoalDeadlineWindow | null;
   onNavigate: (event: MouseEvent) => void;
   onFocus: (event: FocusEvent<HTMLLIElement>) => void;
 }) {
   const target = { goalId: item.goalId };
-  const overdue = item.deadlineHint?.kind === 'OVERDUE' ? item.deadlineHint : undefined;
   return <li className="goal-card transition-colors motion-reduce:transition-none" data-selected={selected || undefined} onFocus={onFocus}>
-    <div className="goal-card-identity">
-      <div className="goal-card-title">
-        <h2>
-          <Link id={'goal-' + item.goalId} className="goal-card-link" to="/goals/$goalId" params={target} onClick={onNavigate}>
-            {item.name}
-          </Link>
-        </h2>
-        {item.dependencyBlockers && item.dependencyBlockers.length > 0 && <span className="relative z-10 inline-flex shrink-0">
-          <TaskDependencyLock message={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
-            <li key={blocker.task.id}>{blocker.task.name} · {taskDependencyMessage(blocker.unmetPredecessors)}</li>
-          )}</ul>} />
-        </span>}
-        {item.hasPendingChange && <Link className="goal-card-pending" to="/goals/$goalId" params={target} search={{ review: 'pending' }}
-          aria-label={item.name + '：待确认变更'} title="待确认变更" onClick={onNavigate}>
-          <CircleHelp size={24} aria-hidden="true" />
-        </Link>}
-      </div>
-      {(item.status !== 'ACTIVE' || item.archived) && <div className="goal-card-status">
-        {item.status !== 'ACTIVE' && <StatusBadge status={item.status}>{goalStatuses[item.status]}</StatusBadge>}
-        {item.archived && <StatusBadge status="ARCHIVED">已归档</StatusBadge>}
-      </div>}
+    <div className="goal-card-title">
+      <h2>
+        <Link id={'goal-' + item.goalId} className="goal-card-link" to="/goals/$goalId" params={target} onClick={onNavigate}>
+          {item.name}
+        </Link>
+      </h2>
+      {item.dependencyBlockers && item.dependencyBlockers.length > 0 &&
+        <GoalMetric label="查看依赖锁定原因" dependencyLock value={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
+          <li key={blocker.task.id}>{blocker.task.name} · {taskDependencyMessage(blocker.unmetPredecessors)}</li>
+        )}</ul>}>
+          <TaskDependencyLockIcon />
+        </GoalMetric>}
+      {item.hasPendingChange && <Link className="goal-card-pending" to="/goals/$goalId" params={target} search={{ review: 'pending' }}
+        aria-label={item.name + '：待确认变更'} title="待确认变更" onClick={onNavigate}>
+        <CircleHelp size={18} aria-hidden="true" />
+      </Link>}
     </div>
-    <div className="goal-card-progress">
-      {item.milestones.total > 0 && <div className="goal-card-ratio">
-        <span>里程碑</span><GoalProgressBar {...item.milestones} />
-        <span>{item.milestones.done}/{item.milestones.total}</span>
-      </div>}
-      {item.tasks.total > 0 && <div className="goal-card-ratio">
-        <span>任务</span><progress value={item.tasks.done} max={item.tasks.total} aria-hidden="true" />
-        <span>{item.tasks.done}/{item.tasks.total}</span>
-      </div>}
-    </div>
-    <div className="goal-card-fact">
-      {item.deadlineDate && <>
-        <Calendar aria-hidden="true" size={20} /><span className="sr-only">截止</span>
-        <time dateTime={item.deadlineDate} className={overdue ? 'goal-card-overdue' : undefined}>
-          {overdue ? deadlineHint(overdue) : item.deadlineDate.replaceAll('-', '.')}
-        </time>
-      </>}
-    </div>
-    <div className="goal-card-fact">
-      {item.totalInvestmentSeconds !== null && <>
-        <Clock3 aria-hidden="true" size={20} /><span className="sr-only">累计投入</span>
-        <span>{compactInvestment(item.totalInvestmentSeconds)}</span>
-      </>}
-    </div>
-    <span className="goal-card-priority" data-priority={item.priority}>
-      <span className="sr-only">优先级 </span>{priorities[item.priority]}
-    </span>
-    <ChevronRight className="goal-card-chevron" aria-hidden="true" size={21} />
+    <GoalPriorityMetric priority={item.priority} />
+    <GoalProgressMetric tasks={item.tasks} milestones={item.milestones} />
+    <GoalDeadlineMetric date={item.deadlineDate} hint={item.deadlineHint} window={deadlineWindow} />
   </li>;
-}
-
-function compactInvestment(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  if (!hours) return `${minutes}m`;
-  return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`;
-}
-
-export function GoalProgressBar({ done, total, gap }: ProgressRatio & { gap?: number }) {
-  if (total <= 0) return null;
-  return <span className="goal-progress-bar" aria-hidden="true" style={{
-    gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`,
-    columnGap: gap ?? Math.min(3, Math.floor(36 / total)),
-  }}>
-    {Array.from({ length: total }, (_, index) => <span key={index} data-achieved={index < done || undefined} />)}
-  </span>;
 }
 
 function GoalsEmptyGuide() {

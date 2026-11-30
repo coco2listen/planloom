@@ -1,12 +1,10 @@
 {
   "archiveChecked": {
-    "ax": "- switch \"包含已归档\" [checked]",
+    "ax": "- checkbox \"包含已归档\" [checked]",
     "keyboard": {
       "active": true,
       "ring": true
     },
-    "duration": "0s",
-    "sameTokens": true,
     "overflow": 0
   },
   "archiveAfterClick": {
@@ -24,6 +22,7 @@
     "roundControl": true,
     "overflow": 0
   },
+  "pointerDuration": "0s",
   "discard": "- status: 有尚未保存的修改。再次取消将丢弃本次输入。",
   "reopened": {
     "count": 1,
@@ -31,7 +30,7 @@
     "blockedWithoutTask": true
   },
   "busy": {
-    "ax": "- region \"保存作息\":\n  - strong: 正在保存",
+    "ax": "- region \"保存作息\":\n  - status:\n    - strong: 正在保存",
     "announcement": {
       "sameRegion": true,
       "live": true,

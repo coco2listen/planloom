@@ -4,7 +4,6 @@ import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
-import { codexInstall, stageCodex } from './integration-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -41,8 +40,10 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
     await page.setViewportSize({ width: 1440, height: 900 })
   }
 
-  await page.goto(service.url + '/welcome')
-  await measure('首次引导')
+  await page.goto(service.url)
+  await page.waitForURL('**/day/2026-11-19')
+  await page.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+  await measure('首页日计划')
   const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!xsrfCookie) throw new Error('缺少隔离浏览器 CSRF Cookie')
   async function write(method: 'PATCH' | 'PUT' | 'POST', path: string, input: object) {
@@ -61,10 +62,6 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await write('PUT', '/api/schedule/template', { baseSlots: [
     { startTime: '08:00', endTime: '09:00', activityTagId: meal.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] })
-  const codex = await stageCodex(service)
-  await codex.trust()
-  await write('POST', '/api/integrations/install', codexInstall(codex.project))
-  await write('POST', '/api/welcome/complete', { aiSkipped: false })
   const space = await service.readWorkspace()
   await page.goto(service.url + '/schedule')
   await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()
@@ -146,25 +143,26 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const formal = await data<DayPlanVO>(await request.get(planUrl, web))
   await service.setClock(new Date(slot.timeRange.startAt).toISOString())
   await page.goto(target)
+  const formalItem = page.locator('#plan-item-' + formal.items[0].planItemId)
   const reachedHint = page.getByText('已到计划时间', { exact: true })
   const overtimeHint = page.getByText('已超出计划时长', { exact: true })
-  await page.getByRole('button', { name: '开始计时' }).waitFor()
+  await formalItem.getByRole('button', { name: '开始计时', exact: true }).waitFor()
   const reachedBeforeTimer = await reachedHint.isVisible()
-  const notStartedBeforeTimer = await page.locator('.day-item [data-status="NOT_STARTED"]').count()
+  const notStartedBeforeTimer = await page.locator('.day-formal-plan-item').getByText('未开始', { exact: true }).count()
   const start = writes(page, 'POST', /\/api\/plan-items\/\d+\/timer$/)
-  await page.getByRole('button', { name: '开始计时' }).click()
+  await formalItem.getByRole('button', { name: '开始计时', exact: true }).click()
   await data(await start)
   await service.setClock(new Date(Date.parse(slot.timeRange.startAt) + 600_000).toISOString())
   await page.reload()
-  await page.getByRole('button', { name: '现在停止' }).waitFor()
+  await formalItem.getByRole('button', { name: '现在停止', exact: true }).waitFor()
   const overtimeWhileRunning = await overtimeHint.isVisible()
   const reachedWhileRunning = await reachedHint.isVisible()
   const stop = writes(page, 'POST', /\/api\/execution-segments\/\d+\/stop$/)
-  await page.getByRole('button', { name: '现在停止' }).click()
+  await formalItem.getByRole('button', { name: '现在停止', exact: true }).click()
   await data(await stop)
 
   await page.reload()
-  await page.getByRole('button', { name: /开始计时|继续计时/ }).waitFor({ state: 'visible' })
+  await formalItem.getByRole('button', { name: /^(开始|继续)计时$/ }).waitFor({ state: 'visible' })
   await measure('日计划')
   const overtimeAfterStop = await overtimeHint.isVisible()
   const final = await data<DayPlanVO>(await request.get(planUrl, web))
@@ -180,16 +178,18 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const focusReturned = await page.getByRole('button', { name: '版本历史', exact: true })
     .evaluate(button => button === document.activeElement)
   await page.getByRole('link', { name: '设置', exact: true }).click()
-  await page.getByRole('heading', { name: '业务日界与业务时区', exact: true }).waitFor()
+  await page.getByRole('region', { name: '业务日期', exact: true })
+    .getByRole('combobox', { name: '日界（整点）', exact: true }).waitFor()
   await measure('业务日期设置')
-  const dataCategory = page.getByRole('link', { name: '数据', exact: true })
+  const dataCategory = page.getByRole('link', { name: '数据存储', exact: true })
   await dataCategory.focus()
   await dataCategory.press('Enter')
-  const settingsRegion = page.getByRole('region', { name: '数据', exact: true })
+  const settingsRegion = page.getByRole('region', { name: '数据存储', exact: true })
   await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).waitFor()
   const settingsKeyboardFocus = await settingsRegion.evaluate(section => section === document.activeElement)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: service.url })
   await settingsRegion.getByRole('button', { name: '复制规划空间位置', exact: true }).click()
+  await settingsRegion.getByRole('status').filter({ hasText: '已复制' }).waitFor()
   const clipboard = await page.evaluate(() => navigator.clipboard.readText())
   const after = await service.health()
   const projection = {

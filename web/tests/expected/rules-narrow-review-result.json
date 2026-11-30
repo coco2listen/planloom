@@ -1,13 +1,17 @@
 {
-  "before": "规则与决策\n2",
+  "before": "2 项待处理",
   "declined": {
-    "feedback": "已拒绝待确认变更\n采用另一条适用的规则。\n知道了",
-    "nav": "规则与决策\n1",
-    "focused": 1
+    "feedback": "已拒绝待确认变更",
+    "nav": "1 项待处理",
+    "focused": 1,
+    "outcome": [
+      "REJECTED",
+      "采用另一条适用的规则。"
+    ]
   },
-  "impact": "确认后创建这条长期规则并立即生效。",
+  "impact": "确认后创建这条规则并立即生效。",
   "applied": "新规则已生效",
-  "after": "规则与决策",
+  "after": null,
   "active": [
     [
       "使用规划中的复习分类。",

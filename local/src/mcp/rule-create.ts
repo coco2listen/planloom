@@ -1,83 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { date, id, text, timestamp, uniqueStrings, version } from "./schemas.js";
-import { registerWriteTool, webReviewPath } from "./write.js";
-
-const lastChange = z.looseObject({
-  channel: z.enum(["WEB", "MCP", "SYSTEM"]),
-  clientLabel: z.string().nullable(),
-  changedAt: timestamp,
-});
-const previewReference = z.looseObject({ id, name: text.nullable(), deleted: z.boolean() });
-const goalReference = previewReference.extend({ type: z.literal("GOAL") });
-const ruleReference = previewReference.extend({ type: z.literal("RULE") });
-const scope = z.looseObject({
-  goals: z.array(z.looseObject({
-    goal: goalReference,
-    status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]),
-  })),
-  dateFrom: date.nullable(),
-  dateTo: date.nullable(),
-  kind: z.enum(["GLOBAL", "LONG_TERM", "TEMPORARY", "GOAL_SCOPE_EMPTIED"]),
-});
-const previewBasis = z.string().regex(/^pv1:[0-9a-f]{64}$/);
-const ruleStatus = z.enum(["ACTIVE", "DISABLED"]);
-const ruleCreatePreview = z.looseObject({ previewBasis, body: text, scope });
-export const ruleScopePreview = z.looseObject({
-  previewBasis,
-  rule: ruleReference,
-  before: scope,
-  after: scope,
-  addedGoals: z.array(goalReference),
-  removedGoals: z.array(goalReference),
-});
-export const ruleStatusPreview = z.looseObject({
-  previewBasis,
-  rule: ruleReference,
-  fromStatus: ruleStatus,
-  toStatus: ruleStatus,
-  scopeAfter: scope,
-});
-
-export const pendingChangeStatus = z.enum(["PENDING", "APPLIED", "REJECTED", "INVALIDATED", "SUPERSEDED"]);
-export const pendingChangeTargetType = z.enum(["GOAL", "MILESTONE", "TASK", "RULE"]);
-const pendingAction = z.enum(["CONFIRM", "REJECT", "REVALIDATE"]);
-
-export const pendingChangeResponse = z.looseObject({
-  pendingChangeId: id,
-  changeType: z.enum([
-    "GOAL_PAUSE", "GOAL_RESUME", "GOAL_CANCEL", "MILESTONE_POSTPONE", "MILESTONE_PAUSE", "MILESTONE_RESUME",
-    "MILESTONE_CANCEL", "ROUTE_CHANGE", "PHASE_SWITCH", "TASK_ATTRIBUTION_CORRECTION", "RULE_CREATE",
-    "RULE_SCOPE_CHANGE", "RULE_DISABLE", "RULE_ENABLE",
-  ]),
-  status: pendingChangeStatus,
-  target: z.looseObject({
-    type: pendingChangeTargetType,
-    id: id.nullable(),
-    name: z.string().nullable(),
-    deleted: z.boolean(),
-  }),
-  goalId: id.nullable(),
-  proposedBy: lastChange,
-  aiNote: z.string().nullable(),
-  possiblyStale: z.boolean(),
-  invalidReason: z.string().nullable(),
-  rejectReason: z.string().nullable(),
-  resolvedAt: timestamp.nullable(),
-  resolvedBy: lastChange.nullable(),
-  supersededById: id.nullable(),
-  supersedesId: id.nullable(),
-  webPath: webReviewPath,
-  allowedActions: z.array(pendingAction),
-  blockedActions: z.array(z.looseObject({
-    action: pendingAction,
-    reason: z.enum(["GOAL_NOT_ACTIVE", "EVIDENCE_MISSING"]),
-  })),
-  ruleCreate: ruleCreatePreview.optional(),
-  ruleScopeChange: ruleScopePreview.optional(),
-  ruleDisable: ruleStatusPreview.optional(),
-  ruleEnable: ruleStatusPreview.optional(),
-});
+import { pendingChangeResponse } from "./pending-change-response.js";
+import { lastChange, ruleCreatePreview, ruleScope, ruleStatus } from "./rule-preview.js";
+import { registerWriteTool } from "./write.js";
 
 const ruleAction = z.enum(["UPDATE_TEXT", "CHANGE_SCOPE", "DISABLE", "ENABLE"]);
 
@@ -89,7 +15,7 @@ export const ruleResponse = z.looseObject({
   displayStatus: z.enum(["ACTIVE", "EXPIRED", "DISABLED"]),
   disabledReason: z.enum(["USER", "GOAL_SCOPE_EMPTIED"]).nullable(),
   disabledAt: timestamp.nullable(),
-  scope,
+  scope: ruleScope,
   lastChange,
   lastChangeViaProposal: z.boolean(),
   pendingChanges: z.array(pendingChangeResponse),
@@ -126,6 +52,7 @@ export function registerCreateRuleTool(server: McpServer) {
       ...ruleProposalInput,
     }),
     outcome: "wrapped",
+    appliedField: "rule",
     request: (args) => ({
       path: "/api/rules",
       method: "POST",

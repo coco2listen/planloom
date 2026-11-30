@@ -9,14 +9,23 @@ export const goalStatuses = {
 export const priorities = { HIGH: '高', MEDIUM: '中', LOW: '低' } as const;
 export const deadlines = { OVERDUE: '已逾期', DUE_WITHIN_7_DAYS: '7 天内到期', NONE: '无截止', RANGE: '自定义区间' } as const;
 export const sorts = {
-  PRIORITY: '优先级（高到低）', DEADLINE: '截止（近到远）', UPDATED_AT: '最近更新（新到旧）',
-  INVESTMENT: '累计投入（高到低）', NAME: '名称',
+  DEADLINE: '截止日期', PRIORITY: '优先级', CREATED_AT: '创建时间', INVESTMENT: '累计投入', NAME: '名称',
 } as const;
 
 export type GoalStatus = keyof typeof goalStatuses;
 export type Priority = keyof typeof priorities;
 export type Deadline = keyof typeof deadlines;
 export type GoalSort = keyof typeof sorts;
+export type GoalSortDirection = 'asc' | 'desc';
+
+export const defaultGoalSort: GoalSort = 'DEADLINE';
+export const goalSortDirections: Record<GoalSort, { default: GoalSortDirection; asc: string; desc: string }> = {
+  DEADLINE: { default: 'asc', asc: '近到远', desc: '远到近' },
+  PRIORITY: { default: 'desc', asc: '低到高', desc: '高到低' },
+  CREATED_AT: { default: 'desc', asc: '旧到新', desc: '新到旧' },
+  INVESTMENT: { default: 'desc', asc: '低到高', desc: '高到低' },
+  NAME: { default: 'asc', asc: '正序', desc: '逆序' },
+};
 
 export interface GoalSearch {
   q?: string;
@@ -27,6 +36,7 @@ export interface GoalSearch {
   deadlineTo?: string;
   includeArchived?: true;
   sort?: GoalSort;
+  direction?: GoalSortDirection;
 }
 
 export interface DueHint {
@@ -54,6 +64,7 @@ export interface GoalListItem {
   dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[] }[];
   totalInvestmentSeconds: number | null;
   monthInvestmentSeconds: number | null;
+  createdAt: string;
   updatedAt: string;
 }
 

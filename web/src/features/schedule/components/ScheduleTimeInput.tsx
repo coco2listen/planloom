@@ -1,8 +1,9 @@
-import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from 'motion/react';
-import { memo, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
+import { animate, cubicBezier, useMotionValue } from 'motion/react';
+import { Popover as PopoverPrimitive } from 'radix-ui';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState,
   type ChangeEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { Input } from '../../../components/ui/input';
-import { Popover, PopoverAnchor, PopoverContent } from '../../../components/ui/popover';
+import { Popover, PopoverAnchor } from '../../../components/ui/popover';
 import './ScheduleTimeInput.css';
 
 const hour = { name: '小时', start: 0, max: 23 };
@@ -12,28 +13,10 @@ const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max));
 
 const rowHeight = 28;
 
-const TimeWheelOption = memo(function TimeWheelOption({ id, option, selected, position, reducedMotion }: {
-  id: string;
-  option: number;
-  selected: boolean;
-  position: MotionValue<number>;
-  reducedMotion: boolean;
-}) {
-  const y = useTransform(position, current => (option - current) * rowHeight);
-  const opacity = useTransform(position, current => Math.max(0, 1 - Math.abs(option - current) * 0.24));
-  const rotation = useTransform(position, current => (4 - clamp(option - current + 4, 8)) * 18);
-
-  return <motion.div className="schedule-time-wheel-option" id={id} role="option" aria-selected={selected} data-time-option={option}
-    style={{ y, opacity, rotateX: reducedMotion ? 0 : rotation }}>
-    {format(option)}
-  </motion.div>;
-});
-
-function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
+function TimeWheel({ segment, selected, onSelect, gesture }: {
   segment: typeof hour;
   selected: number;
   onSelect: (value: number) => void;
-  reducedMotion: boolean;
   gesture: { current: (() => void) | null };
 }) {
   const id = useId();
@@ -44,22 +27,50 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
   const wheelOffset = useRef(0);
   const drag = useRef<{ id: number; y: number; position: number; active: boolean }>(null);
   const suppressClick = useRef(false);
-
-  const snap = useCallback((value: number) => {
-    if (reducedMotion || position.get() === value) position.jump(value);
-    else animate(position, value, { type: 'spring', stiffness: 360, damping: 32 });
-  }, [position, reducedMotion]);
+  const reducedMotion = useRef(false);
 
   useLayoutEffect(() => {
-    target.current = center;
-    snap(center);
-    return () => position.stop();
-  }, [center, position, snap]);
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => {
+      reducedMotion.current = preference.matches;
+      if (preference.matches && !drag.current) position.jump(target.current);
+    };
+    const render = (value: number) => list.current?.style.setProperty('--wheel-position', String(value));
+    render(position.get());
+    const unsubscribe = position.on('change', render);
+    updatePreference();
+    preference.addEventListener('change', updatePreference);
+    return () => {
+      preference.removeEventListener('change', updatePreference);
+      unsubscribe();
+      position.stop();
+    };
+  }, [position]);
 
-  function select(value: number) {
+  useLayoutEffect(() => {
+    if (center !== target.current) {
+      target.current = center;
+      position.jump(center);
+    }
+  }, [center, position]);
+
+  function snap(value: number, velocity = 0) {
+    const distance = value - position.get();
+    if (reducedMotion.current || !distance) {
+      position.jump(value);
+      return;
+    }
+    const duration = 0.22;
+    // 让吸附接续释放速度，并限制曲线始终向整档靠近。
+    const firstControlY = clamp(velocity * duration / distance / 3, 1);
+    animate(position, value, { type: 'tween', duration, ease: cubicBezier(1 / 3, firstControlY, 2 / 3, 1) });
+  }
+
+  function select(value: number, velocity?: number) {
     const next = clamp(value, segment.max);
     target.current = next;
-    if (next === center) snap(next);
+    if (velocity === undefined) position.jump(next);
+    else snap(next, velocity);
     if (next !== selected) onSelect(next);
   }
 
@@ -115,8 +126,9 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
     gesture.current?.();
     wheelOffset.current = 0;
     suppressClick.current = false;
-    position.jump(target.current);
-    drag.current = { id: event.pointerId, y: event.clientY, position: target.current, active: false };
+    const current = position.get();
+    position.jump(current);
+    drag.current = { id: event.pointerId, y: event.clientY, position: current, active: false };
     gesture.current = cancelDrag;
   }
 
@@ -128,7 +140,6 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
       if (Math.abs(distance) < 4) return;
       start.active = true;
       suppressClick.current = true;
-      position.stop();
       event.currentTarget.setPointerCapture(event.pointerId);
     }
     position.set(clamp(start.position + distance / rowHeight, segment.max));
@@ -142,10 +153,13 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
       return;
     }
     clearDrag();
-    if (!start.active) return;
-    // 快速松手时按当前速度多滚几档，再吸附到整档。
-    const inertia = reducedMotion ? 0 : Math.max(-5, Math.min(5, position.getVelocity() * 0.12));
-    select(Math.round(position.get() + inertia));
+    if (!start.active) {
+      snap(target.current);
+      return;
+    }
+    const velocity = reducedMotion.current ? 0 : position.getVelocity();
+    const inertia = Math.max(-5, Math.min(5, velocity * 0.12));
+    select(Math.round(position.get() + inertia), velocity);
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -170,20 +184,28 @@ function TimeWheel({ segment, selected, onSelect, reducedMotion, gesture }: {
         const target = event.target.closest<HTMLElement>('[data-time-option]');
         if (target) select(Number(target.dataset.timeOption));
       }}
-      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onLostPointerCapture={endDrag}
-      onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) clearDrag(); }}>
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag}
+      onLostPointerCapture={event => {
+        // 触摸从选项的隐式捕获转交给列表时，选项会先派发丢失捕获事件。
+        if (event.target === event.currentTarget) endDrag(event);
+      }}
+      onPointerCancel={endDrag} onPointerLeave={() => { if (!drag.current?.active) cancelDrag(); }}>
       <div className="schedule-time-wheel-selection" aria-hidden="true" />
-      {Array.from({ length: segment.max + 1 }, (_, option) => <TimeWheelOption key={option} id={`${id}-${option}`}
-        option={option} selected={option === selected} position={position} reducedMotion={reducedMotion} />)}
+      {Array.from({ length: segment.max + 1 }, (_, option) =>
+        <div key={option} id={`${id}-${option}`} className="schedule-time-wheel-option" role="option"
+          aria-selected={option === selected} data-time-option={option} style={{ '--wheel-option': option } as CSSProperties}>
+          {format(option)}
+        </div>)}
     </div>
   </div>;
 }
 
-export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
+export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayContainer }: {
   label: string;
   focusKey: string;
   value: string;
   onChange: (value: string) => void;
+  overlayContainer?: HTMLElement | null;
 }) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -191,7 +213,6 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
   const restoreCaret = useRef<number>(null);
   const gesture = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
-  const reducedMotion = !!useReducedMotion();
 
   useLayoutEffect(() => {
     if (restoreCaret.current === null) return;
@@ -290,17 +311,19 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange }: {
           setOpen(true);
         }} />
     </PopoverAnchor>
-    <PopoverContent id={id} className="ui-theme schedule-time-wheel" aria-label={`${label}滚轮`} data-editor-focus={focusKey}
-      side="bottom" align="start" sideOffset={6} collisionPadding={8}
-      onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
-      onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
-      onEscapeKeyDown={event => { event.preventDefault(); closeWheel(); }}
-      onKeyDown={event => {
-        if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
-      }}>
-      {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
-        reducedMotion={reducedMotion} gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
-        onSelect={next => changeWheel(segment, next)} />)}
-    </PopoverContent>
+    <PopoverPrimitive.Portal container={overlayContainer}>
+      <PopoverPrimitive.Content id={id} data-slot="popover-content" className="panel z-50 outline-none ui-theme schedule-time-wheel"
+        aria-label={`${label}滚轮`} data-editor-focus={focusKey} side="bottom" align="start" sideOffset={6} collisionPadding={8}
+        onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+        onInteractOutside={event => { if (event.target === field.current) event.preventDefault(); }}
+        onEscapeKeyDown={event => { event.preventDefault(); closeWheel(); }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
+        }}>
+        {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
+          gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
+          onSelect={next => changeWheel(segment, next)} />)}
+      </PopoverPrimitive.Content>
+    </PopoverPrimitive.Portal>
   </Popover>;
 }

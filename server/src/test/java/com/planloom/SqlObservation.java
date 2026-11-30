@@ -9,10 +9,12 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.apache.ibatis.executor.statement.StatementHandler;
+import org.apache.ibatis.mapping.MappedStatement;
 import org.apache.ibatis.plugin.Interceptor;
 import org.apache.ibatis.plugin.Intercepts;
 import org.apache.ibatis.plugin.Invocation;
 import org.apache.ibatis.plugin.Signature;
+import org.apache.ibatis.reflection.SystemMetaObject;
 
 /**
  * 在测试请求所在的线程观测符合筛选条件的 MyBatis 语句和实际 JDBC 连接数。
@@ -39,12 +41,12 @@ public class SqlObservation implements Interceptor {
      * @since 2026-11-20
      */
     private static class Recording {
-        private final Predicate<String> include;
+        private final Predicate<StatementSample> include;
         private final Consumer<StatementSample> observe;
         private final Set<Connection> connections = Collections.newSetFromMap(new IdentityHashMap<>());
         private int statements;
 
-        private Recording(Predicate<String> include, Consumer<StatementSample> observe) {
+        private Recording(Predicate<StatementSample> include, Consumer<StatementSample> observe) {
             this.include = include;
             this.observe = observe;
         }
@@ -58,7 +60,7 @@ public class SqlObservation implements Interceptor {
      * @author silas
      * @since 2026-11-20
      */
-    public record StatementSample(String sql, Connection connection) {
+    public record StatementSample(String sql, Connection connection, String statementId) {
     }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include) throws Exception {
@@ -67,6 +69,11 @@ public class SqlObservation implements Interceptor {
     }
 
     public <T> Sample<T> measure(Callable<T> request, Predicate<String> include,
+        Consumer<StatementSample> observe) throws Exception {
+        return measureStatements(request, statement -> include.test(statement.sql()), observe);
+    }
+
+    public <T> Sample<T> measureStatements(Callable<T> request, Predicate<StatementSample> include,
         Consumer<StatementSample> observe) throws Exception {
         Recording recording = new Recording(include, observe);
         active.set(recording);
@@ -84,11 +91,14 @@ public class SqlObservation implements Interceptor {
         if (recording != null) {
             StatementHandler handler = (StatementHandler)invocation.getTarget();
             String sql = handler.getBoundSql().getSql().strip().toLowerCase(Locale.ROOT);
-            if (recording.include.test(sql)) {
-                Connection connection = (Connection)invocation.getArgs()[0];
+            Connection connection = (Connection)invocation.getArgs()[0];
+            MappedStatement mapped = (MappedStatement)SystemMetaObject.forObject(handler)
+                .getValue("delegate.mappedStatement");
+            StatementSample statement = new StatementSample(sql, connection, mapped.getId());
+            if (recording.include.test(statement)) {
                 recording.statements++;
                 recording.connections.add(connection);
-                recording.observe.accept(new StatementSample(sql, connection));
+                recording.observe.accept(statement);
             }
         }
         return invocation.proceed();

@@ -1,13 +1,15 @@
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
-import { designEvidence } from './visual-evidence'
+import { readFile } from 'node:fs/promises'
+import { variantEvidence } from './visual-evidence'
 
-const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
+const viewports = [390, 639, 640, 641, 1280].map(width => ({ width, height: 800 }))
+// 基准包含待审核提议及生效目录，使用本测试相同的流程数据和视口。
 const contentPixelLimit = 7_000
 
 test.use({ initialClock: '2026-10-20T11:10:00Z' })
 
-test('规则区使用正式画板数据比较两个视口', async ({ page, service }, info) => {
+test('规则区使用定稿页面比较桌面、窄屏和断点', async ({ page, service }, info) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
@@ -70,7 +72,8 @@ test('规则区使用正式画板数据比较两个视口', async ({ page, servi
   await at('11-16T22:00:00')
 
   await page.goto(service.url + '/rules')
-  await page.getByText('6 条生效中 · 1 条已过期 · 2 条已停用', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '周日不安排工作与项目实践。', exact: true }).waitFor()
+  await page.getByText('只安排半天学习，优先保证项目实践。', { exact: false }).first().waitFor()
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const measurements = []
   const formal = []
@@ -78,10 +81,13 @@ test('规则区使用正式画板数据比较两个视口', async ({ page, servi
     await page.setViewportSize(viewport)
     await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    const screenshot = await page.screenshot({ animations: 'disabled' })
-    const report = await designEvidence(info, 'rules', viewport.width, screenshot, 56)
     measurements.push({ width: viewport.width, overflow })
-    formal.push({ width: viewport.width, withinTolerance: report.differingPixels <= contentPixelLimit })
+    if (viewport.width === 390 || viewport.width === 1280) {
+      const screenshot = await page.screenshot({ animations: 'disabled', path: info.outputPath('rules-page-' + viewport.width + '.png') })
+      const reference = await readFile(new URL('./expected/rules-release-' + viewport.width + '.png', import.meta.url))
+      const report = await variantEvidence(info, 'rules-' + viewport.width, screenshot, reference, { top: 56 })
+      formal.push({ width: viewport.width, withinTolerance: report.differingPixels <= contentPixelLimit })
+    }
   }
   expect.soft(JSON.stringify(measurements, null, 2)).toMatchSnapshot('rules-overflow.json')
   if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {

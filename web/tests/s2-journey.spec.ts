@@ -1,4 +1,5 @@
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
+import { openDayExecution } from './day-plan-interactions';
 import type { DayPlanItemVO, DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
 import type { Decision, DecisionList } from '../src/features/decision/types/decision'
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution'
@@ -144,6 +145,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const planRunning = await webGet<DayPlanVO>('/days/' + nextDay)
   await service.setClock(nextDay + 'T01:15:00Z')
   await page.reload()
+  await openDayExecution(page)
   await page.getByRole('button', { name: '执行状态', exact: true }).click()
   await page.getByRole('menuitemradio', { name: '已完成', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '把「' + parentName + '」标为已完成' })
@@ -156,24 +158,31 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const completed = await read<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(completing)
   await dialog.waitFor({ state: 'hidden' })
   const planAfter = await webGet<DayPlanVO>('/days/' + nextDay)
-  await page.getByText('已完成 1', { exact: true }).waitFor()
+  await page.locator('.day-formal-plan-item').getByText('已完成', { exact: true }).waitFor()
 
   await page.getByRole('link', { name: parentName, exact: true }).click()
+  await page.locator('.task-review-panel > summary').click()
   const sequence = page.locator('.task-review-sequence')
+  await sequence.getByText(/进行中/).waitFor()
   const reviewHeading = await sequence.getByRole('heading', { name: /复习序列/ }).innerText()
   const task = await webGet<TaskDetail>('/tasks/' + ids.parent)
   const firstSequence = task.review.sequences[0]
 
   const [goalRead] = await Promise.all([operation(page, 'GET', goalApi), page.goto(service.url + goalPath)])
   const finalGoal = (await read<GoalDetail>(goalRead)).data
-  const progress = await page.getByRole('progressbar', { name: '任务完成' }).getAttribute('aria-valuetext')
+  await nav.getByRole('link', { name: '目标', exact: true }).click()
+  const goalCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: goalName, exact: true }) })
+  const progress = await goalCard.getByRole('button', { name: /^进度：/ }).getAttribute('aria-label')
 
   await nav.getByRole('link', { name: '规则与决策' }).click()
-  const ruleGroup = page.getByRole('region', { name: '临时规则', exact: true })
-  const visibleRule = await ruleGroup.getByText(ruleText, { exact: true }).innerText()
-  const decisionGroup = page.getByRole('region', { name: '已确认', exact: true })
-  const visibleDecision = await decisionGroup.getByRole('heading', { name: question, exact: true }).innerText()
-  const visibleConclusion = await decisionGroup.getByRole('paragraph').filter({ hasText: conclusion }).innerText()
+  const visibleRule = await page.getByRole('button', { name: ruleText, exact: true }).innerText()
+  await page.getByRole('navigation', { name: '规则与决策视图' }).getByRole('link', { name: '决策', exact: true }).click()
+  const decisionRow = page.getByRole('button', { name: question, exact: true })
+  const visibleDecision = await decisionRow.innerText()
+  await decisionRow.click()
+  const detail = page.getByRole('dialog', { name: question, exact: true })
+  await detail.getByText('已确认', { exact: false }).waitFor()
+  const visibleConclusion = await detail.getByText(conclusion, { exact: true }).innerText()
   const rules = await webGet<RuleList>('/rules?date=' + nextDay + '&goalIds=' + goalId)
   const decisions = await webGet<DecisionList>('/decisions')
   const shell = await webGet<AppShellVO>('/app-shell')

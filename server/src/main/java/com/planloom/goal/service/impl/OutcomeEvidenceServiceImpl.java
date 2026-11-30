@@ -148,8 +148,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
     }
 
     private MilestoneVO milestoneView(Milestone milestone) {
-        return goals.detail(milestone.goalId(), false).milestones().stream()
-            .filter(row -> row.milestoneId().equals(Long.toString(milestone.id()))).findFirst().orElseThrow();
+        return goals.milestone(milestone.goalId(), milestone.id(), false);
     }
 
     private AuditService.Replay<OutcomeConditionVO> replayCondition(String key, String action, Object input, long id) {

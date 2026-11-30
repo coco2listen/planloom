@@ -22,6 +22,7 @@ export type CellDraft = {
   values: CellValues;
   focus?: CellFocus;
   conflicts?: CellConflict[];
+  validationError?: 'time' | 'split';
 };
 
 export function selectedCells(cells: GridCell[], { anchor, end }: GridSelection) {

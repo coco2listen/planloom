@@ -1,3 +1,4 @@
+import { jsonLines } from './evidence.ts'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -121,16 +122,7 @@ export class CodexSession {
 }
 
 export async function readCodexTrace(trace: string, expectedSessionId?: string, allowIncomplete = false) {
-  const lines = (await readFile(trace, 'utf8')).split('\n')
-  const events = lines.flatMap((line, index) => {
-    if (!line) return []
-    try {
-      return [JSON.parse(line) as CodexEvent]
-    } catch (error) {
-      if (allowIncomplete && index === lines.length - 1) return []
-      throw error
-    }
-  })
+  const events = jsonLines<CodexEvent>(await readFile(trace, 'utf8'), trace, allowIncomplete)
   const sessionId = events.find(event => event.type === 'thread.started')?.thread_id
   const completed = events.at(-1)?.type === 'turn.completed'
   if (!sessionId || (expectedSessionId && sessionId !== expectedSessionId) ||
@@ -182,9 +174,10 @@ export async function readSkillLoad(codexHome: string, skillPath: string, sessio
   const body = skill.replace(/^---\n[\s\S]*?\n---\n/u, '')
   const markers = body.split('\n').map(line => line.trim())
     .filter(line => !line.startsWith('#') && line.length >= 32).map(line => line.slice(0, 32))
-  const rows = (await readFile(join(sessions, String(rollout)), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as {
-    type: string; payload?: { type?: string; role?: string; content?: unknown; output?: unknown };
-  })
+  const path = join(sessions, String(rollout))
+  const rows = jsonLines<{
+    type: string; payload?: { type?: string; role?: string; content?: unknown; output?: unknown }
+  }>(await readFile(path, 'utf8'), path, true)
   const bodyMarker = (value: unknown) => {
     const parts = stringParts(value)
     return markers.find(marker => parts.some(part => part.includes(marker)))

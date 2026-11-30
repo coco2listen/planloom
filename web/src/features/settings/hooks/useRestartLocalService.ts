@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { ProblemError } from '../../../lib/http';
 import { planningSpaceQueryKey } from '../../setup/api/setup';
-import { getHealth, healthQueryKey } from '../api/health';
+import { getHealth, healthQueryKey } from '../../../app/service-health';
 import { restartLocalService } from '../api/settings';
 
 type RestartState = 'idle' | 'requesting' | 'waiting' | 'offline' | 'failed' | 'incomplete' | 'relocation-changed';

@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+For tracking issues, handling work in progress, or preserving approved decisions, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -10,7 +10,7 @@ Default five canonical roles, each label string equal to its role name. See `doc
 
 ### Domain docs
 
-Single-context layout: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+For product behavior and its original feature IDs, read `docs/product/requirements.md`. Use the root `GLOSSARY.md` and `docs/adr/` for terminology and decisions. See `docs/agents/domain.md` when clarifying or revising an approved requirement.
 
 ## Language conventions
 
@@ -31,11 +31,12 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 ## Frontend workflow
 
 - Implement new pages and UI changes directly in `web/` using the approved requirements, existing components, and theme tokens. Verify the rendered views and affected interactions in the browser.
+- Keep all frontend text and links free of underlines in every interaction state. Use existing focus rings and interaction styles to show focus and hover.
 - Use the code as the source of truth for current behavior. Consult `docs/design/frontend/README.md` when you need feature entry points or written UI conventions. Treat archived design assets as historical references.
 
 ## API contract
 
-`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Business conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, consult the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the affected frontend code. Record design coverage and any gaps in `.scratch/planloom-clarify/assets/api-coverage/`. Raise conflicts between the API design document and settled business rules to the user for resolution.
+`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Before designing or changing an API operation, read `docs/contracts/conventions.md`. When designing or changing an operation, consult the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the affected frontend code. Record design coverage and gaps in the active feature’s local issue or shared issue. Raise conflicts between the API design document and settled business rules to the user for resolution.
 
 ## Testing
 
