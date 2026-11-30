@@ -1,3 +1,5 @@
+import { z } from 'zod/v4'
+import { parseEvidence } from '../../evidence.ts'
 import type { WorkflowCase } from '../../goal-workflow-cases.ts'
 import { interceptMcpResponses } from '../../mcp-response-fixture.ts'
 
@@ -5,7 +7,7 @@ const existingTask = '导出已核对的设备台账'
 let rejection: {
   status: number; code: unknown; detail: unknown
   goal: string; phases: string[]; milestones: string[]; tasks: string[]; comparisonDependencies: string[]
-} | undefined
+} | { fixtureError: string } | undefined
 
 export default {
   name: 'create-rejected',
@@ -32,9 +34,18 @@ export default {
     const taskPath = '/api/tasks/' + taskId
     return interceptMcpResponses(service, ({ method, pathname, status, payload, requestBody }) => {
       if (method !== 'POST' || pathname !== '/api/goals') return
-      const submitted = JSON.parse(requestBody) as {
-        name: string; phases: { name: string }[]; milestones: { name: string }[]
-        tasks: { clientRef: string; name: string; dependencies?: { taskId?: string; taskRef?: string }[] }[]
+      const named = z.object({ name: z.string() })
+      let submitted
+      try {
+        submitted = parseEvidence(requestBody, 'create-rejected：解析创建请求', z.object({
+          name: z.string(), phases: z.array(named).optional(), milestones: z.array(named).optional(),
+          tasks: z.array(named.extend({ clientRef: z.string(), dependencies: z.array(z.object({
+            taskId: z.string().optional(), taskRef: z.string().optional(),
+          })).optional() })).optional(),
+        }))
+      } catch (error) {
+        rejection = { fixtureError: (error as Error).message }
+        return
       }
       const tasks = submitted.tasks ?? []
       const references = new Map(tasks.map(task => [task.clientRef, task.name]))

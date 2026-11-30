@@ -30,10 +30,24 @@ function phaseSet(values) {
   return new Set(values)
 }
 
-export function renderPlanningProgress({
-  goals, focus, current, activity, status, completed, taskOnly = false, waived = [], recap = false, recovery,
-}) {
-  if (!Array.isArray(goals) || goals.length === 0 || new Set(goals.map(goal => goal.name)).size !== goals.length) {
+function requireObject(value, field) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(field + ' 须为对象')
+  }
+}
+
+export function renderPlanningProgress(input) {
+  requireObject(input, '进度输入')
+  const { goals, focus, current, activity, status, completed, taskOnly = false, waived = [], recap = false, recovery } = input
+  for (const [field, value] of Object.entries({ taskOnly, recap })) {
+    if (typeof value !== 'boolean') throw new Error(field + ' 须为布尔值')
+  }
+  if (!Array.isArray(waived)) throw new Error('waived 须为数组')
+  waived.forEach((item, index) => requireObject(item, 'waived[' + index + ']'))
+  if (recovery !== undefined) requireObject(recovery, 'recovery')
+  if (!Array.isArray(goals) || !goals.length) throw new Error('goals 须为非空目标数组')
+  goals.forEach((goal, index) => requireObject(goal, 'goals[' + index + ']'))
+  if (new Set(goals.map(goal => goal.name)).size !== goals.length) {
     throw new Error('须提供本轮会话的完整目标清单，目标名称不得重复')
   }
   for (const goal of goals) {
@@ -56,6 +70,9 @@ export function renderPlanningProgress({
   if (current === null && openGoals.length) {
     throw new Error('仍有待接续目标：' + openGoals.map(goal => goal.name).join('、') + '。请继续可推进的目标或显示实际阻塞的阶段。')
   }
+  if (current !== null && target.disposition !== 'open') {
+    throw new Error('当前阶段须属于待接续目标')
+  }
   if (status === '未开始') {
     if (current === 10) throw new Error('已确认的方案进入写入与验证，请按实际情况显示等待写入决定、核实或阻塞。')
     requireLine(target.decision, '用户明确将当前阶段留到后续的原话')
@@ -74,6 +91,9 @@ export function renderPlanningProgress({
   const limit = current ?? phases.length + 1
   const missing = phases.slice(0, limit - 1).filter((_, index) => !done.has(index + 1) && !omitted.has(index + 1))
   const delivery = target.disposition === 'saved' || target.disposition === 'retained'
+  if (done.has(10) && (current !== null || !delivery)) {
+    throw new Error('写入与验证完成时须记录最终交付处置并结束当前阶段')
+  }
   if ((current >= 9 || (current === null && delivery)) && missing.length) {
     throw new Error('请先核对以下阶段的交付依据或回到待处理阶段：' + missing.join('、'))
   }

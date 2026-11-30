@@ -1,6 +1,7 @@
+import { evidenceDirectory } from './evidence.ts'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -12,10 +13,7 @@ type Inventory = { data: Array<{ name: string; runtimeStatus: string | null; too
 type Message = { id?: number; result?: Inventory; error?: unknown }
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, 'MCP-discovery-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, 'MCP-discovery')
 await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))
   const working = join(root, 'conversation')

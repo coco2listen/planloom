@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -10,7 +11,6 @@ const evals = fileURLToPath(new URL('.', import.meta.url))
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
 const webEditTime = '2026-03-18T13:20:00Z'
 
@@ -51,7 +51,6 @@ const template = process.env.PLANLOOM_EVAL_TEMPLATE
     definition: join(evals, 'seeds/full-world.yaml'), reference: join(evals, 'expected/full-world.snap'),
     cache, jar, log: join(cache, 'full-world.log'),
   })).template
-await mkdir(output, { mode: 0o700, recursive: true })
 const outcomes = await Promise.allSettled(names.map(name => runCase(name, cases[name])))
 for (const outcome of outcomes) {
   if (outcome.status === 'rejected') {
@@ -62,8 +61,7 @@ for (const outcome of outcomes) {
 
 async function runCase(name: string, run: Case) {
   const scenario = 'MCP-error-' + name
-  const evidence = await mkdtemp(join(output, scenario + '-'))
-  console.log('评估证据 ' + evidence)
+  const evidence = await evidenceDirectory(evals, scenario)
   await isolatedRoot(async root => {
     const service = new IsolatedInstance(root, join(evidence, 'server.log'))
     const { ids } = await copyWorld(service, template, name === 'version-conflict' ? webEditTime : anchorTime)

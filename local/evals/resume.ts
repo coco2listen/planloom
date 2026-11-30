@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readdir, readFile, rename } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, readdir, readFile, rename } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -6,10 +7,7 @@ import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime 
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, 'resume-health-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, 'resume-health')
 
 await isolatedRoot(async root => {
   const instance = new IsolatedInstance(root, join(evidence, 'server.log'))

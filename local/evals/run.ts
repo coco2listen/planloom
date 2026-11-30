@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -10,10 +11,7 @@ const evals = fileURLToPath(new URL('.', import.meta.url))
 const name = process.argv[2] ?? 'MCP-directed-get_health'
 const directed = name === 'MCP-directed-get_health'
 const preflight = directed ? undefined : preflightCase(name)
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, name.replace(':', '-') + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, name.replace(':', '-'))
 
 await isolatedRoot(async root => {
   const service = new IsolatedInstance(root, join(evidence, 'server.log'))

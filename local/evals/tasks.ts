@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -7,11 +8,8 @@ import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const scenario = 'MCP-directed-task-tools'
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
-await mkdir(output, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(output, scenario + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, scenario)
 
 const date = '2026-03-17'
 

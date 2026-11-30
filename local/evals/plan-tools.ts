@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp } from 'node:fs/promises'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
@@ -13,10 +14,7 @@ if (!['plan', 'schedule-default', 'schedule-off', 'schedule-on'].includes(mode))
 const blank = mode === 'schedule-default'
 const world = blank ? 'blank-world' : 'full-world'
 const name = 'MCP-directed-' + mode
-const outputRoot = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
-await mkdir(outputRoot, { mode: 0o700, recursive: true })
-const evidence = await mkdtemp(join(outputRoot, name + '-'))
-console.log('评估证据 ' + evidence)
+const evidence = await evidenceDirectory(evals, name)
 
 await isolatedRoot(async root => {
   const instance = new IsolatedInstance(root, join(evidence, 'server.log'))

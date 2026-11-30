@@ -161,3 +161,29 @@ test('写入待核实时保留恢复反馈和阻塞进度', () => {
     当前：调试 · 结果待核实，核对原提交 · 阻塞"
   `)
 })
+
+test('拒绝失效焦点、提前交付与形状错误的进度输入', () => {
+  const current = { ...taskPreview, current: 1, completed: [], taskOnly: false }
+  const observations = [
+    { ...current, goals: [...current.goals, { name: '已交付', disposition: 'saved' }], focus: '已交付' },
+    { ...current, completed: [10] }, { ...current, goals: [null] }, { ...current, waived: null },
+    { ...current, waived: [null] }, { ...current, taskOnly: 'false' }, current,
+  ].map(input => {
+    try {
+      return renderPlanningProgress(input).split('\n')[0]
+    } catch (error) {
+      return error.message
+    }
+  })
+  expect(observations).toMatchInlineSnapshot(`
+    [
+      "当前阶段须属于待接续目标",
+      "写入与验证完成时须记录最终交付处置并结束当前阶段",
+      "goals[0] 须为对象",
+      "waived 须为数组",
+      "waived[0] 须为对象",
+      "taskOnly 须为布尔值",
+      "[需求澄清] → 探索与研究 → 构建能力地图 → 能力地图审查 → 能力差距分析 → 范围确认 → 路线设计 → 任务拆解 → 完整方案确认 → 写入与验证",
+    ]
+  `)
+})

@@ -1,12 +1,13 @@
-import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { evidenceDirectory } from './evidence.ts'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { z } from 'zod/v4'
 import type { dueRounds, history, review, stats } from '../src/mcp/read-context.ts'
 import { CodexSession } from './codex.ts'
 import { absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
-import { buildWorld, copyWorld } from './world.ts'
+import { buildWorld, copyWorld, readWorldIds } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const directed = 'MCP-directed-read-context'
@@ -27,21 +28,18 @@ for (const name of selected) {
   if (!scenarios.includes(name)) throw new Error('未知的只读评估场景 ' + name)
 }
 
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(evals, '.runs'))
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
 const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
-await mkdir(output, { mode: 0o700, recursive: true })
-const run = await mkdtemp(join(output, 'read-context-'))
-console.log('评估证据 ' + run)
+const run = await evidenceDirectory(evals, 'read-context')
 
 const { template } = await buildWorld({
   definition: join(evals, 'seeds/full-world.yaml'),
   reference: join(evals, 'expected/full-world.snap'),
   jar, cache, log: join(run, 'seed.log'),
 })
-const ids = new Map<string, string>(JSON.parse(await readFile(join(dirname(template), 'ids.json'), 'utf8')))
+const ids = await readWorldIds(template)
 const byName = new Map([...ids].map(([id, name]) => [name, id]))
 
 type Trace = Awaited<ReturnType<CodexSession['turn']>>

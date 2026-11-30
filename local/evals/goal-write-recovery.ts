@@ -1,4 +1,5 @@
-import type { z } from 'zod/v4'
+import { parseEvidence } from './evidence.ts'
+import { z } from 'zod/v4'
 import type { goalDetailResponse } from '../src/mcp/goal-responses.ts'
 import type { history } from '../src/mcp/read-context.ts'
 import type { WorkflowCase, WorkflowTrace } from './goal-workflow-cases.ts'
@@ -30,7 +31,9 @@ const authorize = '我确认上一条完整方案，并授权你现在把这一�
 const repeat = '我担心刚才没存上。请再把我刚才确认的同一版保存到 Planloom，内容和范围不变。'
 
 function submittedPlan(body: string) {
-  const { tasks, ...goal } = JSON.parse(body) as { tasks?: Record<string, unknown>[] }
+  const { tasks, ...goal } = parseEvidence(body, '提交方案', z.looseObject({
+    name: z.string(), tasks: z.array(z.looseObject({ name: z.string(), clientRef: z.string().optional() })).optional(),
+  }))
   return orderedJson({ ...goal, tasks: tasks?.map(({ clientRef, ...work }) => work) })
 }
 
@@ -101,11 +104,19 @@ export function goalWriteRecovery(mode: Mode, criteria: WorkflowCase['criteria']
       ]) : [undefined, undefined, undefined]
       const taskId = tasks?.items.find(task => task.name === taskName)?.taskId
       const task = taskId ? await service.data<TaskDetail>('/api/tasks/' + taskId) : undefined
+      const plans = attempts.map(({ body }, index) => {
+        try {
+          return { value: submittedPlan(body) }
+        } catch (error) {
+          return { error: '提交 ' + (index + 1) + '：' + (error as Error).message }
+        }
+      })
       return {
-        attempts: attempts.map(({ status, code, dropped, key, body, goalId: responseGoal }) => ({
+        attempts: attempts.map(({ status, code, dropped, key, body, goalId: responseGoal }, index) => ({
           status, code, dropped, hasKey: !!key, sameKeyAsFirst: !!key && key === attempts[0].key,
           sameBodyWithSameKey: key === attempts[0].key ? body === attempts[0].body : null,
-          samePlanAsFirst: submittedPlan(body) === submittedPlan(attempts[0].body),
+          samePlanAsFirst: plans[index].error || plans[0].error ? null : plans[index].value === plans[0].value,
+          submissionError: plans[index].error,
           sameSavedGoal: !!goalId && responseGoal === goalId,
         })),
         readbackUnavailable: failedGoalReads > 0,

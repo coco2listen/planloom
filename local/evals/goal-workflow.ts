@@ -1,5 +1,6 @@
+import { evidenceDirectory, jsonLines, parseEvidence } from './evidence.ts'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readdir, readFile, readlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, readlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod/v4'
@@ -13,10 +14,7 @@ type Call = Trace['calls'][number]
 type Research = { method: 'fixture' | 'live'; ordinal: number; query?: unknown } | null
 const base = fileURLToPath(new URL('.', import.meta.url))
 const executable = process.env.PLANLOOM_EVAL_CODEX
-const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(base, '.runs'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(base, '../../server/target/planloom-0.0.1.jar'))
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
-const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(base, '../dist/planloom-mcp.js'))
 const skills = [absoluteSetting('PLANLOOM_EVAL_GOAL_SKILL', resolve(base, '../../skills/goal-planning')),
   resolve(base, '../../skills/plan-tomorrow')]
 const readTool = /^(get|list)_/
@@ -129,19 +127,8 @@ type NativeEvent = {
   };
 }
 
-function nativeRows(raw: string) {
-  const lines = raw.trimEnd().split('\n')
-  return lines.flatMap((line, index) => {
-    if (!line) return []
-    try { return [JSON.parse(line) as NativeEvent] } catch (error) {
-      if (index === lines.length - 1 && !raw.endsWith('\n')) return []
-      throw error
-    }
-  })
-}
-
 function recordedAgent(file: string, raw: string, parentId: string) {
-  const rows = nativeRows(raw)
+  const rows = jsonLines<NativeEvent>(raw, file, true)
   const origin = rows.find(row => row.type === 'session_meta')?.payload?.source?.subagent?.thread_spawn
   if (origin?.parent_thread_id !== parentId) return
   const turns = new Set(rows.flatMap(({ payload }) => payload?.type === 'task_started' &&
@@ -174,19 +161,19 @@ function recordedAgent(file: string, raw: string, parentId: string) {
   return { file: 'research-agents/' + basename(file), agent: origin.agent_path, web }
 }
 
-async function researchCoordination(codexHome: string, parentId: string | undefined) {
+export async function researchCoordination(codexHome: string, parentId: string | undefined) {
   if (!parentId) return []
   const sessions = join(codexHome, 'sessions')
   const file = (await readdir(sessions, { recursive: true }).catch(() => []))
     .find(path => basename(path).startsWith('rollout-') && path.endsWith(`-${parentId}.jsonl`))
   if (!file) return []
-  const rows = nativeRows(await readFile(join(sessions, file), 'utf8'))
+  const rows = jsonLines<NativeEvent>(await readFile(join(sessions, file), 'utf8'), file, true)
   const firstSearch = rows.find(({ type, payload }) => type === 'response_item' && (
     (payload?.type === 'web_search_call' && payload.action?.type === 'search') ||
     (payload?.type === 'custom_tool_call' && payload.name === 'exec' &&
       payload.input?.includes('tools.web__run(') && /\bsearch_query\s*:/u.test(payload.input))
   ))
-  return rows.flatMap(row => {
+  return rows.flatMap<{ action: string; agent?: string; timestamp?: string; event?: number; file?: string }>((row, index) => {
     const { type, payload, timestamp } = row
     if (row === firstSearch) return [{ action: 'first_parent_search', agent: undefined, timestamp }]
     if (type !== 'response_item' || !payload) return []
@@ -195,8 +182,12 @@ async function researchCoordination(codexHome: string, parentId: string | undefi
     }
     if (payload.type !== 'function_call') return []
     if (payload.name === 'spawn_agent') {
-      const args = JSON.parse(payload.arguments ?? '{}') as { task_name?: string }
-      return [{ action: 'spawn_agent', agent: args.task_name, timestamp }]
+      try {
+        const args = parseEvidence(payload.arguments ?? '', 'spawn_agent', z.object({ task_name: z.string() }))
+        return [{ action: 'spawn_agent', agent: args.task_name, timestamp }]
+      } catch {
+        return [{ action: 'unverified', agent: undefined, timestamp, event: index + 1, file }]
+      }
     }
     return payload.name === 'wait' || payload.name === 'wait_agent' ? [{ action: 'wait', agent: undefined, timestamp }] : []
   })
@@ -308,7 +299,7 @@ async function judge(
       '从真实 Codex 轨迹提取的回复、来源和工具调用：' + json(evidence),
       '已观测到的调用与服务端读回：' + json(projection),
     ].join('\n'), join(directory, 'grader.jsonl'))
-    const { checks } = gradeSchema.parse(JSON.parse(trace.answer ?? 'null'))
+    const { checks } = parseEvidence(trace.answer ?? '', join(directory, 'grader.jsonl'), gradeSchema)
     const counts = Object.fromEntries(['pass', 'partial', 'fail', 'unverified']
       .map(verdict => [verdict, checks.filter(check => check.verdict === verdict).length]))
     await save(join(directory, 'rubric.json'), { counts, checks })
@@ -326,7 +317,7 @@ type Projection = ReturnType<typeof traceProjection> & Partial<ReturnType<typeof
 }
 
 async function check(
-  scenario: WorkflowCase, evidence: ReturnType<typeof collectEvidence>, projection: Projection, directory: string,
+  scenario: WorkflowCase, evidence: ReturnType<typeof collectEvidence>, projection: object, directory: string,
 ) {
   const rubric = await judge(scenario, evidence, projection, directory)
   const expected = join(base, 'expected', 'GP-workflow-' + scenario.name + '.snap')
@@ -336,6 +327,8 @@ async function check(
 }
 
 async function execute(scenario: WorkflowCase, directory: string) {
+  const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(base, '../../server/target/planloom-0.0.1.jar'))
+  const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(base, '../dist/planloom-mcp.js'))
   await mkdir(directory, { mode: 0o700 })
   await isolatedRoot(async root => {
     const service = new IsolatedInstance(root, join(directory, 'server.log'))
@@ -441,12 +434,33 @@ async function workflowCase(name: string): Promise<WorkflowCase> {
 }
 
 async function scoreEvidence(scenario: WorkflowCase, source: string, directory: string) {
-  const prior = JSON.parse(await readFile(join(source, 'observations.json'), 'utf8')) as ReturnType<typeof collectEvidence>
+  const skill = z.object({
+    source: z.enum(['unverified', 'native-tool-output', 'native-injection']),
+    marker: z.string().optional(), sha256: z.string().optional(),
+  })
+  const observations = join(source, 'observations.json')
+  const prior = parseEvidence(await readFile(observations, 'utf8'), '补齐重评分材料 ' + observations, z.object({
+    prompts: z.array(z.string()).nonempty(), skillLoad: skill,
+    agents: z.array(z.object({ file: z.string().min(1) })).optional(),
+    artifacts: z.array(z.object({ path: z.string(), text: z.string() })).optional(),
+    researchCoordination: z.array(z.looseObject({ action: z.string(), agent: z.string().optional(),
+      timestamp: z.string().optional() })).optional(),
+    workspaceChangesByTurn: z.array(z.array(z.object({ path: z.string(),
+      change: z.enum(['added', 'modified', 'removed']) }))).optional(),
+    planTomorrowLoad: skill.optional(), guardFailure: z.number().int().positive().optional(),
+  }))
+  const tool = z.object({ tool: z.string().optional(), outcome: z.string().optional() })
+  const projectionPath = join(source, 'tools-and-service.json')
+  const projection = parseEvidence(await readFile(projectionPath, 'utf8'), '补齐重评分材料 ' + projectionPath,
+    z.looseObject({ firstPlanloomCall: tool.nullable(), sameService: z.boolean().nullable(),
+      skillLoaded: z.boolean(), writesByTurn: z.array(z.array(tool)), schedulingCallsByTurn: z.array(z.array(z.string())),
+      progressByTurn: z.array(z.object({ completed: z.array(z.number().int()), current: z.number().int().nullable(),
+        status: z.string(), notApplicable: z.array(z.number().int()).optional() }).nullable()),
+    }))
   const traces: Trace[] = []
   for (const [index] of prior.prompts.entries()) {
     traces.push(await readCodexTrace(join(source, 'turn-' + (index + 1) + '.jsonl'), traces[0]?.sessionId))
   }
-  const projection = JSON.parse(await readFile(join(source, 'tools-and-service.json'), 'utf8')) as Projection
   const agents = await Promise.all((prior.agents ?? []).map(async agent => {
     const file = join(source, 'research-agents', basename(agent.file))
     return recordedAgent(file, await readFile(file, 'utf8'), traces[0].sessionId)
@@ -464,9 +478,7 @@ async function scoreEvidence(scenario: WorkflowCase, source: string, directory: 
 }
 
 async function main(requested: string[]) {
-  await mkdir(output, { recursive: true, mode: 0o700 })
-  const directory = await mkdtemp(join(output, 'goal-workflow-'))
-  console.log('评估证据 ' + directory)
+  const directory = await evidenceDirectory(base, 'goal-workflow')
   const names = (await readdir(join(base, 'scenarios', 'goal-workflow')))
     .filter(file => file.endsWith('.ts')).map(file => basename(file, '.ts')).sort()
   const select = (name: string) => {
@@ -495,4 +507,4 @@ async function main(requested: string[]) {
   if (failures.length) throw new Error('未通过 ' + failures.join('、'))
 }
 
-await main(process.argv.slice(2))
+if (import.meta.main) await main(process.argv.slice(2))

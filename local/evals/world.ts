@@ -1,3 +1,4 @@
+import { parseEvidence } from './evidence.ts'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -178,10 +179,15 @@ export async function buildWorld(options: {
 }
 
 export async function copyWorld(instance: IsolatedInstance, template: string, instant = anchorTime) {
-  const ids = z.array(z.tuple([z.string(), z.string()])).parse(
-    JSON.parse(await readFile(join(dirname(template), 'ids.json'), 'utf8')),
-  )
+  const ids = await readWorldIds(template)
   await instance.prepare(instant)
   await cp(template, join(instance.workspace, 'planloom.db'), { errorOnExist: true, force: false })
-  return { ids: new Map(ids), results: new Map<string, unknown>() }
+  return { ids, results: new Map<string, unknown>() }
+}
+
+export async function readWorldIds(template: string) {
+  const path = join(dirname(template), 'ids.json')
+  const rows = parseEvidence(await readFile(path, 'utf8'), '检查或重新生成种子缓存 ' + path,
+    z.array(z.tuple([z.string(), z.string()])))
+  return new Map(rows)
 }
