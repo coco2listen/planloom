@@ -28,7 +28,7 @@ test('目标详情预览暂停和取消，过期后重新核对并更新导航',
         ...Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"]')).map(node => node.scrollWidth - node.clientWidth)])
       layout.push({ variant, viewport: size.width, overflow, dialogWidth })
       const folder = size.width === 1440 ? 'formal' : 'narrow-formal'
-      const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder + '/goal-detail_变体_' + variant + '.png', import.meta.url)
+      const path = new URL('./fixtures/design/' + folder + '/goal-detail_变体_' + variant + '.png', import.meta.url)
       const full = await variantEvidence(info, variant + '-' + size.width, await page.screenshot({ animations: 'disabled' }),
         await readFile(path), { top: 56 })
       formal.push({ variant, viewport: size.width, withinTolerance: full.differingPixels <= formalPixelLimit })

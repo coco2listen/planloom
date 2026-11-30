@@ -1,6 +1,6 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`.
+Keep working specs, issue drafts, experiments and generated evidence in the ignored `.scratch/` directory. Put shared open work in the repository’s issue tracker. Write accepted rules needed by future contributors in the relevant product documentation, ADR, API contract or test fixture. Record the source commit or shared issue when a decision needs traceability.
 
 ## Conventions
 
@@ -14,7 +14,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
+Create a local draft under `.scratch/<feature-slug>/`. If shared tracking is authorized, publish or update the corresponding repository issue and record its link. Link large evidence from the shared issue using an authorized location.
 
 ## When a skill says "fetch the relevant ticket"
 

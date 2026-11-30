@@ -1,7 +1,0 @@
-{"action":"pause","http":200,"status":"PAUSED","archived":false,"ui":"已暂停"}
-{"action":"resume","http":200,"status":"TODO","archived":false,"ui":"待办"}
-{"action":"cancel","http":200,"status":"CANCELLED","archived":false,"ui":"已取消"}
-{"action":"restore","http":200,"status":"TODO","archived":false,"ui":"待办"}
-{"action":"cancel","http":200,"status":"CANCELLED","archived":false,"ui":"已取消"}
-{"action":"archive","http":200,"status":"CANCELLED","archived":true,"ui":"已归档"}
-{"action":"unarchive","http":200,"status":"CANCELLED","archived":false,"ui":"已取消"}

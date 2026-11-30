@@ -1,8 +1,0 @@
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
-已安装 Planloom 到 /Users/silas/Library/Application Support/Planloom。
-若 Codex 仍打开，请重启 Codex，再在原项目调用 Planloom 的 get_health。
-保留已有的命令行入口。请直接运行：/Users/silas/Library/Application Support/Planloom/local/bin/planloom
-openjdk version "25.0.4.1" 2026-08-18 LTS（/Users/silas/Library/Java/JavaVirtualMachines/ms-25.0.4.1/Contents/Home/bin/java）
-Node v24.22.3（/Users/silas/.nvm/versions/node/v24.22.3/bin/node）
-Planloom 运行中（受管进程），PID 77530。
-/Users/silas/workspace/planloom/.scratch/site-experience-motion/assets/acceptance/15/install-current-v9.sh: line 100: launch_pid�: unbound variable

@@ -189,7 +189,7 @@ test('处置意愿在共用详情中显示来源并由用户选择最新版本',
     await page.evaluate(async () => { await document.fonts.ready; window.scrollTo(0, 0) })
     const screen = await page.screenshot({ animations: 'disabled' })
     const folder = viewport.width === 1440 ? 'candidate' : 'narrow-candidate'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const reference = await readFile(new URL('./fixtures/design/' + folder
       + '/day-plan_变体_同字段冲突_处置意愿.png', import.meta.url))
     const region = { left: viewport.width - 462, right: viewport.width - 32, top: 176, bottom: viewport.height }
     const evidence = await componentEvidence(info, '处置意愿同字段冲突-' + viewport.width, screen, reference, region, region)

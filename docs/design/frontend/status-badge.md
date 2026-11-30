@@ -1,6 +1,6 @@
 # 状态徽标规范
 
-适用于全部 Web 页面中表示对象状态的徽标。决定见 [task-list 设计](../../../.scratch/planloom-clarify/issues/34-task-list-design.md) Comments（2026-11-17 用户决定 3）。
+适用于全部 Web 页面中表示对象状态的徽标。决定见 [task-list 设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/34-task-list-design.md) Comments（2026-11-17 用户决定 3）。
 
 ## 规则
 
@@ -12,4 +12,4 @@
 
 ## 适用范围
 
-本规范从 `task-list` 开始执行；已确认的画板不追溯修改。`Badge` 组件说明在[跨页一致性收口](../../../.scratch/planloom-clarify/issues/19-full-replica.md)时同步更新。
+本规范从 `task-list` 开始执行；已确认的画板不追溯修改。`Badge` 组件说明在[跨页一致性收口](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/19-full-replica.md)时同步更新。

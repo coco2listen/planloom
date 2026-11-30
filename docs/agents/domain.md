@@ -53,3 +53,5 @@ Read the latest accepted spec and relevant ADR before recommending a change. Whe
 If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
+
+Use [product requirements](../product/requirements.md) when checking confirmed business behavior and feature IDs.

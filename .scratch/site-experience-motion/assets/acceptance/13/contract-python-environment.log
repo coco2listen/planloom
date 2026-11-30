@@ -1,4 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/silas/workspace/planloom-site-experience-integration/docs/contracts/contract-checks.py", line 12, in <module>
-    import yaml
-ModuleNotFoundError: No module named 'yaml'

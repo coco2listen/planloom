@@ -1,5 +1,7 @@
 # 前端页面与规范索引
 
+全站视觉、组件、交互与验收以 [Planloom 设计基线](DESIGN.md) 为共享参考。
+
 页面以 `web/` 中的实现和已确认需求为依据。公共组件见 [ReUI](../../../web/src/components/reui)、[shadcn/ui](../../../web/src/components/ui) 和[主导航布局](../../../web/src/layouts/MainLayout.tsx)。主题值维护在 [theme.css](tokens/theme.css)。
 
 ## 首页与主导航
@@ -8,11 +10,11 @@
 
 ## Settings
 
-`/settings` 由 [`settings`](../../../web/src/features/settings/pages/SettingsPage.tsx) 提供，AI 集成区块依赖 `integration`。业务日期、AI 集成、本地服务与数据四个区块可通过 `category` 定位，旧值 `data-snapshot` 定位「数据」。数据库降级时可从 `/settings?category=data` 恢复规划空间。见[设置规格](../../../.scratch/settings-redesign/spec.md)。
+`/settings` 由 [`settings`](../../../web/src/features/settings/pages/SettingsPage.tsx) 提供，AI 集成区块依赖 `integration`。业务日期、AI 集成、本地服务与数据四个区块可通过 `category` 定位，旧值 `data-snapshot` 定位「数据」。数据库降级时可从 `/settings?category=data` 恢复规划空间。见[设置规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/settings-redesign/spec.md)。
 
 ## Schedule
 
-`/schedule` 由 [`schedule`](../../../web/src/features/schedule/pages/SchedulePage.tsx) 提供，管理基础模板、星期覆盖、活动标签以及时长与偏好。活动标签仍被单日作息引用时，可从引用入口打开对应日期的日计划。见[作息页规格](../../../.scratch/schedule-template-only/spec.md)、[编辑器规格](../../../.scratch/schedule-editor-polish/spec.md)与 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+`/schedule` 由 [`schedule`](../../../web/src/features/schedule/pages/SchedulePage.tsx) 提供，管理基础模板、星期覆盖、活动标签以及时长与偏好。活动标签仍被单日作息引用时，可从引用入口打开对应日期的日计划。见[作息页规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-template-only/spec.md)、[编辑器规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-editor-polish/spec.md)与 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
 
 ## Dayplan
 
@@ -20,11 +22,12 @@
 
 ## Goals
 
-`/goals` 与 `/goals/$goalId` 由 [`goal`](../../../web/src/features/goal/pages) 提供。详情依赖 `pendingchange` 审核提议、`audit` 查看变更历史和 `task` 展示关联任务。首次空列表可打开 `/settings?category=ai` 安装 AI 集成。见[目标规格](../../../.scratch/goal-redesign/spec.md)与[关联任务规格](../../../.scratch/goal-planning-and-goal-detail/spec.md)。
+`/goals` 与 `/goals/$goalId` 由 [`goal`](../../../web/src/features/goal/pages) 提供。详情依赖 `pendingchange` 审核提议、`audit` 查看变更历史和 `task` 展示关联任务。首次空列表可打开 `/settings?category=ai` 安装 AI 集成。见[目标规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-redesign/spec.md)与[关联任务规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-planning-and-goal-detail/spec.md)。
 
 ## 共享规范与历史资料
 
 - [页面布局与滚动](page-layout.md)、[状态徽标](status-badge.md)、[执行时段冲突](execution-segment-conflict.md)
-- [PNG 视觉测试基线](exports/)与[浏览器测试约定](../../adr/0010-test-baseline.md)
-- 涉及交互或动效性能对比时，在首个端到端切片试跑采集，再扩展到完整场景。[性能采集与配对试跑](../../../.scratch/site-experience-motion/assets/performance/README.md)
-- [旧版全站设计](planloom.fig)与[历史页面设计索引](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/README.md)
+- [测试使用的标准画板](exports/)、[浏览器变体夹具](../../../web/tests/fixtures/design/)与[浏览器测试约定](../../adr/0010-test-baseline.md)
+- 涉及交互或动效性能对比时，在首个端到端切片试跑采集，再扩展到完整场景。[性能采集与配对试跑](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/site-experience-motion/assets/performance/README.md)
+- [历史画板](https://github.com/coco2listen/planloom/tree/d7a55db02ec15d233c67b2f27b854b490614c2c3/docs/design/frontend/exports)
+- [旧版全站设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/docs/design/frontend/planloom.fig)与[历史页面设计索引](https://github.com/coco2listen/planloom/blob/8cbcc330ddc9849bd13824de8f023289d8174bac/docs/design/frontend/README.md)

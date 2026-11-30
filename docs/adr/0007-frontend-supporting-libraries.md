@@ -1,6 +1,6 @@
 # 前端配套采用 TanStack Router/Query、React Hook Form + Zod、date-fns 与 Recharts
 
-前端是 React + Vite + TypeScript，组件层与样式已由 [ADR 0003](0003-ui-component-layer-and-token-chain.md) 确定。本文确认其余配套库，均须与 shadcn/ui 兼容；精确版本见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q15，选型依据见 [前端技术栈检索](../../.scratch/planloom-clarify/issues/10-research-frontend-stack.md)。
+前端是 React + Vite + TypeScript，组件层与样式已由 [ADR 0003](0003-ui-component-layer-and-token-chain.md) 确定。本文确认其余配套库，均须与 shadcn/ui 兼容；精确版本见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q15，选型依据见 [前端技术栈检索](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/10-research-frontend-stack.md)。
 
 - 语言：TypeScript 锁 6.0.x（直接用 `typescript` 包，不用别名包）。
 - 路由：TanStack Router 文件路由。日期、筛选与统计范围放在带类型校验的 search params，页面状态不另建全局 store。

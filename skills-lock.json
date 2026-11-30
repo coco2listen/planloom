@@ -1,12 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "api-design": {
-      "source": "affaan-m/ECC",
-      "sourceType": "github",
-      "skillPath": "skills/api-design/SKILL.md",
-      "computedHash": "81d497a208fd9e18972b4a4a6fadc1a1af1de691382f02fd6d387bb505160a78"
-    },
     "ask-matt": {
       "source": "mattpocock/skills",
       "sourceType": "github",
@@ -24,18 +18,6 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8"
-    },
-    "contract-first": {
-      "source": "affaan-m/ECC",
-      "sourceType": "github",
-      "skillPath": "skills/contract-first/SKILL.md",
-      "computedHash": "adc4242ec23a9f0257583d81d2e860a2b2bb118286f6d95a1cb0f51fe43cfc45"
-    },
-    "database-schema-designer": {
-      "source": "softaworks/agent-toolkit",
-      "sourceType": "github",
-      "skillPath": "skills/database-schema-designer/SKILL.md",
-      "computedHash": "45844be469e96fb9ca60d0cb820e0702db70ab24fc8158663502fbd1ec3008fc"
     },
     "diagnosing-bugs": {
       "source": "mattpocock/skills",
@@ -102,13 +84,6 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/prototype/SKILL.md",
       "computedHash": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca"
-    },
-    "refactoring-ui": {
-      "source": "coco2listen/refactoring-ui",
-      "commit": "ba872a770aae70d903e6b5ca43550a546c40db18",
-      "sourceType": "github",
-      "skillPath": "skills/refactoring-ui/SKILL.md",
-      "computedHash": "54c0d65e5907ab7c14e51df96f0f2aa6145f036a14e6169c51113187c6dfc05d"
     },
     "research": {
       "source": "mattpocock/skills",

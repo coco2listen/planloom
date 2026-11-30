@@ -5,9 +5,9 @@ info:
   summary: Planloom 本机服务的 HTTP 接口设计契约
   description: |
     Planloom 本机服务的 HTTP 接口设计文档。Web、Spring Boot 与 MCP 在开发前评审确认后，分别参照实现（ADR 0014）。
-    1.0.0 已于 2026-11-19 按 ADR 0006 的原冻结标准冻结（tag `contract-v1.0.0`，对账见 `.scratch/planloom-clarify/issues/20-contract-freeze.md`）。
+    1.0.0 已于 2026-11-19 按 ADR 0006 的原冻结标准冻结（tag `contract-v1.0.0`，对账见 https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/20-contract-freeze.md）。
     契约变更须经 HITL 确认。编辑本文档时可在 `docs/contracts/` 下手动运行 `npm run lint`。
-    全局约定见 `.scratch/planloom-clarify/issues/15-api-draft.md` 第一轮。
+    规则和设计流程见同目录的 `conventions.md`。
 
     全局约定：
     - 路径前缀 `/api/`，不带版本段；资源名复数 kebab-case。

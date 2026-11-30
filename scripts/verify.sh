@@ -21,6 +21,15 @@ if [[ "${1:-}" == --preflight ]]; then
   exit 0
 fi
 
+if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  stage '检查产品树中的开发过程文件'
+  tracked_work_files=$(git ls-files -- .scratch ':(glob)**/__pycache__/**' ':(glob)**/*.py[co]')
+  if [[ -n "$tracked_work_files" ]]; then
+    printf '%s\n' "$tracked_work_files" >&2
+    fail '请将需发布的规范和夹具移入对应模块，并从 Git 索引移除本地过程文件。'
+  fi
+fi
+
 verify_home=$(mktemp -d "${TMPDIR:-/tmp}/planloom-verify.XXXXXXXX")
 trap 'rm -rf -- "$verify_home"' EXIT
 # 夹具会设置各自的临时目录，此处为未显式覆盖的进程提供隔离默认值。

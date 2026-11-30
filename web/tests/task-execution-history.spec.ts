@@ -82,7 +82,7 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
     await page.setViewportSize(viewport)
     await page.evaluate(() => document.fonts.ready)
     const folder = viewport.width === 1440 ? 'formal' : 'narrow-formal'
-    const reference = await readFile(new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const reference = await readFile(new URL('./fixtures/design/' + folder
       + '/task-detail_变体_执行历史_加载更多.png', import.meta.url))
     const region = { top: 56, bottom: viewport.height }
     const result = await componentEvidence(info, '任务执行历史-' + viewport.width,

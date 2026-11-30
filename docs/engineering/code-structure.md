@@ -1,6 +1,6 @@
 # 代码结构与复用规范
 
-AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31；`audit`、`decision` 两个模块见 [数据库设计](../../.scratch/planloom-clarify/issues/14-database-design.md) 第三轮 Q15；统一响应包装与模型命名见 [API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md) 第一轮 Q3、Q11–Q16 与 [ADR 0012](../adr/0012-result-wrapper-and-api-model-naming.md)（不可降级的强制约束）。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
+AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必须先读本文。决策来源与取舍见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q20、Q23，第三轮 Q24–Q26 与第四轮 Q27、Q28 与第五轮 Q31；`audit`、`decision` 两个模块见 [数据库设计](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/14-database-design.md) 第三轮 Q15；统一响应包装与模型命名见 [API 草案与 MCP 工具映射](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/15-api-draft.md) 第一轮 Q3、Q11–Q16 与 [ADR 0012](../adr/0012-result-wrapper-and-api-model-naming.md)（不可降级的强制约束）。本文只规定结构与复用规则，不改变任何已定稿的功能、页面、接口契约、数据归属、权限或状态规则。
 
 ## 1. 全局约束
 
@@ -121,7 +121,7 @@ server/
    3. 应用目录默认为 `~/Library/Application Support/Planloom/`，可由环境变量 `PLANLOOM_HOME` 改写；Spring Boot、`planloom` CLI、`planloom-mcp` 与 `planloom-integrations` 都须支持。设置后只使用指定目录，目录不存在、无权限或配置无效时明确失败，不回退到默认目录。正式安装版与正式 LaunchAgent 不设置它，它只用于测试隔离；读取应用目录的逻辑直接用 Spring 与 Node 的现成配置能力，不新增通用配置框架（决策见技术选型确认第五轮 Q31）。
    4. 未实际使用的配置文件、XML 与迁移文件不提前创建。
 12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
-13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](../../.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
+13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
    1. 跨模块写入只经对应业务模块提供的 Service 能力，不直接访问其他模块的 Mapper，不走内部 HTTP 请求或异步事件。
    2. 需要原子完成的跨模块操作共用既有的 SQLite `IMMEDIATE` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
    3. 依赖可能成环时，由触发方定义业务专属接口、由业务归属模块实现，例如 pendingchange 定义 `PendingChangeExecutor`（按变更类型做影响计算、校验与执行），goal 定义 `GoalDeletionParticipant`，task 定义 `TaskCompletionParticipant`。必要时把 Service 拆成职责明确的编排 Bean 与核心业务 Bean，例如创建待确认变更的入口不依赖执行器、确认入口调用执行器、领域核心写入不反向调用确认入口；类名只是示例，不机械创建。
@@ -180,7 +180,7 @@ web/
 1. **`features/<模块>/`**：模块专属的 API 封装、组件、hooks、页面与类型；模块私有内容不放到全局目录。
 2. **路由**：TanStack Router 文件路由。`src/routes/` 是路由入口，`routeTree.gen.ts` 由 `@tanstack/router-plugin` 生成、不手改；`app/router.tsx` 如存在，只创建 Router 实例，不手写路由映射。业务页面放 `features/<模块>/pages/`，由 `routes/` 中的路由文件引用。
 3. **`src/pages/`**：只放不属于任何 feature 的页面（例如未匹配路由页）；没有这类页面时不创建。
-4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（顶部居中主导航，见 [sitemap.md](../../.scratch/planloom-clarify/assets/sitemap.md)）。
+4. **`app/`**：应用初始化、Router 实例与全局 Providers（TanStack Query 的 `QueryClient` 等）；`layouts/` 放公共布局（顶部居中主导航，见 [sitemap.md](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/assets/sitemap.md)）。
 5. **组件**：`components/ui/` 只放经 shadcn CLI 添加的基础组件；`components/common/` 只放真正跨业务复用的组件。shadcn CLI 生成的 `lib/utils.ts`（`cn`）保留原样。
 6. **接口代码**：对照评审后的契约手写请求函数、TanStack Query hooks 与 Zod 校验，放在 feature 的 `api/`，相应模块类型放在 `types/`。改动接口代码时保留查询键、缓存失效、写入后回读与提交前校验行为。
 7. **HTTP 层**：各 feature 复用 `lib/http.ts` 的请求函数，由它统一设置 CSRF 请求头、将 `Problem` 转换为 `ProblemError`，并返回完整的 `Result` 包装。业务代码经类型访问 `data`。
@@ -208,7 +208,7 @@ web/
 
 ## 6. 评估资产（`local/evals/`、`skills/<name>/evals/`）
 
-决策见 [MCP 与 Skill 评估种子数据](../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。评估只用真实 Codex 执行（技术选型确认第五轮 Q30、Q31）。
+决策见 [MCP 与 Skill 评估种子数据](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。评估只用真实 Codex 执行（技术选型确认第五轮 Q30、Q31）。
 
 1. `local/evals/` 属于 `local/` 的 TypeScript 工程，存放：
    1. `seeds/full-world.yaml`、`seeds/blank-world.yaml`：声明式种子定义，由构建器经正式 API 按业务日推进测试时钟写入；

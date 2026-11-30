@@ -2,7 +2,7 @@
 
 状态：「数据库在运行期初始化」部分已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代；技术栈、读写分池与事务规则仍有效。
 
-后端是单机、单用户的本地服务，数据是一个放在规划空间里的 SQLite 文件。决定：Spring Boot 4.1 稳定版本线（当前 `4.1.2`，不采用未 GA 的 4.2）、Java 25 LTS（不因本机装有 Java 27 而采用非 LTS）、SQLite + `sqlite-jdbc` 存储、Flyway 迁移、**业务数据访问一律用 MyBatis-Plus**（`mybatis-plus-spring-boot4-starter` `3.5.18.1`），不引入 `JdbcClient`、JPA、Spring Data JDBC 或普通 MyBatis Starter。`sqlite-jdbc` 是 MyBatis-Plus 与 Flyway 共用的驱动，两者不能互相替代。精确版本与依赖清单见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q15；探针依据见 [MyBatis-Plus 动态初始化与 Java 25 组合探针](../../.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)。
+后端是单机、单用户的本地服务，数据是一个放在规划空间里的 SQLite 文件。决定：Spring Boot 4.1 稳定版本线（当前 `4.1.2`，不采用未 GA 的 4.2）、Java 25 LTS（不因本机装有 Java 27 而采用非 LTS）、SQLite + `sqlite-jdbc` 存储、Flyway 迁移、**业务数据访问一律用 MyBatis-Plus**（`mybatis-plus-spring-boot4-starter` `3.5.18.1`），不引入 `JdbcClient`、JPA、Spring Data JDBC 或普通 MyBatis Starter。`sqlite-jdbc` 是 MyBatis-Plus 与 Flyway 共用的驱动，两者不能互相替代。精确版本与依赖清单见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q15；探针依据见 [MyBatis-Plus 动态初始化与 Java 25 组合探针](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)。
 
 > 已被取代：本段「运行期初始化」的决定已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代（服务启动时自动建库，删除 `/setup` 与 `NOT_INITIALIZED`，读写分池路由保留）。以下保留原决策供追溯。
 
@@ -20,7 +20,7 @@
 - 语义匹配时优先使用 Hutool（至少 `hutool-core`），替换前核对空值、时间和边界行为；其余按需使用 JDK 或 Spring 的现成能力。样板成员使用 Lombok 或 record。
 - 常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 - **Unverified**：进程被杀或断电时迁移中途的恢复、SQL 迁移中途失败后的重试；更高并发与更长事务下 `SQLITE_BUSY` 的频率；启动时已存在 `planloom.db` 的自动激活流程（交给后端第一个切片设计；已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 的启动时幂等建库取代）。
-- （已被取代：改为启动时自动升级、不需用户确认，失败时降级，见 [ADR 0015](0015-planning-space-auto-provisioning.md)）接入或启动时数据库版本落后于程序：须经用户确认后升级，迁移前用 `VACUUM INTO` 生成临时备份并做完整性检查，Flyway 只 `validate` 与 `migrate`，不自动 `clean`、`repair` 或改写迁移历史，迁移后做完整性、外键与结构检查，成功后移除临时备份；版本高于程序或无法读取时拒绝（[契约草案：setup、settings、snapshot 与 integration](../../.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q16，启动时的落地见 [自主实现规则与交付切片](../../.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)）。**Unverified**。
+- （已被取代：改为启动时自动升级、不需用户确认，失败时降级，见 [ADR 0015](0015-planning-space-auto-provisioning.md)）接入或启动时数据库版本落后于程序：须经用户确认后升级，迁移前用 `VACUUM INTO` 生成临时备份并做完整性检查，Flyway 只 `validate` 与 `migrate`，不自动 `clean`、`repair` 或改写迁移历史，迁移后做完整性、外键与结构检查，成功后移除临时备份；版本高于程序或无法读取时拒绝（[契约草案：setup、settings、snapshot 与 integration](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/52-contract-setup-settings.md) 第二轮 Q16，启动时的落地见 [自主实现规则与交付切片](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/22-afk-rules-and-slices.md)）。**Unverified**。
 
 ## Considered Options
 

@@ -798,7 +798,7 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   async function compare(variant: string, width: number) {
     await page.evaluate(async () => { await document.fonts.ready })
     const folder = width === 1440 ? 'formal' : 'narrow-formal'
-    const path = new URL('../../.scratch/planloom-figma-ia/assets/review/' + folder
+    const path = new URL('./fixtures/design/' + folder
       + '/task-detail_变体_' + variant + '.png', import.meta.url)
     const comparison = await variantEvidence(info, variant + '-' + width,
       await page.screenshot({ animations: 'disabled' }), await readFile(path), { top: 56 })

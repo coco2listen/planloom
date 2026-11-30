@@ -1,6 +1,6 @@
 # 成功响应统一用 `Result<T>` 包装，API 模型按 DTO/VO 后缀命名
 
-Planloom 的业务 API 成功响应统一包装为 `Result<T>`（`code`、`message`、`data`），错误响应使用 RFC 9457 `application/problem+json` 和手写的 `Problem`。成功与错误都保留真实 HTTP 状态码。API 模型按后缀命名，请求用 `*DTO`，响应视图用 `*VO`，持久化对象使用业务对象名。决策细节见 [API 草案与 MCP 工具映射](../../.scratch/planloom-clarify/issues/15-api-draft.md) 第一轮 Q2、Q3、Q8、Q11–Q17。
+Planloom 的业务 API 成功响应统一包装为 `Result<T>`（`code`、`message`、`data`），错误响应使用 RFC 9457 `application/problem+json` 和手写的 `Problem`。成功与错误都保留真实 HTTP 状态码。API 模型按后缀命名，请求用 `*DTO`，响应视图用 `*VO`，持久化对象使用业务对象名。决策细节见 [API 草案与 MCP 工具映射](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/15-api-draft.md) 第一轮 Q2、Q3、Q8、Q11–Q17。
 
 - `com.planloom.common.result` 定义 `public record Result<T>(ResultCode code, String message, T data)`，`ResultCode` 为 `SUCCESS`、`PENDING_CHANGE_CREATED`。Controller 使用具体类型的 `Result<T>`，禁止额外的响应包装类、`Result<Object>`、原始类型、无约束 Map 或不安全转换。
 - 不返回业务数据的成功操作用 `Result<Void>`，响应保留 `data: null`。HTTP 协议禁止响应体的情况除外。`Result.data` 使用 `@JsonInclude(ALWAYS)`，以便与全局 `non_null` 共存。

@@ -16,6 +16,6 @@
 | MCP-qa-09 | 作废活动保留但不计入投入 | `MCP-qa-09.snap` |
 | MCP-qa-10 | 目标筛选缩小指标范围，分布仍涵盖完整维度 | `MCP-qa-10.snap` |
 
-规则依据为 [评估种子与场景 Q3、Q7、Q10、Q12、Q13](../../../.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)、[统计与历史契约 Q1–Q14、第三轮](../../../.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 和 [复习 Q19](../../../.scratch/planloom-clarify/issues/06-schedule-rules-review.md)。自然语言问题和精确期望答案见 [mcp-questions.xml](../mcp-questions.xml)。
+规则依据为 [评估种子与场景 Q3、Q7、Q10、Q12、Q13](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)、[统计与历史契约 Q1–Q14、第三轮](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/51-contract-stats-audit.md) 和 [复习 Q19](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/06-schedule-rules-review.md)。自然语言问题和精确期望答案见 [mcp-questions.xml](../mcp-questions.xml)。
 
 按已构建的 MCP 与 Java 25 测试 JAR 执行 `node --experimental-strip-types local/evals/read-context.ts`。可在命令末尾列出场景名以单独复验。

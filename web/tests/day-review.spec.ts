@@ -607,8 +607,8 @@ async function compareConfirmation(page: Page, info: TestInfo, variant: string) 
     await browserFrame(page, true);
     const screen = await page.screenshot({ animations: 'disabled' });
     const path = viewport.width === 1440
-      ? '../../.scratch/planloom-clarify/assets/day-review-review/变体_' + variant + '.png'
-      : '../../.scratch/planloom-figma-ia/assets/review/narrow-formal/day-review_变体_' + variant + '.png';
+      ? './fixtures/design/day-review/变体_' + variant + '.png'
+      : './fixtures/design/narrow-formal/day-review_变体_' + variant + '.png';
     const reference = await readFile(new URL(path, import.meta.url));
     const { width, height } = viewport;
     const region = variant === '确认复盘弹窗'
@@ -630,8 +630,8 @@ async function compareEditDialog(page: Page, info: TestInfo, variant: string) {
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const screen = await page.screenshot({ animations: 'disabled' });
     const path = viewport.width === 1440
-      ? '../../.scratch/planloom-clarify/assets/day-review-review/变体_' + variant + '.png'
-      : '../../.scratch/planloom-figma-ia/assets/review/narrow-formal/day-review_变体_' + variant + '.png';
+      ? './fixtures/design/day-review/变体_' + variant + '.png'
+      : './fixtures/design/narrow-formal/day-review_变体_' + variant + '.png';
     const reference = await readFile(new URL(path, import.meta.url));
     const height = variant === '修正结束时刻' ? 302 : 614;
     const region = { left: (viewport.width - 520) / 2, right: (viewport.width + 520) / 2,
@@ -651,8 +651,8 @@ async function selectBoardItem(page: Page) {
 async function compareReview(page: Page, info: TestInfo, state: string, width: number, variant?: string) {
   const screen = await page.screenshot({ animations: 'disabled' });
   const path = width === 1440
-    ? `../../.scratch/planloom-clarify/assets/day-review-review/变体_${variant}.png`
-    : `../../.scratch/planloom-figma-ia/assets/review/narrow-formal/day-review_变体_${variant}.png`;
+    ? `./fixtures/design/day-review/变体_${variant}.png`
+    : `./fixtures/design/narrow-formal/day-review_变体_${variant}.png`;
   const result = variant
     ? await variantEvidence(info, `day-review-${state}-${width}`, screen, await readFile(new URL(path, import.meta.url)), { top: 56 })
     : await designEvidence(info, 'day-review', width, screen, 56);

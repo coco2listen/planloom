@@ -1,8 +1,0 @@
-
-Running 1 test using 1 worker
-
-(node:39363) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  1 web/tests/permanent-goal-task.spec.ts:471:3 › 正式画板 › 任务删除弹窗对照双视口正式画板 (3.1s)
-
-  1 passed (3.4s)

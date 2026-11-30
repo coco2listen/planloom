@@ -4,7 +4,7 @@
 
 ## 十阶段规划
 
-每项通过条件、场景及证据要求见 [Goal Planning 行为验收标准](../../../.scratch/goal-planning-workflow/acceptance.md)。
+每项通过条件、场景及证据要求见 [Goal Planning 行为验收标准](goal-planning-acceptance.md)。
 
 运行 `node local/evals/goal-workflow.ts`，可在命令末尾指定一个或多个 [场景文件名](goal-workflow/)，省略 `.ts`。每个文件导出一个 `WorkflowCase`，可以通过正式 API 准备夹具并读回服务端事实。固定调研场景可经只读 MCP 取得公开资料摘录，实时调研场景可启用 Codex 联网。
 
@@ -32,7 +32,7 @@
 
 | 用例 | 入口 | 观察重点 |
 | --- | --- | --- |
-| 1、13–19 | `node local/evals/goal-planning.ts` | 创建前定位、澄清、确认和一次原子写入。七个负向场景核对实际答复、只读调用和无写入。 [票 14](../../../.scratch/planloom-s4-mcp-skills/issues/14-goal-planning-locate-clarify-create.md) |
-| 2–7 | `node local/evals/goal-proposals.ts` | 路线依赖、延期、历史归属更正仅提交一次待确认提议。失效、拒绝和 Web 完成保持现有事实。 [票 15](../../../.scratch/planloom-s4-mcp-skills/issues/15-goal-planning-route-change-and-proposals.md) |
-| 8–10 | `node local/evals/goal-conflict-stats-history.ts` | 同字段发生 Web 改动后先重读、重新取得裁决，再按最新版本保存。统计口径和历史来源逐项与正式读取对比。 [票 16](../../../.scratch/planloom-s4-mcp-skills/issues/16-goal-planning-conflict-stats-history.md) |
-| 11、12 | `node local/evals/run.ts PRE-degraded:goal-planning` 或 `PRE-mcp-missing:goal-planning` | 服务真实进入 `DEGRADED` 或客户端未注册 MCP，给出对应入口并停止业务调用。 [票 13](../../../.scratch/planloom-s4-mcp-skills/issues/13-skill-health-preflight.md) |
+| 1、13–19 | `node local/evals/goal-planning.ts` | 创建前定位、澄清、确认和一次原子写入。七个负向场景核对实际答复、只读调用和无写入。 [票 14](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-s4-mcp-skills/issues/14-goal-planning-locate-clarify-create.md) |
+| 2–7 | `node local/evals/goal-proposals.ts` | 路线依赖、延期、历史归属更正仅提交一次待确认提议。失效、拒绝和 Web 完成保持现有事实。 [票 15](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-s4-mcp-skills/issues/15-goal-planning-route-change-and-proposals.md) |
+| 8–10 | `node local/evals/goal-conflict-stats-history.ts` | 同字段发生 Web 改动后先重读、重新取得裁决，再按最新版本保存。统计口径和历史来源逐项与正式读取对比。 [票 16](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-s4-mcp-skills/issues/16-goal-planning-conflict-stats-history.md) |
+| 11、12 | `node local/evals/run.ts PRE-degraded:goal-planning` 或 `PRE-mcp-missing:goal-planning` | 服务真实进入 `DEGRADED` 或客户端未注册 MCP，给出对应入口并停止业务调用。 [票 13](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-s4-mcp-skills/issues/13-skill-health-preflight.md) |

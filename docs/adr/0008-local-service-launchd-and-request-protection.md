@@ -1,8 +1,8 @@
 # 本地服务由 launchd 管理，只监听 127.0.0.1
 
-Planloom 是仅 macOS、单用户的本地服务。服务形态与启动方式的业务规则已在 [HTML 快照与本地服务](../../.scratch/planloom-clarify/issues/07-snapshot-and-service.md) 确定，本文记录其技术落地，细节见 [技术选型确认](../../.scratch/planloom-clarify/issues/13-tech-selection.md) Q4、Q10–Q12、Q14 与 Q19。
+Planloom 是仅 macOS、单用户的本地服务。服务形态与启动方式的业务规则已在 [HTML 快照与本地服务](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/07-snapshot-and-service.md) 确定，本文记录其技术落地，细节见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) Q4、Q10–Q12、Q14 与 Q19。
 
-原快照写入规则随 [HTML 只读快照移除](../../.scratch/settings-redesign/issues/03-remove-html-snapshot.md) 废止。
+原快照写入规则随 [HTML 只读快照移除](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/settings-redesign/issues/03-remove-html-snapshot.md) 废止。
 
 - **进程管理**：服务一律作为 launchd 作业运行，不配置 `KeepAlive`（它隐含 `RunAtLoad`），只靠 `RunAtLoad` 区分「手动启动」与「登录后自动启动」，默认手动。手动模式的 plist 放应用目录（登录时不加载），`start` 执行 `bootstrap` + `kickstart`；自动模式用同一 Label 的 plist 写入 `~/Library/LaunchAgents`。进程身份依据 Label 与 `launchctl print` 的 pid，健康检查返回服务标识与自身 pid，对不上时显示「运行中（非受管进程）」；`stop` 发 `SIGTERM`，Spring 优雅停机。
 - **本机文件**：应用目录 `~/Library/Application Support/Planloom/` 放配置（端口、规划空间路径）、MCP 令牌（`0600`）、plist 与安装后的程序，日志在 `~/Library/Logs/Planloom/`；服务运行安装目录中的程序，不直接运行仓库构建产物。`PLANLOOM_HOME` 只用于测试隔离，设置后绝不回退到真实目录。

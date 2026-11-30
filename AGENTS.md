@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+For tracking issues, handling work in progress, or preserving approved decisions, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -10,7 +10,7 @@ Default five canonical roles, each label string equal to its role name. See `doc
 
 ### Domain docs
 
-Use the root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md` when clarifying or revising an approved requirement.
+For product behavior and its original feature IDs, read `docs/product/requirements.md`. Use the root `GLOSSARY.md` and `docs/adr/` for terminology and decisions. See `docs/agents/domain.md` when clarifying or revising an approved requirement.
 
 ## Language conventions
 
@@ -36,7 +36,7 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 
 ## API contract
 
-`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Business conventions are in `.scratch/planloom-clarify/issues/15-api-draft.md` `## Answer`. When designing or changing an operation, consult the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the affected frontend code. Record design coverage and any gaps in `.scratch/planloom-clarify/assets/api-coverage/`. Raise conflicts between the API design document and settled business rules to the user for resolution.
+`docs/contracts/openapi.yaml` is a design document reviewed before implementation (ADR 0014). Write API code by hand and keep builds, runtime and tests independent of the file. Follow ADR 0012 for response and model naming conventions. Before designing or changing an API operation, read `docs/contracts/conventions.md`. When designing or changing an operation, consult the final requirements and business rules, the database design and ADRs, the final page requirements and interaction specs, and the affected frontend code. Record design coverage and gaps in the active feature’s local issue or shared issue. Raise conflicts between the API design document and settled business rules to the user for resolution.
 
 ## Testing
 

@@ -1,8 +1,0 @@
-
-Running 1 test using 1 worker
-
-(node:15649) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
-(Use `node --trace-warnings ...` to show where the warning was created)
-  ✓  1 .scratch/site-experience-motion/assets/performance/acceptance-13/settings-geometry.spec.ts:4:1 › 记录连接变化时设置区块的位置和局部状态 (9.2s)
-
-  1 passed (9.5s)

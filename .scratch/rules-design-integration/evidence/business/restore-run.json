@@ -1,9 +1,0 @@
-{
-  "width": 390,
-  "fixture": "simulated cleared scope for a new isolated QA rule",
-  "rejectsMissingGoals": true,
-  "restoredWithRealPreview": true,
-  "verifiedApiScope": true,
-  "verifiedBrowserScope": true,
-  "noOverflow": true
-}
