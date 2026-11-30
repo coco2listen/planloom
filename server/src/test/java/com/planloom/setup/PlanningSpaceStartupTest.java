@@ -167,7 +167,7 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void preservesV1WeekTemplatesAndCanOpenANewPlanningSpace() throws Exception {
+    void preservesLegacyWeekTemplatesWhenOpeningNewSpace() throws Exception {
         Path home = home();
         Path workspace = Files.createDirectory(home.resolve("legacy-template"));
         Path database = workspace.resolve(DATABASE);

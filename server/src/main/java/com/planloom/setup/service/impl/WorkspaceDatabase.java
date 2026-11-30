@@ -46,6 +46,7 @@ import org.sqlite.SQLiteDataSource;
 @Component
 @RequiredArgsConstructor
 class WorkspaceDatabase {
+    private static final String LEGACY_WEEK_TEMPLATE_VERSION = "1";
     static final String LEGACY_WEEK_TEMPLATE_REASON =
         "数据库包含 V1 旧周模板，暂不能升级。原库已保留。请使用原版本读取旧安排，或在设置中新建空规划空间并保留原目录。";
     /** 规划空间中 SQLite 主数据库的文件名。 */
@@ -86,7 +87,7 @@ class WorkspaceDatabase {
     }
 
     private static boolean hasLegacyWeekTemplate(Statement statement, String version) throws SQLException {
-        if (!"1".equals(version)) {
+        if (!LEGACY_WEEK_TEMPLATE_VERSION.equals(version)) {
             return false;
         }
         try (ResultSet row = statement.executeQuery("""
