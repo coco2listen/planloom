@@ -5,7 +5,8 @@ setopt errexit nounset pipefail
 root=${0:A:h:h:h}
 cd "$root"
 
-version=${1:-0.0.1}
+source scripts/toolchain.sh
+version=${1:-$(planloom_project_version)}
 if [[ ! "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+([.-][a-zA-Z0-9.-]+)?$' ]]; then
   print -u2 -- '请指定有效的发行版本。'
   exit 1
@@ -16,7 +17,6 @@ if [[ -e "$output" ]]; then
   exit 1
 fi
 
-source scripts/toolchain.sh
 planloom_prepare_toolchain
 
 npm run build --workspace web
@@ -51,6 +51,7 @@ const { integrationManifest, integrationRelease } = await import(pathToFileURL(j
 writeFileSync(join(staging, integrationManifest), JSON.stringify(integrationRelease(staging)) + '\n');
 NODE
 cp '安装 Planloom.command' '安装 AI 集成.command' "$staging/"
+cp README.md "$staging/"
 cp local/release/RELEASE-NOTES.md "$staging/"
 mv "$staging" "$output"
 print -r -- "$output"

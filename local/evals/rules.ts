@@ -3,14 +3,14 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const scenario = 'MCP-directed-rule-tools'
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const evidence = await evidenceDirectory(evals, scenario)
 
 const { template } = await buildWorld({

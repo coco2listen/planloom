@@ -1,27 +1,34 @@
-# macOS 验证与发行预检
+# macOS 验证与发行
 
-`verify-macos` 使用带 `planloom-visual-macos` 标签的自管运行器。准备运行器时，从启动运行器的同一用户和 shell 环境执行以下预检。Node 由 NVM 管理时，在该环境加载对应版本，并将 `PATH` 传给运行器进程。
+## 在开发环境验证
+
+准备 JDK 25、Node 24、Maven、Python 3 和 Chromium。macOS 账户应有可用的 `launchd` GUI 会话。Node 由 NVM 管理时，先在当前 shell 加载对应版本。
 
 ```bash
+swift .github/scripts/ci-visual-font.swift --download
 bash scripts/verify.sh --preflight
+npm ci --engine-strict
+npm exec -w web -- playwright install chromium
+npm run verify
 ```
 
-预检打印实际的 Node、npm、JDK 和 Maven 版本与路径，并检查视觉基线使用的 PingFang SC。Node 补丁版本以根 `package.json` 的 `engines` 为准，CI 在 `npm ci --engine-strict` 执行完整检查。需要指定 JDK 时使用 `PLANLOOM_VERIFY_JAVA_HOME`。
+预检打印实际的 Node、npm、JDK 和 Maven 版本与路径，并检查视觉基线使用的 PingFang SC。Node 补丁版本以根 `package.json` 的 `engines` 为准。需要指定 JDK 时使用 `PLANLOOM_VERIFY_JAVA_HOME`。`npm run verify` 运行后端、Web、MCP、Chromium 和工作区升级恢复验证。其中正式视觉用例使用该轮构建的 JAR。 [验证脚本](../../scripts/verify.sh)
 
-一次性运行器用 `--ephemeral --no-default-labels --labels planloom-visual-macos` 注册。启动后、有权限查询仓库 Actions runners 的会话可在加 PR 标签前确认目标运行器为 `online` 且 `busy` 为 `false`。
+API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requirements.txt`，再执行 `npm --prefix docs/contracts ci` 与 `npm --prefix docs/contracts run verify`。 [契约工具](../contracts/package.json)
 
-```bash
-gh api --paginate repos/{owner}/{repo}/actions/runners \
-  --jq '.runners[] | select(any(.labels[]; .name == "planloom-visual-macos")) | {name, status, busy}'
-```
+涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录包含候选提交、实际命令、退出结果与证据。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
 
-`local/release/build.sh <version>` 在打包前复用同一套工具检查，并使用预检所解析的 Maven 和 JDK。
+直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。该入口运行工程和 API 契约检查。面向 `main` 的发布 PR 自动运行完整发布门禁。
 
-## 集成验证和专项评估
+## 从 `dev` 发布到 `main`
 
-`npm run verify` 是仓库集成验证入口。其中「任务永久删除弹窗双视口严格视觉」阶段使用同一份打包 JAR 单独执行该画板用例。 [验证脚本](../../scripts/verify.sh)
+日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，再从同仓 `dev` 向 `main` 创建 PR。GitHub 托管的 macOS 运行器验证 PR 的合并候选树。合并前确认该提交的「macOS 仓库与发布门禁」完成且通过，然后使用保留祖先关系的 merge commit。保护功能可用时，在 `main` 要求通过 PR 合并、要求该检查并禁止绕过。 [工作流](../../.github/workflows/verify.yml) · [发行说明](../../local/release/RELEASE-NOTES.md)
 
-涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录分别列出 `npm run verify` 和各专项评估的候选提交、实际命令、退出结果与证据，未运行的场景标为未验证。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
+面向 `main` 的候选包从归档重新解压，在独立 macOS 用户内执行正式安装、自动建库、真实 `launchd` 启停以及浏览器新建任务。重启服务后验证新进程仍能读到该任务，并检查 SQLite 完整性。为避免接触已有数据，请在无 Planloom 安装的专用用户或 VM 运行安装冒烟。 [安装验证脚本](../../.github/scripts/verify-release.mjs)
+
+从通过的 PR 运行下载 `planloom-release-<候选提交>`，将 `source.txt` 中的 `tree` 与 `git rev-parse '<main 合并提交>^{tree}'` 对照，并在归档所在目录执行 `shasum -a 256 -c SHA256SUMS`。两项一致后，在合并提交创建 `v<revision>` 的 GitHub Release，附上经过验证的 `Planloom-<revision>.tar.gz`、`SHA256SUMS` 和对应版本的发行说明。发布后把 `main` 合入 `dev`，使两条分支保留相同的发布历史。
+
+本机可用 `./local/release/build.sh` 构建当前 POM 版本，也可显式传入本地打包版本。打包在 `dist/` 创建全新的发行目录，运行与验证使用的 JDK 和 Maven 版本由同一预检选择。 [打包入口](../../local/release/build.sh)
 
 ## 数据结构升级与版本回退
 

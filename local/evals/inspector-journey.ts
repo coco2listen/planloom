@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { parse } from 'smol-toml'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 type ToolResponse<T> = { structuredContent: T; isError?: boolean }
@@ -23,7 +23,7 @@ type InstallState = { clients: { client: string; mcp: { state: string }; skills:
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const inspector = absoluteSetting('PLANLOOM_TEST_INSPECTOR')
 const exec = promisify(execFile)
 const evidence = await evidenceDirectory(evals, 'inspector-journey')

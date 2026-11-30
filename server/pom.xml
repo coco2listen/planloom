@@ -13,7 +13,7 @@
   <artifactId>planloom</artifactId>
   <version>${revision}</version>
   <properties>
-    <revision>0.0.1</revision>
+    <revision>0.1.0</revision>
     <jackson-nullable.version>0.2.13</jackson-nullable.version>
     <swagger-annotations.version>2.2.53</swagger-annotations.version>
     <mybatis-plus.version>3.5.18.1</mybatis-plus.version>

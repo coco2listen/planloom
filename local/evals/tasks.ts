@@ -3,12 +3,12 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const scenario = 'MCP-directed-task-tools'
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const evidence = await evidenceDirectory(evals, scenario)
 
 const date = '2026-03-17'

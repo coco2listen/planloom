@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
@@ -15,7 +15,7 @@ await isolatedRoot(async root => {
   await mkdir(working, { mode: 0o700 })
   await instance.prepare(setupTime)
   try {
-    await instance.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
+    await instance.start(evaluationJar())
     await instance.configureBusinessDay()
     await instance.setClock(anchorTime)
     const codex = new CodexSession(instance, working, process.env.PLANLOOM_EVAL_CODEX)

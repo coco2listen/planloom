@@ -3,12 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const name = process.argv[2] ?? 'get_task_detail'
 if (name !== 'get_task_detail' && name !== 'list_draft_revisions') throw new Error('未知上下文评估 ' + name)
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', resolve(evals, '.cache'))

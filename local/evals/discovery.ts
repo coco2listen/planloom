@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 type Inventory = { data: Array<{ name: string; runtimeStatus: string | null; tools: Record<string, unknown> }>; nextCursor: string | null }
@@ -20,7 +20,7 @@ await isolatedRoot(async root => {
   await mkdir(working, { mode: 0o700 })
   await service.prepare(setupTime)
   try {
-    await service.start(absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar')))
+    await service.start(evaluationJar())
     await service.configureBusinessDay()
     await discover(service, working)
   } finally {

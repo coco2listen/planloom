@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
 
@@ -41,7 +41,7 @@ export async function runSkillScenarios(name: string, scenarios: SkillScenario[]
     if (!scenario) throw new Error('未知的 Skill 场景 ' + key)
     return scenario
   }) : scenarios
-  const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+  const jar = evaluationJar()
   const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
   const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
   const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))

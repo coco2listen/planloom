@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import type { z } from 'zod/v4'
 import type { dueRounds, history, review, stats } from '../src/mcp/read-context.ts'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
+import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { buildWorld, copyWorld, readWorldIds } from './world.ts'
 
@@ -29,7 +29,7 @@ for (const name of selected) {
 }
 
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', join(evals, '.cache'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json'))
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))
 const run = await evidenceDirectory(evals, 'read-context')

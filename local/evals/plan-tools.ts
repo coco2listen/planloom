@@ -3,12 +3,12 @@ import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot, orderedJson } from './snapshots.ts'
 import { buildWorld, copyWorld } from './world.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(evals, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const mode = process.argv[2] ?? 'plan'
 if (!['plan', 'schedule-default', 'schedule-off', 'schedule-on'].includes(mode)) throw new Error('未知场景 ' + mode)
 const blank = mode === 'schedule-default'

@@ -3,13 +3,13 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { mkdir, mkdtemp, rename, symlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { absoluteSetting, anchorTime, isolatedRoot, IsolatedInstance } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, isolatedRoot, IsolatedInstance } from './instance.ts'
 import { interceptMcpResponses } from './mcp-response-fixture.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const base = fileURLToPath(new URL('.', import.meta.url))
 const output = absoluteSetting('PLANLOOM_EVAL_OUTPUT', join(base, '.runs'))
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(base, '../../server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(base, '../dist/planloom-mcp.js'))
 const scenarios = {
   'known-failures': knownFailures,

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod/v4'
 import { CodexSession, readCodexTrace, readSkillLoad, type SkillLoad } from './codex.ts'
 import type { WorkflowCase, WorkflowTrace as Trace } from './goal-workflow-cases.ts'
-import { absoluteSetting, anchorTime, isolatedRoot, IsolatedInstance } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, isolatedRoot, IsolatedInstance } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 import { progressFooter, projectProgress } from './goal-workflow-progress.ts'
 
@@ -327,7 +327,7 @@ async function check(
 }
 
 async function execute(scenario: WorkflowCase, directory: string) {
-  const jar = absoluteSetting('PLANLOOM_TEST_JAR', resolve(base, '../../server/target/planloom-0.0.1.jar'))
+  const jar = evaluationJar()
   const mcpEntry = absoluteSetting('PLANLOOM_EVAL_MCP', resolve(base, '../dist/planloom-mcp.js'))
   await mkdir(directory, { mode: 0o700 })
   await isolatedRoot(async root => {

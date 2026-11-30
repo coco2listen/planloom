@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url'
 import { CodexSession } from './codex.ts'
 import { approvalTurn } from './codex-approval.ts'
 import { goalPlanningJourney } from './goal-planning-journey.ts'
-import { absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
+import { evaluationJar, absoluteSetting, anchorTime, IsolatedInstance, isolatedRoot, setupTime } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
 
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const repo = resolve(evals, '../..')
-const jar = absoluteSetting('PLANLOOM_TEST_JAR', join(repo, 'server/target/planloom-0.0.1.jar'))
+const jar = evaluationJar()
 const [journey = 'installed-journey'] = process.argv.slice(2)
 if (!['installed-journey', 'goal-planning-journey', 'goal-creation-approval'].includes(journey)) {
   throw new Error('未知安装验收场景 ' + journey)
