@@ -49,14 +49,6 @@ jobs:
         run: launchctl print "gui/$(id -u)" > /dev/null
       - run: npm ci --engine-strict
       - run: npm exec -w web -- playwright install chromium
-      - run: npm run verify -- --hosted
-      - name: 验证 API 契约
-        run: |
-          npm --prefix docs/contracts ci
-          python3 -m venv "$RUNNER_TEMP/planloom-contracts"
-          export PATH="$RUNNER_TEMP/planloom-contracts/bin:$PATH"
-          python3 -m pip install -r docs/contracts/requirements.txt
-          npm --prefix docs/contracts run verify
       - name: 打包并验证正式安装
         if: github.base_ref == 'main'
         run: |
@@ -73,6 +65,14 @@ jobs:
           node .github/scripts/verify-release.mjs "$extracted/$name"
           printf '%s\n' "version=$version" "commit=$(git rev-parse HEAD)" \
             "tree=$(git rev-parse 'HEAD^{tree}')" > "$artifact/source.txt"
+      - run: npm run verify -- --hosted
+      - name: 验证 API 契约
+        run: |
+          npm --prefix docs/contracts ci
+          python3 -m venv "$RUNNER_TEMP/planloom-contracts"
+          export PATH="$RUNNER_TEMP/planloom-contracts/bin:$PATH"
+          python3 -m pip install -r docs/contracts/requirements.txt
+          npm --prefix docs/contracts run verify
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.base_ref == 'main'
         with:
