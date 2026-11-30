@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  accessSync, constants, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
+  accessSync, chmodSync, constants, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
   realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -161,12 +161,13 @@ function linkedWorktreeMainDirectory(worktree: string) {
   return main.slice('worktree '.length);
 }
 
-function saveAtomically(path: string, content: Buffer, previous: Buffer | undefined, mode = 0o600) {
+function saveAtomically(path: string, content: Buffer, previous: Buffer | undefined, previousMode?: number) {
   if (previous?.equals(content)) return;
   const temporaryDirectory = mkdtempSync(join(dirname(path), '.planloom-integration-'));
   const temporaryFile = join(temporaryDirectory, 'next');
   try {
-    writeFileSync(temporaryFile, content, { mode, flush: true });
+    writeFileSync(temporaryFile, content, { mode: 0o600, flush: true });
+    if (previousMode !== undefined) chmodSync(temporaryFile, previousMode);
     const current = readOptionalFile(path);
     if (previous ? !current?.equals(previous) : current !== undefined) {
       throw new InstallerError('INSTALL_CONFIG_CHANGED');
@@ -840,7 +841,7 @@ class IntegrationInstaller {
       // 在写入前记录两个精确版本。更新中断时，仍可核实原注册归属并重试。
       const receipt = this.#receiptPath({ client: 'CLAUDE_CODE', kind: 'MCP' }, project, true);
       saveRecord(receipt, existing === undefined ? [entry] : [existing, entry]);
-      saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+      saveAtomically(path, content, previous, info ? info.mode & 0o777 : undefined);
       saveRecord(receipt, [entry]);
       return 'written';
     } finally {
@@ -905,7 +906,7 @@ class IntegrationInstaller {
     const receipt = this.#receiptPath(item, project, true);
     saveRecord(receipt, { commands: oldCommand ? [oldCommand, command] : [command] });
     this.#mcpFile('CODEX', project);
-    saveAtomically(path, content, previous, info ? info.mode & 0o777 : 0o600);
+    saveAtomically(path, content, previous, info ? info.mode & 0o777 : undefined);
     saveRecord(receipt, { command });
     return true;
   }

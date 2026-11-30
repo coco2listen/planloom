@@ -490,7 +490,8 @@ test('Claude Code 仅写入项目级 Planloom 注册，保留其他 JSON 内容�
   writeFileSync(userConfig, '{"mcpServers":{"planloom":{"type":"http","url":"https://example.test/"}}}\n');
   const prefix = '{ "mcpServers": {"其他":{"type":"stdio","command":"true"}';
   const suffix = '}, "extension": {"integer":9007199254740993}}\r\n';
-  writeFileSync(projectConfig, prefix + suffix, { mode: 0o640 });
+  writeFileSync(projectConfig, prefix + suffix, { mode: 0o600 });
+  chmodSync(projectConfig, 0o640);
   const first = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
   const installed = readFileSync(projectConfig, 'utf-8');
   const repeated = f.call('install', f.project, 'CLAUDE_CODE', 'MCP');
