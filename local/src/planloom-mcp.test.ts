@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,6 +22,50 @@ test("公开的 MCP 工具名及输入 schema", async () => {
     await expect(JSON.stringify(exposed, null, 2) + "\n").toMatchFileSnapshot("./tools-list.snap");
   } finally {
     await client.close();
+  }
+});
+
+test("MCP 握手公布包版本和当日日计划入口，并兼容未标版本的包", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "planloom-mcp-release-"));
+  const observe = async (version?: string) => {
+    const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
+    await writeFile(join(directory, "package.json"), JSON.stringify({ type: "module", version }));
+    try {
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: [join(directory, "dist/planloom-mcp.js")],
+      }));
+      return {
+        server: client.getServerVersion(),
+        dateException: client.getInstructions()?.split(". ").find(sentence => sentence.includes("date exception")),
+      };
+    } finally {
+      await client.close();
+    }
+  };
+  try {
+    await cp(fileURLToPath(new URL("../dist", import.meta.url)), join(directory, "dist"), { recursive: true });
+    await symlink(fileURLToPath(new URL("../../node_modules", import.meta.url)), join(directory, "node_modules"));
+    expect({ release: await observe("2.3.4-preview.1"), legacy: await observe() }).toMatchInlineSnapshot(`
+      {
+        "legacy": {
+          "dateException": "Edit a date exception from /day/<businessDate> using 「调整当日作息」",
+          "server": {
+            "name": "planloom",
+            "version": "0.0.1",
+          },
+        },
+        "release": {
+          "dateException": "Edit a date exception from /day/<businessDate> using 「调整当日作息」",
+          "server": {
+            "name": "planloom",
+            "version": "2.3.4-preview.1",
+          },
+        },
+      }
+    `);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });
 

@@ -41,12 +41,15 @@ cp "server/target/planloom-$version.jar" "$staging/server.jar"
 cp local/package.json "$staging/local/"
 cp -R local/bin "$staging/local/"
 cp -R skills "$staging/"
-node --input-type=module - "$staging" <<'NODE'
-import { writeFileSync } from 'node:fs';
+node --input-type=module - "$staging" "$version" <<'NODE'
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const staging = process.argv[2];
+const [staging, version] = process.argv.slice(2);
+const packagePath = join(staging, 'local/package.json');
+const metadata = JSON.parse(readFileSync(packagePath, 'utf8'));
+writeFileSync(packagePath, JSON.stringify({ ...metadata, version }, null, 2) + '\n');
 const { integrationManifest, integrationRelease } = await import(pathToFileURL(join(staging, 'local/dist/integration-release.js')).href);
 writeFileSync(join(staging, integrationManifest), JSON.stringify(integrationRelease(staging)) + '\n');
 NODE

@@ -2,7 +2,9 @@ import { deepStrictEqual } from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { lstatSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { chromium } from '@playwright/test';
 
 const home = realpathSync(homedir());
@@ -27,6 +29,8 @@ if (spawnSync('/bin/launchctl', ['print', label], { timeout: 5000 }).status === 
 }
 
 const release = realpathSync(process.argv[2]);
+const version = basename(release).match(/^Planloom-([0-9]+\.[0-9]+\.[0-9]+(?:[.-][a-zA-Z0-9.-]+)?)$/u)?.[1];
+if (!version) throw new Error('解包目录名必须包含发行版本。');
 const taskName = '发行验收独立任务';
 const address = 'http://127.0.0.1:18080';
 
@@ -43,10 +47,32 @@ async function service() {
   };
 }
 
+async function mcpHealth(pid) {
+  const client = new Client({ name: 'planloom-release-verification', version: '1.0.0' });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [join(app, 'local/dist/planloom-mcp.js')],
+    }), { timeout: 15_000 });
+    const identity = client.getServerVersion();
+    const health = await client.callTool({ name: 'get_health', arguments: {} }, { timeout: 15_000 });
+    const data = health.structuredContent;
+    return {
+      name: identity?.name,
+      version: identity?.version,
+      health: health.isError ? 'error' : `${data?.service} ${data?.status}`,
+      boundToInstalledService: data?.pid === pid,
+    };
+  } finally {
+    await client.close();
+  }
+}
+
 run(join(release, '安装 Planloom.command'), [process.execPath], { stdio: ['ignore', 'inherit', 'inherit'] });
 try {
   run(cli, ['start']);
   const before = await service();
+  const mcp = await mcpHealth(before.pid);
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ locale: 'zh-CN' });
@@ -78,6 +104,7 @@ try {
       'PRAGMA integrity_check; SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1;']).trim();
     const observed = {
       initialPath,
+      mcp,
       health: [before.health, after.health],
       managed: [before.managed, after.managed],
       restarted: before.pid !== after.pid,
@@ -88,6 +115,7 @@ try {
     console.log(JSON.stringify(observed, null, 2));
     deepStrictEqual(observed, {
       initialPath: '/day/:date',
+      mcp: { name: 'planloom', version, health: 'planloom UP', boundToInstalledService: true },
       health: ['200 planloom UP', '200 planloom UP'],
       managed: [true, true],
       restarted: true,
