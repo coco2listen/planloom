@@ -397,6 +397,38 @@ class DayPlanContractTest {
     }
 
     @Test
+    void statsHasNoPlannedShareWhenRecordedTimeIsLessThanOneSecond() throws Exception {
+        JsonNode draft = lifeDraft(enableAndConfigure());
+        String draftId = draft.path("draftId").asString();
+        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        String itemId = draft.path(ITEMS).path(0).path("planItemId").asString();
+        clock(caseHome(), "2026-11-20T10:00:00Z");
+        Reply started = write(post("/api/plan-items/" + itemId + "/timer"), "start-short-timer",
+            "{\"baseVersion\":0}", false);
+        String segment = started.data().path("segmentId").asString();
+        clock(caseHome(), "2026-11-20T10:00:00.600Z");
+        Reply stopped = write(post("/api/execution-segments/" + segment + "/stop"), "stop-short-timer",
+            "{\"baseVersion\":0}", false);
+
+        Reply stats = read(get("/api/stats"));
+        JsonNode measures = stats.data().path("measures");
+        assertThat("""
+            timer: %d
+            stats: %d
+            recordedSegments: %s
+            totalActualSeconds: %s
+            plannedActualShareBasisPoints: %s
+            """.formatted(stopped.status(), stats.status(), measures.path("recordedSegmentCount"),
+            measures.path("totalActualSeconds"), measures.path("plannedActualShareBasisPoints"))).isEqualTo("""
+                timer: 200
+                stats: 200
+                recordedSegments: 1
+                totalActualSeconds: 0
+                plannedActualShareBasisPoints: null
+                """);
+    }
+
+    @Test
     void statsReadThousandsOfFactsUsingOneSnapshotAndDateIndexes() throws Exception {
         String tag = enableAndConfigure();
         String draftId = lifeDraft(tag).path("draftId").asString();

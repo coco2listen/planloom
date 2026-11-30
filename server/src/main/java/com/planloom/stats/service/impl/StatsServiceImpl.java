@@ -106,9 +106,12 @@ public class StatsServiceImpl implements StatsService {
         Totals actual = measures.actual();
         Long delta = measures.plannedMinutes() == null ? null
             : actual.plannedSeconds() - measures.plannedMinutes() * SECONDS_PER_MINUTE;
-        StatsMeasuresVO view = new StatsMeasuresVO(actual.seconds(), actual.plannedSeconds(), actual.unplannedSeconds(),
-            measures.plannedMinutes(), delta, ratio(actual.plannedMillis, actual.millis()), actual.count,
-            measures.recordedDates(), average(actual.millis(), measures.recordedDates()));
+        long totalActualSeconds = actual.seconds();
+        Integer plannedActualShare = totalActualSeconds == 0 ? null : ratio(actual.plannedMillis, actual.millis());
+        StatsMeasuresVO view =
+            new StatsMeasuresVO(totalActualSeconds, actual.plannedSeconds(), actual.unplannedSeconds(),
+                measures.plannedMinutes(), delta, plannedActualShare, actual.count, measures.recordedDates(),
+                average(actual.millis(), measures.recordedDates()));
         StatsPeakVO peak = buckets.stream().filter(bucket -> bucket.actualSeconds() != null)
             .max(Comparator.comparingLong(StatsBucketVO::actualSeconds).thenComparing(
                 StatsBucketVO::startAt, Comparator.reverseOrder()))
