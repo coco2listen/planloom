@@ -25,6 +25,58 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ExecutionMigrationTest {
     @Test
+    void preservesExistingExceptionSlotsAndEnforcesTheirRevision(@TempDir Path temporary) throws SQLException {
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
+            SQLiteConfig.TransactionMode.DEFERRED);
+        Flyway.configure().dataSource(source).target("11").load().migrate();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+                VALUES (1, '学习', 'TASK', 'study', 1, 1)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception (id, business_date, version, created_at, updated_at)
+                VALUES (1, '2026-11-28', 0, 1, 1)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception_revision (id, schedule_exception_id, exception_version, effective_at,
+                    deleted) VALUES (1, 1, 0, 0, 0), (2, 1, 1, 1, 0)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception_slot (id, schedule_exception_id, exception_version, activity_tag_id)
+                VALUES (1, 1, 0, 1)
+                """);
+        }
+        Flyway.configure().dataSource(source).load().migrate();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            List<String> observed = new ArrayList<>();
+            observed.add("已有时段: " + rows(sql, """
+                SELECT id || ':' || schedule_exception_id || ':' || exception_version || ':' || activity_tag_id
+                FROM schedule_exception_slot
+                """));
+            observed.add("存在的修订: " + write(sql, """
+                INSERT INTO schedule_exception_slot (id, schedule_exception_id, exception_version, activity_tag_id)
+                VALUES (2, 1, 1, 1)
+                """));
+            observed.add("缺失的修订: " + write(sql, """
+                INSERT INTO schedule_exception_slot (id, schedule_exception_id, exception_version, activity_tag_id)
+                VALUES (3, 1, 99, 1)
+                """));
+            observed.add("删除已引用的修订: "
+                + write(sql, "DELETE FROM schedule_exception_revision WHERE id = 2"));
+            observed.add("外键: " + rows(sql, "PRAGMA foreign_key_check"));
+
+            assertThat(String.join("\n", observed)).isEqualTo("""
+                已有时段: [1:1:0:1]
+                存在的修订: 1
+                缺失的修订: SQLITE_CONSTRAINT_FOREIGNKEY
+                删除已引用的修订: FOREIGN KEY constraint failed
+                外键: []
+                """.strip());
+        }
+    }
+
+    @Test
     void preservesExecutionAndAllowsActualDateToDifferFromPlanDate(@TempDir Path temporary) throws SQLException {
         SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
             SQLiteConfig.TransactionMode.DEFERRED);
