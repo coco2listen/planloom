@@ -15,6 +15,12 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface DeletionRecordMapper extends BaseMapper<DeletionRecord> {
+    /**
+     * 记录永久删除执行事实所影响的业务日。
+     *
+     * @param operation 删除操作标识
+     * @param date 受影响的业务日期
+     */
     @Insert("""
         INSERT INTO execution_deletion_day (business_date, operation_id)
         VALUES (#{date}, #{operation})

@@ -52,7 +52,13 @@ public interface DayReviewMapper {
     Long lastExecutionUpdate(@Param("entities") Map<String, Set<Long>> entities,
         @Param("confirmation") Confirmation confirmation);
 
-    /** 读取首次确认后影响该业务日的最后一次执行记录删除。 */
+    /**
+     * 查找首次确认后影响该业务日的最后一次执行记录删除。
+     *
+     * @param date 业务日期
+     * @param confirmation 首次确认
+     * @return 最新删除时刻（UTC 毫秒），无删除时为空
+     */
     @Select("""
         SELECT MAX(operation.occurred_at)
         FROM execution_deletion_day AS affected

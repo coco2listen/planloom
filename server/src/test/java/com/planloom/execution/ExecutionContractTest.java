@@ -244,22 +244,11 @@ class ExecutionContractTest {
 
         String actualDay = "/api/days/2026-11-20";
         String unrelated = "/api/days/2026-11-18";
-        clockAt("2026-11-20T10:00:00Z");
-        String timerPath = item + "/timer";
-        JsonNode timer = send(post(timerPath), timerPath, "start-cross-day", "{\"baseVersion\":"
-            + planNote.path("version").asLong() + "}").body().path("data");
-        String segment = SEGMENT + timer.path("segmentId").asString();
-        clockAt("2026-11-20T10:30:00Z");
-        JsonNode ended = send(post(segment + "/stop"), segment + "/stop", "stop-cross-day", ZERO)
-            .body().path("data");
-        List<Integer> confirmations = new ArrayList<>();
-        for (String date : List.of(DAY, actualDay, unrelated)) {
-            String confirmation = date + "/review/confirmation";
-            confirmations.add(send(post(confirmation), confirmation, "confirm-" + date, "").status());
-        }
+        JsonNode ended = finishCrossDayTimer(item, planNote.path("version").asLong());
+        String segment = SEGMENT + ended.path("segmentId").asString();
 
         List<Object> observed = new ArrayList<>();
-        observed.add(confirmations);
+        observed.add(confirmReviews(List.of(DAY, actualDay, unrelated)));
         observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
         clockAt("2026-11-20T10:31:00Z");
         long version = ended.path("version").asLong();
@@ -306,6 +295,25 @@ class ExecutionContractTest {
                "2026-11-19 DELETE_UNPLANNED_ACTIVITY","2026-11-20 DELETE_EXECUTION_SEGMENT"]
             ]
             """));
+    }
+
+    private JsonNode finishCrossDayTimer(String item, long version) throws Exception {
+        clockAt("2026-11-20T10:00:00Z");
+        String timerPath = item + "/timer";
+        JsonNode timer = send(post(timerPath), timerPath, "start-cross-day", "{\"baseVersion\":" + version + "}")
+            .body().path("data");
+        String stop = SEGMENT + timer.path("segmentId").asString() + "/stop";
+        clockAt("2026-11-20T10:30:00Z");
+        return send(post(stop), stop, "stop-cross-day", ZERO).body().path("data");
+    }
+
+    private List<Integer> confirmReviews(List<String> days) throws Exception {
+        List<Integer> statuses = new ArrayList<>();
+        for (String day : days) {
+            String path = day + "/review/confirmation";
+            statuses.add(send(post(path), path, "confirm-" + day, "").status());
+        }
+        return statuses;
     }
 
     private List<Object> reviewState(String dayPath) throws Exception {
