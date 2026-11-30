@@ -8,7 +8,6 @@ import com.planloom.goal.service.GoalLifecyclePreviewService;
 import com.planloom.goal.service.GoalService;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.converter.GoalReadConverter;
@@ -26,14 +25,13 @@ import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO.Outcome;
 import com.planloom.goal.service.GoalLifecycleCore.Action;
 import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
+import com.planloom.pendingchange.service.MajorActionFields;
 import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.pendingchange.service.PendingChangeService.Proposal;
 import com.planloom.settings.service.BusinessDayService;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -105,7 +103,7 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, String key, boolean mcp) {
-        validateChannel(request, mcp);
+        MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         String operationName = action.operation(true);
         var replay = audit.replay(key, operationName, mcp, request, id,
             saved -> mcp ? pendingGoal(pending.get(saved.resourceId(), true))
@@ -139,7 +137,7 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, String key, boolean mcp) {
-        validateChannel(request, mcp);
+        MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         String operationName = action.operation(false);
         var replay = audit.replay(key, operationName, mcp, request, id,
             saved -> mcp ? MilestoneWriteOutcomeVO.pending(pending.get(saved.resourceId(), true))
@@ -220,8 +218,7 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     }
 
     private MilestoneVO milestoneView(Milestone milestone) {
-        return goals.detail(milestone.goalId(), false).milestones().stream()
-            .filter(row -> row.milestoneId().equals(Long.toString(milestone.id()))).findFirst().orElseThrow();
+        return goals.milestone(milestone.goalId(), milestone.id(), false);
     }
 
     private static GoalWriteOutcomeVO pendingGoal(PendingChangeVO change) {
@@ -237,25 +234,4 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
             : GoalChangeSupport.id(request.supersedesPendingChangeId());
     }
 
-    private static void validateChannel(MajorActionDTO request, boolean mcp) {
-        List<FieldError> errors = new ArrayList<>();
-        if (mcp && request.previewBasis() != null) {
-            errors.add(new FieldError("previewBasis", "MCP 不允许提交此字段"));
-        }
-        if (!mcp) {
-            if (request.previewBasis() == null) {
-                errors.add(new FieldError("previewBasis", "请先预览本次变更"));
-            }
-            if (request.aiNote() != null) {
-                errors.add(new FieldError("aiNote", "Web 不允许提交此字段"));
-            }
-            if (request.supersedesPendingChangeId() != null) {
-                errors.add(new FieldError("supersedesPendingChangeId", "Web 不允许提交此字段"));
-            }
-        }
-        if (!errors.isEmpty()) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "请求字段无效",
-                problem -> problem.setFieldErrors(errors));
-        }
-    }
 }

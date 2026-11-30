@@ -1,5 +1,6 @@
 package com.planloom.task.model.dto;
 
+import com.planloom.common.model.dto.BaseVersionDeserializer;
 import com.planloom.goal.model.entity.Goal.Priority;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -12,6 +13,7 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * MCP 提交的任务属性、父子及依赖修改。
@@ -22,7 +24,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 @Builder
 @Jacksonized
 public record UpdateTaskDTO(
-    @NotNull @Min(0) Long baseVersion,
+    @JsonDeserialize(using = BaseVersionDeserializer.class) @NotNull @Min(0) Long baseVersion,
     @Size(min = 1, max = 200) String name,
     JsonNullable<@Size(max = 4000) String> description,
     @Pattern(regexp = "^[0-9]{1,19}$") String activityTagId,

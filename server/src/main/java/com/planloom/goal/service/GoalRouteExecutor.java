@@ -3,10 +3,7 @@ package com.planloom.goal.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService;
-import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.GraphViolation;
 import com.planloom.common.exception.PreviewRefVO;
-import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.OutcomeConditionMapper;
@@ -53,7 +50,6 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -353,10 +349,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
             }
             String cycle = edges.isEmpty() ? null : mapper.findFinalPrecedenceCycle(List.copyOf(edges));
             if (cycle != null) {
-                GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
-                    GraphViolation.Kind.CYCLE, List.of(cycle.split(",")));
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
-                    "阶段先后关系存在环", problem -> problem.setGraphViolation(violation));
+                throw PhaseGraphService.cycleError(cycle);
             }
             for (PhasePrecedence edge : edges) {
                 Phase successor = phase(edge.successorPhaseId());

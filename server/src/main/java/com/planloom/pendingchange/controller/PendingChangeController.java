@@ -1,6 +1,7 @@
 package com.planloom.pendingchange.controller;
 
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
@@ -61,9 +62,11 @@ public class PendingChangeController {
         @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit,
         HttpServletRequest request) {
 
-        boolean incompleteTarget = (targetType == null) != (targetId == null);
-        if (incompleteTarget || invalidStatuses(status)) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "待确认变更筛选条件无效");
+        if ((targetType == null) != (targetId == null)) {
+            throw invalid(targetType == null ? "targetType" : "targetId", "关联对象的类型和标识须同时提供");
+        }
+        if (invalidStatuses(status)) {
+            throw invalid("status", "待确认变更筛选条件无效");
         }
         Filter filter = new Filter(status == null ? List.of(PendingChangeStatus.PENDING) : status,
             targetType, id(targetId), id(goalId));
@@ -114,6 +117,11 @@ public class PendingChangeController {
 
     private static boolean invalidStatuses(List<PendingChangeStatus> status) {
         return status != null && (status.isEmpty() || new HashSet<>(status).size() != status.size());
+    }
+
+    private static BusinessException invalid(String field, String detail) {
+        return new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, detail,
+            problem -> problem.setFieldErrors(List.of(new FieldError(field, detail))));
     }
 
     private static Long id(String value) {

@@ -4,9 +4,7 @@ import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.service.RouteDeletionEligibility;
 import com.planloom.goal.mapper.GoalMapper;
@@ -26,6 +24,7 @@ import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
 import com.planloom.goal.model.vo.GoalListVO;
+import com.planloom.goal.model.vo.MilestoneVO;
 import com.planloom.goal.model.vo.GoalTaskDependencyVO;
 import com.planloom.goal.model.vo.IdMappingVO.Type;
 import com.planloom.goal.model.vo.IdMappingVO;
@@ -134,7 +133,7 @@ public class GoalServiceImpl implements GoalService {
         }
 
         List<IdMappingVO> mappings = List.copyOf(refs.values());
-        initial(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
+        audit.initialRevision(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
         audit.record(key, CREATE, true, input, null, 201, "GOAL", goalId, operation, now);
         return new GoalCreatedVO(detailAt(goalId, true, today), mappings);
     }
@@ -149,9 +148,9 @@ public class GoalServiceImpl implements GoalService {
                 null, null, phases.size(), 0, time, time);
             phases.add(phase);
             mapper.insertPhase(phase);
-            initial(operation, "PHASE", id, "name", phase.name());
-            initial(operation, "PHASE", id, "description", phase.description());
-            initial(operation, "PHASE", id, "status", phase.status());
+            audit.initialRevision(operation, "PHASE", id, "name", phase.name());
+            audit.initialRevision(operation, "PHASE", id, "description", phase.description());
+            audit.initialRevision(operation, "PHASE", id, "status", phase.status());
             Set<Long> seen = new HashSet<>();
             for (String ref : inputPhase.predecessorRefs()) {
                 long predecessor = resolve(refs, ref, Type.PHASE);
@@ -163,7 +162,7 @@ public class GoalServiceImpl implements GoalService {
         }
         graphs.addPrecedences(goalId, edges);
         if (!phases.isEmpty()) {
-            initial(operation, "GOAL", goalId, "route", RouteRevision.of(phases, edges));
+            audit.initialRevision(operation, "GOAL", goalId, "route", RouteRevision.of(phases, edges));
         }
     }
 
@@ -177,11 +176,11 @@ public class GoalServiceImpl implements GoalService {
                 inputMilestone.description(), inputMilestone.expectedDate(), Milestone.Status.NOT_ACHIEVED,
                 null, 0, time, time));
             milestonePhases.put(id, phaseId);
-            initial(operation, "MILESTONE", id, "name", inputMilestone.name());
-            initial(operation, "MILESTONE", id, "description", inputMilestone.description());
-            initial(operation, "MILESTONE", id, "status", Milestone.Status.NOT_ACHIEVED);
-            initial(operation, "MILESTONE", id, "phase", phaseId == null ? null : Long.toString(phaseId));
-            initial(operation, "MILESTONE", id, "expectedDate", inputMilestone.expectedDate());
+            audit.initialRevision(operation, "MILESTONE", id, "name", inputMilestone.name());
+            audit.initialRevision(operation, "MILESTONE", id, "description", inputMilestone.description());
+            audit.initialRevision(operation, "MILESTONE", id, "status", Milestone.Status.NOT_ACHIEVED);
+            audit.initialRevision(operation, "MILESTONE", id, "phase", phaseId == null ? null : Long.toString(phaseId));
+            audit.initialRevision(operation, "MILESTONE", id, "expectedDate", inputMilestone.expectedDate());
 
             int order = 0;
             for (CreateGoalMilestoneDTO.ConditionDTO condition : inputMilestone.conditions()) {
@@ -208,6 +207,13 @@ public class GoalServiceImpl implements GoalService {
     public GoalDetailVO detail(long id, boolean mcp) {
         Instant now = clock.instant();
         return detailAt(id, mcp, businessDays.currentDate(now));
+    }
+
+    @Override
+    public MilestoneVO milestone(long goal, long milestone, boolean mcp) {
+        String id = Long.toString(milestone);
+        return detail(goal, mcp).milestones().stream()
+            .filter(row -> row.milestoneId().equals(id)).findFirst().orElseThrow();
     }
 
     @Override
@@ -307,27 +313,21 @@ public class GoalServiceImpl implements GoalService {
         long id = nextId(content);
         mapper.insertCondition(
             new OutcomeCondition(id, milestoneId, phaseId, content, referencedId, order, 0, time, time));
-        initial(operation, "OUTCOME_CONDITION", id, "content", content);
-        initial(operation, "OUTCOME_CONDITION", id, "referencedMilestone",
+        audit.initialRevision(operation, "OUTCOME_CONDITION", id, "content", content);
+        audit.initialRevision(operation, "OUTCOME_CONDITION", id, "referencedMilestone",
             referencedId == null ? null : Long.toString(referencedId));
     }
 
     private void recordGoalFields(long operation, Goal goal) {
-        initial(operation, "GOAL", goal.id(), "name", goal.name());
-        initial(operation, "GOAL", goal.id(), "description", goal.description());
-        initial(operation, "GOAL", goal.id(), "currentLevel", goal.currentLevel());
-        initial(operation, "GOAL", goal.id(), "expectedOutcome", goal.expectedOutcome());
-        initial(operation, "GOAL", goal.id(), "completionCriteria", goal.completionCriteria());
-        initial(operation, "GOAL", goal.id(), "deadlineDate", goal.deadlineDate());
-        initial(operation, "GOAL", goal.id(), "resourceLimits", goal.resourceLimits());
-        initial(operation, "GOAL", goal.id(), "priority", goal.priority());
-        initial(operation, "GOAL", goal.id(), "status", goal.status());
-    }
-
-    private void initial(long operation, String type, long id, String field, Object value) {
-        if (value != null) {
-            audit.revision(operation, type, id, 0, field, null, value);
-        }
+        audit.initialRevision(operation, "GOAL", goal.id(), "name", goal.name());
+        audit.initialRevision(operation, "GOAL", goal.id(), "description", goal.description());
+        audit.initialRevision(operation, "GOAL", goal.id(), "currentLevel", goal.currentLevel());
+        audit.initialRevision(operation, "GOAL", goal.id(), "expectedOutcome", goal.expectedOutcome());
+        audit.initialRevision(operation, "GOAL", goal.id(), "completionCriteria", goal.completionCriteria());
+        audit.initialRevision(operation, "GOAL", goal.id(), "deadlineDate", goal.deadlineDate());
+        audit.initialRevision(operation, "GOAL", goal.id(), "resourceLimits", goal.resourceLimits());
+        audit.initialRevision(operation, "GOAL", goal.id(), "priority", goal.priority());
+        audit.initialRevision(operation, "GOAL", goal.id(), "status", goal.status());
     }
 
     private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {

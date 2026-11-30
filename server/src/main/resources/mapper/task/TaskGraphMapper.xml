@@ -1,24 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.task.mapper.TaskGraphMapper">
-  <!-- 两表；以候选覆盖旧边，再递归遍历费效比可控的父子链与相关依赖路径。 -->
+  <!-- 两表。父节点变更只影响自身及其候选子树；依赖变更只需检查新边。 -->
   <select id="findViolation" resultType="com.planloom.task.mapper.TaskGraphMapper$ViolationRow">
     WITH RECURSIVE
     changed_parents(child, parent) AS (
       SELECT json_extract(value, '$.taskId'), json_extract(value, '$.parentId') FROM json_each(#{parents})
     ),
-    parent_edges(child, parent) AS (
-      SELECT id, parent_id FROM task WHERE parent_id IS NOT NULL AND id NOT IN (SELECT child FROM changed_parents)
-      UNION ALL
-      SELECT child, parent FROM changed_parents WHERE parent IS NOT NULL
-    ),
-    parent_paths(child, ancestor, path, is_cycle) AS (
-      SELECT child, parent, printf(',%d,%d,', child, parent), child = parent FROM parent_edges
-      UNION ALL
-      SELECT path.child, edge.parent, path.path || printf('%d,', edge.parent),
-        instr(path.path, printf(',%d,', edge.parent)) > 0
-      FROM parent_paths path JOIN parent_edges edge ON path.ancestor = edge.child
-      WHERE path.is_cycle = 0
+    affected_children(child) AS (
+      SELECT child FROM changed_parents
+      UNION
+      SELECT task.id FROM affected_children changed JOIN task ON task.parent_id = changed.child
+      WHERE task.id NOT IN (SELECT child FROM changed_parents)
     ),
     changed_dependencies(source, target) AS (
       SELECT json_extract(value, '$.taskId'), json_extract(value, '$.dependsOnTaskId')
@@ -29,6 +22,36 @@
       WHERE task_id NOT IN (SELECT value FROM json_each(#{replacedSources}))
       UNION ALL
       SELECT source, target FROM changed_dependencies
+    ),
+    parent_sensitive_edges(source, target) AS (
+      SELECT source, target FROM changed_dependencies
+      UNION
+      SELECT edge.task_id, edge.depends_on_task_id
+      FROM affected_children changed JOIN task_dependency edge ON edge.task_id = changed.child
+      WHERE edge.task_id NOT IN (SELECT value FROM json_each(#{replacedSources}))
+      UNION
+      SELECT edge.task_id, edge.depends_on_task_id
+      FROM affected_children changed JOIN task_dependency edge ON edge.depends_on_task_id = changed.child
+      WHERE edge.task_id NOT IN (SELECT value FROM json_each(#{replacedSources}))
+    ),
+    parent_walk_start(child) AS (
+      SELECT child FROM changed_parents
+      UNION SELECT source FROM parent_sensitive_edges
+      UNION SELECT target FROM parent_sensitive_edges
+    ),
+    parent_paths(child, ancestor, path, is_cycle) AS (
+      SELECT child, child, printf(',%d,', child), 0 FROM parent_walk_start
+      UNION ALL
+      SELECT path.child, task.parent_id, path.path || printf('%d,', task.parent_id),
+        instr(path.path, printf(',%d,', task.parent_id)) > 0
+      FROM parent_paths path JOIN task ON task.id = path.ancestor
+      WHERE path.is_cycle = 0 AND task.parent_id IS NOT NULL
+        AND task.id NOT IN (SELECT child FROM changed_parents)
+      UNION ALL
+      SELECT path.child, edge.parent, path.path || printf('%d,', edge.parent),
+        instr(path.path, printf(',%d,', edge.parent)) > 0
+      FROM parent_paths path JOIN changed_parents edge ON edge.child = path.ancestor
+      WHERE path.is_cycle = 0 AND edge.parent IS NOT NULL
     ),
     reachable(source, target) AS (
       SELECT source, target FROM changed_dependencies
@@ -52,10 +75,12 @@
       SELECT 'TASK_DEPENDENCY', 'CYCLE', path FROM dependency_paths WHERE source = target
       UNION ALL
       SELECT 'TASK_DEPENDENCY', 'ANCESTOR', paths.path
-      FROM dependency_edges edge JOIN parent_paths paths ON paths.child = edge.source AND paths.ancestor = edge.target
+      FROM parent_sensitive_edges edge JOIN parent_paths paths
+        ON paths.child = edge.source AND paths.ancestor = edge.target AND edge.source != edge.target
       UNION ALL
       SELECT 'TASK_DEPENDENCY', 'DESCENDANT', paths.path
-      FROM dependency_edges edge JOIN parent_paths paths ON paths.child = edge.target AND paths.ancestor = edge.source
+      FROM parent_sensitive_edges edge JOIN parent_paths paths
+        ON paths.child = edge.target AND paths.ancestor = edge.source AND edge.source != edge.target
     )
     SELECT relation, kind, trim(path, ',') AS path FROM violations LIMIT 1
   </select>

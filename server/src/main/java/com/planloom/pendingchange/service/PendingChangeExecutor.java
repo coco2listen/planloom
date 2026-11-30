@@ -6,6 +6,7 @@ import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.model.vo.PendingChangePreviewVO;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.SortedMap;
 
 /**
@@ -81,6 +82,26 @@ public interface PendingChangeExecutor<P, V extends PendingChangePreviewVO> {
      */
     public default List<V> displayAll(List<V> stored) {
         return stored;
+    }
+
+    /**
+     * 批量计算仍在待确认状态的提议中可恢复的阻断原因。
+     *
+     * @param pending 当前目标状态及展示用预览
+     * @return 按提议标识索引的阻断原因
+     */
+    public default Map<Long, PendingChangeBlockReason> displayBlocks(List<PendingDisplay<V>> pending) {
+        return Map.of();
+    }
+
+    /**
+     * 待确认提议的批量展示输入。
+     *
+     * @param <V> 预览类型
+     * @author silas
+     * @since 2026-11-29
+     */
+    public record PendingDisplay<V extends PendingChangePreviewVO>(long id, String goalStatus, V preview) {
     }
 
     /**

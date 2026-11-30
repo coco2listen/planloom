@@ -10,7 +10,7 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
-import com.planloom.goal.mapper.GoalAttributionMapper.GoalRow;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
 import com.planloom.goal.service.GoalAttributionService;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;

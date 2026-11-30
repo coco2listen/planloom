@@ -1,8 +1,8 @@
 package com.planloom.goal.mapper;
 
-import com.planloom.goal.model.entity.Goal.Status;
-import com.planloom.goal.model.entity.Milestone;
-import com.planloom.goal.model.entity.Phase;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
+import com.planloom.goal.service.GoalAttributionService.MilestoneRow;
+import com.planloom.goal.service.GoalAttributionService.PhaseRow;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -56,31 +56,4 @@ public interface GoalAttributionMapper {
         WHERE id IN (SELECT value FROM json_each(#{ids}))
         """)
     List<MilestoneRow> milestones(String ids);
-
-    /**
-     * 用于解析任务归属的目标。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record GoalRow(long id, String name, Status status) {
-    }
-
-    /**
-     * 用于解析任务归属的阶段。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record PhaseRow(long id, long goalId, String name, Phase.Status status) {
-    }
-
-    /**
-     * 用于解析任务归属的里程碑。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record MilestoneRow(long id, long goalId, Long phaseId, String name, Milestone.Status status) {
-    }
 }

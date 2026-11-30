@@ -19,6 +19,10 @@ public enum ProblemCode {
     REQUEST_REJECTED,
     /** 找不到指定的资源或操作。 */
     NOT_FOUND,
+    /** 操作不支持请求使用的 HTTP 方法。 */
+    METHOD_NOT_ALLOWED,
+    /** 操作不支持请求体的媒体类型。 */
+    UNSUPPORTED_MEDIA_TYPE,
     /** 请求基于旧版本，与资源的当前字段值冲突。 */
     VERSION_CONFLICT,
     /** 已有待确认变更阻止本次操作。 */

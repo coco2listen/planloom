@@ -49,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.dayplan.service.DayPlanIds.id;
 
 /**
  * 提供日计划、草稿审核和计划版本历史的 HTTP 接口。
@@ -468,14 +469,6 @@ public class DayPlanController {
     private void require(boolean mcp) {
         if (mcp() != mcp) {
             throw new BusinessException(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不可执行此操作");
-        }
-    }
-
-    private static long id(String raw) {
-        try {
-            return Long.parseLong(raw);
-        } catch (NumberFormatException invalid) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "ID 超出有效范围");
         }
     }
 

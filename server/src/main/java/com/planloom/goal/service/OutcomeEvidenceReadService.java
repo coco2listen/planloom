@@ -9,6 +9,7 @@ import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.mapper.GoalMapper.EvidenceTaskRow;
 import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.vo.EvidenceSummaryVO;
+import com.planloom.task.model.enums.TaskStatus;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -77,7 +78,8 @@ public class OutcomeEvidenceReadService {
             return new Check(condition, achieved, achieved);
         }
         boolean present = condition.evidenceId() != null;
-        boolean valid = present && (condition.taskId() == null || (task != null && "COMPLETED".equals(task.status())));
+        boolean valid =
+            present && (condition.taskId() == null || (task != null && task.status() == TaskStatus.COMPLETED));
         return new Check(condition, present, valid);
     }
 

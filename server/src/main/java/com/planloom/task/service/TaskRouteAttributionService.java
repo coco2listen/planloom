@@ -2,11 +2,14 @@ package com.planloom.task.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
+import com.planloom.common.exception.PreviewRefVO;
+import com.planloom.common.exception.RefTargetType;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +73,31 @@ public class TaskRouteAttributionService {
                 .set("updated_at", time));
             audit.revision(operation, "TASK", taskId, version, "attributions", before, attributions(taskId));
         }
+    }
+
+    /**
+     * @param id 阶段标识
+     * @return 按任务标识排序的当前阶段归属
+     */
+    public List<PreviewRefVO> referencesForPhase(long id) {
+        return taskReferences("phase_id", id);
+    }
+
+    /**
+     * @param id 里程碑标识
+     * @return 按任务标识排序的当前里程碑归属
+     */
+    public List<PreviewRefVO> referencesForMilestone(long id) {
+        return taskReferences("milestone_id", id);
+    }
+
+    private List<PreviewRefVO> taskReferences(String column, long id) {
+        List<Long> ids = links.selectList(Wrappers.<TaskGoalLink>query()
+            .eq(column, id).orderByAsc("task_id"))
+            .stream().map(TaskGoalLink::taskId).toList();
+        return ids.isEmpty() ? List.of() : tasks.selectByIds(ids).stream()
+            .sorted(Comparator.comparingLong(Task::id))
+            .map(task -> new PreviewRefVO(RefTargetType.TASK, Long.toString(task.id()), task.name(), false)).toList();
     }
 
     private List<TaskAttributionDTO> attributions(long taskId) {

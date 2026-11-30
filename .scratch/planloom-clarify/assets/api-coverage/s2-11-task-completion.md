@@ -13,4 +13,6 @@
 | day-review `0:56494` 计划外活动确认任务完成 | 活动侧栏的 `COMPLETE_TASK` 使用 `previewTaskCompletion` 和 `completeTask`。活动没有独立执行状态。S2 的入口位于已交付的日计划活动侧栏。 |
 | Components `0:459` Choice、`0:511` Dialog/Parts、`0:1491` Dialog/Confirm、`0:1923` Exec/Status | 单选完成范围默认只完成计划项，预览展示实际影响，提交中禁用确认和关闭，取消后还原到触发控件。 |
 
+F-100 补充了 `previewTaskCompletion` 的打包 JAR HTTP 快照。非负整数和整数值 `0.0` 可用于预览，带非零小数部分的版本返回 `400 MALFORMED_REQUEST`，负整数仍返回 `400 VALIDATION_FAILED`。任务编辑、状态操作、完成确认与归属请求共用版本号的精确转换规则。小数输入的专门快照放在完成预览入口。
+
 工单 11 的 Playwright 用例使用正式 `0:20158` 的弹层内容区域。在 1440×900 与 1366×768 核对同一组件，宽度及控件保持一致。参考 PNG 以 `docs/design/frontend/tools/openpencil.sh` 加载 PingFang SC 后导出，并裁取画板坐标 `x=484, y=172, w=472, h=556`。

@@ -180,6 +180,7 @@ import static com.planloom.common.exception.ProblemCode.SCHEDULING_CONFLICTS_UNR
 import static com.planloom.common.exception.ProblemCode.START_OUTSIDE_BUSINESS_DATE;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
 import static com.planloom.common.exception.ProblemCode.VERSION_CONFLICT;
+import static com.planloom.dayplan.service.DayPlanIds.id;
 
 /**
  * 聚合日计划页面数据，并在事务中维护草稿修订与正式计划版本。
@@ -2341,14 +2342,6 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private long nextId() {
         return identifiers.nextId(this).longValue();
-    }
-
-    private static long id(String raw) {
-        try {
-            return Long.parseLong(raw);
-        } catch (NumberFormatException invalid) {
-            throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "ID 超出有效范围");
-        }
     }
 
     private static String text(long id) {

@@ -1,8 +1,5 @@
 package com.planloom.task.model.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-
 /**
  * 带可选未满足原因的依赖边。
  *

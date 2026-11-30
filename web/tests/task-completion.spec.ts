@@ -151,6 +151,21 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   expect(JSON.stringify(snapshot, null, 2) + '\n').toMatchSnapshot('task-completion-http.json');
 });
 
+test('任务完成预览只接受非负整数版本', async ({ page, service }) => {
+  const { createTask, web } = await goalTestSession(page, service);
+  const taskId = await createTask({ name: '核对完成预览的基准版本' });
+  const url = service.url + '/api/tasks/' + taskId + '/complete/preview';
+  const outcomes = [];
+  for (const baseVersion of ['0', '0.0', '0.5', '-0.5', '-1']) {
+    const response = await page.request.post(url, {
+      headers: { ...web, 'Content-Type': 'application/json' },
+      data: '{"baseVersion":' + baseVersion + '}',
+    });
+    outcomes.push(`${baseVersion} ${response.status()} ${(await response.json()).code}`);
+  }
+  expect(outcomes.join('\n') + '\n').toMatchSnapshot('task-completion-preview-version.txt');
+});
+
 test('任务详情可撤销活动入口的完成确认，并整理已取消任务的归档状态', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };

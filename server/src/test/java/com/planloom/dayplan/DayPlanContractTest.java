@@ -1,5 +1,6 @@
 package com.planloom.dayplan;
 
+import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.config.RoutingDataSource;
 import jakarta.servlet.http.Cookie;
@@ -35,7 +36,6 @@ import javax.sql.DataSource;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
-import org.sqlite.BusyHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -321,25 +321,10 @@ class DayPlanContractTest {
 
     private void observeReviewPassLock(CountDownLatch waited, CountDownLatch released) throws SQLException {
         DataSource source = routing.getResolvedDataSources().get(false);
-        List<Connection> pending = new ArrayList<>();
-        try {
-            for (int index = 0; index < WRITE_POOL_SIZE; index++) {
-                Connection connection = source.getConnection();
-                pending.add(connection);
-                BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
-                    @Override
-                    protected int callback(int attempts) {
-                        waited.countDown();
-                        awaitReviewPass(released);
-                        return 1;
-                    }
-                });
-            }
-        } finally {
-            for (Connection connection : pending) {
-                connection.close();
-            }
-        }
+        IsolatedWorkspace.observeWriteLocks(source, WRITE_POOL_SIZE, () -> {
+            waited.countDown();
+            awaitReviewPass(released);
+        });
     }
 
     private static void awaitReviewPass(CountDownLatch latch) {

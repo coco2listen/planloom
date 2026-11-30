@@ -34,14 +34,10 @@ import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.goal.model.vo.ResidualNoticeVO;
 import com.planloom.pendingchange.service.PendingChangeDeletionService;
 import com.planloom.settings.service.BusinessDayService;
-import com.planloom.task.mapper.TaskGoalLinkMapper;
-import com.planloom.task.mapper.TaskMapper;
-import com.planloom.task.model.entity.TaskGoalLink;
-import com.planloom.task.model.entity.Task;
+import com.planloom.task.service.TaskRouteAttributionService;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -67,8 +63,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     private final PhaseMapper phaseRows;
     private final RouteDeletionMapper deleting;
     private final OutcomeEvidenceMapper evidence;
-    private final TaskGoalLinkMapper taskLinks;
-    private final TaskMapper tasks;
+    private final TaskRouteAttributionService taskAttribution;
     private final DecisionService decisions;
     private final PendingChangeDeletionService pending;
     private final RouteDeletionResidue residue;
@@ -199,12 +194,8 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     }
 
     private List<PreviewRefVO> tasks(Target target) {
-        List<Long> ids = taskLinks.selectList(Wrappers.<TaskGoalLink>query()
-            .eq(target.phase() ? "phase_id" : "milestone_id", target.id()).orderByAsc("task_id"))
-            .stream().map(TaskGoalLink::taskId).toList();
-        return ids.isEmpty() ? List.of() : tasks.selectByIds(ids).stream()
-            .sorted(Comparator.comparingLong(Task::id))
-            .map(task -> ref(RefTargetType.TASK, task.id(), task.name())).toList();
+        return target.phase() ? taskAttribution.referencesForPhase(target.id())
+            : taskAttribution.referencesForMilestone(target.id());
     }
 
     private List<OutcomeEvidence> evidence(List<Condition> conditions) {

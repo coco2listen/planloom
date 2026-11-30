@@ -7,7 +7,6 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.goal.model.vo.DueHintVO;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
-import com.planloom.task.model.enums.NotSchedulableReason;
 import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.enums.TaskStatus;

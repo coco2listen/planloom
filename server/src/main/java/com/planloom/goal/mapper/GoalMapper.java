@@ -7,6 +7,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.task.model.enums.TaskStatus;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -411,7 +412,7 @@ public interface GoalMapper extends BaseMapper<Goal> {
      * @author silas
      * @since 2026-11-20
      */
-    record EvidenceTaskRow(long id, String name, String status) {
+    record EvidenceTaskRow(long id, String name, TaskStatus status) {
     }
 
     /**

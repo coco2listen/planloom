@@ -8,6 +8,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.VersionConflict;
 import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
+import com.planloom.pendingchange.service.MajorActionFields;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.pendingchange.service.PendingChangeService.Proposal;
 import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
@@ -23,7 +24,6 @@ import com.planloom.task.service.TaskAttributionCorrectionService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -60,7 +60,7 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, String key, boolean mcp) {
-        validateChannel(request, mcp);
+        MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         Scope scope = scope(request.dateFrom(), request.dateTo(), request.fromGoalId(), request.toGoalId());
         Long supersedes = optionalId(request.supersedesPendingChangeId(), "supersedesPendingChangeId");
         Replay<TaskAttributionWriteOutcomeVO> replay = audit.replay(key, OPERATION, mcp, request, id,
@@ -127,27 +127,6 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
 
     private static BusinessException outdated() {
         return new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "预览已过期，请重新预览");
-    }
-
-    private static void validateChannel(CorrectTaskAttributionDTO request, boolean mcp) {
-        List<FieldError> errors = new ArrayList<>();
-        if (mcp && request.previewBasis() != null) {
-            errors.add(new FieldError("previewBasis", "MCP 不允许提交此字段"));
-        }
-        if (!mcp) {
-            if (request.previewBasis() == null) {
-                errors.add(new FieldError("previewBasis", "请先预览本次变更"));
-            }
-            if (request.aiNote() != null) {
-                errors.add(new FieldError("aiNote", "Web 不允许提交此字段"));
-            }
-            if (request.supersedesPendingChangeId() != null) {
-                errors.add(new FieldError("supersedesPendingChangeId", "Web 不允许提交此字段"));
-            }
-        }
-        if (!errors.isEmpty()) {
-            throw invalid(errors);
-        }
     }
 
     private static BusinessException invalid(List<FieldError> errors) {
