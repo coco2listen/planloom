@@ -47,20 +47,6 @@ public interface RouteDeletionMapper {
      */
     void deleteConditions(String ids);
 
-    /**
-     * 删除阶段本体。
-     *
-     * @param id 对象标识
-     */
-    void deletePhase(long id);
-
-    /**
-     * 删除里程碑本体。
-     *
-     * @param id 对象标识
-     */
-    void deleteMilestone(long id);
-
     /** 可清理或作为阻断项展示的条件。 */
     record Condition(long id, String content, long version) {
     }
@@ -74,70 +60,15 @@ public interface RouteDeletionMapper {
     }
 
     /**
-     * 按名称匹配GOAL的自由文本。
+     * 逐表匹配当前记录或版本快照中的自由文本。
      *
+     * @param source 列和字段均固定的文本来源
      * @param names 当前及曾用名称 JSON 数组
+     * @param excluded 需要排除的标识 JSON 数组，无排除时为空
      * @return 匹配到的文本字段
      */
-    List<TextMatch> goalText(@Param("names") String names);
-
-    /**
-     * 按名称匹配PHASE的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @param excluded 随本次删除清理的标识 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> phaseText(@Param("names") String names, @Param("excluded") String excluded);
-
-    /**
-     * 按名称匹配MILESTONE的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @param excluded 随本次删除清理的标识 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> milestoneText(@Param("names") String names, @Param("excluded") String excluded);
-
-    /**
-     * 按名称匹配TASK的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> taskText(@Param("names") String names);
-
-    /**
-     * 按名称匹配DECISION的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> decisionText(@Param("names") String names);
-
-    /**
-     * 按名称匹配DRAFT_REVISION的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> draftRevisionText(@Param("names") String names);
-
-    /**
-     * 按名称匹配DRAFT_REVISION_ITEM的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> draftRevisionItemText(@Param("names") String names);
-
-    /**
-     * 匹配正式计划各版本的生活活动名称。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的活动名称
-     */
-    List<TextMatch> planVersionItemText(String names);
+    List<TextMatch> currentText(@Param("source") ResidualTextSource source, @Param("names") String names,
+        @Param("excluded") String excluded);
 
     /**
      * 匹配路线提议的用户输入名称、说明及条件正文。
@@ -149,79 +80,15 @@ public interface RouteDeletionMapper {
     List<TextMatch> pendingRouteInputText(@Param("names") String names, @Param("excluded") String excluded);
 
     /**
-     * 按名称匹配DRAFT_REVISION_UNSCHEDULED的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> draftRevisionUnscheduledText(@Param("names") String names);
-
-    /**
-     * 按名称匹配DRAFT的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> draftText(@Param("names") String names);
-
-    /**
-     * 按名称匹配PENDING_CHANGE的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @param excluded 随本次删除清理的标识 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> pendingChangeText(@Param("names") String names, @Param("excluded") String excluded);
-
-    /**
-     * 按名称匹配RULE的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> ruleText(@Param("names") String names);
-
-    /**
-     * 按名称匹配PLAN_ITEM_EXECUTION的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> planItemExecutionText(@Param("names") String names);
-
-    /**
-     * 按名称匹配UNPLANNED_ACTIVITY的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> unplannedActivityText(@Param("names") String names);
-
-    /**
-     * 按名称匹配OUTCOME_CONDITION的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @param excluded 随本次删除清理的标识 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> outcomeConditionText(@Param("names") String names, @Param("excluded") String excluded);
-
-    /**
-     * 按名称匹配OUTCOME_EVIDENCE的自由文本。
-     *
-     * @param names 当前及曾用名称 JSON 数组
-     * @return 匹配到的文本字段
-     */
-    List<TextMatch> outcomeEvidenceText(@Param("names") String names);
-
-    /**
      * 匹配已保留实体的用户文本修订。
      *
      * @param names 当前及曾用名称 JSON 数组
      * @param excluded 随本次删除清理的标识 JSON 数组
+     * @param fields 允许保留的历史对象类型、字段对的 JSON 数组
      * @return 匹配到的文本字段
      */
-    List<TextMatch> revisionText(@Param("names") String names, @Param("excluded") String excluded);
+    List<TextMatch> revisionText(@Param("names") String names, @Param("excluded") String excluded,
+        @Param("fields") String fields);
 
     /**
      * 将路线预览中的同类型引用按标识解析。

@@ -1,4 +1,4 @@
-import { displayRange, displayTime } from '../../../lib/business-time';
+import { displayRange, displayTime, displayWeekday } from '../../../lib/business-time';
 import { TZDate } from '@date-fns/tz';
 import { addMonths, format, formatISO, isSameMonth } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
@@ -20,7 +20,6 @@ import '../../../components/common/list-filters.css';
 import './day.css';
 import './day-plan-header.css';
 
-const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });
 const isoDate = z.iso.date();
 
 function shiftDate(date: string, days: number) {
@@ -58,7 +57,7 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
     if (next !== date) void navigate({ to, params: { date: next } });
   }
   const [year, month, number] = date.split('-');
-  const weekday = weekdayFormatter.format(new Date(date + 'T12:00:00Z'));
+  const weekday = displayWeekday(date);
   const dateLabel = `${year}年${Number(month)}月${Number(number)}日`;
   return <header className="day-plan-header">
     <div className="day-plan-header-row">

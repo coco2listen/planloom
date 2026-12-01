@@ -1,23 +1,23 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
+import { disposition, fieldValue } from "../protocol/field-value.js";
+import { statsDimension as dimension, statsPeriod as period, statsResponse } from "../protocol/stats.js";
 import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
-import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
+import { date, id, queryPath, reference, text, timestamp, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
+
+export { statsResponse as stats };
 
 const count = version;
 const positive = z.int().positive();
 const round = positive.max(5);
 const flag = z.boolean();
-const reference = z.looseObject({ type: text, id, name: text.nullable(), deleted: flag });
 const ownerType = z.enum(["PLAN_ITEM", "UNPLANNED_ACTIVITY"]);
 const segment = z.looseObject({
   segmentId: id, version, ownerType, ownerId: id, ownerName: text, businessDate: date,
   startedAt: timestamp, endedAt: timestamp.nullable(), state: z.enum(["RUNNING", "ENDED"]),
   voided: flag, voidSource: z.enum(["SELF", "ACTIVITY"]).nullable(),
-});
-const disposition = z.looseObject({
-  kind: z.enum(["CONTINUE", "DEFER", "PAUSE", "CANCEL"]), notBeforeDate: date.nullable(),
 });
 const executionFacts = {
   actualSeconds: count.nullable(), disposition: disposition.nullish(), segments: z.array(segment),
@@ -60,51 +60,7 @@ export const dueRounds = z.looseObject({
   total: count,
 });
 
-const period = z.enum(["DAY", "WEEK", "MONTH"]);
-const dimension = z.enum(["GOAL", "ACTIVITY_TAG"]);
 const filter = z.union([z.enum(["ALL", "UNASSIGNED"]), id]);
-const dateRange = { startDate: date, endDate: date };
-const actual = { plannedActualSeconds: count, unplannedActualSeconds: count };
-const actualTotal = { totalActualSeconds: count, ...actual };
-const basisPoints = count.max(10000).nullable();
-const peak = z.looseObject({ startDate: date, startAt: timestamp, actualSeconds: count }).nullable();
-
-export const stats = z.looseObject({
-  period, dimension, currentBusinessDate: date,
-  range: z.looseObject({ ...dateRange, asOfDate: date, complete: flag }),
-  filter: z.looseObject({
-    kind: z.enum(["ALL", "UNASSIGNED", "OBJECT"]), ref: reference.nullable(),
-  }),
-  measures: z.looseObject({
-    ...actualTotal, plannedMinutes: count.nullable(), plannedDeltaSeconds: z.int().nullable(),
-    plannedActualShareBasisPoints: basisPoints, recordedSegmentCount: count,
-    recordedDateCount: count, recordedDailyAverageSeconds: count.nullable(),
-  }),
-  buckets: z.array(timeRange.extend({
-    businessDate: date, beyondAsOf: flag, actualSeconds: count.nullable(),
-    plannedActualSeconds: count.nullable(), unplannedActualSeconds: count.nullable(),
-    plannedMinutes: count.nullable(),
-  })),
-  recordedBucketCount: count,
-  peakBucket: peak,
-  trend: z.looseObject({
-    points: z.array(z.looseObject({
-      ...dateRange, complete: flag, actualSeconds: count.nullable(), plannedMinutes: count.nullable(),
-    })),
-    completeAverageSeconds: count.nullable(), completeRecordedCount: count, peak,
-  }),
-  breakdown: z.looseObject({
-    ...actualTotal, overlapSeconds: count,
-    items: z.array(z.looseObject({
-      category: z.looseObject({
-        kind: z.enum(["GOAL", "ACTIVITY_TAG", "UNASSIGNED"]), ref: reference.nullable(),
-        colorKey: text.nullable(),
-      }),
-      actualSeconds: count, ...actual, shareBasisPoints: basisPoints, distributionBasisPoints: basisPoints,
-    })),
-  }),
-  runningSegment: z.looseObject({ startedAt: timestamp, businessDate: date }).nullable(),
-});
 
 const channel = z.enum(["WEB", "MCP", "SYSTEM"]);
 const settingTypes = ["SCHEDULE_SETTING", "REPETITION_SETTING"] as const;
@@ -112,55 +68,6 @@ const historyEntityType = z.enum([
   "GOAL", "TASK", "RULE", "ACTIVITY_TAG", "SCHEDULE_EXCEPTION", "REVIEW_SEQUENCE",
   "DECISION", ...settingTypes,
 ]);
-const fieldValue = z.discriminatedUnion("type", [
-  z.looseObject({ type: z.literal("TEXT"), text }),
-  z.looseObject({ type: z.literal("INTEGER"), integer: z.int() }),
-  z.looseObject({ type: z.literal("BOOLEAN"), boolean: flag }),
-  z.looseObject({ type: z.literal("DATE"), date }),
-  z.looseObject({ type: z.literal("INSTANT"), instant: timestamp }),
-  z.looseObject({ type: z.literal("ENUM"), enumValue: text }),
-  z.looseObject({ type: z.literal("TIME_RANGE"), timeRange }),
-  z.looseObject({ type: z.literal("DISPOSITION"), disposition }),
-  z.looseObject({ type: z.literal("REFERENCE"), reference }),
-  z.looseObject({ type: z.literal("REFERENCE_LIST"), references: z.array(reference) }),
-  z.looseObject({
-    type: z.literal("DEPENDENCY_LIST"),
-    dependencies: z.array(z.looseObject({ task: reference, unmetReason: text.nullable() })),
-  }),
-  z.looseObject({
-    type: z.literal("ROUTE"), route: z.looseObject({
-      phases: z.array(reference),
-      precedences: z.array(z.looseObject({ predecessor: reference, successor: reference })),
-    }),
-  }),
-  z.looseObject({
-    type: z.literal("RULE_SCOPE"), ruleScope: z.looseObject({
-      goals: z.array(reference), dateFrom: date.nullable(), dateTo: date.nullable(),
-    }),
-  }),
-  z.looseObject({
-    type: z.literal("EVIDENCE"), evidence: z.looseObject({
-      evidence: reference, content: text, linkUrl: text.nullable(),
-      localPath: text.nullable(), task: reference.nullable(),
-    }),
-  }),
-  z.looseObject({
-    type: z.literal("SCHEDULE_SLOTS"), slots: z.array(z.looseObject({
-      startLocal: text, endLocal: text, anchoredStart: flag, anchoredEnd: flag, activityTag: reference,
-    })),
-  }),
-  z.looseObject({
-    type: z.literal("ATTRIBUTION_CORRECTION"), attributionCorrection: z.looseObject({
-      dateFrom: date, dateTo: date, fromGoal: reference, toGoal: reference.nullable(),
-    }),
-  }),
-  z.looseObject({
-    type: z.literal("REVIEW_PASS"), reviewPass: z.looseObject({
-      roundNo: round, completionBusinessDate: date, carrier: reference,
-    }),
-  }),
-]).nullable();
-
 export const history = z.looseObject({
   total: count, nextCursor: text.nullable(),
   items: z.array(z.looseObject({
@@ -199,7 +106,7 @@ export function registerReadContextTools(server: McpServer) {
       dimension: dimension.optional().describe("Defaults to GOAL."),
       filter: filter.optional().describe("ALL (default), UNASSIGNED (GOAL only) or an ID matching the dimension."),
     }),
-    request: args => ({ path: queryPath("/api/stats", args), responses: { 200: stats } }),
+    request: args => ({ path: queryPath("/api/stats", args), responses: { 200: statsResponse } }),
   });
   registerReadTool(server, "list_entity_history", {
     description: "Page through an object's changes, including their original channels, proposals and applied pending changes. For the latest actual change, use the newest entry without proposal and report its occurredAt and channel.",

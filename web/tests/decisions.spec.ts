@@ -310,9 +310,31 @@ test('读取决策期间显示使用主题背景的三个骨架', async ({ page,
   await page.goto(service.url + '/rules#decisions')
   const loading = page.getByRole('status', { name: '正在读取决策' })
   await loading.waitFor()
-  const backgrounds = await loading.locator('span').evaluateAll(nodes =>
-    nodes.map(node => getComputedStyle(node).backgroundColor))
-  release.resolve()
+  const samples = []
+  try {
+    for (const width of [390, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const backgrounds = await loading.locator('span').evaluateAll(nodes =>
+        nodes.map(node => getComputedStyle(node).backgroundColor))
+      expect(JSON.stringify(backgrounds) + '\n').toMatchSnapshot('decision-loading-background.json')
+      samples.push({ width, visibleGeometry: await loading.locator('span').evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node)
+        const bounds = node.getBoundingClientRect()
+        const tokenProbe = document.createElement('span')
+        tokenProbe.style.color = 'var(--color-muted)'
+        node.append(tokenProbe)
+        const visible = bounds.width > 0 && bounds.height > 0 && style.backgroundColor === getComputedStyle(tokenProbe).color
+          && style.backgroundColor !== 'rgba(0, 0, 0, 0)'
+        tokenProbe.remove()
+        return visible
+      })) })
+    }
+  } finally {
+    release.resolve()
+  }
   await loading.waitFor({ state: 'hidden' })
-  expect(JSON.stringify(backgrounds) + '\n').toMatchSnapshot('decision-loading-background.json')
+  const empty = page.getByText('还没有决策', { exact: true })
+  await empty.waitFor()
+  const loaded = { skeletons: await loading.count(), empty: await empty.isVisible() }
+  expect(JSON.stringify({ samples, loaded }) + '\n').toMatchSnapshot('decision-loading-viewport-state.json')
 })

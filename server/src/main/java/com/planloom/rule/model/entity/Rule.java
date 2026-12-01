@@ -1,5 +1,9 @@
 package com.planloom.rule.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.baomidou.mybatisplus.annotation.TableId;
 import java.time.LocalDate;
 
 /**
@@ -8,8 +12,11 @@ import java.time.LocalDate;
  * @author silas
  * @since 2026-11-20
  */
-public record Rule(long id, String body, LocalDate dateFrom, LocalDate dateTo, Status status,
-    DisabledReason disabledReason, long version, long createdAt, long updatedAt) {
+public record Rule(@TableId(type = IdType.INPUT) long id, String body,
+    @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateFrom,
+    @TableField(updateStrategy = FieldStrategy.ALWAYS) LocalDate dateTo, Status status,
+    @TableField(updateStrategy = FieldStrategy.ALWAYS) DisabledReason disabledReason, long version,
+    @TableField(updateStrategy = FieldStrategy.NEVER) long createdAt, long updatedAt) {
     /**
      * 规则的持久化启停状态。
      *

@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
 import { quickFeedbackLabels, statusLabels } from '../../execution/types/execution';
-import { displayDuration } from '../../../lib/business-time';
+import { displayDuration, displayWeekday } from '../../../lib/business-time';
 import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
 import { investment } from '../../goal/pages/goal-display';
 import { EntityHistory } from '../../audit/components/EntityHistory';
@@ -21,7 +21,7 @@ import { transitionTask, useTaskDetail, useTaskExecutionHistory } from '../api/t
 import { TaskAttributionCorrection } from '../components/TaskAttributionCorrection';
 import { TaskAttributionProposals } from '../components/TaskAttributionProposals';
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
-import { RouteDeletionDialog } from '../../goal/components/RouteDeletionDialog';
+import { TaskDeletionDialog } from '../components/TaskDeletionDialog';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
@@ -187,9 +187,9 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         (trigger.current ?? executionHeading.current)?.focus({ preventScroll: true });
         return false;
       }} />}
-    <RouteDeletionDialog target={{ kind: 'task', id: task.taskId, name: task.name }}
+    <TaskDeletionDialog target={{ kind: 'task', id: task.taskId, name: task.name }}
       menu={{ active: deletionOpen, close: () => setDeletionOpen(false), trigger: moreTrigger }}
-      onDeleted={({ name }) => onDeleted(name)} />
+      onDeleted={onDeleted} />
     <header className="task-detail-head">
       <div className="task-detail-title">
         <h1 className="page-title">{task.name}</h1>
@@ -412,8 +412,7 @@ function TaskExecutionHistory({ taskId, data }: { taskId: string; data: TaskDeta
 }
 
 function TaskHistoryDay({ day, onOpen }: { day: TaskExecutionDay; onOpen: (event: MouseEvent) => void }) {
-  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
-    .format(new Date(day.businessDate + 'T12:00:00Z'));
+  const weekday = displayWeekday(day.businessDate);
   return <div className="task-history-day">
     <div><strong><time dateTime={day.businessDate}>{monthDay(day.businessDate)}</time></strong><small className="muted">{weekday}</small></div>
     <div className="task-history-entries">{day.entries.map(entry => <TaskHistoryEntry key={entry.kind + entry.id} entry={entry} />)}</div>

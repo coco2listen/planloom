@@ -15,7 +15,9 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,6 +34,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
+import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,6 +120,10 @@ class DayPlanContractTest {
 
     /** 等待 SQLite 复习确认同步点的时限。 */
     private static final int REVIEW_LOCK_SECONDS = 8;
+    /** 统计属性中同一秒的不同切分数量。 */
+    private static final int SECOND_PARTITIONS = 8;
+    /** 跨日容量属性的单侧分钟范围。 */
+    private static final List<Integer> CROSS_BOUNDARY_MINUTES = List.of(1, 5, 10, 20);
     /** 复盘大批量样本新增的正式计划项。 */
     private static final int REVIEW_ADDITIONAL_ITEMS = 10;
 
@@ -397,35 +404,64 @@ class DayPlanContractTest {
     }
 
     @Test
-    void statsHasNoPlannedShareWhenRecordedTimeIsLessThanOneSecond() throws Exception {
+    void statsShareUsesCombinedDurationAcrossWholeSecondBoundary() throws Exception {
         JsonNode draft = lifeDraft(enableAndConfigure());
         String draftId = draft.path("draftId").asString();
         write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
         String itemId = draft.path(ITEMS).path(0).path("planItemId").asString();
-        clock(caseHome(), "2026-11-20T10:00:00Z");
-        Reply started = write(post("/api/plan-items/" + itemId + "/timer"), "start-short-timer",
-            "{\"baseVersion\":0}", false);
-        String segment = started.data().path("segmentId").asString();
-        clock(caseHome(), "2026-11-20T10:00:00.600Z");
-        Reply stopped = write(post("/api/execution-segments/" + segment + "/stop"), "stop-short-timer",
-            "{\"baseVersion\":0}", false);
+        List<Integer> fixedTrace = List.of(1, 5, 99, 250, 600, 44, 1, 999, 1, 1000);
+        List<Integer> durations = new ArrayList<>(fixedTrace);
+        for (int i = 1; i <= SECOND_PARTITIONS; i++) {
+            int prefix = i * 73;
+            durations.add(prefix);
+            durations.add(1000 - prefix);
+        }
+        List<String> observed = new ArrayList<>();
+        List<String> counterexamples = new ArrayList<>();
+        Instant firstStart = Instant.parse("2026-11-20T10:00:00Z");
+        long elapsedMillis = 0;
+        for (int index = 0; index < durations.size(); index++) {
+            int milliseconds = durations.get(index);
+            elapsedMillis += milliseconds;
+            Instant start = firstStart.plusSeconds(index * 60L);
+            clock(caseHome(), start.toString());
+            long itemVersion = read(get(DAY)).data().path(ITEMS).path(0).path("execution").path("version").asLong();
+            Reply started = write(post("/api/plan-items/" + itemId + "/timer"), "start-" + index,
+                "{\"baseVersion\":" + itemVersion + "}", false);
+            String segment = started.data().path("segmentId").asString();
+            clock(caseHome(), start.plusMillis(milliseconds).toString());
+            Reply stopped = write(post("/api/execution-segments/" + segment + "/stop"), "stop-" + index,
+                "{\"baseVersion\":0}", false);
+            Reply stats = read(get("/api/stats"));
+            JsonNode measures = stats.data().path("measures");
+            String row = "%d ms: %d/%d/%d segments=%s total=%s share=%s".formatted(milliseconds, started.status(),
+                stopped.status(), stats.status(), measures.path("recordedSegmentCount"),
+                measures.path("totalActualSeconds"), measures.path("plannedActualShareBasisPoints"));
+            long expectedSeconds = elapsedMillis / 1000;
+            String expected = "%d ms: 201/200/200 segments=%d total=%d share=%s".formatted(milliseconds, index + 1,
+                expectedSeconds, expectedSeconds == 0 ? "null" : "10000");
+            if (!expected.equals(row)) {
+                counterexamples.add("累计 " + elapsedMillis + " ms / 预期 " + expected + " / 实际 " + row);
+            }
+            if (index < fixedTrace.size()) {
+                observed.add(row);
+            }
+        }
 
-        Reply stats = read(get("/api/stats"));
-        JsonNode measures = stats.data().path("measures");
-        assertThat("""
-            timer: %d
-            stats: %d
-            recordedSegments: %s
-            totalActualSeconds: %s
-            plannedActualShareBasisPoints: %s
-            """.formatted(stopped.status(), stats.status(), measures.path("recordedSegmentCount"),
-            measures.path("totalActualSeconds"), measures.path("plannedActualShareBasisPoints"))).isEqualTo("""
-                timer: 200
-                stats: 200
-                recordedSegments: 1
-                totalActualSeconds: 0
-                plannedActualShareBasisPoints: null
-                """);
+        observed.add("累计区间 " + durations.size() + " / 反例 " + counterexamples);
+        assertThat(String.join("\n", observed) + "\n").isEqualTo("""
+            1 ms: 201/200/200 segments=1 total=0 share=null
+            5 ms: 201/200/200 segments=2 total=0 share=null
+            99 ms: 201/200/200 segments=3 total=0 share=null
+            250 ms: 201/200/200 segments=4 total=0 share=null
+            600 ms: 201/200/200 segments=5 total=0 share=null
+            44 ms: 201/200/200 segments=6 total=0 share=null
+            1 ms: 201/200/200 segments=7 total=1 share=10000
+            999 ms: 201/200/200 segments=8 total=1 share=10000
+            1 ms: 201/200/200 segments=9 total=2 share=10000
+            1000 ms: 201/200/200 segments=10 total=3 share=10000
+            累计区间 26 / 反例 []
+            """);
     }
 
     @Test
@@ -701,43 +737,95 @@ class DayPlanContractTest {
         String study = tagId("STUDY");
         String task = createDraftTask("跨日学习", study);
         saveTemplate(List.of(slot("04:00", "04:00", study, false)));
+        String work = tagId("WORK");
         List<String> observed = new ArrayList<>();
-        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 21), task, study, "04:05", study);
-        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 23), task, study, "04:00", tagId("WORK"));
-        submitBoundaryDraft(observed, LocalDate.of(2026, 11, 25), task, study, null, null);
+        List<String> counterexamples = new ArrayList<>();
+        LocalTime boundary = LocalTime.of(4, 0);
+        LocalDate date = LocalDate.of(2026, 11, 21);
+        for (int minutes : CROSS_BOUNDARY_MINUTES) {
+            LocalTime from = boundary.minusMinutes(minutes);
+            LocalTime to = boundary.plusMinutes(minutes);
+            LocalTime gapEnd = boundary.plusMinutes(Math.max(1, minutes / 2));
+            List<BoundarySchedule> schedules = List.of(
+                new BoundarySchedule("有空档", gapEnd, study),
+                new BoundarySchedule("标签不同", boundary, work),
+                new BoundarySchedule("连续匹配", null, null),
+                new BoundarySchedule("两侧独立匹配时段", boundary, study));
+            for (BoundarySchedule schedule : schedules) {
+                // 用分钟集合覆盖检查 UTC 的半开区间，不依赖生产服务如何合并时段。
+                boolean canPublish = IntStream.range(0, minutes * 2)
+                    .mapToObj(from::plusMinutes).allMatch(minute -> schedule.covers(minute, boundary, study));
+                List<String> result = submitBoundaryDraft(date, task, study, from, to, schedule);
+                String example = minutes + " 分钟 / " + schedule.label() + ": " + String.join("/", result);
+                if (result.getLast().equals("201") != canPublish) {
+                    counterexamples.add(example);
+                }
+                observed.add(example);
+                date = date.plusDays(2);
+            }
+        }
+        observed.add("覆盖模型反例 " + counterexamples);
         assertThat(String.join("\n", observed) + "\n").isEqualTo("""
-            例外 201
-            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
-            例外 201
-            草稿 422/SCHEDULING_CONFLICTS [CAPACITY_EXCEEDED]
-            草稿 201/SUCCESS []
-            发布 201
+            1 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            1 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            1 分钟 / 连续匹配: 201/SUCCESS/[]/201
+            1 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            5 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            5 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            5 分钟 / 连续匹配: 201/SUCCESS/[]/201
+            5 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            10 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            10 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            10 分钟 / 连续匹配: 201/SUCCESS/[]/201
+            10 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            20 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            20 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
+            20 分钟 / 连续匹配: 201/SUCCESS/[]/201
+            20 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            覆盖模型反例 []
             """);
     }
 
-    private void submitBoundaryDraft(List<String> observed, LocalDate date, String task, String study,
-        String exceptionStart, String exceptionTag) throws Exception {
+    private List<String> submitBoundaryDraft(LocalDate date, String task, String study, LocalTime from, LocalTime to,
+        BoundarySchedule schedule) throws Exception {
         clock(caseHome(), date.minusDays(2) + "T12:00:00Z");
-        if (exceptionStart != null) {
+        List<String> observed = new ArrayList<>();
+        if (schedule.start() != null) {
             String exception = """
                 {"businessDate":"%s","slots":[{"start":{"local":"%sT%s"},"end":{"local":"%sT05:00"},
                 "activityTagId":"%s","fixedOccupied":false}]}
-                """.formatted(date, date, exceptionStart, date, exceptionTag);
-            observed.add("例外 " + write(post("/api/schedule/exceptions"), date.toString(), exception, false).status());
+                """.formatted(date, date, schedule.start(), date, schedule.tag());
+            observed.add(Integer.toString(write(post("/api/schedule/exceptions"), date.toString(), exception, false)
+                .status()));
         }
         String input = """
             {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
              "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":{
-             "start":{"local":"%sT03:50"},"end":{"local":"%sT04:10"}},"aiReason":null}]}
-            """.formatted(task, study, date, date);
-        Reply draft = write(put("/api/days/" + date.minusDays(1) + "/draft"),
-            "cross-" + date, input, true);
-        observed.add("草稿 " + draft.status() + "/" + draft.body().path("code").asString() + " "
-            + draft.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
-                .toList());
+             "start":{"local":"%sT%s"},"end":{"local":"%sT%s"}},"aiReason":null}]}
+            """.formatted(task, study, date, from, date, to);
+        Reply draft = write(put("/api/days/" + date.minusDays(1) + "/draft"), "cross-" + date, input, true);
+        observed.add(Integer.toString(draft.status()));
+        observed.add(draft.body().path("code").asString());
+        observed.add(draft.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
+            .toList().toString());
         if (draft.status() == HttpStatus.CREATED.value()) {
-            observed.add("发布 " + write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
-                "publish-" + date, "{\"baseDraftVersion\":0}", false).status());
+            observed
+                .add(Integer.toString(write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
+                    "publish-" + date, "{\"baseDraftVersion\":0}", false).status()));
+        }
+        return observed;
+    }
+
+    /**
+     * 次日例外只覆盖一个小时的模板片段，空开始表示使用默认全天模板。
+     *
+     * @author silas
+     * @since 2026-12-01
+     */
+    private record BoundarySchedule(String label, LocalTime start, String tag) {
+        private boolean covers(LocalTime minute, LocalTime boundary, String study) {
+            return minute.isBefore(boundary) || start == null
+                || (study.equals(tag) && !minute.isBefore(start) && minute.isBefore(LocalTime.of(5, 0)));
         }
     }
 
@@ -832,7 +920,12 @@ class DayPlanContractTest {
     @Test
     void failedPublishRollsBackAndConcurrentSameKeyCommitsOnlyOnce() throws Exception {
         String tag = enableAndConfigure();
-        String draftId = lifeDraft(tag).path("draftId").asString();
+        String draftId = write(put(DRAFT), "life-draft", """
+            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[
+            {"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"},
+            {"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第二项"}]}
+            """.formatted(tag, range("10:00", "10:30"), tag, range("10:30", "11:00")), true)
+            .data().path("draftId").asString();
         String publishPath = "/api/drafts/" + draftId + "/publish";
         String input = "{\"baseDraftVersion\":0}";
 
@@ -852,6 +945,7 @@ class DayPlanContractTest {
         try (Connection connection = workspaceConnection(); Statement statement = connection.createStatement()) {
             statement.execute("""
                 CREATE TRIGGER test_abort_publish BEFORE INSERT ON plan_version_item
+                WHEN EXISTS (SELECT 1 FROM plan_version_item WHERE plan_version_id = NEW.plan_version_id)
                 BEGIN SELECT RAISE(ABORT, 'TEST_ABORT_PUBLISH'); END
                 """);
             try {
@@ -890,12 +984,12 @@ class DayPlanContractTest {
                 + " versions=" + concurrent.stream().map(reply -> reply.data().path("versionNo").asInt()).toList(),
             "publication rows after retry: " + publishFacts(),
             "draft status: " + history.path("draft").path("status").asString()) + "\n").isEqualTo("""
-                latest schedule: 409/SCHEDULING_CONFLICTS_UNRESOLVED rows=[0, 0, 0, 0, 0, 0]
+                latest schedule: 409/SCHEDULING_CONFLICTS_UNRESOLVED rows=[0, 0, 0, 0, 0, 0, 0]
                 failed: 500/INTERNAL_ERROR
                 active after failure: true/0
-                publication rows after failure: [0, 0, 0, 0, 0, 0]
+                publication rows after failure: [0, 0, 0, 0, 0, 0, 0]
                 concurrent: [201, 201] versions=[1, 1]
-                publication rows after retry: [1, 1, 1, 1, 1, 1]
+                publication rows after retry: [1, 1, 1, 2, 1, 1, 2]
                 draft status: PUBLISHED
                 """);
     }
@@ -921,7 +1015,7 @@ class DayPlanContractTest {
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(tag, range("08:00", "09:00")), false);
         String multipleRead = measurePlanRead();
-        assertThat(singleRead + " -> " + multipleRead).isEqualTo("1/2/1 -> 2/2/1");
+        assertThat(singleRead + " -> " + multipleRead).isEqualTo("1/1/1 -> 2/1/1");
         Reply moved = write(patch(itemPath), "move-original", """
             {"basePlanVersion":0,"timeRange":%s}
             """.formatted(range("11:00", "12:00")), false);
@@ -1398,11 +1492,12 @@ class DayPlanContractTest {
                        (SELECT count(*) FROM plan_version),
                        (SELECT count(*) FROM plan_item_execution),
                        (SELECT count(*) FROM operation_record WHERE operation_type = 'PUBLISH_DRAFT'),
-                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'publish')
+                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'publish'),
+                       (SELECT count(*) FROM plan_version_item)
                 """)) {
             result.next();
             return List.of(result.getLong(1), result.getLong(2), result.getLong(3),
-                result.getLong(4), result.getLong(5), result.getLong(6));
+                result.getLong(4), result.getLong(5), result.getLong(6), result.getLong(7));
         }
     }
 

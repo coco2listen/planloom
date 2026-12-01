@@ -1,20 +1,17 @@
 import { Link } from '@tanstack/react-router';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
 } from '../../../components/ui/alert-dialog';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { displayDuration } from '../../../lib/business-time';
-import { useServiceUnavailable } from '../../../app/service-health';
-import { useRouteDeletion, type DeletionPreview, type DeletionTarget } from '../api/route-deletion';
-import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
+import { displayDuration, displayMonthDay } from '../../../lib/business-time';
+import { type DeletionPreview, type DeletionTarget } from '../api/route-deletion';
+import type { GoalMenuDialog } from './GoalActionsMenu';
+import { useRouteDeletionSession } from './useRouteDeletionSession';
 import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
-import { deletionBlockerLabels, residueLabel } from './RouteDeletionDialog';
+import { deletionBlockerLabels, residueLabel } from './deletion-copy';
 
 const labels = { goal: '目标', phase: '阶段', milestone: '里程碑' };
 type GoalDeletionKind = keyof typeof labels;
@@ -29,103 +26,19 @@ type Props<Kind extends GoalDeletionKind> = {
 export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   goalId, target, onDeleted, blockedSuggestion, menu,
 }: Props<Kind>) {
-  const api = useRouteDeletion(goalId);
-  const idempotency = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
-  const loading = useRef<AbortController>(undefined);
-  const deleted = useRef<string>(undefined);
-  const [open, setOpen] = useState(false);
-  const [preparing, setPreparing] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [outdated, setOutdated] = useState(false);
-  const [failure, setFailure] = useState<{ stage: 'preview' | 'delete'; error: unknown }>();
-  const [exists, setExists] = useState<boolean>();
-  const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.preview>>>();
-  const recovery = useWriteReadBack(async () => {
-    if (preview) setExists(await api.targetExists(target, preview.space));
-  });
+  const { blocked, busy, confirm, deleted, disconnected, error, exists, failed, hasFailure, missing, name, open,
+    outdated, prepare, preparing, preview, previewFailed, recovery, sending, toggle, uncertain } =
+    useRouteDeletionSession({ goalId, target, menu, onDeleted: name => onDeleted({ kind: target.kind, name }) });
   const label = labels[target.kind];
   const deletingGoal = target.kind === 'goal';
   const action = deletingGoal ? '删除' : '永久删除';
-  const name = preview?.name ?? target.name;
   const object = label + '「' + name + '」';
-  const blocked = preview?.result.deletable === false;
   const blockers = preview?.result.blockers ?? [];
   const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies || blocker.draftTaskReferences);
   const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies && !blocker.draftTaskReferences);
-  const error = failure?.error;
-  const previewFailed = failure?.stage === 'preview';
-  const uncertain = failure?.stage === 'delete' && isUncertainWrite(error);
-  const missing = error instanceof ProblemError && (error.status === 404 || error.status === 410);
-  const failed = failure?.stage === 'delete' && !uncertain;
-  const busy = sending || recovery.reading;
   const title = outdated ? '删除范围有变动' : uncertain ? '删除结果待核实'
     : failed ? '删除未完成' : previewFailed ? '无法读取删除预览'
       : blocked ? '不能' + action + object : action + object + '？';
-
-  async function prepare() {
-    loading.current?.abort();
-    const controller = new AbortController();
-    loading.current = controller;
-    setOutdated(false);
-    setPreparing(true);
-    setFailure(undefined);
-    setPreview(undefined);
-    try {
-      const next = await api.preview(target, controller.signal);
-      if (!controller.signal.aborted) setPreview(next);
-    } catch (error) {
-      if (!controller.signal.aborted) setFailure({ stage: 'preview', error: error instanceof TransportError
-        ? new Error('未能获取删除预览。请重试预览。', { cause: error }) : error });
-    } finally {
-      if (!controller.signal.aborted) setPreparing(false);
-    }
-  }
-
-  function toggle(next: boolean) {
-    if (busy) return;
-    setOpen(next);
-    if (next) {
-      void prepare();
-    } else {
-      menu?.close();
-      loading.current?.abort();
-      idempotency.clear();
-      recovery.clear();
-      setExists(undefined);
-    }
-  }
-
-  async function confirm() {
-    if (disconnected || !preview?.result.deletable || busy || recovery.required) return;
-    const { version, result, space, name: confirmedName } = preview;
-    const basis = result.previewBasis;
-    setSending(true);
-    try {
-      await api.remove(target, version, basis, space, idempotency.headers({ version, basis }).headers);
-      deleted.current = confirmedName;
-      setOpen(false);
-      menu?.close();
-      idempotency.clear();
-      onDeleted({ kind: target.kind, name: confirmedName });
-    } catch (error) {
-      if (error instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT', 'DELETION_BLOCKED'].includes(error.problem.code)) {
-        idempotency.clear();
-        setPreview(undefined);
-        setOutdated(true);
-        setFailure(undefined);
-        recovery.clear();
-      } else {
-        setFailure({ stage: 'delete', error });
-        setExists(undefined);
-        recovery.requireFor(error);
-      }
-    } finally {
-      setSending(false);
-    }
-  }
-
-  useGoalMenuDialog(menu, () => toggle(true));
 
   return <AlertDialog open={open} onOpenChange={toggle}>
     {!menu && <AlertDialogTrigger asChild>
@@ -134,12 +47,12 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       </Button>
     </AlertDialogTrigger>}
     <AlertDialogContent className="ui-theme ui-alert goal-impact-dialog goal-route-deletion-dialog"
-      overlayClassName="ui-alert-scrim" data-stale={outdated || failure !== undefined || undefined}
+      overlayClassName="ui-alert-scrim" data-stale={outdated || hasFailure || undefined}
       onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
       onCloseAutoFocus={event => {
-        if (deleted.current !== undefined) {
+        if (deleted.current) {
           event.preventDefault();
-          deleted.current = undefined;
+          deleted.current = false;
         } else if (menu) {
           event.preventDefault();
           menu.trigger.current?.focus({ preventScroll: true });
@@ -273,9 +186,7 @@ function DeletionImpact({ preview, kind, targetId, object }: {
             {blocker.seconds != null && <p>累计 {displayDuration(blocker.seconds)}</p>}
             {blocker.refs.length > 0 && <GoalImpactReferences items={blocker.refs} />}
             {blocker.dates.length > 0 && <ul role="list" className="flex flex-col gap-1">
-              {blocker.dates.map(date => <li key={date}>{new Intl.DateTimeFormat('zh-CN', {
-                month: 'long', day: 'numeric', timeZone: 'UTC',
-              }).format(new Date(date))}</li>)}
+              {blocker.dates.map(date => <li key={date}>{displayMonthDay(date)}</li>)}
             </ul>}
           </>}
         </GoalImpactRow>;

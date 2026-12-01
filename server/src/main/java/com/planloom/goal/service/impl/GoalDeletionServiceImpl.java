@@ -44,7 +44,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -147,21 +146,23 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
             affectedTasks.stream().filter(task -> task.links().size() == 1).toList());
         List<AffectedTask> sharedRoots = affectedTasks.stream().filter(task -> task.links().size() > 1).toList();
         List<AffectedTask> sharedTasks = tasks.withDescendants(sharedRoots);
-        List<Long> pendingIds = Stream.concat(relatedProposals(id, phaseIds, milestoneIds, false).stream(),
-            exclusiveTasks.stream().flatMap(task -> proposals("TASK", task.id(), false))).distinct().toList();
-        List<Long> terminal = relatedProposals(id, phaseIds, milestoneIds, true);
+        List<DeletedTarget> decisionTargets = new ArrayList<>();
+        decisionTargets.add(new DeletedTarget(LinkTargetType.GOAL, id));
+        phaseIds.forEach(phase -> decisionTargets.add(new DeletedTarget(LinkTargetType.PHASE, phase)));
+        milestoneIds.forEach(milestone -> decisionTargets.add(new DeletedTarget(LinkTargetType.MILESTONE, milestone)));
+        int routeSize = decisionTargets.size();
+        exclusiveTasks.forEach(task -> decisionTargets.add(new DeletedTarget(LinkTargetType.TASK, task.id())));
+        List<String> keys = decisionTargets.stream().map(target -> target.type().name() + ":" + target.id()).toList();
+        List<Long> pendingIds = pending.references(keys);
+        // 专属任务参与阻断检查，本次只清理目标及路线节点的终态提议。
+        List<Long> terminal = pending.terminal(keys.subList(0, routeSize));
         Blockers blockers = blockers(goal, conditionIds, phaseIds, milestoneIds, pendingIds, exclusiveTasks, now);
         List<GoalScopeChange> affectedRules = rules.affectedByGoalDeletion(id);
         Matches mentions =
             residue.find(RefTargetType.GOAL, id, goal.name(), conditionIds, terminal, phaseIds, milestoneIds);
-        List<DeletedTarget> decisionTargets = Stream.concat(Stream.of(new DeletedTarget(LinkTargetType.GOAL, id)),
-            Stream.concat(phaseIds.stream().map(phase -> new DeletedTarget(LinkTargetType.PHASE, phase)),
-                Stream.concat(
-                    milestoneIds.stream().map(milestone -> new DeletedTarget(LinkTargetType.MILESTONE, milestone)),
-                    exclusiveTasks.stream().map(task -> new DeletedTarget(LinkTargetType.TASK, task.id())))))
-            .toList();
+        Map<DeletedTarget, List<Long>> linked = decisions.linkedDecisions(decisionTargets);
         List<List<Long>> decisionReferences = decisionTargets.stream()
-            .map(target -> decisions.linkedDecisions(target.type(), target.id())).toList();
+            .map(target -> linked.getOrDefault(target, List.of())).toList();
         List<SharedTaskAttributionVO> sharedAttributions = sharedTaskAttributions(id, sharedTasks);
         String basis = audit.previewBasis(OPERATION, List.of(goal.id(), goal.version(), phases, milestones, conditions,
             goals.precedences(id), pendingIds, terminal, blockers, exclusiveTasks, sharedTasks, sharedAttributions,
@@ -233,17 +234,6 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         if (count > 0) {
             items.add(new DeletionBlockerVO(kind, count, null, List.of(), List.of()));
         }
-    }
-
-    private List<Long> relatedProposals(long id, List<Long> phases, List<Long> milestones, boolean terminal) {
-        return Stream.concat(proposals(TYPE, id, terminal), Stream.concat(
-            phases.stream().flatMap(phase -> proposals("PHASE", phase, terminal)),
-            milestones.stream().flatMap(milestone -> proposals("MILESTONE", milestone, terminal))))
-            .distinct().toList();
-    }
-
-    private Stream<Long> proposals(String type, long id, boolean terminal) {
-        return (terminal ? pending.terminal(type, id) : pending.references(type, id)).stream();
     }
 
     private static List<PreviewRefVO> taskRefs(List<AffectedTask> tasks) {

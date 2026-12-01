@@ -1,0 +1,18 @@
+[
+  {
+    "width": 1366,
+    "hoverFine": true,
+    "idle": "0",
+    "hovered": "1",
+    "focused": "1",
+    "menu": true
+  },
+  {
+    "width": 1440,
+    "hoverFine": true,
+    "idle": "0",
+    "hovered": "1",
+    "focused": "1",
+    "menu": true
+  }
+]

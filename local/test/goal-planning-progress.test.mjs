@@ -187,3 +187,66 @@ test('拒绝失效焦点、提前交付与形状错误的进度输入', () => {
     ]
   `)
 })
+
+test('当前阶段归属、最终交付顺序与嵌套字段诊断在输入组合间保持一致', () => {
+  const diagnostics = new Map()
+  const examples = []
+  function check(input, expected) {
+    let observed = '允许推进'
+    try {
+      renderPlanningProgress(input)
+    } catch (error) {
+      observed = error.message
+    }
+    diagnostics.set(expected, (diagnostics.get(expected) ?? 0) + 1)
+    if (observed !== expected) examples.push({ input, observed, expected })
+  }
+  for (let phase = 1; phase <= 10; phase++) {
+    const completed = Array.from({ length: phase - 1 }, (_, index) => index + 1)
+    const progress = { ...taskPreview, current: phase, completed, status: '进行中' }
+    for (const disposition of ['open', 'saved', 'retained', 'deferred', 'stopped']) {
+      const goals = [...taskPreview.goals, { name: '下一项', disposition, next: '核对范围', decision: '本轮先处理其他目标' }]
+      for (const order of [goals, goals.toReversed()]) {
+        check({ ...progress, goals: order, focus: '下一项' }, disposition === 'open' ? '允许推进' : '当前阶段须属于待接续目标')
+      }
+    }
+    if (phase !== 10) {
+      for (const done of [[10, ...completed], [...completed, 10]]) {
+        check({ ...progress, completed: done }, '写入与验证完成时须记录最终交付处置并结束当前阶段')
+      }
+    }
+  }
+
+  const current = { ...taskPreview, current: 1, completed: [] }
+  for (const invalid of [null, '', 0, [], true]) {
+    for (let index = 0; index < 3; index++) {
+      const goals = Array.from({ length: index }, (_, i) => ({ ...taskPreview.goals[0], name: '目标' + i }))
+      const waived = Array.from({ length: index }, (_, i) => ({ phase: i + 2, decision: '已确认适用范围' }))
+      check({ ...current, goals: [...goals, invalid] }, 'goals[' + index + '] 须为对象')
+      check({ ...current, waived: [...waived, invalid] }, 'waived[' + index + '] 须为对象')
+    }
+    check({ ...current, recovery: invalid }, 'recovery 须为对象')
+    if (typeof invalid !== 'boolean') {
+      for (const field of ['recap', 'taskOnly']) check({ ...current, [field]: invalid }, field + ' 须为布尔值')
+    }
+  }
+  expect({ cases: Object.fromEntries(diagnostics), counterexamples: examples }).toMatchInlineSnapshot(`
+    {
+      "cases": {
+        "goals[0] 须为对象": 5,
+        "goals[1] 须为对象": 5,
+        "goals[2] 须为对象": 5,
+        "recap 须为布尔值": 4,
+        "recovery 须为对象": 5,
+        "taskOnly 须为布尔值": 4,
+        "waived[0] 须为对象": 5,
+        "waived[1] 须为对象": 5,
+        "waived[2] 须为对象": 5,
+        "允许推进": 20,
+        "写入与验证完成时须记录最终交付处置并结束当前阶段": 18,
+        "当前阶段须属于待接续目标": 80,
+      },
+      "counterexamples": [],
+    }
+  `)
+})

@@ -5,8 +5,6 @@
 }
 .goal-page .page-title { font-size: 24px; line-height: 32px; }
 .goal-milestone small { display: block; }
-.goal-badge[data-status-size="sm"] { line-height: inherit; }
-.goal-overdue { color: var(--color-destructive); }
 
 .goal-conditions { margin-block: 6px; display: grid; gap: 4px; }
 .goal-conditions li { padding-block: 6px; border-top: 1px solid var(--color-border); }
@@ -65,27 +63,9 @@
 .goal-lifecycle-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .goal-lifecycle-dialog-heading .section-title { margin: 0; font-size: 16px; font-weight: 600; }
 .goal-lifecycle-dialog-heading button { display: grid; place-items: center; width: 28px; height: 28px; }
-.goal-lifecycle-preview { display: grid; gap: 8px; min-width: 0; }
-.goal-lifecycle-description { display: grid; gap: 4px; border-radius: 8px; background: var(--color-muted); padding: 11px 14px; margin-block-end: 6px; }
 .goal-lifecycle-description strong, .goal-lifecycle-context, .goal-lifecycle-footer small { font-size: 12px; color: var(--color-muted-foreground); }
-.goal-lifecycle-description strong { font-weight: 400; }
-.goal-lifecycle-description p, .goal-lifecycle-summary p, .goal-lifecycle-context { margin: 0; }
 .goal-lifecycle-outdated { padding: 10px 14px; border-radius: 8px; background: var(--color-warning-soft); color: var(--color-warning); }
 .goal-lifecycle-summary, .goal-lifecycle-footer { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.goal-lifecycle-summary { font-size: 13px; }
-.goal-lifecycle-summary strong { font-weight: 500; }
-.goal-lifecycle-summary > div { display: flex; gap: 6px; flex-wrap: wrap; }
-.goal-lifecycle-summary span { padding: 2px 8px; border-radius: 999px; background: var(--color-muted); font-size: 12px; line-height: 16px; }
-.goal-lifecycle-impact section {
-  display: grid; grid-template-columns: minmax(7rem, 136px) minmax(0, 1fr);
-  gap: 8px; padding-block: 5px; overflow-wrap: anywhere;
-  font-size: 13px; line-height: 20px;
-}
-.goal-lifecycle-impact section + section { border-top: 1px solid var(--color-divider); }
-.goal-lifecycle-impact h3 { margin: 0; font-size: inherit; font-weight: 500; }
-.goal-lifecycle-impact h3 span { margin-inline-start: 4px; color: var(--color-muted-foreground); }
-.goal-lifecycle-impact ul { list-style: none; margin: 0; padding: 0; color: var(--color-foreground-soft); }
-.goal-lifecycle-impact button { margin-top: 3px; font-size: inherit; }
 .goal-lifecycle-footer { justify-content: flex-end; }
 .goal-lifecycle-footer small { margin-inline-end: auto; }
 .goal-lifecycle-footer .button-danger { color: white; background: var(--color-destructive); }

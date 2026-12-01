@@ -1,6 +1,3 @@
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../../app/service-health';
-import { useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, AlertDialogTrigger,
@@ -9,10 +6,10 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useGoalLifecycle } from '../api/lifecycle';
 import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
-import { useGoalMenuDialog, type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
+import { type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
+import { useGoalTransition } from './useGoalTransition';
 import { goalPendingChangeLabels, lifecycleActions, type LifecycleAction, type LifecycleImpact, type LifecycleTarget } from '../types/lifecycle';
 
 type Props = { goalId: string; target: LifecycleTarget; allowed: readonly string[]; onApplied?: (message: string) => void };
@@ -26,8 +23,6 @@ export function goalLifecycleMenuEntries({ goalId, target, allowed, onApplied }:
   }));
 }
 
-type Preview = { data: LifecycleImpact; version: number };
-
 export function GoalLifecycleActions({ goalId, target, allowed, onApplied }: Props) {
   const available = actions.filter(action => allowed.includes(action));
   if (available.length === 0) return null;
@@ -38,87 +33,32 @@ export function GoalLifecycleActions({ goalId, target, allowed, onApplied }: Pro
 
 function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit<Props, 'allowed'> & { action: LifecycleAction; menu?: GoalMenuDialog }) {
   const api = useGoalLifecycle(goalId);
-  const idempotency = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [preview, setPreview] = useState<Preview>();
-  const [outdated, setOutdated] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const recovery = useWriteReadBack(api.currentDetail);
-  const original = useRef<{ version: number; basis: string | undefined }>(undefined);
-  const uncertain = isUncertainWrite(error);
   const destructive = action === 'CANCEL';
   const verb = lifecycleActions[action];
   const object = target.kind === 'goal' ? '目标' : '里程碑';
-  const name = preview && ('goal' in preview.data ? preview.data.goal.name : preview.data.milestone.name) || target.name;
-
-  async function prepare(latest = false) {
-    setRefreshing(true);
-    setError(undefined);
-    setPreview(undefined);
-    try {
-      let version = latest ? await api.currentVersion(target) : target.version;
-      let data;
-      try {
-        data = await api.preview(target, action, version);
-      } catch (failure) {
-        if (latest || !(failure instanceof ProblemError) || failure.problem.code !== 'VERSION_CONFLICT') throw failure;
-        version = await api.currentVersion(target);
-        data = await api.preview(target, action, version);
-      }
-      setPreview({ data, version });
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
-  async function confirm() {
-    if (disconnected || recovery.required || !preview) return;
-    setError(undefined);
-    setBusy(true);
-    const { version, basis } = original.current ?? { version: preview?.version ?? target.version, basis: preview?.data.previewBasis };
-    try {
-      await api.apply(target, action, version, idempotency.headers({ action, version, basis }).headers, basis);
-      setOpen(false);
-      menu?.close();
-      idempotency.clear();
-      const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
-      onApplied?.('已' + verb + label + '「' + name + '」');
-    } catch (failure) {
-      original.current = isUncertainWrite(failure) ? { version, basis } : undefined;
-      recovery.requireFor(failure);
-      if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
-        idempotency.clear();
-        setOutdated(true);
-        setPreview(undefined);
-      } else {
-        setError(failure);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function onToggle(next: boolean) {
-    if (!next && (busy || refreshing)) return;
-    setOpen(next);
-    if (next) {
-      original.current = undefined;
-      recovery.clear();
-      setOutdated(false);
-      setError(undefined);
-      void prepare();
-    } else {
-      menu?.close();
-      idempotency.clear();
-    }
-  }
-
-  useGoalMenuDialog(menu, () => onToggle(true));
+  const nameFor = (data?: LifecycleImpact) => data && ('goal' in data ? data.goal.name : data.milestone.name) || target.name;
+  const { open, toggle: onToggle, loading: refreshing, saving: busy, preview, stale: outdated, error, recovery,
+    disconnected, uncertain, prepare, confirm } = useGoalTransition({
+      target, menu, readLatest: api.currentDetail,
+      previewAction: async latest => {
+        let version = latest ? await api.currentVersion(target) : target.version;
+        let data;
+        try {
+          data = await api.preview(target, action, version);
+        } catch (failure) {
+          if (latest || !(failure instanceof ProblemError) || failure.problem.code !== 'VERSION_CONFLICT') throw failure;
+          version = await api.currentVersion(target);
+          data = await api.preview(target, action, version);
+        }
+        return { target: { ...target, version }, data };
+      },
+      apply: ({ version, basis }, headers) => api.apply(target, action, version, headers, basis),
+      applied: ({ data }) => {
+        const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
+        onApplied?.('已' + verb + label + '「' + nameFor(data) + '」');
+      },
+    });
+  const name = nameFor(preview);
   const Title = destructive ? AlertDialogTitle : DialogTitle;
   const Description = destructive ? AlertDialogDescription : DialogDescription;
   const trigger = !menu && <Button type="button" data-action={action.toLowerCase()}
@@ -149,7 +89,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       </div>}
       {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
       <Feedback error={recovery.error} />
-      {preview && <LifecycleImpactContent data={preview.data} action={action} />}
+      {preview && <LifecycleImpactContent data={preview} action={action} />}
     </div>
     <footer className="goal-lifecycle-footer">
       {destructive

@@ -29,7 +29,7 @@ import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type Execut
 import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage,
   isDeletedResource, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, displayTimelineRange, formatLocal } from '../../../lib/business-time';
-import type { Problem } from '../../../types/api';
+import type { ApiResponse, Problem } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { useGetDayReview } from '../../dayreview/api/dayreview';
@@ -42,6 +42,16 @@ type Owner = { item: DayPlanItemVO; activity?: never } | { activity: UnplannedAc
 
 function actionVersion(baseVersion: number) {
   return versionedActionSchema.parse({ baseVersion });
+}
+
+function deleteExecutionFact(
+  title: string, content: ReactNode, remove: (headers: HeadersInit) => Promise<unknown>, afterSave: () => void,
+): DayForm {
+  return {
+    title, content, afterSave, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
+    confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
+    submit: (_, key) => remove(idempotencyHeaders(key)),
+  };
 }
 
 function executionCommand<Payload>(endpoint: api.ExecutionWrite<Payload, unknown>, payload: (data: DayFields) => Payload | null) {
@@ -126,31 +136,34 @@ function executionConflictValue(value: unknown) {
   return field?.text ?? field?.integer?.toString() ?? field?.reference?.id ?? '';
 }
 
-async function readTimerSegment(read: () => ReturnType<typeof api.readStopTimerResult>) {
+async function readTimerReceipt(read: () => Promise<ApiResponse<ExecutionSegmentVO | null>>,
+  matches: (segment: ExecutionSegmentVO) => boolean, mismatchMessage: string) {
+  let result: ExecutionSegmentVO | null;
   try {
-    return (await read()).data.data;
+    result = (await read()).data.data;
   } catch (failure) {
     if (isDeletedResource(failure)) {
       return 'segment-deleted' as const;
     }
     throw failure;
   }
+  if (!result) return false;
+  if (!matches(result)) throw new Error(mismatchMessage);
+  return true;
 }
 
 function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields) => ReturnType<typeof stopTimerSchema.parse>) {
+  const operation = api.stopTimer(segment.segmentId);
   return {
     refreshAfterConflict: true,
     timerReceipt: true as const,
-    submit: (data: DayFields, key: string) => api.stopTimer(segment.segmentId, payload(data), idempotencyHeaders(key)),
-    readResult: async (data: DayFields, key: string) => {
-      const result = await readTimerSegment(() => api.readStopTimerResult(segment.segmentId, payload(data), idempotencyHeaders(key)));
-      if (!result || result === 'segment-deleted') return result ?? false;
-      if (result.segmentId !== segment.segmentId || result.businessDate !== segment.businessDate
-        || result.ownerId !== segment.ownerId || result.ownerType !== segment.ownerType || result.state !== 'ENDED') {
-        throw new Error('停止计时的执行时段还无法核实，请重新读取。');
-      }
-      return true;
-    },
+    submit: (data: DayFields, key: string) => operation.write(payload(data), idempotencyHeaders(key)),
+    readResult: (data: DayFields, key: string) => readTimerReceipt(
+      () => operation.receipt(payload(data), idempotencyHeaders(key)),
+      result => result.segmentId === segment.segmentId && result.businessDate === segment.businessDate
+        && result.ownerId === segment.ownerId && result.ownerType === segment.ownerType && result.state === 'ENDED',
+      '停止计时的执行时段还无法核实，请重新读取。',
+    ),
   };
 }
 
@@ -321,6 +334,48 @@ type ScheduleTimerOwner = {
   schedule: { name: string; activityTagId: string; range: TimeRange };
 };
 
+type ExecutionTarget = { id: string; version: number };
+
+function scheduleActivitySession(date: string, schedule: ScheduleTimerOwner['schedule'], owner?: ExecutionTarget) {
+  let current = owner;
+  const key = crypto.randomUUID();
+  return {
+    get current() { return current; },
+    async resolve() {
+      if (!current) {
+        const activity = await api.ensureScheduleActivity(date, {
+          activityTagId: schedule.activityTagId, timeRange: schedule.range,
+        }, idempotencyHeaders(key));
+        current = { id: activity.unplannedActivityId, version: activity.version };
+      }
+      return current;
+    },
+  };
+}
+
+function useExecutionNoteWorkspace(parts: readonly string[]) {
+  const workspace = useDayWorkspace();
+  const previousWorkspace = useRef(workspace);
+  useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
+  const retained = workspace ?? previousWorkspace.current;
+  return { workspace, retained, draftKey: JSON.stringify([retained, ...parts]) };
+}
+
+type NoteSave = Parameters<typeof InlineNote>[0]['save'];
+
+function executionNoteSave(run: (form: DayForm) => void,
+  write: api.ExecutionWrite<ReturnType<typeof updatePlanItemExecutionSchema.parse>, unknown>,
+  schedule = false,
+): NoteSave {
+  return (text, baseVersion, handleProblem, afterSave, restoreFocus) => run({
+    title: '编辑执行备注', submitLabel: '保存',
+    ...(schedule ? { refreshAfterConflict: true } : {}),
+    ...executionCommand(write, () => (schedule ? updateUnplannedActivitySchema : updatePlanItemExecutionSchema)
+      .parse({ baseVersion, note: text || null })),
+    handleProblem, afterSave, restoreFocus,
+  });
+}
+
 type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
   date: string;
   dayRelation: BusinessDayVO['relation'];
@@ -358,10 +413,16 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     : resumeRequired ? '确认恢复后开始计时' : startBlock?.reason;
   function start() {
     if (!schedule && (version == null || !ownerId)) return;
-    let owner = ownerId && version != null ? { id: ownerId, version } : undefined;
-    const resolveKey = crypto.randomUUID();
+    const owner = ownerId && version != null ? { id: ownerId, version } : undefined;
+    const session = schedule && scheduleActivitySession(date, schedule, owner);
     const stop = running ? { stopRunningSegmentId: running.segmentId } : {};
     const resumePayload = resume ? { resumeExecution: true } : {};
+    function timerAttempt({ id, version }: { id: string; version: number }) {
+      const base = { baseVersion: version, ...stop };
+      return item
+        ? { endpoint: api.startPlanItemTimer(id), payload: startPlanItemTimerSchema.parse({ ...base, ...resumePayload }) }
+        : { endpoint: api.startUnplannedActivityTimer(id), payload: startUnplannedActivityTimerSchema.parse(base) };
+    }
     const previousStart = running && (runningZone ? displayBusinessTime(running.startedAt, runningZone) : running.startedAt);
     const form: DayForm = {
       title: running ? '停止并开始' : resume ? '恢复执行并开始计时' : '开始计时',
@@ -372,31 +433,21 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
         {plannedRange && `（计划 ${displayRange(plannedRange, zone)}）`}的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,
       submit: async (_, key) => {
-        if (!owner && schedule) {
-          const ensured = await api.ensureScheduleActivity(date, { activityTagId: schedule.activityTagId, timeRange: schedule.range },
-            idempotencyHeaders(resolveKey));
-          owner = { id: ensured.unplannedActivityId, version: ensured.version };
-        }
-        if (!owner) return;
-        const payload = { baseVersion: owner.version, ...stop };
-        return item
-          ? api.startPlanItemTimer(owner.id, startPlanItemTimerSchema.parse({ ...payload, ...resumePayload }), idempotencyHeaders(key))
-          : api.startUnplannedActivityTimer(owner.id, startUnplannedActivityTimerSchema.parse(payload), idempotencyHeaders(key));
+        const target = session ? await session.resolve() : owner;
+        if (!target) return;
+        const { endpoint, payload } = timerAttempt(target);
+        return endpoint.write(payload, idempotencyHeaders(key));
       },
       readResult: async (_, key) => {
-        const attemptedOwner = owner;
+        const attemptedOwner = session ? session.current : owner;
         if (!attemptedOwner) return false;
-        const headers = idempotencyHeaders(key);
-        const payload = { baseVersion: attemptedOwner.version, ...stop };
-        const segment = await readTimerSegment(() => item
-          ? api.readStartPlanItemTimerResult(attemptedOwner.id, { ...payload, ...resumePayload }, headers)
-          : api.readStartUnplannedActivityTimerResult(attemptedOwner.id, payload, headers));
-        if (!segment || segment === 'segment-deleted') return segment ?? false;
-        if (!segment.segmentId || segment.ownerId !== attemptedOwner.id || segment.ownerType !== ownerType
-          || (segment.ownerBusinessDate ?? segment.businessDate) !== date) {
-          throw new Error('开始计时的执行时段还无法核实，请重新读取。');
-        }
-        return true;
+        const { endpoint, payload } = timerAttempt(attemptedOwner);
+        return readTimerReceipt(
+          () => endpoint.receipt(payload, idempotencyHeaders(key)),
+          segment => Boolean(segment.segmentId) && segment.ownerId === attemptedOwner.id && segment.ownerType === ownerType
+            && (segment.ownerBusinessDate ?? segment.businessDate) === date,
+          '开始计时的执行时段还无法核实，请重新读取。',
+        );
       },
     };
     if (running || resume) openForm(form);
@@ -455,33 +506,19 @@ type ScheduleDetailsProps = Omit<TimerProps, 'item' | 'activity' | 'schedule'> &
 
 export function ScheduleActivityDetails({ schedule, activity, date, draftId, headingRef, close, timerDisabled,
   zone, running, runningZone, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
-  const workspace = useDayWorkspace();
-  const previousWorkspace = useRef(workspace);
-  useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
+  const { workspace, retained: noteWorkspace, draftKey } = useExecutionNoteWorkspace(['SCHEDULE_ACTIVITY', date, draftId]);
   const noteId = useId();
-  const noteWorkspace = workspace ?? previousWorkspace.current;
-  const noteDraftKey = JSON.stringify([noteWorkspace, 'SCHEDULE_ACTIVITY', date, draftId]);
   const editable = Boolean(noteWorkspace) && (!activity || activity.allowedActions.includes('EDIT')) && !activity?.note?.voided;
   const activeRunning = running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity?.unplannedActivityId ? running : undefined;
 
-  function saveNote(text: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) {
-    let owner = activity;
-    const resolveKey = crypto.randomUUID();
-    const write: api.ExecutionWrite<ReturnType<typeof updateUnplannedActivitySchema.parse>, UnplannedActivityVO> = {
-      write: async (payload, headers) => {
-        owner ??= await api.ensureScheduleActivity(date, { activityTagId: schedule.activityTagId, timeRange: schedule.range },
-          idempotencyHeaders(resolveKey));
-        return api.updateUnplannedActivity(owner.unplannedActivityId).write(payload, headers);
-      },
-      readResult: (payload, headers) => owner
-        ? api.updateUnplannedActivity(owner.unplannedActivityId).readResult(payload, headers) : Promise.resolve(false),
-    };
-    run({
-      title: '编辑执行备注', submitLabel: '保存', refreshAfterConflict: true,
-      ...executionCommand(write, () => updateUnplannedActivitySchema.parse({ baseVersion, note: text || null })),
-      handleProblem, afterSave, restoreFocus,
-    });
-  }
+  const saveNote: NoteSave = (...args) => {
+    const session = scheduleActivitySession(date, schedule, activity && { id: activity.unplannedActivityId, version: activity.version });
+    executionNoteSave(run, {
+      write: async (payload, headers) => api.updateUnplannedActivity((await session.resolve()).id).write(payload, headers),
+      readResult: (payload, headers) => session.current
+        ? api.updateUnplannedActivity(session.current.id).readResult(payload, headers) : Promise.resolve(false),
+    }, true)(...args);
+  };
 
   return <section className="panel day-selected-item day-compact-detail" data-day-plan="true">
     <header className="day-compact-heading">
@@ -502,7 +539,7 @@ export function ScheduleActivityDetails({ schedule, activity, date, draftId, hea
       </div>}
       <div role="region" aria-label="备注" className="day-compact-note day-note">
         <div className="day-compact-note-heading">{editable ? <label htmlFor={noteId}>备注</label> : <span>备注</span>}</div>
-        <div><InlineNote key={noteDraftKey} draftKey={noteDraftKey} note={activity?.note} version={activity?.version ?? 0}
+        <div><InlineNote key={draftKey} draftKey={draftKey} note={activity?.note} version={activity?.version ?? 0}
           zone={zone} fieldId={noteId} editable={editable} disabled={commandsDisabled || !workspace} save={saveNote} /></div>
       </div>
       {activity && <RecordedExecution segments={activity.segments} actualSeconds={activity.actualSeconds} zone={zone} />}
@@ -566,7 +603,9 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const isVoid = !!activity?.voided;
   const id = item?.planItemId ?? activity!.unplannedActivityId;
   const ownerName = item?.title ?? activity!.name;
-  const activeRunning = running?.ownerId === id && running.ownerType === (item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY') ? running : undefined;
+  const ownerType = item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY';
+  const activeRunning = running?.ownerId === id && running.ownerType === ownerType ? running : undefined;
+  const noteFact = api.noteFact(ownerType, id, version);
   const status = item?.execution.status;
   const executionRestrictionId = useId();
   const compactNoteId = useId();
@@ -588,11 +627,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     : executionDependencyMessage(item?.executionDependencies ?? activity?.executionDependencies);
   const [completion, setCompletion] = useState<TaskCompletionAction>();
   const [noteDirty, setNoteDirty] = useState(false);
-  const workspace = useDayWorkspace();
-  const previousWorkspace = useRef(workspace);
-  useLayoutEffect(() => { if (workspace) previousWorkspace.current = workspace; }, [workspace]);
-  const noteWorkspace = workspace ?? previousWorkspace.current;
-  const noteDraftKey = JSON.stringify([noteWorkspace, item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY', id]);
+  const { workspace, retained: noteWorkspace, draftKey: noteDraftKey } = useExecutionNoteWorkspace([ownerType, id]);
   const { toast, showToast, dismissToast } = useDesignToast();
   const [dispositionPending, setDispositionPending] = useState(false);
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
@@ -616,26 +651,13 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     showToast({ kind: 'success', message });
   }
 
-  function editNote(text: string, baseVersion: number, handleProblem: NonNullable<DayForm['handleProblem']>, afterSave: () => void, restoreFocus: () => void) {
-    run({
-      title: '编辑执行备注', submitLabel: '保存',
-      ...executionCommand(executionWrite, () => updatePlanItemExecutionSchema.parse({ baseVersion, note: text || null })),
-      handleProblem,
-      afterSave,
-      restoreFocus,
-    });
-  }
+  const editNote = executionNoteSave(run, executionWrite);
 
   function noteAction() {
     const restore = note?.voided;
     run({
       title: restore ? '撤销备注作废' : '作废备注', submitLabel: restore ? '撤销作废' : '作废备注',
-      submit: (_, key) => {
-        const request = idempotencyHeaders(key);
-        const payload = actionVersion(version);
-        if (item) return restore ? api.restorePlanItemNote(id, payload, request) : api.voidPlanItemNote(id, payload, request);
-        return restore ? api.restoreUnplannedActivityNote(id, payload, request) : api.voidUnplannedActivityNote(id, payload, request);
-      },
+      submit: (_, key) => noteFact.setVoided(!restore, actionVersion(version), idempotencyHeaders(key)),
     });
   }
 
@@ -837,8 +859,8 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       title: restore ? '撤销执行时段作废' : '作废执行时段', submitLabel: restore ? '确认撤销作废' : '确认作废',
       danger: !restore,
       content: <p>{ownerName} · {displayTime(segment.startedAt, segmentZone)}—{segment.endedAt ? displayTime(segment.endedAt, segmentZone) : '计时中'}</p>,
-      submit: (_, key) => restore ? api.restoreExecutionSegment(segment.segmentId, actionVersion(segment.version), idempotencyHeaders(key))
-        : api.voidExecutionSegment(segment.segmentId, actionVersion(segment.version), idempotencyHeaders(key)),
+      submit: (_, key) => api.segmentFact(segment.segmentId, segment.version)
+        .setVoided(!restore, actionVersion(segment.version), idempotencyHeaders(key)),
     });
   }
 
@@ -846,30 +868,26 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     if (!segment.endedAt) return;
     const range = displayRange({ startAt: segment.startedAt, endAt: segment.endedAt }, segmentZone);
     const duration = displayDuration((Date.parse(segment.endedAt) - Date.parse(segment.startedAt)) / 1000);
-    openForm({
-      title: '永久删除执行时段？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
-      content: <><div className="day-delete-fact"><span>执行时段</span>
+    openForm(deleteExecutionFact(
+      '永久删除执行时段？',
+      <><div className="day-delete-fact"><span>执行时段</span>
         <p>{ownerName} · {showDate(segment.businessDate)} {range}（{duration}{segment.voided ? '，已作废' : ''}）</p></div>
         <p className="muted">删除该时段及其修改记录与目标归属，只保留不含被删内容的操作记录。
           {segment.voided ? '该时段已作废，实际耗时不变。' : '实际耗时与统计将重新计算。'}</p></>,
-      submit: (_, key) => api.deleteExecutionSegment(segment.segmentId, segment.version, idempotencyHeaders(key)),
-      afterSave: () => { reportDeletion('已永久删除执行时段 ' + range); },
-    });
+      api.segmentFact(segment.segmentId, segment.version).remove,
+      () => reportDeletion('已永久删除执行时段 ' + range),
+    ));
   }
 
   function deleteNote() {
-    openForm({
-      title: '永久删除备注？', submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
-      content: <><div className="day-delete-fact"><span>备注</span><p>{note?.text}</p></div>
+    openForm(deleteExecutionFact(
+      '永久删除备注？',
+      <><div className="day-delete-fact"><span>备注</span><p>{note?.text}</p></div>
         <p className="muted">{item ? '只删除这条备注及其修改记录，计划项的其他记录不变。'
           : '只删除这条备注及其修改记录，活动的其他记录不变。'}只保留不含被删内容的操作记录。</p></>,
-      submit: (_, key) => item
-        ? api.deletePlanItemNote(id, version, idempotencyHeaders(key))
-        : api.deleteUnplannedActivityNote(id, version, idempotencyHeaders(key)),
-      afterSave: () => { reportDeletion('已永久删除备注'); },
-    });
+      noteFact.remove,
+      () => reportDeletion('已永久删除备注'),
+    ));
   }
 
   function activityAction() {
@@ -877,8 +895,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       title: isVoid ? '撤销活动作废' : '作废计划外活动', submitLabel: isVoid ? '确认撤销作废' : '确认作废',
       danger: !isVoid,
       content: <p>「{ownerName}」{isVoid ? '及随活动作废的时段将恢复。' : '及其有效时段将作废。'}</p>,
-      submit: (_, key) => isVoid ? api.restoreUnplannedActivity(id, actionVersion(version), idempotencyHeaders(key))
-        : api.voidUnplannedActivity(id, actionVersion(version), idempotencyHeaders(key)),
+      submit: (_, key) => api.setActivityVoided(id, !isVoid, actionVersion(version), idempotencyHeaders(key)),
     });
   }
 
@@ -1376,19 +1393,18 @@ function QuickFeedback({ item, commandsDisabled, openForm, run, reportDeletion }
 
   function deleteFeedback(row: QuickFeedbackVO) {
     const label = quickFeedbackLabels[row.kind];
-    openForm({
-      title: `永久删除快捷反馈「${label}」？`, submitLabel: '永久删除', danger: true, refreshAfterConflict: true,
-      confirmationNote: '永久删除不能撤销', dialogClassName: 'day-permanent-delete',
-      content: <>
+    openForm(deleteExecutionFact(
+      `永久删除快捷反馈「${label}」？`,
+      <>
         {(row.reconsiderDate || row.reasonableMinutes != null) && <div className="day-delete-fact">
           <span>附加信息</span>
           <p>{row.reconsiderDate ? '重新考虑日期 ' + showDate(row.reconsiderDate) : `合理时长 ${row.reasonableMinutes} 分钟`}</p>
         </div>}
         <p className="muted">删除这条已作废的反馈及其附加信息，只保留不含被删内容的操作记录。</p>
       </>,
-      submit: (_, key) => api.deleteQuickFeedback(row.quickFeedbackId, row.version, idempotencyHeaders(key)),
-      afterSave: () => { reportDeletion(`已永久删除快捷反馈「${label}」`); },
-    });
+      headers => api.deleteQuickFeedback(row.quickFeedbackId, row.version, headers),
+      () => reportDeletion(`已永久删除快捷反馈「${label}」`),
+    ));
   }
 
   function toggle(kind: QuickFeedbackKind, active?: QuickFeedbackVO) {

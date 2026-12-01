@@ -10,6 +10,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,9 +21,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.sqlite.SQLiteConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -219,8 +225,10 @@ class ExecutionContractTest {
                 """));
     }
 
-    @Test
-    void permanentExecutionDeletesUpdateOnlyTheAffectedConfirmedReviews() throws Exception {
+    @ParameterizedTest(name = "计划日后 {0} 天执行 {1} 分钟")
+    @MethodSource("reviewDeletionTraces")
+    void permanentExecutionDeletesUpdateOnlyTheAffectedConfirmedReviews(int daysLater, int durationMinutes)
+        throws Exception {
         initializeWorkspace("UTC");
         String task = createReviewTask();
         String item = "/api/plan-items/" + publishTask(task.substring(task.lastIndexOf('/') + 1));
@@ -242,34 +250,35 @@ class ExecutionContractTest {
         String previewPath = cascadePath + "/deletion-preview";
         JsonNode preview = send(post(previewPath), previewPath, "cascade-preview", "").body().path("data");
 
-        String actualDay = "/api/days/2026-11-20";
+        LocalDate actualDate = LocalDate.of(2026, 11, 19).plusDays(daysLater);
+        String actualDay = "/api/days/" + actualDate;
         String unrelated = "/api/days/2026-11-18";
-        JsonNode ended = finishCrossDayTimer(item, planNote.path("version").asLong());
+        JsonNode ended = finishCrossDayTimer(item, planNote.path("version").asLong(), actualDate, durationMinutes);
         String segment = SEGMENT + ended.path("segmentId").asString();
 
         List<Object> observed = new ArrayList<>();
         observed.add(confirmReviews(List.of(DAY, actualDay, unrelated)));
         observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
-        clockAt("2026-11-20T10:31:00Z");
+        clockAt(actualDate + "T10:31:00Z");
         long version = ended.path("version").asLong();
         observed.add(deleteResult(segment, version, "delete-cross-day"));
         observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
-        clockAt("2026-11-20T10:32:00Z");
+        clockAt(actualDate + "T10:32:00Z");
         observed.add(deleteResult(segment, version, "delete-cross-day"));
         observed.add(reviewState(actualDay));
 
         String feedbackPath = "/api/quick-feedback/" + feedback.path("quickFeedbackId").asString();
         observed.add(deleteResult(feedbackPath, feedback.path("version").asLong(), "delete-feedback"));
         observed.add(reviewState(DAY));
-        clockAt("2026-11-20T10:33:00Z");
+        clockAt(actualDate + "T10:33:00Z");
         long itemVersion = day().path("items").path(0).path("execution").path("version").asLong();
         observed.add(deleteResult(execution + "/note", itemVersion, "delete-plan-note"));
         observed.add(reviewState(DAY));
-        clockAt("2026-11-20T10:34:00Z");
+        clockAt(actualDate + "T10:34:00Z");
         String activityNote = ACTIVITY + activity.path("unplannedActivityId").asString() + "/note";
         observed.add(deleteResult(activityNote, activity.path("version").asLong(), "delete-activity-note"));
         observed.add(reviewState(DAY));
-        clockAt("2026-11-20T10:35:00Z");
+        clockAt(actualDate + "T10:35:00Z");
         observed.add(send(delete(cascadePath).param("baseVersion", voided.path("version").asString())
             .param("previewBasis", preview.path("previewBasis").asString()), cascadePath, "delete-cascade", "")
             .status());
@@ -279,31 +288,38 @@ class ExecutionContractTest {
         assertThat(json.readTree(json.writeValueAsString(observed))).isEqualTo(json.readTree("""
             [
               [201,201,201],
-              [["2026-11-20T10:30:00Z",false,"-",0],["2026-11-20T10:30:00Z",false,"-",1800],
-               ["2026-11-20T10:30:00Z",false,"-",0]],
+              [["%1$sT10:30:00Z",false,"-",0],["%1$sT10:30:00Z",false,"-",%2$d],
+               ["%1$sT10:30:00Z",false,"-",0]],
               [200,"SUCCESS"],
-              [["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],
-               ["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],["2026-11-20T10:30:00Z",false,"-",0]],
-              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],
-              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:32:00Z",0],
-              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:33:00Z",0],
-              [200,"SUCCESS"],["2026-11-20T10:30:00Z",true,"2026-11-20T10:34:00Z",0],
-              200,[["2026-11-20T10:30:00Z",true,"2026-11-20T10:35:00Z",0],
-                   ["2026-11-20T10:30:00Z",true,"2026-11-20T10:31:00Z",0],["2026-11-20T10:30:00Z",false,"-",0]],
+              [["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],
+               ["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],["%1$sT10:30:00Z",false,"-",0]],
+              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],
+              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:32:00Z",0],
+              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:33:00Z",0],
+              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:34:00Z",0],
+              200,[["%1$sT10:30:00Z",true,"%1$sT10:35:00Z",0],
+                   ["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],["%1$sT10:30:00Z",false,"-",0]],
               ["2026-11-19 DELETE_EXECUTION_SEGMENT","2026-11-19 DELETE_QUICK_FEEDBACK",
                "2026-11-19 DELETE_PLAN_ITEM_NOTE","2026-11-19 DELETE_UNPLANNED_ACTIVITY_NOTE",
-               "2026-11-19 DELETE_UNPLANNED_ACTIVITY","2026-11-20 DELETE_EXECUTION_SEGMENT"]
+               "2026-11-19 DELETE_UNPLANNED_ACTIVITY","%1$s DELETE_EXECUTION_SEGMENT"]
             ]
-            """));
+            """.formatted(actualDate, durationMinutes * 60)));
     }
 
-    private JsonNode finishCrossDayTimer(String item, long version) throws Exception {
-        clockAt("2026-11-20T10:00:00Z");
+    private static Stream<Arguments> reviewDeletionTraces() {
+        return Stream.of(1, 2, 5)
+            .flatMap(daysLater -> Stream.of(7, 30, 43).map(minutes -> Arguments.of(daysLater, minutes)));
+    }
+
+    private JsonNode finishCrossDayTimer(String item, long version, LocalDate date, int durationMinutes)
+        throws Exception {
+        LocalTime start = LocalTime.of(10, 30).minusMinutes(durationMinutes);
+        clockAt(date + "T" + start + ":00Z");
         String timerPath = item + "/timer";
         JsonNode timer = send(post(timerPath), timerPath, "start-cross-day", "{\"baseVersion\":" + version + "}")
             .body().path("data");
         String stop = SEGMENT + timer.path("segmentId").asString() + "/stop";
-        clockAt("2026-11-20T10:30:00Z");
+        clockAt(date + "T10:30:00Z");
         return send(post(stop), stop, "stop-cross-day", ZERO).body().path("data");
     }
 

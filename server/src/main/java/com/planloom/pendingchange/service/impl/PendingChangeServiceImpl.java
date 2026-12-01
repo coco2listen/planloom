@@ -79,7 +79,7 @@ public class PendingChangeServiceImpl implements PendingChangeService {
         Long targetId = proposal.targetId();
         PendingChange current = targetId == null ? null : mapper.pending(proposal.targetType(), targetId);
         if (targetId == null && proposal.supersedesId() != null) {
-            current = mapper.find(proposal.supersedesId());
+            current = mapper.selectById(proposal.supersedesId());
             if (current == null || !matchesNewProposal(current, proposal)) {
                 throw resolved();
             }
@@ -257,7 +257,7 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     }
 
     private PendingChange require(long id, boolean write) {
-        PendingChange change = mapper.find(id);
+        PendingChange change = mapper.selectById(id);
         if (change == null) {
             if (write && audit.deleted(RESOURCE, id)) {
                 throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该提议已永久删除");

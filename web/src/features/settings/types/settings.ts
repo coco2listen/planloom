@@ -22,6 +22,7 @@ export interface UpdateLaunchModeDTO {
 
 export interface AppShellVO {
   currentBusinessDate?: string;
+  runningTimerRevision?: string;
   pendingGoalChangeCount: number;
   pendingTaskChangeCount: number;
   pendingRuleChangeCount: number;

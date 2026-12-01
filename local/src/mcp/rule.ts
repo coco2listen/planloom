@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import {
-  registerCreateRuleTool, ruleProposalInput, ruleResponse, ruleScopeInput, ruleText,
+  registerCreateRuleTool, ruleResponse, ruleScopeInput, ruleText,
 } from "./rule-create.js";
-import { pendingChangeResponse } from "./pending-change-response.js";
+import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { ruleScopePreview, ruleStatusPreview } from "./rule-preview.js";
 import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
@@ -15,27 +15,18 @@ const ruleList = z.looseObject({
   statusCounts: z.looseObject({ active: version, expired: version, disabled: version }),
   newRuleProposals: z.array(pendingChangeResponse),
 });
-const scopeProposal = z.looseObject({
-  outcome: z.literal("PENDING_CHANGE"),
-  pendingChange: pendingChangeResponse.extend({
-    changeType: z.literal("RULE_SCOPE_CHANGE"),
-    ruleScopeChange: ruleScopePreview,
-  }),
-});
-const disableProposal = z.looseObject({
-  outcome: z.literal("PENDING_CHANGE"),
-  pendingChange: pendingChangeResponse.extend({
-    changeType: z.literal("RULE_DISABLE"),
-    ruleDisable: ruleStatusPreview,
-  }),
-});
-const enableProposal = z.looseObject({
-  outcome: z.literal("PENDING_CHANGE"),
-  pendingChange: pendingChangeResponse.extend({
-    changeType: z.literal("RULE_ENABLE"),
-    ruleEnable: ruleStatusPreview,
-  }),
-});
+const scopeProposal = pendingOutcome(pendingChangeResponse.extend({
+  changeType: z.literal("RULE_SCOPE_CHANGE"),
+  ruleScopeChange: ruleScopePreview,
+}));
+const disableProposal = pendingOutcome(pendingChangeResponse.extend({
+  changeType: z.literal("RULE_DISABLE"),
+  ruleDisable: ruleStatusPreview,
+}));
+const enableProposal = pendingOutcome(pendingChangeResponse.extend({
+  changeType: z.literal("RULE_ENABLE"),
+  ruleEnable: ruleStatusPreview,
+}));
 
 export function registerRuleTools(server: McpServer) {
   registerReadTool(server, "list_rules", {
@@ -67,7 +58,7 @@ export function registerRuleTools(server: McpServer) {
 
   registerWriteTool(server, "change_rule_scope", {
     description: "Propose replacing the goal set and business date range of an active rule for Web review. Use both dates as null for no date limit, and an empty goalIds array for global scope.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleScopeInput, ...ruleProposalInput }),
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleScopeInput, ...proposalMetadata }),
     outcome: "wrapped",
     request: ({ ruleId, ...body }) => ({
       path: `/api/rules/${ruleId}/scope`, method: "PUT", body, responses: { 202: scopeProposal },
@@ -76,7 +67,7 @@ export function registerRuleTools(server: McpServer) {
 
   registerWriteTool(server, "disable_rule", {
     description: "Propose disabling an active rule for Web review.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleProposalInput }),
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...proposalMetadata }),
     outcome: "wrapped",
     request: ({ ruleId, ...body }) => ({
       path: `/api/rules/${ruleId}/disable`, method: "POST", body, responses: { 202: disableProposal },
@@ -89,7 +80,7 @@ export function registerRuleTools(server: McpServer) {
       ruleId: id,
       baseVersion: version,
       goalIds: uniqueStrings(z.array(id).min(1)).optional(),
-      ...ruleProposalInput,
+      ...proposalMetadata,
     }),
     outcome: "wrapped",
     request: ({ ruleId, ...body }) => ({

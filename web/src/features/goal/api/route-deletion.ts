@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { ProblemError, request } from '../../../lib/http';
 import { getPlanningSpace } from '../../setup/api/setup';
 import type { TaskDetail } from '../../task/types/task';
@@ -42,9 +41,7 @@ function path(target: DeletionTarget) {
   return '/api/' + target.kind + 's/' + encodeURIComponent(target.id);
 }
 
-export function useRouteDeletion(goalId?: string) {
-  const cache = useQueryClient();
-
+export function routeDeletion(goalId?: string) {
   async function preview(target: DeletionTarget, signal: AbortSignal) {
     const [row, space] = await Promise.all([readTarget(target, signal), readSpace(signal)]);
 
@@ -88,11 +85,5 @@ export function useRouteDeletion(goalId?: string) {
     await request<null>(path(target) + '?' + parameters, { method: 'DELETE', headers });
   }
 
-  function reload() {
-    void cache.invalidateQueries({ queryKey: ['goals'] });
-    void cache.invalidateQueries({ queryKey: ['decisions'] });
-    void cache.invalidateQueries({ queryKey: ['app-shell'] });
-  }
-
-  return { preview, remove, reload, targetExists };
+  return { preview, remove, targetExists };
 }

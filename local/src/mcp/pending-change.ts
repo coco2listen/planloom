@@ -4,6 +4,8 @@ import { pendingChangeResponse, pendingChangeStatus, pendingChangeTargetType } f
 import { id, queryPath, text, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 
+const pendingChangeList = z.looseObject({ items: z.array(pendingChangeResponse), total: version, nextCursor: text.nullable() });
+
 export function registerPendingChangeTools(server: McpServer) {
   registerReadTool(server, "list_pending_changes", {
     description: "List pending changes newest first. Defaults to PENDING. A goal ID includes changes to the goal and its milestones.",
@@ -17,7 +19,7 @@ export function registerPendingChangeTools(server: McpServer) {
     }),
     request: args => ({
       path: queryPath("/api/pending-changes", args),
-      responses: { 200: z.looseObject({ items: z.array(pendingChangeResponse), total: version, nextCursor: text.nullable() }) },
+      responses: { 200: pendingChangeList },
     }),
   });
 

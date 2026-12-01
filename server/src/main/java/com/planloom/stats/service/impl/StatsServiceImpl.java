@@ -1,5 +1,6 @@
 package com.planloom.stats.service.impl;
 
+import com.planloom.config.ReadSnapshotCache;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
@@ -81,6 +82,7 @@ public class StatsServiceImpl implements StatsService {
     /** 月视图的趋势周期数。 */
     private static final int MONTH_WINDOW = 6;
 
+    private final ReadSnapshotCache<StatsQueryDTO, StatsVO> recent;
     private final StatsMapper mapper;
     private final BusinessDayService days;
     private final Clock clock;
@@ -88,6 +90,10 @@ public class StatsServiceImpl implements StatsService {
     @Override
     public StatsVO stats(StatsQueryDTO query) {
         LocalDate today = days.currentDate(clock.instant());
+        return recent.read(today, query, () -> stats(query, today));
+    }
+
+    private StatsVO stats(StatsQueryDTO query, LocalDate today) {
         LocalDate anchor = Objects.requireNonNullElse(query.anchor(), today);
         if (anchor.isAfter(today)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "统计锚点不能晚于今天",

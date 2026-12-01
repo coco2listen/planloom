@@ -4,13 +4,6 @@
   <sql id="columns">
     id, body, date_from, date_to, status, disabled_reason, version, created_at, updated_at
   </sql>
-  <select id="find" resultType="com.planloom.rule.model.entity.Rule">
-    SELECT <include refid="columns"/> FROM rule WHERE id = #{id}
-  </select>
-  <select id="findByIds" resultType="com.planloom.rule.model.entity.Rule">
-    SELECT <include refid="columns"/> FROM rule WHERE id IN
-    <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach>
-  </select>
   <select id="list" resultType="com.planloom.rule.model.entity.Rule">
     SELECT <include refid="columns"/> FROM rule r
     <where>
@@ -62,15 +55,6 @@
       END AS display_status, count(*)
     FROM rule GROUP BY display_status
   </select>
-  <insert id="insert">
-    INSERT INTO rule (<include refid="columns"/>) VALUES (#{id}, #{body}, #{dateFrom}, #{dateTo}, #{status},
-      #{disabledReason}, #{version}, #{createdAt}, #{updatedAt})
-  </insert>
-  <update id="update">
-    UPDATE rule SET body = #{body}, date_from = #{dateFrom}, date_to = #{dateTo}, status = #{status},
-      disabled_reason = #{disabledReason}, version = #{version}, updated_at = #{updatedAt}
-    WHERE id = #{id}
-  </update>
   <delete id="deleteGoals">DELETE FROM rule_goal WHERE rule_id = #{id}</delete>
   <insert id="insertGoals">
     INSERT INTO rule_goal (rule_id, goal_id) VALUES

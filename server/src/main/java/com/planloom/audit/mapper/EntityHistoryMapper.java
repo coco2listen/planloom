@@ -45,32 +45,44 @@ public interface EntityHistoryMapper {
     public List<Long> goalEvidence(@Param("conditions") List<Long> conditions);
 
     /**
-     * 按修订来源查出一页操作，使用发生时间和操作标识排序。
+     * 按同一个来源读取操作快照，匹配原事实的对象范围与分页顺序。
      *
-     * @param scope 对象范围
-     * @param fields 公开字段名
-     * @param parent 任务历史中的父任务标识序列化值
-     * @param operations 操作标识或类型的范围
+     * @param source 历史来源
+     * @param query 对象、字段和业务操作范围
      * @param before 游标
-     * @param limit 读取上限
-     * @return 按条件匹配的结果
+     * @param limit 查询上限
+     * @return 此范围内的操作，降序返回
      */
-    public List<OperationRow> revisionOperations(@Param("scope") List<ScopeEntry> scope,
-        @Param("fields") List<String> fields, @Param("parent") String parent,
-        @Param("operations") List<String> operations, @Param("before") Cursor before,
-        @Param("limit") int limit);
+    public List<OperationRow> operations(@Param("source") OperationSource source, @Param("q") OperationQuery query,
+        @Param("before") Cursor before, @Param("limit") int limit);
 
     /**
-     * 按修订来源统计去重操作数。
+     * 统计单种事实来源的唯一操作数，不应用游标。
      *
-     * @param scope 对象范围
-     * @param fields 公开字段名
-     * @param parent 任务历史中的父任务标识序列化值
-     * @param operations 操作标识或类型的范围
-     * @return 按条件匹配的结果
+     * @param source 历史来源
+     * @param query 对象、字段和业务操作范围
+     * @return 此来源中匹配的不同操作数
      */
-    public long revisionTotal(@Param("scope") List<ScopeEntry> scope, @Param("fields") List<String> fields,
-        @Param("parent") String parent, @Param("operations") List<String> operations);
+    public long operationTotal(@Param("source") OperationSource source, @Param("q") OperationQuery query);
+
+    /** 分页和计数使用相同的事实来源。 */
+    public enum OperationSource {
+        /** 字段修订。 */
+        REVISION,
+        /** 原始待确认提议。 */
+        PROPOSAL,
+        /** 所属对象永久删除。 */
+        DELETION,
+        /** 确认或撤销复习达标。 */
+        REVIEW_PASS,
+        /** 历史归属更正。 */
+        CORRECTION
+    }
+
+    /** 同一个公开历史页的读取范围。 */
+    public record OperationQuery(RefTargetType type, long id, List<ScopeEntry> entries, List<ScopeEntry> proposals,
+        List<Long> sequences, String parent, List<String> fields, List<String> revisionTypes, List<String> operations) {
+    }
 
     /**
      * 读取实际更改规则正文或范围的最新操作，不受历史游标和页大小限制。
@@ -94,27 +106,6 @@ public interface EntityHistoryMapper {
         @Param("operations") List<Long> operations, @Param("fields") List<String> fields);
 
     /**
-     * 按目标范围读取原始提议操作。
-     *
-     * @param scope 对象范围
-     * @param operations 操作标识或类型的范围
-     * @param before 游标
-     * @param limit 读取上限
-     * @return 按条件匹配的结果
-     */
-    public List<OperationRow> proposalOperations(@Param("scope") List<ScopeEntry> scope,
-        @Param("operations") List<String> operations, @Param("before") Cursor before, @Param("limit") int limit);
-
-    /**
-     * 统计当前对象范围内的原始提议数。
-     *
-     * @param scope 对象范围
-     * @param operations 操作标识或类型的范围
-     * @return 按条件匹配的结果
-     */
-    public long proposalTotal(@Param("scope") List<ScopeEntry> scope, @Param("operations") List<String> operations);
-
-    /**
      * 批量读取原始提议及当前处理状态。
      *
      * @param operations 操作标识或类型的范围
@@ -129,27 +120,6 @@ public interface EntityHistoryMapper {
      * @return 按条件匹配的结果
      */
     public List<ProposalRow> appliedSources(@Param("operations") List<Long> operations);
-
-    /**
-     * 分页读取所属对象的永久删除事实。
-     *
-     * @param type 所有者类型
-     * @param id 对象标识
-     * @param before 游标
-     * @param limit 读取上限
-     * @return 按条件匹配的结果
-     */
-    public List<OperationRow> deletionOperations(@Param("type") RefTargetType type, @Param("id") long id,
-        @Param("before") Cursor before, @Param("limit") int limit);
-
-    /**
-     * 统计所属对象的永久删除操作数。
-     *
-     * @param type 所有者类型
-     * @param id 对象标识
-     * @return 按条件匹配的结果
-     */
-    public long deletionTotal(@Param("type") RefTargetType type, @Param("id") long id);
 
     /**
      * 批量读取当前页所属永久删除的元数据。
@@ -171,25 +141,6 @@ public interface EntityHistoryMapper {
     public List<Long> reviewSequences(@Param("task") long task);
 
     /**
-     * 分页读取确认与撤销达标的原始操作。
-     *
-     * @param sequences 复习序列标识
-     * @param before 分页游标
-     * @param limit 读取上限
-     * @return 按时间和标识降序的操作
-     */
-    public List<OperationRow> reviewPassOperations(@Param("sequences") List<Long> sequences,
-        @Param("before") Cursor before, @Param("limit") int limit);
-
-    /**
-     * 统计达标确认与撤销的唯一操作。
-     *
-     * @param sequences 复习序列标识
-     * @return 操作总数
-     */
-    public long reviewPassTotal(@Param("sequences") List<Long> sequences);
-
-    /**
      * 批量展开已在当前页上的达标事实。
      *
      * @param sequences 复习序列标识
@@ -198,27 +149,6 @@ public interface EntityHistoryMapper {
      */
     public List<ReviewPassRow> reviewPasses(@Param("sequences") List<Long> sequences,
         @Param("operations") List<Long> operations);
-
-    /**
-     * 按任务或更正发生时的目标关系分页。
-     *
-     * @param type 任务或目标引用类型
-     * @param id 任务或目标标识
-     * @param before 分页游标
-     * @param limit 读取上限
-     * @return 按时间和标识降序的更正操作
-     */
-    public List<OperationRow> correctionOperations(@Param("type") RefTargetType type, @Param("id") long id,
-        @Param("before") Cursor before, @Param("limit") int limit);
-
-    /**
-     * 统计相关的历史归属更正操作。
-     *
-     * @param type 任务或目标引用类型
-     * @param id 任务或目标标识
-     * @return 更正操作总数
-     */
-    public long correctionTotal(@Param("type") RefTargetType type, @Param("id") long id);
 
     /**
      * 批量展开已在当前页上的更正事实。

@@ -1,16 +1,10 @@
+import type { AttributionCorrectionBase } from '../../../../../local/src/protocol/task.js';
 import type { PendingChange } from '../../pendingchange/types/pending-change';
 
-type GoalRef = { type: 'GOAL'; id: string; name: string | null; deleted: boolean };
+type GoalRef = AttributionCorrectionBase['fromGoal'];
 
-export interface AttributionCorrectionPreview {
+export interface AttributionCorrectionPreview extends AttributionCorrectionBase {
   previewBasis: string;
-  dateFrom: string;
-  dateTo: string;
-  fromGoal: GoalRef;
-  toGoal: GoalRef | null;
-  segmentCount: number;
-  dayCount: number;
-  totalSeconds: number | null;
   deltas: { goal: GoalRef; month: string; deltaSeconds: number; alreadyCounted: boolean }[];
   globalTotalUnchanged: boolean;
   futureBackfillApplies: boolean;

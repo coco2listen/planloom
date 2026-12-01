@@ -147,31 +147,73 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
   }
 })
 
-test('旧历史条目的执行展开状态不会应用于另一规划空间的相同任务', async ({ page, service }) => {
-  const { data } = await goalTestSession(page, service)
-  const { taskId } = await taskDetailFixture(page, service)
-  await page.goto(service.url + '/tasks/' + taskId)
-  const history = page.locator('.task-history-panel')
-  await history.locator('summary').click()
-  const link = history.getByRole('link', { name: '查看当日', exact: true }).first()
-  const dayPath = await link.getAttribute('href')
-  await link.click()
-  await page.waitForURL(service.url + dayPath)
-  await page.locator('.day-plan-header').waitFor()
-  const oldSpace = await service.readWorkspace()
-  await data('POST', '/settings/planning-space/relocation', {
-    mode: 'MOVE', directory: join(service.userHome, 'history-workspace'), deleteOldDirectory: false,
-  })
-  await service.stopProcess()
-  await page.getByRole('button', { name: '服务不可用，刷新状态', exact: true }).waitFor()
-  await service.restartInitialized()
-  await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
-  await page.goBack()
-  await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
-  const current = await service.readWorkspace()
-  expect(JSON.stringify({
-    changedWorkspace: current.database.path !== oldSpace.database.path,
-    sameTask: new URL(page.url()).pathname === '/tasks/' + taskId,
-    historyOpen: await history.evaluate(node => (node as HTMLDetailsElement).open),
-  }, null, 2) + '\n').toMatchSnapshot('task-execution-history-workspace.json')
-})
+for (const date of ['2026-11-12', '2026-11-13', '2026-11-15', '2026-11-16']) {
+  for (const moveWorkspace of [false, true]) {
+    const name = moveWorkspace ? '旧历史条目的执行展开状态不会应用于另一规划空间的相同任务'
+      : '服务重启后同一规划空间恢复执行历史位置'
+    test(`${name}（${date}）`, async ({ page, service }) => {
+      const { data } = await goalTestSession(page, service)
+      const { taskId } = await taskDetailFixture(page, service)
+      const taskPath = '/tasks/' + taskId
+      const dayPath = '/day/' + date
+      await page.goto(service.url + taskPath)
+      const history = page.locator('.task-history-panel')
+      await history.locator('summary').click()
+      const link = history.getByRole('link', { name: '查看当日', exact: true })
+        .and(page.locator(`a[href="${dayPath}"]`))
+      await link.scrollIntoViewIfNeeded()
+      await link.focus()
+      const viewedAt = await page.evaluate(() => window.scrollY)
+      // 独立模型以离开页面时的工作区为归属，并保存用户实际选择的日期与滚动位置。
+      const saved = new Map([[(await service.readWorkspace()).database.path, { dayPath, viewedAt }]])
+      await page.keyboard.press('Enter')
+      await page.waitForURL(service.url + dayPath)
+      await page.locator('.day-plan-header').waitFor()
+      if (moveWorkspace) {
+        await data('POST', '/settings/planning-space/relocation', {
+          mode: 'MOVE', directory: join(service.userHome, 'history-workspace'), deleteOldDirectory: false,
+        })
+      }
+      await service.stopProcess()
+      await page.getByRole('button', { name: '服务不可用，刷新状态', exact: true }).waitFor()
+      await service.restartInitialized()
+      await page.getByRole('button', { name: '已连接，刷新状态', exact: true }).waitFor()
+      await page.goBack()
+      await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
+      const expected = saved.get((await service.readWorkspace()).database.path)
+      const actual = await history.evaluate(async (node: HTMLDetailsElement) => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        const active = document.activeElement
+        const focused = active instanceof HTMLAnchorElement && node.contains(active) ? active : undefined
+        const bounds = focused?.getBoundingClientRect()
+        return {
+          historyOpen: node.open,
+          focusedDay: focused?.getAttribute('href') ?? null,
+          withinViewport: !!bounds && bounds.top >= 0 && bounds.bottom <= innerHeight,
+          scroll: window.scrollY,
+        }
+      })
+      const sameTask = new URL(page.url()).pathname === taskPath
+      const model = expected ? {
+        open: true, focused: expected.dayPath, onScreen: true, restoredScroll: true,
+      } : {
+        open: false, focused: null, onScreen: false, restoredScroll: null,
+      }
+      const projection = {
+        open: actual.historyOpen, focused: actual.focusedDay, onScreen: actual.withinViewport,
+        restoredScroll: expected ? Math.abs(actual.scroll - expected.viewedAt) < 1 : null,
+      }
+      const differences = Object.entries(model).flatMap(([key, value]) =>
+        projection[key as keyof typeof projection] === value ? [] : [{ key, expected: value,
+          actual: projection[key as keyof typeof projection] }])
+      expect(JSON.stringify({ sameTask, expectedScope: Boolean(expected) === !moveWorkspace, differences }) + '\n')
+        .toMatchSnapshot('task-execution-history-return-scope.json')
+      if (moveWorkspace) {
+        expect(JSON.stringify({
+          changedWorkspace: !expected, sameTask, historyOpen: actual.historyOpen,
+        }, null, 2) + '\n').toMatchSnapshot('task-execution-history-workspace.json')
+      }
+    })
+  }
+}

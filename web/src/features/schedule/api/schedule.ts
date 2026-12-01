@@ -1,5 +1,6 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { request } from '../../../lib/http';
+import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import type { ApiResponse } from '../../../types/api';
 import type {
   ActivityTagCategory, ActivityTagListVO, ActivityTagVO, CreateActivityTagDTO, CreateScheduleExceptionDTO,
@@ -114,10 +115,5 @@ export function enableActivityTag(id: string, payload: { baseVersion: number }, 
   return request<ActivityTagVO>(`${activityTagsPath}/${id}/enable`, { method: 'POST', json: payload, headers });
 }
 
-export function updateScheduleSettings(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
-  return request<ScheduleSettingsVO>('/api/schedule/settings', { method: 'PATCH', json: payload, headers });
-}
-
-export function readScheduleSettingsResult(payload: UpdateScheduleSettingsDTO, headers: HeadersInit) {
-  return request<ScheduleSettingsVO | null>('/api/schedule/settings/result', { method: 'POST', readOnly: true, json: payload, headers });
-}
+export const scheduleSettingsWrite =
+  writeWithReceipt<UpdateScheduleSettingsDTO, ScheduleSettingsVO>(`${schedulePath}/settings`, 'PATCH');

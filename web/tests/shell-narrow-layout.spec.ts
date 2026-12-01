@@ -62,6 +62,45 @@ test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', asy
   expect(JSON.stringify(result) + '\n').toMatchSnapshot('shell-navigation-tab-order.json')
 })
 
+test('切换页面时顶栏读取失败保留待确认数，恢复后更新', async ({ page, service }) => {
+  let nextCount: number | undefined = 7
+  await page.route('**/api/app-shell*', route => {
+    if (nextCount === undefined) return route.fulfill({
+      status: 500,
+      contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: '服务暂不可用', status: 500, code: 'INTERNAL_ERROR' },
+    })
+    const projected = new URL(route.request().url()).searchParams.get('includeRunningTimer') === 'true'
+    return route.fulfill({ json: { code: 'SUCCESS', message: '', data: {
+      currentBusinessDate: '2026-11-19', pendingGoalChangeCount: nextCount, pendingTaskChangeCount: 0, pendingRuleChangeCount: 0,
+      ...(projected ? { runningTimerRevision: '' } : {}),
+    } } })
+  })
+  await prepareWorkspace(page, service.url)
+  const goals = page.getByRole('link', { name: '目标', exact: true })
+  await goals.locator('.pending-change-nav-badge').waitFor()
+  const last = await goals.getAttribute('aria-description')
+  nextCount = undefined
+  const failed = page.waitForResponse(response => new URL(response.url()).pathname === '/api/app-shell' && response.status() === 500)
+  await goals.click()
+  await page.waitForURL('**/goals')
+  await failed
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const retained = await goals.getAttribute('aria-description')
+  nextCount = 3
+  await goals.getByText('3', { exact: true }).waitFor()
+  const recovered = await goals.getAttribute('aria-description')
+  nextCount = undefined
+  const failedReturn = page.waitForResponse(response => response.url().endsWith('/api/app-shell') && response.status() === 500)
+  await page.getByRole('link', { name: '日计划', exact: true }).click()
+  await page.waitForURL('**/day/2026-11-19')
+  await failedReturn
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const retainedOnReturn = await goals.getAttribute('aria-description')
+  expect(JSON.stringify({ last, retained, recovered, retainedOnReturn }, null, 2) + '\n')
+    .toMatchSnapshot('shell-app-shell-fallback.json')
+})
+
 test('当前日入口读取失败时可直接重试业务日期', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
   const endpoint = '**/api/settings/business-day'

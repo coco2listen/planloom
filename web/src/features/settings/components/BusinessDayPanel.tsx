@@ -1,3 +1,4 @@
+import { displayMonthDay } from '../../../lib/business-time';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -16,8 +17,6 @@ import { SettingsReadState } from './SettingsReadState';
 import './BusinessDayPanel.css';
 
 const wholeHours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0') + ':00');
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
-const effectiveLabel = (date: string) => dateFormatter.format(new Date(date + 'T00:00:00Z'));
 
 type Configuration = Pick<UpdateBusinessDaySettingsDTO, 'zoneId' | 'boundaryTime'>;
 type ConfigurationField = keyof Configuration;
@@ -203,7 +202,7 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
         }} />}
     </section>
     {notice && <DesignAlert open={noticeOpen} kind="error" className="settings-surface" title={notice.title}
-      objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{effectiveLabel(date)}</time></li>)}
+      objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{displayMonthDay(date)}</time></li>)}
       onClose={() => setNoticeOpen(false)}
       fallbackFocus={() => {
         const target = firstChoice.current && !firstChoice.current.disabled ? firstChoice.current : submitButton.current;
@@ -269,7 +268,7 @@ function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitR
         </BusinessTimeZonePicker>
       </FieldGroup>
       {scheduledDate && <div className="row settings-business-scheduled">
-        <span role="status"><time dateTime={scheduledDate}>{effectiveLabel(scheduledDate)}</time>起生效</span>
+        <span role="status"><time dateTime={scheduledDate}>{displayMonthDay(scheduledDate)}</time>起生效</span>
         {!edit && <Button type="button" variant="ghost" size="sm" disabled={!canChange || busy}
           onClick={() => { setZoneListOpen(false); cancelScheduled(); }}>取消安排</Button>}
       </div>}
@@ -280,7 +279,7 @@ function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitR
             disabled={!canChange || locked || busy} firstChoiceRef={index === 0 ? firstChoiceRef : undefined}
             onChange={choice => choose(field, choice)} options={[
               { value: 'current', label: <><span>当前值</span> <strong>{lastSaved[field]}</strong>
-                {' '}<time dateTime={lastSaved.effectiveFromDate}>{effectiveLabel(lastSaved.effectiveFromDate)}起生效</time></> },
+                {' '}<time dateTime={lastSaved.effectiveFromDate}>{displayMonthDay(lastSaved.effectiveFromDate)}起生效</time></> },
               { value: 'mine', label: <><span>我的修改</span> <strong>{edit.value[field]}</strong></> },
             ]} />
         </div>)}
@@ -315,7 +314,7 @@ function saveFailure(error: unknown): Notice {
 function outcomeMessage(result: BusinessDaySettingsOutcomeVO) {
   switch (result.outcome) {
     case 'IMMEDIATE': return '已保存，立即生效';
-    case 'SCHEDULED': return `已保存，${effectiveLabel(result.effectiveFromDate)}起生效`;
-    case 'CANCELLED': return `已取消 ${effectiveLabel(result.effectiveFromDate)}起的修改`;
+    case 'SCHEDULED': return `已保存，${displayMonthDay(result.effectiveFromDate)}起生效`;
+    case 'CANCELLED': return `已取消 ${displayMonthDay(result.effectiveFromDate)}起的修改`;
   }
 }

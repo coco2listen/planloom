@@ -140,7 +140,7 @@ public class RuleServiceImpl implements RuleService {
         long operation = audit.operation(UPDATE, mcp, now);
         if (fields.changed()) {
             long version = rule.version() + 1;
-            mapper.update(new Rule(id, body, rule.dateFrom(), rule.dateTo(), rule.status(), rule.disabledReason(),
+            mapper.updateById(new Rule(id, body, rule.dateFrom(), rule.dateTo(), rule.status(), rule.disabledReason(),
                 version, rule.createdAt(), now.toEpochMilli()));
             fields.revise(audit, operation, RuleCoreService.TYPE, id, version);
         }

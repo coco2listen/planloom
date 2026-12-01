@@ -13,6 +13,7 @@ import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.service.DecisionService;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.MilestoneMapper;
 import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.OutcomeEvidenceMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper;
@@ -61,6 +62,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
     private static final String DELETE_MILESTONE = "deleteMilestone";
     private final GoalMapper goals;
     private final PhaseMapper phaseRows;
+    private final MilestoneMapper milestoneRows;
     private final RouteDeletionMapper deleting;
     private final OutcomeEvidenceMapper evidence;
     private final TaskRouteAttributionService taskAttribution;
@@ -131,7 +133,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
         if (target.phase()) {
             removePhase(target, operation, now);
         } else {
-            deleting.deleteMilestone(target.id());
+            milestoneRows.deleteById(target.id());
         }
         audit.recordDeletion(operation, target.type().name(), target.id(), target.goalId(), now);
         audit.record(key, target.operation(), false, input, target.id(), HttpStatus.OK.value(),
@@ -143,7 +145,7 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
         List<Phase> beforePhases = goals.phases(goal.id());
         List<PhasePrecedence> beforeEdges = goals.precedences(goal.id());
         beforeEdges.stream().filter(edge -> incident(edge, target.id())).forEach(goals::deletePrecedence);
-        deleting.deletePhase(target.id());
+        phaseRows.deleteById(target.id());
         long version = goal.version() + 1;
         goals.updateRouteVersion(goal.id(), version, now.toEpochMilli());
         audit.revision(operation, "GOAL", goal.id(), version, "route",

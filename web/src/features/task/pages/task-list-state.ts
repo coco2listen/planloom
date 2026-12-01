@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { listViewReader, sameListSearch } from '../../../lib/list-view';
 import { taskSearch } from '../api/tasks';
 import type { TaskListSearch } from '../types/task';
 
@@ -13,29 +14,9 @@ export interface TaskListView {
   neighbors?: string[];
 }
 
-const viewSchema = z.object({
-  search: z.record(z.string(), z.unknown()),
-  selected: z.string(),
-  scroll: z.number(),
-  tableScroll: z.number().optional(),
-  fullComparison: z.boolean().optional(),
-  neighbors: z.array(z.string()).optional(),
+export const readTaskListView = listViewReader(key, taskSearch, {
+  tableScroll: z.number().optional(), fullComparison: z.boolean().optional(),
 });
-
-export function readTaskListView(): TaskListView | undefined {
-  try {
-    const stored = sessionStorage.getItem(key);
-    if (!stored) return undefined;
-    const view = viewSchema.safeParse(JSON.parse(stored));
-    if (!view.success) return undefined;
-    const search = taskSearch(view.data.search);
-    if (!Object.entries(view.data.search).every(([name, value]) => Object.hasOwn(search, name)
-      && search[name as keyof TaskListSearch] === value)) return undefined;
-    return { ...view.data, search };
-  } catch {
-    return undefined;
-  }
-}
 
 export function rememberTaskListView(view: TaskListView) {
   try {
@@ -45,7 +26,4 @@ export function rememberTaskListView(view: TaskListView) {
   }
 }
 
-export function sameTaskSearch(first: TaskListSearch, second: TaskListSearch) {
-  return Object.entries(first).every(([name, value]) => second[name as keyof TaskListSearch] === value)
-    && Object.entries(second).every(([name, value]) => first[name as keyof TaskListSearch] === value);
-}
+export const sameTaskSearch = sameListSearch<TaskListSearch>;

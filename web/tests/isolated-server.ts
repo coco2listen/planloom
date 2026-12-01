@@ -120,6 +120,7 @@ export const test = base.extend<{
           child = spawn(java, [
             '--enable-native-access=ALL-UNNAMED',
             '-Duser.home=' + directory,
+            '-Djava.io.tmpdir=' + directory,
             '-Duser.timezone=Asia/Shanghai',
             '-jar', serverJar,
             '--spring.profiles.active=test',

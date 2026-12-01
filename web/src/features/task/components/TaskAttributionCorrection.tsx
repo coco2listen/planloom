@@ -8,7 +8,7 @@ import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useListGoals } from '../../goal/api/goals';
 import { investment } from '../../goal/pages/goal-display';
-import { useAppShell } from '../../settings/api/app-shell';
+import { useCurrentBusinessDate } from '../../settings/api/app-shell';
 import { attributionScope, correctTaskAttribution, useAttributionCorrectionPreview } from '../api/attribution-correction';
 import type { AttributionCorrectionPreview } from '../types/attribution-correction';
 import type { TaskDetail } from '../types/task';
@@ -56,7 +56,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
   onApplied: () => void;
 }) {
   const { task, attributions } = data;
-  const today = useAppShell(true).data?.currentBusinessDate;
+  const today = useCurrentBusinessDate();
   const lastDate = data.recentExecutionDays[0]?.businessDate ?? today ?? '';
   const [draft, setDraft] = useState(() => ({
     dateFrom: data.started.firstExecutedDate ?? lastDate, dateTo: lastDate, fromGoalId: '', toGoalId: '',

@@ -1,5 +1,6 @@
 package com.planloom.rule.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.goal.model.entity.Goal.Status;
 import com.planloom.rule.model.entity.Rule;
 import java.time.LocalDate;
@@ -14,23 +15,7 @@ import org.apache.ibatis.annotations.Param;
  * @since 2026-11-20
  */
 @Mapper
-public interface RuleMapper {
-    /**
-     * 按标识读取当前规则。
-     *
-     * @param id 规则标识
-     * @return 当前规则，无匹配时为空
-     */
-    Rule find(long id);
-
-    /**
-     * 批量读取提议或规则页所需的规则。
-     *
-     * @param ids 规则标识数组
-     * @return 当前可读取的规则
-     */
-    List<Rule> findByIds(List<Long> ids);
-
+public interface RuleMapper extends BaseMapper<Rule> {
     /**
      * 按查询用途读取规则，规划读取包含日期和目标过滤。
      *
@@ -80,20 +65,6 @@ public interface RuleMapper {
      * @return 规则显示状态的计数
      */
     List<StatusCount> statusCounts(LocalDate today);
-
-    /**
-     * 创建规则。
-     *
-     * @param rule 初始规则
-     */
-    void insert(Rule rule);
-
-    /**
-     * 保存规则的最新版本。
-     *
-     * @param rule 修改后的规则
-     */
-    void update(Rule rule);
 
     /**
      * 移除规则的目标关联。

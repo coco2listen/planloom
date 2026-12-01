@@ -218,62 +218,86 @@ test("MCP 在转发前校验规则筛选和历史实体标识组合", async () =
       args: [fileURLToPath(new URL("../dist/planloom-mcp.js", import.meta.url))],
       env: { PLANLOOM_HOME: home },
     }));
-    const outcomes = [];
-    for (const [name, args] of [
-      ["list_rules", { goalIds: ["8"] }],
-      ["list_rules", { date: "2026-11-21", includeDisabled: false }],
-      ["list_entity_history", { entityType: "TASK", entityId: "current" }],
-      ["list_entity_history", { entityType: "SCHEDULE_SETTING", entityId: "9" }],
-      ["list_rules", { includeDisabled: false }],
-      ["list_rules", { date: "2026-11-21", goalIds: ["8"] }],
-      ["list_entity_history", { entityType: "TASK", entityId: "9" }],
-      ["list_entity_history", { entityType: "SCHEDULE_SETTING", entityId: "current" }],
-    ] as const) {
-      try {
-        const result = await client.callTool({ name, arguments: args });
-        outcomes.push(result.isError === true ? result.content : "accepted");
-      } catch (error) {
-        outcomes.push((error as Error).message);
+    const rejected: Record<string, string[]> = {};
+    const counterexamples = [];
+    async function observe(name: string, args: Record<string, unknown>, label: string, expectedAllowed: boolean) {
+      const initial = paths.length;
+      const result = await client.callTool({ name, arguments: args });
+      const forwarded = paths.length - initial;
+      if (forwarded !== Number(expectedAllowed) || (result.isError === true) === expectedAllowed) {
+        counterexamples.push({ name, args, expectedAllowed, forwarded, result: result.content });
+      }
+      if (result.isError === true) {
+        const message = JSON.stringify(result.content);
+        (rejected[message] ??= []).push(label);
       }
     }
-    expect({ outcomes, paths }).toMatchInlineSnapshot(`
+
+    for (const date of [undefined, "2026-11-21"]) {
+      for (const includeDisabled of [undefined, false, true]) {
+        for (const goalIds of [undefined, ["8"]]) {
+          const args = { date, includeDisabled, goalIds };
+          // 按调用模式的字段白名单判定，与被测的组合校验实现独立。
+          const allowedFields = date === undefined ? ["includeDisabled"] : ["date", "goalIds"];
+          const requestedFields = Object.keys(args).filter(field => args[field as keyof typeof args] !== undefined);
+          const allowed = requestedFields.every(field => allowedFields.includes(field));
+          await observe("list_rules", args, JSON.stringify(args), allowed);
+        }
+      }
+    }
+    for (const entityType of [
+      "GOAL", "TASK", "RULE", "ACTIVITY_TAG", "SCHEDULE_EXCEPTION", "REVIEW_SEQUENCE", "DECISION",
+      "SCHEDULE_SETTING", "REPETITION_SETTING",
+    ]) {
+      for (const entityId of ["9", "current"]) {
+        const permittedId = entityType === "SCHEDULE_SETTING" || entityType === "REPETITION_SETTING" ? "current" : "9";
+        await observe("list_entity_history", { entityType, entityId }, entityType + "/" + entityId, entityId === permittedId);
+      }
+    }
+
+    expect({ counterexamples, rejected, paths }).toMatchInlineSnapshot(`
       {
-        "outcomes": [
-          [
-            {
-              "text": "Input validation error: Invalid arguments for tool list_rules: goalIds: goalIds requires a date.",
-              "type": "text",
-            },
-          ],
-          [
-            {
-              "text": "Input validation error: Invalid arguments for tool list_rules: includeDisabled: includeDisabled is only allowed without a date.",
-              "type": "text",
-            },
-          ],
-          [
-            {
-              "text": "Input validation error: Invalid arguments for tool list_entity_history: entityId: Use current for setting singletons and a decimal ID for other entities.",
-              "type": "text",
-            },
-          ],
-          [
-            {
-              "text": "Input validation error: Invalid arguments for tool list_entity_history: entityId: Use current for setting singletons and a decimal ID for other entities.",
-              "type": "text",
-            },
-          ],
-          "accepted",
-          "accepted",
-          "accepted",
-          "accepted",
-        ],
+        "counterexamples": [],
         "paths": [
+          "/api/rules",
           "/api/rules?includeDisabled=false",
+          "/api/rules?includeDisabled=true",
+          "/api/rules?date=2026-11-21",
           "/api/rules?date=2026-11-21&goalIds=8",
+          "/api/history/GOAL/9",
           "/api/history/TASK/9",
+          "/api/history/RULE/9",
+          "/api/history/ACTIVITY_TAG/9",
+          "/api/history/SCHEDULE_EXCEPTION/9",
+          "/api/history/REVIEW_SEQUENCE/9",
+          "/api/history/DECISION/9",
           "/api/history/SCHEDULE_SETTING/current",
+          "/api/history/REPETITION_SETTING/current",
         ],
+        "rejected": {
+          "[{"type":"text","text":"Input validation error: Invalid arguments for tool list_entity_history: entityId: Use current for setting singletons and a decimal ID for other entities."}]": [
+            "GOAL/current",
+            "TASK/current",
+            "RULE/current",
+            "ACTIVITY_TAG/current",
+            "SCHEDULE_EXCEPTION/current",
+            "REVIEW_SEQUENCE/current",
+            "DECISION/current",
+            "SCHEDULE_SETTING/9",
+            "REPETITION_SETTING/9",
+          ],
+          "[{"type":"text","text":"Input validation error: Invalid arguments for tool list_rules: goalIds: goalIds requires a date."}]": [
+            "{"goalIds":["8"]}",
+            "{"includeDisabled":false,"goalIds":["8"]}",
+            "{"includeDisabled":true,"goalIds":["8"]}",
+          ],
+          "[{"type":"text","text":"Input validation error: Invalid arguments for tool list_rules: includeDisabled: includeDisabled is only allowed without a date."}]": [
+            "{"date":"2026-11-21","includeDisabled":false}",
+            "{"date":"2026-11-21","includeDisabled":false,"goalIds":["8"]}",
+            "{"date":"2026-11-21","includeDisabled":true}",
+            "{"date":"2026-11-21","includeDisabled":true,"goalIds":["8"]}",
+          ],
+        },
       }
     `);
   } finally {

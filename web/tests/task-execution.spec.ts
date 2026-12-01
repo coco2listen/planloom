@@ -6,6 +6,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DayPlanVO, DraftVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
+import type { AppShellVO } from '../src/features/settings/types/settings'
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
 import { taskDetailFixture } from './task-detail-fixture'
@@ -885,25 +886,97 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
 })
 
 test('保持任务页与筛选时重新读取外部计时结果', async ({ page, service }) => {
-  const { read, task, publish } = await session(page, service)
+  const { read, send, task, publish } = await session(page, service)
   const taskId = await task('观察跨客户端计时')
   const plan = await publish(taskId)
-  const timerRead = page.waitForResponse(response => response.url().endsWith('/api/days/' + date))
+  const projectedPath = '/app-shell?includeRunningTimer=true'
+  const dayReads: string[] = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (new URL(page.url()).pathname === '/tasks' && path === '/api/days/' + date) dayReads.push(path)
+  })
+  const timerRead = page.waitForResponse(response => response.url().endsWith('/api' + projectedPath))
   await page.goto(service.url + '/tasks?started=STARTED')
   await page.getByText('没有符合条件的任务', { exact: true }).waitFor()
-  await timerRead
+  const initial = (await (await timerRead).json()).data as AppShellVO
   const before = page.url()
   const running = await read<import('../src/features/execution/types/execution').ExecutionSegmentVO>(
     'POST', '/plan-items/' + plan + '/timer', { baseVersion: 0 })
   const taskName = page.getByRole('link', { name: '观察跨客户端计时', exact: true })
   const row = page.getByRole('row').filter({ has: taskName })
   await row.waitFor()
+  const active = await read<AppShellVO>('GET', projectedPath)
+  const defaultShell = await read<AppShellVO>('GET', '/app-shell')
   await service.setClock('2026-11-19T03:15:00Z')
   await read('POST', '/execution-segments/' + running.segmentId + '/stop', { baseVersion: running.version })
   const actual = row.getByRole('img', { name: '已用 15 分钟' })
   await actual.waitFor()
-  expect(JSON.stringify({ urlRetained: before === page.url(), matchingRow: await taskName.textContent(),
-    actual: await actual.getAttribute('aria-label') }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+  const stopped = await read<AppShellVO>('GET', projectedPath)
+  const ui = { urlRetained: before === page.url(), matchingRow: await taskName.textContent(),
+    actual: await actual.getAttribute('aria-label') }
+  await service.setClock('2026-11-19T19:55:00Z')
+  const overnight = await read<ExecutionSegmentVO>('POST', '/plan-items/' + plan + '/timer', { baseVersion: 1 })
+  await service.setClock('2026-11-19T20:05:00Z')
+  const nextDay = await read<AppShellVO>('GET', projectedPath)
+  const invalidQuery = await send('GET', '/app-shell?includeRunningTimer=invalid')
+  expect(JSON.stringify({ ...ui, polling: {
+    defaultOmitsRevision: !Object.hasOwn(defaultShell, 'runningTimerRevision'),
+    initialRevision: initial.runningTimerRevision,
+    activeRevisionMatches: active.runningTimerRevision === running.segmentId + ':' + running.version,
+    stoppedRevision: stopped.runningTimerRevision,
+    overnight: [overnight.businessDate, nextDay.currentBusinessDate,
+      nextDay.runningTimerRevision === overnight.segmentId + ':' + overnight.version],
+    invalidQuery: [invalidQuery.status, invalidQuery.body.code],
+    dayReads,
+  } }, null, 2) + '\n').toMatchSnapshot('task-timer-refresh.json')
+})
+
+test('顶栏读取失败时仍刷新外部计时结果，恢复后停止日计划回退', async ({ page, service }) => {
+  const { read, task, publish } = await session(page, service)
+  const taskId = await task('顶栏读取故障对照')
+  const item = await publish(taskId)
+  const running = await read<ExecutionSegmentVO>('POST', '/plan-items/' + item + '/timer', { baseVersion: 0 })
+  const shellPath = '/api/app-shell'
+  const planPath = '/api/days/' + date
+  let failShell = false
+  let measuringRecovery = false
+  const fallbackReads: number[] = []
+  const recoveredPlanRequests: string[] = []
+  await page.route('**/api/app-shell?includeRunningTimer=true', route => failShell ? route.fulfill({
+    status: 500,
+    contentType: 'application/problem+json',
+    json: { type: 'about:blank', title: '顶栏暂不可读', status: 500, code: 'INTERNAL_ERROR' },
+  }) : route.continue())
+  page.on('response', response => {
+    if (failShell && new URL(response.url()).pathname === planPath) fallbackReads.push(response.status())
+  })
+  page.on('request', request => {
+    if (measuringRecovery && new URL(request.url()).pathname === planPath) recoveredPlanRequests.push(planPath)
+  })
+  const shell = (status: number) => page.waitForResponse(response => new URL(response.url()).pathname === shellPath
+    && response.status() === status)
+  const initial = shell(200)
+  await page.goto(service.url + '/tasks/' + taskId)
+  await page.locator('.task-history-panel > summary').click()
+  await initial
+  const actual = page.locator('.task-history-actual')
+  const before = await actual.innerText()
+  failShell = true
+  await shell(500)
+  await service.setClock('2026-11-19T03:15:00Z')
+  await read('POST', '/execution-segments/' + running.segmentId + '/stop', { baseVersion: running.version })
+  await actual.filter({ hasText: '实际 15 分钟' }).waitFor({ timeout: 10_000 })
+  const refreshed = await actual.innerText()
+  const recovered = shell(200)
+  failShell = false
+  await recovered
+  // 两次正常顶栏轮询长于旧日计划的 5 秒轮询间隔。
+  measuringRecovery = true
+  await shell(200)
+  await shell(200)
+  expect(JSON.stringify({
+    before, refreshed, fallbackSucceeded: fallbackReads.includes(200), recoveredPlanRequests,
+  }, null, 2) + '\n').toMatchSnapshot('task-timer-shell-recovery.json')
 })
 
 test('已删任务的复习记录仍可回看和补录，不能用于新的执行或安排', async ({ page, service }) => {

@@ -122,32 +122,63 @@ test('作息保存响应丢失后读回并按原幂等键重试', async ({ page,
     .toMatchSnapshot('schedule-uncertain-save-trim.json');
 });
 
-test('首次健康检查失败后，作息读回等待当前进程的规划空间', async ({ page, service }) => {
-  const workspaceRequested = Promise.withResolvers<void>();
-  const confirmWorkspace = Promise.withResolvers<void>();
-  const reads: string[] = [];
-  let healthy = false;
-  await page.route('**/api/health', route => healthy ? route.continue() : route.abort());
-  await page.route('**/api/settings/planning-space', async route => {
-    workspaceRequested.resolve();
-    await confirmWorkspace.promise;
-    await route.continue();
-  });
-  await page.route('**/api/schedule', async route => {
-    reads.push(route.request().headers()['x-planloom-service-pid'] === String(service.pid) ? '已绑定进程' : '缺少当前进程');
-    await route.continue();
-  });
+const workspaceLaunches = [
+  { title: '首次健康检查失败后，作息读回等待当前进程的规划空间', failedHealthChecks: 1 },
+  { title: '首次健康检查成功时，作息仍等待工作区核实完成', failedHealthChecks: 0 },
+  { title: '连续两次健康检查失败后，作息仍等待工作区核实完成', failedHealthChecks: 2 },
+] as const;
+for (const { title, failedHealthChecks } of workspaceLaunches) {
+  test(title, async ({ page, service }) => {
+    const workspaceRequested = Promise.withResolvers<void>();
+    const confirmWorkspace = Promise.withResolvers<void>();
+    const reads: string[] = [];
+    let healthy = failedHealthChecks === 0;
+    await page.route('**/api/health', route => healthy ? route.continue() : route.abort());
+    await page.route('**/api/settings/planning-space', async route => {
+      workspaceRequested.resolve();
+      await confirmWorkspace.promise;
+      await route.continue();
+    });
+    await page.route('**/api/schedule', async route => {
+      reads.push(route.request().headers()['x-planloom-service-pid'] === String(service.pid) ? '已绑定进程' : '缺少当前进程');
+      await route.continue();
+    });
 
-  await page.goto(service.url + '/schedule');
-  const retry = page.getByRole('button', { name: '立即重试', exact: true });
-  await retry.waitFor();
-  const afterFailure = [...reads];
-  healthy = true;
-  await retry.click();
-  await workspaceRequested.promise;
-  const whileVerifying = [...reads];
-  confirmWorkspace.resolve();
-  await page.getByRole('button', { name: '时长与偏好', exact: true }).waitFor();
-  expect(JSON.stringify({ afterFailure, whileVerifying, afterVerified: reads }, null, 2) + '\n')
-    .toMatchSnapshot('schedule-initial-workspace-admission.json');
-});
+    await page.goto(service.url + '/schedule');
+    const retry = page.getByRole('button', { name: '立即重试', exact: true });
+    const checks: string[][] = [];
+    for (let failed = 0; failed < failedHealthChecks; failed++) {
+      await retry.waitFor();
+      checks.push([...reads]);
+      healthy = failed + 1 === failedHealthChecks;
+      const suffix = '/api/health';
+      const settled = healthy ? page.waitForResponse(response => response.url().endsWith(suffix))
+        : page.waitForEvent('requestfailed', request => request.url().endsWith(suffix));
+      await retry.click();
+      await settled;
+    }
+    const afterFailure = checks.flat();
+    await workspaceRequested.promise;
+    await page.evaluate(() => new Promise<void>(done =>
+      requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    const whileVerifying = [...reads];
+    confirmWorkspace.resolve();
+    await page.getByRole('button', { name: '时长与偏好', exact: true }).waitFor();
+    const counterexamples = [];
+    for (const [stage, observed] of [
+      ...checks.map((observed, index) => ['健康失败 ' + (index + 1), observed] as const),
+      ['工作区待核实', whileVerifying],
+      ['工作区已核实', reads],
+    ] as const) {
+      const expected = stage === '工作区已核实' ? ['已绑定进程'] : [];
+      if (JSON.stringify(observed) !== JSON.stringify(expected)) {
+        counterexamples.push({ failedHealthChecks, stage, observed, expected });
+      }
+    }
+    expect(JSON.stringify(counterexamples, null, 2) + '\n').toMatchSnapshot('schedule-workspace-counterexamples.json');
+    if (failedHealthChecks === 1) {
+      expect(JSON.stringify({ afterFailure, whileVerifying, afterVerified: reads }, null, 2) + '\n')
+        .toMatchSnapshot('schedule-initial-workspace-admission.json');
+    }
+  });
+}

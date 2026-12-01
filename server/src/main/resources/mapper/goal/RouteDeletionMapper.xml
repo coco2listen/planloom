@@ -34,71 +34,28 @@
         DELETE FROM outcome_condition WHERE id IN (SELECT value FROM json_each(#{ids}))
     </delete>
 
-    <delete id="deletePhase">
-        DELETE FROM phase WHERE id = #{id}
-    </delete>
-
-    <delete id="deleteMilestone">
-        DELETE FROM milestone WHERE id = #{id}
-    </delete>
+    <sql id="searchNames">
+        WITH names AS MATERIALIZED (SELECT value FROM json_each(#{names}))
+    </sql>
 
     <sql id="matchesName">
-        EXISTS (SELECT 1 FROM json_each(#{names}) n WHERE instr(j.value, n.value) &gt; 0)
+        EXISTS (SELECT 1 FROM names n WHERE instr(j.value, n.value) &gt; 0)
     </sql>
 
     <!-- 每个查询仅访问一个业务表；同一表的文字字段一次扫描。 -->
-    <select id="goalText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'GOAL' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM goal t, json_each(json_object('name', t.name, 'description', t.description, 'currentLevel', t.current_level, 'expectedOutcome', t.expected_outcome, 'completionCriteria', t.completion_criteria, 'resourceLimits', t.resource_limits)) j
+    <select id="currentText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
+        <include refid="searchNames"/>
+        SELECT #{source} AS entity_type, t.${source.entityColumn} AS entity_id,
+            t.${source.occurrenceColumn} AS occurrence_id, j.key AS field, j.value AS content
+        FROM ${source.table} t, json_each(json_object(${source.objectMembers})) j
         WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="phaseText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'PHASE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM phase t, json_each(json_object('name', t.name, 'description', t.description)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
-    </select>
-
-    <select id="milestoneText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'MILESTONE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM milestone t, json_each(json_object('name', t.name, 'description', t.description)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
-    </select>
-
-    <select id="taskText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'TASK' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM task t, json_each(json_object('name', t.name, 'description', t.description, 'completionCriteria', t.completion_criteria, 'executionScope', t.execution_scope, 'materials', t.materials, 'steps', t.steps)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="decisionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'DECISION' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM decision t, json_each(json_object('question', t.question, 'conclusion', t.conclusion)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="draftRevisionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'DRAFT_REVISION' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM draft_revision t, json_each(json_object('aiSummary', t.ai_summary)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="draftRevisionItemText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'DRAFT_REVISION_ITEM' AS entity_type, t.plan_item_id AS entity_id, t.draft_revision_id AS occurrence_id, j.key AS field, j.value AS content
-        FROM draft_revision_item t, json_each(json_object('aiReason', t.ai_reason, 'lifeTitle', t.life_title)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="planVersionItemText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'PLAN_VERSION_ITEM' AS entity_type, t.plan_item_id AS entity_id, t.plan_version_id AS occurrence_id,
-            'lifeTitle' AS field, j.value AS content
-        FROM plan_version_item t, json_each(json_object('lifeTitle', t.life_title)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
+        <if test="excluded != null">
+            AND t.${source.entityColumn} NOT IN (SELECT value FROM json_each(#{excluded}))
+        </if>
     </select>
 
     <select id="pendingRouteInputText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
+        <include refid="searchNames"/>
         SELECT 'PENDING_CHANGE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id,
             'payload.' || j.fullkey AS field, j.value AS content
         FROM pending_change t, json_tree(t.payload, '$.edits') j
@@ -107,77 +64,15 @@
           AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
     </select>
 
-    <select id="draftRevisionUnscheduledText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'DRAFT_REVISION_UNSCHEDULED' AS entity_type, t.task_id AS entity_id, t.draft_revision_id AS occurrence_id, j.key AS field, j.value AS content
-        FROM draft_revision_unscheduled t, json_each(json_object('reason', t.reason)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="draftText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'DRAFT' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM draft t, json_each(json_object('rejectedReason', t.rejected_reason)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="pendingChangeText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'PENDING_CHANGE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM pending_change t, json_each(json_object('aiNote', t.ai_note, 'rejectReason', t.reject_reason)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
-    </select>
-
-    <select id="ruleText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'RULE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM rule t, json_each(json_object('body', t.body)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="planItemExecutionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'PLAN_ITEM_EXECUTION' AS entity_type, t.plan_item_id AS entity_id, t.plan_item_id AS occurrence_id, j.key AS field, j.value AS content
-        FROM plan_item_execution t, json_each(json_object('note', t.note, 'executionPosition', t.execution_position, 'issue', t.issue)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="unplannedActivityText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'UNPLANNED_ACTIVITY' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM unplanned_activity t, json_each(json_object('name', t.name, 'note', t.note, 'executionPosition', t.execution_position, 'issue', t.issue)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
-    <select id="outcomeConditionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'OUTCOME_CONDITION' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM outcome_condition t, json_each(json_object('content', t.content)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-          AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
-    </select>
-
-    <select id="outcomeEvidenceText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
-        SELECT 'OUTCOME_EVIDENCE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id, j.key AS field, j.value AS content
-        FROM outcome_evidence t, json_each(json_object('content', t.content, 'linkUrl', t.link_url, 'localPath', t.local_path)) j
-        WHERE j.type = 'text' AND <include refid="matchesName"/>
-    </select>
-
     <select id="revisionText" resultType="com.planloom.goal.mapper.RouteDeletionMapper$TextMatch">
+        <include refid="searchNames"/>
         SELECT t.entity_type, t.entity_id, t.id AS occurrence_id, t.field_name || '.' || j.key AS field, j.value AS content
         FROM field_revision t, json_each(json_object('before', t.old_value, 'after', t.new_value)) raw,
             json_each(json_object(raw.key, json_extract(raw.value, '$'))) j
         WHERE j.type = 'text' AND <include refid="matchesName"/>
           AND t.entity_id NOT IN (SELECT value FROM json_each(#{excluded}))
           AND (t.entity_type, t.field_name) IN (
-            ('DECISION', 'conclusion'), ('DECISION', 'question'), ('DRAFT', 'rejectedReason'),
-            ('DRAFT_REVISION', 'aiSummary'), ('DRAFT_REVISION_ITEM', 'aiReason'), ('DRAFT_REVISION_ITEM', 'lifeTitle'),
-            ('DRAFT_REVISION_UNSCHEDULED', 'reason'), ('GOAL', 'completionCriteria'), ('GOAL', 'currentLevel'),
-            ('GOAL', 'description'), ('GOAL', 'expectedOutcome'), ('GOAL', 'name'),
-            ('GOAL', 'resourceLimits'), ('MILESTONE', 'description'), ('MILESTONE', 'name'),
-            ('OUTCOME_CONDITION', 'content'), ('OUTCOME_EVIDENCE', 'content'), ('OUTCOME_EVIDENCE', 'linkUrl'),
-            ('OUTCOME_EVIDENCE', 'localPath'), ('PENDING_CHANGE', 'aiNote'), ('PENDING_CHANGE', 'rejectReason'),
-            ('PHASE', 'description'), ('PHASE', 'name'), ('PLAN_ITEM', 'executionPosition'),
-            ('PLAN_ITEM', 'issue'), ('PLAN_ITEM', 'note'), ('PLAN_ITEM_EXECUTION', 'executionPosition'),
-            ('PLAN_ITEM_EXECUTION', 'issue'), ('PLAN_ITEM_EXECUTION', 'note'), ('RULE', 'body'),
-            ('TASK', 'completionCriteria'), ('TASK', 'description'), ('TASK', 'executionScope'),
-            ('TASK', 'materials'), ('TASK', 'name'), ('TASK', 'steps'),
-            ('UNPLANNED_ACTIVITY', 'executionPosition'), ('UNPLANNED_ACTIVITY', 'issue'), ('UNPLANNED_ACTIVITY', 'name'),
-            ('UNPLANNED_ACTIVITY', 'note')
+            SELECT value ->> 0, value ->> 1 FROM json_each(#{fields})
           )
     </select>
     <select id="previewReferences" resultType="com.planloom.common.exception.PreviewRefVO">

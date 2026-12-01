@@ -1,5 +1,21 @@
 {
   "urlRetained": true,
   "matchingRow": "观察跨客户端计时",
-  "actual": "已用 15 分钟"
+  "actual": "已用 15 分钟",
+  "polling": {
+    "defaultOmitsRevision": true,
+    "initialRevision": "",
+    "activeRevisionMatches": true,
+    "stoppedRevision": "",
+    "overnight": [
+      "2026-11-19",
+      "2026-11-20",
+      true
+    ],
+    "invalidQuery": [
+      400,
+      "VALIDATION_FAILED"
+    ],
+    "dayReads": []
+  }
 }

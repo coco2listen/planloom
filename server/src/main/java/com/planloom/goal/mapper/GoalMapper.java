@@ -4,12 +4,12 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Milestone;
-import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.task.model.enums.TaskStatus;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -33,34 +33,6 @@ public interface GoalMapper extends BaseMapper<Goal> {
     }
 
     /**
-     * 保存目标。
-     *
-     * @param goal 目标记录
-     */
-    void insertGoal(Goal goal);
-
-    /**
-     * 保存阶段。
-     *
-     * @param phase 阶段记录
-     */
-    void insertPhase(Phase phase);
-
-    /**
-     * 保存里程碑。
-     *
-     * @param milestone 里程碑记录
-     */
-    void insertMilestone(Milestone milestone);
-
-    /**
-     * 保存成果条件。
-     *
-     * @param condition 成果条件记录
-     */
-    void insertCondition(OutcomeCondition condition);
-
-    /**
      * 保存阶段先后关系。
      *
      * @param precedence 阶段先后关系
@@ -72,17 +44,25 @@ public interface GoalMapper extends BaseMapper<Goal> {
      *
      * @param goalId 目标标识
      * @param added 候选阶段关系
+     * @param removed 本批从已有图移除的边
      * @return 成环时以逗号分隔的路径，否则为 null
      */
-    String findPrecedenceCycle(@Param("goalId") long goalId, @Param("added") List<PhasePrecedence> added);
+    default String findPrecedenceCycle(long goalId, List<PhasePrecedence> added, List<PhasePrecedence> removed) {
+        String edits = Stream.concat(
+            added.stream().map(edge -> List.of(edge.predecessorPhaseId(), edge.successorPhaseId(), 0L)),
+            removed.stream().map(edge -> List.of(edge.predecessorPhaseId(), edge.successorPhaseId(), 1L)))
+            .toList().toString();
+        return findEditedPrecedenceCycle(goalId, edits);
+    }
 
     /**
-     * 在拟提交的最终阶段图中查找环。
+     * 在现有阶段图上应用本批增删，再选出确定的环路径。
      *
-     * @param edges 最终阶段关系
-     * @return 成环路径，或者 null
+     * @param goalId 目标标识
+     * @param edits JSON 数组，每项为前序标识、后序标识和移除标记（0 为新增，1 为移除）
+     * @return 成环路径，否则为 null
      */
-    String findFinalPrecedenceCycle(@Param("edges") List<PhasePrecedence> edges);
+    String findEditedPrecedenceCycle(@Param("goalId") long goalId, @Param("edits") String edits);
 
     /**
      * 移除一条阶段先后关系。
@@ -191,7 +171,18 @@ public interface GoalMapper extends BaseMapper<Goal> {
      * @param goalId 目标标识
      * @return 阶段关系列表
      */
-    List<PhasePrecedence> precedences(long goalId);
+    default List<PhasePrecedence> precedences(long goalId) {
+        return precedences(goalId, null);
+    }
+
+    /**
+     * 读取与阶段直接相连的前后置关系。
+     *
+     * @param goalId 目标标识
+     * @param phaseId 阶段标识，为空时查询整个目标
+     * @return 阶段关系列表
+     */
+    List<PhasePrecedence> precedences(@Param("goalId") long goalId, @Param("phaseId") Long phaseId);
 
     /**
      * 写入里程碑属性与版本。
@@ -223,7 +214,18 @@ public interface GoalMapper extends BaseMapper<Goal> {
      * @param goalId 目标标识
      * @return 里程碑列表
      */
-    List<Milestone> milestones(long goalId);
+    default List<Milestone> milestones(long goalId) {
+        return milestones(goalId, null);
+    }
+
+    /**
+     * 按原有顺序读取阶段下的里程碑。
+     *
+     * @param goalId 目标标识
+     * @param phaseId 阶段标识，为空时查询整个目标
+     * @return 里程碑列表
+     */
+    List<Milestone> milestones(@Param("goalId") long goalId, @Param("phaseId") Long phaseId);
 
     /**
      * 批量读取阶段与里程碑对应的成果条件。
@@ -287,45 +289,46 @@ public interface GoalMapper extends BaseMapper<Goal> {
     /**
      * 按目标聚合任务状态。
      *
-     * @param ids 目标标识
+     * @param ids 目标标识 JSON 数组
      * @return 已完成及全部任务数
      */
-    List<CountsRow> taskCounts(List<Long> ids);
+    List<CountsRow> taskCounts(String ids);
 
     /**
      * 按目标聚合里程碑状态。
      *
-     * @param ids 目标标识
+     * @param ids 目标标识 JSON 数组
      * @return 已达成及全部里程碑数
      */
-    List<CountsRow> milestoneCounts(List<Long> ids);
+    List<CountsRow> milestoneCounts(String ids);
 
     /**
      * 按目标聚合累计与当月投入。
      *
-     * @param ids 目标标识
+     * @param ids 目标标识 JSON 数组
      * @param monthStart 当月起始业务日，含当日
      * @param nextMonth 下月起始业务日，不含当日
      * @return 目标投入时长
      */
-    List<InvestmentRow> investment(@Param("ids") List<Long> ids, @Param("monthStart") LocalDate monthStart,
+    List<InvestmentRow> investment(@Param("ids") String ids, @Param("monthStart") LocalDate monthStart,
         @Param("nextMonth") LocalDate nextMonth);
 
     /**
      * 找出存在待确认变更的目标。
      *
-     * @param ids 目标标识
+     * @param ids 目标标识 JSON 数组
      * @return 存在待确认变更的目标标识
      */
-    List<Long> pendingGoalIds(List<Long> ids);
+    List<Long> pendingGoalIds(String ids);
 
     /**
      * 读取目标下各里程碑的任务数。
      *
      * @param goalId 目标标识
+     * @param milestoneId 里程碑标识，为空时查询整个目标
      * @return 各里程碑对应的任务数
      */
-    List<MilestoneTaskCount> milestoneTaskCounts(long goalId);
+    List<MilestoneTaskCount> milestoneTaskCounts(@Param("goalId") long goalId, @Param("milestoneId") Long milestoneId);
 
     /**
      * 读取符合结构化筛选条件的目标。

@@ -1,11 +1,10 @@
 import { ArrowRight, Info } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { RulesDialog } from '../../../components/rules/RulesDialog';
-import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { usePendingChangeReview } from '../../pendingchange/api/pending-changes';
+import { ProblemError } from '../../../lib/http';
+import { usePendingReviewSession } from '../../pendingchange/hooks/usePendingReviewSession';
 import type { PendingChangeAction } from '../../pendingchange/types/pending-change';
-import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
+import { useOnServiceRecovery } from '../../../app/service-health';
 import type { Rule, RuleProposal, RuleScope, RuleScopePreview } from '../types/rule';
 import { scopeSummary, shortDate } from './RuleScope';
 
@@ -70,72 +69,29 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
 }) {
   const [dialog, setDialog] = useState<'details' | 'reject' | 'confirm'>();
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<PendingChangeAction | 'READ'>();
-  const [error, setError] = useState<unknown>();
   const [feedback, setFeedback] = useState('');
-  const inFlight = useRef(false);
   const card = useRef<HTMLElement>(null);
   const heading = useId();
   const rejection = useId();
   const consequence = useId();
-  const api = usePendingChangeReview<RuleProposal>(change.pendingChangeId);
-  const key = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
-  const uncertain = error instanceof TransportError && error.uncertain;
-  const unavailable = disconnected || readOnly || uncertain;
+  const restoreFocus = () => Boolean(card.current?.contains(document.activeElement));
+  const review = usePendingReviewSession<RuleProposal>(change.pendingChangeId, {
+    readOnly, captureFocus: restoreFocus, beforeSubmit: () => setFeedback(''),
+    onResult: (result, operation, hadFocus) => {
+      onResult(result, restoreFocus() || (hadFocus && document.activeElement === document.body));
+      if (operation === 'REVALIDATE' && result.status === 'PENDING') setFeedback('校验通过');
+      if (result.status !== 'PENDING') setDialog(undefined);
+    },
+  });
+  const { busy, error, uncertain, unavailable, read } = review;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
   const isPending = change.status === 'PENDING';
   const { body, scope, impact } = describe(change, rule);
-  const restoreFocus = () => Boolean(card.current?.contains(document.activeElement));
   const actionLabel = actions[change.changeType];
   const needsConfirm = change.changeType === 'RULE_DISABLE';
   const original = change.changeType === 'RULE_SCOPE_CHANGE' ? change.ruleScopeChange.before : undefined;
 
-  function accept(result: RuleProposal, hadFocus: boolean) {
-    onResult(result, restoreFocus() || (hadFocus && document.activeElement === document.body));
-    api.refresh();
-    setError(undefined);
-  }
-
-  async function submit(action: PendingChangeAction) {
-    if (inFlight.current || unavailable) return;
-    inFlight.current = true;
-    const hadFocus = restoreFocus();
-    setBusy(action);
-    setError(undefined);
-    setFeedback('');
-    try {
-      const { headers } = key.headers([action, reason]);
-      const result = await api.review(action, reason, headers);
-      accept(result, hadFocus);
-      key.clear();
-      if (action === 'REVALIDATE' && result.status === 'PENDING') setFeedback('校验通过');
-      if (result.status !== 'PENDING') setDialog(undefined);
-    } catch (failure) {
-      setError(failure);
-      if (failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
-    } finally {
-      inFlight.current = false;
-      setBusy(undefined);
-    }
-  }
-
-  async function read() {
-    if (inFlight.current || readOnly) return;
-    inFlight.current = true;
-    const hadFocus = restoreFocus();
-    setBusy('READ');
-    try {
-      const result = await api.read();
-      accept(result, hadFocus);
-      if (result.status !== 'PENDING') setDialog(undefined);
-    } catch (failure) {
-      setError((previous: unknown) => previous instanceof TransportError && previous.uncertain ? previous : failure);
-    } finally {
-      inFlight.current = false;
-      setBusy(undefined);
-    }
-  }
+  const submit = (action: PendingChangeAction) => review.submit(action, reason);
 
   useOnServiceRecovery(() => { if (uncertain) void read(); });
 

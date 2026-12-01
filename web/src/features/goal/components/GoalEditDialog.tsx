@@ -13,7 +13,7 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { ProblemError } from '../../../lib/http';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import type { Problem } from '../../../types/api';
+import { conflictFieldValue, editField, resolveFieldConflict, startFieldDraft, type FieldDraft, type FieldValues } from '../../../lib/versioned-field-draft';
 import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 import { priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
@@ -30,16 +30,7 @@ const labels = {
 } as const;
 
 type Field = keyof typeof labels;
-type Draft = Partial<Record<Field, string>>;
-type Conflict = NonNullable<Problem['versionConflict']>;
-type PersistedGoalEdit = {
-  baseline: Draft;
-  draft: Draft;
-  baseVersion: number;
-  conflict?: Conflict;
-  retryFields?: Field[];
-  focus?: EditorSelection;
-};
+type PersistedGoalEdit = { draft: FieldDraft<Field>; focus?: EditorSelection };
 const goalDrafts = new Map<string, PersistedGoalEdit>();
 
 type EditAttempt = {
@@ -70,7 +61,7 @@ export type GoalEditFormHandle = { requestLeave: () => void; restoreFocus: () =>
 
 const impactFields: Field[] = ['deadlineDate', 'priority', 'completionCriteria'];
 
-function initialValues(data: Props['data']): Draft {
+function initialValues(data: Props['data']): FieldValues<Field> {
   const core = { name: data.name, description: data.description ?? '' };
   if (!('goalId' in data)) return core;
   return {
@@ -87,16 +78,6 @@ function initialValues(data: Props['data']): Draft {
 function displayValue(field: Field, value: string) {
   if (field === 'priority' && value in priorities) return priorities[value as keyof typeof priorities];
   return value || '未填写';
-}
-
-function fieldValue(value: unknown): string {
-  if (!value || typeof value !== 'object') return '';
-  for (const key of ['text', 'date', 'enumValue'] as const) {
-    if (key in value && typeof (value as Record<string, unknown>)[key] === 'string') {
-      return (value as Record<typeof key, string>)[key];
-    }
-  }
-  return '';
 }
 
 export function GoalEditDialog(props: Props) {
@@ -152,11 +133,8 @@ function GoalPropertyEditor({ triggerText, menu, onSaved, triggerHidden, onResum
 export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, onDismiss, draftKey, space }: EditFormProps) {
   const formId = useId();
   const [saved] = useState(() => draftKey ? goalDrafts.get(draftKey) : undefined);
-  const [baseline, setBaseline] = useState<Draft>(() => saved?.baseline ?? initialValues(data));
-  const [draft, setDraft] = useState<Draft>(() => saved?.draft ?? initialValues(data));
-  const [baseVersion, setBaseVersion] = useState(saved?.baseVersion ?? data.version);
-  const [conflict, setConflict] = useState<Conflict | undefined>(saved?.conflict);
-  const [retryFields, setRetryFields] = useState<Field[] | undefined>(saved?.retryFields);
+  const [draft, setDraft] = useState(() => saved?.draft ?? startFieldDraft(data.version, initialValues(data)));
+  const { baseVersion, baseline, changes, conflict, retryFields } = draft;
   const [error, setError] = useState<unknown>();
   const [pending, setPending] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -177,15 +155,15 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     setReadBack({ version: current.version, valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
   });
   const fields = Object.keys(baseline) as Field[];
-  const changed = fields.filter(field => draft[field] !== baseline[field]);
+  const changed = fields.filter(field => changes[field] !== undefined);
   const dirty = changed.length > 0;
   const live = data.version < baseVersion ? baseline : initialValues(data);
 
   useLayoutEffect(() => {
     if (!draftKey) return;
-    if (dirty) goalDrafts.set(draftKey, { baseline, draft, baseVersion, conflict, retryFields, focus: selection.current });
+    if (dirty) goalDrafts.set(draftKey, { draft, focus: selection.current });
     else goalDrafts.delete(draftKey);
-  }, [baseVersion, baseline, conflict, dirty, draft, draftKey, retryFields]);
+  }, [dirty, draft, draftKey]);
 
   function rememberSelection(target: EventTarget) {
     selection.current = readEditorSelection(target);
@@ -200,9 +178,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   }
 
   function change(field: Field, value: string) {
-    if (!changed.includes(field)) setBaseline({ ...baseline, [field]: live[field] });
-    if (!dirty && data.version > baseVersion) setBaseVersion(data.version);
-    setDraft({ ...draft, [field]: value });
+    setDraft(current => editField(current, field, value, live[field], Math.max(data.version, current.baseVersion)));
   }
 
   function requestLeave() {
@@ -212,28 +188,18 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   }
   useImperativeHandle(leaveRef, () => ({ requestLeave, restoreFocus }));
 
-  function resolve(field: Field, current: string, keepMine: boolean) {
+  function resolve(field: Field, current: string, mine?: string) {
     if (!conflict) return;
     idempotency.clear();
-    const nextBaseline = { ...baseline, [field]: current };
-    const nextDraft = keepMine ? draft : { ...draft, [field]: current };
-    setBaseline(nextBaseline);
-    setDraft(nextDraft);
-    const remaining = conflict.fields.filter(item => item.field !== field);
-    if (remaining.length) setConflict({ ...conflict, fields: remaining });
-    else {
-      setBaseVersion(conflict.currentVersion);
-      setConflict(undefined);
-      if (fields.every(field => nextBaseline[field] === nextDraft[field])) {
-        onDismiss();
-      }
-    }
+    const next = resolveFieldConflict(draft, field, current, mine);
+    setDraft(next);
+    if (!next.conflict && !Object.keys(next.changes).length) onDismiss();
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (unverified || conflict || !changed.length) return;
-    const payload = { baseVersion, ...Object.fromEntries(changed.map(field => [field, draft[field] || null])) };
+    const payload = { baseVersion, ...Object.fromEntries(changed.map(field => [field, changes[field] || null])) };
     void saveEdit({ payload, headers: idempotency.headers(payload).headers, fields: changed });
   }
 
@@ -256,10 +222,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
         recovery.requireFor(cause);
       } else {
         setUnverified(undefined);
-        if (cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT' && cause.problem.versionConflict?.fields.length) {
-          setConflict(cause.problem.versionConflict);
+        const versionConflict = cause instanceof ProblemError && cause.problem.code === 'VERSION_CONFLICT'
+          ? cause.problem.versionConflict : undefined;
+        if (versionConflict?.fields.length) {
           // 只有这批提交过的字段经过冲突检查，可以基于新版本重试。
-          setRetryFields(attempt.fields);
+          setDraft(current => ({ ...current, conflict: versionConflict, retryFields: attempt.fields }));
         } else setError(cause);
         if (cause instanceof ProblemError && cause.problem.status === 409) void refresh();
       }
@@ -309,12 +276,13 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
         <fieldset className="goal-edit-fields" data-target={target.kind} disabled={pending}>
           {fields.map(field => {
             const changedByOther = conflict?.fields.find(item => item.field === field);
-            const current = fieldValue(changedByOther?.currentValue);
+            const current = conflictFieldValue(changedByOther?.currentValue);
             const label = labels[field];
             const id = formId + field;
             const disabled = retryFields != null && !retryFields.includes(field);
             const shortField = field === 'deadlineDate' || field === 'priority';
-            const value = changed.includes(field) ? draft[field] : live[field];
+            const value = changes[field] ?? live[field];
+            const proposed = changes[field] ?? baseline[field];
             return <div className="goal-edit-field" key={field} data-half={shortField && !changedByOther || undefined}>
               <label htmlFor={id}>{label}</label>
               {field === 'priority' ? <NativeSelect id={id} disabled={disabled} value={value} onChange={event => change(field, event.target.value)}>
@@ -327,8 +295,8 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
                 : <Textarea id={id} data-edit-field={field} disabled={disabled} value={value} rows={target.kind === 'goal' ? 1 : 3}
                   maxLength={4000} onChange={event => change(field, event.target.value)} />}
               {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
-                current={displayValue(field, current)} mine={displayValue(field, draft[field] ?? '')}
-                choose={keepMine => resolve(field, current, keepMine)} />}
+                current={displayValue(field, current)} mine={displayValue(field, proposed ?? '')}
+                choose={keepMine => resolve(field, current, keepMine ? proposed : undefined)} />}
             </div>;
           })}
         </fieldset>

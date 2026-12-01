@@ -35,25 +35,28 @@
   </select>
   <!-- 计划项标识在多个正式版本重复，先按该标识去重，再与执行记录关联。 -->
   <sql id="taskItems">
-    SELECT DISTINCT plan_item_id, task_id FROM plan_version_item WHERE task_id IS NOT NULL
+    SELECT DISTINCT plan_item_id, task_id, business_date FROM plan_version_item
+    WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
   </sql>
   <select id="plannedSegments" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
     WITH items AS (<include refid="taskItems"/>)
     SELECT items.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
-      MAX(segment.started_at) AS last_executed_at
+      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at
     FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
     WHERE segment.voided_at IS NULL GROUP BY items.task_id
   </select>
   <select id="unplannedSegments" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
     SELECT activity.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
-      MAX(segment.started_at) AS last_executed_at
+      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at
     FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
-    WHERE activity.task_id IS NOT NULL AND activity.voided_at IS NULL AND segment.voided_at IS NULL
+    WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
+      AND activity.voided_at IS NULL AND segment.voided_at IS NULL
     GROUP BY activity.task_id
   </select>
   <select id="plannedStates" resultType="com.planloom.task.mapper.TaskMapper$ExecutionRow">
     WITH items AS (<include refid="taskItems"/>)
-    SELECT items.task_id, NULL AS duration_millis, MAX(execution.updated_at) AS last_executed_at
+    SELECT items.task_id, NULL AS duration_millis, MIN(items.business_date) AS first_executed_date,
+      MAX(execution.updated_at) AS last_executed_at
     FROM items JOIN plan_item_execution execution ON execution.plan_item_id = items.plan_item_id
     WHERE execution.status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY items.task_id
   </select>
@@ -130,28 +133,6 @@
     SELECT task_id, depends_on_task_id, unmet_reason, unmet_reason_at, created_at
     FROM task_dependency WHERE task_id = #{taskId} ORDER BY depends_on_task_id
   </select>
-  <sql id="selectedTaskItems">
-    SELECT DISTINCT plan_item_id, task_id, business_date FROM plan_version_item
-    WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
-  </sql>
-  <select id="detailPlannedSegments" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
-    WITH items AS (<include refid="selectedTaskItems"/>)
-    SELECT items.task_id, SUM(s.ended_at - s.started_at), MIN(s.business_date)
-    FROM items JOIN execution_segment s ON s.plan_item_id = items.plan_item_id
-    WHERE s.voided_at IS NULL GROUP BY items.task_id
-  </select>
-  <select id="detailUnplannedSegments" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
-    SELECT a.task_id, SUM(s.ended_at - s.started_at), MIN(s.business_date)
-    FROM unplanned_activity a JOIN execution_segment s ON s.unplanned_activity_id = a.id
-    WHERE a.task_id IN (SELECT value FROM json_each(#{taskIds}))
-      AND a.voided_at IS NULL AND s.voided_at IS NULL GROUP BY a.task_id
-  </select>
-  <select id="detailPlannedStates" resultType="com.planloom.task.mapper.TaskMapper$DetailExecutionRow">
-    WITH items AS (<include refid="selectedTaskItems"/>)
-    SELECT items.task_id, NULL, MIN(items.business_date)
-    FROM items JOIN plan_item_execution e ON e.plan_item_id = items.plan_item_id
-    WHERE e.status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY items.task_id
-  </select>
   <select id="executionPlanSnapshots" resultType="com.planloom.task.mapper.TaskMapper$PlanSnapshotRow">
     WITH snapshots AS (
       SELECT i.plan_item_id, i.business_date, i.start_at, i.end_at, i.review_round,
@@ -173,10 +154,11 @@
     (plan_item_id IN (SELECT value FROM json_each(#{planIds}))
       OR unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds})))
   </sql>
-  <select id="executionOwnerDurations" resultType="com.planloom.task.mapper.TaskMapper$OwnerDurationRow">
-    SELECT plan_item_id, unplanned_activity_id, SUM(ended_at - started_at)
-    FROM execution_segment WHERE voided_at IS NULL AND <include refid="executionOwner"/>
-    GROUP BY plan_item_id, unplanned_activity_id
+  <select id="executionSegmentOwners" resultType="long">
+    SELECT selected.value FROM json_each(#{planIds}) selected
+    WHERE EXISTS (
+      SELECT 1 FROM execution_segment segment WHERE segment.plan_item_id = selected.value AND segment.voided_at IS NULL
+    )
   </select>
   <select id="executionDispositions" resultType="com.planloom.task.mapper.TaskMapper$ExecutionDispositionRow">
     SELECT plan_item_id, unplanned_activity_id, kind, not_before_date

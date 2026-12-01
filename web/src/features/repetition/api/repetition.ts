@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
+import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import type { DueReviewRoundListVO, RepetitionSettingsVO } from '../types/repetition';
 
 const interval = z.int().min(1).max(2_147_483_647);
@@ -17,13 +18,8 @@ export const repetitionSettingsSchema = z.object({
 export type UpdateRepetitionSettingsDTO = Pick<z.infer<typeof repetitionSettingsSchema>, 'baseVersion'>
   & Partial<Omit<z.infer<typeof repetitionSettingsSchema>, 'baseVersion'>>;
 
-export function updateRepetitionSettings(payload: UpdateRepetitionSettingsDTO, headers: HeadersInit) {
-  return request<RepetitionSettingsVO>('/api/repetition/settings', { method: 'PATCH', json: payload, headers });
-}
-
-export function readRepetitionSettingsResult(payload: UpdateRepetitionSettingsDTO, headers: HeadersInit) {
-  return request<RepetitionSettingsVO | null>('/api/repetition/settings/result', { method: 'POST', readOnly: true, json: payload, headers });
-}
+export const repetitionSettingsWrite =
+  writeWithReceipt<UpdateRepetitionSettingsDTO, RepetitionSettingsVO>('/api/repetition/settings', 'PATCH');
 
 export function useDueReviewRounds(date: string, enabled = true) {
   return useQuery({

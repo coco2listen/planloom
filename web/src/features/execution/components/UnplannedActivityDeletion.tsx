@@ -1,12 +1,13 @@
+import { deletionNeedsPreview, useDeletionDialog } from '../../../hooks/useDeletionDialog';
 import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { ProblemError, TransportError } from '../../../lib/http';
+import { TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { getDayPlan } from '../../dayplan/api/dayplan';
-import { residueLabel } from '../../goal/components/RouteDeletionDialog';
+import { residueLabel } from '../../goal/components/deletion-copy';
 import { deleteUnplannedActivity, previewUnplannedActivityDeletion } from '../api/execution';
 import type { UnplannedActivityDeletionPreviewVO, UnplannedActivityVO } from '../types/execution';
 import './UnplannedActivityDeletion.css';
@@ -26,17 +27,22 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
 }) {
   const { unplannedActivityId: id, businessDate } = activity;
   const idempotency = useIdempotencyKey();
-  const loading = useRef<AbortController>(undefined);
   const cancel = useRef<HTMLButtonElement>(null);
-  const sent = useRef(false);
   const removed = useRef(false);
   const [open, setOpen] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [preparing, setPreparing] = useState(false);
   const [outdated, setOutdated] = useState(false);
   const [readBack, setReadBack] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [preview, setPreview] = useState<{ result: UnplannedActivityDeletionPreviewVO; activity: UnplannedActivityVO }>();
+  const { abortPreview, prepare, preparing, preview, send, sending, sent, setPreparing } =
+    useDeletionDialog(async signal => {
+      const current = await readCurrent(signal);
+      const { data } = await previewUnplannedActivityDeletion(id, signal);
+      if (!current) throw new Error('找不到计划外活动');
+      return { result: data.data, activity: current };
+    }, {
+      beforePreview: () => setError(undefined),
+      previewFailed: setError,
+    });
   const target = preview?.activity ?? activity;
   const blocked = preview?.result.deletable === false;
   const uncertain = preview && error instanceof TransportError && error.uncertain;
@@ -44,26 +50,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
   async function readCurrent(signal?: AbortSignal) {
     const day = (await getDayPlan(businessDate, signal)).data.data;
     return day.unplannedActivities.find(row => row.unplannedActivityId === id);
-  }
-
-  async function prepare() {
-    loading.current?.abort();
-    const controller = new AbortController();
-    loading.current = controller;
-    const { signal } = controller;
-    setPreparing(true);
-    setPreview(undefined);
-    setError(undefined);
-    try {
-      const current = await readCurrent(signal);
-      const { data } = await previewUnplannedActivityDeletion(id, signal);
-      if (!signal.aborted && current) setPreview({ result: data.data, activity: current });
-      if (!signal.aborted && !current) setError(new Error('找不到计划外活动'));
-    } catch (failure) {
-      if (!signal.aborted) setError(failure);
-    } finally {
-      if (!signal.aborted) setPreparing(false);
-    }
   }
 
   function toggle(next: boolean) {
@@ -74,7 +60,7 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
       setReadBack(false);
       void prepare();
     } else {
-      loading.current?.abort();
+      abortPreview();
       idempotency.clear();
     }
   }
@@ -83,29 +69,25 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
     if (!preview?.result.deletable || disabled || sent.current || (uncertain && !readBack)) return;
     const { previewBasis } = preview.result;
     const { version } = preview.activity;
-    sent.current = true;
-    setSending(true);
-    setError(undefined);
-    setReadBack(false);
-    try {
-      await deleteUnplannedActivity(id, version, previewBasis, idempotency.headers({ version, previewBasis }).headers);
-      removed.current = true;
-      setOpen(false);
-      onDeleted(target.name);
-      void refresh();
-    } catch (failure) {
-      if (failure instanceof ProblemError
-        && ['VERSION_CONFLICT', 'PREVIEW_OUTDATED', 'ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'].includes(failure.problem.code)) {
-        idempotency.clear();
-        setOutdated(true);
-        await prepare();
-      } else {
-        setError(failure);
+    await send(async () => {
+      setError(undefined);
+      setReadBack(false);
+      try {
+        await deleteUnplannedActivity(id, version, previewBasis, idempotency.headers({ version, previewBasis }).headers);
+        removed.current = true;
+        setOpen(false);
+        onDeleted(target.name);
+        void refresh();
+      } catch (failure) {
+        if (deletionNeedsPreview(failure, ['VERSION_CONFLICT', 'PREVIEW_OUTDATED', 'ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'])) {
+          idempotency.clear();
+          setOutdated(true);
+          await prepare();
+        } else {
+          setError(failure);
+        }
       }
-    } finally {
-      sent.current = false;
-      setSending(false);
-    }
+    });
   }
 
   async function readAfterUncertain() {

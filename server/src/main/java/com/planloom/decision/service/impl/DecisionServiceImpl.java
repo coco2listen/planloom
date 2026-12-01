@@ -3,6 +3,7 @@ package com.planloom.decision.service.impl;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.WriteReceipt;
 import com.planloom.audit.service.FieldEdits;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -32,6 +33,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -40,6 +42,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.ObjectMapper;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -71,6 +74,7 @@ public class DecisionServiceImpl implements DecisionService {
         .comparing((Link link) -> link.type().name()).thenComparingLong(Link::id);
 
     private final DecisionMapper mapper;
+    private final ObjectMapper json;
     private final AuditService audit;
     private final IdentifierGenerator identifiers;
     private final Clock clock;
@@ -89,73 +93,73 @@ public class DecisionServiceImpl implements DecisionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AuditService.Replay<DecisionVO> create(CreateDecisionDTO input, String key) {
-        var replay = audit.replay(key, CREATE, true, input, null, record -> read(record.resourceId()));
-        if (replay != null) {
-            return replay;
-        }
-        long id = identifiers.nextId(input).longValue();
-        Instant now = clock.instant();
-        List<Link> links = links(input.links());
-        List<Long> dependencies = dependencies(input.dependsOnDecisionIds());
-        requireConclusion(input.status(), input.conclusion());
-        validateLinks(links);
-        validateDependencies(id, dependencies);
+        WriteReceipt receipt = new WriteReceipt(audit, key, CREATE, true, input, null);
+        return receipt.write(record -> read(record.resourceId()), () -> {
+            long id = identifiers.nextId(input).longValue();
+            Instant now = clock.instant();
+            List<Link> links = links(input.links());
+            List<Long> dependencies = dependencies(input.dependsOnDecisionIds());
+            requireConclusion(input.status(), input.conclusion());
+            validateLinks(links);
+            validateDependencies(id, dependencies);
 
-        mapper.insert(new Decision(id, input.question(), input.conclusion(), input.status(), 0,
-            now.toEpochMilli(), now.toEpochMilli()));
-        replaceLinks(id, links);
-        replaceDependencies(id, dependencies);
+            mapper.insert(new Decision(id, input.question(), input.conclusion(), input.status(), 0,
+                now.toEpochMilli(), now.toEpochMilli()));
+            replaceLinks(id, links);
+            replaceDependencies(id, dependencies);
 
-        long operation = audit.operation(CREATE, true, now);
-        FieldEdits fields = new FieldEdits();
-        fields.submit("question", null, input.question());
-        fields.submit("conclusion", null, input.conclusion());
-        fields.submit("status", null, input.status());
-        submitLinks(fields, null, links);
-        submitDependencies(fields, null, dependencies);
-        fields.revise(audit, operation, TYPE, id, 0);
-        return complete(key, CREATE, input, null, HttpStatus.CREATED, id, operation, now);
+            long operation = receipt.operation(now);
+            FieldEdits fields = new FieldEdits();
+            fields.submit("question", null, input.question());
+            fields.submit("conclusion", null, input.conclusion());
+            fields.submit("status", null, input.status());
+            submitLinks(fields, null, links);
+            submitDependencies(fields, null, dependencies);
+            fields.revise(audit, operation, TYPE, id, 0);
+            return receipt.saveAndRead(HttpStatus.CREATED.value(), TYPE, id, operation, now, () -> read(id));
+        });
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AuditService.Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key) {
-        var replay = audit.replay(key, UPDATE, true, input, id, record -> read(record.resourceId()));
-        if (replay != null) {
-            return replay;
-        }
-        Decision current = requireDecision(id);
-        FieldEdits fields = new FieldEdits();
-        String question = fields.submit("question", current.question(), input.question());
-        String conclusion = fields.submitNullable("conclusion", current.conclusion(), input.conclusion());
-        DecisionStatus status = fields.submit("status", current.status(), input.status());
-        List<Link> links = editLinks(id, input.links(), fields);
-        List<Long> dependencies = editDependencies(id, input.dependsOnDecisionIds(), fields);
-        fields.check(audit, TYPE, id, current.version(), input.baseVersion());
-        requireConclusion(status, conclusion);
+        WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE, true, input, id);
+        return receipt.write(record -> read(record.resourceId()), () -> {
+            Decision current = requireDecision(id);
+            FieldEdits fields = new FieldEdits();
+            String question = fields.submit("question", current.question(), input.question());
+            String conclusion = fields.submitNullable("conclusion", current.conclusion(), input.conclusion());
+            DecisionStatus status = fields.submit("status", current.status(), input.status());
+            List<Link> links = editLinks(id, input.links(), fields);
+            List<Long> dependencies = editDependencies(id, input.dependsOnDecisionIds(), fields);
+            fields.check(audit, TYPE, id, current.version(), input.baseVersion());
+            requireConclusion(status, conclusion);
 
-        Instant now = clock.instant();
-        long operation = audit.operation(UPDATE, true, now);
-        if (fields.changed()) {
-            long version = current.version() + 1;
-            mapper.update(Wrappers.<Decision>update().eq("id", id).set("question", question)
-                .set("conclusion", conclusion).set("status", status.name()).set("version", version)
-                .set("updated_at", now.toEpochMilli()));
-            if (fields.changed(LINKS)) {
-                replaceLinks(id, links);
+            Instant now = clock.instant();
+            long operation = receipt.operation(now);
+            if (fields.changed()) {
+                long version = current.version() + 1;
+                mapper.update(Wrappers.<Decision>update().eq("id", id).set("question", question)
+                    .set("conclusion", conclusion).set("status", status.name()).set("version", version)
+                    .set("updated_at", now.toEpochMilli()));
+                if (fields.changed(LINKS)) {
+                    replaceLinks(id, links);
+                }
+                if (fields.changed(DEPENDS_ON)) {
+                    validateDependencies(id, dependencies);
+                    replaceDependencies(id, dependencies);
+                }
+                fields.revise(audit, operation, TYPE, id, version);
             }
-            if (fields.changed(DEPENDS_ON)) {
-                validateDependencies(id, dependencies);
-                replaceDependencies(id, dependencies);
-            }
-            fields.revise(audit, operation, TYPE, id, version);
-        }
-        return complete(key, UPDATE, input, id, HttpStatus.OK, id, operation, now);
+            return receipt.saveAndRead(HttpStatus.OK.value(), TYPE, id, operation, now, () -> read(id));
+        });
     }
 
     @Override
-    public List<Long> linkedDecisions(LinkTargetType type, long id) {
-        return mapper.linkedDecisionIds(type, id);
+    public Map<DeletedTarget, List<Long>> linkedDecisions(Collection<DeletedTarget> targets) {
+        return mapper.linkedTargets(json.writeValueAsString(targets)).stream()
+            .collect(Collectors.groupingBy(row -> new DeletedTarget(row.targetType(), row.targetId()),
+                Collectors.mapping(LinkRow::decisionId, Collectors.toList())));
     }
 
     @Override
@@ -167,7 +171,7 @@ public class DecisionServiceImpl implements DecisionService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void unlinkDeletedTargets(Set<DeletedTarget> targets, long operation, Instant now) {
-        List<Long> decisions = targets.stream().flatMap(target -> linkedDecisions(target.type(), target.id()).stream())
+        List<Long> decisions = linkedDecisions(targets).values().stream().flatMap(List::stream)
             .distinct().sorted().toList();
         if (decisions.isEmpty()) {
             return;
@@ -176,7 +180,7 @@ public class DecisionServiceImpl implements DecisionService {
             .collect(Collectors.toUnmodifiableSet());
         Map<Long, List<Link>> all = mapper.links(ids(decisions)).stream().collect(Collectors.groupingBy(
             LinkRow::decisionId, Collectors.mapping(LinkRow::key, Collectors.toList())));
-        targets.forEach(target -> mapper.deleteTargetLinks(target.type(), target.id()));
+        mapper.deleteTargetLinks(json.writeValueAsString(targets));
         for (Decision decision : mapper.selectByIds(decisions)) {
             List<Link> before = all.get(decision.id());
             List<Link> after = before.stream().filter(link -> !removed.contains(link)).toList();
@@ -276,12 +280,6 @@ public class DecisionServiceImpl implements DecisionService {
         if (!dependencies.isEmpty()) {
             mapper.insertDependencies(id, ids(dependencies));
         }
-    }
-
-    private AuditService.Replay<DecisionVO> complete(String key, String action, Object input, Long scope,
-        HttpStatus status, long id, long operation, Instant now) {
-        audit.record(key, action, true, input, scope, status.value(), TYPE, id, operation, now);
-        return new AuditService.Replay<>(status.value(), read(id));
     }
 
     private DecisionVO read(long id) {

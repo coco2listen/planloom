@@ -37,9 +37,6 @@
 .task-detail-collapse summary { display: flex; justify-content: center; gap: 6px; align-items: center; cursor: pointer; color: var(--color-foreground-soft); padding: 3px 0; }
 .task-attributes-panel { padding-block-end: 7px; }
 .task-detail-collapse[open] > summary { margin-bottom: 6px; }
-.task-detail-state, .task-scheduling-valid { border-radius: var(--radius-md); padding: 9px 11px; }
-.task-detail-state { background: var(--color-warning-soft); color: var(--color-warning); }
-.task-scheduling-valid { padding: 8px 10px; background: var(--color-success-soft); color: var(--color-success-foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-scheduling { display: flex; align-items: center; gap: 8px; }
 .task-scheduling svg { flex-shrink: 0; }
 .task-relation-group { display: grid; gap: 10px; }
@@ -65,10 +62,8 @@
 .task-attribution-list li svg { color: var(--color-foreground-soft); }
 .task-attribution-list li a { font-weight: var(--font-weight-medium); }
 .task-attribution-list li small { display: block; }
-.task-attributions-panel .task-attribution-history { align-items: center; min-height: 33px; padding-block-start: 8px; border-block-start: 1px solid var(--color-divider); }
 .task-attributions-panel .task-attribution-history small, .task-schedule-details .task-correction-trigger { font-size: var(--text-sm); line-height: var(--leading-sm); }
 .task-schedule-details .task-correction-trigger { min-height: 24px; padding-inline: 2px; }
-.task-detail-empty { padding: 12px 8px; border-top: 1px solid var(--color-divider); }
 .task-edit-dialog fieldset > div { display: grid; align-content: start; gap: 5px; min-width: 0; }
 .task-edit-dialog { max-height: calc(100% - 32px); overflow: auto; }
 @media (max-width: 800px) {

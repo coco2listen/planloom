@@ -9,7 +9,7 @@ import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, 
 import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
-import type { Problem } from '../../../types/api';
+import { conflictFieldValue, editField, resolveFieldConflict, startFieldDraft, type FieldDraft } from '../../../lib/versioned-field-draft';
 import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
@@ -34,26 +34,12 @@ const attributeFields = [
 ] as const;
 
 type Field = Exclude<keyof TaskDetailsInput, 'baseVersion'>;
-type Values = Partial<Record<Field, string>>;
-type Conflict = NonNullable<Problem['versionConflict']>;
-type Draft = { baseVersion: number; baseline: Values; changes: Values };
-type SavedEditor = { open: boolean; draft: Draft; conflict?: Conflict; retryFields?: Field[]; focus?: EditorSelection };
+type SavedEditor = { open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection };
 const drafts = new Map<string, SavedEditor>();
 
 function fieldValue(task: TaskView, name: Field) {
   if (name === 'activityTagId') return task.activityTag?.activityTagId ?? '';
   return String(task[name] ?? '');
-}
-
-function conflictValue(value: unknown): string {
-  if (value == null || typeof value !== 'object') return '';
-  const field = value as Record<string, unknown>;
-  for (const key of ['text', 'date', 'integer', 'boolean', 'enumValue']) {
-    const raw = field[key];
-    if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return String(raw);
-  }
-  const ref = field.reference;
-  return ref && typeof ref === 'object' && 'id' in ref && typeof ref.id === 'string' ? ref.id : '';
 }
 
 type Props = {
@@ -79,9 +65,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   const title = section === 'execution' ? '编辑执行详情' : '编辑任务属性';
   const [saved] = useState(() => drafts.get(draftKey));
   const [open, setOpen] = useState(saved?.open ?? false);
-  const [draft, setDraft] = useState<Draft | undefined>(saved?.draft);
-  const [conflict, setConflict] = useState<Conflict | undefined>(saved?.conflict);
-  const [retryFields, setRetryFields] = useState<Field[] | undefined>(saved?.retryFields);
+  const [draft, setDraft] = useState(saved?.draft);
+  const conflict = draft?.conflict;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const selection = useRef(saved?.focus);
   const restoreSelection = useRef(saved?.open ? saved.focus : undefined);
@@ -101,9 +86,9 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
   useLayoutEffect(() => {
-    if (draft && dirty) drafts.set(draftKey, { open, draft, conflict, retryFields, focus: selection.current });
+    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current });
     else drafts.delete(draftKey);
-  }, [conflict, dirty, draft, draftKey, open, retryFields]);
+  }, [dirty, draft, draftKey, open]);
 
   useLayoutEffect(() => {
     const next = conflict?.fields[0]?.field;
@@ -147,16 +132,14 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     drafts.delete(draftKey);
     setConfirmLeave(false);
     setDraft(undefined);
-    setConflict(undefined);
-    setRetryFields(undefined);
     setOpen(false);
   }
 
   function onOpenChange(next: boolean) {
     if (inFlight.current) return;
     if (next && !dirty && !conflict) {
-      setDraft({ baseVersion: task.version, baseline: Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)])), changes: {} });
-      setRetryFields(undefined);
+      const baseline = Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)]));
+      setDraft(startFieldDraft<Field>(task.version, baseline));
       setError(undefined);
       idempotency.clear();
       recovery.clear();
@@ -164,35 +147,20 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     setOpen(next);
   }
 
-  function currentValue(name: Field, basis?: Draft) {
+  function currentValue(name: Field, basis?: FieldDraft<Field>) {
     return basis && task.version < basis.baseVersion ? basis.baseline[name] ?? fieldValue(task, name) : fieldValue(task, name);
   }
 
   function change(name: Field, value: string) {
-    setDraft(current => {
-      if (!current) return current;
-      const changes = { ...current.changes };
-      const baseline = { ...current.baseline };
-      if (changes[name] === undefined) baseline[name] = currentValue(name, current);
-      if (baseline[name] === value) delete changes[name];
-      else changes[name] = value;
-      return { baseVersion: dirty ? current.baseVersion : task.version, baseline, changes };
-    });
+    setDraft(current => current && editField(current, name, value, currentValue(name, current), task.version));
   }
 
-  function resolve(name: Field, current: string, keepMine: boolean) {
+  function resolve(name: Field, current: string, mine?: string) {
     if (!draft || !conflict) return;
     idempotency.clear();
-    const changes = { ...draft.changes };
-    if (!keepMine || changes[name] === current) delete changes[name];
-    const remaining = conflict.fields.filter(item => item.field !== name);
-    setDraft({
-      baseVersion: remaining.length ? draft.baseVersion : conflict.currentVersion,
-      baseline: { ...draft.baseline, [name]: current },
-      changes,
-    });
-    setConflict(remaining.length ? { ...conflict, fields: remaining } : undefined);
-    if (!Object.keys(changes).length) setOpen(false);
+    const next = resolveFieldConflict(draft, name, current, mine);
+    setDraft(next);
+    if (!Object.keys(next.changes).length) setOpen(false);
   }
 
   function display(name: Field, value: string) {
@@ -233,7 +201,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       idempotency.clear();
       original.current = undefined;
       setDraft(undefined);
-      setRetryFields(undefined);
       setOpen(false);
       await refresh();
     } catch (failure) {
@@ -241,9 +208,9 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       const versionConflict = failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT'
         ? failure.problem.versionConflict : undefined;
       if (versionConflict?.fields.length) {
-        setConflict(versionConflict);
         // 只有已提交的字段以该次服务器响应为基准进行重试。
-        setRetryFields(fields.map(([name]) => name).filter(name => Object.hasOwn(checked.data, name)));
+        const retryFields = fields.map(([name]) => name).filter(name => Object.hasOwn(checked.data, name));
+        setDraft(current => current && { ...current, conflict: versionConflict, retryFields });
       } else {
         setError(failure);
         recovery.requireFor(failure);
@@ -258,10 +225,11 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   function renderField([name, field, label]: typeof fields[number]) {
     if (!draft) return null;
-    const value = draft.changes[name] ?? currentValue(name, draft);
+    const { changes, retryFields } = draft;
+    const value = changes[name] ?? currentValue(name, draft);
     const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
     const changedByOther = conflict?.fields.find(item => item.field === name);
-    const current = conflictValue(changedByOther?.currentValue);
+    const current = conflictFieldValue(changedByOther?.currentValue, true);
     const id = formId + name;
     return <div className={section === 'attributes' && (name === 'name' || name === 'description') ? 'task-form-wide' : undefined} key={name}>
       <label htmlFor={id}>{label}</label>
@@ -281,7 +249,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
           required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
       {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
         current={display(name, current)} mine={display(name, value)}
-        choose={keepMine => resolve(name, current, keepMine)} />}
+        choose={keepMine => resolve(name, current, keepMine ? changes[name] : undefined)} />}
     </div>;
   }
 

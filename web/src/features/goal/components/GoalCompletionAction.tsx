@@ -1,16 +1,13 @@
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useServiceUnavailable } from '../../../app/service-health';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { useGoalLifecycle } from '../api/lifecycle';
 import type { GoalHeader } from '../types/goal';
 import type { GoalCompletionPreview, LifecycleTarget } from '../types/lifecycle';
-import { useGoalMenuDialog, type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
+import { type GoalMenuDialog, type GoalMenuEntry } from './GoalActionsMenu';
+import { useGoalTransition } from './useGoalTransition';
 import { GoalImpactReferences, GoalImpactRow } from './GoalImpactRow';
 
 type CompletionActionProps = { goal: GoalHeader; onApplied: (message: string) => void };
@@ -28,89 +25,19 @@ export function GoalCompletionAction({ goal, onApplied, disabled }: CompletionAc
 function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionProps & { menu?: GoalMenuDialog; disabled?: boolean }) {
   const undo = !menu;
   const api = useGoalLifecycle(goal.goalId);
-  const idempotency = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
   const cancel = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState(goal);
-  const [preview, setPreview] = useState<GoalCompletionPreview>();
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [stale, setStale] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const recovery = useWriteReadBack(api.currentDetail);
-  const uncertain = isUncertainWrite(error);
-  const busy = loading || saving || recovery.reading;
+  const action = undo ? 'UNDO_COMPLETION' : 'COMPLETE';
+  const { open, toggle, displayTarget: target, preview, loading, saving, stale, error, recovery, uncertain,
+    busy, disconnected, prepare, confirm } = useGoalTransition({
+      target: goal, menu, completion: true, readLatest: api.currentDetail,
+      previewAction: undo ? undefined : async latest => {
+        const target = latest ? (await api.currentDetail()).goal : goal;
+        return { target, data: await api.previewCompletion(reference(target), target.version) };
+      },
+      apply: ({ target, version, basis }, headers) => api.apply(reference(target), action, version, headers, basis),
+      applied: ({ target }) => onApplied(undo ? `已撤销「${target.name}」的完成确认` : `已确认「${target.name}」完成`),
+    });
 
-  function reference(header: GoalHeader): LifecycleTarget {
-    return { kind: 'goal', id: header.goalId, name: header.name, version: header.version };
-  }
-
-  async function prepare(latest = false) {
-    setLoading(true);
-    setError(undefined);
-    setPreview(undefined);
-    try {
-      const source = latest ? (await api.currentDetail()).goal : goal;
-      const data = await api.previewCompletion(reference(source), source.version);
-      setTarget(source);
-      setPreview(data);
-      setStale(false);
-    } catch (failure) {
-      if (failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT') {
-        setStale(true);
-      } else {
-        setError(failure);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function confirm() {
-    if (disconnected || recovery.required || busy || (!undo && !preview)) return;
-    setSaving(true);
-    setError(undefined);
-    const action = undo ? 'UNDO_COMPLETION' : 'COMPLETE';
-    const baseVersion = target.version;
-    const previewBasis = preview?.previewBasis;
-    try {
-      await api.apply(reference(target), action, baseVersion,
-        idempotency.headers({ action, baseVersion, previewBasis }).headers, previewBasis);
-      setOpen(false);
-      menu?.close();
-      idempotency.clear();
-      onApplied(undo ? `已撤销「${target.name}」的完成确认` : `已确认「${target.name}」完成`);
-    } catch (failure) {
-      recovery.requireFor(failure);
-      if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
-        idempotency.clear();
-        setStale(true);
-        setPreview(undefined);
-      } else {
-        setError(failure);
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function toggle(next: boolean) {
-    if (!next && busy) return;
-    recovery.clear();
-    setOpen(next);
-    if (next) {
-      setTarget(goal);
-      setStale(false);
-      setError(undefined);
-      if (!undo) void prepare();
-    } else {
-      menu?.close();
-      idempotency.clear();
-    }
-  }
-
-  useGoalMenuDialog(menu, () => toggle(true));
   const needsPreview = !undo && !preview && (stale || error !== undefined);
   const hasImpact = preview && (preview.todoTasks.length > 0 || preview.openMilestones.length > 0 || preview.activePhases.length > 0);
 
@@ -152,6 +79,10 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
       </footer>
     </DialogContent>
   </Dialog>;
+}
+
+function reference(header: GoalHeader): LifecycleTarget {
+  return { kind: 'goal', id: header.goalId, name: header.name, version: header.version };
 }
 
 function CompletionImpact({ preview }: { preview: GoalCompletionPreview }) {

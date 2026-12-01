@@ -1,9 +1,8 @@
-import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
+import { useOnServiceRecovery } from '../../../app/service-health';
 import { CircleCheck, CircleX, Clock3, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { usePendingChangeReview } from '../api/pending-changes';
+import { ProblemError } from '../../../lib/http';
+import { usePendingReviewSession } from '../hooks/usePendingReviewSession';
 import type { PendingChange, PendingChangeAction } from '../types/pending-change';
 import './pending-change.css';
 
@@ -19,27 +18,26 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
   heading?: string;
   readOnly?: boolean;
 }) {
-  const [busy, setBusy] = useState<PendingChangeAction>();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<unknown>();
-  const [checking, setChecking] = useState(false);
   const [hideToast, setHideToast] = useState(false);
   const [toastFocused, setToastFocused] = useState(false);
-  const inFlight = useRef(false);
   const card = useRef<HTMLElement>(null);
   const resultFocus = useRef<HTMLElement | null>(null);
   const restoreFocus = useRef(false);
   const heading = useId();
   const rejection = useId();
-  const key = useIdempotencyKey();
-  const disconnected = useServiceUnavailable();
-  const api = usePendingChangeReview<T>(change.pendingChangeId);
+  const review = usePendingReviewSession<T>(change.pendingChangeId, { readOnly, onResult: result => {
+    restoreFocus.current = !!card.current?.contains(document.activeElement);
+    onResult(result);
+    setRejecting(false);
+  } });
+  const { busy, error, unavailable, read } = review;
   const pending = change.status === 'PENDING';
   const invalid = change.status === 'INVALIDATED';
-  const mayRetry = !(error instanceof TransportError && error.uncertain);
-  const unavailable = disconnected || readOnly || !mayRetry;
-  const working = Boolean(busy) || checking;
+  const mayRetry = !review.uncertain;
+  const checking = busy === 'READ';
+  const working = Boolean(busy);
   const disabled = unavailable || working;
   const confirmBlock = change.blockedActions.find(item => item.action === 'CONFIRM')?.reason;
 
@@ -63,45 +61,7 @@ export function PendingChangeCard<T extends PendingChange>({ change, label, onRe
     resultFocus.current = element;
   }
 
-  function accept(result: T) {
-    restoreFocus.current = !!card.current?.contains(document.activeElement);
-    onResult(result);
-    api.refresh();
-    setError(undefined);
-    setRejecting(false);
-  }
-
-  async function submit(action: PendingChangeAction) {
-    if (disabled || inFlight.current) return;
-    inFlight.current = true;
-    setBusy(action);
-    setError(undefined);
-    try {
-      const { headers } = key.headers([action, reason]);
-      accept(await api.review(action, reason, headers));
-      key.clear();
-    } catch (failure) {
-      setError(failure);
-      if (failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
-    } finally {
-      inFlight.current = false;
-      setBusy(undefined);
-    }
-  }
-
-  async function read() {
-    if (inFlight.current || readOnly) return;
-    inFlight.current = true;
-    setChecking(true);
-    try {
-      accept(await api.read());
-    } catch (failure) {
-      setError(error instanceof TransportError && error.uncertain ? error : failure);
-    } finally {
-      inFlight.current = false;
-      setChecking(false);
-    }
-  }
+  const submit = (action: PendingChangeAction) => review.submit(action, reason);
 
   useOnServiceRecovery(() => { if (!mayRetry) void read(); });
 

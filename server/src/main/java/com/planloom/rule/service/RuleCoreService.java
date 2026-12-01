@@ -58,7 +58,7 @@ public class RuleCoreService {
     private final IdentifierGenerator ids;
 
     public Rule require(long id) {
-        Rule rule = mapper.find(id);
+        Rule rule = mapper.selectById(id);
         if (rule == null) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到规则");
         }
@@ -226,7 +226,7 @@ public class RuleCoreService {
         Map<Long, List<Long>> goals = mapper.scopeGoals(affected.toString()).stream()
             .collect(
                 Collectors.groupingBy(RuleGoal::ruleId, Collectors.mapping(RuleGoal::goalId, Collectors.toList())));
-        return mapper.findByIds(affected).stream().sorted(Comparator.comparingLong(Rule::id)).map(rule -> {
+        return mapper.selectByIds(affected).stream().sorted(Comparator.comparingLong(Rule::id)).map(rule -> {
             Scope scope = new Scope(goals.get(rule.id()), rule.dateFrom(), rule.dateTo());
             return new GoalScopeChange(rule, scope,
                 new Scope(scope.goalIds().stream().filter(goal -> goal != goalId).toList(),
@@ -269,7 +269,7 @@ public class RuleCoreService {
         }
         long id = rule.id();
         long version = rule.version() + 1;
-        mapper.update(new Rule(id, rule.body(), scope.dateFrom(), scope.dateTo(), status, disabledReason, version,
+        mapper.updateById(new Rule(id, rule.body(), scope.dateFrom(), scope.dateTo(), status, disabledReason, version,
             rule.createdAt(), now.toEpochMilli()));
         if (!before.goalIds().equals(scope.goalIds())) {
             mapper.deleteGoals(id);

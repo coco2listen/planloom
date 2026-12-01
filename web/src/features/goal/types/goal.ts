@@ -1,3 +1,8 @@
+import type {
+  GoalBase, GoalListBase, GoalPriority, GoalProgress, GoalStatus as SharedGoalStatus,
+  MilestoneBase, OutcomeConditionBase, PhaseBase,
+} from '../../../../../local/src/protocol/goal.js';
+export type { DueHint, EvidenceSummary, ProgressRatio } from '../../../../../local/src/protocol/goal.js';
 import type { HistoryEntry } from '../../audit/types/history';
 import type { TaskUnmetPredecessor } from '../../task/types/task';
 import type { GoalPendingChange } from './pending-changes';
@@ -12,8 +17,8 @@ export const sorts = {
   DEADLINE: '截止日期', PRIORITY: '优先级', CREATED_AT: '创建时间', INVESTMENT: '累计投入', NAME: '名称',
 } as const;
 
-export type GoalStatus = keyof typeof goalStatuses;
-export type Priority = keyof typeof priorities;
+export type GoalStatus = SharedGoalStatus;
+export type Priority = GoalPriority;
 export type Deadline = keyof typeof deadlines;
 export type GoalSort = keyof typeof sorts;
 export type GoalSortDirection = 'asc' | 'desc';
@@ -39,38 +44,13 @@ export interface GoalSearch {
   direction?: GoalSortDirection;
 }
 
-export interface DueHint {
-  kind: 'OVERDUE' | 'DUE_TODAY' | 'DAYS_LEFT';
-  days: number;
-}
-
-export interface ProgressRatio {
-  done: number;
-  total: number;
-}
-
-export interface GoalListItem {
-  goalId: string;
-  name: string;
-  description: string | null;
-  status: GoalStatus;
-  archived: boolean;
-  hasPendingChange: boolean;
-  priority: Priority;
-  deadlineDate: string | null;
-  deadlineHint?: DueHint;
-  milestones: ProgressRatio;
-  tasks: ProgressRatio;
-  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[] }[];
-  totalInvestmentSeconds: number | null;
-  monthInvestmentSeconds: number | null;
+export interface GoalListItem extends Omit<GoalListBase['items'][number], 'createdAt'> {
   createdAt: string;
-  updatedAt: string;
+  dependencyBlockers?: { task: { id: string; name: string }; unmetPredecessors: TaskUnmetPredecessor[] }[];
 }
 
-export interface GoalList {
+export interface GoalList extends Omit<GoalListBase, 'items'> {
   items: GoalListItem[];
-  total: number;
 }
 
 export interface Reference {
@@ -78,81 +58,28 @@ export interface Reference {
   name: string | null;
 }
 
-export interface OutcomeCondition {
-  conditionId: string;
-  version: number;
-  content: string;
-  referencedMilestone: Reference | null;
-  evidence: {
-    content: string;
-    linkUrl: string | null;
-    localPath: string | null;
-    valid: boolean;
-    invalidReason: 'TASK_NOT_COMPLETED' | null;
-    task: Reference | null;
-  } | null;
-  allowedActions: ('RECORD_EVIDENCE' | 'WITHDRAW_EVIDENCE')[];
-}
+type EvidenceBase = NonNullable<OutcomeConditionBase['evidence']>;
 
-export interface EvidenceSummary {
-  total: number;
-  withEvidence: number;
-  valid: number;
+export interface OutcomeCondition extends Omit<OutcomeConditionBase, 'referencedMilestone' | 'evidence' | 'allowedActions' | 'blockedActions'> {
+  referencedMilestone: Reference | null;
+  evidence: (Omit<EvidenceBase, 'evidenceId' | 'recordedAt' | 'task'> & { task: Reference | null }) | null;
+  allowedActions: ('RECORD_EVIDENCE' | 'WITHDRAW_EVIDENCE')[];
 }
 
 export const phaseStatuses = { NOT_STARTED: '未开始', IN_PROGRESS: '进行中', COMPLETED: '已完成', CANCELLED: '已取消' } as const;
 export const milestoneStatuses = { NOT_ACHIEVED: '未达成', PAUSED: '已暂停', ACHIEVED: '已达成', CANCELLED: '已取消' } as const;
 
-export interface Phase {
-  phaseId: string;
-  version: number;
-  allowedActions: string[];
-  name: string;
-  description: string | null;
-  status: keyof typeof phaseStatuses;
-  blockedActions: { action: string; reason: string }[];
-  predecessorPhaseIds: string[];
-  successorPhaseIds: string[];
+export interface Phase extends Omit<PhaseBase, 'completedAt' | 'skipped' | 'displayOrder' | 'exitConditions'> {
   exitConditions: OutcomeCondition[];
-  evidenceSummary: EvidenceSummary;
-  milestoneIds: string[];
 }
 
-export interface Milestone {
-  milestoneId: string;
-  version: number;
-  allowedActions: string[];
-  name: string;
-  description: string | null;
-  phaseId: string | null;
-  expectedDate: string | null;
-  achievedAt: string | null;
-  status: keyof typeof milestoneStatuses;
+export interface Milestone extends Omit<MilestoneBase, 'conditions' | 'blockedActions'> {
   conditions: OutcomeCondition[];
-  blockedActions: { action: string; reason: string; missingCount?: number }[];
-  evidenceSummary: EvidenceSummary;
-  linkedTaskCount: number;
-  evidenceModifiedAfterAchievement: boolean;
-  evidenceProblem: boolean;
+  blockedActions: (MilestoneBase['blockedActions'][number] & { missingCount?: number })[];
 }
 
-export interface GoalHeader {
-  goalId: string;
-  statusChangedAt: string | null;
-  version: number;
-  allowedActions: string[];
-  blockedActions?: { action: string; reason: string }[];
-  name: string;
-  status: GoalStatus;
-  priority: Priority;
-  description: string | null;
-  currentLevel: string | null;
-  expectedOutcome: string | null;
-  completionCriteria: string | null;
-  resourceLimits: string | null;
-  deadlineDate: string | null;
-  deadlineHint?: DueHint;
-  archivedAt: string | null;
+export interface GoalHeader extends Omit<GoalBase, 'blockedActions'> {
+  blockedActions?: GoalBase['blockedActions'];
 }
 
 export interface GoalImpact {
@@ -170,12 +97,6 @@ export interface GoalDetail {
   pendingChanges: GoalPendingChange[];
   phases: Phase[];
   milestones: Milestone[];
-  progress: {
-    phaseCounts: { notStarted: number; inProgress: number; completed: number; cancelled: number };
-    milestoneCounts: { notAchieved: number; paused: number; achieved: number; cancelled: number };
-    tasks: ProgressRatio;
-    totalInvestmentSeconds: number | null;
-    monthInvestmentSeconds: number | null;
-  };
+  progress: Omit<GoalProgress, 'month'>;
   recentHistory: HistoryEntry[];
 }

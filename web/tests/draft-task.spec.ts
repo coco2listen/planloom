@@ -590,7 +590,25 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
   }
   const dueColors = () => page.locator('.draft-due-rounds small').evaluateAll(nodes =>
     nodes.map(node => getComputedStyle(node).color))
+  async function observeDueColors() {
+    const observations = []
+    for (const width of [390, 1440, 1366]) {
+      await page.setViewportSize({ width, height: 900 })
+      const compared = await page.locator('.draft-due-rounds small').evaluateAll(nodes => nodes.map(node => {
+        const text = node.textContent!.trim()
+        const expected = document.createElement('span')
+        expected.style.color = 'var(--color-muted-foreground)'
+        node.append(expected)
+        const matchesToken = getComputedStyle(node).color === getComputedStyle(expected).color
+        expected.remove()
+        return [text.includes('不可排程') ? 'blocked' : 'due', matchesToken]
+      }))
+      observations.push({ width, compared })
+    }
+    return observations
+  }
   const eligibleColors = await dueColors()
+  const eligibleWidths = await observeDueColors()
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const form = page.getByRole('dialog', { name: '新增计划项' })
   await form.getByRole('radio', { name: /到期复习/ }).check()
@@ -607,6 +625,8 @@ test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲�
   await page.locator('.draft-due-rounds small').filter({ hasText: '不可排程' }).waitFor()
   expect(JSON.stringify({ eligible: eligibleColors, blocked: await dueColors() }) + '\n')
     .toMatchSnapshot('draft-due-rounds-colors.json')
+  expect(JSON.stringify({ eligible: eligibleWidths, blocked: await observeDueColors() }) + '\n')
+    .toMatchSnapshot('draft-due-rounds-viewport-colors.json')
   const results = [notCurrent, crossDate, wrongTask, wrongKind]
   expect(JSON.stringify({
     web: brief(saved), mcp: brief(all), errors: results.map(row => [row.status, row.body.code]),

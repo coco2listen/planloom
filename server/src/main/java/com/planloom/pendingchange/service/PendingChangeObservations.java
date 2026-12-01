@@ -82,7 +82,7 @@ public class PendingChangeObservations {
         milestoneRows.values().forEach(item -> add(ids, "GOAL", item.goalId()));
         Map<Long, Goal> goalRows = load(ids, "GOAL", goals::selectByIds, Goal::id);
         Map<Long, Task> taskRows = load(ids, "TASK", tasks::selectByIds, Task::id);
-        Map<Long, Rule> ruleRows = load(ids, "RULE", rules::findByIds, Rule::id);
+        Map<Long, Rule> ruleRows = load(ids, "RULE", rules::selectByIds, Rule::id);
         Map<Long, Phase> phaseRows = load(ids, "PHASE", phases::selectByIds, Phase::id);
         Map<Long, OutcomeCondition> conditionRows = load(ids, "OUTCOME_CONDITION", conditions::selectByIds,
             OutcomeCondition::id);

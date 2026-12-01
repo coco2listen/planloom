@@ -41,6 +41,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -68,61 +69,34 @@ public class GoalReadConverter {
             instant(goal.createdAt()), instant(goal.updatedAt()), dependencyBlockers);
     }
 
-    public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, List<Phase> phases,
-        List<PhasePrecedence> edges, List<Milestone> milestones, List<ConditionRow> conditions,
-        List<EvidenceTaskRow> evidenceTasks, GoalStatsRow stats,
-        List<MilestoneTaskCount> taskCounts, Set<Long> evidenceEdited, List<HistoryEntryVO> history,
-        List<PendingChangeVO> pendingChanges, Restrictions deletion) {
+    /**
+     * 组装目标路线视图所需的阶段、里程碑及其关联数据。
+     *
+     * @author silas
+     * @since 2026-12-01
+     */
+    public record RouteRows(List<Phase> phases, List<PhasePrecedence> edges, List<Milestone> milestones,
+        Map<Long, Milestone> referencedMilestones, List<ConditionRow> conditions, List<EvidenceTaskRow> tasks,
+        List<MilestoneTaskCount> taskCounts,
+        Set<Long> evidenceEdited, Restrictions deletion, boolean phaseOnly) {
+    }
 
-        Map<Long, List<String>> predecessor =
-            edges.stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
-                Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
-        Map<Long, List<String>> successor =
-            edges.stream().collect(Collectors.groupingBy(PhasePrecedence::predecessorPhaseId,
-                Collectors.mapping(edge -> Long.toString(edge.successorPhaseId()), Collectors.toList())));
-        Map<Long, List<String>> milestoneIds = milestones.stream().filter(milestone -> milestone.phaseId() != null)
-            .collect(Collectors.groupingBy(Milestone::phaseId,
-                Collectors.mapping(milestone -> Long.toString(milestone.id()), Collectors.toList())));
-        Map<Long, Milestone> milestonesById =
-            milestones.stream().collect(Collectors.toMap(Milestone::id, Function.identity()));
-        Map<Long, Long> linkedTasks =
-            taskCounts.stream().collect(Collectors.toMap(MilestoneTaskCount::milestoneId, MilestoneTaskCount::count));
-        Map<Long, EvidenceTaskRow> tasksById =
-            evidenceTasks.stream().collect(Collectors.toMap(EvidenceTaskRow::id, Function.identity()));
-        boolean cancelled = goal.status() == Goal.Status.CANCELLED;
-        List<Check> checks = conditions.stream().map(row -> OutcomeEvidenceReadService.check(row,
-            tasksById.get(row.taskId()), milestonesById.get(row.referencedMilestoneId()))).toList();
-        Map<Long, List<Check>> phaseConditions = checks.stream().filter(check -> check.condition().phaseId() != null)
-            .collect(Collectors.groupingBy(check -> check.condition().phaseId()));
-        Map<Long, List<Check>> milestoneConditions = checks.stream()
-            .filter(check -> check.condition().milestoneId() != null)
-            .collect(Collectors.groupingBy(check -> check.condition().milestoneId()));
-        Map<Long, Long> evidenceChanged =
-            conditions.stream().filter(row -> row.milestoneId() != null && row.evidenceChangedAt() != null)
-                .collect(Collectors.toMap(ConditionRow::milestoneId, ConditionRow::evidenceChangedAt, Long::max));
-        Function<Check, OutcomeConditionVO> conditionView = check -> condition(check,
-            milestonesById.get(check.condition().referencedMilestoneId()), tasksById.get(check.condition().taskId()),
-            mcp, cancelled);
-        List<PhaseVO> phaseViews = phases.stream().map(phase -> {
-            List<Check> current = phaseConditions.getOrDefault(phase.id(), List.of());
-            return phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
-                successor.getOrDefault(phase.id(), List.of()), current.stream().map(conditionView).toList(),
-                OutcomeEvidenceReadService.summary(current), milestoneIds.getOrDefault(phase.id(), List.of()),
-                cancelled, mcp, deletion.phaseBlocked(phase.id()));
-        }).toList();
-        List<MilestoneVO> milestoneViews = milestones.stream().map(milestone -> {
-            List<Check> current = milestoneConditions.getOrDefault(milestone.id(), List.of());
-            Long changedAt = evidenceChanged.get(milestone.id());
-            boolean modified = milestone.achievedAt() != null && (evidenceEdited.contains(milestone.id())
-                || changedAt != null && changedAt > milestone.achievedAt());
-            return milestone(milestone, current.stream().map(conditionView).toList(),
-                OutcomeEvidenceReadService.summary(current),
-                linkedTasks.getOrDefault(milestone.id(), 0L), modified, mcp, cancelled, deletion);
-        }).toList();
+    /**
+     * 同一批路线数据生成的阶段和里程碑视图。
+     *
+     * @author silas
+     * @since 2026-12-01
+     */
+    public record RouteViews(List<PhaseVO> phases, List<MilestoneVO> milestones) {
+    }
+
+    public GoalDetailVO detail(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt, RouteRows rows,
+        GoalStatsRow stats, List<HistoryEntryVO> history, List<PendingChangeVO> pendingChanges) {
+        RouteViews route = route(goal, mcp, rows);
         Map<Phase.Status, Long> phaseCounts =
-            phases.stream().collect(Collectors.groupingBy(Phase::status, Collectors.counting()));
+            rows.phases().stream().collect(Collectors.groupingBy(Phase::status, Collectors.counting()));
         Map<Milestone.Status, Long> milestoneCounts =
-            milestones.stream().collect(Collectors.groupingBy(Milestone::status, Collectors.counting()));
+            rows.milestones().stream().collect(Collectors.groupingBy(Milestone::status, Collectors.counting()));
         GoalProgressVO progress = new GoalProgressVO(new StatusCountsVO(
             count(phaseCounts, Phase.Status.NOT_STARTED), count(phaseCounts, Phase.Status.IN_PROGRESS),
             count(phaseCounts, Phase.Status.COMPLETED), count(phaseCounts, Phase.Status.CANCELLED)),
@@ -132,8 +106,65 @@ public class GoalReadConverter {
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
             YearMonth.from(today));
-        return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), pendingChanges, phaseViews, milestoneViews,
+        return new GoalDetailVO(header(goal, today, mcp, statusChangedAt), pendingChanges, route.phases(),
+            route.milestones(),
             progress, history);
+    }
+
+    public RouteViews route(Goal goal, boolean mcp, RouteRows rows) {
+        Map<Long, List<String>> predecessor =
+            rows.edges().stream().collect(Collectors.groupingBy(PhasePrecedence::successorPhaseId,
+                Collectors.mapping(edge -> Long.toString(edge.predecessorPhaseId()), Collectors.toList())));
+        Map<Long, List<String>> successor =
+            rows.edges().stream().collect(Collectors.groupingBy(PhasePrecedence::predecessorPhaseId,
+                Collectors.mapping(edge -> Long.toString(edge.successorPhaseId()), Collectors.toList())));
+        Map<Long,
+            List<String>> milestoneIds = rows.milestones().stream().filter(milestone -> milestone.phaseId() != null)
+                .collect(Collectors.groupingBy(Milestone::phaseId,
+                    Collectors.mapping(milestone -> Long.toString(milestone.id()), Collectors.toList())));
+        Map<Long, Milestone> milestonesById = rows.referencedMilestones();
+        Map<Long, Long> linkedTasks =
+            rows.taskCounts().stream()
+                .collect(Collectors.toMap(MilestoneTaskCount::milestoneId, MilestoneTaskCount::count));
+        Map<Long, EvidenceTaskRow> tasksById =
+            rows.tasks().stream().collect(Collectors.toMap(EvidenceTaskRow::id, Function.identity()));
+        boolean cancelled = goal.status() == Goal.Status.CANCELLED;
+        List<Check> checks = rows.conditions().stream().map(row -> OutcomeEvidenceReadService.check(row,
+            tasksById.get(row.taskId()), milestonesById.get(row.referencedMilestoneId()))).toList();
+        Map<Long, List<Check>> phaseConditions = checks.stream().filter(check -> check.condition().phaseId() != null)
+            .collect(Collectors.groupingBy(check -> check.condition().phaseId()));
+        Map<Long, List<Check>> milestoneConditions = checks.stream()
+            .filter(check -> check.condition().milestoneId() != null)
+            .collect(Collectors.groupingBy(check -> check.condition().milestoneId()));
+        Function<Check, OutcomeConditionVO> conditionView = check -> condition(check,
+            milestonesById.get(check.condition().referencedMilestoneId()), tasksById.get(check.condition().taskId()),
+            mcp, cancelled);
+        List<PhaseVO> phaseViews = rows.phases().stream().map(phase -> {
+            List<Check> current = phaseConditions.getOrDefault(phase.id(), List.of());
+            return phase(phase, predecessor.getOrDefault(phase.id(), List.of()),
+                successor.getOrDefault(phase.id(), List.of()), current.stream().map(conditionView).toList(),
+                OutcomeEvidenceReadService.summary(current), milestoneIds.getOrDefault(phase.id(), List.of()),
+                cancelled, mcp, rows.deletion().phaseBlocked(phase.id()));
+        }).toList();
+        List<MilestoneVO> milestoneViews = rows.phaseOnly() ? List.of() : rows.milestones().stream().map(milestone -> {
+            List<Check> current = milestoneConditions.getOrDefault(milestone.id(), List.of());
+            boolean modified = evidenceModified(milestone, current, rows.evidenceEdited());
+            return milestone(milestone, current.stream().map(conditionView).toList(),
+                OutcomeEvidenceReadService.summary(current),
+                linkedTasks.getOrDefault(milestone.id(), 0L), modified, mcp, cancelled, rows.deletion());
+        }).toList();
+        return new RouteViews(phaseViews, milestoneViews);
+    }
+
+    private static boolean evidenceModified(Milestone milestone, List<Check> checks, Set<Long> evidenceEdited) {
+        if (milestone.achievedAt() == null) {
+            return false;
+        }
+        if (evidenceEdited.contains(milestone.id())) {
+            return true;
+        }
+        return checks.stream().map(Check::condition).map(ConditionRow::evidenceChangedAt)
+            .filter(Objects::nonNull).anyMatch(changed -> changed > milestone.achievedAt());
     }
 
     public GoalHeaderVO header(Goal goal, LocalDate today, boolean mcp, Long statusChangedAt) {

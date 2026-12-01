@@ -226,8 +226,8 @@ class TaskTransactionTest {
         String large = measureDetail(rootId);
 
         assertThat("小聚合 " + small + "\n大聚合 " + large + "\n").isEqualTo("""
-            小聚合 1/1/1，查询 32，连接 1，[DEFERRED/false/true]
-            大聚合 25/1/25，查询 31，连接 1，[DEFERRED/false/true]
+            小聚合 1/1/1，查询 30，连接 1，[DEFERRED/false/true]
+            大聚合 25/1/25，查询 29，连接 1，[DEFERRED/false/true]
             """);
     }
 
@@ -321,6 +321,32 @@ class TaskTransactionTest {
     }
 
     @Test
+    void filteredTaskListIncludesStartedParentAndKeepsOwnInvestmentSeparate() throws Exception {
+        JsonNode mappings = data(send(create("filtered-started", """
+            {"name":"投入筛选目标","tasks":[
+              {"clientRef":"parent","name":"匹配的已开始根","attribution":{}},
+              {"clientRef":"child","name":"不同名称的子任务","parentRef":"parent"}]}
+            """))).path("idMappings");
+        String child = mappings.get(1).path("id").asString();
+        String tag = data(send(get("/api/activity-tags"))).path("items").get(0).path("activityTagId").asString();
+        backfillExecution(child, tag, BATCH_SIZE);
+        JsonNode parent = data(send(get(TASKS).param("q", "匹配的已开始根").param("started", "STARTED"))).path("items");
+        JsonNode children = data(send(get(TASKS).param("q", "不同名称的子任务").param("started", "STARTED"))).path("items");
+        List<String> observed = new ArrayList<>();
+        for (JsonNode list : List.of(parent, children)) {
+            for (JsonNode task : list) {
+                observed.add("%s：开始 %s，投入 %s 秒，最近执行 %s".formatted(
+                    task.path("name").asString(), task.path("started"), task.path("ownActualSeconds"),
+                    task.path("lastExecutedAt")));
+            }
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            匹配的已开始根：开始 true，投入 null 秒，最近执行 null
+            不同名称的子任务：开始 true，投入 60 秒，最近执行 "2026-11-18T10:48:00Z"
+            """.strip());
+    }
+
+    @Test
     void executionDetailReadsInOneSnapshotAtDifferentVolumes() throws Exception {
         String id = data(send(create("execution-history-task", """
             {"name":"投入事务目标","tasks":[{"clientRef":"task","name":"事务投入","attribution":{}}]}
@@ -331,12 +357,12 @@ class TaskTransactionTest {
             backfillExecution(id, tag, index);
             if (index == 0) {
                 assertThat(measureExecutionDetail(id)).isEqualTo("""
-                    HTTP 200，60 秒，1 条，查询 37，连接 1，[DEFERRED/false/true]
+                    HTTP 200，60 秒，1 条，查询 36，连接 1，[DEFERRED/false/true]
                     """.strip());
             }
         }
         assertThat(measureExecutionDetail(id)).isEqualTo("""
-            HTTP 200，1440 秒，24 条，查询 37，连接 1，[DEFERRED/false/true]
+            HTTP 200，1440 秒，24 条，查询 36，连接 1，[DEFERRED/false/true]
             """.strip());
     }
 

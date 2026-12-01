@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.WriteReceipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
@@ -135,7 +136,6 @@ import static com.planloom.common.exception.ProblemCode.SEGMENT_OVERLAP;
 import static com.planloom.common.exception.ProblemCode.START_OUTSIDE_BUSINESS_DATE;
 import static com.planloom.common.exception.ProblemCode.TIMER_RUNNING;
 import static com.planloom.common.exception.ProblemCode.VALIDATION_FAILED;
-import static com.planloom.common.exception.ProblemCode.VERSION_CONFLICT;
 import static com.planloom.execution.model.enums.ExecutionStatus.COMPLETED;
 import static com.planloom.execution.model.enums.ExecutionStatus.INCOMPLETE;
 import static com.planloom.execution.model.enums.ExecutionStatus.IN_PROGRESS;
@@ -347,6 +347,11 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Override
     public Optional<ExecutionSegmentVO> runningTimer() {
         return Optional.ofNullable(running()).map(this::segmentView);
+    }
+
+    @Override
+    public Optional<String> runningTimerRevision() {
+        return Optional.ofNullable(running()).map(segment -> segment.getId() + ":" + segment.getVersion());
     }
 
     @Override
@@ -1176,7 +1181,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 new TimeRange(offset(record.getStartedAt()), offset(record.getEndedAt())),
                 new TimeRange(offset(range.start().toEpochMilli()), offset(range.end().toEpochMilli())));
             checkVersion(SEGMENT, id, record.getVersion(), request.baseVersion(), true, List.of(change));
-            requireNoOverlap(overlaps(range.start().toEpochMilli(), range.end().toEpochMilli(), id));
+            requireNoOverlap(segments.overlaps(range.start().toEpochMilli(), range.end().toEpochMilli(), id));
             if (change.changed()) {
                 long updatedStart = range.start().toEpochMilli();
                 boolean startChanged = updatedStart != record.getStartedAt();
@@ -1213,7 +1218,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 if (record.getUnplannedActivityId() != null) {
                     requireActive(activity(record.getUnplannedActivityId(), false).getVoidedAt());
                 }
-                requireNoOverlap(overlaps(record.getStartedAt(), record.getEndedAt(), id));
+                requireNoOverlap(segments.overlaps(record.getStartedAt(), record.getEndedAt(), id));
             }
             changeSegmentVoid(record, voided ? SELF_VOIDED : null, operation, now);
             if (!voided && record.getPlanItemId() != null) {
@@ -1340,28 +1345,18 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private void permanentDelete(long id, String key, long baseVersion, String operationId, String type,
         BiConsumer<Long, Instant> delete) {
-        if (audit.replay(key, operationId, false, baseVersion, id, saved -> null) != null) {
-            return;
-        }
-        Instant now = now();
-        long operation = audit.operation(operationId, false, now);
-        delete.accept(operation, now);
-        audit.record(key, operationId, false, baseVersion, id, 200, type, id, operation, now);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operationId, false, baseVersion, id);
+        receipt.write(saved -> (Void)null, () -> {
+            Instant now = now();
+            long operation = receipt.operation(now);
+            delete.accept(operation, now);
+            return receipt.save(200, type, id, operation, now, null);
+        });
     }
 
     private void requireDeletionVersion(String type, long id, long version, long baseVersion,
         Supplier<List<Change>> currentFields) {
-        if (version == baseVersion) {
-            return;
-        }
-        List<VersionConflictField> fields = currentFields.get().stream()
-            .flatMap(change -> fieldSource(type, id, change.field(), baseVersion, version)
-                .stream().map(source -> new VersionConflictField(change.field(),
-                    fieldValue(change.field(), change.before()), JsonNullable.undefined(), source)))
-            .toList();
-        throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
-            problem -> problem.setVersionConflict(new VersionConflict(version, VersionConflict.OperationEnum.DELETE,
-                fields)));
+        checkVersion(type, id, version, baseVersion, VersionConflict.OperationEnum.DELETE, true, currentFields);
     }
 
     private <T, S, R> T write(String key, ExecutionWriteOperation<S, R> operation, S scope, R request, int status,
@@ -1376,20 +1371,13 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
         Instant now, boolean mcp, LongFunction<T> readBack, LongFunction<Long> mutation) {
-        AuditService.Replay<T> existing = audit.replay(
-            key,
-            operationId,
-            mcp,
-            request,
-            scope,
-            saved -> readBack.apply(saved.resourceId()));
-        if (existing != null) {
-            return existing.body();
-        }
-        long operation = audit.operation(operationId, mcp, now);
-        long id = mutation.apply(operation);
-        audit.record(key, operationId, mcp, request, scope, status, resourceType, id, operation, now);
-        return readBack.apply(id);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operationId, mcp, request, scope);
+        return receipt.write(saved -> readBack.apply(saved.resourceId()), () -> {
+            long operation = receipt.operation(now);
+            long id = mutation.apply(operation);
+            receipt.record(status, resourceType, id, operation, now);
+            return new AuditService.Replay<>(status, readBack.apply(id));
+        }).body();
     }
 
     private ExecutionSegmentVO segmentResult(String key, String operation, long id, Object request) {
@@ -1501,7 +1489,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         long operation, Instant now) {
         long start = range.start().toEpochMilli();
         Long end = range.end() == null ? null : range.end().toEpochMilli();
-        requireNoOverlap(overlaps(start, end, null));
+        requireNoOverlap(segments.overlaps(start, end, null));
         ExecutionSegment segment = new ExecutionSegment();
         segment.setId(nextId(segment));
         segment.setPlanItemId(planId);
@@ -1557,7 +1545,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         checkEnd(Instant.ofEpochMilli(segment.getStartedAt()), end, now);
         long id = segment.getId();
         long endAt = end.toEpochMilli();
-        requireNoOverlap(overlaps(segment.getStartedAt(), endAt, id));
+        requireNoOverlap(segments.overlaps(segment.getStartedAt(), endAt, id));
         segment.setEndedAt(endAt);
         segment.setUpdatedAt(now.toEpochMilli());
         requireUpdated(segment.getVersion(), segments.updateById(segment));
@@ -1574,13 +1562,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         audit.revision(operation, SEGMENT, id, segment.getVersion(), "voided", wasVoided, source != null);
     }
 
-    private List<ExecutionSegment> overlaps(long start, Long end, Long excludedId) {
-        return segments.selectList(Wrappers.<ExecutionSegment>query().isNull("voided_at")
-            .ne(excludedId != null, "id", excludedId)
-            .lt(end != null, "started_at", end)
-            .and(query -> query.isNull("ended_at").or().gt("ended_at", start)));
-    }
-
     private List<ExecutionSegment> restoreConflicts(List<ExecutionSegment> selected) {
         if (selected.isEmpty()) {
             return List.of();
@@ -1589,7 +1570,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         long start = selected.stream().mapToLong(ExecutionSegment::getStartedAt).min().orElseThrow();
         Long end = selected.stream().anyMatch(segment -> segment.getEndedAt() == null) ? null
             : selected.stream().mapToLong(ExecutionSegment::getEndedAt).max().orElseThrow();
-        return overlaps(start, end, null).stream()
+        return segments.overlaps(start, end, null).stream()
             .filter(candidate -> selected.stream()
                 .anyMatch(segment -> (segment.getEndedAt() == null || candidate.getStartedAt() < segment.getEndedAt())
                     && (candidate.getEndedAt() == null || candidate.getEndedAt() > segment.getStartedAt())))
@@ -1854,22 +1835,25 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private void checkVersion(String entity, long id, long version, long baseVersion, boolean exact,
         List<Change> changes) {
+        checkVersion(entity, id, version, baseVersion, VersionConflict.OperationEnum.MODIFY, exact, () -> changes);
+    }
+
+    private void checkVersion(String entity, long id, long version, long baseVersion,
+        VersionConflict.OperationEnum operation, boolean exact, Supplier<List<Change>> changes) {
         if (version == baseVersion) {
             return;
         }
-        ArrayList<VersionConflictField> fields = new ArrayList<>();
-        for (Change change : changes) {
-            fieldSource(entity, id, change.field(), baseVersion, version)
-                .ifPresent(source -> fields.add(new VersionConflictField(
-                    change.field(),
-                    fieldValue(change.field(), change.before()),
-                    JsonNullable.of(fieldValue(change.field(), change.after())),
-                    source)));
-        }
+        List<VersionConflictField> fields = changes.get().stream()
+            .flatMap(change -> fieldSource(entity, id, change.field(), baseVersion, version).stream().map(source -> {
+                FieldValue current = fieldValue(change.field(), change.before());
+                return operation == VersionConflict.OperationEnum.DELETE
+                    ? VersionConflictField.deletion(change.field(), current, source)
+                    : VersionConflictField.modification(change.field(), current,
+                        fieldValue(change.field(), change.after()),
+                        source);
+            })).toList();
         if (exact || baseVersion > version || !fields.isEmpty()) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
-                problem -> problem.setVersionConflict(
-                    new VersionConflict(version, VersionConflict.OperationEnum.MODIFY, fields)));
+            throw VersionConflict.failure("记录已经更新，请读取最新内容", version, operation, fields);
         }
     }
 
@@ -1881,9 +1865,8 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private static void requireUpdated(long previousVersion, int affectedRows) {
         if (affectedRows != 1) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "记录已经更新，请读取最新内容",
-                problem -> problem.setVersionConflict(
-                    new VersionConflict(previousVersion, VersionConflict.OperationEnum.MODIFY, List.of())));
+            throw VersionConflict.failure("记录已经更新，请读取最新内容", previousVersion,
+                VersionConflict.OperationEnum.MODIFY, List.of());
         }
     }
 

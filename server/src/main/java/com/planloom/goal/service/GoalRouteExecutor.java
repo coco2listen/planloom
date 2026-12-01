@@ -7,6 +7,7 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.OutcomeConditionMapper;
+import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.dto.ConditionDTO;
 import com.planloom.goal.model.dto.RouteEditDTO;
@@ -24,6 +25,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.goal.model.entity.RouteRevision;
 import com.planloom.goal.model.vo.RouteChangePreviewVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.ConditionPairVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.Kind;
@@ -69,6 +71,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
             .thenComparingLong(PhasePrecedence::successorPhaseId);
     private final GoalMapper mapper;
+    private final PhaseMapper phaseRows;
     private final OutcomeConditionMapper conditions;
     private final RoutePreviewReferences references;
     private final GoalChangeSupport support;
@@ -347,7 +350,9 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
             if (milestoneMoves.values().stream().filter(Objects::nonNull).anyMatch(cancelled::contains)) {
                 throw GoalChangeSupport.invalidReference("同一批不能取消阶段并将里程碑移入该阶段");
             }
-            String cycle = edges.isEmpty() ? null : mapper.findFinalPrecedenceCycle(List.copyOf(edges));
+            String cycle = edges.isEmpty() ? null : mapper.findPrecedenceCycle(goal.id(),
+                touchedEdges.stream().filter(edge -> !originalEdges.contains(edge)).toList(),
+                touchedEdges.stream().filter(originalEdges::contains).toList());
             if (cycle != null) {
                 throw PhaseGraphService.cycleError(cycle);
             }
@@ -452,7 +457,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         private void apply(long operation, long time) {
             for (long id : addedPhases.keySet()) {
                 Phase phase = phase(id);
-                mapper.insertPhase(new Phase(id, goal.id(), phase.name(), phase.description(), phase.status(),
+                phaseRows.insert(new Phase(id, goal.id(), phase.name(), phase.description(), phase.status(),
                     null, null, phase.displayOrder(), 0, time, time));
                 audit.revision(operation, PHASE, id, 0, "name", null, phase.name());
                 if (phase.description() != null) {
@@ -517,8 +522,9 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
                 long id = ids.nextId(condition).longValue();
                 Long referenced = condition.referencedMilestoneId() == null ? null
                     : GoalChangeSupport.id(condition.referencedMilestoneId());
-                mapper.insertCondition(new OutcomeCondition(id, milestoneId, phaseId, condition.content(), referenced,
-                    order++, 0, time, time));
+                GoalRouteExecutor.this.conditions
+                    .insert(new OutcomeCondition(id, milestoneId, phaseId, condition.content(), referenced,
+                        order++, 0, time, time));
                 audit.revision(operation, CONDITION, id, 0, "content", null, condition.content());
                 if (referenced != null) {
                     audit.revision(operation, CONDITION, id, 0, "referencedMilestone", null, referenced.toString());
@@ -532,9 +538,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
     }
 
     private static RouteRevision routeRevision(List<Long> phases, Set<PhasePrecedence> precedences) {
-        return new RouteRevision(phases.stream().map(String::valueOf).toList(), precedences.stream().sorted(EDGE_ORDER)
-            .map(edge -> new RouteEdge(stringId(edge.predecessorPhaseId()), stringId(edge.successorPhaseId())))
-            .toList());
+        return RouteRevision.fromIds(phases, precedences.stream().sorted(EDGE_ORDER).toList());
     }
 
     private static String stringId(Long id) {
@@ -566,11 +570,5 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
     }
 
     private record RouteConditionFact(long id, String content, Long referencedMilestone, Long evidence) {
-    }
-
-    private record RouteRevision(List<String> phases, List<RouteEdge> precedences) {
-    }
-
-    private record RouteEdge(String predecessor, String successor) {
     }
 }

@@ -17,4 +17,12 @@ public record VersionConflictField(
     @JsonInclude(JsonInclude.Include.ALWAYS) FieldValue currentValue,
     JsonNullable<FieldValue> proposedValue,
     LastChange lastChange) {
+    public static VersionConflictField modification(String field, FieldValue current, FieldValue proposed,
+        LastChange source) {
+        return new VersionConflictField(field, current, JsonNullable.of(proposed), source);
+    }
+
+    public static VersionConflictField deletion(String field, FieldValue current, LastChange source) {
+        return new VersionConflictField(field, current, JsonNullable.undefined(), source);
+    }
 }

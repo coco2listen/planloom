@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -119,13 +120,15 @@ public class SettingsController {
     /**
      * 读取 Web 顶栏使用的业务日期与待确认变更。
      *
+     * @param includeRunningTimer 是否包含全局计时修订标识
      * @return 顶栏状态，规划空间不可用时业务日期为空
      */
     @Operation(summary = "读取顶栏状态")
     @GetMapping("/app-shell")
-    public Result<AppShellVO> getAppShell() {
+    public Result<AppShellVO> getAppShell(
+        @RequestParam(name = "includeRunningTimer", defaultValue = "false") boolean includeRunningTimer) {
 
-        return Result.success(runtime.appShell());
+        return Result.success(runtime.appShell(includeRunningTimer));
     }
 
     /**

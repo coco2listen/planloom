@@ -108,6 +108,16 @@ public interface BusinessDayService {
     public BusinessDayVO businessDay(LocalDate date, Instant now);
 
     /**
+     * 为已有有效作息的调用方构造业务日视图。
+     *
+     * @param date 业务日期
+     * @param now 判定日期关系的时刻
+     * @param scheduleConfigured 此日期有效作息的配置状态
+     * @return 对应日期的业务日视图
+     */
+    public BusinessDayVO businessDay(LocalDate date, Instant now, boolean scheduleConfigured);
+
+    /**
      * 固化业务日期并返回可供 API 使用的业务日视图。
      *
      * @param date 需要固化的业务日期

@@ -1,5 +1,6 @@
 package com.planloom.pendingchange.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.pendingchange.model.entity.PendingChange;
 import com.planloom.pendingchange.model.enums.PendingChangeStatus;
 import com.planloom.pendingchange.model.enums.PendingChangeTargetType;
@@ -14,22 +15,7 @@ import org.apache.ibatis.annotations.Param;
  * @since 2026-11-20
  */
 @Mapper
-public interface PendingChangeMapper {
-    /**
-     * 写入完整的提议。
-     *
-     * @param change 保存的待确认变更
-     */
-    void insert(PendingChange change);
-
-    /**
-     * 按标识读取原始提议与结果。
-     *
-     * @param id 提议标识
-     * @return 原始提议和结果
-     */
-    PendingChange find(long id);
-
+public interface PendingChangeMapper extends BaseMapper<PendingChange> {
     /**
      * 读取指定主目标当前唯一的待确认提议。
      *
@@ -140,11 +126,10 @@ public interface PendingChangeMapper {
     /**
      * 查找以指定对象为主目标的终态提议。
      *
-     * @param type 对象类型
-     * @param id 已删除对象的标识
-     * @return 对象作为主目标的终态提议，从新到旧
+     * @param keys 按删除顺序排列的对象键 JSON 数组
+     * @return 按对象顺序分组，同一对象下从新到旧的提议
      */
-    List<Long> terminalTarget(@Param("type") String type, @Param("id") long id);
+    List<Long> terminalTarget(String keys);
 
     /**
      * 删除已进入终态的提议。
@@ -154,14 +139,12 @@ public interface PendingChangeMapper {
     void deleteTerminal(long id);
 
     /**
-     * 查找会被对象永久删除影响的待确认提议。
+     * 查找会受对象删除影响的待确认提议。
      *
-     * @param key 绑定版本中的对象键
-     * @param type 对象类型
-     * @param id 对象标识
-     * @return 把对象作为主目标或直接影响对象的待确认提议标识
+     * @param keys 按预览顺序排列的对象键 JSON 数组
+     * @return 按首次匹配的对象顺序、提议标识排列的唯一提议
      */
-    List<Long> referencing(@Param("key") String key, @Param("type") String type, @Param("id") long id);
+    List<Long> referencing(String keys);
 
     /**
      * 批量查找会被删除影响的对象。
@@ -170,4 +153,22 @@ public interface PendingChangeMapper {
      * @return 待确认提议所涉及的对象键
      */
     List<String> referencedKeys(String keys);
+
+    /**
+     * JSON 损坏时沿用单对象查询的短路顺序。
+     *
+     * @param key 对象键
+     * @param type 对象类型
+     * @param id 对象标识
+     * @return 涉及该对象的提议标识
+     */
+    List<Long> legacyReferencing(@Param("key") String key, @Param("type") String type, @Param("id") long id);
+
+    /**
+     * JSON 损坏时按原有的逐键存在性查询确定受影响对象。
+     *
+     * @param keys 对象键 JSON 数组
+     * @return 待确认提议涉及的对象键
+     */
+    List<String> legacyReferencedKeys(String keys);
 }

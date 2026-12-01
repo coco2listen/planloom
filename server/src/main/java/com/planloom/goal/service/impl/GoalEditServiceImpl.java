@@ -15,6 +15,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.MilestoneMapper;
+import com.planloom.goal.mapper.OutcomeConditionMapper;
 import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.mapper.GoalMapper.ConditionRow;
 import com.planloom.goal.model.dto.ConditionDTO;
@@ -29,6 +30,7 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.goal.model.entity.RouteRevision;
 import com.planloom.goal.model.vo.GoalImpactVO;
 import com.planloom.goal.model.vo.GoalUpdateResultVO;
 import com.planloom.goal.model.vo.MilestoneVO;
@@ -89,6 +91,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     private final AuditService audit;
     private final GoalMapper mapper;
     private final MilestoneMapper milestoneRows;
+    private final OutcomeConditionMapper conditionRows;
     private final PhaseMapper phaseRows;
     private final GoalReadConverter views;
     private final BusinessDayService businessDays;
@@ -171,11 +174,11 @@ public class GoalEditServiceImpl implements GoalEditService {
         nextEdges.addAll(added);
         byId.put(id, phase);
         FieldEdits route = new FieldEdits();
-        route.submitNullable("route", routeValue(currentPhases, currentEdges),
-            JsonNullable.of(routeValue(nextPhases, nextEdges)), value -> routeDisplay(value, byId));
+        route.submitNullable("route", RouteRevision.of(currentPhases, currentEdges),
+            JsonNullable.of(RouteRevision.of(nextPhases, nextEdges)), value -> routeDisplay(value, byId));
         route.check(audit, GOAL, goalId, goal.version(), input.baseVersion());
 
-        mapper.insertPhase(phase);
+        phaseRows.insert(phase);
         graphs.addPrecedences(goalId, added);
         long operation = audit.operation(CREATE_PHASE, true, now);
         audit.initialRevision(operation, PHASE, id, "name", phase.name());
@@ -259,7 +262,7 @@ public class GoalEditServiceImpl implements GoalEditService {
         Milestone milestone =
             new Milestone(id, goalId, phaseId, input.name(), input.description(), input.expectedDate(),
                 Milestone.Status.NOT_ACHIEVED, null, 0, now.toEpochMilli(), now.toEpochMilli());
-        mapper.insertMilestone(milestone);
+        milestoneRows.insert(milestone);
         long operation = audit.operation(CREATE_MILESTONE, true, now);
         audit.initialRevision(operation, MILESTONE, id, "name", milestone.name());
         audit.initialRevision(operation, MILESTONE, id, "description", milestone.description());
@@ -382,7 +385,8 @@ public class GoalEditServiceImpl implements GoalEditService {
             ? before : newConditions(proposed);
         // 仅在父对象的修订中存储 ID，成果正文由条件自己的修订管理。
         return edits.submitNullable(field, before, JsonNullable.of(after),
-            value -> FieldValue.text(json.writeValueAsString(value.stream().map(EditCondition::data).toList())),
+            value -> FieldValue.text(
+                json.writeValueAsString(value.stream().map(EditCondition::data).toList())),
             value -> value.stream().map(condition -> Long.toString(condition.id())).toList());
     }
 
@@ -413,7 +417,7 @@ public class GoalEditServiceImpl implements GoalEditService {
                 }
             }
             long id = condition.id();
-            mapper.insertCondition(
+            conditionRows.insert(
                 new OutcomeCondition(id, milestoneId, phaseId, input.content(), referencedId, order++, 0, now, now));
             audit.initialRevision(operation, OUTCOME_CONDITION, id, "content", input.content());
             audit.initialRevision(operation, OUTCOME_CONDITION, id, "referencedMilestone",
@@ -426,8 +430,7 @@ public class GoalEditServiceImpl implements GoalEditService {
     }
 
     private PhaseVO phaseView(Phase phase, boolean mcp) {
-        return goals.detail(phase.goalId(), mcp).phases().stream()
-            .filter(item -> item.phaseId().equals(Long.toString(phase.id()))).findFirst().orElseThrow();
+        return goals.phase(phase.goalId(), phase.id(), mcp);
     }
 
     private MilestoneVO milestoneView(Milestone milestone, boolean mcp) {
@@ -496,13 +499,6 @@ public class GoalEditServiceImpl implements GoalEditService {
         return new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID, message);
     }
 
-    private static RouteRevision routeValue(List<Phase> phases, List<PhasePrecedence> edges) {
-        return new RouteRevision(phases.stream().map(phase -> Long.toString(phase.id())).toList(), edges.stream()
-            .map(
-                edge -> new RouteEdge(Long.toString(edge.predecessorPhaseId()), Long.toString(edge.successorPhaseId())))
-            .toList());
-    }
-
     private static FieldValue routeDisplay(RouteRevision value, Map<Long, Phase> phases) {
         Function<String, PreviewRefVO> ref =
             id -> new PreviewRefVO(RefTargetType.PHASE, id, phases.get(Long.valueOf(id)).name(), false);
@@ -510,12 +506,6 @@ public class GoalEditServiceImpl implements GoalEditService {
             value.precedences().stream()
                 .map(edge -> new RoutePrecedenceValue(ref.apply(edge.predecessor()), ref.apply(edge.successor())))
                 .toList()));
-    }
-
-    private record RouteRevision(List<String> phases, List<RouteEdge> precedences) {
-    }
-
-    private record RouteEdge(String predecessor, String successor) {
     }
 
     private Goal requireGoal(long goalId) {

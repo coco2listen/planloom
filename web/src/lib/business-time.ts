@@ -44,10 +44,27 @@ export function formatLocal(instant: string, zone: string) {
   return formatter.format(new Date(instant)).replace(' ', 'T');
 }
 
+const businessFormatters = new Map<string, Intl.DateTimeFormat>();
+const monthDayFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });
+
 export function displayBusinessTime(instant: string, zone: string) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(instant));
+  let formatter = businessFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+    businessFormatters.set(zone, formatter);
+  }
+  return formatter.format(new Date(instant));
+}
+
+export function displayMonthDay(isoDate: string) {
+  return monthDayFormatter.format(new Date(isoDate));
+}
+
+export function displayWeekday(date: string) {
+  return weekdayFormatter.format(new Date(date + 'T12:00:00Z'));
 }
 
 export function displayTime(instant: string, zone: string) {

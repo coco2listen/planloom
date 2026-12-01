@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { date, id, text, timestamp, uniqueStrings, version } from "./schemas.js";
-import { pendingChangeResponse } from "./pending-change-response.js";
+import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { lastChange, ruleCreatePreview, ruleScope, ruleStatus } from "./rule-preview.js";
 import { registerWriteTool } from "./write.js";
 
@@ -24,23 +24,16 @@ export const ruleResponse = z.looseObject({
 });
 
 const applied = z.looseObject({ outcome: z.literal("APPLIED"), rule: ruleResponse });
-const pending = z.looseObject({
-  outcome: z.literal("PENDING_CHANGE"),
-  pendingChange: pendingChangeResponse.extend({
-    changeType: z.literal("RULE_CREATE"),
-    ruleCreate: ruleCreatePreview,
-  }),
-});
+const pending = pendingOutcome(pendingChangeResponse.extend({
+  changeType: z.literal("RULE_CREATE"),
+  ruleCreate: ruleCreatePreview,
+}));
 
 export const ruleText = text.min(1).max(4000);
 export const ruleScopeInput = {
   goalIds: uniqueStrings(z.array(id)),
   dateFrom: date.nullable(),
   dateTo: date.nullable(),
-};
-export const ruleProposalInput = {
-  aiNote: text.min(1).max(2000).optional(),
-  supersedesPendingChangeId: id.optional(),
 };
 
 export function registerCreateRuleTool(server: McpServer) {
@@ -49,7 +42,7 @@ export function registerCreateRuleTool(server: McpServer) {
     inputSchema: z.strictObject({
       body: ruleText,
       ...ruleScopeInput,
-      ...ruleProposalInput,
+      ...proposalMetadata,
     }),
     outcome: "wrapped",
     appliedField: "rule",

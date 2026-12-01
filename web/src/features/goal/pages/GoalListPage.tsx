@@ -1,7 +1,8 @@
+import { useListReturn } from '../../../hooks/useListReturn';
 import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { CircleHelp, Copy } from 'lucide-react';
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
@@ -14,7 +15,7 @@ import { TaskDependencyLockIcon, taskDependencyMessage } from '../../task/compon
 import { GoalArchiveFeedback } from '../components/GoalArchiveAction';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { defaultGoalSort, type GoalListItem, type GoalSearch } from '../types/goal';
-import { useAppShell } from '../../settings/api/app-shell';
+import { useCurrentBusinessDate } from '../../settings/api/app-shell';
 import { GoalDeadlineMetric, GoalMetric, GoalPriorityMetric, GoalProgressMetric } from '../components/GoalCardIndicators';
 import { buildGoalDeadlineWindow, type GoalDeadlineWindow } from './goal-deadline-window';
 import { readGoalListView, rememberGoalListView, sameGoalSearch, type GoalListView } from './goal-list-state';
@@ -36,8 +37,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const selection = previous && sameGoalSearch(previous.search, search) ? previous : undefined;
   const empty = goals.data?.total === 0 && !goals.isPlaceholderData;
   const allGoals = useListGoals(unfiltered);
-  // MainLayout owns polling. This observer uses the same workspace-verified cache.
-  const businessDate = useAppShell(false).data?.currentBusinessDate;
+  const businessDate = useCurrentBusinessDate();
   const deadlineWindow = useMemo(() => allGoals.data
     ? buildGoalDeadlineWindow(allGoals.data.items, businessDate) : null, [allGoals.data, businessDate]);
   const loading = goals.isPending || goals.isPlaceholderData || (empty && (allGoals.isPending || allGoals.isPlaceholderData));
@@ -48,7 +48,6 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const excludesArchived = search.status === 'all' && !search.includeArchived && !search.q && !search.priority && !search.deadline;
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
-  const restoredSelection = useRef<string | undefined>(undefined);
   const selectedId = selection?.selected;
   const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
   const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
@@ -73,18 +72,10 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
     focusGoal(id, view);
   });
 
-  useLayoutEffect(() => {
-    const restoreId = deletedGoalId ?? selectedId;
-    if (!restoreId) {
-      restoredSelection.current = undefined;
-      return;
-    }
-    if (loading || goals.isFetching || !goals.data || returningWhileWriting ||
-        restoredSelection.current === restoreId) return;
-    restoredSelection.current = restoreId;
-    if (document.activeElement === document.body) restoreSelection(restoreId, selection);
-    if (restoreId === deletedGoalId) setDeletedGoalId(undefined);
-  }, [goals.data, goals.isFetching, loading, selectedId, selection, deletedGoalId, returningWhileWriting]);
+  const restoredSelection = useListReturn(deletedGoalId ?? selectedId,
+    !loading && !goals.isFetching && Boolean(goals.data) && !returningWhileWriting,
+    id => focusGoal(id, selection),
+    id => { if (id === deletedGoalId) setDeletedGoalId(undefined); });
 
   const focusedCard = useRemovedListFocus<GoalListView>(!loading, view => {
     restoreSelection(view.selected, { ...view, scroll: window.scrollY });

@@ -358,10 +358,12 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
   open: boolean;
   onToggle: () => void;
 }) {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   const target = { kind: 'milestone' as const, id: milestone.milestoneId, name: milestone.name, version: milestone.version };
   const entries: GoalMenuEntry[] = [];
   if (milestone.allowedActions.includes('UPDATE_INFO')) {
-    entries.push({ id: 'UPDATE_INFO', label: '编辑名称与说明', render: menu =>
+    entries.push({ id: 'UPDATE_INFO', label: '编辑名称与说明', restoreOnMount: true, render: menu =>
       <GoalEditDialog goalId={goalId} target={target} data={milestone} title="编辑里程碑" triggerText="编辑名称与说明" menu={menu} /> });
   }
   entries.push(...goalLifecycleMenuEntries({ goalId, target, allowed: milestone.allowedActions, onApplied }));
@@ -395,13 +397,15 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
       <GoalActionsMenu label={'里程碑「' + milestone.name + '」更多操作'} entries={entries} />
     </div>
     <div className="goal-milestone-body" id={bodyId} hidden={!open}>
-      <p className={phase ? 'sr-only' : 'muted'}>{phase?.name ?? '未归入阶段'}</p>
-      {milestone.description && <p>{milestone.description}</p>}
-      {pending && <p className="sr-only">有待确认变更</p>}
-      <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} onApplied={onApplied} />
-      {milestone.evidenceProblem && <p><Badge variant="warning-light">当前证明存在问题；已达成状态不会自动撤销</Badge></p>}
-      {!milestone.allowedActions.includes('UNDO_ACHIEVEMENT')
-        && <div className="goal-milestone-actions"><MilestoneEvidenceActions milestone={milestone} phases={phases} onApplied={onApplied} /></div>}
+      {(open || opened) && <>
+        <p className={phase ? 'sr-only' : 'muted'}>{phase?.name ?? '未归入阶段'}</p>
+        {milestone.description && <p>{milestone.description}</p>}
+        {pending && <p className="sr-only">有待确认变更</p>}
+        <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} onApplied={onApplied} />
+        {milestone.evidenceProblem && <p><Badge variant="warning-light">当前证明存在问题；已达成状态不会自动撤销</Badge></p>}
+        {!milestone.allowedActions.includes('UNDO_ACHIEVEMENT')
+          && <div className="goal-milestone-actions"><MilestoneEvidenceActions milestone={milestone} phases={phases} onApplied={onApplied} /></div>}
+      </>}
     </div>
   </div>;
 }

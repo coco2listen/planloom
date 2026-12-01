@@ -134,6 +134,14 @@ paths:
       summary: 读取顶栏状态
       security:
         - {}
+      parameters:
+      - name: includeRunningTimer
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Include the global running timer revision used by Web task and goal views.
       responses:
         '200':
           description: Shell state.
@@ -141,6 +149,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AppShellVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -148,6 +158,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
       x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
         '401':
         - MCP_TOKEN_INVALID
         '403':
@@ -11523,6 +11535,9 @@ components:
           type: string
           format: date
           description: Current business date. Absent while degraded.
+        runningTimerRevision:
+          type: string
+          description: 'Opaque comparison key for the current global running timer, even when its start belongs to another business date. Empty when no timer is running. Absent unless requested and the planning space is available.'
         pendingGoalChangeCount:
           type: integer
           minimum: 0

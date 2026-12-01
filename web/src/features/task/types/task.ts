@@ -1,3 +1,4 @@
+import type { TaskBase, TaskDetailBase, TaskListBase, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
 import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
@@ -14,7 +15,7 @@ export const taskSorts = {
   UPDATED_AT: '最近更新（新到旧）', NAME: '名称',
 } as const;
 
-export type TaskStatus = keyof typeof taskStatuses;
+export type TaskStatus = SharedTaskStatus;
 export type TaskDeadline = keyof typeof taskDeadlines;
 export type TaskSort = keyof typeof taskSorts;
 export type Started = keyof typeof startedOptions;
@@ -58,16 +59,14 @@ export type TaskUnmetPredecessor = Ref & {
   status: Exclude<TaskStatus, 'COMPLETED'>;
 };
 
-export interface TaskListItem {
-  taskId: string;
-  name: string;
+type TaskSummary = TaskListBase['items'][number];
+
+export interface TaskListItem extends TaskSummary {
   parent: Ref | null;
-  status: TaskStatus;
   archived: boolean;
   started: boolean;
   attributions: Attribution[];
   activityTag: ActivityTagRefVO | null;
-  priority: Priority;
   dueDate: string | null;
   dueHint?: DueHint;
   ownActualSeconds: number | null;
@@ -79,9 +78,8 @@ export interface TaskListItem {
   updatedAt: string;
 }
 
-export interface TaskList {
+export interface TaskList extends Omit<TaskListBase, 'items'> {
   items: TaskListItem[];
-  total: number;
 }
 
 export interface IndependentTaskInput {
@@ -101,21 +99,12 @@ type TaskAction = TaskTransition | 'UPDATE_DETAILS' | 'COMPLETE' | 'UNDO_COMPLET
 export type TaskField = 'NAME' | 'ACTIVITY_TAG' | 'DESCRIPTION' | 'PRIORITY' | 'DUE_DATE' | 'ESTIMATED_MINUTES'
   | 'COMPLETION_CRITERIA' | 'EXECUTION_SCOPE' | 'MATERIALS' | 'STEPS' | 'NEEDS_REVIEW';
 
-export interface TaskView {
-  taskId: string;
-  version: number;
-  name: string;
+export interface TaskView extends TaskBase {
   activityTag: ActivityTagRefVO | null;
-  description: string | null;
-  priority: Priority;
-  dueDate: string | null;
-  estimatedMinutes: number | null;
   completionCriteria: string | null;
   executionScope: string | null;
   materials: string | null;
   steps: string | null;
-  needsReview: boolean;
-  status: TaskStatus;
   archivedAt: string | null;
   completedAt: string | null;
   completedBusinessDate: string | null;
@@ -127,13 +116,11 @@ export interface TaskView {
   blockedActions: { action: TaskAction; reason: 'HAS_BUSINESS_HISTORY' | 'HAS_PENDING_CHANGE' }[];
 }
 
-export interface TaskExecutionEntry {
-  kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY';
-  id: string;
-  title: string;
+type RecentExecutionDay = TaskDetailBase['recentExecutionDays'][number];
+
+export interface TaskExecutionEntry extends Omit<RecentExecutionDay['entries'][number], 'segments'> {
   plannedTimeRange: TimeRange | null;
   executionStatus: ExecutionStatus | null;
-  actualSeconds: number | null;
   estimatedProgress: number | null;
   segments: ExecutionSegmentVO[];
   quickFeedback: QuickFeedbackVO[];
@@ -145,9 +132,7 @@ export interface TaskExecutionEntry {
   reviewPassConfirmedAt: string | null;
 }
 
-export interface TaskExecutionDay {
-  businessDate: string;
-  ownActualSeconds: number | null;
+export interface TaskExecutionDay extends Omit<RecentExecutionDay, 'entries'> {
   entries: TaskExecutionEntry[];
 }
 
@@ -163,9 +148,8 @@ export interface TaskExecutionHistoryPage {
   nextCursor: string | null;
 }
 
-export interface TaskDetail {
+export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions' | 'investment' | 'recentExecutionDays'> {
   task: TaskView;
-  started: { started: boolean; firstExecutedDate: string | null };
   subtasks: (Relation & { ownActualSeconds: number | null })[];
   subtaskCounts: { done: number; total: number };
   predecessors: TaskPredecessor[];
@@ -176,16 +160,12 @@ export interface TaskDetail {
     result: 'SCHEDULABLE' | 'REVIEW_SCHEDULABLE' | 'NOT_PARTICIPATING' | 'NOT_SCHEDULABLE';
     reasons: (keyof typeof notSchedulableReasons)[];
   };
-  investment: {
+  investment: TaskDetailBase['investment'] & {
     estimatedMinutes: number | null;
-    ownActualSeconds: number | null;
-    includingSubtasksSeconds: number | null;
     latestEstimatedProgress?: { percent: number; businessDate: string };
   };
   review: { needsReview: boolean; locked: boolean; sequences: ReviewSequence[] };
   recentExecutionDays: TaskExecutionDay[];
-  executionDayCount: number;
-  executionHistoryNextCursor: string | null;
   pendingChanges: TaskAttributionProposal[];
   recentHistory: HistoryEntry[];
 }

@@ -3,7 +3,7 @@ package com.planloom.repetition.service.impl;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.WriteReceipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -74,52 +74,50 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
         ReviewRoundKey scope = new ReviewRoundKey(sequenceId, round);
-        Replay<ReviewSequenceVO> replay = audit.replay(key, CONFIRM, false, request, scope,
-            record -> ReviewSequenceConverter.view(sequence(record.resourceId()), today,
-                activePasses(record.resourceId()), true));
-        if (replay != null) {
-            return replay.body();
-        }
+        WriteReceipt receipt = new WriteReceipt(audit, key, CONFIRM, false, request, scope);
+        return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
+            ReviewSequence sequence = sequence(sequenceId);
+            List<ReviewPass> active = activePasses(sequenceId);
+            if (active.stream().anyMatch(pass -> pass.getRoundNo() == round)) {
+                throw alreadyPassed();
+            }
+            checkVersion(sequence, request.baseVersion());
+            if (sequence.status() != ReviewSequenceStatus.ACTIVE) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "复习序列当前不在进行中",
+                    problem -> problem.setCurrentStatus(sequence.status().name()));
+            }
+            List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(sequence, today, active);
+            ReviewRoundStateVO current = rounds.stream().filter(state -> state.passBusinessDate() == null)
+                .findFirst().orElseThrow(ReviewPassServiceImpl::alreadyPassed);
+            if (round != current.round()) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_CURRENT, "请选择当前复习轮次");
+            }
+            ReviewPass pass = carrier(sequence, round, request.carrier());
+            LocalDate completed = LocalDate.parse(pass.getCompletionBusinessDate());
+            checkDate(completed, today, current.dueDate(),
+                round == 1 ? null : rounds.get(round - 2).passBusinessDate());
 
-        ReviewSequence sequence = sequence(sequenceId);
-        List<ReviewPass> active = activePasses(sequenceId);
-        if (active.stream().anyMatch(pass -> pass.getRoundNo() == round)) {
-            throw alreadyPassed();
-        }
-        checkVersion(sequence, request.baseVersion());
-        if (sequence.status() != ReviewSequenceStatus.ACTIVE) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "复习序列当前不在进行中",
-                problem -> problem.setCurrentStatus(sequence.status().name()));
-        }
-        List<ReviewRoundStateVO> rounds = ReviewSequenceConverter.rounds(sequence, today, active);
-        ReviewRoundStateVO current = rounds.stream().filter(state -> state.passBusinessDate() == null)
-            .findFirst().orElseThrow(ReviewPassServiceImpl::alreadyPassed);
-        if (round != current.round()) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_CURRENT, "请选择当前复习轮次");
-        }
-        ReviewPass pass = carrier(sequence, round, request.carrier());
-        LocalDate completed = LocalDate.parse(pass.getCompletionBusinessDate());
-        checkDate(completed, today, current.dueDate(), round == 1 ? null : rounds.get(round - 2).passBusinessDate());
-
-        long operation = audit.operation(CONFIRM, false, now);
-        pass.setId(identifiers.nextId(pass).longValue());
-        pass.setReviewSequenceId(sequenceId);
-        pass.setRoundNo(round);
-        pass.setConfirmedAt(now.toEpochMilli());
-        pass.setOperationId(operation);
-        insertPass(pass);
-        long version = sequence.version() + 1;
-        ReviewSequenceStatus status = round == LAST_ROUND ? ReviewSequenceStatus.ENDED : ReviewSequenceStatus.ACTIVE;
-        sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
-            .set("status", status.name()).set("updated_at", now.toEpochMilli()));
-        if (status == ReviewSequenceStatus.ENDED) {
-            audit.revision(operation, SEQUENCE, sequenceId, version, "status", sequence.status(), status);
-        }
-        audit.record(key, CONFIRM, false, request, scope, HttpStatus.CREATED.value(), SEQUENCE, sequenceId,
-            operation, now);
-        List<ReviewPass> updated = new ArrayList<>(active);
-        updated.add(pass);
-        return ReviewSequenceConverter.view(sequence(sequenceId), today, updated, true);
+            long operation = receipt.operation(now);
+            pass.setId(identifiers.nextId(pass).longValue());
+            pass.setReviewSequenceId(sequenceId);
+            pass.setRoundNo(round);
+            pass.setConfirmedAt(now.toEpochMilli());
+            pass.setOperationId(operation);
+            insertPass(pass);
+            long version = sequence.version() + 1;
+            ReviewSequenceStatus status =
+                round == LAST_ROUND ? ReviewSequenceStatus.ENDED : ReviewSequenceStatus.ACTIVE;
+            sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
+                .set("status", status.name()).set("updated_at", now.toEpochMilli()));
+            if (status == ReviewSequenceStatus.ENDED) {
+                audit.revision(operation, SEQUENCE, sequenceId, version, "status", sequence.status(), status);
+            }
+            return receipt.saveAndRead(HttpStatus.CREATED.value(), SEQUENCE, sequenceId, operation, now, () -> {
+                List<ReviewPass> updated = new ArrayList<>(active);
+                updated.add(pass);
+                return ReviewSequenceConverter.view(sequence(sequenceId), today, updated, true);
+            });
+        }).body();
     }
 
     @Override
@@ -128,45 +126,45 @@ public class ReviewPassServiceImpl implements ReviewPassService {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
         ReviewRoundKey scope = new ReviewRoundKey(sequenceId, round);
-        Replay<ReviewSequenceVO> replay = audit.replay(key, UNDO, false, request, scope,
-            record -> ReviewSequenceConverter.view(sequence(record.resourceId()), today,
-                activePasses(record.resourceId()), true));
-        if (replay != null) {
-            return replay.body();
-        }
-        ReviewSequence sequence = sequence(sequenceId);
-        checkVersion(sequence, request.baseVersion());
-        if (sequence.status() == ReviewSequenceStatus.VOIDED) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "作废序列不能撤销达标",
-                problem -> problem.setCurrentStatus(sequence.status().name()));
-        }
-        List<ReviewPass> active = activePasses(sequenceId);
-        ReviewPass pass = active.stream().filter(row -> row.getRoundNo() == round).findFirst()
-            .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_PASSED,
-                "本轮没有可撤销的有效达标"));
-        if (active.stream().anyMatch(row -> row.getRoundNo() > round)) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
-        }
-        long operation = audit.operation(UNDO, false, now);
-        passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
-            .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
-        long version = sequence.version() + 1;
-        ReviewSequenceStatus status = sequence.status() == ReviewSequenceStatus.ENDED
-            ? ReviewSequenceStatus.ACTIVE : sequence.status();
-        sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
-            .set("status", status.name()).set("updated_at", now.toEpochMilli()));
-        if (status != sequence.status()) {
-            audit.revision(operation, SEQUENCE, sequenceId, version, "status", sequence.status(), status);
-        }
-        audit.record(key, UNDO, false, request, scope, HttpStatus.OK.value(), SEQUENCE, sequenceId, operation, now);
-        return ReviewSequenceConverter.view(sequence(sequenceId), today, activePasses(sequenceId), true);
+        WriteReceipt receipt = new WriteReceipt(audit, key, UNDO, false, request, scope);
+        return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
+            ReviewSequence sequence = sequence(sequenceId);
+            checkVersion(sequence, request.baseVersion());
+            if (sequence.status() == ReviewSequenceStatus.VOIDED) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_SEQUENCE_NOT_ACTIVE, "作废序列不能撤销达标",
+                    problem -> problem.setCurrentStatus(sequence.status().name()));
+            }
+            List<ReviewPass> active = activePasses(sequenceId);
+            ReviewPass pass = active.stream().filter(row -> row.getRoundNo() == round).findFirst()
+                .orElseThrow(() -> new BusinessException(HttpStatus.CONFLICT, ProblemCode.REVIEW_ROUND_NOT_PASSED,
+                    "本轮没有可撤销的有效达标"));
+            if (active.stream().anyMatch(row -> row.getRoundNo() > round)) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
+            }
+            long operation = receipt.operation(now);
+            passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
+                .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
+            long version = sequence.version() + 1;
+            ReviewSequenceStatus status = sequence.status() == ReviewSequenceStatus.ENDED
+                ? ReviewSequenceStatus.ACTIVE : sequence.status();
+            sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
+                .set("status", status.name()).set("updated_at", now.toEpochMilli()));
+            if (status != sequence.status()) {
+                audit.revision(operation, SEQUENCE, sequenceId, version, "status", sequence.status(), status);
+            }
+            return receipt.saveAndRead(HttpStatus.OK.value(), SEQUENCE, sequenceId, operation, now,
+                () -> sequenceView(sequenceId, today));
+        }).body();
+    }
+
+    private ReviewSequenceVO sequenceView(long id, LocalDate today) {
+        return ReviewSequenceConverter.view(sequence(id), today, activePasses(id), true);
     }
 
     private static void checkVersion(ReviewSequence sequence, long baseVersion) {
         if (sequence.version() != baseVersion) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "复习序列已更新，请刷新后重试",
-                problem -> problem.setVersionConflict(new VersionConflict(sequence.version(),
-                    VersionConflict.OperationEnum.MODIFY, List.of())));
+            throw VersionConflict.failure("复习序列已更新，请刷新后重试", sequence.version(),
+                VersionConflict.OperationEnum.MODIFY, List.of());
         }
     }
 

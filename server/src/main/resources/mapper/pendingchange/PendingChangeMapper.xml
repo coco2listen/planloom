@@ -5,15 +5,6 @@
     id, target_type, target_id, change_type, payload, preview, bound_versions, ai_note, status,
     invalid_reason, reject_reason, supersedes_id, proposed_operation_id, resolved_operation_id, resolved_at, created_at
   </sql>
-  <insert id="insert">
-    INSERT INTO pending_change (<include refid="columns"/>) VALUES (
-      #{id}, #{targetType}, #{targetId}, #{changeType}, #{payload}, #{preview}, #{boundVersions}, #{aiNote}, #{status},
-      #{invalidReason}, #{rejectReason}, #{supersedesId}, #{proposedOperationId}, #{resolvedOperationId},
-      #{resolvedAt}, #{createdAt})
-  </insert>
-  <select id="find" resultType="com.planloom.pendingchange.model.entity.PendingChange">
-    SELECT <include refid="columns"/> FROM pending_change WHERE id = #{id}
-  </select>
   <select id="pending" resultType="com.planloom.pendingchange.model.entity.PendingChange">
     SELECT <include refid="columns"/> FROM pending_change
     WHERE target_type = #{type} AND target_id = #{id} AND status = 'PENDING'
@@ -71,15 +62,43 @@
     WHERE status = 'APPLIED' AND resolved_operation_id IN (SELECT value FROM json_each(#{ids}))
   </select>
     <select id="terminalTarget" resultType="long">
-        SELECT id FROM pending_change
-        WHERE target_type = #{type} AND target_id = #{id} AND status != 'PENDING'
-        ORDER BY created_at DESC, id DESC
+        SELECT p.id FROM json_each(#{keys}) k JOIN pending_change p
+          ON p.target_type = substr(k.value, 1, instr(k.value, ':') - 1)
+          AND p.target_id = CAST(substr(k.value, instr(k.value, ':') + 1) AS INTEGER)
+        WHERE p.status != 'PENDING' ORDER BY k.key, p.created_at DESC, p.id DESC
     </select>
 
     <delete id="deleteTerminal">
         DELETE FROM pending_change WHERE id = #{id} AND status != 'PENDING'
     </delete>
 
+    <!-- 先从待确认提议展开被引用对象。路线的完整模拟结果包含无关阶段，仅实际编辑和后继影响构成引用。 -->
+    <sql id="pendingReferences">
+        WITH refs(id, object_key) AS (
+          SELECT id, target_type || ':' || target_id FROM pending_change WHERE status = 'PENDING'
+          UNION ALL
+          SELECT p.id, b.key FROM pending_change p, json_each(p.bound_versions) b WHERE p.status = 'PENDING'
+          UNION ALL
+          SELECT p.id, json_extract(r.value, '$.type') || ':' || json_extract(r.value, '$.id')
+          FROM pending_change p, json_each(p.preview, '$.routeChange') branch,
+            json_tree(CASE WHEN branch.type = 'array' THEN branch.value END) r
+          WHERE p.status = 'PENDING' AND p.change_type = 'ROUTE_CHANGE' AND r.type = 'object'
+            AND (branch.fullkey LIKE '$.routeChange.edits' OR branch.fullkey LIKE '$.routeChange.successorImpacts')
+        ), targets AS MATERIALIZED (
+          SELECT key AS position, value AS object_key FROM json_each(#{keys})
+        )
+    </sql>
+
+    <select id="referencing" resultType="long">
+        <include refid="pendingReferences"/>
+        SELECT refs.id FROM refs JOIN targets USING (object_key)
+        GROUP BY refs.id ORDER BY min(targets.position), refs.id
+    </select>
+
+    <select id="referencedKeys" resultType="string">
+        <include refid="pendingReferences"/>
+        SELECT DISTINCT targets.object_key FROM refs JOIN targets USING (object_key)
+    </select>
     <!-- 整条模拟路线包含未参与本次编辑的阶段，仅检查直接编辑或实际后继影响中的引用。 -->
     <sql id="routeReferences">
         EXISTS (SELECT 1 FROM json_tree(p.preview, '$.routeChange') r
@@ -88,7 +107,7 @@
             AND (json_extract(r.value, '$.type') || ':' || json_extract(r.value, '$.id')) = ${objectKey})
     </sql>
 
-    <select id="referencing" resultType="long">
+    <select id="legacyReferencing" resultType="long">
         SELECT p.id FROM pending_change p WHERE p.status = 'PENDING'
           AND ((p.target_type = #{type} AND p.target_id = #{id})
             OR EXISTS (SELECT 1 FROM json_each(p.bound_versions) b WHERE b.key = #{key})
@@ -96,7 +115,7 @@
         ORDER BY p.id
     </select>
 
-    <select id="referencedKeys" resultType="string">
+    <select id="legacyReferencedKeys" resultType="string">
         SELECT DISTINCT key.value FROM json_each(#{keys}) key WHERE EXISTS (
           SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'
             AND ((p.target_type || ':' || p.target_id) = key.value

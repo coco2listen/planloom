@@ -119,19 +119,17 @@ public interface DecisionMapper extends BaseMapper<Decision> {
     }
 
     /**
-     * 查找链接指向指定对象的决策。
+     * 批量读取待删除对象的决策关联。
      *
-     * @param type 待删除的关联类型
-     * @param id 待删除的关联标识
-     * @return 关联的决策标识
+     * @param targets 包含对象类型与标识的 JSON 数组
+     * @return 按决策标识排序的关联
      */
-    List<Long> linkedDecisionIds(@Param("type") LinkTargetType type, @Param("id") long id);
+    List<LinkRow> linkedTargets(String targets);
 
     /**
-     * 清理已经永久删除的对象的决策链接。
+     * 清理指定对象的全部决策关联。
      *
-     * @param type 已删除的对象类型
-     * @param id 已删除的对象标识
+     * @param targets 包含对象类型与标识的 JSON 数组
      */
-    void deleteTargetLinks(@Param("type") LinkTargetType type, @Param("id") long id);
+    void deleteTargetLinks(String targets);
 }

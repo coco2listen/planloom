@@ -4,6 +4,8 @@ import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.FieldEdits;
+import com.planloom.audit.service.WriteReceipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
@@ -146,6 +148,9 @@ public class ScheduleServiceImpl implements ScheduleService {
     private static final int DAYS_PER_WEEK = DayOfWeek.values().length;
     /** 活动标签名称对应的持久化列。 */
     private static final String TAG_NAME_COLUMN = "name";
+
+    /** 修改字段为空或版本位于当前版本之后。 */
+    private static final String INVALID_EDIT = "缺少有效的修改字段或编辑版本";
 
     private final Clock clock;
     private final BusinessDayService businessDays;
@@ -466,134 +471,112 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<ActivityTagVO> createTag(String key, CreateActivityTagDTO request) {
         String operation = "createActivityTag";
-        Replay<ActivityTagVO> replay = audit.replay(
-            key,
-            operation,
-            false,
-            request,
-            null,
-            saved -> tag(Long.toString(saved.resourceId())));
-        if (replay != null) {
-            return replay;
-        }
-        Instant now = clock.instant();
-        ActivityTagCategory category = request.category();
-        requireLife(category, request.includeInPlan());
-        String name = validName(request.name());
-        uniqueName(name, null);
-        ActivityTag tag = new ActivityTag();
-        tag.setName(name);
-        tag.setCategory(category.name());
-        tag.setColorKey(request.colorKey().wireValue());
-        tag.setIncludeInPlan(Boolean.TRUE.equals(request.includeInPlan()));
-        tag.setVersion(0L);
-        tag.setCreatedAt(now.toEpochMilli());
-        tag.setUpdatedAt(now.toEpochMilli());
-        tags.insert(tag);
-        long op = audit.operation(operation, false, now);
-        audit.revision(op, TAG, tag.getId(), 0, "name", null, name);
-        audit.revision(op, TAG, tag.getId(), 0, "category", null, category.name());
-        audit.revision(op, TAG, tag.getId(), 0, "colorKey", null, tag.getColorKey());
-        if (category == ActivityTagCategory.LIFE) {
-            audit.revision(op, TAG, tag.getId(), 0, "includeInPlan", null, tag.getIncludeInPlan());
-        }
-        audit.record(key, operation, false, request, null, 201, TAG, tag.getId(), op, now);
-        return new Replay<>(201, tagView(tag));
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, null);
+        return receipt.write(saved -> tag(Long.toString(saved.resourceId())), () -> {
+            Instant now = clock.instant();
+            ActivityTagCategory category = request.category();
+            requireLife(category, request.includeInPlan());
+            String name = validName(request.name());
+            uniqueName(name, null);
+            ActivityTag tag = new ActivityTag();
+            tag.setName(name);
+            tag.setCategory(category.name());
+            tag.setColorKey(request.colorKey().wireValue());
+            tag.setIncludeInPlan(Boolean.TRUE.equals(request.includeInPlan()));
+            tag.setVersion(0L);
+            tag.setCreatedAt(now.toEpochMilli());
+            tag.setUpdatedAt(now.toEpochMilli());
+            tags.insert(tag);
+            long op = receipt.operation(now);
+            audit.revision(op, TAG, tag.getId(), 0, "name", null, name);
+            audit.revision(op, TAG, tag.getId(), 0, "category", null, category.name());
+            audit.revision(op, TAG, tag.getId(), 0, "colorKey", null, tag.getColorKey());
+            if (category == ActivityTagCategory.LIFE) {
+                audit.revision(op, TAG, tag.getId(), 0, "includeInPlan", null, tag.getIncludeInPlan());
+            }
+            return receipt.saveAndRead(201, TAG, tag.getId(), op, now, () -> tagView(tag));
+        });
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
     public ActivityTagVO updateTag(String id, String key, UpdateActivityTagDTO request) {
         String operation = "updateActivityTag";
-        Replay<ActivityTagVO> replay = audit.replay(key, operation, false, request, id, saved -> tag(id));
-        if (replay != null) {
-            return replay.body();
-        }
-        ActivityTag row = requireTag(id);
-        String name = request.name() == null ? null : validName(request.name());
-        ColorKey colorKey = request.colorKey();
-        String color = colorKey == null ? null : colorKey.wireValue();
-        Boolean include = request.includeInPlan();
-        requireLife(ActivityTagCategory.fromValue(row.getCategory()), include);
-        ArrayList<FieldError> locked = new ArrayList<>();
-        if (row.getBuiltinCode() != null) {
-            if (name != null) {
-                locked.add(new FieldError("name", "内置标签名称固定"));
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, id);
+        return receipt.write(saved -> tag(id), () -> {
+            ActivityTag row = requireTag(id);
+            String name = request.name() == null ? null : validName(request.name());
+            ColorKey colorKey = request.colorKey();
+            String color = colorKey == null ? null : colorKey.wireValue();
+            Boolean include = request.includeInPlan();
+            requireLife(ActivityTagCategory.fromValue(row.getCategory()), include);
+            ArrayList<FieldError> locked = new ArrayList<>();
+            if (row.getBuiltinCode() != null) {
+                if (name != null) {
+                    locked.add(new FieldError("name", "内置标签名称固定"));
+                }
+                if (color != null) {
+                    locked.add(new FieldError("colorKey", "内置标签颜色固定"));
+                }
             }
-            if (color != null) {
-                locked.add(new FieldError("colorKey", "内置标签颜色固定"));
+            if (!locked.isEmpty()) {
+                throw new BusinessException(CONFLICT, FIELD_LOCKED, "内置活动标签的名称和颜色不可修改",
+                    problem -> problem.setLockedFields(locked));
             }
-        }
-        if (!locked.isEmpty()) {
-            throw new BusinessException(CONFLICT, FIELD_LOCKED, "内置活动标签的名称和颜色不可修改",
-                problem -> problem.setLockedFields(locked));
-        }
-        ArrayList<Change> fields = new ArrayList<>();
-        propose(fields, "name", row.getName(), name);
-        propose(fields, "colorKey", row.getColorKey(), color);
-        propose(fields, "includeInPlan", row.getIncludeInPlan(), include);
-        checkFields(
-            TAG,
-            row.getId(),
-            row.getVersion(),
-            request.baseVersion(),
-            fields,
-            VersionConflict.OperationEnum.MODIFY);
-        if (name != null && row.getDisabledAt() == null) {
-            uniqueName(name, row.getId());
-        }
-        Instant now = clock.instant();
-        long op = audit.operation(operation, false, now);
-        if (changes(fields)) {
-            if (name != null) {
-                row.setName(name);
+            FieldEdits fields = new FieldEdits();
+            fields.submit("name", row.getName(), name);
+            fields.submitNullable("colorKey", row.getColorKey(),
+                color == null ? JsonNullable.undefined() : JsonNullable.of(color), FieldValue::enumValue);
+            fields.submit("includeInPlan", row.getIncludeInPlan(), include);
+            fields.check(audit, TAG, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
+            if (name != null && row.getDisabledAt() == null) {
+                uniqueName(name, row.getId());
             }
-            if (color != null) {
-                row.setColorKey(color);
+            Instant now = clock.instant();
+            long op = receipt.operation(now);
+            if (fields.changed()) {
+                if (name != null) {
+                    row.setName(name);
+                }
+                if (color != null) {
+                    row.setColorKey(color);
+                }
+                if (include != null) {
+                    row.setIncludeInPlan(include);
+                }
+                row.setUpdatedAt(now.toEpochMilli());
+                requireUpdated(tags.updateById(row));
+                fields.revise(audit, op, TAG, row.getId(), row.getVersion());
             }
-            if (include != null) {
-                row.setIncludeInPlan(include);
-            }
-            row.setUpdatedAt(now.toEpochMilli());
-            requireUpdated(tags.updateById(row));
-            revise(op, TAG, row.getId(), row.getVersion(), fields);
-        }
-        audit.record(key, operation, false, request, id, 200, TAG, row.getId(), op, now);
-        return tagView(row);
+            return receipt.saveAndRead(200, TAG, row.getId(), op, now, () -> tagView(row));
+        }).body();
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
     public ActivityTagVO setTagEnabled(String id, String key, VersionedActionDTO request, boolean enabled) {
         String operation = enabled ? "enableActivityTag" : "disableActivityTag";
-        Replay<ActivityTagVO> replay = audit.replay(key, operation, false, request, id, saved -> tag(id));
-        if (replay != null) {
-            return replay.body();
-        }
-        ActivityTag row = requireTag(id);
-        Instant now = clock.instant();
-        Long next = enabled ? null : now.toEpochMilli();
-        List<Change> fields = List.of(new Change("disabled", row.getDisabledAt() != null, !enabled));
-        checkFields(
-            TAG,
-            row.getId(),
-            row.getVersion(),
-            request.baseVersion(),
-            fields,
-            VersionConflict.OperationEnum.MODIFY);
-        if (enabled == (row.getDisabledAt() == null)) {
-            throw new BusinessException(CONFLICT, INVALID_STATUS_TRANSITION, "活动标签已处于该状态");
-        }
-        if (enabled) {
-            uniqueName(row.getName(), row.getId());
-        } else {
-            checkTagReferences(row.getId(), now);
-        }
-        long op = audit.operation(operation, false, now);
-        row.setDisabledAt(next);
-        row.setUpdatedAt(now.toEpochMilli());
-        requireUpdated(tags.updateById(row));
-        revise(op, TAG, row.getId(), row.getVersion(), fields);
-        audit.record(key, operation, false, request, id, 200, TAG, row.getId(), op, now);
-        return tagView(row);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, id);
+        return receipt.write(saved -> tag(id), () -> {
+            ActivityTag row = requireTag(id);
+            Instant now = clock.instant();
+            Long next = enabled ? null : now.toEpochMilli();
+            FieldEdits fields = new FieldEdits();
+            fields.submit("disabled", row.getDisabledAt() != null, !enabled);
+            fields.check(audit, TAG, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
+            if (enabled == (row.getDisabledAt() == null)) {
+                throw new BusinessException(CONFLICT, INVALID_STATUS_TRANSITION, "活动标签已处于该状态");
+            }
+            if (enabled) {
+                uniqueName(row.getName(), row.getId());
+            } else {
+                checkTagReferences(row.getId(), now);
+            }
+            long op = receipt.operation(now);
+            row.setDisabledAt(next);
+            row.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(tags.updateById(row));
+            fields.revise(audit, op, TAG, row.getId(), row.getVersion());
+            return receipt.saveAndRead(200, TAG, row.getId(), op, now, () -> tagView(row));
+        }).body();
     }
 
     private void checkTagReferences(long id, Instant now) {
@@ -633,112 +616,33 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Transactional(rollbackFor = RuntimeException.class)
     public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request) {
-        ScheduleSettingsVO replay = readSettingsResult(key, request);
-        if (replay != null) {
-            return replay;
-        }
-        ScheduleSetting row = preferences.selectById(1);
-        ArrayList<Change> fields = new ArrayList<>();
-        propose(fields, "focusMinutes", row.getFocusMinutes(), request.focusMinutes());
-        propose(fields, "restMinutes", row.getRestMinutes(), request.restMinutes());
-        propose(fields, "researchAdviceEnabled", row.getResearchAdviceEnabled(), request.researchAdviceEnabled());
-        checkFields(
-            SETTINGS,
-            row.getId(),
-            row.getVersion(),
-            request.baseVersion(),
-            fields,
-            VersionConflict.OperationEnum.MODIFY);
-        Instant now = clock.instant();
-        long op = audit.operation(UPDATE_SETTINGS, false, now);
-        if (changes(fields)) {
-            if (request.focusMinutes() != null) {
-                row.setFocusMinutes(request.focusMinutes());
+        WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE_SETTINGS, false, request, null);
+        return receipt.write(saved -> settingsView(preferences.selectById(1)), () -> {
+            ScheduleSetting row = preferences.selectById(1);
+            FieldEdits fields = new FieldEdits();
+            Integer focus = fields.submit("focusMinutes", row.getFocusMinutes(), request.focusMinutes());
+            Integer rest = fields.submit("restMinutes", row.getRestMinutes(), request.restMinutes());
+            Boolean research = fields.submit("researchAdviceEnabled", row.getResearchAdviceEnabled(),
+                request.researchAdviceEnabled());
+            fields.check(audit, SETTINGS, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
+            Instant now = clock.instant();
+            long op = receipt.operation(now);
+            if (fields.changed()) {
+                row.setFocusMinutes(focus);
+                row.setRestMinutes(rest);
+                row.setResearchAdviceEnabled(research);
+                row.setUpdatedAt(now.toEpochMilli());
+                requireUpdated(preferences.updateById(row));
+                fields.revise(audit, op, SETTINGS, row.getId(), row.getVersion());
             }
-            if (request.restMinutes() != null) {
-                row.setRestMinutes(request.restMinutes());
-            }
-            if (request.researchAdviceEnabled() != null) {
-                row.setResearchAdviceEnabled(request.researchAdviceEnabled());
-            }
-            row.setUpdatedAt(now.toEpochMilli());
-            requireUpdated(preferences.updateById(row));
-            revise(op, SETTINGS, row.getId(), row.getVersion(), fields);
-        }
-        audit.record(key, UPDATE_SETTINGS, false, request, null, 200, SETTINGS, row.getId(), op, now);
-        return settingsView(row);
+            return receipt.saveAndRead(200, SETTINGS, row.getId(), op, now, () -> settingsView(row));
+        }).body();
     }
 
     private static void requireUpdated(int affected) {
         if (affected != 1) {
             throw new IllegalStateException("作息写事务未更新已锁定的记录");
         }
-    }
-
-    /**
-     * 用于检测字段冲突和写入修订的候选字段及其前后值。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    private record Change(String field, Object before, Object after) {
-    }
-
-    private static void propose(List<Change> fields, String field, Object before, Object after) {
-        if (after != null) {
-            fields.add(new Change(field, before, after));
-        }
-    }
-
-    private static boolean changes(List<Change> fields) {
-        return fields.stream().anyMatch(change -> ObjectUtil.notEqual(change.before(), change.after()));
-    }
-
-    private void revise(long operation, String type, long id, long version, List<Change> changes) {
-        changes.stream().filter(change -> ObjectUtil.notEqual(change.before(), change.after()))
-            .forEach(change -> audit.revision(
-                operation,
-                type,
-                id,
-                version,
-                change.field(),
-                change.before(),
-                change.after()));
-    }
-
-    private void checkFields(String type, long id, long current, long base, List<Change> changes,
-        VersionConflict.OperationEnum operation) {
-        if (changes.isEmpty() || base > current) {
-            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "缺少有效的修改字段或编辑版本");
-        }
-        if (base == current) {
-            return;
-        }
-        ArrayList<VersionConflictField> conflicts = new ArrayList<>();
-        for (Change change : changes) {
-            audit.source(type, id, change.field(), base).ifPresent(source -> conflicts.add(new VersionConflictField(
-                change.field(),
-                fieldValue(change.field(), change.before()),
-                operation == VersionConflict.OperationEnum.MODIFY
-                    ? JsonNullable.of(fieldValue(change.field(), change.after()))
-                    : JsonNullable.undefined(),
-                source)));
-        }
-        if (!conflicts.isEmpty()) {
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "修改字段已有更新",
-                problem -> problem.setVersionConflict(new VersionConflict(current, operation, conflicts)));
-        }
-    }
-
-    private static FieldValue fieldValue(String field, Object value) {
-        return switch (value) {
-            case null -> null;
-            case Boolean bool -> FieldValue.bool(bool);
-            case Integer number -> FieldValue.integer(number.longValue());
-            case String text when field.equals("colorKey") -> FieldValue.enumValue(text);
-            case String text -> FieldValue.text(text);
-            default -> throw new IllegalArgumentException("Unsupported schedule field");
-        };
     }
 
     private static OffsetDateTime offset(Long epoch) {
@@ -919,48 +823,46 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Transactional(rollbackFor = RuntimeException.class)
     public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
         SaveScheduleTemplateDTO request) {
-        Replay<ScheduleTemplateVersionVO> replay = readTemplateResult(key, request);
-        if (replay != null) {
-            return replay;
-        }
-        if (version != null) {
-            ScheduleTemplateVersion latest = latestTemplate();
-            String current = latest == null ? "unconfigured" : latest.getId().toString();
-            if (!version.equals(current)) {
-                throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息已在其他位置更新");
+        WriteReceipt receipt = new WriteReceipt(audit, key, SAVE_TEMPLATE, false, request, null);
+        return receipt.write(saved -> versionView(versions.selectById(saved.resourceId())), () -> {
+            if (version != null) {
+                ScheduleTemplateVersion latest = latestTemplate();
+                String current = latest == null ? "unconfigured" : latest.getId().toString();
+                if (!version.equals(current)) {
+                    throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息已在其他位置更新");
+                }
             }
-        }
-        Instant now = clock.instant();
-        List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),
-            request.weekdayOverrides().stream().flatMap(override -> override.slots().stream())).toList();
-        Set<Long> active = activeTags(raw.stream().map(ScheduleTemplateSlotDTO::activityTagId).toList());
-        List<ScheduleTemplateSlot> drafted = draftSlots(0, request.baseSlots(), active);
-        int mask = 0;
-        for (WeekdayOverrideDTO override : request.weekdayOverrides()) {
-            int flag = weekdayFlag(override.weekday());
-            if ((mask & flag) != 0) {
-                throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "同一个星期只能设置一份覆盖");
+            Instant now = clock.instant();
+            List<ScheduleTemplateSlotDTO> raw = Stream.concat(request.baseSlots().stream(),
+                request.weekdayOverrides().stream().flatMap(override -> override.slots().stream())).toList();
+            Set<Long> active = activeTags(raw.stream().map(ScheduleTemplateSlotDTO::activityTagId).toList());
+            List<ScheduleTemplateSlot> drafted = draftSlots(0, request.baseSlots(), active);
+            int mask = 0;
+            for (WeekdayOverrideDTO override : request.weekdayOverrides()) {
+                int flag = weekdayFlag(override.weekday());
+                if ((mask & flag) != 0) {
+                    throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "同一个星期只能设置一份覆盖");
+                }
+                mask |= flag;
+                drafted.addAll(draftSlots(override.weekday(), override.slots(), active));
             }
-            mask |= flag;
-            drafted.addAll(draftSlots(override.weekday(), override.slots(), active));
-        }
-        long operation = audit.operation(SAVE_TEMPLATE, false, now);
-        ScheduleTemplateVersion row = new ScheduleTemplateVersion();
-        row.setEffectiveAt(now.toEpochMilli());
-        row.setSavedAt(now.toEpochMilli());
-        row.setWeekdayMask(mask);
-        row.setOperationId(operation);
-        row.setSuperseded(false);
-        versions.update(Wrappers.<ScheduleTemplateVersion>update()
-            .gt("effective_at", now.toEpochMilli()).eq("superseded", false).set("superseded", true));
-        versions.insert(row);
-        for (ScheduleTemplateSlot slot : drafted) {
-            slot.setTemplateVersionId(row.getId());
-            templateSlots.insert(slot);
-        }
-        audit.record(key, SAVE_TEMPLATE, false, request, null, 201,
-            "SCHEDULE_TEMPLATE_VERSION", row.getId(), operation, now);
-        return new Replay<>(201, versionView(row));
+            long operation = receipt.operation(now);
+            ScheduleTemplateVersion row = new ScheduleTemplateVersion();
+            row.setEffectiveAt(now.toEpochMilli());
+            row.setSavedAt(now.toEpochMilli());
+            row.setWeekdayMask(mask);
+            row.setOperationId(operation);
+            row.setSuperseded(false);
+            versions.update(Wrappers.<ScheduleTemplateVersion>update()
+                .gt("effective_at", now.toEpochMilli()).eq("superseded", false).set("superseded", true));
+            versions.insert(row);
+            for (ScheduleTemplateSlot slot : drafted) {
+                slot.setTemplateVersionId(row.getId());
+                templateSlots.insert(slot);
+            }
+            return receipt.saveAndRead(201, "SCHEDULE_TEMPLATE_VERSION", row.getId(), operation, now,
+                () -> versionView(row));
+        });
     }
 
     private List<ScheduleTemplateSlot> draftSlots(int weekday, List<ScheduleTemplateSlotDTO> requested,
@@ -1030,36 +932,33 @@ public class ScheduleServiceImpl implements ScheduleService {
         String operation = "createScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<ScheduleExceptionVO> replay = audit.replay(
-            key, operation, false, request, null, saved -> exceptionView(requireException(saved.resourceId()), today));
-        if (replay != null) {
-            return replay.body();
-        }
-        LocalDate date = request.businessDate();
-        checkExceptionDate(date, today);
-        ScheduleException existing = exceptionAt(date);
-        if (existing != null) {
-            String existingId = existing.getId().toString();
-            throw new BusinessException(CONFLICT, SCHEDULE_EXCEPTION_EXISTS, "该业务日期已有作息例外",
-                problem -> problem.setExistingScheduleExceptionId(existingId));
-        }
-        Day day = businessDays.day(date);
-        List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
-        ScheduleSlots.Resolution resolved = validateException(draft, day,
-            slotReferences(Stream.empty(), draft.stream()));
-        ScheduleException row = new ScheduleException();
-        row.setBusinessDate(date.toString());
-        row.setVersion(0L);
-        row.setCreatedAt(now.toEpochMilli());
-        row.setUpdatedAt(now.toEpochMilli());
-        row.setDeleted(false);
-        exceptions.insert(row);
-        recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
-        long op = audit.operation(operation, false, now);
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "businessDate", null, date);
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", null, slotHistory(resolved.slots()));
-        audit.record(key, operation, false, request, null, 201, EXCEPTION, row.getId(), op, now);
-        return exceptionView(row, today);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, null);
+        return receipt.write(saved -> exceptionView(requireException(saved.resourceId()), today), () -> {
+            LocalDate date = request.businessDate();
+            checkExceptionDate(date, today);
+            ScheduleException existing = exceptionAt(date);
+            if (existing != null) {
+                String existingId = existing.getId().toString();
+                throw new BusinessException(CONFLICT, SCHEDULE_EXCEPTION_EXISTS, "该业务日期已有作息例外",
+                    problem -> problem.setExistingScheduleExceptionId(existingId));
+            }
+            Day day = businessDays.day(date);
+            List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
+            ScheduleSlots.Resolution resolved = validateException(draft, day,
+                slotReferences(Stream.empty(), draft.stream()));
+            ScheduleException row = new ScheduleException();
+            row.setBusinessDate(date.toString());
+            row.setVersion(0L);
+            row.setCreatedAt(now.toEpochMilli());
+            row.setUpdatedAt(now.toEpochMilli());
+            row.setDeleted(false);
+            exceptions.insert(row);
+            recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
+            long op = receipt.operation(now);
+            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "businessDate", null, date);
+            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", null, slotHistory(resolved.slots()));
+            return receipt.saveAndRead(201, EXCEPTION, row.getId(), op, now, () -> exceptionView(row, today));
+        }).body();
     }
 
     @Override
@@ -1068,58 +967,55 @@ public class ScheduleServiceImpl implements ScheduleService {
         String operation = "updateScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<ScheduleExceptionVO> replay = audit.replay(
-            key, operation, false, request, id, saved -> exceptionView(requireException(saved.resourceId()), today));
-        if (replay != null) {
-            return replay.body();
-        }
-        ScheduleException row = requireException(identifier(id));
-        LocalDate date = LocalDate.parse(row.getBusinessDate());
-        checkExceptionDate(date, today);
-        Day day = businessDays.day(date);
-        List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
-        List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
-        LongFunction<ActivityTagRefVO> refs =
-            slotReferences(Stream.empty(), Stream.concat(before.stream(), draft.stream()));
-        ScheduleSlots.Resolution resolved = validateException(draft, day, refs);
-        List<EffectiveSlotVO> currentSlots = validateException(before, day, refs).slots();
-        checkExceptionVersion(row, request.baseVersion(), currentSlots, resolved.slots(),
-            VersionConflict.OperationEnum.MODIFY);
-        long op = audit.operation(operation, false, now);
-        if (!revisionSlots(before).equals(revisionSlots(draft))) {
-            row.setUpdatedAt(now.toEpochMilli());
-            requireUpdated(exceptions.updateById(row));
-            recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
-            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots",
-                slotHistory(currentSlots), slotHistory(resolved.slots()));
-        }
-        audit.record(key, operation, false, request, id, 200, EXCEPTION, row.getId(), op, now);
-        return exceptionView(row, today);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, id);
+        return receipt.write(saved -> exceptionView(requireException(saved.resourceId()), today), () -> {
+            ScheduleException row = requireException(identifier(id));
+            LocalDate date = LocalDate.parse(row.getBusinessDate());
+            checkExceptionDate(date, today);
+            Day day = businessDays.day(date);
+            List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
+            List<ScheduleExceptionSlot> draft = exceptionDraft(request.slots());
+            LongFunction<ActivityTagRefVO> refs =
+                slotReferences(Stream.empty(), Stream.concat(before.stream(), draft.stream()));
+            ScheduleSlots.Resolution resolved = validateException(draft, day, refs);
+            List<EffectiveSlotVO> currentSlots = validateException(before, day, refs).slots();
+            checkExceptionVersion(row, request.baseVersion(), currentSlots, resolved.slots(),
+                VersionConflict.OperationEnum.MODIFY);
+            long op = receipt.operation(now);
+            if (!revisionSlots(before).equals(revisionSlots(draft))) {
+                row.setUpdatedAt(now.toEpochMilli());
+                requireUpdated(exceptions.updateById(row));
+                recordExceptionRevision(row, draft, exceptionEffectiveAt(date, today, now));
+                audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots",
+                    slotHistory(currentSlots), slotHistory(resolved.slots()));
+            }
+            return receipt.saveAndRead(200, EXCEPTION, row.getId(), op, now, () -> exceptionView(row, today));
+        }).body();
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void deleteException(String id, String key, Long baseVersion) {
         String operation = "deleteScheduleException";
-        if (audit.replay(key, operation, false, baseVersion, id, saved -> null) != null) {
-            return;
-        }
-        Instant now = clock.instant();
-        LocalDate today = businessDays.currentDate(now);
-        ScheduleException row = requireException(identifier(id));
-        LocalDate date = LocalDate.parse(row.getBusinessDate());
-        checkExceptionDate(date, today);
-        List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
-        ScheduleSlots.Resolution resolved = validateException(before, businessDays.day(date),
-            slotReferences(Stream.empty(), before.stream()));
-        checkExceptionVersion(row, baseVersion, resolved.slots(), null, VersionConflict.OperationEnum.DELETE);
-        long op = audit.operation(operation, false, now);
-        row.setDeleted(true);
-        row.setUpdatedAt(now.toEpochMilli());
-        requireUpdated(exceptions.updateById(row));
-        recordExceptionRevision(row, List.of(), exceptionEffectiveAt(date, today, now));
-        audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", slotHistory(resolved.slots()), null);
-        audit.record(key, operation, false, baseVersion, id, 200, EXCEPTION, row.getId(), op, now);
+        WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, baseVersion, id);
+        receipt.write(saved -> (Void)null, () -> {
+            Instant now = clock.instant();
+            LocalDate today = businessDays.currentDate(now);
+            ScheduleException row = requireException(identifier(id));
+            LocalDate date = LocalDate.parse(row.getBusinessDate());
+            checkExceptionDate(date, today);
+            List<ScheduleExceptionSlot> before = storedExceptionSlots(row);
+            ScheduleSlots.Resolution resolved = validateException(before, businessDays.day(date),
+                slotReferences(Stream.empty(), before.stream()));
+            checkExceptionVersion(row, baseVersion, resolved.slots(), null, VersionConflict.OperationEnum.DELETE);
+            long op = receipt.operation(now);
+            row.setDeleted(true);
+            row.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(exceptions.updateById(row));
+            recordExceptionRevision(row, List.of(), exceptionEffectiveAt(date, today, now));
+            audit.revision(op, EXCEPTION, row.getId(), row.getVersion(), "slots", slotHistory(resolved.slots()), null);
+            return receipt.save(200, EXCEPTION, row.getId(), op, now, null);
+        });
     }
 
     private static long exceptionEffectiveAt(LocalDate date, LocalDate today, Instant now) {
@@ -1133,16 +1029,10 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的编辑版本");
         }
         audit.source(EXCEPTION, row.getId(), "slots", base).ifPresent(source -> {
-            VersionConflictField field = new VersionConflictField(
-                "slots",
-                slotValue(current),
-                proposed == null ? JsonNullable.undefined() : JsonNullable.of(slotValue(proposed)),
-                source);
-            throw new BusinessException(CONFLICT, VERSION_CONFLICT, "作息例外时段已有更新",
-                problem -> problem.setVersionConflict(new VersionConflict(
-                    row.getVersion(),
-                    operation,
-                    List.of(field))));
+            FieldValue actual = slotValue(current);
+            VersionConflictField field = proposed == null ? VersionConflictField.deletion("slots", actual, source)
+                : VersionConflictField.modification("slots", actual, slotValue(proposed), source);
+            throw VersionConflict.failure("作息例外时段已有更新", row.getVersion(), operation, List.of(field));
         });
     }
 

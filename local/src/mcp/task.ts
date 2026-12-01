@@ -1,16 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
+import { priority } from "../protocol/goal.js";
+import { attributionCorrection, minutes, status, task, taskDetailCore, taskList } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
-import { pendingChangeResponse } from "./pending-change-response.js";
+import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
-const priority = z.enum(["HIGH", "MEDIUM", "LOW"]);
-const status = z.enum(["TODO", "PAUSED", "COMPLETED", "CANCELLED"]);
-const minutes = z.int32().positive();
-const taskName = text.min(1).max(200);
+export const taskName = text.min(1).max(200);
 const taskText = text.max(4000).nullable().optional();
-const taskFields = {
+export const taskFields = {
   description: taskText,
   activityTagId: id.optional(),
   priority: priority.optional(),
@@ -22,63 +21,26 @@ const taskFields = {
   steps: taskText,
   needsReview: z.boolean().optional(),
 };
+const unmetReason = text.min(1).max(2000).optional();
 const dependency = z.strictObject({
   dependsOnTaskId: id,
-  unmetReason: text.min(1).max(2000).optional(),
+  unmetReason,
 });
+export const newGoalTaskDependency = (clientRef: z.ZodType<string>) => z.union([
+  z.strictObject({ taskRef: clientRef, unmetReason }),
+  z.strictObject({ taskId: id, unmetReason }),
+]);
 const attribution = z.strictObject({
   goalId: id,
   phaseId: id.optional(),
   milestoneId: id.optional(),
 });
 
-const taskSummary = z.looseObject({ taskId: id, name: text, status, priority });
-const task = taskSummary.extend({
-  version,
-  description: text.nullable(),
-  dueDate: date.nullable(),
-  estimatedMinutes: minutes.nullable(),
-  needsReview: z.boolean(),
-});
-const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL"), deleted: z.boolean() });
-const taskDetail = z.looseObject({
-  task,
-  started: z.looseObject({ started: z.boolean(), firstExecutedDate: date.nullable() }),
-  attributions: z.array(z.looseObject({ goal: goalRef, pathValid: z.boolean() })),
-  investment: z.looseObject({
-    ownActualSeconds: version.nullable(),
-    includingSubtasksSeconds: version.nullable(),
-  }),
-  recentExecutionDays: z.array(z.looseObject({
-    businessDate: date,
-    ownActualSeconds: version.nullable(),
-    entries: z.array(z.looseObject({
-      kind: z.enum(["PLAN_ITEM", "UNPLANNED_ACTIVITY"]),
-      id,
-      title: text,
-      actualSeconds: version.nullable(),
-      segments: z.array(z.looseObject({ segmentId: id })),
-    })),
-  })),
-  executionDayCount: version,
-  executionHistoryNextCursor: text.nullable(),
-  pendingChanges: z.array(pendingChangeResponse),
-});
-const correctionProposal = z.looseObject({
-  outcome: z.literal("PENDING_CHANGE"),
-  pendingChange: pendingChangeResponse.extend({
-    changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
-    taskAttributionCorrection: z.looseObject({
-      dateFrom: date,
-      dateTo: date,
-      fromGoal: goalRef,
-      toGoal: goalRef.nullable(),
-      segmentCount: version,
-      dayCount: version,
-      totalSeconds: version.nullable(),
-    }),
-  }),
-});
+const taskDetail = z.looseObject({ ...taskDetailCore, pendingChanges: z.array(pendingChangeResponse) });
+const correctionProposal = pendingOutcome(pendingChangeResponse.extend({
+  changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
+  taskAttributionCorrection: attributionCorrection,
+}));
 
 export function registerTaskTools(server: McpServer) {
   registerReadTool(server, "list_tasks", {
@@ -101,7 +63,7 @@ export function registerTaskTools(server: McpServer) {
     }),
     request: args => ({
       path: queryPath("/api/tasks", args),
-      responses: { 200: z.looseObject({ items: z.array(taskSummary), total: version }) },
+      responses: { 200: taskList },
     }),
   });
 
@@ -175,8 +137,8 @@ export function registerTaskTools(server: McpServer) {
       dateTo: date,
       fromGoalId: id,
       toGoalId: id.nullable().describe("A current goal of this task, or null to remove the old attribution."),
-      aiNote: text.min(1).max(2000).optional(),
-      supersedesPendingChangeId: id.optional().describe("ID of the pending correction to replace, when requested."),
+      ...proposalMetadata,
+      supersedesPendingChangeId: proposalMetadata.supersedesPendingChangeId.describe("ID of the pending correction to replace, when requested."),
     }),
     outcome: "wrapped",
     request: ({ taskId, ...body }) => ({

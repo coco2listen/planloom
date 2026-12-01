@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { request } from '../../../lib/http';
+import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import type {
   CreateDraftItemDTO, CreatePlanItemDTO, DayPlanItemVO, DayPlanVO,
   DraftHistoryPageVO, DraftRecordVO, DraftVO,
@@ -81,36 +82,18 @@ export function deleteDraftItem(draftId: string, planItemId: string, baseDraftVe
   });
 }
 
-export function publishDraft(draftId: string, payload: PublishDraftDTO, headers: HeadersInit) {
-  return request<FormalPlanSummaryVO>(`/api/drafts/${draftId}/publish`, { method: 'POST', json: payload, headers });
-}
+export const publishDraft = (draftId: string) =>
+  writeWithReceipt<PublishDraftDTO, FormalPlanSummaryVO>(`/api/drafts/${draftId}/publish`, 'POST');
 
-export function readPublishDraftResult(draftId: string, payload: PublishDraftDTO, headers: HeadersInit) {
-  return request<FormalPlanSummaryVO | null>(`/api/drafts/${draftId}/publish/result`, { method: 'POST', readOnly: true, json: payload, headers });
-}
+export const rejectDraft = (draftId: string) =>
+  writeWithReceipt<RejectDraftDTO, DraftRecordVO>(`/api/drafts/${draftId}/reject`, 'POST');
 
-export function rejectDraft(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
-  return request<DraftRecordVO>(`/api/drafts/${draftId}/reject`, { method: 'POST', json: payload, headers });
-}
+export const createPlanItem = (date: string) =>
+  writeWithReceipt<CreatePlanItemDTO, DayPlanItemVO, PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items`, 'POST');
 
-export function readRejectDraftResult(draftId: string, payload: RejectDraftDTO, headers: HeadersInit) {
-  return request<DraftRecordVO | null>(`/api/drafts/${draftId}/reject/result`, { method: 'POST', readOnly: true, json: payload, headers });
-}
-
-export function createPlanItem(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
-  return request<DayPlanItemVO>(`/api/days/${date}/plan-items`, { method: 'POST', json: payload, headers });
-}
-
-export function readCreatePlanItemResult(date: string, payload: CreatePlanItemDTO, headers: HeadersInit) {
-  return request<PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items/result`, { method: 'POST', readOnly: true, json: payload, headers });
-}
-
-export function updatePlanItem(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
-  return request<DayPlanItemVO>(`/api/plan-items/${planItemId}`, { method: 'PATCH', json: payload, headers });
-}
-
-export function readUpdatePlanItemResult(planItemId: string, payload: UpdatePlanItemDTO, headers: HeadersInit) {
-  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/update/result`, { method: 'POST', readOnly: true, json: payload, headers });
+export function updatePlanItem(planItemId: string) {
+  const path = `/api/plan-items/${planItemId}`;
+  return writeWithReceipt<UpdatePlanItemDTO, DayPlanItemVO, PlanItemWriteResultVO | null>(path, 'PATCH', path + '/update/result');
 }
 
 export function deletePlanItem(planItemId: string, basePlanVersion: number, headers: HeadersInit) {

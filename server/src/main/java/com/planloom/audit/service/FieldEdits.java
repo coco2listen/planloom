@@ -61,6 +61,17 @@ public final class FieldEdits {
         if (base > current) {
             throw invalid("baseVersion", "编辑版本晚于当前版本");
         }
+        checkConflicts(audit, type, id, current, base);
+    }
+
+    public void check(AuditService audit, String type, long id, long current, long base, String invalidMessage) {
+        if (changes.isEmpty() || base > current) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, invalidMessage);
+        }
+        checkConflicts(audit, type, id, current, base);
+    }
+
+    private void checkConflicts(AuditService audit, String type, long id, long current, long base) {
         if (base == current) {
             return;
         }
@@ -69,9 +80,7 @@ public final class FieldEdits {
             audit.source(type, id, change.field(), base).ifPresent(source -> conflicts.add(change.conflict(source)));
         }
         if (!conflicts.isEmpty()) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "修改字段已有更新",
-                problem -> problem
-                    .setVersionConflict(new VersionConflict(current, VersionConflict.OperationEnum.MODIFY, conflicts)));
+            throw VersionConflict.failure("修改字段已有更新", current, VersionConflict.OperationEnum.MODIFY, conflicts);
         }
     }
 
@@ -114,7 +123,7 @@ public final class FieldEdits {
         }
 
         VersionConflictField conflict(LastChange source) {
-            return new VersionConflictField(field, displayValue(before), JsonNullable.of(displayValue(after)), source);
+            return VersionConflictField.modification(field, displayValue(before), displayValue(after), source);
         }
     }
 }

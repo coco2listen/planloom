@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 import { useGetDayPlan } from '../features/dayplan/api/dayplan';
 import { useGetHealth } from '../app/service-health';
 import { publishWorkspaceAdmission, WorkspaceAdmissionContext } from '../app/workspace-admission';
-import { useAppShell } from '../features/settings/api/app-shell';
+import { CurrentBusinessDateContext, useAppShell } from '../features/settings/api/app-shell';
 import '../features/pendingchange/components/pending-change.css';
 import { queryClient } from '../app/providers';
 import { healthQueryKey, localServiceResource, serviceUnavailable } from '../lib/http';
@@ -131,17 +131,22 @@ export function MainLayout() {
     };
   }, [pathname, pid, view, workspaceReady]);
 
-  const shell = useAppShell(workspaceReady);
+  const watchingAggregates = ['/goals', '/tasks', '/rules'].some(matchesSection);
+  const shell = useAppShell(workspaceReady, watchingAggregates);
   const goalCount = shell.data?.pendingGoalChangeCount ?? 0;
   const taskCount = shell.data?.pendingTaskChangeCount ?? 0;
   const ruleCount = shell.data?.pendingRuleChangeCount ?? 0;
   const businessDate = shell.data?.currentBusinessDate;
-  const watchingAggregates = ['/goals', '/tasks', '/rules'].some(matchesSection);
-  const timer = useGetDayPlan(businessDate ?? '', { enabled: Boolean(businessDate && watchingAggregates && workspaceReady), refetchInterval: 5000 });
-  const running = timer.data?.runningTimer;
-  const timerVersion = timer.isSuccess ? (running ? running.segmentId + ':' + running.version : null) : undefined;
+  // 投影发生错误或旧服务不支持投影时，沿用原日计划轮询。
+  const legacyTimer = useGetDayPlan(businessDate ?? '', {
+    enabled: Boolean(businessDate && workspaceReady && shell.legacyTimer),
+    refetchInterval: 5000,
+  });
+  const running = legacyTimer.data?.runningTimer;
+  const legacyRevision = legacyTimer.isSuccess ? (running ? running.segmentId + ':' + running.version : '') : undefined;
+  const timerVersion = shell.runningTimerRevision ?? legacyRevision;
   const lastShell = useRef<{ businessDate: string; goalCount: number; taskCount: number; ruleCount: number } | undefined>(undefined);
-  const lastTimer = useRef<string | null | undefined>(undefined);
+  const lastTimer = useRef<string>(undefined);
 
   useEffect(() => {
     if (!businessDate) return;
@@ -234,9 +239,11 @@ export function MainLayout() {
           <Link to="/settings" activeOptions={{ includeSearch: false }} search={abnormal && !inSettings ? { category: 'data' } : {}}><Settings2 size={16} aria-hidden="true" />设置</Link>
         </div>
       </header>}
-      <DeletionNoticeContext.Provider value={announceDeletion}>
-        <Outlet key={inSettings ? undefined : generation} />
-      </DeletionNoticeContext.Provider>
+      <CurrentBusinessDateContext.Provider value={businessDate}>
+        <DeletionNoticeContext.Provider value={announceDeletion}>
+          <Outlet key={inSettings ? undefined : generation} />
+        </DeletionNoticeContext.Provider>
+      </CurrentBusinessDateContext.Provider>
       <DesignToast toast={deletion.toast} dismiss={deletion.dismissToast} />
     </WorkspaceAdmissionContext.Provider>
   );

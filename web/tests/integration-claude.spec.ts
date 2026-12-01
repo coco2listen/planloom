@@ -67,7 +67,12 @@ fs.writeFileSync('.mcp.json', JSON.stringify({mcpServers:{planloom:{
   await input.press('Enter')
   await panel.getByRole('button', { name: /^编辑项目目录 / }).waitFor()
 
-  const rowFrame = () => client.evaluate(row => {
+  const rowFrame = () => client.evaluate(async row => {
+    // 等受测行及其祖先的过渡结束后再读取精确间距。
+    const transitions = document.getAnimations().filter(({ effect }) => effect instanceof KeyframeEffect
+      && effect.target instanceof Element && (effect.target.contains(row) || row.contains(effect.target))
+      && Number.isFinite(effect.getComputedTiming().endTime))
+    await Promise.allSettled(transitions.map(animation => animation.finished))
     const border = getComputedStyle(row, '::before')
     const panel = row.closest('.integration-panel')!
     const action = row.querySelector('.integration-client-actions > button:last-child')!

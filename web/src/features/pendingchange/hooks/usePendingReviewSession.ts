@@ -1,0 +1,83 @@
+import { useRef, useState } from 'react';
+import { useServiceUnavailable } from '../../../app/service-health';
+import { ProblemError, TransportError } from '../../../lib/http';
+import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { usePendingChangeReview } from '../api/pending-changes';
+import type { PendingChange, PendingChangeAction } from '../types/pending-change';
+
+type Operation = PendingChangeAction | 'READ';
+
+export function usePendingReviewSession<T extends PendingChange>(id: string, {
+  readOnly, onResult, beforeSubmit, captureFocus, readResolvedConflict,
+}: {
+  readOnly?: boolean;
+  onResult: (result: T, operation: Operation, hadFocus: boolean) => void;
+  beforeSubmit?: () => void;
+  captureFocus?: () => boolean;
+  readResolvedConflict?: boolean;
+}) {
+  const api = usePendingChangeReview<T>(id);
+  const key = useIdempotencyKey();
+  const disconnected = useServiceUnavailable();
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState<Operation>();
+  const [error, setError] = useState<unknown>();
+  const [readFailed, setReadFailed] = useState(false);
+  const uncertain = error instanceof TransportError && error.uncertain;
+  const unavailable = disconnected || readOnly || uncertain;
+
+  function accept(result: T, operation: Operation, hadFocus: boolean) {
+    onResult(result, operation, hadFocus);
+    api.refresh();
+    setError(undefined);
+    setReadFailed(false);
+  }
+
+  async function readResult(hadFocus: boolean) {
+    try {
+      accept(await api.read(), 'READ', hadFocus);
+    } catch (failure) {
+      setReadFailed(true);
+      setError((previous: unknown) => previous instanceof TransportError && previous.uncertain ? previous : failure);
+    }
+  }
+
+  async function submit(operation: PendingChangeAction, reason: string) {
+    if (inFlight.current || unavailable) return;
+    inFlight.current = true;
+    const hadFocus = captureFocus?.() ?? false;
+    setBusy(operation);
+    setError(undefined);
+    beforeSubmit?.();
+    try {
+      const { headers } = key.headers([operation, reason]);
+      accept(await api.review(operation, reason, headers), operation, hadFocus);
+      key.clear();
+    } catch (failure) {
+      if (readResolvedConflict && failure instanceof ProblemError && failure.problem.code === 'PENDING_CHANGE_RESOLVED') {
+        await readResult(hadFocus);
+      } else {
+        setError(failure);
+        if (!readResolvedConflict && failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
+      }
+    } finally {
+      inFlight.current = false;
+      setBusy(undefined);
+    }
+  }
+
+  async function read() {
+    if (inFlight.current || readOnly) return;
+    inFlight.current = true;
+    const hadFocus = captureFocus?.() ?? false;
+    setBusy('READ');
+    try {
+      await readResult(hadFocus);
+    } finally {
+      inFlight.current = false;
+      setBusy(undefined);
+    }
+  }
+
+  return { busy, disconnected, error, uncertain, unavailable, readFailed, submit, read };
+}

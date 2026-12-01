@@ -5,71 +5,82 @@
     id, name, description, current_level, expected_outcome, completion_criteria, deadline_date, resource_limits,
     priority, status, archived_at, version, created_at, updated_at, deleted_at
   </sql>
-  <insert id="insertGoal">
-    INSERT INTO goal (<include refid="goalColumns"/>)
-    VALUES (#{id}, #{name}, #{description}, #{currentLevel}, #{expectedOutcome}, #{completionCriteria},
-      #{deadlineDate}, #{resourceLimits}, #{priority}, #{status}, #{archivedAt}, #{version}, #{createdAt}, #{updatedAt}, #{deletedAt})
-  </insert>
-  <insert id="insertPhase">
-    INSERT INTO phase (id, goal_id, name, description, status, completed_at, skip_confirmed_at, display_order,
-      version, created_at, updated_at)
-    VALUES (#{id}, #{goalId}, #{name}, #{description}, #{status}, #{completedAt}, #{skipConfirmedAt},
-      #{displayOrder}, #{version}, #{createdAt}, #{updatedAt})
-  </insert>
-  <insert id="insertMilestone">
-    INSERT INTO milestone (id, goal_id, phase_id, name, description, expected_date, status, achieved_at,
-      version, created_at, updated_at)
-    VALUES (#{id}, #{goalId}, #{phaseId}, #{name}, #{description}, #{expectedDate},
-      #{status}, #{achievedAt}, #{version}, #{createdAt}, #{updatedAt})
-  </insert>
-  <insert id="insertCondition">
-    INSERT INTO outcome_condition (id, milestone_id, phase_id, content, referenced_milestone_id, display_order,
-      version, created_at, updated_at)
-    VALUES (#{id}, #{milestoneId}, #{phaseId}, #{content}, #{referencedMilestoneId}, #{displayOrder},
-      #{version}, #{createdAt}, #{updatedAt})
-  </insert>
   <insert id="insertPrecedence">
     INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
     VALUES (#{goalId}, #{predecessorPhaseId}, #{successorPhaseId})
   </insert>
-  <select id="findPrecedenceCycle" resultType="string" flushCache="true">
-    WITH RECURSIVE edges(predecessor, successor) AS (
+  <select id="findEditedPrecedenceCycle" resultType="string" flushCache="true">
+    WITH RECURSIVE
+    <if test="edits != '[]'">
+      edits(predecessor, successor, removed) AS (
+        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]')
+        FROM json_each(#{edits})
+      ),
+    </if>
+    edges(predecessor, successor) AS (
       SELECT predecessor_phase_id, successor_phase_id FROM phase_precedence WHERE goal_id = #{goalId}
-      <if test="added != null and !added.isEmpty()">
-        UNION ALL VALUES
-        <foreach collection="added" item="edge" separator=",">
-          (#{edge.predecessorPhaseId}, #{edge.successorPhaseId})
-        </foreach>
+      <if test="edits != '[]'">
+        EXCEPT SELECT predecessor, successor FROM edits WHERE removed = 1
+        UNION ALL SELECT predecessor, successor FROM edits WHERE removed = 0
       </if>
     ), <include refid="precedenceCycle"/>
   </select>
-  <select id="findFinalPrecedenceCycle" resultType="string">
-    WITH RECURSIVE edges(predecessor, successor) AS (VALUES
-      <foreach collection="edges" item="edge" separator=",">
-        (#{edge.predecessorPhaseId}, #{edge.successorPhaseId})
-      </foreach>
-    ), <include refid="precedenceCycle"/>
-  </select>
   <sql id="precedenceCycle">
+    <!-- 环上标识最小的节点一定既有不小于自己的前驱，也有不小于自己的后继。 -->
+    starts(node) AS (
+      SELECT predecessor FROM edges WHERE predecessor &lt;= successor
+      INTERSECT SELECT successor FROM edges WHERE successor &lt;= predecessor
+    ),
     reach(start, finish) AS (
-      SELECT predecessor, successor FROM edges
+      SELECT starts.node, edges.successor FROM starts JOIN edges ON edges.predecessor = starts.node
+      WHERE edges.successor >= starts.node
       UNION
       SELECT reach.start, edges.successor FROM reach JOIN edges ON edges.predecessor = reach.finish
+      WHERE edges.successor >= reach.start
     ),
     cyclic(node) AS (
       SELECT start FROM reach WHERE start = finish ORDER BY start LIMIT 1
     ),
-    walk(last, visited, closed) AS (
-      SELECT node, printf(',%lld,', node), 0 FROM cyclic
+    <!-- 先确定最短闭环的步数，再沿递减距离选最小的后继。反向搜索去重节点与深度，避免枚举简单路径。 -->
+    return_steps(node, depth) AS NOT MATERIALIZED (
+      SELECT node, 0 FROM cyclic
+      UNION
+      SELECT edges.predecessor, return_steps.depth + 1
+      FROM return_steps JOIN edges ON edges.successor = return_steps.node
+      WHERE edges.predecessor >= (SELECT node FROM cyclic)
+        AND return_steps.depth &lt; (SELECT COUNT(*) FROM reach WHERE start = (SELECT node FROM cyclic))
+      ORDER BY 2
+    ),
+    cycle_length(length) AS MATERIALIZED (
+      SELECT depth FROM return_steps WHERE node = (SELECT node FROM cyclic) AND depth > 0 LIMIT 1
+    ),
+    bounded_steps(node, depth) AS (
+      SELECT node, 0 FROM cyclic
+      UNION
+      SELECT edges.predecessor, bounded_steps.depth + 1
+      FROM bounded_steps JOIN edges ON edges.successor = bounded_steps.node
+      WHERE edges.predecessor > (SELECT node FROM cyclic)
+        AND bounded_steps.depth + 1 &lt; (SELECT length FROM cycle_length)
+    ),
+    distances(node, depth) AS (
+      SELECT node, MIN(depth) FROM bounded_steps GROUP BY node
+    ),
+    next_hop(node, successor) AS (
+      SELECT edges.predecessor, MIN(edges.successor)
+      FROM edges JOIN distances suffix ON suffix.node = edges.successor
+      LEFT JOIN distances current ON current.node = edges.predecessor
+      WHERE suffix.depth + 1 = CASE WHEN edges.predecessor = (SELECT node FROM cyclic)
+        THEN (SELECT length FROM cycle_length) ELSE current.depth END
+      GROUP BY edges.predecessor
+    ),
+    walk(last, visited, remaining) AS (
+      SELECT node, printf('%lld', node), (SELECT length FROM cycle_length) FROM cyclic
       UNION ALL
-      SELECT edges.successor, walk.visited || edges.successor || ',', edges.successor = cyclic.node
-      FROM walk JOIN edges ON edges.predecessor = walk.last CROSS JOIN cyclic
-      WHERE walk.closed = 0 AND (
-        edges.successor = cyclic.node OR instr(walk.visited, printf(',%lld,', edges.successor)) = 0
-      )
-        AND EXISTS (SELECT 1 FROM reach WHERE start = edges.successor AND finish = cyclic.node)
+      SELECT next_hop.successor, walk.visited || ',' || next_hop.successor, walk.remaining - 1
+      FROM walk JOIN next_hop ON next_hop.node = walk.last
+      WHERE walk.remaining > 0
     )
-    SELECT trim(visited, ',') FROM walk WHERE closed = 1 LIMIT 1
+    SELECT visited FROM walk WHERE remaining = 0
   </sql>
   <delete id="deletePrecedence">
     DELETE FROM phase_precedence WHERE goal_id = #{goalId}
@@ -148,8 +159,12 @@
     FROM phase WHERE goal_id = #{goalId} ORDER BY display_order, id
   </select>
   <select id="precedences" resultType="com.planloom.goal.model.entity.PhasePrecedence">
-    SELECT goal_id, predecessor_phase_id, successor_phase_id
-    FROM phase_precedence WHERE goal_id = #{goalId} ORDER BY predecessor_phase_id, successor_phase_id
+    SELECT goal_id, predecessor_phase_id, successor_phase_id FROM phase_precedence
+    <choose>
+      <when test="phaseId != null">WHERE predecessor_phase_id = #{phaseId} OR successor_phase_id = #{phaseId}</when>
+      <otherwise>WHERE goal_id = #{goalId}</otherwise>
+    </choose>
+    ORDER BY predecessor_phase_id, successor_phase_id
   </select>
   <update id="updateMilestoneInfo">
     UPDATE milestone SET name = #{name}, description = #{description}, expected_date = #{expectedDate},
@@ -164,9 +179,14 @@
       SELECT 1 FROM deletion_record WHERE entity_type = #{type} AND entity_id = #{id} AND field_name IS NULL
     )
   </select>
+  <sql id="milestoneColumns">
+    id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
+  </sql>
   <select id="milestones" resultType="com.planloom.goal.model.entity.Milestone">
-    SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
-    FROM milestone WHERE goal_id = #{goalId} ORDER BY expected_date IS NULL, expected_date, id
+    SELECT <include refid="milestoneColumns"/>
+    FROM milestone WHERE goal_id = #{goalId}
+    <if test="phaseId != null">AND phase_id = #{phaseId}</if>
+    ORDER BY expected_date IS NULL, expected_date, id
   </select>
   <sql id="conditionWithCurrentEvidence">
     SELECT c.id, c.milestone_id, c.phase_id, c.content, c.referenced_milestone_id, c.version,
@@ -194,7 +214,7 @@
     WHERE c.id = #{id}
   </select>
   <select id="evidenceMilestones" resultType="com.planloom.goal.model.entity.Milestone">
-    SELECT id, goal_id, phase_id, name, description, expected_date, status, achieved_at, version, created_at, updated_at
+    SELECT <include refid="milestoneColumns"/>
     FROM milestone WHERE id IN <foreach collection="list" item="id" open="(" close=")" separator=",">#{id}</foreach>
   </select>
   <select id="currentEvidenceForTask" resultType="com.planloom.goal.mapper.GoalMapper$EvidenceReferenceRow">
@@ -228,17 +248,17 @@
   </select>
   <sql id="taskTree">
     SELECT l.goal_id, l.milestone_id, l.task_id FROM task_goal_link l JOIN selected s ON s.goal_id = l.goal_id
+  </sql>
+  <sql id="descendantTasks">
     UNION
     SELECT d.goal_id, d.milestone_id, t.id FROM descendants d JOIN task t ON t.parent_id = d.task_id
   </sql>
   <sql id="selectedGoals">
-    selected(goal_id) AS (VALUES
-      <foreach collection="ids" item="id" separator=",">(#{id})</foreach>
-    )
+    selected(goal_id) AS (SELECT value FROM json_each(#{ids}))
   </sql>
   <select id="taskCounts" resultType="com.planloom.goal.mapper.GoalMapper$CountsRow">
     WITH RECURSIVE <include refid="selectedGoals"/>,
-    descendants(goal_id, milestone_id, task_id) AS (<include refid="taskTree"/>),
+    descendants(goal_id, milestone_id, task_id) AS (<include refid="taskTree"/><include refid="descendantTasks"/>),
     distinct_tasks AS (SELECT DISTINCT goal_id, task_id FROM descendants)
     SELECT d.goal_id, sum(t.status = 'COMPLETED'), count(*)
     FROM distinct_tasks d JOIN task t ON t.id = d.task_id WHERE t.status != 'CANCELLED' GROUP BY d.goal_id
@@ -267,7 +287,11 @@
   </select>
   <select id="milestoneTaskCounts" resultType="com.planloom.goal.mapper.GoalMapper$MilestoneTaskCount">
     WITH RECURSIVE selected(goal_id) AS (VALUES (#{goalId})),
-    descendants(goal_id, milestone_id, task_id) AS (<include refid="taskTree"/>)
+    descendants(goal_id, milestone_id, task_id) AS (
+      <include refid="taskTree"/>
+      <if test="milestoneId != null">WHERE l.milestone_id = #{milestoneId}</if>
+      <include refid="descendantTasks"/>
+    )
     SELECT d.milestone_id, count(DISTINCT d.task_id) FROM descendants d JOIN task t ON t.id = d.task_id
     WHERE d.milestone_id IS NOT NULL AND t.status != 'CANCELLED' GROUP BY d.milestone_id
   </select>

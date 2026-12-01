@@ -2,34 +2,38 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { Phase } from '../types/goal';
 
 function routeColumns(phases: Phase[]) {
-  const byId = new Map(phases.map(phase => [phase.phaseId, phase]));
-  const incoming = new Map(phases.map(phase => [phase.phaseId,
-    phase.predecessorPhaseIds.filter(id => byId.has(id)).length]));
-  const successors = new Map<string, string[]>();
+  type Node = { remaining: number; rank: number; successors: Node[] };
+  const nodes = new Map<string, Node>(phases.map(phase => [
+    phase.phaseId, { remaining: 0, rank: 0, successors: [] },
+  ]));
+  const ready: Node[] = [];
   for (const phase of phases) {
-    for (const predecessor of phase.predecessorPhaseIds) {
-      if (!byId.has(predecessor)) continue;
-      const targets = successors.get(predecessor) ?? [];
-      targets.push(phase.phaseId);
-      successors.set(predecessor, targets);
+    const node = nodes.get(phase.phaseId)!;
+    for (const id of phase.predecessorPhaseIds) {
+      const predecessor = nodes.get(id);
+      if (!predecessor) continue;
+      predecessor.successors.push(node);
+      node.remaining++;
+    }
+    if (node.remaining === 0) ready.push(node);
+  }
+  for (let index = 0; index < ready.length; index++) {
+    const node = ready[index];
+    for (const successor of node.successors) {
+      successor.rank = Math.max(successor.rank, node.rank + 1);
+      successor.remaining--;
+      if (successor.remaining === 0) ready.push(successor);
     }
   }
-  const columns = [];
-  let ready = phases.filter(phase => incoming.get(phase.phaseId) === 0);
-  while (ready.length > 0) {
-    columns.push(ready);
-    const next = new Set<string>();
-    for (const phase of ready) {
-      incoming.delete(phase.phaseId);
-      for (const id of successors.get(phase.phaseId) ?? []) {
-        const count = incoming.get(id)! - 1;
-        incoming.set(id, count);
-        if (count === 0) next.add(id);
-      }
-    }
-    ready = phases.filter(phase => next.has(phase.phaseId));
+  const columns: Phase[][] = [];
+  const unresolved: Phase[] = [];
+  // 同列沿用服务端顺序，包括环及受环阻塞的阶段。
+  for (const phase of phases) {
+    const { rank, remaining } = nodes.get(phase.phaseId)!;
+    if (remaining === 0) (columns[rank] ??= []).push(phase);
+    else unresolved.push(phase);
   }
-  if (incoming.size > 0) columns.push(phases.filter(phase => incoming.has(phase.phaseId)));
+  if (unresolved.length > 0) columns.push(unresolved);
   return columns;
 }
 

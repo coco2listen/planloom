@@ -1,5 +1,5 @@
 import { ArrowDown, ChevronDown, LockKeyhole, Pencil, Undo2 } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -28,41 +28,50 @@ function position(start: number, end?: number): CSSProperties {
   return { top: `${start / day * 100}%`, height: end === undefined ? undefined : `${(end - start) / day * 100}%` };
 }
 
-function blocks(cells: GridCell[]) {
-  const result: GridCell[] = [];
-  for (const cell of cells) {
-    const previous = result.at(-1);
-    if (previous?.end === cell.start && activityEqual(previous.activity, cell.activity)) {
-      previous.end = cell.end;
-    } else {
-      result.push({ ...cell });
-    }
+type ActivityBlock = GridCell & { original?: GridCell['activity'] };
+
+function appendBlock(blocks: ActivityBlock[], start: number, end: number, activity: GridCell['activity'],
+  original?: GridCell['activity']) {
+  const previous = blocks.at(-1);
+  if (previous?.end === start && activityEqual(previous.activity, activity)
+      && (previous.original === original || activityEqual(previous.original ?? null, original ?? null))) {
+    previous.end = end;
+  } else {
+    blocks.push(original === undefined ? { start, end, activity } : { start, end, activity, original });
   }
-  return result;
+}
+
+function activityBlocks(cells: GridCell[]) {
+  const blocks: ActivityBlock[] = [];
+  for (const { start, end, activity } of cells) appendBlock(blocks, start, end, activity);
+  return blocks;
 }
 
 function overrideChanges(base: GridCell[], override: GridCell[]) {
-  const result: (GridCell & { original: GridCell['activity'] })[] = [];
+  const blocks: ActivityBlock[] = [];
   let baseIndex = 0;
   let overrideIndex = 0;
   while (baseIndex < base.length && overrideIndex < override.length) {
     const original = base[baseIndex];
     const current = override[overrideIndex];
-    const start = Math.max(original.start, current.start);
     const end = Math.min(original.end, current.end);
     if (!activityEqual(original.activity, current.activity)) {
-      const previous = result.at(-1);
-      if (previous?.end === start && activityEqual(previous.activity, current.activity)
-          && activityEqual(previous.original, original.activity)) {
-        previous.end = end;
-      } else {
-        result.push({ start, end, activity: current.activity, original: original.activity });
-      }
+      appendBlock(blocks, Math.max(original.start, current.start), end, current.activity, original.activity);
     }
     if (original.end <= end) baseIndex++;
     if (current.end <= end) overrideIndex++;
   }
-  return result;
+  return blocks;
+}
+
+function weekColumns(grid: TemplateGrid) {
+  const baseBlocks = activityBlocks(grid.base);
+  return columns.map((name, column) => {
+    const override = grid.overrides[column];
+    return { name, column, override, cells: override ?? grid.base,
+      blocks: override ? activityBlocks(override) : baseBlocks,
+      changes: override ? overrideChanges(grid.base, override) : [] };
+  });
 }
 
 export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, suggestions, disabled, highlighted,
@@ -108,16 +117,12 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
   const range = disabled ? undefined : dragRange ?? active
     ?? (narrow && tapRange && tapRange !== 'start' ? { anchor: tapRange, end: tapRange.start } : undefined);
   const tagById = new Map(tags.map(tag => [tag.activityTagId, tag]));
-  const visibleCells = grid.overrides[visibleColumn] ?? grid.base;
-  const changesByColumn = columns.map((_, column) => {
-    const override = grid.overrides[column];
-    return override ? overrideChanges(grid.base, override) : [];
-  });
-  const changes = changesByColumn[visibleColumn];
+  const columnViews = useMemo(() => weekColumns(grid), [grid]);
+  const visible = columnViews[visibleColumn] ?? columnViews[0];
   const gridVisible = !narrow || showGrid || !!range;
-  const timeColumns = narrow ? [grid.overrides[visibleColumn] ?? grid.base] : [grid.base, ...Object.values(grid.overrides)];
+  const timeColumns = narrow ? [visible.cells] : [grid.base, ...Object.values(grid.overrides)];
   const offHours = [...new Set(timeColumns.flatMap(cells => cells ? gridBoundaries(cells) : []))].sort((a, b) => a - b);
-  const activeCells = active ? (grid.overrides[active.anchor.column] ?? grid.base) : undefined;
+  const activeCells = active && (columnViews[active.anchor.column]?.cells ?? grid.base);
   const selected = active && activeCells ? selectedCells(activeCells, active) : undefined;
   const editor = useRef<HTMLDivElement>(null);
   const exitingPopover = useRef<HTMLDivElement>(null);
@@ -245,7 +250,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
   function editSelection(next: GridSelection, keyboard = false) {
     if (disabled || cellDirty) return;
     const { column } = next.anchor;
-    const cells = grid.overrides[column] ?? grid.base;
+    const cells = columnViews[column]?.cells ?? grid.base;
     const values = readCellValues(selectedCells(cells, next), boundary);
     setSingleDay(column);
     setShowGrid(true);
@@ -337,7 +342,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
   }
 
   function showTime(start: number) {
-    const cell = visibleCells.find(item => item.start <= start && start < item.end);
+    const cell = visible.cells.find(item => item.start <= start && start < item.end);
     if (!cell) return;
     setShowGrid(true);
     requestAnimationFrame(() => {
@@ -351,7 +356,8 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
     return activity ? tagById.get(activity.activityTagId)?.name ?? '活动' : '未安排';
   }
 
-  function timeRow(cell: GridCell, original?: GridCell['activity']) {
+  function timeRow(cell: ActivityBlock) {
+    const { original } = cell;
     const time = `${gridTime(cell.start, boundary)}–${gridTime(cell.end, boundary)}`;
     const activity = activityName(cell.activity);
     const originalLabel = original === undefined ? undefined
@@ -416,7 +422,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
           </span>
         </div>}
         <span aria-hidden="true" hidden={narrow && visibleColumn === 0} />
-        {columns.map((name, column) => <div className="schedule-week-header" key={name} hidden={narrow && (column === 0 || column !== visibleColumn)}>
+        {columnViews.map(({ name, column, override }) => <div className="schedule-week-header" key={name} hidden={narrow && (column === 0 || column !== visibleColumn)}>
           {column === 0 ? <span className="schedule-base-pill">{name}</span> : removedOverrides[column] ? <>
             <span className="schedule-removed-weekday">{name}</span>
             <button className="schedule-undo" type="button" disabled={disabled} onClick={() => undoOverride(column)}
@@ -432,16 +438,16 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
             }}>
             <PopoverTrigger asChild>
               <button type="button" className="schedule-week-menu" disabled={disabled}
-                title={grid.overrides[column] ? '已单独设置' : '沿用基础'}
-                aria-label={`${name}${grid.overrides[column] ? '已单独设置' : '沿用基础'}`}>
-                {!narrow && name}{grid.overrides[column]
+                title={override ? '已单独设置' : '沿用基础'}
+                aria-label={`${name}${override ? '已单独设置' : '沿用基础'}`}>
+                {!narrow && name}{override
                   ? <><Pencil size={12} aria-hidden="true" /><span className="schedule-override-label">覆盖</span></>
                   : <>{narrow && '沿用基础'}<ChevronDown size={12} aria-hidden="true" /></>}
               </button>
             </PopoverTrigger>
             <PopoverContent className="ui-theme schedule-override-menu" align="end">
-              <span className="schedule-muted">{name}{grid.overrides[column] ? '已单独设置' : '沿用基础'}</span>
-              {grid.overrides[column]
+              <span className="schedule-muted">{name}{override ? '已单独设置' : '沿用基础'}</span>
+              {override
                 ? <Button type="button" variant="ghost" size="sm" onClick={() => { removeOverride(column); setMenu(undefined); }}>
                   移除单独设置，改回沿用基础
                 </Button>
@@ -453,9 +459,9 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
         </div>)}
       </div>
       {narrow && !gridVisible && <div className="schedule-overview">
-        {visibleColumn === 0 && columns.some((_, column) => grid.overrides[column]) &&
+        {visibleColumn === 0 && columnViews.some(({ override }) => override) &&
           <div className="schedule-override-shortcuts" role="group" aria-label="覆盖基础作息的星期">
-            {columns.flatMap((name, column) => grid.overrides[column]
+            {columnViews.flatMap(({ name, column, override }) => override
               ? [<Button key={column} type="button" variant="ghost" size="sm" onClick={() => {
                 changeDay(column);
                 daySelector.current?.focus();
@@ -463,15 +469,15 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
                 {name}覆盖
               </Button>] : [])}
           </div>}
-        {visibleColumn !== 0 && grid.overrides[visibleColumn] && <section aria-label="覆盖时段">
+        {visible.override && <section aria-label="覆盖时段">
           <h2>覆盖时段</h2>
-          {changes.length > 0
-            ? <ul>{changes.map(cell => timeRow(cell, cell.original))}</ul>
+          {visible.changes.length > 0
+            ? <ul>{visible.changes.map(timeRow)}</ul>
             : <p className="schedule-muted">各时段与基础模板相同</p>}
         </section>}
         <section aria-label="全天概览">
           <h2>全天概览</h2>
-          <ul>{blocks(visibleCells).map(cell => timeRow(cell))}</ul>
+          <ul>{visible.blocks.map(timeRow)}</ul>
         </section>
       </div>}
       <div id={gridId} className="schedule-matrix-body" ref={body} hidden={!gridVisible} onPointerMove={movePointer}
@@ -484,12 +490,11 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
             {gridTime(time, boundary)}
           </span>)}
         </div>
-        {columns.map((name, column) => {
-          const cells = grid.overrides[column] ?? grid.base;
+        {columnViews.map(({ name, column, override, cells, blocks, changes }) => {
           const isChanged = (start: number, end: number) =>
-            changesByColumn[column].some(change => change.start < end && start < change.end);
+            changes.some(change => change.start < end && start < change.end);
           return <div className="schedule-week-column" role="group" aria-label={columnNames[column]} key={name}
-            data-base={column === 0} data-inherited={column > 0 && !grid.overrides[column]}
+            data-base={column === 0} data-inherited={column > 0 && !override}
             hidden={narrow && column !== visibleColumn}>
             {cells.map((cell, index) => {
               const [from, to] = range ? sameColumnOrder(range) : [-1, -1];
@@ -549,7 +554,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
                   editSelection({ anchor, end: location.start });
                 }} style={style} />;
             })}
-            {blocks(cells).filter(block => block.activity).map(block => {
+            {blocks.filter(block => block.activity).map(block => {
               const activity = block.activity!;
               const tag = tagById.get(activity.activityTagId);
               return <span key={block.start} aria-hidden="true" className="schedule-block-label"
@@ -559,7 +564,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
                   {activity.fixedOccupied && <LockKeyhole size={11} />}</>}
               </span>;
             })}
-            {!narrow && changesByColumn[column].map(change => <span key={change.start}
+            {!narrow && changes.map(change => <span key={change.start}
               aria-hidden="true" className="schedule-override-marker" style={position(change.start, change.end)} />)}
             {column === 0 && suggestions.map(suggestion => <button key={suggestion.start} type="button"
               className="schedule-suggestion" style={{ ...position(suggestion.start, suggestion.end), ...scheduleTagTone(suggestion.tag) }}

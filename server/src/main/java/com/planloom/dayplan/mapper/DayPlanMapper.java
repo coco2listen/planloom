@@ -57,12 +57,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     }
 
     /**
-     * 归属到指定草稿修订的计划项快照。
+     * 草稿修订或正式版本的计划项及其 AI 来源说明。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record DraftSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
+    public record ItemSnapshot(long revisionId, long planItemId, long activityTagId, long startAt, long endAt,
         String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound) {
         public Item item() {
             ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
@@ -149,9 +149,21 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      *
      * @param draftIds 待查询的草稿标识列表，不能为空
      * @param from 最小修订号，包含该修订
+     * @param planItemId 指定事项标识，空值时查询所有事项
      * @return 按修订号、开始时刻和计划项标识排序的快照
      */
-    public List<DraftSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from);
+    public List<ItemSnapshot> snapshots(@Param("draftIds") List<Long> draftIds, @Param("from") int from,
+        @Param("planItemId") Long planItemId);
+
+    /**
+     * 将正式版本条目与发布时的草稿说明按稳定计划项标识关联，发布后新增的条目也会返回。
+     *
+     * @param versions 正式版本标识
+     * @param publishedRevision 发布来源修订
+     * @return 按时段起点、条目标识排序的快照
+     */
+    public List<ItemSnapshot> versionSnapshots(@Param("versions") Set<Long> versions,
+        @Param("publishedRevision") long publishedRevision);
 
     /**
      * 写入 AI 未排入的任务和原因。

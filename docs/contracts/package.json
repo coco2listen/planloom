@@ -6,7 +6,8 @@
     "lint:fixture": "REDOCLY_TELEMETRY=off redocly lint redocly-bad-fixture.yaml --config redocly.yaml --format stylish 2>&1 | sed -E 's/[[:cntrl:]]\\[[0-9;]*m//g; s/validated in [0-9]+ms/validated/' > redocly-bad-fixture.actual.txt; diff redocly-bad-fixture.expected.txt redocly-bad-fixture.actual.txt && rm redocly-bad-fixture.actual.txt",
     "check": "python3 contract-checks.py openapi.yaml",
     "check:mutations": "python3 contract-checks-mutations.py openapi.yaml > contract-checks-mutations.actual.txt && diff contract-checks-mutations.expected.txt contract-checks-mutations.actual.txt && rm contract-checks-mutations.actual.txt",
-    "verify": "npm run lint && npm run lint:fixture && npm run check && npm run check:mutations"
+    "check:properties": "python3 contract-checks-properties.py openapi.yaml",
+    "verify": "npm run lint && npm run lint:fixture && npm run check && npm run check:mutations && npm run check:properties"
   },
   "devDependencies": {
     "@redocly/cli": "2.78.0"

@@ -4,9 +4,13 @@ import com.planloom.audit.service.AuditService;
 import com.planloom.pendingchange.mapper.PendingChangeMapper;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.sqlite.SQLiteErrorCode;
+import org.sqlite.SQLiteException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -23,7 +27,16 @@ public class PendingChangeDeletionService {
     private final ObjectMapper json;
 
     public List<Long> references(String type, long id) {
-        return mapper.referencing(type + ":" + id, type, id);
+        return references(List.of(type + ":" + id));
+    }
+
+    public List<Long> references(List<String> keys) {
+        String encoded = json.writeValueAsString(keys);
+        return compatibleRead(() -> mapper.referencing(encoded), () -> keys.stream().flatMap(key -> {
+            int separator = key.indexOf(':');
+            return mapper.legacyReferencing(key, key.substring(0, separator),
+                Long.parseLong(key.substring(separator + 1))).stream();
+        }).distinct().toList());
     }
 
     /**
@@ -40,11 +53,29 @@ public class PendingChangeDeletionService {
     }
 
     public List<String> referencedKeys(String keys) {
-        return mapper.referencedKeys(keys);
+        return compatibleRead(() -> mapper.referencedKeys(keys), () -> mapper.legacyReferencedKeys(keys));
+    }
+
+    private static <T> T compatibleRead(Supplier<T> batch, Supplier<T> legacy) {
+        try {
+            return batch.get();
+        } catch (DataAccessException error) {
+            // 历史数据的 JSON 损坏时，沿用主目标、绑定版本、路线引用依次匹配的旧查询。
+            if (error.getMostSpecificCause() instanceof SQLiteException sqlite
+                && sqlite.getResultCode() == SQLiteErrorCode.SQLITE_ERROR
+                && sqlite.getMessage().endsWith("(malformed JSON)")) {
+                return legacy.get();
+            }
+            throw error;
+        }
     }
 
     public List<Long> terminal(String type, long id) {
-        return mapper.terminalTarget(type, id);
+        return terminal(List.of(type + ":" + id));
+    }
+
+    public List<Long> terminal(List<String> keys) {
+        return mapper.terminalTarget(json.writeValueAsString(keys));
     }
 
     public void removeTerminal(List<Long> ids, long operation, Instant now) {

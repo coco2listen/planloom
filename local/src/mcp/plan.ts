@@ -123,6 +123,8 @@ const tags = z.looseObject({
 });
 const forDate = z.strictObject({ businessDate: date });
 
+const activeDraft = draft.nullable();
+
 export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_business_day_settings", {
     description: "Read the current and next business dates with their actual time intervals, business timezone and boundary.",
@@ -137,7 +139,7 @@ export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_draft", {
     description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,
-    request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: draft.nullable() } }),
+    request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: activeDraft } }),
   });
   registerReadTool(server, "list_draft_revisions", {
     description: "List drafts of a date, newest first, with all revisions and their sources. Page by draft.",

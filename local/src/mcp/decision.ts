@@ -23,6 +23,12 @@ const decision = z.looseObject({
   updatedAt: timestamp,
 });
 
+const decisionList = z.looseObject({
+  items: z.array(decision),
+  total: version,
+  statusCounts: z.looseObject({ pending: version, confirmed: version, skipped: version }),
+});
+
 export function registerDecisionTools(server: McpServer) {
   registerReadTool(server, "list_decisions", {
     description: "List decisions by status and optional linked target, grouped by status and newest first within a group.",
@@ -33,11 +39,7 @@ export function registerDecisionTools(server: McpServer) {
     }),
     request: args => ({
       path: queryPath("/api/decisions", args),
-      responses: { 200: z.looseObject({
-        items: z.array(decision),
-        total: version,
-        statusCounts: z.looseObject({ pending: version, confirmed: version, skipped: version }),
-      }) },
+      responses: { 200: decisionList },
     }),
   });
 

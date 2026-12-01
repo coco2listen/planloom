@@ -5,9 +5,12 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,6 +27,36 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-11-27
  */
 class ExecutionMigrationTest {
+    /** 首个作息例外的夹具标识。 */
+    private static final int FIRST_EXCEPTION = 1;
+    /** 第二个作息例外的夹具标识。 */
+    private static final int SECOND_EXCEPTION = 2;
+    /** 两个例外共有的初始修订。 */
+    private static final int INITIAL_REVISION = 0;
+    /** 首个例外独有的修订。 */
+    private static final int FIRST_EXCEPTION_REVISION = 1;
+    /** 第二个例外独有的修订。 */
+    private static final int SECOND_EXCEPTION_REVISION = 2;
+    /** 两个例外均未拥有的修订。 */
+    private static final int ABSENT_REVISION = 3;
+    /** 时段夹具所在业务日的起点。 */
+    private static final int DAY_START = 100;
+    /** 时段夹具所在业务日的终点。 */
+    private static final int DAY_END = 200;
+    /** 已结束时段的起点。 */
+    private static final int ENDED_START = 110;
+    /** 已结束时段的终点。 */
+    private static final int ENDED_END = 120;
+    /** 运行中时段的起点。 */
+    private static final int RUNNING_START = 155;
+    /** 从最短时段、邻接、越过运行起点到跨业务日和仍在运行。 */
+    private static final List<Integer> SEGMENT_LENGTHS = List.of(1, 2, ENDED_END - ENDED_START,
+        RUNNING_START - ENDED_END, RUNNING_START - ENDED_END + 1, DAY_END - DAY_START, DAY_END, 0);
+    /** 覆盖业务日边界及两个有效时段两侧的起点。 */
+    private static final List<Integer> SEGMENT_STARTS = List.of(DAY_START, ENDED_START - 1, ENDED_START,
+        (ENDED_START + ENDED_END) / 2, ENDED_END - 1, ENDED_END, RUNNING_START - 1, RUNNING_START, RUNNING_START + 1,
+        DAY_END - 1);
+
     @Test
     void preservesExistingExceptionSlotsAndEnforcesTheirRevision(@TempDir Path temporary) throws SQLException {
         SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
@@ -73,6 +106,94 @@ class ExecutionMigrationTest {
                 删除已引用的修订: FOREIGN KEY constraint failed
                 外键: []
                 """.strip());
+        }
+    }
+
+    @Test
+    void bindsSlotsToTheOwningExceptionRevisionAcrossMigration(@TempDir Path temporary) throws SQLException {
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
+            SQLiteConfig.TransactionMode.DEFERRED);
+        Flyway.configure().dataSource(source).target("11").load().migrate();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            sql.executeUpdate("""
+                INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+                VALUES (1, '学习', 'TASK', 'study', 1, 1)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception (id, business_date, version, created_at, updated_at)
+                VALUES (1, '2026-11-28', 1, 1, 1), (2, '2026-11-29', 2, 1, 1)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception_revision (id, schedule_exception_id, exception_version, effective_at,
+                    deleted) VALUES (1, 1, 0, 0, 0), (2, 1, 1, 1, 0), (3, 2, 0, 0, 0), (4, 2, 2, 2, 0)
+                """);
+            sql.executeUpdate("""
+                INSERT INTO schedule_exception_slot
+                    (id, schedule_exception_id, exception_version, start_local, end_local, activity_tag_id)
+                VALUES (1, 1, 0, '2026-11-28T08:00', '2026-11-28T09:00', 1),
+                    (2, 2, 2, '2026-11-29T08:00', '2026-11-29T09:00', 1)
+                """);
+        }
+
+        String before = exceptionRevisionObservations(source);
+        Flyway.configure().dataSource(source).load().migrate();
+        String after = exceptionRevisionObservations(source);
+        assertThat(before + "\n" + after).isEqualTo("""
+            决策数: 32, 差异: [1/0 删除, 1/0 改号, 1/2 新增, 1/2 改归属, 1/3 新增, 1/3 改归属, \
+            2/1 新增, 2/1 改归属, 2/2 删除, 2/2 改号, 2/3 新增, 2/3 改归属], 外键: []
+            决策数: 32, 差异: [], 外键: []
+            """.strip());
+    }
+
+    private static String exceptionRevisionObservations(SQLiteDataSource source) throws SQLException {
+        Map<Integer, Set<Integer>> revisions =
+            Map.of(FIRST_EXCEPTION, Set.of(INITIAL_REVISION, FIRST_EXCEPTION_REVISION),
+                SECOND_EXCEPTION, Set.of(INITIAL_REVISION, SECOND_EXCEPTION_REVISION));
+        Map<Integer, Integer> referenced =
+            Map.of(FIRST_EXCEPTION, INITIAL_REVISION, SECOND_EXCEPTION, SECOND_EXCEPTION_REVISION);
+        List<String> differences = new ArrayList<>();
+        int decisions = 0;
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            for (int owner : List.of(FIRST_EXCEPTION, SECOND_EXCEPTION)) {
+                for (int version : List.of(INITIAL_REVISION, FIRST_EXCEPTION_REVISION, SECOND_EXCEPTION_REVISION,
+                    ABSENT_REVISION)) {
+                    boolean exists = revisions.get(owner).contains(version);
+                    boolean used = referenced.get(owner) == version;
+                    List<String> labels = List.of("新增", "改归属", "删除", "改号");
+                    List<String> changes = List.of(
+                        """
+                            INSERT INTO schedule_exception_slot (id, schedule_exception_id, exception_version,
+                                start_local, end_local, activity_tag_id)
+                            VALUES (3, %s, %s, '2026-11-30T08:00', '2026-11-30T09:00', 1)
+                            """.formatted(owner, version),
+                        """
+                            UPDATE schedule_exception_slot SET schedule_exception_id = %s, exception_version = %s
+                            WHERE id = 1
+                            """.formatted(owner, version),
+                        """
+                            DELETE FROM schedule_exception_revision
+                            WHERE schedule_exception_id = %s AND exception_version = %s
+                            """.formatted(owner, version),
+                        """
+                            UPDATE schedule_exception_revision SET exception_version = exception_version + 10
+                            WHERE schedule_exception_id = %s AND exception_version = %s
+                            """.formatted(owner, version));
+                    String parentWrites = exists ? "1" : "0";
+                    String slotWrites = exists ? "1" : "SQLITE_CONSTRAINT_FOREIGNKEY";
+                    List<String> expected = List.of(slotWrites, slotWrites,
+                        used ? "FOREIGN KEY constraint failed" : parentWrites,
+                        used ? "SQLITE_CONSTRAINT_FOREIGNKEY" : parentWrites);
+                    for (int i = 0; i < changes.size(); i++) {
+                        decisions++;
+                        String actual = rolledBack(connection, sql, changes.get(i));
+                        if (!expected.get(i).equals(actual)) {
+                            differences.add(owner + "/" + version + " " + labels.get(i));
+                        }
+                    }
+                }
+            }
+            return "决策数: " + decisions + ", 差异: " + differences + ", 外键: " + rows(sql, "PRAGMA foreign_key_check");
         }
     }
 
@@ -145,6 +266,77 @@ class ExecutionMigrationTest {
         }
     }
 
+    @Test
+    void preservesOverlapDecisionsAcrossExecutionIndexUpgrade(@TempDir Path temporary) throws SQLException {
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
+            SQLiteConfig.TransactionMode.DEFERRED);
+        Flyway.configure().dataSource(source).target("13").load().migrate();
+        seed(source);
+        List<String> before = overlapObservations(source);
+        Flyway.configure().dataSource(source).load().migrate();
+        List<String> after = overlapObservations(source);
+        List<String> differences = new ArrayList<>();
+        for (int i = 0; i < before.size(); i++) {
+            if (!before.get(i).equals(after.get(i))) {
+                differences.add(i + ": " + before.get(i) + " → " + after.get(i));
+            }
+        }
+        int lastOverlapping = SEGMENT_STARTS.indexOf(ENDED_END - 1) * SEGMENT_LENGTHS.size();
+        int firstTouching = SEGMENT_STARTS.indexOf(ENDED_END) * SEGMENT_LENGTHS.size();
+        String boundaryCases = String.join("\n", after.getFirst(), after.get(lastOverlapping), after.get(firstTouching),
+            after.getLast());
+        assertThat("场景数: " + after.size() + "\n差异: " + differences + "\n典型边界:\n" + boundaryCases).isEqualTo("""
+            场景数: 80
+            差异: []
+            典型边界:
+            1/1/1
+            SEGMENT_OVERLAP/1/SEGMENT_OVERLAP
+            1/1/1
+            SEGMENT_OVERLAP/SEGMENT_OVERLAP/SEGMENT_OVERLAP
+            """.strip());
+    }
+
+    private static List<String> overlapObservations(SQLiteDataSource source) throws SQLException {
+        List<String> outcomes = new ArrayList<>();
+        try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            sql.executeUpdate("""
+                INSERT INTO execution_segment (id, unplanned_activity_id, business_date, started_at, ended_at,
+                    voided_at, void_source, created_at, updated_at)
+                VALUES (9, 4, '2026-11-28', 100, 101, 1, 'SELF', 0, 0)
+                """);
+            for (int start : SEGMENT_STARTS) {
+                for (int length : SEGMENT_LENGTHS) {
+                    Integer end = length == 0 ? null : start + length;
+                    String inserted = rolledBack(connection, sql, """
+                        INSERT INTO execution_segment (id, unplanned_activity_id, business_date, started_at, ended_at,
+                            created_at, updated_at) VALUES (10, 4, '2026-11-28', %s, %s, 0, 0)
+                        """.formatted(start, end));
+                    String edited = rolledBack(connection, sql, """
+                        UPDATE execution_segment SET started_at = %s, ended_at = %s WHERE id = 6
+                        """.formatted(start, end));
+                    String restored = rolledBack(connection, sql, """
+                        UPDATE execution_segment SET voided_at = NULL, void_source = NULL,
+                            started_at = %s, ended_at = %s WHERE id = 9
+                        """.formatted(start, end));
+                    outcomes.add(String.join("/", inserted, edited, restored));
+                }
+            }
+            connection.rollback();
+        }
+        return outcomes;
+    }
+
+    private static String rolledBack(Connection connection, Statement sql, String statement) throws SQLException {
+        Savepoint checkpoint = connection.setSavepoint();
+        try {
+            return write(sql, statement);
+        } finally {
+            connection.rollback(checkpoint);
+            connection.releaseSavepoint(checkpoint);
+        }
+    }
+
     private static void seed(SQLiteDataSource source) throws SQLException {
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             sql.executeUpdate("INSERT INTO operation_record (id, channel, operation_type, occurred_at)"
@@ -157,8 +349,8 @@ class ExecutionMigrationTest {
             sql.executeUpdate("""
                 INSERT INTO business_day
                     (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
-                VALUES ('2026-11-27', 0, 100, 'UTC', '00:00', 1), ('2026-11-28', 100, 200, 'UTC', '00:00', 1)
-                """);
+                VALUES ('2026-11-27', 0, %s, 'UTC', '00:00', 1), ('2026-11-28', %s, %s, 'UTC', '00:00', 1)
+                """.formatted(DAY_START, DAY_START, DAY_END));
             sql.executeUpdate("""
                 INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
                 VALUES (2, '用餐', 'LIFE', 'meal', 1, 1)
@@ -172,9 +364,10 @@ class ExecutionMigrationTest {
             sql.executeUpdate("""
                 INSERT INTO execution_segment (id, plan_item_id, unplanned_activity_id, business_date,
                     started_at, ended_at, version, created_at, updated_at)
-                VALUES (6, 5, NULL, '2026-11-28', 110, 120, 3, 110, 121),
-                    (7, NULL, 4, '2026-11-28', 155, NULL, 4, 155, 156)
-                """);
+                VALUES (6, 5, NULL, '2026-11-28', %s, %s, 3, %s, %s),
+                    (7, NULL, 4, '2026-11-28', %s, NULL, 4, %s, %s)
+                """.formatted(ENDED_START, ENDED_END, ENDED_START, ENDED_END + 1,
+                RUNNING_START, RUNNING_START, RUNNING_START + 1));
             sql.executeUpdate("INSERT INTO execution_segment_goal (execution_segment_id, goal_id) VALUES (6, 3)");
             sql.executeUpdate("INSERT INTO task (id, name, created_at, updated_at) VALUES (8, '旧任务', 1, 1)");
         }

@@ -2,7 +2,10 @@ package com.planloom.execution.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 /**
  * 持久化计划项和计划外活动共用的执行时段。
@@ -11,4 +14,30 @@ import org.apache.ibatis.annotations.Mapper;
  * @since 2026-11-20
  */
 @Mapper
-public interface ExecutionSegmentMapper extends BaseMapper<ExecutionSegment> {}
+public interface ExecutionSegmentMapper extends BaseMapper<ExecutionSegment> {
+    /**
+     * 查询与指定半开区间相交的所有有效时段。早于区间起点的时段只有最近一段可能相交。
+     *
+     * @param start 区间开始时刻
+     * @param end 区间结束时刻，空值表示仍运行
+     * @param excludedId 查询时跳过的已有时段，空值表示不跳过
+     * @return 相交的所有时段
+     */
+    @Select("""
+        <script>
+        SELECT s.* FROM execution_segment s INDEXED BY ix_execution_segment_active_start
+        WHERE s.voided_at IS NULL
+          AND s.started_at &gt;= coalesce((
+            SELECT p.started_at FROM execution_segment p INDEXED BY ix_execution_segment_active_start
+            WHERE p.voided_at IS NULL AND p.started_at &lt; #{start}
+            <if test="excludedId != null">AND p.id != #{excludedId}</if>
+            ORDER BY p.started_at DESC LIMIT 1
+          ), #{start})
+          AND (s.ended_at IS NULL OR s.ended_at &gt; #{start})
+          <if test="excludedId != null">AND s.id != #{excludedId}</if>
+          <if test="end != null">AND s.started_at &lt; #{end}</if>
+        </script>
+        """)
+    public List<ExecutionSegment> overlaps(@Param("start") long start, @Param("end") Long end,
+        @Param("excludedId") Long excludedId);
+}

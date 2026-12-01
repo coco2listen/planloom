@@ -1,13 +1,6 @@
 import { z } from "zod/v4";
 
-export const id = z.string().regex(/^[0-9]{1,19}$/).describe("Object ID as a decimal string.");
-export const date = z.iso.date().describe("Business date in YYYY-MM-DD format.");
-export const timestamp = z.iso.datetime({ offset: true });
-export const version = z.int().nonnegative();
-export const text = z.string();
-export const timeRange = z.looseObject({ startAt: timestamp, endAt: timestamp });
-
-export const webReviewPath = z.string().regex(/^\/(goals|tasks|rules)(\/[0-9]{1,19})?$/);
+export { date, id, reference, text, timeRange, timestamp, version, webReviewPath } from "../protocol/primitives.js";
 
 export function uniqueStrings<T extends z.ZodType<string>>(schema: z.ZodArray<T>, message = "Values must be unique.") {
   return schema.refine(values => new Set(values).size === values.length, message)

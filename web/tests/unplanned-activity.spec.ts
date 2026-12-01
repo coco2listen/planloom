@@ -253,25 +253,55 @@ test('自动建库后记录计划外活动，处理运行中冲突并恢复作�
 test.describe('触屏备注菜单', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('计划外活动备注操作默认可见并可以触摸打开', async ({ page, service }) => {
+  test('计划外活动备注操作默认可见并可以触摸打开', async ({ browser, page, service }) => {
     const { data } = await goalTestSession(page, service);
     const { items } = await data('GET', '/activity-tags');
     await data('POST', '/days/' + date + '/unplanned-activities', {
       name: '触屏备注活动', activityTagId: items.find((item: { name: string }) => item.name === '用餐').activityTagId,
       note: '触屏操作',
     });
-    await page.reload();
-    await page.getByRole('button', { name: '触屏备注活动', exact: true }).tap();
-    await page.getByRole('button', { name: '更多操作', exact: true }).tap();
-    await page.getByRole('menuitem', { name: '查看执行记录', exact: true }).tap();
-    await page.getByRole('region', { name: '执行记录', exact: true }).waitFor();
-    const action = page.getByLabel('备注操作', { exact: true });
-    const initial = await action.evaluate(node => ({
-      hoverFine: matchMedia('(hover: hover) and (pointer: fine)').matches,
-      opacity: getComputedStyle(node.parentElement!).opacity,
-    }));
-    await action.tap();
-    expect(JSON.stringify({ initial, menu: await page.getByRole('button', { name: '作废备注', exact: true }).isVisible() }, null, 2) + '\n')
-      .toMatchSnapshot('unplanned-note-touch-actions.json');
+    async function open(target: Page, input: 'tap' | 'click') {
+      await target.goto(service.url + '/day/' + date);
+      await target.getByRole('button', { name: '触屏备注活动', exact: true })[input]();
+      await target.getByRole('button', { name: '更多操作', exact: true })[input]();
+      await target.getByRole('menuitem', { name: '查看执行记录', exact: true })[input]();
+      await target.getByRole('region', { name: '执行记录', exact: true }).waitFor();
+      return target.getByLabel('备注操作', { exact: true });
+    }
+    for (const width of [390, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      const action = await open(page, 'tap');
+      const initial = await action.evaluate(node => ({
+        hoverFine: matchMedia('(hover: hover) and (pointer: fine)').matches,
+        opacity: getComputedStyle(node.parentElement!).opacity,
+      }));
+      await action.tap();
+      const menu = await page.getByRole('button', { name: '作废备注', exact: true }).isVisible();
+      expect(JSON.stringify({ initial, menu }, null, 2) + '\n').toMatchSnapshot('unplanned-note-touch-actions.json');
+    }
+
+    const cursor = await browser.newPage({ hasTouch: false, isMobile: false });
+    try {
+      const observations = [];
+      for (const width of [1366, 1440]) {
+        await cursor.setViewportSize({ width, height: 900 });
+        const action = await open(cursor, 'click');
+        const opacity = () => action.evaluate(node => getComputedStyle(node.parentElement!).opacity);
+        await cursor.mouse.move(0, 0);
+        const idle = await opacity();
+        await cursor.locator('.day-note').filter({ has: action }).hover({ position: { x: 4, y: 4 } });
+        const hovered = await opacity();
+        await cursor.mouse.move(0, 0);
+        await action.focus();
+        const focused = await opacity();
+        await cursor.keyboard.press('Enter');
+        const menu = await cursor.getByRole('button', { name: '作废备注', exact: true }).isVisible();
+        observations.push({ width, hoverFine: await cursor.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches),
+          idle, hovered, focused, menu });
+      }
+      expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('unplanned-note-fine-pointer-actions.json');
+    } finally {
+      await cursor.close();
+    }
   });
 });

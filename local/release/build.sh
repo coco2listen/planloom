@@ -19,12 +19,12 @@ fi
 
 planloom_prepare_toolchain
 
-npm run build --workspace web
-"$PLANLOOM_MAVEN" -f server/pom.xml "-Drevision=$version" -DskipTests package
-
 mkdir -p "$root/dist"
 temporary=$(mktemp -d "$root/dist/.release-XXXXXXXX")
 trap 'rm -rf -- "$temporary"' EXIT
+npm run build --workspace web
+"$PLANLOOM_MAVEN" -f server/pom.xml "-Drevision=$version" "-Dplanloom.build.directory=$temporary/server-target" -DskipTests package
+
 staging="$temporary/Planloom-$version"
 mkdir -p "$staging/local" "$temporary/dependencies/web" "$temporary/dependencies/local"
 npm exec --workspace local -- tsc -p tsconfig.json --outDir "$staging/local/dist"
@@ -37,7 +37,7 @@ cp local/package.json "$temporary/dependencies/local/"
 npm ci --prefix "$temporary/dependencies" --omit=dev --ignore-scripts --workspace @planloom/local
 rm -f "$temporary/dependencies/node_modules/@planloom/local"
 mv "$temporary/dependencies/node_modules" "$staging/local/"
-cp "server/target/planloom-$version.jar" "$staging/server.jar"
+cp "$temporary/server-target/planloom-$version.jar" "$staging/server.jar"
 cp local/package.json "$staging/local/"
 cp -R local/bin "$staging/local/"
 cp -R skills "$staging/"

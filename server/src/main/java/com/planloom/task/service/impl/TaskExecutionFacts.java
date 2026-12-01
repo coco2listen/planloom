@@ -1,5 +1,6 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.enums.ExecutionStatus;
 import com.planloom.execution.model.enums.SegmentOwnerType;
@@ -9,18 +10,18 @@ import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.model.entity.BusinessDay;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.ActivityHistoryRow;
-import com.planloom.task.mapper.TaskMapper.DetailExecutionRow;
 import com.planloom.task.mapper.TaskMapper.ExecutionDispositionRow;
-import com.planloom.task.mapper.TaskMapper.OwnerDurationRow;
+import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.PlanSnapshotRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
 import com.planloom.task.model.entity.Task;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,19 +42,22 @@ class TaskExecutionFacts {
     private final BusinessDayMapper days;
     private final ReviewPassLookupService reviewPasses;
 
-    Map<Long, DetailExecutionRow> totals(List<Task> subtree) {
-        String ids = subtree.stream().map(Task::id).toList().toString();
-        return Stream.of(tasks.detailPlannedSegments(ids), tasks.detailUnplannedSegments(ids),
-            tasks.detailPlannedStates(ids)).flatMap(List::stream)
-            .collect(Collectors.toMap(DetailExecutionRow::taskId, Function.identity(), TaskExecutionFacts::merge));
+    Map<Long, ExecutionRow> totals(Collection<Long> taskIds) {
+        String ids = taskIds.toString();
+        return Stream.of(tasks.plannedSegments(ids), tasks.unplannedSegments(ids), tasks.plannedStates(ids))
+            .flatMap(List::stream)
+            .collect(Collectors.toMap(ExecutionRow::taskId, Function.identity(), TaskExecutionFacts::merge));
     }
 
-    private static DetailExecutionRow merge(DetailExecutionRow left, DetailExecutionRow right) {
-        Long duration = Stream.of(left.durationMillis(), right.durationMillis()).filter(Objects::nonNull)
-            .reduce(Long::sum).orElse(null);
+    private static ExecutionRow merge(ExecutionRow left, ExecutionRow right) {
+        Long duration = left.durationMillis();
+        if (right.durationMillis() != null) {
+            duration = duration == null ? right.durationMillis() : duration + right.durationMillis();
+        }
         LocalDate earliest = left.firstExecutedDate().isBefore(right.firstExecutedDate())
             ? left.firstExecutedDate() : right.firstExecutedDate();
-        return new DetailExecutionRow(left.taskId(), duration, earliest);
+        return new ExecutionRow(left.taskId(), duration, earliest,
+            Math.max(left.lastExecutedAt(), right.lastExecutedAt()));
     }
 
     HistoryPage page(Task task, LocalDate before, int limit) {
@@ -65,10 +69,9 @@ class TaskExecutionFacts {
         Map<Long, PlanItemExecution> states =
             planIds.isEmpty() ? Map.of() : tasks.executionPlanStates(planJson).stream()
                 .collect(Collectors.toMap(PlanItemExecution::getPlanItemId, Function.identity()));
-        Map<Owner, OwnerDurationRow> durations = tasks.executionOwnerDurations(planJson, activityJson).stream()
-            .collect(Collectors.toMap(row -> Owner.of(row.planId(), row.activityId()), Function.identity()));
         Map<Owner, ExecutionDispositionRow> dispositions = tasks.executionDispositions(planJson, activityJson).stream()
             .collect(Collectors.toMap(row -> Owner.of(row.planId(), row.activityId()), Function.identity()));
+        Set<Long> withSegment = planIds.isEmpty() ? Set.of() : Set.copyOf(tasks.executionSegmentOwners(planJson));
         Set<Long> feedback = Set.copyOf(tasks.executionFeedbackOwners(planJson));
         CarrierConfirmations confirmations = reviewPasses.confirmations(
             snapshots.stream().filter(plan -> plan.reviewRound() != null).map(PlanSnapshotRow::id)
@@ -87,7 +90,7 @@ class TaskExecutionFacts {
             if (confirmedAt != null || state.getStatus() != ExecutionStatus.NOT_STARTED
                 || state.getEstimatedProgress() != null
                 || state.getExecutionPosition() != null || state.getIssue() != null || note != null
-                || dispositions.containsKey(key) || durations.containsKey(key) || feedback.contains(plan.id())) {
+                || dispositions.containsKey(key) || withSegment.contains(plan.id()) || feedback.contains(plan.id())) {
                 entries.add(new Entry(key, plan.date(), task.name(), plan.startAt(), plan.endAt(), state.getStatus(),
                     state.getEstimatedProgress(), state.getExecutionPosition(), state.getIssue(), note,
                     plan.reviewRound(), confirmedAt, state.getUpdatedAt()));
@@ -104,7 +107,7 @@ class TaskExecutionFacts {
         List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
             .limit((long)limit + 1).toList();
         if (window.isEmpty()) {
-            return new HistoryPage(List.of(), dates.size(), null);
+            return new HistoryPage(List.of(), dates.size(), null, null, null);
         }
         Set<LocalDate> selected = Set.copyOf(window.subList(0, Math.min(limit, window.size())));
         LocalDate nextBefore = window.size() > limit ? window.get(limit - 1) : null;
@@ -119,19 +122,42 @@ class TaskExecutionFacts {
                 .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparingLong(row -> row.owner().id()))
             .toList();
-        Map<LocalDate, Long> dayTotals = visible.stream().filter(row -> millis(durations, row.owner()) != null)
-            .collect(Collectors.toMap(Entry::date, row -> millis(durations, row.owner()), Long::sum));
-        List<RecentExecutionRow> rows = visible.stream().map(row -> {
+        return new HistoryPage(historyRows(visible, zones, dispositions), dates.size(), nextBefore,
+            latest == null ? null : latest.progress(), latest == null ? null : latest.date());
+    }
+
+    private List<RecentExecutionRow> historyRows(List<Entry> visible, Map<String, String> zones,
+        Map<Owner, ExecutionDispositionRow> dispositions) {
+        List<Long> visiblePlanIds = new ArrayList<>();
+        List<Long> visibleActivityIds = new ArrayList<>();
+        for (Entry row : visible) {
+            (row.owner().kind() == SegmentOwnerType.PLAN_ITEM ? visiblePlanIds : visibleActivityIds)
+                .add(row.owner().id());
+        }
+        Map<Owner, List<ExecutionSegment>> segments = tasks.recentSegments(
+            visiblePlanIds.toString(), visibleActivityIds.toString()).stream()
+            .collect(
+                Collectors.groupingBy(segment -> Owner.of(segment.getPlanItemId(), segment.getUnplannedActivityId())));
+        Map<Owner, Long> durations = HashMap.newHashMap(visible.size());
+        Map<LocalDate, Long> dayTotals = HashMap.newHashMap(zones.size());
+        for (Entry row : visible) {
+            for (ExecutionSegment segment : segments.getOrDefault(row.owner(), List.of())) {
+                if (segment.getEndedAt() != null) {
+                    long millis = segment.getEndedAt() - segment.getStartedAt();
+                    durations.merge(row.owner(), millis, Long::sum);
+                    dayTotals.merge(row.date(), millis, Long::sum);
+                }
+            }
+        }
+        return visible.stream().map(row -> {
             ExecutionDispositionRow disposition = dispositions.get(row.owner());
             return new RecentExecutionRow(row.owner().kind(), row.owner().id(), row.date(), row.name(),
                 zones.get(row.date().toString()), row.startAt(), row.endAt(), row.status(),
-                millis(durations, row.owner()), row.progress(), row.position(), row.issue(), row.note(),
+                durations.get(row.owner()), row.progress(), row.position(), row.issue(), row.note(),
                 row.round(), row.reviewPassConfirmedAt(), disposition == null ? null : disposition.kind(),
                 disposition == null ? null : disposition.notBeforeDate(),
-                dates.size(), dayTotals.get(row.date()), latest == null ? null : latest.progress(),
-                latest == null ? null : latest.date());
+                dayTotals.get(row.date()), segments.getOrDefault(row.owner(), List.of()));
         }).toList();
-        return new HistoryPage(rows, dates.size(), nextBefore);
     }
 
     /**
@@ -140,12 +166,8 @@ class TaskExecutionFacts {
      * @author silas
      * @since 2026-11-21
      */
-    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
-    }
-
-    private static Long millis(Map<Owner, OwnerDurationRow> durations, Owner owner) {
-        OwnerDurationRow row = durations.get(owner);
-        return row == null ? null : row.millis();
+    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore,
+        Integer latestProgress, LocalDate latestProgressDate) {
     }
 
     private record Owner(SegmentOwnerType kind, long id) {

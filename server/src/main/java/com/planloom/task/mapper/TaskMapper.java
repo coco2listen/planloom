@@ -95,23 +95,26 @@ public interface TaskMapper extends BaseMapper<Task> {
     /**
      * 批量读取计划内的有效执行时段。
      *
+     * @param taskIds 任务标识 JSON 数组
      * @return 按任务汇总的本身投入与开始事实
      */
-    List<ExecutionRow> plannedSegments();
+    List<ExecutionRow> plannedSegments(String taskIds);
 
     /**
      * 批量读取计划外的有效执行时段。
      *
+     * @param taskIds 任务标识 JSON 数组
      * @return 按任务汇总的本身投入与开始事实
      */
-    List<ExecutionRow> unplannedSegments();
+    List<ExecutionRow> unplannedSegments(String taskIds);
 
     /**
      * 批量读取正式计划项产生的开始事实。
      *
+     * @param taskIds 任务标识 JSON 数组
      * @return 按任务汇总的开始事实
      */
-    List<ExecutionRow> plannedStates();
+    List<ExecutionRow> plannedStates(String taskIds);
 
     /**
      * 读取任务最近一次状态修订的时刻。
@@ -273,39 +276,6 @@ public interface TaskMapper extends BaseMapper<Task> {
     }
 
     /**
-     * 批量汇总一棵子树的开始日期与有效时段耗时。
-     *
-     * @param taskIds 子树标识 JSON 数组
-     * @return 每个有执行事实的子树节点一条记录
-     */
-    List<DetailExecutionRow> detailPlannedSegments(String taskIds);
-
-    /**
-     * 汇总选中任务的计划外有效时段。
-     *
-     * @param taskIds 子树标识 JSON 数组
-     * @return 计划外时段的耗时和最早日期
-     */
-    List<DetailExecutionRow> detailUnplannedSegments(String taskIds);
-
-    /**
-     * 读取正式计划项产生的任务开始事实。
-     *
-     * @param taskIds 子树标识 JSON 数组
-     * @return 任务正式计划最早的开始日期
-     */
-    List<DetailExecutionRow> detailPlannedStates(String taskIds);
-
-    /**
-     * 有效事实的聚合。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    record DetailExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate) {
-    }
-
-    /**
      * 按最近七个有执行记录的日期批量读取任务本身的条目及全量日期计数。
      *
      * @param taskId 任务标识
@@ -330,14 +300,12 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<ActivityHistoryRow> executionActivityRows(long taskId);
 
     /**
-     * 按执行条目汇总有效时段。
+     * 读取至少有一段有效时段的计划项。
      *
      * @param planIds 计划项标识 JSON 数组
-     * @param activityIds 计划外活动标识 JSON 数组
-     * @return 各条目有效时段总量，只有运行中时段时总量为空
+     * @return 出现在任务执行历史中的计划项标识
      */
-    List<OwnerDurationRow> executionOwnerDurations(@Param("planIds") String planIds,
-        @Param("activityIds") String activityIds);
+    List<Long> executionSegmentOwners(String planIds);
 
     /**
      * 读取执行条目的当前处置。
@@ -366,10 +334,6 @@ public interface TaskMapper extends BaseMapper<Task> {
         String note, Integer reviewRound, long updatedAt) {
     }
 
-    /** 执行条目有效时段总量。 */
-    record OwnerDurationRow(Long planId, Long activityId, Long millis) {
-    }
-
     /** 执行条目的有效处置。 */
     record ExecutionDispositionRow(Long planId, Long activityId, DispositionKind kind, LocalDate notBeforeDate) {
     }
@@ -392,7 +356,7 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<QuickFeedback> recentQuickFeedback(String planIds);
 
     /**
-     * 执行历史条目、当天耗时和任务本身的全量估计进度。
+     * 执行历史条目、有效时段及当天耗时。
      *
      * @author silas
      * @since 2026-11-20
@@ -401,7 +365,7 @@ public interface TaskMapper extends BaseMapper<Task> {
         Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
         Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
         Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
-        long dayCount, Long dayMillis, Integer latestProgress, LocalDate latestProgressDate) {
+        Long dayMillis, List<ExecutionSegment> segments) {
     }
 
     /**
@@ -423,11 +387,11 @@ public interface TaskMapper extends BaseMapper<Task> {
     }
 
     /**
-     * 同一执行事实来源的任务投入和最近执行时刻。
+     * 同一执行事实来源的任务投入、开始日期和最近执行时刻。
      *
      * @author silas
      * @since 2026-11-20
      */
-    record ExecutionRow(long taskId, Long durationMillis, long lastExecutedAt) {
+    record ExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate, long lastExecutedAt) {
     }
 }

@@ -1,16 +1,14 @@
 import { ChevronDown, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ReviewRoundVO } from '../../dayplan/types/dayplan';
-import { displayRange } from '../../../lib/business-time';
+import { displayBusinessTime, displayRange } from '../../../lib/business-time';
 
 export function reviewRoundAnchor(review: { reviewSequenceId: string; round: number }) {
   return `review-round-${review.reviewSequenceId}-${review.round}`;
 }
 
 export function ReviewRoundDetails({ review, zone, action }: { review: ReviewRoundVO; zone: string; action?: ReactNode }) {
-  const passed = review.passedAt && new Intl.DateTimeFormat('zh-CN', {
-    timeZone: zone, month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(review.passedAt));
+  const passed = review.passedAt && displayBusinessTime(review.passedAt, zone);
   return <section className="day-detail-section day-plan-review-round" aria-label="复习轮次">
     <details className="day-plan-review-scope">
       <summary>复习范围与完成标准 <ChevronDown size={16} aria-hidden /></summary>

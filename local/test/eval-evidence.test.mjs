@@ -18,20 +18,76 @@ async function message(op, directory) {
 test('安装进程失败、无效回执及缓存映射损坏都能定位证据', async () => {
   const root = await mkdtemp(join(tmpdir(), 'planloom-evidence-'))
   try {
-    const receipt = (status, stdout) => message(() => installationReceipt({ status, stdout, stderr: '原日志' }, root), root)
-    await writeFile(join(root, 'ids.json'), '[["一项",42]]')
-    expect({
-      exit: await receipt(17, ''), syntax: await receipt(0, 'bad'), schema: await receipt(0, '{"items":[]}'),
-      stdout: await readFile(join(root, 'install.json'), 'utf8'), stderr: await readFile(join(root, 'install.stderr'), 'utf8'),
-      ids: await message(() => readWorldIds(join(root, 'template.db')), root),
-    }).toMatchInlineSnapshot(`
+    const receipts = []
+    for (const [status, stdout] of [[17, ''], [2, 'bad'], [0, 'bad'], [0, '{"items":[]}'],
+      [0, '{"items":[],"status":{"clients":[],"recordedDirectory":{"path":"fixture"}}}']]) {
+      const outcome = await message(() => installationReceipt({ status, stdout, stderr: '原日志' }, root), root)
+      receipts.push([status, await readFile(join(root, 'install.json'), 'utf8'),
+        await readFile(join(root, 'install.stderr'), 'utf8'), outcome])
+    }
+    const ids = []
+    for (const rows of [[['一项', 42]], [[false, '1']], [['一项', '1'], ['二项', null]], [['一项', '1'], ['二项', '2']]]) {
+      await writeFile(join(root, 'ids.json'), JSON.stringify(rows))
+      const outcome = await message(() => readWorldIds(join(root, 'template.db')), root)
+      ids.push(outcome instanceof Map ? [...outcome] : outcome)
+    }
+    expect({ receipts, ids }).toMatchInlineSnapshot(`
       {
-        "exit": "安装入口退出 17，见 <目录>",
-        "ids": "检查或重新生成种子缓存 <目录>/ids.json：证据结构不符，检查 0.1",
-        "schema": "安装回执 <目录>/install.json：证据结构不符，检查 status",
-        "stderr": "原日志",
-        "stdout": "{"items":[]}",
-        "syntax": "安装回执 <目录>/install.json：无效 JSON",
+        "ids": [
+          "检查或重新生成种子缓存 <目录>/ids.json：证据结构不符，检查 0.1",
+          "检查或重新生成种子缓存 <目录>/ids.json：证据结构不符，检查 0.0",
+          "检查或重新生成种子缓存 <目录>/ids.json：证据结构不符，检查 1.1",
+          [
+            [
+              "一项",
+              "1",
+            ],
+            [
+              "二项",
+              "2",
+            ],
+          ],
+        ],
+        "receipts": [
+          [
+            17,
+            "",
+            "原日志",
+            "安装入口退出 17，见 <目录>",
+          ],
+          [
+            2,
+            "bad",
+            "原日志",
+            "安装入口退出 2，见 <目录>",
+          ],
+          [
+            0,
+            "bad",
+            "原日志",
+            "安装回执 <目录>/install.json：无效 JSON",
+          ],
+          [
+            0,
+            "{"items":[]}",
+            "原日志",
+            "安装回执 <目录>/install.json：证据结构不符，检查 status",
+          ],
+          [
+            0,
+            "{"items":[],"status":{"clients":[],"recordedDirectory":{"path":"fixture"}}}",
+            "原日志",
+            {
+              "items": [],
+              "status": {
+                "clients": [],
+                "recordedDirectory": {
+                  "path": "fixture",
+                },
+              },
+            },
+          ],
+        ],
       }
     `)
   } finally {
@@ -40,20 +96,42 @@ test('安装进程失败、无效回执及缓存映射损坏都能定位证据',
 })
 
 test('截断末行保留先前事件，首行、中间行及已结束的坏行报告位置', async () => {
-  const cases = ['{"type":"done"}\n{"type"', 'oops', '\noops', '{}\noops\n{}', '{}\noops\n']
-  expect(await Promise.all(cases.map(raw => message(() => jsonLines(raw, 'trace.jsonl', true), '<目录>')))).toMatchInlineSnapshot(`
-    [
-      [
-        {
-          "type": "done",
-        },
-      ],
-      "trace.jsonl:1：无效 JSONL 记录",
-      "trace.jsonl:2：无效 JSONL 记录",
-      "trace.jsonl:2：无效 JSONL 记录",
-      "trace.jsonl:2：无效 JSONL 记录",
-    ]
-  `)
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    const observations = []
+    const next = '{"type":"unfinished"}'
+    for (const count of [1, 2, 4]) {
+      const prefix = Array.from({ length: count }, (_, id) => JSON.stringify({ id })).join('\n')
+      for (const cut of [1, 8, next.length - 1]) {
+        warning.mockClear()
+        const unfinished = prefix + '\n' + next.slice(0, cut)
+        const lax = await message(() => jsonLines(unfinished, 'trace.jsonl', true), '<目录>')
+        const strict = await message(() => jsonLines(unfinished, 'trace.jsonl', false), '<目录>')
+        const terminated = await message(() => jsonLines(unfinished + '\n', 'trace.jsonl', true), '<目录>')
+        observations.push([count, cut, Array.isArray(lax) ? lax.map(row => row.id).join(',') : lax,
+          strict, terminated, ...warning.mock.calls.flat()])
+      }
+    }
+    for (const raw of ['oops', '\noops', '{}\noops\n{}']) {
+      observations.push([raw, await message(() => jsonLines(raw, 'trace.jsonl', true), '<目录>')])
+    }
+    expect(observations.map(row => JSON.stringify(row)).join('\n')).toMatchInlineSnapshot(`
+      "[1,1,"0","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：末行不完整，保留前面的记录"]
+      [1,8,"0","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：末行不完整，保留前面的记录"]
+      [1,20,"0","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：无效 JSONL 记录","trace.jsonl:2：末行不完整，保留前面的记录"]
+      [2,1,"0,1","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：末行不完整，保留前面的记录"]
+      [2,8,"0,1","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：末行不完整，保留前面的记录"]
+      [2,20,"0,1","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：无效 JSONL 记录","trace.jsonl:3：末行不完整，保留前面的记录"]
+      [4,1,"0,1,2,3","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：末行不完整，保留前面的记录"]
+      [4,8,"0,1,2,3","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：末行不完整，保留前面的记录"]
+      [4,20,"0,1,2,3","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：无效 JSONL 记录","trace.jsonl:5：末行不完整，保留前面的记录"]
+      ["oops","trace.jsonl:1：无效 JSONL 记录"]
+      ["\\noops","trace.jsonl:2：无效 JSONL 记录"]
+      ["{}\\noops\\n{}","trace.jsonl:2：无效 JSONL 记录"]"
+    `)
+  } finally {
+    warning.mockRestore()
+  }
 })
 
 test('重评分分别校验两份持久化证据且独立于实时执行路径', async () => {

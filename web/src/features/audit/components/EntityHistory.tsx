@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
@@ -9,27 +9,24 @@ import type { HistoryEntityType, HistoryEntry } from '../types/history';
 import { historyChangeText, historyDate, historySource, historyTitle, proposalStatuses } from './history-display';
 import './entity-history.css';
 
-export function EntityHistory({ type, id, trigger = '变更历史', heading = false, showChevron = false, inline = false }: {
-  type: HistoryEntityType; id: string; trigger?: string; heading?: boolean; showChevron?: boolean; inline?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
+export function useEntityHistoryContent(type: 'GOAL' | 'TASK' | 'RULE', id: string, open: boolean) {
   const history = useEntityHistory(type, id, open);
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   const list = useRef<HTMLOListElement>(null);
   const paging = useRef<{ index: number; trigger: HTMLElement | null }>(undefined);
   const rule = type === 'RULE';
   const goal = type === 'GOAL';
-  const modal = goal || type === 'TASK';
+  const inline = type === 'TASK';
 
   useLayoutEffect(() => {
     const previous = paging.current;
     if (!previous || history.isFetchingNextPage) return;
     paging.current = undefined;
-    if (!open || history.hasNextPage || items.length <= previous.index || previous.trigger?.isConnected
-      || document.activeElement !== document.body) return;
+    if (!open || (!rule && (history.hasNextPage || items.length <= previous.index || previous.trigger?.isConnected
+      || document.activeElement !== document.body))) return;
     const firstNew = list.current?.children.item(previous.index);
     if (firstNew instanceof HTMLElement) firstNew.focus({ preventScroll: inline });
-  }, [history.hasNextPage, history.isFetchNextPageError, history.isFetchingNextPage, inline, items.length, open]);
+  }, [history.hasNextPage, history.isFetchNextPageError, history.isFetchingNextPage, inline, items.length, open, rule]);
 
   function loadMore() {
     if (paging.current || history.isFetchingNextPage) return;
@@ -38,51 +35,54 @@ export function EntityHistory({ type, id, trigger = '变更历史', heading = fa
     void history.fetchNextPage();
   }
 
-  const historyContent = <>
-    {rule && <p className="muted entity-history-help">「当前」标记现在生效的正文与适用范围。AI 提议按提议时间列出，并显示处理结果。历史规划按当时的版本解释。</p>}
-    {history.isPending && <div role="status">
+  return <>
+    {history.isPending && (rule ? <p role="status">正在读取变更历史…</p> : <div role="status">
       <p className={goal ? 'sr-only' : 'muted'}>正在读取变更历史…</p>
       {goal && <Skeleton className="h-12 w-full" />}
-    </div>}
-    {history.data && items.length === 0 && <p className="muted">暂无变更历史</p>}
+    </div>)}
+    {history.data && items.length === 0 && <p className={rule ? undefined : 'muted'}>暂无变更历史</p>}
     <ol className="entity-history-list" ref={list}>
-      {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} expanded rule={rule} />)}
+      {items.map(entry => <HistoryLine key={entry.operationId} entry={entry} rule={rule} />)}
     </ol>
     {history.error && <Feedback error={history.error} retry={() => {
       if (history.isFetchNextPageError) loadMore();
       else void history.refetch();
     }} />}
-    {history.hasNextPage && <button type="button" className="entity-history-trigger" aria-disabled={history.isFetchingNextPage || undefined}
+    {history.hasNextPage && <button type="button" className={rule ? 'quiet' : 'entity-history-trigger'} aria-disabled={history.isFetchingNextPage || undefined}
       onClick={loadMore}>{history.isFetchingNextPage ? '正在加载…' : '加载更多'}</button>}
   </>;
 
+}
+
+export function EntityHistory({ type, id, showChevron = false, inline = false }: {
+  type: Extract<HistoryEntityType, 'GOAL' | 'TASK'>; id: string; showChevron?: boolean; inline?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const content = useEntityHistoryContent(type, id, open);
   if (inline) return <details className="task-detail-collapse task-detail-history-entry" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{trigger}<ChevronRight size={16} aria-hidden="true" /></summary>
-    <section className="entity-history-inline" aria-label={trigger}>{historyContent}</section>
+    <summary>变更历史<ChevronRight size={16} aria-hidden="true" /></summary>
+    <section className="entity-history-inline" aria-label="变更历史">{content}</section>
   </details>;
 
-  return <Dialog modal={modal} open={open} onOpenChange={setOpen}>
+  return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild>
-      <button className={rule ? 'button-secondary' : heading ? 'entity-history-title-trigger' : 'entity-history-trigger'} type="button">
-        {trigger}{showChevron && <ChevronRight size={14} aria-hidden="true" />}
+      <button className="entity-history-trigger" type="button">
+        变更历史{showChevron && <ChevronRight size={14} aria-hidden="true" />}
       </button>
     </DialogTrigger>
     <DialogContent className="entity-history-dialog reading-surface" data-entity={type} aria-describedby={undefined} showCloseButton={false}
-      overlayClassName={modal ? 'ui-dialog-scrim reading-surface' : undefined}>
+      overlayClassName="ui-dialog-scrim reading-surface">
       <header>
         <DialogTitle>变更历史</DialogTitle>
-        {modal ? <DialogClose asChild>
-          <Button type="button" className="goal-detail-text-action" variant="ghost" size="sm">关闭</Button>
-        </DialogClose> : <DialogClose type="button" aria-label="关闭" className="entity-history-close"><X size={16} aria-hidden="true" /></DialogClose>}
+        <DialogClose asChild><Button type="button" className="goal-detail-text-action" variant="ghost" size="sm">关闭</Button></DialogClose>
       </header>
-      <div className="entity-history-scroll">{historyContent}</div>
-      {rule && <footer className="muted">历史版本只读。要使用旧内容，重新编辑正文或调整适用范围。</footer>}
+      <div className="entity-history-scroll">{content}</div>
     </DialogContent>
   </Dialog>;
 }
 
-export function HistoryLine({ entry, expanded = false, rule = false }: { entry: HistoryEntry; expanded?: boolean; rule?: boolean }) {
-  return <li className="entity-history-line" tabIndex={expanded ? -1 : undefined} data-proposal={entry.proposal ? true : undefined}
+function HistoryLine({ entry, rule }: { entry: HistoryEntry; rule: boolean }) {
+  return <li className="entity-history-line" tabIndex={-1} data-proposal={entry.proposal ? true : undefined}
     data-executed={entry.viaPendingChange ? true : undefined} data-current={entry.contentVersion === 'CURRENT' || undefined}
     data-pending-change-id={entry.proposal?.pendingChangeId ?? entry.viaPendingChange?.pendingChangeId}>
     <div className="entity-history-meta muted">
@@ -95,9 +95,9 @@ export function HistoryLine({ entry, expanded = false, rule = false }: { entry: 
       </span>}
     </div>
     <p>{historyTitle(entry)}{!rule && entry.proposal && ' · ' + proposalStatuses[entry.proposal.status]}</p>
-    {expanded && entry.changes.length > 0 && <ul className="entity-history-changes muted">
+    {entry.changes.length > 0 && <ul className="entity-history-changes muted">
       {entry.changes.map((change, index) => <li key={change.subject.id + change.field + index}>{historyChangeText(change, entry.operationType)}</li>)}
     </ul>}
-    {expanded && entry.proposal?.resolvedAt && <p className="muted">{historyDate(entry.proposal.resolvedAt)} {proposalStatuses[entry.proposal.status]}</p>}
+    {entry.proposal?.resolvedAt && <p className="muted">{historyDate(entry.proposal.resolvedAt)} {proposalStatuses[entry.proposal.status]}</p>}
   </li>;
 }

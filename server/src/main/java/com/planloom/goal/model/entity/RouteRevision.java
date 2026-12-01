@@ -15,7 +15,12 @@ public record RouteRevision(List<String> phases, List<Edge> precedences) {
      * @return 可用于审计的路线字段
      */
     public static RouteRevision of(List<Phase> phases, List<PhasePrecedence> edges) {
-        return new RouteRevision(phases.stream().map(phase -> Long.toString(phase.id())).toList(),
+        return fromIds(phases.stream().map(Phase::id).toList(), edges);
+    }
+
+    /** 按调用方提供的顺序保留阶段及关系。 */
+    public static RouteRevision fromIds(List<Long> phaseIds, List<PhasePrecedence> edges) {
+        return new RouteRevision(phaseIds.stream().map(String::valueOf).toList(),
             edges.stream().map(edge -> new Edge(Long.toString(edge.predecessorPhaseId()),
                 Long.toString(edge.successorPhaseId()))).toList());
     }

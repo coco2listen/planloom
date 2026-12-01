@@ -46,7 +46,8 @@ public class HistoryValueConverter {
         LongFunction<EvidenceRow> evidence) {
         JsonNode stored = serialized == null ? null : json.readTree(serialized);
         if (field == HistoryField.ARCHIVED) {
-            return FieldValue.bool(stored != null && !stored.isNull() && (!stored.isBoolean() || stored.asBoolean()));
+            return FieldValue.bool(
+                stored != null && !stored.isNull() && (!stored.isBoolean() || stored.asBoolean()));
         }
         if (stored == null) {
             return null;
@@ -62,16 +63,19 @@ public class HistoryValueConverter {
             case ENUM -> FieldValue.enumValue(stored.asString());
             case REFERENCE -> FieldValue.reference(ref(referenceType(field), stored, references));
             case REFERENCE_LIST -> FieldValue.references(referenceList(field, stored, references));
-            case DEPENDENCY_LIST -> FieldValue.dependencies(stored.valueStream().map(row -> new DependencyValue(
-                ref(RefTargetType.TASK, row.path("dependsOnTaskId"), references),
-                textOrNull(row.path("unmetReason")))).toList());
+            case DEPENDENCY_LIST -> FieldValue.dependencies(stored.valueStream()
+                .map(row -> new DependencyValue(
+                    ref(RefTargetType.TASK, row.path("dependsOnTaskId"), references),
+                    textOrNull(row.path("unmetReason"))))
+                .toList());
             case ROUTE -> FieldValue.route(route(stored, references));
             case RULE_SCOPE -> FieldValue.ruleScope(new RuleScopeValue(
                 stored.path("goalIds").valueStream().map(goal -> ref(RefTargetType.GOAL, goal, references)).toList(),
                 dateOrNull(stored.path("dateFrom")), dateOrNull(stored.path("dateTo"))));
             case EVIDENCE -> evidence(stored, references, evidence);
-            case SCHEDULE_SLOTS -> FieldValue.scheduleSlots(stored.valueStream().map(slot -> slot(slot, references))
-                .toList());
+            case SCHEDULE_SLOTS ->
+                FieldValue.scheduleSlots(stored.valueStream().map(slot -> slot(slot, references))
+                    .toList());
             default -> throw new IllegalArgumentException("该历史值必须从业务事实读取：" + field);
         };
     }
@@ -84,7 +88,8 @@ public class HistoryValueConverter {
             return null;
         }
         PreviewRefVO task = row.taskId() == null ? null : references.apply(RefTargetType.TASK, row.taskId());
-        return FieldValue.evidence(new EvidenceValue(reference, row.content(), row.linkUrl(), row.localPath(), task));
+        return FieldValue.evidence(
+            new EvidenceValue(reference, row.content(), row.linkUrl(), row.localPath(), task));
     }
 
     private static SlotValue slot(JsonNode source, BiFunction<RefTargetType, Long, PreviewRefVO> references) {

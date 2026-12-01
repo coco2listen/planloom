@@ -1,5 +1,4 @@
 .list-filters { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 16px; font-size: var(--text-sm); line-height: var(--leading-sm); }
-.list-filter-controls { display: flex; flex: 1 1 0; min-width: min(220px, 100%); flex-wrap: wrap; align-items: center; gap: 8px; }
 .list-search, .list-filter-chip, .list-filter-trigger { display: inline-flex; align-items: center; min-height: 32px; }
 .list-search, .list-filter-chip {
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-card);
@@ -13,25 +12,9 @@
 .list-search svg, .list-filter-trigger svg { flex-shrink: 0; }
 .list-search:focus-within { box-shadow: 0 0 0 1px var(--color-ring); }
 .list-filter-trigger { gap: 6px; padding: 0 10px; max-width: 100%; text-align: left; color: var(--color-foreground-soft); }
-.list-filter-chip { max-width: 100%; }
-.list-filter-chip .list-filter-trigger { min-height: 30px; padding-inline: 11px 9px; }
-.list-filter-chip[data-applied="true"] { padding-inline-end: 3px; border-color: var(--color-primary); background: var(--color-accent); }
-.list-filter-chip[data-applied="true"] .list-filter-trigger { color: var(--color-accent-foreground); padding-inline-end: 6px; }
-.list-filter-chip[data-applied="true"]::after { content: ""; width: 1px; height: 16px; background: var(--color-primary); }
-.list-clear-chip { order: 1; flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-inline-start: 6px; }
-.list-filter-controls > .list-plain-button { padding: 2px; color: var(--color-primary); }
 .list-plain-button { padding: 3px; color: var(--color-foreground-soft); }
 @media (hover: hover) and (pointer: fine) {
   .list-plain-button:hover { color: var(--color-foreground); }
-}
-.list-filter-chip .list-clear-chip { color: var(--color-accent-foreground); }
-.list-archived { display: inline-flex; align-items: center; gap: 8px; color: var(--color-foreground-soft); }
-.list-archived input { appearance: none; width: 32px; height: 18px; border-radius: var(--radius-full); background: var(--color-muted-foreground); cursor: pointer; }
-.list-archived input::before { content: ""; display: block; width: 14px; height: 14px; margin: 2px; border-radius: 50%; background: var(--color-card); }
-.list-archived input:checked { background: var(--color-primary); }
-.list-archived input:checked::before { transform: translateX(14px); }
-@media (prefers-reduced-motion: no-preference) {
-  html[data-input="pointer"] .list-archived input::before { transition: transform 120ms cubic-bezier(.77,0,.175,1); }
 }
 .list-menu { min-width: 155px; padding: 5px; z-index: 20; }
 .list-menu-item { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; }
@@ -40,8 +23,4 @@
 @media (hover: hover) and (pointer: fine) {
   .list-menu-item:hover { background: var(--color-accent); outline: 0; }
 }
-.list-menu-note, .list-filter-note { padding: 4px 8px; font-size: var(--text-xs); }
-.list-range { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; }
-.list-range label { display: grid; gap: 4px; }
-.list-range input { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 4px; }
 .list-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-inline-start: auto; }

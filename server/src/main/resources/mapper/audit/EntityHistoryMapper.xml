@@ -51,16 +51,54 @@
   <sql id="operationColumns">
     o.id, o.occurred_at, o.channel, o.client_label, o.operation_type
   </sql>
-  <select id="revisionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
+  <!-- 每次只进入一个来源，保留该来源独立的索引及最多两表的查询。 -->
+  <sql id="operationFacts">
+    <choose>
+      <when test="source.name() == 'REVISION'">
+        <bind name="scope" value="q.entries"/><bind name="fields" value="q.fields"/>
+        <bind name="parent" value="q.parent"/><bind name="operations" value="q.revisionTypes"/>
+        FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
+        WHERE <include refid="operationFilter"/>
+      </when>
+      <when test="source.name() == 'PROPOSAL'">
+        <bind name="scope" value="q.proposals"/><bind name="operations" value="q.operations"/>
+        FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
+        WHERE (<include refid="proposalScope"/>) AND <include refid="operationFilter"/>
+      </when>
+      <when test="source.name() == 'REVIEW_PASS'">
+        <bind name="sequences" value="q.sequences"/>
+        <choose>
+          <when test="${total}">FROM (SELECT operation_id AS id FROM (<include refid="passIds"/>)) o</when>
+          <otherwise>FROM operation_record o WHERE o.id IN (<include refid="passIds"/>)</otherwise>
+        </choose>
+      </when>
+      <otherwise>
+        <bind name="type" value="q.type"/><bind name="id" value="q.id"/>
+        <choose>
+          <when test="source.name() == 'DELETION'">
+            <choose>
+              <when test="${total}">FROM (SELECT operation_id AS id FROM deletion_record f WHERE <include refid="deletionScope"/>) o</when>
+              <otherwise>FROM deletion_record f JOIN operation_record o ON o.id = f.operation_id WHERE <include refid="deletionScope"/></otherwise>
+            </choose>
+          </when>
+          <otherwise>
+            <choose>
+              <when test="${total}">FROM (SELECT operation_id AS id FROM attribution_correction c WHERE <include refid="correctionScope"/>) o</when>
+              <otherwise>FROM attribution_correction c JOIN operation_record o ON o.id = c.operation_id WHERE <include refid="correctionScope"/></otherwise>
+            </choose>
+          </otherwise>
+        </choose>
+      </otherwise>
+    </choose>
+  </sql>
+  <select id="operations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
     SELECT DISTINCT <include refid="operationColumns"/>
-      FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
-    WHERE <include refid="operationFilter"/>
+    <include refid="operationFacts"><property name="total" value="false"/></include>
     <include refid="pageOrder"/>
   </select>
-  <select id="revisionTotal" resultType="long">
+  <select id="operationTotal" resultType="long">
     SELECT count(DISTINCT o.id)
-      FROM (<include refid="revisionIds"/>) f JOIN operation_record o ON o.id = f.operation_id
-    WHERE <include refid="operationFilter"/>
+    <include refid="operationFacts"><property name="total" value="true"/></include>
   </select>
   <select id="ruleContentOperation" resultType="long">
     SELECT o.id FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
@@ -85,16 +123,6 @@
       <foreach collection="group.ids" item="id" open="(" separator="," close=")">#{id}</foreach>)
     </foreach>
   </sql>
-  <select id="proposalOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
-    SELECT DISTINCT <include refid="operationColumns"/>
-    FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
-    WHERE (<include refid="proposalScope"/>) AND <include refid="operationFilter"/>
-    <include refid="pageOrder"/>
-  </select>
-  <select id="proposalTotal" resultType="long">
-    SELECT count(DISTINCT o.id) FROM pending_change p JOIN operation_record o ON o.id = p.proposed_operation_id
-    WHERE (<include refid="proposalScope"/>) AND <include refid="operationFilter"/>
-  </select>
   <sql id="proposalColumns">
     p.id, p.target_type, p.target_id, p.change_type, p.status, p.resolved_at,
     o.occurred_at, o.channel, o.client_label
@@ -115,15 +143,6 @@
   <sql id="deletionScope">
     f.owner_entity_type = #{type} AND f.owner_entity_id = #{id} AND f.field_name IS NULL
   </sql>
-  <select id="deletionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
-    SELECT DISTINCT <include refid="operationColumns"/>
-    FROM deletion_record f JOIN operation_record o ON o.id = f.operation_id
-    WHERE <include refid="deletionScope"/>
-    <include refid="pageOrder"/>
-  </select>
-  <select id="deletionTotal" resultType="long">
-    SELECT count(DISTINCT f.operation_id) FROM deletion_record f WHERE <include refid="deletionScope"/>
-  </select>
   <select id="ownedDeletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$DeletionRow">
     SELECT operation_id, entity_type, entity_id, field_name
     FROM deletion_record f WHERE <include refid="deletionScope"/> AND operation_id IN
@@ -137,24 +156,12 @@
     review_sequence_id IN
     <foreach collection="sequences" item="id" open="(" separator="," close=")">#{id}</foreach>
   </sql>
-  <sql id="passRows">
-    WITH r AS (SELECT operation_id, revoked_operation_id FROM review_pass WHERE <include refid="passScope"/>)
-  </sql>
   <sql id="passIds">
-    SELECT operation_id FROM r
+    SELECT operation_id FROM review_pass WHERE <include refid="passScope"/>
     UNION
-    SELECT revoked_operation_id FROM r WHERE revoked_operation_id IS NOT NULL
+    SELECT revoked_operation_id FROM review_pass
+    WHERE revoked_operation_id IS NOT NULL AND <include refid="passScope"/>
   </sql>
-  <select id="reviewPassOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
-    <include refid="passRows"/>
-    SELECT <include refid="operationColumns"/> FROM operation_record o
-    WHERE o.id IN (<include refid="passIds"/>)
-    <include refid="pageOrder"/>
-  </select>
-  <select id="reviewPassTotal" resultType="long">
-    <include refid="passRows"/>
-    SELECT count(*) FROM (<include refid="passIds"/>)
-  </select>
   <select id="reviewPasses" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ReviewPassRow">
     SELECT operation_id, revoked_operation_id, review_sequence_id, round_no, completion_business_date,
       plan_item_id, unplanned_activity_id FROM review_pass
@@ -168,15 +175,6 @@
       <otherwise>(c.from_goal_id = #{id} OR c.to_goal_id = #{id})</otherwise>
     </choose>
   </sql>
-  <select id="correctionOperations" resultType="com.planloom.audit.mapper.EntityHistoryMapper$OperationRow">
-    SELECT DISTINCT <include refid="operationColumns"/>
-    FROM attribution_correction c JOIN operation_record o ON o.id = c.operation_id
-    WHERE <include refid="correctionScope"/>
-    <include refid="pageOrder"/>
-  </select>
-  <select id="correctionTotal" resultType="long">
-    SELECT count(DISTINCT c.operation_id) FROM attribution_correction c WHERE <include refid="correctionScope"/>
-  </select>
   <select id="corrections" resultType="com.planloom.audit.mapper.EntityHistoryMapper$CorrectionRow">
     SELECT operation_id, task_id, date_from, date_to, from_goal_id, to_goal_id FROM attribution_correction
     WHERE operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>

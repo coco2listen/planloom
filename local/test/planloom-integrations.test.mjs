@@ -5,6 +5,7 @@ import {
   chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
   realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -18,7 +19,7 @@ const skillNames = ['goal-planning', 'plan-tomorrow'];
 const codexItems = ['CODEX', 'MCP', 'CODEX', 'SKILL'];
 
 function fixture(t) {
-  const root = realpathSync(mkdtempSync('/tmp/planloom-integration-'));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'planloom-integration-')));
   t.onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, 'home');
   const codexHome = join(root, 'codex');
@@ -33,6 +34,7 @@ function fixture(t) {
   const programs = join(app, 'integration-programs.json');
   const mcp = join(app, 'local/dist/planloom-mcp.js');
   const env = { HOME: home, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: join(root, 'claude'),
+    TMPDIR: tmpdir(), GIT_CEILING_DIRECTORIES: root,
     PLANLOOM_HOME: app, PATH: [bin, '/usr/bin', '/bin'].join(':') };
   for (const path of [home, codexHome, bin, project, workspace, globalSkills, join(app, 'local/dist')]) {
     mkdirSync(path, { recursive: true });
@@ -413,6 +415,30 @@ test('正式发行包摘要无法核对时不回报安装成功', (t) => {
   });
 });
 
+test('链接的字面目标与实际 Skill 目录不同时读回内容', (t) => {
+  const f = fixture(t);
+  const installed = join(f.project, '.agents/skills');
+  const packaged = join(f.app, 'skills');
+  const renamed = join(f.root, 'other/skills');
+  mkdirSync(installed, { recursive: true });
+  mkdirSync(join(renamed, 'child'), { recursive: true });
+  mkdirSync(join(renamed, 'goal-planning'));
+  writeFileSync(join(renamed, 'goal-planning/SKILL.md'), '# Unrelated');
+  symlinkSync(join(renamed, 'child'), join(packaged, 'alias'));
+  symlinkSync(packaged + '/alias/../goal-planning', join(installed, 'goal-planning'));
+  symlinkSync(join(packaged, 'plan-tomorrow'), join(installed, 'plan-tomorrow'));
+  const observe = () => f.call('status', f.project).output.clients[0].skills.state;
+  const before = observe();
+  rmSync(join(installed, 'goal-planning'));
+  symlinkSync(join(packaged, 'goal-planning'), join(installed, 'goal-planning'));
+  expect({ before, after: observe() }).toMatchInlineSnapshot(`
+    {
+      "after": "INSTALLED",
+      "before": "UNKNOWN",
+    }
+  `);
+});
+
 test('先检查安装项与目录，在确认前不写入项目', (t) => {
   const f = fixture(t);
   const invalid = [['CODEX', 'MCP', '--config', 'unexpected'], ['OTHER', 'MCP'],
@@ -532,6 +558,38 @@ test('Claude Code 仅写入项目级 Planloom 注册，保留其他 JSON 内容�
       "untouchedPrefix": true,
       "untouchedSuffix": true,
       "userConfig": "{\"mcpServers\":{\"planloom\":{\"type\":\"http\",\"url\":\"https://example.test/\"}}}",
+    }
+  `);
+});
+
+test('替换项目注册文件保留既有权限，与安装进程的 umask 无关', { timeout: 30000 }, (t) => {
+  const f = fixture(t);
+  fakeClaudeCli(f);
+  const counterexamples = [];
+  let cases = 0;
+  for (const client of ['CODEX', 'CLAUDE_CODE']) {
+    for (const mode of [0o600, 0o640, 0o664, 0o750]) {
+      for (const mask of ['002', '027', '077']) {
+        const project = join(f.root, `project-${cases++}`);
+        mkdirSync(join(project, '.codex'), { recursive: true });
+        const config = client === 'CODEX' ? join(project, '.codex/config.toml') : join(project, '.mcp.json');
+        writeFileSync(config, client === 'CODEX' ? '# 既有配置\n' : '{}\n');
+        chmodSync(config, mode);
+        const run = f.run('/bin/sh', ['-c', 'umask "$1" && shift && exec "$@"', 'install', mask,
+          process.execPath, f.installer, 'install', project, client, 'MCP']);
+        const item = f.observe(run).output?.items?.[0];
+        const actual = lstatSync(config).mode & 0o777;
+        if (run.status !== 0 || item?.outcome !== 'INSTALLED' || actual !== mode) {
+          counterexamples.push({ client, mask, mode: mode.toString(8), actual: actual.toString(8),
+            status: run.status, outcome: item?.outcome });
+        }
+      }
+    }
+  }
+  expect({ cases, counterexamples }).toMatchInlineSnapshot(`
+    {
+      "cases": 24,
+      "counterexamples": [],
     }
   `);
 });

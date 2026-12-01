@@ -6,15 +6,16 @@ import {
   accessSync, chmodSync, constants, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync,
   realpathSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { lockLocalFile } from './local-file-lock.js';
 import { fileDigest, integrationManifest, isSkillName, releaseSkills, skillTree } from './integration-release.js';
 import { parse, stringify, TomlError } from 'smol-toml';
-import { type AST, getStaticTOMLValue, parseTOML } from 'toml-eslint-parser';
-import { isMap, isNode, parseDocument } from 'yaml';
+import type { AST } from 'toml-eslint-parser';
 
+const require = createRequire(import.meta.url);
 const clients = ['CODEX', 'CLAUDE_CODE'] as const;
 const legacySkillCount = 2;
 const programNames = ['node', 'codex', 'claude'] as const;
@@ -271,13 +272,20 @@ function linkIdentity(path: string) {
   return info?.isSymbolicLink() ? [info.dev, info.ino, info.birthtimeNs].join(':') : undefined;
 }
 
-function linkState(directory: string, name: string, source: string): Check {
+function linkState(directory: string, name: string, source: string, verifiedTree?: ReturnType<typeof skillTree>): Check {
   const path = join(directory, name);
   try {
     const info = lstatSync(path, { throwIfNoEntry: false });
     if (!info) return { state: 'NOT_INSTALLED' };
-    const target = info.isSymbolicLink() ? resolve(directory, readlinkSync(path)) : path;
-    return target === source ? { state: 'INSTALLED' } : { state: 'CONFLICT', conflict: conflict(name, target) };
+    const link = info.isSymbolicLink() ? readlinkSync(path) : undefined;
+    const target = link === undefined ? path : resolve(directory, link);
+    if (target !== source) return { state: 'CONFLICT', conflict: conflict(name, target) };
+    // 安装器写入的绝对路径直接引用已校验的发行包。其他链接仍需读回实际内容。
+    if (verifiedTree && (link === source ? !statSync(path).isDirectory()
+      : JSON.stringify(skillTree(path)) !== JSON.stringify(verifiedTree))) {
+      return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
+    }
+    return { state: 'INSTALLED' };
   } catch {
     return { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' };
   }
@@ -320,8 +328,10 @@ function codexRegistration(found: unknown, node: string | undefined, entry: stri
   return status;
 }
 
+const projectConfigDecoder = new TextDecoder('utf-8', { fatal: true });
+
 function configData(bytes: Buffer, codex: boolean) {
-  const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  const content = projectConfigDecoder.decode(bytes);
   const config = record(codex ? parse(content, { integersAsBigInt: true }) : JSON.parse(content));
   if (!config) throw new InstallerError('INVALID_PROJECT_CONFIG');
   return config;
@@ -337,11 +347,19 @@ function claudeRegistration(found: unknown, node: string | undefined, entry: str
   return registration(config, node, entry, isolatedHome);
 }
 
+function replaceConfigBytes(previous: Buffer, source: string, start: number, end: number, text: string, suffix = '') {
+  const bom = previous.length - Buffer.byteLength(source);
+  const byteOffset = (offset: number) => bom + Buffer.byteLength(source.slice(0, offset));
+  return Buffer.concat([previous.subarray(0, byteOffset(start)), Buffer.from(text),
+    previous.subarray(byteOffset(end)), Buffer.from(suffix)]);
+}
+
 function writeClaudeRegistration(previous: Buffer | undefined, entry: unknown) {
   const value = JSON.stringify(entry);
   const property = JSON.stringify(serverName) + ': ' + value;
   if (!previous) return Buffer.from('{\n  "mcpServers": {\n    ' + property + '\n  }\n}\n');
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  const { isMap, isNode, parseDocument }: typeof import('yaml') = require('yaml');
+  const source = projectConfigDecoder.decode(previous);
   // JSON 的 CR 只能出现在空白中。替换成空格后用 YAML 的 JSON schema 定位，保持字符偏移。
   const { contents: root, errors } = parseDocument(source.replaceAll('\r', ' '), { schema: 'json', prettyErrors: false });
   if (errors.length || !isMap(root)) throw new InstallerError('INVALID_PROJECT_CONFIG');
@@ -355,14 +373,12 @@ function writeClaudeRegistration(previous: Buffer | undefined, entry: unknown) {
   const [start, end] = anchor.range;
   const offset = existing ? start : last ? end : start + 1;
   const insertion = existing ? value : (last ? ', ' : '') + (servers ? property : '"mcpServers": {' + property + '}');
-  const bom = previous.length - Buffer.byteLength(source);
-  const byteOffset = Buffer.byteLength(source.slice(0, offset)) + bom;
-  const byteEnd = existing ? Buffer.byteLength(source.slice(0, end)) + bom : byteOffset;
-  return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteEnd)]);
+  return replaceConfigBytes(previous, source, offset, existing ? end : offset, insertion);
 }
 
 function insertInlineRegistration(previous: Buffer, command: string, entry: string, isolatedHome?: string) {
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  const { getStaticTOMLValue, parseTOML }: typeof import('toml-eslint-parser') = require('toml-eslint-parser');
+  const source = projectConfigDecoder.decode(previous);
   const ast = parseTOML(source);
   for (const statement of ast.body[0].body) {
     if (statement.type !== 'TOMLKeyValue' || statement.value.type !== 'TOMLInlineTable' ||
@@ -373,42 +389,38 @@ function insertInlineRegistration(previous: Buffer, command: string, entry: stri
     const environment = isolatedHome === undefined ? '' : ', env = { PLANLOOM_HOME = ' + JSON.stringify(isolatedHome) + ' }';
     const insertion = (last ? ', ' : ' ') + serverName + ' = { command = ' + JSON.stringify(command) +
       ', args = ' + JSON.stringify([entry]) + environment + ', ' + inlineGoalApproval + ' }';
-    const byteOffset = Buffer.byteLength(source.slice(0, offset)) + previous.length - Buffer.byteLength(source);
-    return Buffer.concat([previous.subarray(0, byteOffset), Buffer.from(insertion), previous.subarray(byteOffset)]);
+    return replaceConfigBytes(previous, source, offset, offset, insertion);
   }
   throw new InstallerError('INVALID_PROJECT_CONFIG');
 }
 
-function codexCommandValue(statements: (AST.TOMLKeyValue | AST.TOMLTable)[], parents: string[] = []): AST.TOMLContentNode | undefined {
-  for (const statement of statements) {
-    const keys = [...parents, ...getStaticTOMLValue(statement.key)];
-    if (keys.some((key, index) => key !== ['mcp_servers', serverName, 'command'][index])) continue;
-    if (statement.type === 'TOMLTable') {
-      const found = codexCommandValue(statement.body, keys);
-      if (found) return found;
-    } else if (keys.length === 3) {
-      return statement.value;
-    } else if (statement.value.type === 'TOMLInlineTable') {
-      const found = codexCommandValue(statement.value.body, keys);
-      if (found) return found;
+function updateCodexRegistration(previous: Buffer, command: string, addApproval: boolean) {
+  const { getStaticTOMLValue, parseTOML }: typeof import('toml-eslint-parser') = require('toml-eslint-parser');
+  function codexCommandValue(statements: (AST.TOMLKeyValue | AST.TOMLTable)[], parents: string[] = []): AST.TOMLContentNode | undefined {
+    for (const statement of statements) {
+      const keys = [...parents, ...getStaticTOMLValue(statement.key)];
+      if (keys.some((key, index) => key !== ['mcp_servers', serverName, 'command'][index])) continue;
+      if (statement.type === 'TOMLTable') {
+        const found = codexCommandValue(statement.body, keys);
+        if (found) return found;
+      } else if (keys.length === 3) {
+        return statement.value;
+      } else if (statement.value.type === 'TOMLInlineTable') {
+        const found = codexCommandValue(statement.value.body, keys);
+        if (found) return found;
+      }
     }
   }
-}
 
-function updateCodexRegistration(previous: Buffer, command: string, addApproval: boolean) {
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(previous);
+  const source = projectConfigDecoder.decode(previous);
   const old = codexCommandValue(parseTOML(source).body[0].body);
   if (!old) throw new InstallerError('INVALID_PROJECT_CONFIG');
-  const bomLength = previous.length - Buffer.byteLength(source);
-  const start = Buffer.byteLength(source.slice(0, old.range[0])) + bomLength;
-  const end = Buffer.byteLength(source.slice(0, old.range[1])) + bomLength;
   const inline = old.parent.type === 'TOMLKeyValue' && old.parent.parent.type === 'TOMLInlineTable';
   const insert = addApproval && inline ? ', ' + inlineGoalApproval : '';
   const suffix = addApproval && !inline
     ? '\n' + stringify({ mcp_servers: { [serverName]: { tools: goalApproval } } })
     : '';
-  return Buffer.concat([previous.subarray(0, start), Buffer.from(JSON.stringify(command) + insert),
-    previous.subarray(end), Buffer.from(suffix)]);
+  return replaceConfigBytes(previous, source, old.range[0], old.range[1], JSON.stringify(command) + insert, suffix);
 }
 
 async function acquireInstallLock(path: string) {
@@ -542,13 +554,15 @@ class IntegrationInstaller {
   }
 
   #skillRelease() {
-    const skills = releaseSkills(this.#app);
-    const manifest = this.#releaseManifest();
-    const serialized = JSON.stringify(skills);
-    if (!Object.keys(skills).length || manifest && JSON.stringify(manifest.skills) !== serialized) {
-      throw new InstallerError('INVALID_INTEGRATION_RELEASE');
+    try {
+      const skills = releaseSkills(this.#app);
+      const manifest = this.#releaseManifest();
+      const serialized = JSON.stringify(skills);
+      if (!Object.keys(skills).length || manifest && JSON.stringify(manifest.skills) !== serialized) return null;
+      return { skills, digest: createHash('sha256').update(serialized).digest('hex') };
+    } catch {
+      return null;
     }
-    return { skills, digest: createHash('sha256').update(serialized).digest('hex') };
   }
 
   #skillReceipt(item: Item, project: string) {
@@ -573,29 +587,21 @@ class IntegrationInstaller {
   }
 
   #skillChecks(directory: string, skills: ReturnType<typeof releaseSkills>, owned: Map<string, string>) {
-    const checks = Object.keys(skills).map(name => {
-      const source = join(this.#app, 'skills', name);
-      const check = linkState(directory, name, source);
-      if (check.state !== 'INSTALLED') return { name, check };
-      try {
-        if (JSON.stringify(skillTree(join(directory, name))) === JSON.stringify(skills[name])) return { name, check };
-      } catch {
-        // 已有链接的内容无法完整读回。
-      }
-      return { name, check: { state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' } as const };
-    });
+    const checks = Object.entries(skills).map(([name, tree]) => ({
+      name, check: linkState(directory, name, join(this.#app, 'skills', name), tree),
+    }));
     const obsolete = [...owned].filter(([name]) => !Object.hasOwn(skills, name)).map(([name, identity]) => ({
       name, identity, check: this.#obsoleteSkill(directory, name, identity),
     }));
     return { checks, obsolete };
   }
 
-  #skillStatus(client: Client, project: string | null) {
+  #skillStatus(client: Client, project: string | null, release = this.#skillRelease()) {
+    if (!release) return skillStatus(undefined, legacySkillCount, [{ state: 'UNKNOWN', checkFailure: 'EXECUTION_FAILED' }]);
+    const { skills } = release;
+    const expectedCount = Object.keys(skills).length;
     let path: LocalPath | undefined;
-    let expectedCount = legacySkillCount;
     try {
-      const { skills } = this.#skillRelease();
-      expectedCount = Object.keys(skills).length;
       if (!project) return skillStatus(undefined, expectedCount, []);
       const directory = this.#skillsDirectory(client, project);
       path = this.#localPath(directory, true);
@@ -719,6 +725,7 @@ class IntegrationInstaller {
     const recorded = this.recordedDirectory();
     const selected = input ?? recorded;
     const project = selected === null ? null : this.#validateDirectory(selected);
+    const skillRelease = this.#skillRelease();
     return {
       directory: project ? this.#localPath(project) : null,
       recordedDirectory: recorded ? this.#localPath(recorded) : null,
@@ -730,7 +737,7 @@ class IntegrationInstaller {
           ...(programPath ? { programPath: this.#localPath(programPath) } : {}),
           compatibility: client === 'CODEX' ? 'VERIFIED' : 'UNVERIFIED',
           mcp: project ? this.#mcpStatus(client, project) : { state: 'NOT_INSTALLED' },
-          skills: this.#skillStatus(client, project),
+          skills: this.#skillStatus(client, project, skillRelease),
         };
       }),
       checkedAt: new Date().toISOString(),
@@ -914,7 +921,9 @@ class IntegrationInstaller {
   #installSkills(item: Item, project: string): Result {
     try {
       const directory = this.#skillsDirectory(item.client, project);
-      const { skills, digest } = this.#skillRelease();
+      const release = this.#skillRelease();
+      if (!release) throw new InstallerError('INVALID_INTEGRATION_RELEASE');
+      const { skills, digest } = release;
       const receipt = this.#skillReceipt(item, project);
       const { checks, obsolete } = this.#skillChecks(directory, skills, receipt.owned);
       if (receipt.digest === digest && checks.every(({ check }) => check.state === 'INSTALLED') && !obsolete.length) {

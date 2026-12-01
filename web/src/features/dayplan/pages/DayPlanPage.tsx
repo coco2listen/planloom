@@ -24,6 +24,7 @@ import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
+import { useDayReturn } from '../hooks/useDayTaskReturn';
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import './day-plan.css';
 
@@ -39,16 +40,6 @@ type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 type PlanItemWrite = { itemId: string; body: UpdatePlanItemDTO } | { itemId?: undefined; body: CreatePlanItemDTO };
 
 const viewKey = (date: string) => 'planloom:day:view:' + date;
-
-function readPlanView(date: string): PlanView | undefined {
-  const saved = sessionStorage.getItem(viewKey(date));
-  if (!saved) return undefined;
-  try {
-    return JSON.parse(saved) as PlanView;
-  } catch {
-    return undefined;
-  }
-}
 
 function planItemButton(id: string) {
   return document.getElementById(`plan-item-${id}`)?.querySelector<HTMLButtonElement>('.day-item-title');
@@ -133,7 +124,14 @@ export function DayPlanPage({ date }: { date: string }) {
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
   const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
   const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
-  const [returnView] = useState(() => readPlanView(date));
+  const { returned: returnView, remember: rememberPlan, pending: restorePending } = useDayReturn<PlanView>(
+    viewKey(date), Boolean(plan.data), (): HTMLElement | null | undefined => {
+      if (!returnItem) showDrawer();
+      if (document.activeElement !== document.body && document.activeElement !== taskLink.current) return;
+      const adjacent = nearbyItem && planItemButton(nearbyItem.planItemId);
+      return (returnItem ? taskLink.current : adjacent) ?? heading.current;
+    },
+  );
   const [selection, setSelection] = useState<Selection | undefined>(() => returnView
     ? { kind: 'PLAN_ITEM', id: returnView.itemId } : undefined);
   const [detailsExpanded, setDetailsExpanded] = useState(true);
@@ -157,7 +155,6 @@ export function DayPlanPage({ date }: { date: string }) {
   useEffect(() => {
     if (data && focusHeading) focusDecisionHeading();
   }, [data, focusHeading]);
-  const restorePending = useRef(Boolean(returnView));
   const returnItem = returnView && data?.items.find(item => item.planItemId === returnView.itemId);
   const nearbyItem = returnView?.neighborIds?.map(id => data?.items.find(item => item.planItemId === id)).find(Boolean);
   function showDrawer(next?: DayDrawer) {
@@ -173,20 +170,6 @@ export function DayPlanPage({ date }: { date: string }) {
       showDrawer();
     }
   }, [drawer, inlineDetails, inlineTimeline]);
-  useLayoutEffect(() => {
-    if (!data || !returnView || !restorePending.current) return;
-    const frame = requestAnimationFrame(() => {
-      restorePending.current = false;
-      sessionStorage.removeItem(viewKey(date));
-      if (!returnItem) showDrawer();
-      if (document.activeElement !== document.body && document.activeElement !== taskLink.current) return;
-      window.scrollTo(0, returnView.scroll);
-      const adjacent = nearbyItem && planItemButton(nearbyItem.planItemId);
-      const target = returnItem ? taskLink.current : adjacent;
-      (target ?? heading.current)?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [data, date, returnView, returnItem, nearbyItem]);
   useLayoutEffect(() => {
     if (detailsExpanded && !showVersions) {
       const saved = inlineDetailScroll.current;
@@ -312,11 +295,11 @@ export function DayPlanPage({ date }: { date: string }) {
       const { write } = prepared;
       const headers = idempotencyHeaders(key);
       if (write.itemId !== undefined) {
-        const update = verify ? api.readUpdatePlanItemResult : api.updatePlanItem;
-        return (await update(write.itemId, write.body, headers)).data.data;
+        const update = api.updatePlanItem(write.itemId);
+        return (await (verify ? update.receipt : update.write)(write.body, headers)).data.data;
       }
-      const create = verify ? api.readCreatePlanItemResult : api.createPlanItem;
-      const saved = (await create(date, write.body, headers)).data.data;
+      const create = api.createPlanItem(date);
+      const saved = (await (verify ? create.receipt : create.write)(write.body, headers)).data.data;
       savedItemId = saved?.planItemId;
       return saved;
     }
@@ -399,11 +382,9 @@ export function DayPlanPage({ date }: { date: string }) {
     taskTitle={selectedItem.task && <Link ref={taskLink} to="/tasks/$taskId" params={{ taskId: selectedItem.task.taskId }}
       hash={selectedItem.review && reviewRoundAnchor(selectedItem.review)}
       className="day-task-link" title="打开任务详情。返回后恢复本日的选中项。"
-      state={{ fromDayPlan: date }} onClick={event => {
-        if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-        const neighborIds = neighboringItemIds(items, selectedItem);
-        sessionStorage.setItem(viewKey(date), JSON.stringify({ itemId: selectedItem.planItemId, scroll: window.scrollY, neighborIds }));
-      }}>{selectedItem.title}</Link>}
+      state={{ fromDayPlan: date }} onClick={event => rememberPlan(event, {
+        itemId: selectedItem.planItemId, neighborIds: neighboringItemIds(items, selectedItem),
+      })}>{selectedItem.title}</Link>}
   /> : selectedSchedule && selectedScheduleId ? <ScheduleActivityDetails key={selectedScheduleId} draftId={selectedScheduleId}
     schedule={scheduleOwner(selectedSchedule)} activity={selectedSchedule.activity} date={date} zone={zone} dayRelation={day.relation}
     running={runningTimer} runningZone={timerZone} headingRef={detailHeading} close={inlineDetails ? undefined : closeDrawer}

@@ -1,13 +1,14 @@
+import { useListReturn } from '../../../hooks/useListReturn';
 import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { X } from 'lucide-react';
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { useListGoals } from '../../goal/api/goals';
 import { useListActivityTags } from '../../schedule/api/schedule';
-import { useAppShell } from '../../settings/api/app-shell';
+import { useCurrentBusinessDate } from '../../settings/api/app-shell';
 import { useListTasks } from '../api/tasks';
 import { CreateIndependentTaskDialog } from '../components/CreateIndependentTaskDialog';
 import { comparisonGoalLabels, groupComparison, TaskComparisonTable } from '../components/TaskComparisonTable';
@@ -33,7 +34,7 @@ export function TaskListPage({ search, change }: {
   const total = tasks.data ? items.length : undefined;
   const empty = tasks.isSuccess && !tasks.isPlaceholderData && total === 0;
   const allTasks = useListTasks(unrestricted, { live: true });
-  const today = useAppShell(true).data?.currentBusinessDate;
+  const today = useCurrentBusinessDate();
   const goals = useListGoals(allGoals);
   const tagOptions = useListActivityTags(tagParams).data?.data.data.items ?? [];
   const tags = Object.fromEntries(tagOptions.map(item => [item.activityTagId, item.name]));
@@ -50,7 +51,6 @@ export function TaskListPage({ search, change }: {
   const view = saved && sameTaskSearch(saved.search, search) ? saved : undefined;
   const selectedId = view?.selected;
   const [fullComparison, setFullComparison] = useState(view?.fullComparison ?? false);
-  const restored = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
@@ -63,30 +63,20 @@ export function TaskListPage({ search, change }: {
   const isFiltered = search.q || (search.status && search.status !== 'all') || search.goalIds || search.includeIndependent
     || search.activityTagIds || includeUntagged || search.priority || search.deadline || search.started || search.includeArchived;
 
-  const restoreView = useEffectEvent((previous: TaskListView) => {
+  function restoreView(previous: TaskListView) {
     if (scroller.current) scroller.current.scrollLeft = previous.tableScroll ?? 0;
     window.scrollTo(0, previous.scroll);
     focusTask([previous.selected, ...(previous.neighbors ?? [])]);
-  });
+  }
 
-  useLayoutEffect(() => {
-    const restoreId = deletedTask ?? selectedId;
-    if (!restoreId) {
-      restored.current = undefined;
-      return;
-    }
-    if (tasks.isPlaceholderData || tasks.isFetching || !tasks.data || (empty && allTasks.isPending)
-      || restored.current === restoreId) return;
-    restored.current = restoreId;
-    if (document.activeElement === document.body) {
-      if (view) restoreView(view);
-      else focusTask([]);
-    }
-    if (deletedTask) {
+  const restored = useListReturn(deletedTask ?? selectedId,
+    !tasks.isPlaceholderData && !tasks.isFetching && Boolean(tasks.data) && !(empty && allTasks.isPending),
+    () => { if (view) restoreView(view); else focusTask([]); },
+    () => {
+      if (!deletedTask) return;
       const location = router.state.location;
       router.history.replace(location.href, { ...location.state, deletedTask: undefined });
-    }
-  }, [deletedTask, router, tasks.data, tasks.isFetching, tasks.isPlaceholderData, selectedId, view, empty, allTasks.isPending]);
+    });
 
   const focusedRow = useRemovedListFocus<string[]>(true, focusTask);
 

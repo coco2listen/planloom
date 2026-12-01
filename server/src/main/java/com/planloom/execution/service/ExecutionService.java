@@ -131,6 +131,13 @@ public interface ExecutionService {
     public Optional<ExecutionSegmentVO> runningTimer();
 
     /**
+     * 读取全局计时的修订标识，供读取执行数据的页面判断是否需要刷新。
+     *
+     * @return 不透明的修订标识，无计时时为空
+     */
+    public Optional<String> runningTimerRevision();
+
+    /**
      * 读取实际开始于指定业务日的执行时段，包含作废和运行中的时段。
      *
      * @param date 实际开始的业务日期

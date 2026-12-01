@@ -2,17 +2,19 @@ package com.planloom.goal.service;
 
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.goal.mapper.ResidualTextSource;
 import com.planloom.goal.mapper.RouteDeletionMapper;
 import com.planloom.goal.mapper.RouteDeletionMapper.TextMatch;
 import com.planloom.goal.model.vo.ResidualNoticeVO;
 import com.planloom.goal.model.vo.ResidualNoticeVO.ResidualTextMatchVO;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -23,7 +25,6 @@ import tools.jackson.databind.ObjectMapper;
  * @since 2026-11-20
  */
 @Service
-@RequiredArgsConstructor
 public class RouteDeletionResidue {
     private static final int SNIPPET_CONTEXT = 36;
     private static final Comparator<TextMatch> BY_LOCATION = Comparator.comparing(TextMatch::entityType)
@@ -33,6 +34,14 @@ public class RouteDeletionResidue {
     private final AuditService audit;
     private final RouteDeletionMapper mapper;
     private final ObjectMapper json;
+    private final String revisionFields;
+
+    public RouteDeletionResidue(AuditService audit, RouteDeletionMapper mapper, ObjectMapper json) {
+        this.audit = audit;
+        this.mapper = mapper;
+        this.json = json;
+        revisionFields = json.writeValueAsString(ResidualTextSource.revisionFields());
+    }
 
     /**
      * @param type 删除对象类型
@@ -68,19 +77,23 @@ public class RouteDeletionResidue {
         deleted.add(id);
         deleted.addAll(phases);
         deleted.addAll(milestones);
-        List<TextMatch> current = Stream.of(
-            mapper.goalText(terms), mapper.phaseText(terms, phases.toString()),
-            mapper.milestoneText(terms, milestones.toString()),
-            mapper.taskText(terms), mapper.decisionText(terms), mapper.draftText(terms),
-            mapper.draftRevisionText(terms), mapper.draftRevisionItemText(terms), mapper.planVersionItemText(terms),
-            mapper.draftRevisionUnscheduledText(terms), mapper.pendingChangeText(terms, proposals.toString()),
-            mapper.pendingRouteInputText(terms, proposals.toString()),
-            mapper.ruleText(terms), mapper.planItemExecutionText(terms), mapper.unplannedActivityText(terms),
-            mapper.outcomeConditionText(terms, conditions.toString()), mapper.outcomeEvidenceText(terms))
-            .flatMap(List::stream)
+        Map<ResidualTextSource, String> excluded = new EnumMap<>(ResidualTextSource.class);
+        excluded.put(ResidualTextSource.PHASE, phases.toString());
+        excluded.put(ResidualTextSource.MILESTONE, milestones.toString());
+        excluded.put(ResidualTextSource.PENDING_CHANGE, proposals.toString());
+        excluded.put(ResidualTextSource.OUTCOME_CONDITION, conditions.toString());
+        List<TextMatch> retained = new ArrayList<>();
+        for (ResidualTextSource source : ResidualTextSource.values()) {
+            retained.addAll(mapper.currentText(source, terms, excluded.get(source)));
+            if (source == ResidualTextSource.PENDING_CHANGE) {
+                retained.addAll(mapper.pendingRouteInputText(terms, excluded.get(source)));
+            }
+        }
+        List<TextMatch> current = retained.stream()
             .filter(match -> !(match.entityType().equals(type.name()) && match.entityId() == id))
             .sorted(BY_LOCATION).toList();
-        List<TextMatch> history = mapper.revisionText(terms, deleted.toString()).stream().sorted(BY_LOCATION).toList();
+        List<TextMatch> history = mapper.revisionText(terms, deleted.toString(), revisionFields).stream()
+            .sorted(BY_LOCATION).toList();
         Set<SubjectField> shown = new HashSet<>();
         List<ResidualTextMatchVO> notices = new ArrayList<>(current.size());
         for (TextMatch match : current) {

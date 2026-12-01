@@ -11,17 +11,7 @@ import lombok.Setter;
  */
 @Getter
 @Setter
-public class DraftRevisionItem {
+public class DraftRevisionItem extends BasePlanItemSnapshot {
     private Long draftRevisionId;
-    private Long planItemId;
-    private String businessDate;
-    private String kind;
-    private Long taskId;
-    private Long reviewSequenceId;
-    private Integer reviewRound;
-    private Long activityTagId;
-    private Long startAt;
-    private Long endAt;
-    private String lifeTitle;
     private String aiReason;
 }

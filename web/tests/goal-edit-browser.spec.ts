@@ -202,6 +202,37 @@ test('目标详情提示影响，保留冲突草稿并阻止重复保存', async
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-edit-browser.json')
 })
 
+test('字段冲突后改回初始值，仍能把它选作要保存的值', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url)
+  const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const created = await request.post(service.url + '/api/goals', {
+    headers: { ...bearer, 'Idempotency-Key': 'restore-original-goal-name' }, data: { name: '原目标名称' },
+  })
+  if (!created.ok()) throw new Error(await created.text())
+  const goalId = (await created.json()).data.goal.goal.goalId
+  const api = service.url + '/api/goals/' + goalId
+  await page.goto(service.url + '/goals/' + goalId)
+  await page.getByRole('button', { name: '编辑目标属性', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '编辑目标属性', exact: true })
+  const name = editor.getByLabel('名称', { exact: true })
+  await name.fill('本地草稿名称')
+  const external = await request.patch(api, {
+    headers: { ...bearer, 'Idempotency-Key': 'other-goal-name' }, data: { baseVersion: 0, name: '另一端的名称' },
+  })
+  if (!external.ok()) throw new Error(await external.text())
+  const save = editor.getByRole('button', { name: '保存', exact: true })
+  await save.click()
+  await editor.getByRole('button', { name: '保留我的值：本地草稿名称' }).waitFor()
+  await name.fill('原目标名称')
+  await editor.getByRole('button', { name: '保留我的值：原目标名称' }).click({ timeout: 5000 })
+  const retry = page.waitForRequest(candidate => candidate.url() === api && candidate.method() === 'PATCH')
+  await save.click()
+  const payload = (await retry).postDataJSON()
+  await editor.waitFor({ state: 'hidden' })
+  const heading = await page.getByRole('heading', { level: 1, name: '原目标名称' }).textContent()
+  expect(JSON.stringify({ payload, heading }, null, 2) + '\n').toMatchSnapshot('goal-edit-original-value-conflict.json')
+})
+
 test('保存结果待核实时先读回，改动尚未保存才重试原请求', async ({ page, request, service }, info) => {
   await prepareWorkspace(page, service.url)
   const created = await request.post(service.url + '/api/goals', {

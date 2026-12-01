@@ -6,10 +6,12 @@ import {
   milestoneResponse, milestoneResumeResponse, phaseResponse, phaseSwitchResponse, priority, routeChangeResponse,
   updatedGoalResponse,
 } from "./goal-responses.js";
+import { pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { goalStatus } from "./goal-status.js";
 import { date, id, queryPath, uniqueFilter, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
+import { newGoalTaskDependency, taskFields, taskName } from "./task.js";
 
 const name = z.string().min(1).max(200);
 const description = z.string().max(4000).nullable().optional();
@@ -17,7 +19,6 @@ const content = z.string().min(1).max(2000);
 const optionalDate = date.nullable().optional();
 const baseVersion = version.describe("Latest version of the object being changed.");
 const clientRef = z.string().min(1).max(64).describe("Reference to a new object in this request.");
-const proposal = { aiNote: content.optional(), supersedesPendingChangeId: id.optional() };
 const goalProperties = {
   description,
   currentLevel: description,
@@ -47,26 +48,13 @@ const newMilestone = z.strictObject({
   phaseRef: clientRef.optional(),
   expectedDate: date.optional(),
 });
-const taskDependency = z.union([
-  z.strictObject({ taskRef: clientRef, unmetReason: content.optional() }),
-  z.strictObject({ taskId: id, unmetReason: content.optional() }),
-]);
 const newTask = z.strictObject({
   clientRef,
-  name,
-  description,
-  activityTagId: id.optional(),
-  priority: priority.optional(),
-  dueDate: optionalDate,
-  estimatedMinutes: z.int32().positive().nullable().optional(),
-  completionCriteria: description,
-  executionScope: description,
-  materials: description,
-  steps: description,
-  needsReview: z.boolean().optional(),
+  name: taskName,
+  ...taskFields,
   parentRef: clientRef.optional(),
   parentTaskId: id.optional(),
-  dependencies: z.array(taskDependency).optional(),
+  dependencies: z.array(newGoalTaskDependency(clientRef)).optional(),
   attribution: z.strictObject({ phaseRef: clientRef.optional(), milestoneRef: clientRef.optional() }).optional()
     .describe("For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution."),
 }).refine(({ parentRef, parentTaskId, attribution }) =>
@@ -107,14 +95,15 @@ const goalLifecycle = [
   { action: "resume", description: "Propose resuming a paused goal for Web review.", schema: goalResumeResponse },
   { action: "cancel", description: "Propose cancelling an active or paused goal for Web review.", schema: goalCancelResponse },
 ];
+const updateMilestoneResponses = {
+  200: z.looseObject({ outcome: z.literal("APPLIED"), milestone: milestoneResponse }),
+  202: pendingOutcome(milestonePostponeResponse),
+};
 const milestoneLifecycle = [
   { action: "pause", description: "Propose pausing an unachieved milestone for Web review.", schema: milestonePauseResponse },
   { action: "resume", description: "Propose resuming a paused milestone for Web review.", schema: milestoneResumeResponse },
   { action: "cancel", description: "Propose cancelling an unachieved or paused milestone for Web review.", schema: milestoneCancelResponse },
 ];
-
-const pendingOutcome = <S extends z.ZodType>(schema: S) =>
-  z.looseObject({ outcome: z.literal("PENDING_CHANGE"), pendingChange: schema });
 
 export function registerGoalTools(server: McpServer) {
   registerReadTool(server, "list_goals", {
@@ -162,19 +151,20 @@ export function registerGoalTools(server: McpServer) {
   });
 
   for (const { action, description, schema } of goalLifecycle) {
+    const response = pendingOutcome(schema);
     registerWriteTool(server, `${action}_goal`, {
       description,
-      inputSchema: z.strictObject({ goalId: id, baseVersion, ...proposal }),
+      inputSchema: z.strictObject({ goalId: id, baseVersion, ...proposalMetadata }),
       outcome: "wrapped",
       request: ({ goalId, ...body }) => ({
-        path: `/api/goals/${goalId}/${action}`, method: "POST", body, responses: { 202: pendingOutcome(schema) },
+        path: `/api/goals/${goalId}/${action}`, method: "POST", body, responses: { 202: response },
       }),
     });
   }
 
   registerWriteTool(server, "change_goal_route", {
     description: "Propose major route edits together for Web review. Each edit takes the field block named by its kind.",
-    inputSchema: z.strictObject({ goalId: id, baseVersion, edits: z.array(routeEdit).min(1), ...proposal }),
+    inputSchema: z.strictObject({ goalId: id, baseVersion, edits: z.array(routeEdit).min(1), ...proposalMetadata }),
     request: ({ goalId, ...body }) => ({
       path: `/api/goals/${goalId}/route-changes`, method: "POST", body, responses: { 202: routeChangeResponse },
     }),
@@ -205,7 +195,7 @@ export function registerGoalTools(server: McpServer) {
   registerWriteTool(server, "switch_phase", {
     description: "Propose completion and/or start of phases for Web review. Supply both ID lists (one may be empty) and the goal's baseVersion.",
     inputSchema: z.strictObject({
-      goalId: id, baseVersion, completePhaseIds: z.array(id), startPhaseIds: z.array(id), ...proposal,
+      goalId: id, baseVersion, completePhaseIds: z.array(id), startPhaseIds: z.array(id), ...proposalMetadata,
     }),
     request: ({ goalId, ...body }) => ({
       path: `/api/goals/${goalId}/phase-switches`, method: "POST", body, responses: { 202: phaseSwitchResponse },
@@ -223,7 +213,7 @@ export function registerGoalTools(server: McpServer) {
   registerWriteTool(server, "update_milestone", {
     description: "Update ordinary milestone properties. Postponing or clearing an existing date must be the only business change and requires Web review. Use proposal metadata only for postponement.",
     inputSchema: z.strictObject({
-      milestoneId: id, baseVersion, ...milestoneFields, name: name.optional(), expectedDate: optionalDate, ...proposal,
+      milestoneId: id, baseVersion, ...milestoneFields, name: name.optional(), expectedDate: optionalDate, ...proposalMetadata,
     }).refine(({ name, description, conditions, expectedDate, aiNote, supersedesPendingChangeId }) => {
       if (aiNote !== undefined || supersedesPendingChangeId !== undefined) {
         return expectedDate !== undefined && name === undefined && description === undefined && conditions === undefined;
@@ -237,20 +227,18 @@ export function registerGoalTools(server: McpServer) {
       path: `/api/milestones/${milestoneId}`,
       method: "PATCH",
       body,
-      responses: {
-        200: z.looseObject({ outcome: z.literal("APPLIED"), milestone: milestoneResponse }),
-        202: pendingOutcome(milestonePostponeResponse),
-      },
+      responses: updateMilestoneResponses,
     }),
   });
 
   for (const { action, description, schema } of milestoneLifecycle) {
+    const response = pendingOutcome(schema);
     registerWriteTool(server, `${action}_milestone`, {
       description,
-      inputSchema: z.strictObject({ milestoneId: id, baseVersion, ...proposal }),
+      inputSchema: z.strictObject({ milestoneId: id, baseVersion, ...proposalMetadata }),
       outcome: "wrapped",
       request: ({ milestoneId, ...body }) => ({
-        path: `/api/milestones/${milestoneId}/${action}`, method: "POST", body, responses: { 202: pendingOutcome(schema) },
+        path: `/api/milestones/${milestoneId}/${action}`, method: "POST", body, responses: { 202: response },
       }),
     });
   }

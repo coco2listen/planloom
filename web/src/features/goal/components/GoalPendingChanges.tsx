@@ -3,9 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Badge } from '../../../components/reui/badge';
 import { Button } from '../../../components/ui/button';
 import { Textarea } from '../../../components/ui/textarea';
-import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { usePendingChangeReview } from '../../pendingchange/api/pending-changes';
+import { usePendingReviewSession } from '../../pendingchange/hooks/usePendingReviewSession';
 import type { PendingChangeAction } from '../../pendingchange/types/pending-change';
 import { historyDate } from '../../audit/components/history-display';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
@@ -94,18 +92,30 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
   onResult: (result: GoalPendingChange) => void;
   onLockChange: (locked: boolean) => void;
 }) {
-  const api = usePendingChangeReview<GoalPendingChange>(change.pendingChangeId);
   const disconnected = useServiceUnavailable();
-  const key = useIdempotencyKey();
   const reasonId = useId();
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [projection, setProjection] = useState<ReviewProjection>();
-  const [busy, setBusy] = useState<PendingChangeAction | 'READ'>();
-  const [error, setError] = useState<unknown>();
-  const [readback, setReadback] = useState<'needed' | 'failed'>();
-  const inProgress = useRef(false);
+  const review = usePendingReviewSession<GoalPendingChange>(change.pendingChangeId, {
+    readOnly: disconnected, readResolvedConflict: true, beforeSubmit: () => setProjection(undefined),
+    captureFocus: () => {
+      if (panel.current?.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
+      return false;
+    },
+    onResult: (response, operation) => {
+      if (response.status === 'PENDING') {
+        setProjection({ previous: change, latest: response, from: operation === 'READ' ? 'READ' : 'REVALIDATE' });
+      } else {
+        setProjection(undefined);
+        onResult(response);
+      }
+      setRejecting(false);
+    },
+  });
+  const { busy, error, read } = review;
+  const readback = review.readFailed ? 'failed' : review.uncertain ? 'needed' : undefined;
   const fresh = projection?.previous === change ? projection : undefined;
   const current = fresh?.latest ?? change;
   const pending = current.status === 'PENDING';
@@ -129,61 +139,9 @@ function GoalPendingChangePanel({ panel, change, listed, phases, milestones, onC
   }, [rejecting, canReject]);
   useOnServiceRecovery(() => { if (needsRead) void read(); });
 
-  function accept(response: GoalPendingChange, from: ReviewProjection['from']) {
-    if (response.status === 'PENDING') setProjection({ previous: change, latest: response, from });
-    else {
-      setProjection(undefined);
-      onResult(response);
-    }
-    setError(undefined);
-    setReadback(undefined);
-    setRejecting(false);
-    api.refresh();
-  }
-
-  async function submit(action: PendingChangeAction) {
-    if (inProgress.current || disabled || !current.allowedActions.includes(action) ||
-      (mustRevalidate && action !== 'REVALIDATE')) return;
-    inProgress.current = true;
-    if (panel.current?.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
-    setBusy(action);
-    setError(undefined);
-    setProjection(undefined);
-    try {
-      const requestReason = action === 'REJECT' ? reason.trim() : '';
-      const response = await api.review(action, requestReason, key.headers([action, requestReason]).headers);
-      accept(response, 'REVALIDATE');
-      key.clear();
-    } catch (failure) {
-      if (failure instanceof TransportError && failure.uncertain) setReadback('needed');
-      else if (failure instanceof ProblemError && failure.problem.code === 'PENDING_CHANGE_RESOLVED') {
-        await readResult();
-      } else setError(failure);
-    } finally {
-      inProgress.current = false;
-      setBusy(undefined);
-    }
-  }
-
-  async function readResult() {
-    try {
-      accept(await api.read(), 'READ');
-    } catch {
-      setReadback('failed');
-    }
-  }
-
-  async function read() {
-    if (inProgress.current || disconnected) return;
-    inProgress.current = true;
-    if (panel.current?.contains(document.activeElement)) panel.current.focus({ preventScroll: true });
-    setBusy('READ');
-    try {
-      await readResult();
-    } finally {
-      inProgress.current = false;
-      setBusy(undefined);
-    }
+  function submit(action: PendingChangeAction) {
+    if (disabled || !current.allowedActions.includes(action) || (mustRevalidate && action !== 'REVALIDATE')) return;
+    return review.submit(action, action === 'REJECT' ? reason.trim() : '');
   }
 
   const currentMilestone = current.changeType === 'MILESTONE_POSTPONE'

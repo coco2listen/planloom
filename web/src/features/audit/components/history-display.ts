@@ -96,7 +96,7 @@ function valueText(value: HistoryFieldValue | null): string {
     case 'DATE': return value.date;
     case 'INSTANT': return historyDate(value.instant);
     case 'ENUM': return values[value.enumValue] ?? value.enumValue;
-    case 'TIME_RANGE': return value.timeRange.start + ' → ' + value.timeRange.end;
+    case 'TIME_RANGE': return value.timeRange.startAt + ' → ' + value.timeRange.endAt;
     case 'DISPOSITION': return value.disposition.kind;
     case 'REFERENCE': return historyReference(value.reference);
     case 'REFERENCE_LIST': return value.references.map(historyReference).join('、') || '无';

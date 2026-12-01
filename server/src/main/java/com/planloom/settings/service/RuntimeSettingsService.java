@@ -24,9 +24,10 @@ public interface RuntimeSettingsService {
     /**
      * 读取 Web 页面的公共顶栏状态。
      *
+     * @param includeRunningTimer 是否包含全局计时修订标识
      * @return 初始化状态、可用时的当前业务日期及顶栏计数
      */
-    public AppShellVO appShell();
+    public AppShellVO appShell(boolean includeRunningTimer);
 
     /**
      * 以当前业务时刻查询可选时区偏移，并为各时区生成中文显示名。

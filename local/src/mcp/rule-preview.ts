@@ -1,12 +1,9 @@
 import { z } from "zod/v4";
 import { goalStatus } from "./goal-status.js";
-import { date, id, text, timestamp } from "./schemas.js";
+import { date, id, text } from "./schemas.js";
 
-export const lastChange = z.looseObject({
-  channel: z.enum(["WEB", "MCP", "SYSTEM"]),
-  clientLabel: z.string().nullable(),
-  changedAt: timestamp,
-});
+export { lastChange } from "../protocol/pending-change.js";
+
 const previewReference = z.looseObject({ id, name: text.nullable(), deleted: z.boolean() });
 const goalReference = previewReference.extend({ type: z.literal("GOAL") });
 const ruleReference = previewReference.extend({ type: z.literal("RULE") });

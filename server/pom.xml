@@ -14,6 +14,7 @@
   <version>${revision}</version>
   <properties>
     <revision>0.1.0</revision>
+    <planloom.build.directory>${project.basedir}/target</planloom.build.directory>
     <jackson-nullable.version>0.2.13</jackson-nullable.version>
     <swagger-annotations.version>2.2.53</swagger-annotations.version>
     <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
@@ -96,6 +97,7 @@
     </dependency>
   </dependencies>
   <build>
+    <directory>${planloom.build.directory}</directory>
     <resources>
       <resource>
         <directory>src/main/resources</directory>

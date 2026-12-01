@@ -8,7 +8,9 @@ import com.planloom.decision.model.enums.LinkTargetType;
 import com.planloom.decision.model.vo.DecisionListVO;
 import com.planloom.decision.model.vo.DecisionVO;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -54,7 +56,18 @@ public interface DecisionService {
      * @param id 待删除的对象标识
      * @return 需要移除关联的决策标识
      */
-    public List<Long> linkedDecisions(LinkTargetType type, long id);
+    default List<Long> linkedDecisions(LinkTargetType type, long id) {
+        DeletedTarget target = new DeletedTarget(type, id);
+        return linkedDecisions(List.of(target)).getOrDefault(target, List.of());
+    }
+
+    /**
+     * 按删除目标批量读取关联，组内按决策标识排序。
+     *
+     * @param targets 同时检查的对象
+     * @return 有关联的对象及相应决策标识
+     */
+    Map<DeletedTarget, List<Long>> linkedDecisions(Collection<DeletedTarget> targets);
 
     /**
      * 解除决策关联并为受影响决策记录字段修订。

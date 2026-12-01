@@ -5,6 +5,7 @@ import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.config.RoutingDataSource;
+import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.service.PhaseGraphService;
 import jakarta.servlet.http.Cookie;
@@ -75,6 +76,8 @@ class GoalTransactionTest {
     private static final String GOALS = "/api/goals";
     /** 规则列表端点。 */
     private static final String RULES = "/api/rules";
+    /** 删除预览的残留文本匹配列表。 */
+    private static final String RESIDUE_MATCHES = "/residue/matches";
     /** 规则列表包含停用状态的查询参数。 */
     private static final String INCLUDE_DISABLED = "includeDisabled";
     /** 列表响应中的条目字段。 */
@@ -92,7 +95,7 @@ class GoalTransactionTest {
     /** 阶段聚合查询的 SQL 片段。 */
     private static final String PHASE_READ_SQL = "from phase where";
     /** 完整阶段图校验的 Mapper 方法。 */
-    private static final String PHASE_GRAPH_QUERY = "com.planloom.goal.mapper.GoalMapper.findPrecedenceCycle";
+    private static final String PHASE_GRAPH_QUERY = "com.planloom.goal.mapper.GoalMapper.findEditedPrecedenceCycle";
 
     @TempDir
     static Path root;
@@ -110,6 +113,8 @@ class GoalTransactionTest {
     PlatformTransactionManager transactions;
     @Autowired
     PhaseGraphService graphs;
+    @Autowired
+    GoalMapper goalMapper;
     private String bearer;
 
     @DynamicPropertySource
@@ -149,11 +154,130 @@ class GoalTransactionTest {
             """.strip());
     }
 
+    @Test
+    void deletionPreviewReadsReferencesOnceForTheWholeRoute() throws Exception {
+        List<String> observations = new ArrayList<>();
+        for (int count : List.of(1, ROUTE_SIZE)) {
+            ObjectNode input = json.createObjectNode().put("name", "整条路线的删除预览 " + count);
+            ArrayNode phases = input.putArray("phases");
+            for (int index = 0; index < count; index++) {
+                phases.addObject().put("clientRef", "p" + index).put("name", "阶段 " + index);
+            }
+            String goal = data(send(create("deletion-preview-size-" + count, input.toString())))
+                .path("goal").path("goal").path("goalId").asString();
+            MockHttpServletRequestBuilder preview =
+                webPost(GOALS + "/" + goal + "/deletion-preview", "inspect-" + count);
+            Sample<MvcResult> result = sql.measure(() -> send(preview),
+                statement -> statement.startsWith("select") || statement.startsWith("with"));
+            JsonNode body = data(result.response());
+            observations.add("HTTP " + result.response().getResponse().getStatus() + "，"
+                + body.path("phases").size() + " 个阶段，可删除 " + body.path("deletable").asBoolean()
+                + "，读取语句 " + result.statements());
+        }
+        assertThat(String.join("\n", observations)).isEqualTo("""
+            HTTP 200，1 个阶段，可删除 true，读取语句 34
+            HTTP 200，24 个阶段，可删除 true，读取语句 34
+            """.strip());
+    }
+
+    @Test
+    void deletionPreviewChecksTheDirectTargetBeforeReadingStoredJson() throws Exception {
+        String target = goalForPending("damaged-preview-direct");
+        String unrelated = goalForPending("damaged-preview-unrelated");
+        sqlite("""
+            INSERT INTO pending_change(id, target_type, target_id, change_type, payload, preview,
+              bound_versions, status, proposed_operation_id, created_at)
+            SELECT 90170011, 'GOAL', %s, 'ROUTE_CHANGE', '{}', 'broken json', '{}', 'PENDING', min(id), 0
+            FROM operation_record
+            """.formatted(target));
+        try {
+            MvcResult direct = send(webPost(GOALS + "/" + target + "/deletion-preview", "inspect-direct"));
+            MvcResult other = send(webPost(GOALS + "/" + unrelated + "/deletion-preview", "inspect-other"));
+            JsonNode blocker = data(direct).path("blockers").path(0);
+            assertThat(String.join("\n",
+                "主目标 " + direct.getResponse().getStatus() + " " + blocker.path("kind").asString(),
+                "其他目标 " + other.getResponse().getStatus() + " " + code(other))).isEqualTo("""
+                    主目标 200 PENDING_CHANGES
+                    其他目标 500 INTERNAL_ERROR
+                    """.strip());
+        } finally {
+            sqlite("DELETE FROM pending_change WHERE id = 90170011");
+        }
+    }
+
+    @Test
+    void externallyCommittedGoalIsVisibleOnBothPreviouslyReadFilters() throws Exception {
+        long id = data(send(create("external-read-snapshot", "{\"name\":\"快照查询旧名称\"}")))
+            .path("goal").path("goal").path("goalId").asLong();
+        String oldName = "快照查询旧名称";
+        String newName = "快照查询新名称";
+        List<String> before = goalNamesForQueries(oldName, newName);
+        sqlite("UPDATE goal SET name='快照查询新名称' WHERE id=" + id);
+        List<String> after = goalNamesForQueries(oldName, newName);
+        assertThat(List.of(before, after).toString()).isEqualTo("[[[快照查询旧名称], []], [[], [快照查询新名称]]]");
+    }
+
+    private List<String> goalNamesForQueries(String... filters) throws Exception {
+        List<String> names = new ArrayList<>();
+        for (String name : filters) {
+            JsonNode rows = data(send(get(GOALS).param("q", name))).path(ITEMS);
+            names.add(rows.valueStream().map(item -> item.path("name").asString()).toList().toString());
+        }
+        return names;
+    }
+
+    @Test
+    void deletionShowsBothHistoricalExecutionNamesAndIgnoresSnapshotOnlyFields() throws Exception {
+        String goal = data(send(create("retained-execution-text", "{\"name\":\"残留字段名称\"}")))
+            .path("goal").path("goal").path("goalId").asString();
+        sqlite("""
+            INSERT INTO field_revision(id, operation_id, entity_type, entity_id, entity_version, field_name, new_value)
+            SELECT 90171200 + r.n, (SELECT min(id) FROM operation_record), r.type, 90171210, 1, r.field,
+              json_quote('提到残留字段名称 ' || r.n)
+            FROM (SELECT 1 AS n, 'PLAN_ITEM' AS type, 'note' AS field
+              UNION ALL SELECT 2, 'PLAN_ITEM_EXECUTION', 'executionPosition'
+              UNION ALL SELECT 3, 'PLAN_VERSION_ITEM', 'lifeTitle'
+              UNION ALL SELECT 4, 'TASK', 'note') r
+            """);
+        try {
+            MvcResult result = send(webPost(GOALS + "/" + goal + "/deletion-preview", "inspect-retained-text"));
+            List<String> observed = new ArrayList<>();
+            for (JsonNode match : data(result).at(RESIDUE_MATCHES)) {
+                observed.add(match.path("entityType").asString() + " " + match.path("field").asString()
+                    + " " + match.path("snippet").asString());
+            }
+            assertThat(String.join("\n", observed)).isEqualTo("""
+                FIELD_REVISION note.after 提到残留字段名称 1
+                FIELD_REVISION executionPosition.after 提到残留字段名称 2
+                """.strip());
+        } finally {
+            sqlite("DELETE FROM field_revision WHERE id BETWEEN 90171201 AND 90171204");
+        }
+    }
+
     @BeforeEach
     void setup() throws Exception {
         Path home = Path.of(environment.getRequiredProperty("PLANLOOM_HOME"));
         IsolatedWorkspace.setInitialBoundary(home.resolve("Planloom"), "UTC", "04:00");
         bearer = Files.readString(home.resolve("mcp-token")).strip();
+    }
+
+    @Test
+    void cycleWitnessSelectsSmallestCyclicStageAndSortedEqualLengthPath() {
+        long goal = 1L;
+        List<PhasePrecedence> edges = List.of(
+            new PhasePrecedence(goal, 8L, 8L),
+            new PhasePrecedence(goal, 3L, 7L),
+            new PhasePrecedence(goal, 7L, 3L),
+            new PhasePrecedence(goal, 1L, 3L),
+            new PhasePrecedence(goal, 3L, 5L),
+            new PhasePrecedence(goal, 5L, 3L));
+        assertThat(String.join("\n",
+            goalMapper.findPrecedenceCycle(goal, edges, List.of()),
+            goalMapper.findPrecedenceCycle(goal, edges.reversed(), List.of()))).isEqualTo("""
+                3,5,3
+                3,5,3
+                """.strip());
     }
 
     @Test
@@ -167,6 +291,8 @@ class GoalTransactionTest {
             statement -> writeDetails.add(mode(statement)));
         JsonNode shortRoute = data(written.response()).path("goal");
         String shortId = shortRoute.path("goal").path("goalId").asString();
+
+        String smallRead = measureRead(shortId, false);
 
         ObjectNode longInput = json.createObjectNode().put("name", "长路线").put("deadlineDate", "2026-11-19");
         ArrayNode phases = longInput.putArray("phases");
@@ -182,7 +308,6 @@ class GoalTransactionTest {
         long phaseA = longCreated.path("idMappings").path(0).path("id").asLong();
         long phaseB = longCreated.path("idMappings").path(1).path("id").asLong();
 
-        String smallRead = measureRead(shortId, false);
         String largeRead = measureRead(Long.toString(longId), true);
         String nextDay =
             data(send(get(GOALS + "/" + longId))).path("goal").path("deadlineHint").path("kind").asString();

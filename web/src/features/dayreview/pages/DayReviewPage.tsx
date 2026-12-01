@@ -7,7 +7,7 @@ import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
 import { TransportError } from '../../../lib/http';
 import { DateBar } from '../../dayplan/components/DayFrame';
-import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
+import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal, displayWeekday } from '../../../lib/business-time';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
 import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
@@ -175,8 +175,7 @@ function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReview
   const today = relation === 'TODAY';
   const localEnd = formatLocal(day.endAt, zoneId);
   const [, month, dayOfMonth] = businessDate.split('-').map(Number);
-  const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' })
-    .format(new Date(businessDate + 'T12:00:00Z'));
+  const weekday = displayWeekday(businessDate);
   const timerCount = pendingChecks.filter(check => check.kind === 'RUNNING_TIMER').length;
   const inProgressCount = pendingChecks.length - timerCount;
   const pending = [

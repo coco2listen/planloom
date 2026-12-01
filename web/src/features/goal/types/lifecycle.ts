@@ -1,4 +1,5 @@
-import type { GoalStatus, Reference, milestoneStatuses } from './goal';
+import type { Reference } from './goal';
+import type { GoalImpactBase, MilestoneImpactBase } from '../../../../../local/src/protocol/goal-proposals.js';
 
 export const lifecycleActions = { PAUSE: '暂停', RESUME: '恢复', CANCEL: '取消' } as const;
 
@@ -26,36 +27,15 @@ export interface LifecycleTarget {
   version: number;
 }
 
-interface PendingChangeInvalidation {
-  pendingChangeId: string;
-  changeType: keyof typeof goalPendingChangeLabels;
-  target: Reference & { type: 'GOAL' | 'MILESTONE'; deleted: boolean };
-}
+type Invalidation = NonNullable<GoalImpactBase['pendingChangeInvalidations']>[number];
+type PendingChangeInvalidation = Omit<Invalidation, 'changeType'> & { changeType: keyof typeof goalPendingChangeLabels };
 
-interface StatusImpact {
-  previewBasis: string;
-  tasksLosingSchedulability: Reference[];
-  tasksRegainingSchedulability: Reference[];
-  pendingChangesToInvalidate: Reference[];
+export interface GoalStatusImpact extends Omit<GoalImpactBase, 'pendingChangeInvalidations'> {
   pendingChangeInvalidations?: PendingChangeInvalidation[];
-  sharedTasksStillSchedulable?: Reference[];
 }
 
-export interface GoalStatusImpact extends StatusImpact {
-  goal: Reference;
-  fromStatus: GoalStatus;
-  toStatus: GoalStatus;
-  activePhases: Reference[];
-  openMilestones: Reference[];
-  sharedTasksStillSchedulableCount: number;
-  readOnlyObjects?: (Reference & { type: 'PHASE' | 'MILESTONE' | 'OUTCOME_EVIDENCE'; deleted: boolean })[];
-}
-
-export interface MilestoneStatusImpact extends StatusImpact {
-  milestone: Reference;
-  fromStatus: keyof typeof milestoneStatuses;
-  toStatus: keyof typeof milestoneStatuses;
-  exitConditionsReferencing: Reference[];
+export interface MilestoneStatusImpact extends Omit<MilestoneImpactBase, 'pendingChangeInvalidations'> {
+  pendingChangeInvalidations?: PendingChangeInvalidation[];
 }
 
 export type LifecycleImpact = GoalStatusImpact | MilestoneStatusImpact;

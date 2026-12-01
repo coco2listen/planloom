@@ -63,7 +63,7 @@ public class RulePreviewReferences {
             .stream().collect(Collectors.toMap(ReferencedGoal::goalId, Function.identity()));
         List<Long> missing = goalIds.stream().filter(id -> !current.containsKey(id)).toList();
         Set<Long> deleted = missing.isEmpty() ? Set.of() : Set.copyOf(mapper.deletedGoals(missing));
-        Map<Long, String> rules = ruleIds.isEmpty() ? Map.of() : mapper.findByIds(List.copyOf(ruleIds)).stream()
+        Map<Long, String> rules = ruleIds.isEmpty() ? Map.of() : mapper.selectByIds(ruleIds).stream()
             .collect(Collectors.toMap(Rule::id, Rule::body));
         return proposals.stream().map(proposal -> type.cast(project(proposal, ref -> {
             if (ref.type() != RefTargetType.RULE) {

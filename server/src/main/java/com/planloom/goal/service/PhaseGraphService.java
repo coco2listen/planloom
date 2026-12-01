@@ -35,7 +35,7 @@ public class PhaseGraphService {
         if (added.isEmpty()) {
             return;
         }
-        String cycle = mapper.findPrecedenceCycle(goalId, added);
+        String cycle = mapper.findPrecedenceCycle(goalId, added, List.of());
         if (cycle != null) {
             throw cycleError(cycle);
         }

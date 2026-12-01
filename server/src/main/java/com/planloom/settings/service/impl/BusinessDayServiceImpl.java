@@ -1,5 +1,7 @@
 package com.planloom.settings.service.impl;
 
+import com.planloom.config.ReadSnapshotCache;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
@@ -28,6 +30,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -53,6 +56,12 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDayServiceImpl implements BusinessDayService {
+    /** 区分唯一命中和存量重叠区间所需的记录数。 */
+    private static final int OVERLAPPING_INTERVALS = 2;
+    private static final long UTC_DAY_MILLIS = TimeUnit.DAYS.toMillis(1);
+
+    private final ReadSnapshotCache<LocalDate, List<BusinessDay>> recentDays;
+    private final ReadSnapshotCache<LocalDate, List<DayBoundarySetting>> recentSettings;
     private final ScheduleTemplateVersionMapper versions;
     private final ScheduleExceptionMapper exceptions;
     private final Clock clock;
@@ -67,12 +76,12 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     @Override
     public LocalDate currentDate(Instant now) {
         long instant = now.toEpochMilli();
-        BusinessDay existing = days.selectOne(Wrappers.<BusinessDay>query()
-            .le("start_at", instant).gt("end_at", instant));
+        LocalDate utcDate = now.atZone(ZoneOffset.UTC).toLocalDate();
+        BusinessDay existing = storedAt(utcDate, instant);
         if (existing != null) {
             return LocalDate.parse(existing.getBusinessDate());
         }
-        List<DayBoundarySetting> configs = configurations();
+        List<DayBoundarySetting> configs = recentSettings.read(utcDate, utcDate, this::configurations);
         LocalDate date = now.atZone(ZoneId.of(configs.getLast().getZoneId())).toLocalDate();
         while (now.isBefore(calculated(date, configs).start())) {
             date = date.minusDays(1);
@@ -81,6 +90,23 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             date = date.plusDays(1);
         }
         return date;
+    }
+
+    private BusinessDay storedAt(LocalDate utcDate, long instant) {
+        if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()
+            && instant >= Long.MIN_VALUE + UTC_DAY_MILLIS && instant <= Long.MAX_VALUE - UTC_DAY_MILLIS) {
+            List<BusinessDay> rows = recentDays.read(utcDate, utcDate, () -> days.selectList(
+                Wrappers.<BusinessDay>query()
+                    .lt("start_at", utcDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+                    .gt("end_at", utcDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())));
+            List<BusinessDay> matched =
+                rows.stream().filter(row -> row.getStartAt() <= instant && row.getEndAt() > instant)
+                    .limit(OVERLAPPING_INTERVALS).toList();
+            if (matched.size() < OVERLAPPING_INTERVALS) {
+                return matched.isEmpty() ? null : matched.getFirst();
+            }
+        }
+        return days.selectOne(Wrappers.<BusinessDay>query().le("start_at", instant).gt("end_at", instant));
     }
 
     @Override
@@ -169,6 +195,11 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     @Override
+    public BusinessDayVO businessDay(LocalDate date, Instant now, boolean scheduleConfigured) {
+        return view(day(date), now, scheduleConfigured);
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public BusinessDayVO freeze(LocalDate date) {
         return view(fix(date), clock.instant());
@@ -191,6 +222,13 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     private BusinessDayVO view(Day day, Instant now) {
+        return view(day, now, versions.exists(Wrappers.<ScheduleTemplateVersion>query()
+            .eq("superseded", false).lt("effective_at", day.end().toEpochMilli()))
+            || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(),
+                day.end().toEpochMilli()));
+    }
+
+    private static BusinessDayVO view(Day day, Instant now, boolean scheduleConfigured) {
         DayRelation relation = now.isBefore(day.start()) ? DayRelation.FUTURE
             : now.isBefore(day.end()) ? DayRelation.TODAY : DayRelation.PAST;
         ArrayList<DayAction> allowed = new ArrayList<>();
@@ -214,10 +252,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             day.end().atZone(day.zone()).toOffsetDateTime(),
             relation == DayRelation.PAST,
             relation,
-            versions.exists(Wrappers.<ScheduleTemplateVersion>query()
-                .eq("superseded", false).lt("effective_at", day.end().toEpochMilli()))
-                || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(),
-                    day.end().toEpochMilli()),
+            scheduleConfigured,
             day.start().atZone(day.zone()).toOffsetDateTime(),
             day.zone().getId());
     }

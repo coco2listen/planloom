@@ -7,6 +7,8 @@ import com.planloom.audit.mapper.EntityHistoryMapper.Cursor;
 import com.planloom.audit.mapper.EntityHistoryMapper.DeletionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.EvidenceRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.OperationRow;
+import com.planloom.audit.mapper.EntityHistoryMapper.OperationQuery;
+import com.planloom.audit.mapper.EntityHistoryMapper.OperationSource;
 import com.planloom.audit.mapper.EntityHistoryMapper.ProposalRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.ReferenceTable;
 import com.planloom.audit.mapper.EntityHistoryMapper.ReviewPassRow;
@@ -46,7 +48,6 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -88,11 +89,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         if (mapper.deletions(List.of(one(scope.type(), id))).stream().anyMatch(row -> row.field() == null)) {
             throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "该对象已永久删除");
         }
-        long total = mapper.revisionTotal(scope.entries(), FIELDS, scope.parent(), scope.revisionTypes())
-            + (scope.proposes() ? mapper.proposalTotal(scope.proposalScope(), OPERATIONS) : 0)
-            + (scope.ownsDeletions() ? mapper.deletionTotal(scope.type(), id) : 0)
-            + (scope.sequences().isEmpty() ? 0 : mapper.reviewPassTotal(scope.sequences()))
-            + (scope.includesCorrections() ? mapper.correctionTotal(scope.type(), id) : 0);
+        OperationQuery query = scope.query();
+        long total = scope.sources().stream().mapToLong(source -> mapper.operationTotal(source, query)).sum();
         if (total == 0 && mapper.names(table(scope.type()), List.of(id)).isEmpty()) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到对象或变更历史");
         }
@@ -134,19 +132,10 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     }
 
     private PageRows load(Scope scope, Cursor before, int limit) {
-        List<OperationRow> revisions = mapper.revisionOperations(scope.entries(), FIELDS, scope.parent(),
-            scope.revisionTypes(), before, limit + 1);
-        List<OperationRow> proposals = scope.proposes()
-            ? mapper.proposalOperations(scope.proposalScope(), OPERATIONS, before, limit + 1) : List.of();
-        List<OperationRow> deletions = scope.ownsDeletions()
-            ? mapper.deletionOperations(scope.type(), scope.id(), before, limit + 1) : List.of();
-        List<OperationRow> passes = scope.sequences().isEmpty() ? List.of()
-            : mapper.reviewPassOperations(scope.sequences(), before, limit + 1);
-        List<OperationRow> corrections = scope.includesCorrections()
-            ? mapper.correctionOperations(scope.type(), scope.id(), before, limit + 1) : List.of();
-        List<OperationRow> rows = Stream.of(revisions, proposals, deletions, passes, corrections)
-            .flatMap(List::stream).distinct()
-            .sorted(ORDER).limit((long)limit + 1).toList();
+        OperationQuery query = scope.query();
+        List<OperationRow> rows = scope.sources().stream()
+            .flatMap(source -> mapper.operations(source, query, before, limit + 1).stream())
+            .distinct().sorted(ORDER).limit((long)limit + 1).toList();
         return new PageRows(rows.stream().limit(limit).toList(), rows.size() > limit);
     }
 
@@ -463,6 +452,29 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         List<ScopeEntry> proposalScope() {
             return entries.stream().filter(group -> group.type() == type || group.type() == RefTargetType.MILESTONE)
                 .toList();
+        }
+
+        List<OperationSource> sources() {
+            List<OperationSource> result = new ArrayList<>();
+            result.add(OperationSource.REVISION);
+            if (proposes()) {
+                result.add(OperationSource.PROPOSAL);
+            }
+            if (ownsDeletions()) {
+                result.add(OperationSource.DELETION);
+            }
+            if (!sequences.isEmpty()) {
+                result.add(OperationSource.REVIEW_PASS);
+            }
+            if (includesCorrections()) {
+                result.add(OperationSource.CORRECTION);
+            }
+            return result;
+        }
+
+        OperationQuery query() {
+            return new OperationQuery(type, id, entries, proposalScope(), sequences, parent(), FIELDS, revisionTypes(),
+                OPERATIONS);
         }
 
         List<String> revisionTypes() {

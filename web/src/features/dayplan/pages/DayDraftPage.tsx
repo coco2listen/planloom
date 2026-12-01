@@ -168,8 +168,8 @@ export function DayDraftPage({ date }: { date: string }) {
       </>}</div>,
       submit: async (data, key) => {
         const headers = idempotencyHeaders(key);
-        if (!publish) return api.rejectDraft(draftId, rejectPayload(data), headers);
-        const { data: { data: result } } = await api.publishDraft(draftId, publishPayload, headers);
+        if (!publish) return api.rejectDraft(draftId).write(rejectPayload(data), headers);
+        const { data: { data: result } } = await api.publishDraft(draftId).write(publishPayload, headers);
         try {
           await verifyPublication(result);
         } catch (cause) {
@@ -179,14 +179,14 @@ export function DayDraftPage({ date }: { date: string }) {
       readResult: async (data, key) => {
         const headers = idempotencyHeaders(key);
         if (!publish) {
-          const result = (await api.readRejectDraftResult(draftId, rejectPayload(data), headers)).data.data;
+          const result = (await api.rejectDraft(draftId).receipt(rejectPayload(data), headers)).data.data;
           if (!result) return false;
           if (result.draftId !== draftId || result.businessDate !== date || result.status !== 'REJECTED') {
             throw new Error('草稿的拒绝结果还无法核实，请重新读取。');
           }
           return true;
         }
-        const result = (await api.readPublishDraftResult(draftId, publishPayload, headers)).data.data;
+        const result = (await api.publishDraft(draftId).receipt(publishPayload, headers)).data.data;
         if (!result) return false;
         await verifyPublication(result);
         return true;
