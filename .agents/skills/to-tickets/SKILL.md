@@ -10,6 +10,8 @@ Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet ver
 
 The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
 
+Read the [issue tracker configuration](../../../docs/agents/issue-tracker.md) before drafting. If the user asks to file their own request directly, follow that configuration’s direct-request rules and stop after recording it.
+
 ## Process
 
 ### 1. Gather context
