@@ -3,6 +3,7 @@ package com.planloom.execution.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import java.util.List;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -40,4 +41,13 @@ public interface ExecutionSegmentMapper extends BaseMapper<ExecutionSegment> {
         """)
     public List<ExecutionSegment> overlaps(@Param("start") long start, @Param("end") Long end,
         @Param("excludedId") Long excludedId);
+
+    /**
+     * 预留通知发送机会，在系统调用失败或时钟回拨后仍维持每项最多一次。
+     *
+     * @param key 带执行对象类型的标识
+     * @return 新增的记录条数
+     */
+    @Insert("INSERT INTO execution_deadline_notice (carrier_key) VALUES (#{key}) ON CONFLICT DO NOTHING")
+    public int claimDeadlineNotice(@Param("key") String key);
 }
