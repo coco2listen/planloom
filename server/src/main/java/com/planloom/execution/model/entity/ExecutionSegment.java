@@ -25,6 +25,8 @@ public class ExecutionSegment {
     private Long startedAt;
     private Long endedAt;
     private Boolean timerPaused;
+    private Long timerDeadlineAt;
+    private Long timerStoppedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long voidedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)

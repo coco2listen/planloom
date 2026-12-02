@@ -203,6 +203,18 @@ public interface ExecutionService {
         long operation, Instant now);
 
     /**
+     * 只撤回该次达标写入且尚未重新修改的执行结果。已结束的计时保留。
+     *
+     * @param planItem 承载记录是否为计划项
+     * @param id 承载记录标识
+     * @param originalOperation 写入达标的操作标识
+     * @param operation 撤销达标的操作标识
+     * @param now 撤销时刻
+     */
+    public void undoReviewCarrierCompletion(boolean planItem, long id, long originalOperation,
+        long operation, Instant now);
+
+    /**
      * 使用活动版本修改关联任务的计划外活动处置意愿。
      *
      * @param id 活动标识

@@ -5,7 +5,26 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
-test.use({ initialClock: '2026-11-18T04:00:00Z' });
+test.use({ initialClock: '2026-11-18T04:00:00Z', traceDeadlineChecks: true });
+
+async function observe<T>(sample: () => Promise<T | undefined>): Promise<T> {
+  const until = Date.now() + 10_000;
+  for (;;) {
+    const observed = await sample();
+    if (observed !== undefined) return observed;
+    if (Date.now() >= until) throw new Error('等待通知检查结果超时');
+    await delay(100);
+  }
+}
+
+function deadlineChecks(log: string) {
+  return async (instant: string) => observe(async () => {
+    const text = await readFile(log, 'utf8');
+    const match = text.match(new RegExp('原定结束通知检查完成 ' + Date.parse(instant) + ' (\\d+)'));
+    return match ? Number(match[1]) : undefined;
+  });
+}
+
 
 async function captureNotifications(home: string) {
   const helper = join(home, 'local/Planloom Notifications.app/Contents/MacOS');
@@ -19,7 +38,7 @@ async function captureNotifications(home: string) {
   });
 }
 
-test('原定结束时刻发出通知，做满和服务错过时均不再发出', async ({ page, service }) => {
+test('原定结束时刻发出通知，做满和服务错过时均不再发出', async ({ page, service }, info) => {
   const read = await captureNotifications(service.home);
   const { data, mcp, createTask } = await goalTestSession(page, service);
   const date = '2026-11-19';
@@ -42,9 +61,11 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
     })),
   }, mcp);
   await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
+  const checked = deadlineChecks(info.outputPath('server.log'));
+  const instant = (utc: string) => date + 'T' + utc + 'Z';
   const time = async (utc: string) => {
-    await service.setClock(date + 'T' + utc + 'Z');
-    await delay(750);
+    await service.setClock(instant(utc));
+    return checked(instant(utc));
   };
   await time('01:10:00');
   await page.goto(service.url + '/day/' + date);
@@ -54,9 +75,9 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
   await timer(target, '暂停计时').waitFor();
   await time('01:29:59');
   const before = await read();
-  await time('01:30:00');
-  const due = await read();
-  await time('01:40:00');
+  const dueClaims = await time('01:30:00');
+  const due = await observe(async () => (await read()) || undefined);
+  const fullDurationClaims = await time('01:40:00');
   const running = (await data('GET', day)).runningTimer?.ownerName;
   const fullDuration = await read();
 
@@ -67,14 +88,16 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
   await timer(missed, '暂停计时').waitFor();
   await time('02:29:59');
   await service.stopProcess();
-  await time('02:30:00');
+  await service.setClock(instant('02:30:00'));
   await service.restartInitialized();
-  await delay(750);
-  expect(JSON.stringify({ before, due, running, fullDuration, afterRestart: await read() }, null, 2) + '\n')
+  const afterRestartClaims = await checked(instant('02:30:00'));
+  expect(JSON.stringify({
+    before, due, dueClaims, running, fullDuration, fullDurationClaims, afterRestart: await read(), afterRestartClaims,
+  }, null, 2) + '\n')
     .toMatchSnapshot('deadline-notification.json');
 });
 
-test('作息卡暂停、提前停止和从未开始时保持静默，活动无原定时段也保持静默', async ({ page, service }) => {
+test('作息卡暂停、提前停止和从未开始时保持静默，活动无原定时段也保持静默', async ({ page, service }, info) => {
   const read = await captureNotifications(service.home);
   const { data } = await goalTestSession(page, service);
   const date = '2026-11-19';
@@ -89,14 +112,15 @@ test('作息卡暂停、提前停止和从未开始时保持静默，活动无�
     weekdayOverrides: [],
   });
   const temporary = '无原定时段';
+  const checked = deadlineChecks(info.outputPath('server.log'));
+  const instant = (utc: string) => date + 'T' + utc + 'Z';
   const time = async (utc: string) => {
-    await service.setClock(date + 'T' + utc + 'Z');
-    await delay(750);
+    await service.setClock(instant(utc));
+    return checked(instant(utc));
   };
   const crossDeadline = async (hour: string) => {
     await time(hour + ':29:59');
-    await time(hour + ':30:00');
-    return await read();
+    return time(hour + ':30:00');
   };
   await time('02:10:00');
   await page.goto(service.url + '/day/' + date);
@@ -134,7 +158,8 @@ test('作息卡暂停、提前停止和从未开始时保持静默，活动无�
   await time('05:10:00');
   await timer(13, '开始计时').click();
   await timer(13, '暂停计时').waitFor();
-  const scheduled = await crossDeadline('05');
-  expect(JSON.stringify({ paused, ended, neverStarted, activeWithoutDeadline, scheduled }, null, 2) + '\n')
+  const scheduledClaims = await crossDeadline('05');
+  const scheduled = await observe(async () => (await read()) || undefined);
+  expect(JSON.stringify({ paused, ended, neverStarted, activeWithoutDeadline, scheduledClaims, scheduled }, null, 2) + '\n')
     .toMatchSnapshot('deadline-notification-schedule.json');
 });

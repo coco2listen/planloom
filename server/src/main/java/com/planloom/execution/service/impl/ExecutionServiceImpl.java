@@ -483,6 +483,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                         taskId,
                         date,
                         resolve(request.timeRange(), day, now),
+                        null,
                         operation,
                         now);
                 }
@@ -540,6 +541,30 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
+    @Override
+    public void undoReviewCarrierCompletion(boolean planItem, long id, long originalOperation,
+        long operation, Instant now) {
+        String type = planItem ? PLAN_EXECUTION : ACTIVITY;
+        String field = planItem ? "status" : "executionResult";
+        audit.operationRevision(originalOperation, type, field)
+            .filter(revision -> revision.entityId() == id
+                && audit.source(type, id, field, revision.entityVersion()).isEmpty())
+            .ifPresent(revision -> {
+                if (planItem) {
+                    PlanItemExecution record = executions.selectById(id);
+                    if (record != null && record.getStatus() == COMPLETED) {
+                        boolean notStarted = "\"NOT_STARTED\"".equals(revision.oldValue());
+                        changeExecutionStatus(record, notStarted ? NOT_STARTED : IN_PROGRESS, operation, now);
+                    }
+                } else {
+                    UnplannedActivity record = activity(id, false);
+                    if (record.getExecutionResult() == ActivityExecutionResult.COMPLETED) {
+                        changeActivityResult(record, null, operation, now);
+                    }
+                }
+            });
+    }
+
     private void finishActivity(UnplannedActivity record, ActivityExecutionResult result, long version, String boundId,
         long operation, Instant now) {
         long id = record.getId();
@@ -554,11 +579,17 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (active != null) {
             stop(active, now, false, operation, now);
         }
+        changeActivityResult(record, result, operation, now);
+    }
+
+    private void changeActivityResult(UnplannedActivity record, ActivityExecutionResult result, long operation,
+        Instant now) {
+        Change change = new Change("executionResult", record.getExecutionResult(), result);
         if (change.changed()) {
             record.setExecutionResult(result);
             record.setUpdatedAt(now.toEpochMilli());
             requireUpdated(record.getVersion(), activities.updateById(record));
-            revise(operation, ACTIVITY, id, record.getVersion(), List.of(change));
+            revise(operation, ACTIVITY, record.getId(), record.getVersion(), List.of(change));
         }
     }
 
@@ -1101,7 +1132,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             LocalDate actualDate = days.currentDate(now);
             days.fix(actualDate);
             long segmentId = insertSegment(id, null, item.taskId(), actualDate, new SegmentRange(now, null),
-                operation, now);
+                item.endAt(), operation, now);
             changeExecutionStatus(record, IN_PROGRESS, operation, now);
             return segmentId;
         });
@@ -1133,7 +1164,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             stopForSwitch(request.stopRunningSegmentId(), operation, now);
             days.fix(actualDate);
             return insertSegment(null, id, record.getTaskId(), actualDate, new SegmentRange(now, null),
-                operation, now);
+                record.getScheduleEndAt(), operation, now);
         });
     }
 
@@ -1211,7 +1242,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 List<Change> changes = execution.getStatus() == NOT_STARTED
                     ? List.of(new Change("status", NOT_STARTED, IN_PROGRESS)) : List.<Change>of();
                 checkVersion(PLAN_EXECUTION, id, execution.getVersion(), request.baseVersion(), false, changes);
-                long segmentId = insertSegment(id, null, item.taskId(), item.date(), range, operation, now);
+                long segmentId = insertSegment(id, null, item.taskId(), item.date(), range, null, operation, now);
                 startExecutionIfNeeded(execution, operation, now);
                 return segmentId;
             });
@@ -1228,7 +1259,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 LocalDate date = LocalDate.parse(record.getBusinessDate());
                 return insertSegment(null, id, record.getTaskId(), date,
                     resolve(request.timeRange(), days.day(date), now),
-                    operation, now);
+                    null, operation, now);
             });
     }
 
@@ -1557,7 +1588,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     private long insertSegment(Long planId, Long activityId, Long taskId, LocalDate date, SegmentRange range,
-        long operation, Instant now) {
+        Long deadlineAt, long operation, Instant now) {
         long start = range.start().toEpochMilli();
         Long end = range.end() == null ? null : range.end().toEpochMilli();
         requireNoOverlap(segments.overlaps(start, end, null));
@@ -1568,6 +1599,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         segment.setBusinessDate(date.toString());
         segment.setStartedAt(start);
         segment.setEndedAt(end);
+        segment.setTimerDeadlineAt(deadlineAt != null && now.toEpochMilli() <= deadlineAt ? deadlineAt : null);
         if (end == null) {
             segment.setTimerPaused(false);
         }
@@ -1622,6 +1654,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         requireNoOverlap(segments.overlaps(segment.getStartedAt(), endAt, id));
         segment.setEndedAt(endAt);
         segment.setTimerPaused(pause);
+        segment.setTimerStoppedAt(now.toEpochMilli());
         segment.setUpdatedAt(now.toEpochMilli());
         requireUpdated(segment.getVersion(), segments.updateById(segment));
         audit.revision(operation, SEGMENT, id, segment.getVersion(), "endedAt", null, offset(endAt));
@@ -1973,6 +2006,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         return switch (value) {
             case null -> null;
             case ExecutionStatus status -> FieldValue.enumValue(status.name());
+            case ActivityExecutionResult result -> FieldValue.enumValue(result.name());
             case Integer number -> FieldValue.integer(number);
             case LocalDate date -> FieldValue.date(date);
             case Boolean flag -> FieldValue.bool(flag);

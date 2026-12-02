@@ -512,8 +512,9 @@ export function DayPlanPage({ date }: { date: string }) {
         <span className="day-plan-fixed">{previousSchedule ? '原作息时段' : slot.fixedOccupation ? '固定占用' : '作息安排'}</span>
         {slot.continuedFrom && <span className="day-plan-fixed">自前一天 {slot.continuedFrom}</span>}
         {continuedUntil && <span className="day-plan-fixed">延续至次日 {continuedUntil}</span>}
-        {started && <LiveReading seconds={seconds} running={!!activeTimer} paused={activity?.timerPaused}
-          timePassed={now >= Date.parse(range.endAt)} timeUsed={seconds != null && seconds >= rangeSeconds} />}
+        {(!activity?.executionResult || started) && <LiveReading seconds={seconds} running={!!activeTimer}
+          paused={activity?.timerPaused} notStarted={!started && !activity?.executionResult}
+          timePassed={started && now >= Date.parse(range.endAt)} timeUsed={seconds != null && seconds >= rangeSeconds} />}
       </div>
       <div className="day-plan-timing">
         <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} activity={activity}

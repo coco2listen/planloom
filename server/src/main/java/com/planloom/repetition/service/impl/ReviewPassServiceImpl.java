@@ -149,6 +149,9 @@ public class ReviewPassServiceImpl implements ReviewPassService {
                 throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
             }
             long operation = receipt.operation(now);
+            boolean planned = pass.getPlanItemId() != null;
+            long ownerId = planned ? pass.getPlanItemId() : pass.getUnplannedActivityId();
+            execution.undoReviewCarrierCompletion(planned, ownerId, pass.getOperationId(), operation, now);
             passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
                 .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
             long version = sequence.version() + 1;

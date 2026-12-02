@@ -22,6 +22,7 @@ public class UnplannedActivity {
     private Long id;
     private String businessDate;
     private String name;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private ActivityExecutionResult executionResult;
     private Long activityTagId;
     private Long scheduleStartAt;

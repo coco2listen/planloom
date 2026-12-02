@@ -487,6 +487,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
         requiresReview={requiresReview} confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />,
       prepare: async (input) => {
         const result: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
+        // 未有作息载体时，结果基于新载体的初始版本。ensure 只用于解析标识。
         const execution = { baseVersion: owner?.version ?? 0, stopRunningSegmentId };
         if (result === 'COMPLETED' && requiresReview) {
           if (!review || !task || !owner || !canConfirmReview) throw new Error('本轮复习当前无法确认达标。');
@@ -517,7 +518,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
             return {
               endpoint: api.recordActivityResult(target.id),
               body: recordActivityResultSchema.parse({
-                ...execution, baseVersion: target.version, result, taskCompletion: chosenCompletion,
+                ...execution, result, taskCompletion: chosenCompletion,
               }),
             };
           }

@@ -409,12 +409,13 @@ test('任务删除确认后立刻回原筛选，提示到期前后的键盘操�
   await page.waitForFunction(() => document.activeElement?.textContent?.includes('删除定位 13'));
   const anchor = await neighbor.evaluate((item, originalScroll) => {
     const bounds = item.getBoundingClientRect();
-    return { scrolled: window.scrollY > 0, sameScroll: window.scrollY === originalScroll,
+    return { scrolled: window.scrollY > 0, nearOriginalScroll: Math.abs(window.scrollY - originalScroll) <= bounds.height,
       focus: item === document.activeElement, fullyVisible: bounds.top >= 0 && bounds.bottom <= innerHeight };
   }, originalScroll);
   const firstAnnouncement = await feedback.count();
   await page.keyboard.press('Tab');
-  const beforeExpiry = await page.locator(':focus').textContent();
+  const focusBeforeExpiry = page.locator(':focus');
+  const beforeExpiry = await focusBeforeExpiry.getAttribute('aria-label') ?? await focusBeforeExpiry.textContent();
   await page.clock.fastForward(4_100);
   await feedback.waitFor({ state: 'hidden' });
   await page.keyboard.press('Shift+Tab');

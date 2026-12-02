@@ -3,7 +3,6 @@ package com.planloom.execution.service.impl;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.RoutingDataSource;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
-import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
@@ -13,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -68,43 +68,40 @@ public class ExecutionDeadlineNotification {
         }
         long now = clock.millis();
         long after = previous;
+        if (now == after) {
+            return;
+        }
         previous = now;
-        if (after == Long.MIN_VALUE || now <= after || now - after > MAX_TICK_GAP_MILLIS) {
+        if (after == Long.MIN_VALUE || now < after || now - after > MAX_TICK_GAP_MILLIS) {
+            log.trace("原定结束通知检查完成 {} {}", now, 0);
             return;
         }
         List<Notice> due = read.execute(status -> dueNotices(after, now));
+        int claimed = 0;
         for (Notice notice : due) {
             if (segments.claimDeadlineNotice(notice.key()) == 1) {
-                deliver(notice);
+                claimed++;
+                Thread.startVirtualThread(() -> deliver(notice));
             }
         }
+        log.trace("原定结束通知检查完成 {} {}", now, claimed);
     }
 
     private List<Notice> dueNotices(long after, long now) {
-        // 使用计时半开区间判断边界。若恰在检查前暂停或切换，仍可还原到点时的运行者。
-        return segments.overlaps(after + 1, now + 1, null).stream()
-            .filter(segment -> segment.getEndedAt() == null || segment.getTimerPaused() != null)
+        return segments.dueTimerDeadlines(after, now).stream()
             .map(this::notice)
-            .filter(notice -> notice != null && after < notice.endAt() && notice.endAt() <= now)
+            .filter(Objects::nonNull)
             .toList();
     }
 
     private Notice notice(ExecutionSegment segment) {
+        long endAt = segment.getTimerDeadlineAt();
         if (segment.getPlanItemId() != null) {
-            CurrentItem item = items.currentItem(segment.getPlanItemId()).orElse(null);
-            return item == null ? null : timedNotice(segment, "plan-" + item.id(), item.title(), item.endAt());
+            return items.currentItem(segment.getPlanItemId()).filter(item -> item.title() != null)
+                .map(item -> new Notice("plan-" + item.id(), item.title(), endAt)).orElse(null);
         }
         UnplannedActivity activity = activities.selectById(segment.getUnplannedActivityId());
-        if (activity == null || activity.getVoidedAt() != null || activity.getScheduleEndAt() == null) {
-            return null;
-        }
-        return timedNotice(segment, "schedule-" + activity.getId(), activity.getName(), activity.getScheduleEndAt());
-    }
-
-    private static Notice timedNotice(ExecutionSegment segment, String key, String title, long endAt) {
-        Long endedAt = segment.getEndedAt();
-        return title != null && segment.getStartedAt() <= endAt && segment.getCreatedAt() <= endAt
-            && (endedAt == null || endAt < endedAt) ? new Notice(key, title, endAt) : null;
+        return activity == null ? null : new Notice("schedule-" + activity.getId(), activity.getName(), endAt);
     }
 
     private void deliver(Notice notice) {
