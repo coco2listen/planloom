@@ -23,7 +23,7 @@ public interface DayPlanItemLookupService {
      * @since 2026-11-20
      */
     public record CurrentItem(long id, LocalDate date, String title, PlanItemKind kind, Long taskId,
-        Long reviewSequenceId, Integer reviewRound) {
+        Long reviewSequenceId, Integer reviewRound, long endAt) {
     }
 
     /**

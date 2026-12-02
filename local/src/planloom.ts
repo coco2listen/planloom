@@ -239,20 +239,27 @@ class Runtime {
 
 try {
   const [command, ...args] = process.argv.slice(2);
-  if (args.length || (command !== 'start' && command !== 'stop' && command !== 'status')) {
-    throw new Error('用法：planloom start | stop | status');
+  if (args.length || (command !== 'start' && command !== 'stop' && command !== 'status' && command !== 'notifications')) {
+    throw new Error('用法：planloom start | stop | status | notifications');
   }
   const runtime = new Runtime();
-  const releaseLock = command === 'status' ? undefined : await lockLocalFile(join(runtime.app, '.runtime.lock'));
-  if (releaseLock === null) throw new Error('Planloom 正在更改服务配置，请稍后重试。');
-  try {
-    const job = runtime.job();
-    const current = await runtime.inspect(job);
-    if (command === 'start') process.exitCode = await runtime.start(job, current);
-    else if (command === 'stop') process.exitCode = await runtime.stop(job, current);
-    else process.exitCode = runtime.report(current, job, 'up' in current && current.up ? 0 : 1, true);
-  } finally {
-    await releaseLock?.();
+  if (command === 'notifications') {
+    const app = join(runtime.app, 'local/Planloom Notifications.app');
+    const launch = spawnSync('/usr/bin/open', ['-n', app], { timeout: 5000, stdio: 'inherit' });
+    if (launch.status !== 0) throw new Error('无法打开 Planloom 通知。请检查本地安装。');
+    console.log('请在 macOS 提示中允许 Planloom 发送通知，或打开「系统设置 → 通知 → Planloom」。');
+  } else {
+    const releaseLock = command === 'status' ? undefined : await lockLocalFile(join(runtime.app, '.runtime.lock'));
+    if (releaseLock === null) throw new Error('Planloom 正在更改服务配置，请稍后重试。');
+    try {
+      const job = runtime.job();
+      const current = await runtime.inspect(job);
+      if (command === 'start') process.exitCode = await runtime.start(job, current);
+      else if (command === 'stop') process.exitCode = await runtime.stop(job, current);
+      else process.exitCode = runtime.report(current, job, 'up' in current && current.up ? 0 : 1, true);
+    } finally {
+      await releaseLock?.();
+    }
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
