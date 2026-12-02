@@ -1,3 +1,5 @@
+.day-timer-actions { display: flex; }
+
 .day-timer-control {
   position: relative;
   display: inline-grid;

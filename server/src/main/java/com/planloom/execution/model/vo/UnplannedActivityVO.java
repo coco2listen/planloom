@@ -39,6 +39,7 @@ public record UnplannedActivityVO(
     @NotNull List<@Valid ExecutionSegmentVO> segments,
     TaskRefVO task,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean timerPaused,
     @NotNull @Min(0L) Long version,
     @NotNull Boolean voided) {
 }

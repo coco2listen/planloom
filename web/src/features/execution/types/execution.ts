@@ -66,6 +66,7 @@ interface ExecutionDetailsVO {
   disposition?: DispositionVO;
   segments: ExecutionSegmentVO[];
   actualSeconds: number | null;
+  timerPaused?: boolean;
 }
 
 export type QuickFeedbackKind = 'TIME_SHORT' | 'TIME_LONG' | 'NOT_NOW';

@@ -476,7 +476,7 @@ public class ExecutionController {
     @Operation(
         summary = "开始计划项计时",
         description = "Server time on any plan date. The actual start determines the segment business date. "
-            + "Optionally stops the bound running timer (stopRunningSegmentId) with the "
+            + "Optionally pauses the bound running timer (stopRunningSegmentId) at the "
             + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
             + "resumeExecution true. status takes part in the field conflict check only when it "
             + "changes. All in one transaction. "
@@ -558,8 +558,8 @@ public class ExecutionController {
      * @throws BusinessException 路径标识无效、计时已变化、版本不符或结束时刻无效时
      */
     @Operation(
-        summary = "停止计时或修正结束时刻",
-        description = "Stops the running segment at the server time, or at endedAt (end correction). endedAt "
+        summary = "停止、暂停计时或修正结束时刻",
+        description = "Stops the running segment at the server time, or at endedAt (end correction). A true pause flag records an explicit pause. endedAt "
             + "must be after the start and not after now; global overlap is re-checked. The owner "
             + "execution status never changes.")
     @PostMapping("/execution-segments/{segmentId}/stop")
