@@ -1,5 +1,5 @@
 import { Link, linkOptions, useNavigate } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, Check, CircleCheck, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Circle, CircleCheck, LockKeyhole, Search, SlidersHorizontal } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { DateField } from '../../../components/common/DateField';
 import { Dialog } from '../../../components/common/Dialog';
@@ -85,7 +85,6 @@ function TimeReading({ item, maximum }: { item: TaskListItem; maximum: number })
   return <span className="comparison-time">
     <span className="comparison-time-states">
       {!!item.unmetPredecessors?.length && <span role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}
-      {item.status === 'COMPLETED' && <span role="img" aria-label="已完成" title="已完成"><CircleCheck aria-hidden="true" /></span>}
     </span>
     <span className="comparison-time-axis" aria-hidden="true">
       {readings.map(([kind, , value]) => value === null ? null : <i key={kind} data-series={kind} style={{ insetInlineStart: `${value / maximum * 100}%` }} />)}
@@ -123,11 +122,12 @@ type ComparisonProps = {
   highlighted?: string;
   createAction: ReactNode;
   onOpen: (event: MouseEvent, id: string) => void;
+  onComplete: (item: TaskListItem, trigger: HTMLButtonElement) => void;
   onFocus: (event: FocusEvent<HTMLElement>, id: string) => void;
 };
 
 export function TaskComparisonTable({ search, change, groups, goals, tags, items, total, libraryEmpty, archivedOnly,
-  unavailable, today, scroller, fullComparison, onComparisonChange, highlighted, createAction, onOpen, onFocus }: ComparisonProps) {
+  unavailable, today, scroller, fullComparison, onComparisonChange, highlighted, createAction, onOpen, onComplete, onFocus }: ComparisonProps) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState(false);
   const [narrow, setNarrow] = useState(false);
@@ -214,20 +214,27 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
               return <tr key={item.taskId} data-id={item.taskId} data-highlighted={item.taskId === highlighted || undefined}
                 onClick={event => {
                   if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-                    || (event.target instanceof Element && event.target.closest('a'))) return;
+                    || (event.target instanceof Element && event.target.closest('a, button'))) return;
                   onOpen(event, item.taskId);
                   void navigate(detail);
                 }}>
                 <th scope="row">
-                  <Link {...detail} id={'task-' + item.taskId} className="task-link" onClick={event => onOpen(event, item.taskId)}
-                    onFocus={event => onFocus(event, item.taskId)}>{item.name}</Link>
+                  <div className="comparison-task-name">
+                    {item.status === 'COMPLETED' ? <span className="comparison-completion" role="img" aria-label="已完成" title="已完成">
+                      <CircleCheck aria-hidden="true" />
+                    </span> : !item.archived && (item.status === 'TODO' || item.status === 'PAUSED')
+                      ? <button type="button" className="comparison-completion" aria-label={`确认完成「${item.name}」`} title={`确认完成「${item.name}」`}
+                        onClick={event => onComplete(item, event.currentTarget)}><Circle aria-hidden="true" /></button>
+                      : <span className="comparison-completion" role="img" aria-label="未完成" title="未完成"><Circle aria-hidden="true" /></span>}
+                    <Link {...detail} id={'task-' + item.taskId} className="task-link" onClick={event => onOpen(event, item.taskId)}
+                      onFocus={event => onFocus(event, item.taskId)}>{item.name}</Link>
+                  </div>
                   <div className="comparison-badges">
                     <span className="comparison-compact-state" role="img" aria-label={`优先级：${priorities[item.priority]}`}>
                       <PriorityGlyph priority={item.priority} />
                     </span>
                     {item.status !== 'TODO' && item.status !== 'COMPLETED' && <span>{taskStatuses[item.status]}</span>}
                     {!!item.unmetPredecessors?.length && <span className="comparison-compact-state" role="img" aria-label="依赖阻塞" title="依赖阻塞"><LockKeyhole aria-hidden="true" /></span>}
-                    {item.status === 'COMPLETED' && <span className="comparison-compact-state" role="img" aria-label="已完成" title="已完成"><CircleCheck aria-hidden="true" /></span>}
                     {item.archived && <span>已归档</span>}{item.hasPendingChange && <span>待确认</span>}
                   </div>
                 </th>
