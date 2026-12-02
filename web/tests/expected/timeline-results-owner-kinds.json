@@ -1,24 +1,45 @@
 {
   "reviewUnfinished": [
     "INCOMPLETE",
-    300,
+    420,
     false
   ],
   "reviewStandard": "确认「巩固集合运算」第 1 轮已覆盖完整复习范围并符合完成标准。\n\n完成标准 · 正确写出交集",
   "reviewWholeTask": 0,
+  "backfilledPass": {
+    "afterBackfill": "COMPLETED",
+    "afterUndo": "IN_PROGRESS",
+    "seconds": 120,
+    "passed": false,
+    "canStartFromTimeline": true
+  },
   "failedPass": {
-    "status": 409,
-    "code": "VERSION_CONFLICT",
+    "status": 500,
+    "code": "INTERNAL_ERROR",
     "sameTimer": true,
     "execution": "IN_PROGRESS",
-    "passed": false
+    "seconds": 120,
+    "passed": false,
+    "committed": false
+  },
+  "retriedPassResult": {
+    "status": 201,
+    "committed": true,
+    "execution": "COMPLETED",
+    "passed": true,
+    "running": null,
+    "seconds": 420
   },
   "undonePass": {
-    "canStartFromTimeline": true,
-    "execution": "IN_PROGRESS",
+    "canResumeFromTimeline": true,
+    "execution": "INCOMPLETE",
     "running": null,
-    "seconds": 300,
+    "seconds": 420,
     "passed": false
+  },
+  "resumedPass": {
+    "newSegment": true,
+    "state": "RUNNING"
   },
   "undoneActivityPass": {
     "canStartFromTimeline": true,
@@ -28,6 +49,7 @@
     "passed": false,
     "taskStatus": "COMPLETED"
   },
+  "previousActivityResult": "INCOMPLETE",
   "lifeWholeTask": 0,
   "scheduleWholeTask": 0,
   "scheduleNotStarted": true,
@@ -50,7 +72,7 @@
     [
       "REVIEW",
       "COMPLETED",
-      300,
+      480,
       true
     ],
     [
@@ -70,7 +92,7 @@
   "activities": [
     [
       "补做集合复习",
-      null,
+      "INCOMPLETE",
       60,
       false
     ],

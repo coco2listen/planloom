@@ -1,4 +1,7 @@
 import { expect } from '@playwright/test';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openDayExecution } from './day-plan-interactions';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
@@ -137,33 +140,100 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   };
   const toggle = dialog.getByRole('checkbox', { name: '同时完成整个任务' });
 
-  await review.getByRole('button', { name: '开始计时', exact: true }).click();
+  const passPath = '/review-sequences/' + reviewSequenceId + '/rounds/1/pass';
+  const passResponse = () => page.waitForResponse(
+    response => response.url() === service.url + '/api' + passPath && response.request().method() === 'POST');
+  const undoPass = async () => data('POST', passPath + '/undo', {
+    baseVersion: (await data('GET', reviewTask)).review.sequences[0].version,
+  });
+  const readReview = async () => (await data('GET', day)).items.find((item: { kind: string }) => item.kind === 'REVIEW');
+  const reviewMarker = review.getByRole('button', { name: '记录本次结果', exact: true });
+  const reviewStart = review.getByRole('button', { name: '开始计时', exact: true });
+
+  await reviewMarker.click();
+  await confirm();
+  await review.getByRole('button', { name: '巩固集合运算', exact: true }).click();
+  await openDayExecution(page);
+  await page.getByRole('button', { name: '补录时段', exact: true }).click();
+  const backfill = page.getByRole('dialog', { name: '补录时段', exact: true });
+  await backfill.getByLabel('开始时刻').fill(date + 'T10:00');
+  await backfill.getByLabel('结束时刻').fill(date + 'T10:02');
+  await backfill.getByRole('button', { name: '保存', exact: true }).click();
+  await backfill.waitFor({ state: 'hidden' });
+  const beforeUndo = await readReview();
+  await undoPass();
+  await page.reload();
+  await reviewMarker.waitFor();
+  const afterBackfillUndo = await readReview();
+  const backfilledPass = {
+    afterBackfill: beforeUndo.execution.status,
+    afterUndo: afterBackfillUndo.execution.status,
+    seconds: afterBackfillUndo.execution.actualSeconds,
+    passed: !!afterBackfillUndo.review.passedAt,
+    canStartFromTimeline: await reviewStart.isVisible(),
+  };
+
+  await reviewStart.click();
   await review.getByRole('button', { name: '结束本次', exact: true }).waitFor();
   await setTime('04:05');
   const reviewTimerId = (await data('GET', day)).runningTimer.segmentId;
-  const reviewPath = service.url + '/api/review-sequences/' + reviewSequenceId + '/rounds/1/pass';
-  await review.getByRole('button', { name: '记录本次结果', exact: true }).click();
-  await page.route(reviewPath, route => {
-    const body = route.request().postDataJSON();
-    body.execution.baseVersion += 1;
-    return route.continue({ postData: JSON.stringify(body) });
-  }, { times: 1 });
-  const rejectedPass = page.waitForResponse(response => response.url() === reviewPath && response.request().method() === 'POST');
-  await finish.click();
-  const passResponse = await rejectedPass;
-  const passFailure = await passResponse.json();
-  await dialog.getByRole('alert').waitFor();
-  const afterRejectionPass = await data('GET', day);
-  const reviewAfterRejection = afterRejectionPass.items.find((item: { kind: string }) => item.kind === 'REVIEW');
-  const failedPass = {
-    status: passResponse.status(),
-    code: passFailure.code,
-    sameTimer: afterRejectionPass.runningTimer?.segmentId === reviewTimerId,
-    execution: reviewAfterRejection.execution.status,
-    passed: !!reviewAfterRejection.review.passedAt,
+  await reviewMarker.click();
+  const db = new DatabaseSync(join(service.workspace, 'planloom.db'));
+  let failedPass;
+  try {
+    // 只在达标、执行结果、停表及回执都已写入后中断事务。
+    db.exec(`
+      CREATE TRIGGER reject_review_receipt AFTER INSERT ON idempotency_record
+      WHEN EXISTS (
+        SELECT 1 FROM review_pass pass
+        JOIN plan_item_execution execution ON execution.plan_item_id = pass.plan_item_id
+        JOIN execution_segment segment ON segment.plan_item_id = pass.plan_item_id
+        WHERE pass.operation_id = NEW.operation_id AND execution.status = 'COMPLETED'
+          AND segment.id = ${BigInt(reviewTimerId)} AND segment.ended_at IS NOT NULL
+      )
+      BEGIN SELECT RAISE(ABORT, '隔离测试中断复习回执'); END;
+    `);
+    const rejectedPass = passResponse();
+    await finish.click();
+    const rejected = await rejectedPass;
+    const problem = await rejected.json();
+    await dialog.getByRole('alert').waitFor();
+    const rejectedRequest = rejected.request();
+    const rejectedKey = rejectedRequest.headers()['idempotency-key'];
+    const receipt = await data('POST', passPath + '/result', rejectedRequest.postDataJSON(), undefined, rejectedKey);
+    const dayAfterFailure = await data('GET', day);
+    const reviewAfterFailure = await readReview();
+    failedPass = {
+      status: rejected.status(),
+      code: problem.code,
+      sameTimer: dayAfterFailure.runningTimer?.segmentId === reviewTimerId,
+      execution: reviewAfterFailure.execution.status,
+      seconds: reviewAfterFailure.execution.actualSeconds,
+      passed: !!reviewAfterFailure.review.passedAt,
+      committed: receipt.committed,
+    };
+  } finally {
+    db.exec('DROP TRIGGER IF EXISTS reject_review_receipt');
+    db.close();
+  }
+  const retriedPass = passResponse();
+  await confirm();
+  const retried = await retriedPass;
+  const retriedRequest = retried.request();
+  const retriedKey = retriedRequest.headers()['idempotency-key'];
+  const retryReceipt = await data('POST', passPath + '/result', retriedRequest.postDataJSON(), undefined, retriedKey);
+  const reviewAfterRetry = await readReview();
+  const retriedPassResult = {
+    status: retried.status(),
+    committed: retryReceipt.committed,
+    execution: reviewAfterRetry.execution.status,
+    passed: !!reviewAfterRetry.review.passedAt,
+    running: (await data('GET', day)).runningTimer ?? null,
+    seconds: reviewAfterRetry.execution.actualSeconds,
   };
-  await dismiss();
-  await review.getByRole('button', { name: '结束本次', exact: true }).click();
+  await undoPass();
+  await page.reload();
+  await reviewMarker.click();
   await dialog.getByRole('radio', { name: '本次未完成' }).check();
   await confirm();
   await review.getByText('本次未完成', { exact: true }).waitFor();
@@ -172,21 +242,28 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   const reviewStandard = await dialog.getByRole('region', { name: '确认复习达标', exact: true }).innerText();
   const reviewWholeTask = await toggle.count();
   await confirm();
-  const undoPass = async () => data('POST', '/review-sequences/' + reviewSequenceId + '/rounds/1/pass/undo', {
-    baseVersion: (await data('GET', reviewTask)).review.sequences[0].version,
-  });
   await undoPass();
   await page.reload();
   await review.getByRole('button', { name: '记录本次结果', exact: true }).waitFor();
   const afterUndo = await data('GET', day);
   const reopenedReview = afterUndo.items.find((item: { kind: string }) => item.kind === 'REVIEW');
+  const resumeReview = review.getByRole('button', { name: '恢复执行', exact: true });
   const undonePass = {
-    canStartFromTimeline: await review.getByRole('button', { name: '开始计时', exact: true }).isVisible(),
+    canResumeFromTimeline: await resumeReview.isVisible(),
     execution: reopenedReview.execution.status,
     running: afterUndo.runningTimer ?? null,
     seconds: reopenedReview.execution.actualSeconds,
     passed: !!reopenedReview.review.passedAt,
   };
+  await resumeReview.click();
+  await page.getByRole('dialog', { name: '恢复执行并开始计时' })
+    .getByRole('button', { name: '恢复执行', exact: true }).click();
+  await review.getByRole('button', { name: '暂停计时', exact: true }).waitFor();
+  const resumedTimer = (await data('GET', day)).runningTimer;
+  const resumedPass = { newSegment: resumedTimer.segmentId !== reviewTimerId, state: resumedTimer.state };
+  await setTime('04:06');
+  await review.getByRole('button', { name: '结束本次', exact: true }).click();
+  await confirm();
 
   const extraReviewName = '补做集合复习';
   const extraReview = activity(extraReviewName);
@@ -196,7 +273,7 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   await page.reload();
   await extraReview.getByRole('button', { name: '开始计时', exact: true }).click();
   await extraReview.getByRole('button', { name: '结束本次', exact: true }).waitFor();
-  await setTime('04:06');
+  await setTime('04:07');
   await extraReview.getByRole('button', { name: '记录本次结果', exact: true }).click();
   await confirm();
   await extraReview.getByRole('img', { name: '本次已完成', exact: true }).waitFor();
@@ -213,6 +290,19 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
     passed: !!reopenedActivity.review.passedAt,
     taskStatus: (await data('GET', reviewTask)).task.status,
   };
+
+  const extraReviewMarker = extraReview.getByRole('button', { name: '记录本次结果', exact: true });
+  await extraReviewMarker.click();
+  await dialog.getByRole('radio', { name: '本次未完成' }).check();
+  await confirm();
+  await extraReview.getByText('本次未完成', { exact: true }).waitFor();
+  await extraReviewMarker.click();
+  await confirm();
+  await undoPass();
+  await page.reload();
+  await extraReviewMarker.waitFor();
+  const previousActivityResult = (await data('GET', day)).unplannedActivities
+    .find((entry: { name: string }) => entry.name === extraReviewName).executionResult ?? null;
 
   await review.getByRole('button', { name: '记录本次结果', exact: true }).click();
   await confirm();
@@ -252,7 +342,7 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   await paused.getByRole('button', { name: '开始计时', exact: true }).click();
   const pauseButton = paused.getByRole('button', { name: '暂停计时', exact: true });
   await pauseButton.waitFor();
-  await setTime('04:10');
+  await setTime('04:11');
   await pauseButton.click();
   const continueButton = paused.getByRole('button', { name: '继续计时', exact: true });
   await continueButton.waitFor();
@@ -316,7 +406,7 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   const taskStatus = (await data('GET', '/tasks/' + linkedTaskId)).task.status;
   expect(JSON.stringify({
     reviewUnfinished: [reviewUnfinished.execution.status, reviewUnfinished.execution.actualSeconds, !!reviewUnfinished.review.passedAt],
-    reviewStandard, reviewWholeTask, failedPass, undonePass, undoneActivityPass, lifeWholeTask, scheduleWholeTask, scheduleNotStarted,
+    reviewStandard, reviewWholeTask, backfilledPass, failedPass, retriedPassResult, undonePass, resumedPass, undoneActivityPass, previousActivityResult, lifeWholeTask, scheduleWholeTask, scheduleNotStarted,
     staleStatus, staleCode, scheduleAfterStale, untimedWholeTask, pausedAfterCancel,
     linkedWholeTaskDefault, rollback, receiptConfirmed, taskStatus, overflow,
     plan: end.items.map((item: { kind: string; execution: { status: string; actualSeconds: number | null }; review?: { passedAt?: string } }) =>

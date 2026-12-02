@@ -284,7 +284,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (execution != null && execution.getStatus() != NOT_STARTED) {
             facts.add(ExecutionFact.STATUS);
         }
-        if (planSegments(planItemId).stream().anyMatch(s -> s.getVoidedAt() == null)) {
+        if (hasActivePlanSegments(planItemId)) {
             facts.add(ExecutionFact.SEGMENT);
         }
         if (execution != null && execution.getNote() != null && execution.getNoteVoidedAt() == null) {
@@ -553,13 +553,19 @@ public class ExecutionServiceImpl implements ExecutionService {
                 if (planItem) {
                     PlanItemExecution record = executions.selectById(id);
                     if (record != null && record.getStatus() == COMPLETED) {
-                        boolean notStarted = "\"NOT_STARTED\"".equals(revision.oldValue());
-                        changeExecutionStatus(record, notStarted ? NOT_STARTED : IN_PROGRESS, operation, now);
+                        ExecutionStatus previous = switch (revision.oldValue()) {
+                            case "\"NOT_STARTED\"" -> hasActivePlanSegments(id) ? IN_PROGRESS : NOT_STARTED;
+                            case "\"INCOMPLETE\"" -> INCOMPLETE;
+                            default -> IN_PROGRESS;
+                        };
+                        changeExecutionStatus(record, previous, operation, now);
                     }
                 } else {
                     UnplannedActivity record = activity(id, false);
                     if (record.getExecutionResult() == ActivityExecutionResult.COMPLETED) {
-                        changeActivityResult(record, null, operation, now);
+                        ActivityExecutionResult previous = revision.oldValue() == null
+                            ? null : ActivityExecutionResult.INCOMPLETE;
+                        changeActivityResult(record, previous, operation, now);
                     }
                 }
             });
@@ -830,8 +836,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 PlanItemExecution record = execution(id, now);
                 Change change = new Change("status", record.getStatus(), request.status());
                 checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), false, List.of(change));
-                if (request.status() == NOT_STARTED
-                    && planSegments(id).stream().anyMatch(s -> s.getVoidedAt() == null)) {
+                if (request.status() == NOT_STARTED && hasActivePlanSegments(id)) {
                     throw new BusinessException(CONFLICT, EXECUTION_STATUS_INCONSISTENT, "已有有效的执行时段");
                 }
                 if (request.status() == IN_PROGRESS && change.changed()) {
@@ -1505,6 +1510,11 @@ public class ExecutionServiceImpl implements ExecutionService {
             now,
             id -> segmentView(segment(id, true)),
             mutation);
+    }
+
+    private boolean hasActivePlanSegments(long planItemId) {
+        return segments.exists(Wrappers.<ExecutionSegment>query().eq(PLAN_ITEM_ID_COLUMN, planItemId)
+            .isNull("voided_at"));
     }
 
     private List<ExecutionSegment> planSegments(long id) {

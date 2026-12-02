@@ -547,7 +547,8 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     return <span className="day-result-completed" role="img" aria-label="本次已完成"><Check aria-hidden size={16} /></span>;
   }
   if (showingMarker && !canRecordResult) return null;
-  if (placement === 'trailing' && !stopping && (visibleCompleted || result === 'INCOMPLETE')) return null;
+  if (placement === 'trailing' && !stopping && (visibleCompleted
+    || (result === 'INCOMPLETE' && item?.kind !== 'REVIEW'))) return null;
   if (!showingMarker && !timelineEnd && !actions.includes('START_TIMER') && !startBlock && !stopping) return null;
   const actionLabel = stopping ? '暂停计时' : resume ? '恢复执行' : paused ? '继续计时' : '开始计时';
   const startDisabled = outsideToday || (Boolean(startBlock) && !resumeRequired);
