@@ -113,8 +113,11 @@ test('作息卡暂停、提前停止和从未开始时保持静默，活动无�
   await timer(11, '开始计时').click();
   await timer(11, '暂停计时').waitFor();
   await time('03:20:00');
-  await timer(11, '现在停止').click();
-  await timer(11, '开始计时').waitFor();
+  await timer(11, '结束本次').click();
+  const result = page.getByRole('dialog', { name: '记录本次结果', exact: true });
+  await result.getByRole('radio', { name: '本次已完成', exact: true }).check();
+  await result.getByRole('button', { name: '确认', exact: true }).click();
+  await card(11).getByRole('img', { name: '本次已完成', exact: true }).waitFor();
   const ended = await crossDeadline('03');
 
   await time('04:10:00');
