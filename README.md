@@ -21,7 +21,7 @@ Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目�
 
 3. 在浏览器打开 `http://127.0.0.1:18080`。若 `status` 显示了其他端口，以它打印的服务地址为准。首次启动会自动建立规划空间，首页打开当前业务日期的「日计划」。
 
-到点需要系统提醒时，运行 `"$HOME/.local/bin/planloom" notifications`，然后允许「Planloom」发送通知。也可以在「系统设置 → 通知 → Planloom」调整权限。Mac 保持唤醒且本地服务仍在运行时，退出浏览器仍可收到原定结束提醒。
+到点需要系统提醒时，运行 `open "$HOME/Library/Application Support/Planloom/local/Planloom Notifications.app"`，然后允许「Planloom」发送通知。也可以在「系统设置 → 通知 → Planloom」调整权限。Mac 保持唤醒且本地服务仍在运行时，退出浏览器仍可收到原定结束提醒。
 
 ## 第一次使用
 

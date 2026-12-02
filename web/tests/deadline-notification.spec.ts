@@ -7,12 +7,20 @@ import { test } from './isolated-server';
 
 test.use({ initialClock: '2026-11-18T04:00:00Z' });
 
-test('原定结束时刻发出通知，做满和服务错过时均不再发出', async ({ page, service }) => {
-  const helper = join(service.home, 'local/Planloom Notifications.app/Contents/MacOS');
+async function captureNotifications(home: string) {
+  const helper = join(home, 'local/Planloom Notifications.app/Contents/MacOS');
   await mkdir(helper, { recursive: true });
-  const log = join(service.home, 'notifications.log');
+  const log = join(home, 'notifications.log');
   await writeFile(join(helper, 'planloom-notification'),
     '#!/bin/sh\nprintf "%s %s %s\\n" "$1" "$3" "$4" >> ' + JSON.stringify(log) + '\n', { mode: 0o700 });
+  return () => readFile(log, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  });
+}
+
+test('原定结束时刻发出通知，做满和服务错过时均不再发出', async ({ page, service }) => {
+  const read = await captureNotifications(service.home);
   const { data, mcp, createTask } = await goalTestSession(page, service);
   const date = '2026-11-19';
   const day = '/days/' + date;
@@ -34,10 +42,6 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
     })),
   }, mcp);
   await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
-  const read = () => readFile(log, 'utf8').catch(error => {
-    if (error.code === 'ENOENT') return '';
-    throw error;
-  });
   const time = async (utc: string) => {
     await service.setClock(date + 'T' + utc + 'Z');
     await delay(750);
@@ -68,4 +72,66 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
   await delay(750);
   expect(JSON.stringify({ before, due, running, fullDuration, afterRestart: await read() }, null, 2) + '\n')
     .toMatchSnapshot('deadline-notification.json');
+});
+
+test('作息卡暂停、提前停止和从未开始时保持静默，活动无原定时段也保持静默', async ({ page, service }) => {
+  const read = await captureNotifications(service.home);
+  const { data } = await goalTestSession(page, service);
+  const date = '2026-11-19';
+  const day = '/days/' + date;
+  const tags = (await data('GET', '/activity-tags')).items as { builtinCode: string; activityTagId: string }[];
+  const activityTagId = (code: string) => tags.find(tag => tag.builtinCode === code)!.activityTagId;
+  const codes = ['MEAL', 'EXERCISE', 'REST', 'FREE'];
+  await data('PUT', '/schedule/template', {
+    baseSlots: codes.map((code, index) => ({
+      activityTagId: activityTagId(code), startTime: (10 + index) + ':00', endTime: (10 + index) + ':30', fixedOccupied: true,
+    })),
+    weekdayOverrides: [],
+  });
+  const temporary = '无原定时段';
+  const time = async (utc: string) => {
+    await service.setClock(date + 'T' + utc + 'Z');
+    await delay(750);
+  };
+  const crossDeadline = async (hour: string) => {
+    await time(hour + ':29:59');
+    await time(hour + ':30:00');
+    return await read();
+  };
+  await time('02:10:00');
+  await page.goto(service.url + '/day/' + date);
+  const card = (hour: number) => page.locator('article.day-schedule-card').filter({ hasText: hour + ':00–' + hour + ':30' });
+  const timer = (hour: number, label: string) => card(hour).getByRole('button', { name: new RegExp('^' + label + '($|（)') });
+  await timer(10, '开始计时').click();
+  await timer(10, '暂停计时').waitFor();
+  await time('02:20:00');
+  await timer(10, '暂停计时').click();
+  await timer(10, '继续计时').waitFor();
+  const paused = await crossDeadline('02');
+
+  await time('03:10:00');
+  await timer(11, '开始计时').click();
+  await timer(11, '暂停计时').waitFor();
+  await time('03:20:00');
+  await timer(11, '现在停止').click();
+  await timer(11, '开始计时').waitFor();
+  const ended = await crossDeadline('03');
+
+  await time('04:10:00');
+  await data('POST', day + '/unplanned-activities', { name: temporary, activityTagId: activityTagId('WORK') });
+  await page.reload();
+  const temporaryCard = page.locator('article.day-item').filter({ hasText: temporary });
+  await temporaryCard.getByRole('button', { name: '开始计时', exact: true }).click();
+  await temporaryCard.getByRole('button', { name: '暂停计时', exact: true }).waitFor();
+  const neverStarted = await crossDeadline('04');
+  const activeWithoutDeadline = (await data('GET', day)).runningTimer?.ownerName;
+  await temporaryCard.getByRole('button', { name: '暂停计时', exact: true }).click();
+  await temporaryCard.getByRole('button', { name: '继续计时', exact: true }).waitFor();
+
+  await time('05:10:00');
+  await timer(13, '开始计时').click();
+  await timer(13, '暂停计时').waitFor();
+  const scheduled = await crossDeadline('05');
+  expect(JSON.stringify({ paused, ended, neverStarted, activeWithoutDeadline, scheduled }, null, 2) + '\n')
+    .toMatchSnapshot('deadline-notification-schedule.json');
 });

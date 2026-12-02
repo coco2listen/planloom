@@ -17,7 +17,7 @@ import java.util.Set;
  */
 public interface DayPlanItemLookupService {
     /**
-     * 正式计划当前版本中的计划项身份、日期、种类、任务引用和标题。
+     * 正式计划当前版本中的计划项身份、日期、种类、任务引用、标题和原定结束时刻。
      *
      * @author silas
      * @since 2026-11-20
