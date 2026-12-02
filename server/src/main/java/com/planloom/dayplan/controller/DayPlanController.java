@@ -22,6 +22,7 @@ import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
+import com.planloom.dayplan.service.BreakTimerService;
 import com.planloom.dayplan.service.DayPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,7 +76,27 @@ public class DayPlanController {
 
     private final HttpServletResponse response;
     private final DayPlanService service;
+    private final BreakTimerService breakTimer;
     private final HttpServletRequest request;
+
+    /**
+     * 播放休息结束提示音。
+     *
+     * @param key 当前休息的幂等键
+     * @return 提示音播放完成的成功响应
+     */
+    @Operation(summary = "播放休息结束提示音",
+        description = "Web only. At the end of a break, the open browser requests one immediate sound from the "
+            + "local service. The service does not schedule playback or write planning data. Within the same process, "
+            + "replays of the last 128 completed requests return the original outcome without playing the sound again. "
+            + "Available when the planning space is unavailable.")
+    @PostMapping("/break-timers/chime")
+    public Result<Void> playBreakTimerChime(
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+
+        breakTimer.playChime(key);
+        return Result.success(null);
+    }
 
     /**
      * 读取同一业务日期的作息、正式计划、草稿摘要和执行情况。

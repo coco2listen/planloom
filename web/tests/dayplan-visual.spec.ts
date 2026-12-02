@@ -551,6 +551,7 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
   const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
   const add = page.getByRole('button', { name: '新增计划项', exact: true });
   const datePicker = page.getByRole('button', { name: '打开日期选择器', exact: true });
+  const breakTimer = page.getByRole('button', { name: '休息 10 分钟', exact: true });
   const more = page.getByRole('button', { name: '更多当日操作', exact: true });
   const timelineTrigger = page.getByRole('button', { name: '打开时间轴', exact: true });
   const focusReturned = (target: ReturnType<Page['locator']>) => target.evaluate(async element => {
@@ -595,6 +596,14 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
     selected: await surface(formalRow), unselected: await surface(unselected), detail: await surface(detailPanel),
   };
   await page.screenshot({ path: info.outputPath('dayplan-1280.png'), animations: 'disabled' });
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await breakTimer.waitFor();
+    await expect(page.locator('main > header')).toHaveScreenshot(`dayplan-break-header-${viewport.width}.png`, {
+      animations: 'disabled', maxDiffPixels: 24,
+    });
+    await page.screenshot({ path: info.outputPath(`dayplan-break-${viewport.width}.png`), animations: 'disabled' });
+  }
   const geometry = [];
   for (const width of [1280, 900]) {
     await page.setViewportSize({ width, height: 850 });
@@ -669,12 +678,17 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
   for (const width of [720, 719, 632, 390, 320]) {
     await page.setViewportSize({ width, height: 700 });
     await detail.waitFor({ state: width >= 720 ? 'visible' : 'hidden' });
-    await more.waitFor();
+    await breakTimer.waitFor();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const addBounds = await bounds(add);
     const dateBounds = await bounds(datePicker);
+    const breakBounds = await bounds(breakTimer);
+    const navigation = await bounds(page.locator('.topbar'));
     responsive.push({ width, overflow: await overflow(), inlineDetail: await detail.isVisible(),
       timelineButton: await timelineTrigger.isVisible(), add: await add.isEnabled(),
-      addInDateRow: Math.abs(addBounds.top + addBounds.height / 2 - dateBounds.top - dateBounds.height / 2) < 1 });
+      addInDateRow: Math.abs(addBounds.top + addBounds.height / 2 - dateBounds.top - dateBounds.height / 2) < 1,
+      breakBelowNavigation: breakBounds.top >= navigation.top + navigation.height,
+      breakAlignedWithMore: await more.isVisible() ? (await bounds(more)).top === breakBounds.top : null });
   }
   await more.press('Enter');
   const menu = page.getByRole('menu');
