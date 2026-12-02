@@ -84,6 +84,7 @@ public class DayPlanController {
      *
      * @param key 当前休息的幂等键
      * @return 提示音播放完成的成功响应
+     * @throws BusinessException 无法完成播放时
      */
     @Operation(summary = "播放休息结束提示音",
         description = "Web only. At the end of a break, the open browser requests one immediate sound from the "

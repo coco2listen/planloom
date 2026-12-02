@@ -4,69 +4,65 @@ import { Button } from '../../../components/ui/button';
 import { stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { errorMessage, type DayForm } from './DayDialog';
 import { getDayPlan, playBreakTimerChime } from '../api/dayplan';
+import type { BreakCommand, BreakRound } from '../hooks/break-timer.worker';
 
+const sessionKey = 'planloom.break-timer';
 const duration = 10 * 60_000;
-// 同源各标签页共用一轮。会话 Cookie 随浏览器退出失效，端口区分本机服务实例。
-const cookieName = 'planloom-break-' + location.port;
-const readRound = () => document.cookie.split('; ').find(entry => entry.startsWith(cookieName + '='))?.slice(cookieName.length + 1) ?? '';
-const deadline = (round: string) => Number(round.split('.')[0]);
+
+function previousRound(): BreakRound | null {
+  // 重新载入或同一标签页直接导航时接续；Chromium 恢复退出前的会话属于历史遍历。
+  const navigation = window.navigation.activation?.navigationType;
+  if (navigation === 'traverse') return null;
+  const [end, key] = (sessionStorage.getItem(sessionKey) ?? '').split('.');
+  const endsAt = Number(end);
+  return key && Number.isSafeInteger(endsAt) && (endsAt > Date.now() || navigation === 'reload')
+    ? { key, endsAt } : null;
+}
+
 const BreakContext = createContext<{
-  seconds: number; error: string; start: () => void; end: () => void;
+  seconds: number; ready: boolean; error: string; start: () => void; end: () => void;
 } | null>(null);
 
 export function BreakTimerProvider({ children }: { children: ReactNode }) {
-  const [round, setRound] = useState(() => {
-    const saved = readRound();
-    // 刷新可能跨过截止时刻。只有本标签页正在刷新这一轮时才补响。
-    const reloadingRound = window.navigation.activation?.navigationType === 'reload'
-      && sessionStorage.getItem(cookieName) === saved;
-    return deadline(saved) > Date.now() || reloadingRound ? saved : '';
-  });
+  const port = useRef<MessagePort | null>(null);
+  const [round, setRound] = useState<BreakRound | null>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
+
+  function send(command: BreakCommand) {
+    port.current?.postMessage(command);
+  }
+
   useEffect(() => {
-    const sync = (event: CookieChangeEvent) => {
-      if ([...event.changed, ...event.deleted].some(cookie => cookie.name === cookieName)) {
-        setNow(Date.now());
-        setRound(readRound());
-      }
+    const changes = new BroadcastChannel(sessionKey);
+    changes.onmessage = ({ data }: MessageEvent<BreakRound | null>) => {
+      if (data) sessionStorage.setItem(sessionKey, data.endsAt + '.' + data.key);
+      else sessionStorage.removeItem(sessionKey);
+      setRound(data);
+      setNow(Date.now());
     };
-    cookieStore.addEventListener('change', sync);
-    return () => cookieStore.removeEventListener('change', sync);
+    const worker = new SharedWorker(new URL('../hooks/break-timer.worker.ts', import.meta.url), { type: 'module' });
+    port.current = worker.port;
+    worker.port.onmessage = ({ data }: MessageEvent<string>) => {
+      void playBreakTimerChime(data).catch(() => setError('休息已结束，未能确认提示音已播放。'));
+    };
+    send({ type: 'join', previous: previousRound() });
+    return () => {
+      worker.port.close();
+      changes.close();
+      port.current = null;
+    };
   }, []);
 
-  function start() {
-    const time = Date.now();
-    const saved = readRound();
-    const next = deadline(saved) > time ? saved : (time + duration) + '.' + crypto.randomUUID();
-    document.cookie = cookieName + '=' + next + '; Path=/; SameSite=Strict';
-    setError('');
-    setNow(time);
-    setRound(next);
-  }
-
-  function clear(expected: string) {
-    if (expected !== readRound()) return false;
-    document.cookie = cookieName + '=; Path=/; SameSite=Strict; Max-Age=0';
-    setRound('');
-    return true;
-  }
-
   useEffect(() => {
-    if (!round) {
-      sessionStorage.removeItem(cookieName);
-      return;
-    }
-    sessionStorage.setItem(cookieName, round);
+    if (!round) return;
     const tick = () => {
       const time = Date.now();
       setNow(time);
-      if (time >= deadline(round) && clear(round)) {
-        void playBreakTimerChime(round.split('.')[1]).catch(() => setError('休息已结束，未能确认提示音已播放。'));
-      }
+      if (time >= round.endsAt) send({ type: 'expire', key: round.key });
     };
     tick();
-    const due = window.setTimeout(tick, Math.max(0, deadline(round) - Date.now()));
+    const due = window.setTimeout(tick, Math.max(0, round.endsAt - Date.now()));
     const interval = window.setInterval(tick, 1000);
     document.addEventListener('visibilitychange', tick);
     return () => {
@@ -76,8 +72,15 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     };
   }, [round]);
 
-  const seconds = Math.max(0, Math.ceil((deadline(round) - now) / 1000));
-  return <BreakContext.Provider value={{ seconds, error, start, end: () => clear(round) }}>
+  const seconds = round ? Math.max(0, Math.ceil((round.endsAt - now) / 1000)) : 0;
+  function start() {
+    setError('');
+    send({ type: 'start', round: { endsAt: Date.now() + duration, key: crypto.randomUUID() } });
+  }
+  function end() {
+    if (round) send({ type: 'cancel', key: round.key });
+  }
+  return <BreakContext.Provider value={{ seconds, ready: round !== undefined, error, start, end }}>
     {children}
   </BreakContext.Provider>;
 }
@@ -85,7 +88,7 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
 export function BreakTimer({ date, disabled, openForm }: {
   date: string; disabled: boolean; openForm: (form: DayForm) => void;
 }) {
-  const { seconds, error, start, end } = useContext(BreakContext)!;
+  const { seconds, ready, error, start, end } = useContext(BreakContext)!;
   const reading = useRef<AbortController | null>(null);
   const [checking, setChecking] = useState(false);
   const [readError, setReadError] = useState('');
@@ -119,7 +122,7 @@ export function BreakTimer({ date, disabled, openForm }: {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
   const remainder = String(seconds % 60).padStart(2, '0');
   return <>
-    <Button type="button" variant="outline" size="sm" disabled={!seconds && (disabled || checking)}
+    <Button type="button" variant="outline" size="sm" disabled={!ready || (!seconds && (disabled || checking))}
       onClick={seconds ? end : requestStart}
       aria-description={seconds ? '点击提前结束休息' : undefined}>
       <Coffee aria-hidden size={15} data-icon="inline-start" />

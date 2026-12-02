@@ -138,15 +138,18 @@ test('任务继续计时直到确认暂停，结束休息后由用户手动继�
 test('其他标签页能提前结束同一轮，退出浏览器后到点不补响', async ({ service }) => {
   const profile = await mkdtemp(join(tmpdir(), 'planloom-break-chromium-'));
   const day = service.url + '/day/2026-11-19';
-  const zero = Date.parse('2026-11-19T04:00:00Z');
-  const open = () => chromium.launchPersistentContext(profile, { headless: true });
+  const previousDay = service.url + '/day/2026-11-18';
+  const open = (restore = false) => chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true, args: restore ? ['--restore-last-session'] : [],
+    ignoreDefaultArgs: ['--disable-restore-session-state'],
+  });
   let context = await open();
   try {
     const chimes = await observeChimes(context);
     const first = context.pages()[0];
     const second = await context.newPage();
-    await first.clock.install({ time: zero });
-    await Promise.all([first.goto(day), second.goto(service.url + '/day/2026-11-18')]);
+    await first.clock.install();
+    await Promise.all([first.goto(day), second.goto(previousDay)]);
     const rest = { name: '休息 10 分钟', exact: true };
     const remaining = { name: /^剩余 \d\d:\d\d$/ };
     await second.getByRole('button', rest).waitFor();
@@ -155,18 +158,20 @@ test('其他标签页能提前结束同一轮，退出浏览器后到点不补�
     await first.getByRole('button', rest).waitFor();
     await first.clock.fastForward(601_000);
     const afterEarlyEnd = await first.getByRole('button', rest).innerText();
+    await first.clock.setSystemTime(new Date());
     await second.getByRole('button', rest).click();
     await first.getByRole('button', remaining).waitFor();
     await context.close();
-    await service.setClock('2026-11-19T04:22:00Z');
 
-    context = await open();
+    context = await open(true);
     const reopenedChimes = await observeChimes(context);
-    const reopened = context.pages()[0];
-    await reopened.clock.install({ time: zero + 22 * 60_000 });
-    await reopened.goto(day);
-    const afterExit = await reopened.getByRole('button', rest).innerText();
-    await reopened.clock.fastForward(60_000);
+    const reopened = context.pages().find(page => page.url() === day);
+    if (!reopened) throw new Error('Chromium 未恢复上次打开的日计划标签页。');
+    const timer = reopened.getByRole('button', { name: /^(休息 10 分钟|剩余 \d\d:\d\d)$/ });
+    const afterExit = await timer.innerText();
+    // Playwright 的时钟覆盖该 Chromium 上下文里的全部恢复页。
+    await context.clock.install();
+    await context.clock.fastForward(11 * 60_000);
     expect(JSON.stringify({ afterEarlyEnd, afterExit, chimes, reopenedChimes }, null, 2) + '\n')
       .toMatchSnapshot('day-break-exit.json');
   } finally {
@@ -196,4 +201,49 @@ test('刷新加载期间到点，页面恢复后只提醒一次', async ({ page,
   await idle.waitFor();
   await page.reload();
   expect([await idle.innerText(), ...chimes].join(' · ') + '\n').toMatchSnapshot('day-break-reload-due.txt');
+});
+
+test('计划外活动也须暂停确认，过期确认不会暂停另一条活动', async ({ page, context, service }) => {
+  await observeChimes(context);
+  const { data } = await goalTestSession(page, service);
+  const day = '/days/2026-11-19';
+  const tag = (await data('GET', '/activity-tags')).items.find((entry: { builtinCode: string }) => entry.builtinCode === 'WORK');
+  for (const name of ['阅读', '整理']) {
+    await data('POST', day + '/unplanned-activities', { name, activityTagId: tag.activityTagId });
+  }
+  const other = await context.newPage();
+  const url = service.url + '/day/2026-11-19';
+  await Promise.all([page.goto(url), other.goto(url)]);
+  const activity = (name: string) => other.locator('article').filter({ has: other.getByRole('button', { name, exact: true }) });
+  const read = activity('阅读');
+  const sort = activity('整理');
+  await read.getByRole('button', { name: '开始计时' }).click();
+  await read.getByRole('button', { name: '暂停计时' }).waitFor();
+
+  const rest = page.getByRole('button', { name: '休息 10 分钟' });
+  const dialog = page.getByRole('dialog', { name: '暂停当前任务并开始休息？' });
+  const confirm = dialog.getByRole('button', { name: '暂停并开始休息' });
+  await rest.click();
+  await dialog.getByText('阅读', { exact: true }).waitFor();
+  await service.setClock('2026-11-19T04:01:00Z');
+  await sort.getByRole('button', { name: '开始计时' }).click();
+  await other.getByRole('dialog', { name: '暂停并开始' }).getByRole('button', { name: '暂停并开始' }).click();
+  await sort.getByRole('button', { name: '暂停计时' }).waitFor();
+  const [rejected] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/stop') && response.request().method() === 'POST'),
+    confirm.click(),
+  ]);
+  await dialog.getByRole('button', { name: '取消' }).click();
+  const before = await data('GET', day);
+  await service.setClock('2026-11-19T04:02:00Z');
+  await rest.click();
+  await dialog.getByText('整理', { exact: true }).waitFor();
+  await confirm.click();
+  await page.getByRole('button', { name: /^剩余 \d\d:\d\d$/ }).waitFor();
+  const after = await data('GET', day);
+  expect(JSON.stringify({
+    rejected: (await rejected.json()).code, stillRunning: before.runningTimer.ownerName,
+    afterConfirmation: after.runningTimer?.ownerName ?? null,
+    pausedMinutes: after.unplannedActivities.map((entry: { actualSeconds: number }) => entry.actualSeconds / 60),
+  }, null, 2) + '\n').toMatchSnapshot('day-break-stale-confirmation.json');
 });
