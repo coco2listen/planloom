@@ -1,0 +1,17 @@
+{
+  "canEditAfterRestart": false,
+  "denied": [
+    409,
+    "PLAN_ITEM_TIME_RANGE_LOCKED"
+  ],
+  "remainingSegments": 0,
+  "canEditAfterDelete": false,
+  "deniedAfterDelete": [
+    409,
+    "PLAN_ITEM_TIME_RANGE_LOCKED"
+  ],
+  "originalRange": [
+    "2026-11-19T01:00:00Z",
+    "2026-11-19T02:00:00Z"
+  ]
+}

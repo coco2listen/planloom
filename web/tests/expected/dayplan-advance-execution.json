@@ -14,6 +14,14 @@
   "savedNote": "午餐准备记录",
   "focusRestored": true,
   "historicalNote": "午餐准备记录",
+  "retainedMeal": {
+    "range": [
+      "12:00",
+      "12:30"
+    ],
+    "originalCarrier": true,
+    "originalSegment": true
+  },
   "formalVersion": [
     0,
     0

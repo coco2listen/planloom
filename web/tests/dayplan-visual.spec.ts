@@ -106,6 +106,8 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await confirmation.waitFor({ state: 'hidden' });
   await taskCard.getByText('已完成', { exact: true }).waitFor();
 
+  const originalMeal = (await fetchDay()).scheduleActivities?.find(activity => activity.name === '用餐');
+  if (!originalMeal?.scheduleTimeRange) throw new Error('缺少已开始的作息记录');
   const settings = await data('GET', '/schedule') as SchedulePageVO;
   const toTemplateSlot = ({ startTime, endTime, fixedOccupied, activityTag }: NonNullable<SchedulePageVO['template']>['baseSlots'][number]) =>
     ({ startTime, endTime, fixedOccupied, activityTagId: activityTag.activityTagId });
@@ -118,6 +120,9 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await title.click();
   const historicalNote = await aside.getByRole('textbox', { name: '备注' }).inputValue();
   const after = await fetchDay();
+  const retainedMeal = await data('POST', '/days/' + date + '/schedule-activities', {
+    activityTagId: originalMeal.activityTag.activityTagId, timeRange: originalMeal.scheduleTimeRange,
+  });
   const actualDay = await fetchDay('2026-11-15');
   const task = await data('GET', '/tasks/' + taskId);
   const stats = await data('GET', '/stats?period=DAY&anchor=2026-11-15&dimension=ACTIVITY_TAG') as StatsVO;
@@ -127,6 +132,11 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
     relation: after.day.relation, beforeSave: before.scheduleActivities?.length ?? 0, sidebarTime, linkedTaskAction,
     reminderOwner, selectionReset, zones: [actualDay.day.zoneId, after.day.zoneId], actualStart,
     mobileOverflow, savedNote, focusRestored, historicalNote,
+    retainedMeal: {
+      range: await meal.locator('time').allTextContents(),
+      originalCarrier: retainedMeal.unplannedActivityId === originalMeal.unplannedActivityId,
+      originalSegment: retainedMeal.segments[0]?.segmentId === originalMeal.segments[0]?.segmentId,
+    },
     formalVersion: [before.formalPlan?.planVersion, after.formalPlan?.planVersion],
     receipt: { timerRequests, checkedTimer }, unrelatedActivities: after.unplannedActivities.length,
     schedule: after.scheduleActivities?.map(activity => ({

@@ -25,8 +25,10 @@ function coversRange(outer: TimeRange, inner: TimeRange) {
 }
 
 export function isFixedPlanItem(item: DayPlanItemVO, schedule: ScheduleTrackSegmentVO[]) {
-  return item.kind === 'LIFE' && !item.allowedActions.includes('EDIT_TIME_RANGE') && schedule.some(slot => slot.fixedOccupation
-    && slot.activityTag.activityTagId === item.activityTag.activityTagId && coversRange(slot.timeRange, item.timeRange));
+  return item.kind === 'LIFE' && !item.allowedActions.includes('EDIT_TIME_RANGE')
+    && !item.blockedActions.some(action => action.reason === 'PLAN_ITEM_TIME_RANGE_LOCKED')
+    && schedule.some(slot => slot.fixedOccupation
+      && slot.activityTag.activityTagId === item.activityTag.activityTagId && coversRange(slot.timeRange, item.timeRange));
 }
 
 export function isScheduleCard(entry: ScheduleEntry) {

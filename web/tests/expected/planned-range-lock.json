@@ -1,0 +1,28 @@
+{
+  "before": {
+    "timeRange": [
+      "2026-11-19T01:15:00Z",
+      "2026-11-19T02:15:00Z"
+    ],
+    "note": "开始前的备注"
+  },
+  "rejection": {
+    "status": 409,
+    "code": "PLAN_ITEM_TIME_RANGE_LOCKED"
+  },
+  "canEditRunning": false,
+  "canEditStopped": false,
+  "canEditEnded": false,
+  "latest": {
+    "timeRange": [
+      "2026-11-19T01:15:00Z",
+      "2026-11-19T02:15:00Z"
+    ],
+    "status": "INCOMPLETE",
+    "segment": [
+      "2026-11-19T04:02:00Z",
+      "2026-11-19T04:10:00Z"
+    ],
+    "actualSeconds": 480
+  }
+}

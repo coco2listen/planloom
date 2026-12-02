@@ -59,6 +59,8 @@ public enum ProblemCode {
     PLAN_ITEM_NOT_IN_CURRENT_PLAN,
     /** 计划项已有执行事实，阻止本次变更。 */
     PLAN_ITEM_HAS_EXECUTION_FACTS,
+    /** 计划项首次执行后锁定原定时段。 */
+    PLAN_ITEM_TIME_RANGE_LOCKED,
     /** 已有计时正在运行。 */
     TIMER_RUNNING,
     /** 正在运行的计时与请求确认的计时不一致。 */
