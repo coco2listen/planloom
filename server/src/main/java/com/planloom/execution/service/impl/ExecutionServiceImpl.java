@@ -30,6 +30,7 @@ import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.PlanItemExecutionMapper;
 import com.planloom.execution.mapper.QuickFeedbackMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
+import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
@@ -51,6 +52,7 @@ import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.entity.QuickFeedback;
 import com.planloom.execution.model.entity.UnplannedActivity;
+import com.planloom.execution.model.enums.ActivityExecutionResult;
 import com.planloom.execution.model.enums.ExecutionFact;
 import com.planloom.execution.model.enums.ExecutionStatus;
 import com.planloom.execution.model.enums.QuickFeedbackKind;
@@ -83,6 +85,7 @@ import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
+import com.planloom.task.service.TaskCompletionService;
 import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
@@ -212,6 +215,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final UnplannedActivityMapper activities;
     private final QuickFeedbackMapper feedback;
     private final TaskQueryService taskQueries;
+    private final TaskCompletionService taskCompletion;
     private final ReviewRoundQueryService reviewRounds;
     private final ReviewPassLookupService reviewPasses;
 
@@ -494,6 +498,68 @@ public class ExecutionServiceImpl implements ExecutionService {
         return write(key, ExecutionWriteOperation.UPDATE_UNPLANNED_ACTIVITY, id, request, 200, ACTIVITY, now,
             resource -> activityView(activity(resource, true), today),
             operation -> changeActivity(id, request, false, operation, now));
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public UnplannedActivityVO recordActivityResult(long id, String key, RecordActivityResultDTO request) {
+        Instant now = now();
+        LocalDate today = days.currentDate(now);
+        return write(key, ExecutionWriteOperation.RECORD_ACTIVITY_RESULT, id, request, 200, ACTIVITY, now,
+            resource -> activityView(activity(resource, true), today), operation -> {
+                UnplannedActivity record = activity(id, false);
+                if (request.result() == ActivityExecutionResult.COMPLETED && reviewKey(record) != null) {
+                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "请通过复习达标确认完成");
+                }
+                boolean canCompleteTask = request.result() == ActivityExecutionResult.COMPLETED
+                    && record.getTaskId() != null && reviewKey(record) == null;
+                if (request.taskCompletion() != null && !canCompleteTask) {
+                    throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "该活动不支持同时完成任务");
+                }
+                finishActivity(record, request.result(), request.baseVersion(), request.stopRunningSegmentId(),
+                    operation, now);
+                if (request.taskCompletion() != null) {
+                    taskCompletion.completeLinked(record.getTaskId(), request.taskCompletion(), operation, now);
+                }
+                return id;
+            });
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
+    public void completeReviewCarrier(boolean planItem, long id, long version, String segmentId,
+        long operation, Instant now) {
+        if (planItem) {
+            PlanItemExecution record = execution(id, now);
+            Change change = new Change("status", record.getStatus(), COMPLETED);
+            checkVersion(PLAN_EXECUTION, id, record.getVersion(), version, true, List.of(change));
+            stopPlanItemTimer(id, segmentId, operation, now);
+            changeExecutionStatus(record, COMPLETED, operation, now);
+        } else {
+            finishActivity(activity(id, false), ActivityExecutionResult.COMPLETED, version, segmentId, operation, now);
+        }
+    }
+
+    private void finishActivity(UnplannedActivity record, ActivityExecutionResult result, long version, String boundId,
+        long operation, Instant now) {
+        long id = record.getId();
+        requireActive(record.getVoidedAt());
+        Change change = new Change("executionResult", record.getExecutionResult(), result);
+        checkVersion(ACTIVITY, id, record.getVersion(), version, true, List.of(change));
+        ExecutionSegment active = running();
+        if (active != null && ObjectUtil.notEqual(active.getUnplannedActivityId(), id)) {
+            active = null;
+        }
+        bindRunningTimer(active, boundId, TIMER_RUNNING);
+        if (active != null) {
+            stop(active, now, false, operation, now);
+        }
+        if (change.changed()) {
+            record.setExecutionResult(result);
+            record.setUpdatedAt(now.toEpochMilli());
+            requireUpdated(record.getVersion(), activities.updateById(record));
+            revise(operation, ACTIVITY, id, record.getVersion(), List.of(change));
+        }
     }
 
     @Override
@@ -1058,6 +1124,9 @@ public class ExecutionServiceImpl implements ExecutionService {
             LocalDate actualDate = days.currentDate(now);
             if (!scheduleBacked(record)) {
                 requireCurrentDate(date, now);
+            }
+            if (record.getExecutionResult() != null) {
+                throw new BusinessException(CONFLICT, EXECUTION_NOT_RESUMED, "该活动已记录本次结果");
             }
             checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, List.of());
             requireTaskCanStart(record.getTaskId(), reviewKey(record) == null);
@@ -1721,7 +1790,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 blocked.add(new UnplannedActivityBlockedActionVO(UnplannedActivityAction.VOID,
                     UnplannedActivityBlockReason.TIMER_RUNNING));
             } else {
-                if (allowNewTimer && !mcp) {
+                if (allowNewTimer && !mcp && activity.getExecutionResult() == null) {
                     executionDependencies = linked != null && review == null ? linked.unmetPredecessors() : List.of();
                     UnplannedActivityBlockReason startBlock =
                         linked != null && linked.deleted() ? UnplannedActivityBlockReason.TASK_DELETED
@@ -1760,11 +1829,13 @@ public class ExecutionServiceImpl implements ExecutionService {
         return new UnplannedActivityVO(tag, actualSeconds(records),
             allowed, blocked, date, disposition, executionDependencies,
             activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(), activity.getName(),
+            mcp ? null : activity.getExecutionResult(),
             noteView(activity.getNote(), activity.getNoteVoidedAt()),
             round == null ? null : round.view(),
             scheduleTimeRange,
             records.stream().map(segment -> segmentView(segment, activity.getName(), date)).toList(), task, id,
-            voided || mcp ? null : timerPaused(records), activity.getVersion(), voided);
+            voided || mcp || activity.getExecutionResult() != null ? null : timerPaused(records), activity.getVersion(),
+            voided);
     }
 
     private static boolean scheduleBacked(UnplannedActivity activity) {

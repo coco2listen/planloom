@@ -139,7 +139,7 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
 
   await page.clock.install({ time: new Date('2026-11-20T04:00:00Z') })
   await page.goto(service.url + dayPage)
-  const segment = await loseReceipt('开始', '/api/plan-items/' + item.planItemId + '/timer', '开始计时', /^现在停止$/)
+  const segment = await loseReceipt('开始', '/api/plan-items/' + item.planItemId + '/timer', '开始计时', /^暂停计时$/)
   const timing = page.locator('.day-live-reading').getByText('计时中', { exact: true })
   const timerOutput = () => timing.evaluate(element => ({
     text: element.textContent,
@@ -162,7 +162,7 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
   await page.reload()
   await ring.waitFor()
   results['进度环'] = [halfProgress, await ringOutput()]
-  await loseReceipt('停止', '/api/execution-segments/' + segment + '/stop', '现在停止', /^(开始|继续)计时$/)
+  await loseReceipt('停止', '/api/execution-segments/' + segment + '/stop', '暂停计时', /^继续计时$/)
   const versions = await session.data('GET', target + '/plan-versions')
   const review = await session.data('GET', target + '/review')
   results['读取'] = {
@@ -211,7 +211,7 @@ for (const firstReadFails of [false, true]) {
     })
 
     await page.goto(service.url + dayPage)
-    await page.getByRole('button', { name: '现在停止', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '暂停计时', exact: true }).press('Enter')
     if (firstReadFails) await page.getByRole('button', { name: '读取最新结果' }).press('Enter')
     const message = page.getByText(/^(原执行时段已永久删除。|读取失败：找不到执行时段)$/)
     await message.waitFor()
@@ -275,7 +275,7 @@ for (const originalCommitted of [true, false]) {
     })
 
     await page.goto(service.url + dayPage)
-    await page.getByRole('button', { name: '现在停止', exact: true }).press('Enter')
+    await page.getByRole('button', { name: '暂停计时', exact: true }).press('Enter')
     const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
     await page.getByRole('button', { name: '已读取，可手动重试' }).waitFor()
     const first = original as Request | undefined
@@ -299,7 +299,7 @@ for (const originalCommitted of [true, false]) {
     const notice = await message.textContent()
     const dialog = page.getByRole('dialog')
     const dialogVisible = await dialog.isVisible()
-    const submit = dialog.getByRole('button', { name: '现在停止', exact: true })
+    const submit = dialog.getByRole('button', { name: '暂停计时', exact: true })
     const submitDisabled = dialogVisible ? await submit.isDisabled() : null
     if (dialogVisible) await dialog.getByRole('button', { name: '取消', exact: true }).press('Enter')
     const start = page.getByRole('button', { name: '开始计时', exact: true })
@@ -405,9 +405,9 @@ for (const fault of ['before-commit', 'first-read'] as const) {
     await service.setClock('2026-11-20T04:00:00Z')
     await page.reload()
     const started = await recover('开始', '/plan-items/' + published.items[0].planItemId + '/timer', '开始计时',
-      () => page.getByRole('button', { name: '现在停止', exact: true }).waitFor())
+      () => page.getByRole('button', { name: '暂停计时', exact: true }).waitFor())
     await service.setClock('2026-11-20T04:10:00Z')
-    await recover('停止', '/execution-segments/' + started.runningTimer.segmentId + '/stop', '现在停止',
+    await recover('停止', '/execution-segments/' + started.runningTimer.segmentId + '/stop', '暂停计时',
       () => page.getByRole('button', { name: /^(开始|继续)计时$/ }).waitFor())
     const versions = await session.data('GET', target + '/plan-versions')
     results['版本历史'] = versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin])
@@ -539,7 +539,7 @@ test('另端发布、开始和停止的相同事实与更高版本不能冒充�
   await service.setClock('2026-11-20T04:10:00Z')
   await page.reload()
   const segment = (await session.data('GET', target)).runningTimer
-  await competitor('停止', '/execution-segments/' + segment.segmentId + '/stop', '现在停止', async () => {
+  await competitor('停止', '/execution-segments/' + segment.segmentId + '/stop', '暂停计时', async () => {
     const day = await session.data('GET', target)
     return { sameSegment: day.items[0].execution.segments[0].segmentId === segment.segmentId, seconds: day.items[0].execution.actualSeconds }
   })
@@ -615,7 +615,7 @@ test('计时切换只写一个新时段，复盘确认保持运行并可跨日�
   await service.setClock('2026-11-20T19:54:00Z')
   await page.goto(service.url + dayPage)
   await originalButton.click()
-  const firstStop = page.locator('#plan-item-' + firstItem.planItemId).getByRole('button', { name: '现在停止', exact: true })
+  const firstStop = page.locator('#plan-item-' + firstItem.planItemId).getByRole('button', { name: '暂停计时', exact: true })
   await firstStop.waitFor()
   const before = await read()
 

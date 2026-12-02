@@ -1,3 +1,4 @@
+import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import { z } from 'zod';
 import { request } from '../../../lib/http';
 import type { ReviewSequence } from '../types/repetition';
@@ -33,12 +34,25 @@ const passCarrierSchema = z.union([
 const confirmReviewPassSchema = z.object({
   baseVersion: z.int().nonnegative(),
   carrier: passCarrierSchema,
+  execution: z.object({
+    baseVersion: z.int().nonnegative(),
+    stopRunningSegmentId: z.string().regex(/^\d{1,19}$/).optional(),
+  }).optional(),
 });
 
+export function confirmReviewPassWrite(id: string, round: number) {
+  const endpoint = writeWithReceipt<z.output<typeof confirmReviewPassSchema>, ReviewSequence, { committed: boolean }>(
+    `/api/review-sequences/${id}/rounds/${round}/pass`, 'POST');
+  return {
+    write: (value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) =>
+      endpoint.write(confirmReviewPassSchema.parse(value), headers),
+    receipt: (value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) =>
+      endpoint.receipt(confirmReviewPassSchema.parse(value), headers),
+  };
+}
+
 export function confirmReviewPass(id: string, round: number, value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) {
-  return request<ReviewSequence>(`/api/review-sequences/${id}/rounds/${round}/pass`, {
-    method: 'POST', json: confirmReviewPassSchema.parse(value), headers,
-  });
+  return confirmReviewPassWrite(id, round).write(value, headers);
 }
 
 export function undoReviewPass(id: string, round: number, baseVersion: number, headers: HeadersInit) {

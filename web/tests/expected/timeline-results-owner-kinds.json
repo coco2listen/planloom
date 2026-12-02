@@ -1,0 +1,64 @@
+{
+  "reviewUnfinished": [
+    "INCOMPLETE",
+    300,
+    false
+  ],
+  "reviewStandard": "确认「巩固集合运算」第 1 轮已覆盖完整复习范围并符合完成标准。\n\n完成标准 · 正确写出交集",
+  "reviewWholeTask": 0,
+  "lifeWholeTask": 0,
+  "scheduleWholeTask": 0,
+  "untimedWholeTask": 0,
+  "pausedAfterCancel": true,
+  "linkedWholeTaskDefault": false,
+  "rollback": {
+    "running": "盘点器材",
+    "result": null,
+    "actualSeconds": null,
+    "taskStatus": "TODO"
+  },
+  "receiptConfirmed": true,
+  "taskStatus": "COMPLETED",
+  "overflow": 0,
+  "plan": [
+    [
+      "REVIEW",
+      "COMPLETED",
+      300,
+      true
+    ],
+    [
+      "LIFE",
+      "COMPLETED",
+      null,
+      false
+    ]
+  ],
+  "schedule": [
+    [
+      "COMPLETED",
+      null,
+      false
+    ]
+  ],
+  "activities": [
+    [
+      "擦拭桌面",
+      "COMPLETED",
+      null,
+      false
+    ],
+    [
+      "盘点器材",
+      "COMPLETED",
+      480,
+      false
+    ],
+    [
+      "整理资料",
+      "INCOMPLETE",
+      300,
+      false
+    ]
+  ]
+}

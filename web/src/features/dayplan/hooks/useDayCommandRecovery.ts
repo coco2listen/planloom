@@ -39,7 +39,7 @@ async function workspacePath() {
 }
 
 export async function prepareDayRequest(action: DayForm, data: DayFields, key: string): Promise<DayRequest> {
-  action.prepare?.(data, key);
+  await action.prepare?.(data, key);
   const workspace = action.readResult ? await workspacePath() : undefined;
   if (action.editorWorkspace && action.editorWorkspace !== workspace) {
     throw new Error('规划空间已切换。请回到原规划空间继续编辑。');

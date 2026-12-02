@@ -70,7 +70,8 @@
         ROW_NUMBER() OVER (PARTITION BY activity.id ORDER BY segment.id DESC) AS rank
       FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
       WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
-        AND activity.business_date = #{date} AND activity.voided_at IS NULL AND segment.timer_paused IS NOT NULL
+        AND activity.business_date = #{date} AND activity.voided_at IS NULL
+        AND activity.execution_result IS NULL AND segment.timer_paused IS NOT NULL
     )
     SELECT DISTINCT task_id FROM last_timer WHERE rank = 1 AND timer_paused = 1 AND voided_at IS NULL
   </select>

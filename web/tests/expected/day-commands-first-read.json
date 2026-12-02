@@ -84,7 +84,7 @@
       "route": "/day/2026-11-20",
       "focus": {
         "tag": "BUTTON",
-        "text": "开始计时"
+        "text": "继续计时"
       },
       "formal": true,
       "segments": 1,

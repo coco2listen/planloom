@@ -1,5 +1,6 @@
 package com.planloom.repetition.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -13,7 +14,26 @@ import lombok.extern.jackson.Jacksonized;
  * @author silas
  * @since 2026-11-21
  */
-public record ConfirmReviewPassDTO(@NotNull @Min(0) Long baseVersion, @NotNull @Valid ReviewPassCarrierDTO carrier) {
+@Builder
+@Jacksonized
+public record ConfirmReviewPassDTO(
+    @NotNull @Min(0) Long baseVersion,
+    @NotNull @Valid ReviewPassCarrierDTO carrier,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Valid CarrierExecutionDTO execution) {
+
+    /**
+     * 同时记录本次执行完成时绑定的承载记录版本和计时。
+     *
+     * @author silas
+     * @since 2026-12-02
+     */
+    @Builder
+    @Jacksonized
+    public record CarrierExecutionDTO(
+        @NotNull @Min(0) Long baseVersion,
+        @Pattern(regexp = "^[0-9]{1,19}$") String stopRunningSegmentId) {
+    }
+
     /**
      * 复习计划项或带明确复习关联的计划外活动，二者只能提交其一。
      *
