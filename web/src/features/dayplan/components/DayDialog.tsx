@@ -64,7 +64,7 @@ export type DayForm = {
   editorDraft?: { id: string; data?: DayFields; selection?: EditorSelection; error?: unknown; request?: DayRequest };
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
-  prepare?: (data: DayFields, key: string) => void;
+  prepare?: (data: DayFields, key: string) => void | Promise<void>;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   readResult?: (data: DayFields, key: string) => Promise<boolean | 'segment-deleted'>;
   timerReceipt?: true;
