@@ -241,3 +241,49 @@ test('前置任务未完成时仍可手动完成，后续任务随之满足依�
     successorDependencySatisfied: after.predecessors[0].satisfied,
   }, null, 2) + '\n').toMatchSnapshot('task-completion-with-dependencies.json');
 });
+
+test('从任务列表确认整项完成，取消保留待办且确认不计时', async ({ page, service }, info) => {
+  const { createTask } = await goalTestSession(page, service);
+  const name = '整理阅读笔记';
+  const criteria = '每章写下一个问题';
+  await createTask({ name, completionCriteria: criteria });
+  await createTask({ name: '复核阅读材料' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + '/tasks');
+  const row = page.getByRole('row').filter({ has: page.getByRole('link', { name, exact: true }) });
+  const trigger = row.getByRole('button', { name: '确认完成「整理阅读笔记」' });
+  const dialog = page.getByRole('dialog', { name: '确认完成「整理阅读笔记」？' });
+
+  await trigger.click();
+  const shownCriteria = await dialog.getByText(criteria, { exact: true }).innerText();
+  const scopeChoices = await dialog.getByRole('radio').count();
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await trigger.and(page.locator(':focus')).waitFor();
+  const afterCancel = await trigger.getAttribute('aria-label');
+
+  await page.keyboard.press('Enter');
+  await dialog.getByRole('button', { name: '关闭确认' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await trigger.and(page.locator(':focus')).waitFor();
+  const afterClose = await trigger.getAttribute('aria-label');
+  await page.keyboard.press('Space');
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  const completion = row.getByRole('img', { name: '已完成', exact: true });
+  const afterConfirm = await completion.getAttribute('aria-label');
+  await page.reload();
+  const afterReload = await completion.getAttribute('aria-label');
+  const otherTask = await page.getByRole('button', { name: '确认完成「复核阅读材料」' }).getAttribute('aria-label');
+  const recordedTime = await row.getByRole('img', { name: '已用未记录', includeHidden: true }).getAttribute('aria-label');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await page.mouse.move(0, 0);
+  const table = page.getByRole('table');
+  await expect(table).toHaveScreenshot('task-list-completion-390.png', { animations: 'disabled' });
+  await table.screenshot({ path: info.outputPath('task-list-completion-390.png'), animations: 'disabled' });
+  await row.getByRole('link', { name }).click();
+  await page.getByRole('heading', { name, exact: true }).waitFor();
+  const executionHistory = await page.getByText('执行历史', { exact: true }).count();
+  expect(JSON.stringify({ shownCriteria, scopeChoices, afterCancel, afterClose, afterConfirm, afterReload, otherTask, recordedTime, executionHistory, overflow }, null, 2) + '\n')
+    .toMatchSnapshot('task-list-completion-browser.json');
+});
