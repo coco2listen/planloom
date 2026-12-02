@@ -148,7 +148,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const usedHint = formalItem.getByText('本项时长已用完', { exact: true })
   await formalItem.getByRole('button', { name: '开始计时', exact: true }).waitFor()
   const passedBeforeTimer = await passedHint.isVisible()
-  const notStartedBeforeTimer = await page.locator('.day-formal-plan-item').getByText('未开始', { exact: true }).count()
+  const notStartedBeforeTimer = await formalItem.getByText('未开始', { exact: true }).count()
   const start = writes(page, 'POST', /\/api\/plan-items\/\d+\/timer$/)
   await formalItem.getByRole('button', { name: '开始计时', exact: true }).click()
   await data(await start)
