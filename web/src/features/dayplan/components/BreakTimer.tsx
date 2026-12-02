@@ -43,8 +43,13 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     };
     const worker = new SharedWorker(new URL('../hooks/break-timer.worker.ts', import.meta.url), { type: 'module' });
     port.current = worker.port;
-    worker.port.onmessage = ({ data }: MessageEvent<string>) => {
-      void playBreakTimerChime(data).catch(() => setError('休息已结束，未能确认提示音已播放。'));
+    let requestedKey: string | undefined;
+    worker.port.onmessage = ({ data: key }: MessageEvent<string>) => {
+      if (requestedKey !== key) {
+        requestedKey = key;
+        void playBreakTimerChime(key).catch(() => setError('休息已结束，未能确认提示音已播放。'));
+      }
+      send({ type: 'finish', key });
     };
     send({ type: 'join', previous: previousRound() });
     return () => {
@@ -78,7 +83,7 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     send({ type: 'start', round: { endsAt: Date.now() + duration, key: crypto.randomUUID() } });
   }
   function end() {
-    if (round) send({ type: 'cancel', key: round.key });
+    if (round) send({ type: 'finish', key: round.key });
   }
   return <BreakContext.Provider value={{ seconds, ready: round !== undefined, error, start, end }}>
     {children}

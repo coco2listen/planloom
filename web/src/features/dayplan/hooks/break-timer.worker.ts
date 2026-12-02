@@ -7,7 +7,7 @@ export interface BreakRound {
 export type BreakCommand =
   | { type: 'join'; previous: BreakRound | null }
   | { type: 'start'; round: BreakRound }
-  | { type: 'cancel' | 'expire'; key: string };
+  | { type: 'finish' | 'expire'; key: string };
 
 let current: BreakRound | null | undefined;
 const changes = new BroadcastChannel('planloom.break-timer');
@@ -22,11 +22,13 @@ self.addEventListener('connect', event => {
       case 'start':
         current ??= data.round;
         break;
-      case 'cancel':
       case 'expire':
+        // 收到页面已提交请求的回执后再清除，允许其他标签页在该页刷新时接手。
+        if (current?.key === data.key) port.postMessage(data.key);
+        return;
+      case 'finish':
         if (current?.key !== data.key) return;
         current = null;
-        if (data.type === 'expire') port.postMessage(data.key);
         break;
     }
     changes.postMessage(current);
