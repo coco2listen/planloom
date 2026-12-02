@@ -1,12 +1,13 @@
+import { TimelineResultFields, type CompletionBasis } from './TimelineResultFields';
 import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
-import { confirmReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
+import { confirmReviewPass, confirmReviewPassWrite, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { Check, ChevronDown, CircleCheck, Ellipsis, Info, PanelRightClose, Pause, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, Circle, CircleCheck, Ellipsis, Info, PanelRightClose, Pause, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
 import { DropdownMenu, Popover, Tooltip } from 'radix-ui';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
@@ -14,7 +15,7 @@ import * as api from '../api/execution';
 import { DispositionField } from './DispositionField';
 import {
   activityNameMax, createPlanItemSegmentSchema, createQuickFeedbackSchema, createUnplannedActivitySchema, createUnplannedActivitySegmentSchema,
-  executionNoteMax, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
+  executionNoteMax, recordActivityResultSchema, startPlanItemTimerSchema, startUnplannedActivityTimerSchema, stopTimerSchema, updateExecutionSegmentSchema,
   updateExecutionStatusSchema, updatePlanItemExecutionSchema, updateQuickFeedbackSchema, updateUnplannedActivitySchema, versionedActionSchema,
 } from '../api/validation';
 import { readTaskDetail, useListTasks, useTaskDetail } from '../../task/api/tasks';
@@ -383,6 +384,7 @@ type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
   running?: ExecutionSegmentVO;
   runningZone?: string;
   commandsDisabled: boolean;
+  placement?: 'leading' | 'trailing';
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
 };
@@ -393,7 +395,7 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
     : undefined;
 }
 
-export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, commandsDisabled, openForm, run }: TimerProps) {
+export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, commandsDisabled, placement, openForm, run }: TimerProps) {
   const primaryTimerButton = useRef<HTMLButtonElement>(null);
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
@@ -455,26 +457,117 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     if (running || resume) openForm(form);
     else run(form);
   }
-  if (!stopping && !actions.includes('START_TIMER') && !startBlock) return null;
+  const review = item?.review ?? activity?.review;
+  const requiresReview = item?.kind === 'REVIEW' || !!review;
+  const canConfirmReview = actions.includes('CONFIRM_REVIEW_PASS');
+  const task = item?.task ?? activity?.task;
+  const canCompleteTask = !requiresReview && (item?.allowedActions.includes('COMPLETE_WITH_TASK') || activity?.allowedActions.includes('COMPLETE_TASK'));
+  const result = item?.execution.status ?? activity?.executionResult;
+  const confirmedReviewPass = actions.includes('UNDO_REVIEW_PASS') ||
+    blocked.some(entry => entry.action === 'UNDO_REVIEW_PASS' && entry.reason === 'LATER_ROUND_PASSED');
+  const visibleCompleted = !activity?.voided && (requiresReview ? confirmedReviewPass : result === 'COMPLETED');
+  const canRecordResult = item ? item.allowedActions.includes('CHANGE_STATUS')
+    : activity ? !activity.voided : !!schedule;
+
+  function recordResult(completed: boolean) {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const title = primaryTimerButton.current?.closest('article')?.querySelector<HTMLElement>('.day-item-title');
+    const owner = ownerId && version != null ? { id: ownerId, version } : undefined;
+    const session = schedule && scheduleActivitySession(date, schedule, owner);
+    const stopRunningSegmentId = ownerRunning ? running.segmentId : undefined;
+    let completion: CompletionBasis | undefined;
+    let write: (key: string) => Promise<unknown>;
+    let receipt: (key: string) => Promise<boolean>;
+    openForm({
+      title: '记录本次结果', submitLabel: '确认', discardChangesOnCancel: true, refreshAfterConflict: true,
+      restoreFocus: () => (trigger?.isConnected && trigger !== document.body ? trigger : title)?.focus({ preventScroll: true }),
+      defaultValues: { executionResult: completed && (!requiresReview || canConfirmReview) ? 'COMPLETED' : 'INCOMPLETE' },
+      content: <TimelineResultFields task={canCompleteTask ? task : undefined} review={review}
+        requiresReview={requiresReview} confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />,
+      prepare: async (input) => {
+        const result: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
+        const execution = { baseVersion: owner?.version ?? 0, stopRunningSegmentId };
+        if (result === 'COMPLETED' && requiresReview) {
+          if (!review || !task || !owner || !canConfirmReview) throw new Error('本轮复习当前无法确认达标。');
+          const detail = await readTaskDetail(task.taskId);
+          const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
+          if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
+          const carrier = item ? { planItemId: owner.id } : { unplannedActivityId: owner.id };
+          const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
+          const body = { baseVersion: sequence.version, carrier, execution };
+          write = key => endpoint.write(body, idempotencyHeaders(key));
+          receipt = async key => (await endpoint.receipt(body, idempotencyHeaders(key))).data.data.committed;
+        } else if (item && owner) {
+          const chosenCompletion = result === 'COMPLETED' ? completion : undefined;
+          if (chosenCompletion) {
+            const endpoint = api.completePlanItemWithTaskWrite(owner.id);
+            const body = { ...execution, taskBaseVersion: chosenCompletion.baseVersion, taskPreviewBasis: chosenCompletion.previewBasis };
+            write = key => endpoint.write(body, idempotencyHeaders(key));
+            receipt = key => endpoint.readResult(body, idempotencyHeaders(key));
+          } else {
+            const endpoint = api.executionStatusWrite(owner.id);
+            const body = updateExecutionStatusSchema.parse({ ...execution, status: result });
+            write = key => endpoint.write(body, idempotencyHeaders(key));
+            receipt = key => endpoint.readResult(body, idempotencyHeaders(key));
+          }
+        } else {
+          const chosenCompletion = result === 'COMPLETED' ? completion : undefined;
+          function attempt(target: ExecutionTarget) {
+            return {
+              endpoint: api.recordActivityResult(target.id),
+              body: recordActivityResultSchema.parse({
+                ...execution, baseVersion: target.version, result, taskCompletion: chosenCompletion,
+              }),
+            };
+          }
+          write = async key => {
+            const target = session ? await session.resolve() : owner;
+            if (!target) throw new Error('无法读取当前活动。');
+            const { endpoint, body } = attempt(target);
+            return endpoint.write(body, idempotencyHeaders(key));
+          };
+          receipt = async key => {
+            const target = session ? session.current : owner;
+            if (!target) return false;
+            const { endpoint, body } = attempt(target);
+            return endpoint.readResult(body, idempotencyHeaders(key));
+          };
+        }
+      },
+      submit: (_, key) => write(key),
+      readResult: (_, key) => receipt(key),
+    });
+  }
+
+  const showingMarker = placement === 'leading';
+  const timelineEnd = placement === 'trailing' && (stopping || paused);
+  if (placement === 'leading' && visibleCompleted) {
+    return <span className="day-result-completed" role="img" aria-label="本次已完成"><Check aria-hidden size={16} /></span>;
+  }
+  if (showingMarker && !canRecordResult) return null;
+  if (placement === 'trailing' && !stopping && (visibleCompleted || result === 'INCOMPLETE')) return null;
+  if (!showingMarker && !timelineEnd && !actions.includes('START_TIMER') && !startBlock && !stopping) return null;
   const actionLabel = stopping ? '暂停计时' : resume ? '恢复执行' : paused ? '继续计时' : '开始计时';
   const startDisabled = outsideToday || (Boolean(startBlock) && !resumeRequired);
   const restriction = !stopping && startDisabled ? startBlockMessage : undefined;
   const plannedSeconds = schedule
     ? (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000 : (item?.plannedMinutes ?? 0) * 60;
-  const Icon = stopping ? Pause : Play;
-  const accessibleLabel = schedule ? `${actionLabel}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : actionLabel;
-  const tooltip = restriction ?? actionLabel;
+  const label = showingMarker ? '记录本次结果' : actionLabel;
+  const Icon = showingMarker ? Circle : stopping ? Pause : Play;
+  const accessibleLabel = schedule ? `${label}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : label;
+  const tooltip = showingMarker ? label : restriction ?? label;
+  const endingLabel = schedule ? `结束本次（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : '结束本次';
   return <div className="day-timer-actions">
     <Tooltip.Provider delayDuration={150} disableHoverableContent>
-      <div className="day-timer-control" title={restriction}>
-        {stopping && running && plannedSeconds > 0 && <TimerProgress key={running.segmentId} startedAt={running.startedAt}
+      <div className="day-timer-control" title={showingMarker ? undefined : restriction}>
+        {!showingMarker && stopping && running && plannedSeconds > 0 && <TimerProgress key={running.segmentId} startedAt={running.startedAt}
           plannedSeconds={plannedSeconds} recordedSeconds={item?.execution.actualSeconds ?? activity?.actualSeconds ?? 0} />}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
-            <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping}
-              disabled={commandsDisabled || (!stopping && startDisabled)}
-              aria-label={accessibleLabel} aria-description={restriction}
-              onClick={stopping && running ? () => run(stopTimerAction(running, true)) : start}>
+            <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping && !showingMarker} data-result-marker={showingMarker || undefined}
+              disabled={commandsDisabled || (!showingMarker && !stopping && startDisabled)}
+              aria-label={accessibleLabel} aria-description={showingMarker ? undefined : restriction}
+              onClick={showingMarker ? () => recordResult(true) : stopping && running ? () => run(stopTimerAction(running, true)) : start}>
               <Icon aria-hidden size={15} />
             </Button>
           </Tooltip.Trigger>
@@ -483,19 +576,22 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           </Tooltip.Portal>
         </Tooltip.Root>
       </div>
-      {stopping && running && <div className="day-timer-control">
+      {(timelineEnd || (!placement && stopping)) && <div className="day-timer-control">
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled}
-              aria-label="现在停止" onClick={() => run({
-                ...stopTimerAction(running),
-                restoreFocus: () => primaryTimerButton.current?.focus({ preventScroll: true }),
-              })}>
+              aria-label={timelineEnd ? endingLabel : '现在停止'} onClick={() => {
+                if (timelineEnd) recordResult(false);
+                else if (running) run({
+                  ...stopTimerAction(running),
+                  restoreFocus: () => primaryTimerButton.current?.focus({ preventScroll: true }),
+                });
+              }}>
               <Square aria-hidden size={15} />
             </Button>
           </Tooltip.Trigger>
           <Tooltip.Portal>
-            <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">现在停止</Tooltip.Content>
+            <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{timelineEnd ? '结束本次' : '现在停止'}</Tooltip.Content>
           </Tooltip.Portal>
         </Tooltip.Root>
       </div>}

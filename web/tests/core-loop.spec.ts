@@ -154,11 +154,11 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await data(await start)
   await service.setClock(new Date(Date.parse(slot.timeRange.startAt) + 600_000).toISOString())
   await page.reload()
-  await formalItem.getByRole('button', { name: '现在停止', exact: true }).waitFor()
+  await formalItem.getByRole('button', { name: '暂停计时', exact: true }).waitFor()
   const overtimeWhileRunning = await overtimeHint.isVisible()
   const reachedWhileRunning = await reachedHint.isVisible()
   const stop = writes(page, 'POST', /\/api\/execution-segments\/\d+\/stop$/)
-  await formalItem.getByRole('button', { name: '现在停止', exact: true }).click()
+  await formalItem.getByRole('button', { name: '暂停计时', exact: true }).click()
   await data(await stop)
 
   await page.reload()

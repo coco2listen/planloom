@@ -141,7 +141,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
     page.getByRole('button', { name: '开始计时', exact: true }).click(),
   ])
   const started = await read<ExecutionSegmentVO>(starting)
-  await page.getByRole('button', { name: '现在停止', exact: true }).waitFor()
+  await page.getByRole('button', { name: '暂停计时', exact: true }).waitFor()
   const planRunning = await webGet<DayPlanVO>('/days/' + nextDay)
   await service.setClock(nextDay + 'T01:15:00Z')
   await page.reload()
@@ -158,7 +158,7 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const completed = await read<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(completing)
   await dialog.waitFor({ state: 'hidden' })
   const planAfter = await webGet<DayPlanVO>('/days/' + nextDay)
-  await page.locator('.day-formal-plan-item').getByText('已完成', { exact: true }).waitFor()
+  await page.locator('.day-formal-plan-item').getByRole('img', { name: '本次已完成', exact: true }).waitFor()
 
   await page.getByRole('link', { name: parentName, exact: true }).click()
   await page.locator('.task-review-panel > summary').click()

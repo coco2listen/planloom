@@ -138,7 +138,7 @@ test('自动建库后记录计划外活动，处理运行中冲突并恢复作�
   const start = write(page, 'POST', /\/unplanned-activities\/\d+\/timer$/);
   await page.getByRole('button', { name: '开始计时', exact: true }).click();
   const startResponse = await start;
-  await page.getByRole('button', { name: '现在停止', exact: true }).waitFor();
+  await page.getByRole('button', { name: '暂停计时', exact: true }).waitFor();
   await service.setClock('2026-11-19T04:30:00Z');
 
   await create();

@@ -13,7 +13,7 @@ import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
 import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
-import { statusLabels, type UnplannedActivityVO } from '../../execution/types/execution';
+import type { UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayFields } from '../components/DayDialog';
 import { ExceptionEditor } from '../components/ExceptionEditor';
@@ -429,20 +429,24 @@ export function DayPlanPage({ date }: { date: string }) {
       }}>
       <PlanCardTime range={item.timeRange} zone={zone} minutes={item.plannedMinutes} />
       <div className="day-plan-copy">
-        <button type="button" className="day-item-title" aria-pressed={selected} data-day-select
-          aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={() => selectItem(item.planItemId)}>{item.title}</button>
+        <div className="day-result-title">
+          <TimerButtons placement="leading" date={date} dayRelation={day.relation} zone={zone} item={item} running={runningTimer} runningZone={timerZone}
+            commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
+          <button type="button" className="day-item-title" aria-pressed={selected} data-day-select
+            aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={() => selectItem(item.planItemId)}>{item.title}</button>
+        </div>
         {isFixedPlanItem(item, scheduleTrack) && <span className="day-plan-fixed">固定安排</span>}
         {activeTimer ? <>
           <span className="day-plan-status">计时中{timerZone && ` · ${formatLocal(activeTimer.startedAt, timerZone).slice(11)} 开始`}</span>
           {item.hints.overPlannedDuration && <span className="day-over-duration">已超出计划时长</span>}
-        </> : item.execution.status === 'COMPLETED'
-          && <span className="day-plan-status">{statusLabels.COMPLETED}</span>}
+        </> : item.execution.status === 'INCOMPLETE'
+          && <span className="day-plan-status">本次未完成</span>}
         {day.relation === 'TODAY' && item.execution.status === 'NOT_STARTED' && item.hints.reachedPlannedTime
           && <span className="day-plan-fixed">已到计划时间</span>}
         <SchedulingConflicts conflicts={item.schedulingConflicts} zone={zone} />
       </div>
       <div className="day-plan-timing">
-        <TimerButtons date={date} dayRelation={day.relation} zone={zone} item={item} running={runningTimer} runningZone={timerZone}
+        <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} item={item} running={runningTimer} runningZone={timerZone}
           commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
       </div>
     </article>;
@@ -465,17 +469,22 @@ export function DayPlanPage({ date }: { date: string }) {
       }}>
       <PlanCardTime range={range} zone={zone} minutes={minutes} />
       <div className="day-plan-copy">
-        <button type="button" className="day-item-title day-timeline-fixed-title" data-day-select aria-pressed={selected}
-          aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={event => selectSchedule(id, event.currentTarget)}>
-          {schedule.name}
-        </button>
+        <div className="day-result-title">
+          <TimerButtons placement="leading" date={date} dayRelation={day.relation} zone={zone} activity={activity} schedule={schedule} running={runningTimer}
+            runningZone={timerZone} commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
+          <button type="button" className="day-item-title day-timeline-fixed-title" data-day-select aria-pressed={selected}
+            aria-haspopup={!inlineDetails ? 'dialog' : undefined} onClick={event => selectSchedule(id, event.currentTarget)}>
+            {schedule.name}
+          </button>
+        </div>
+        {activity?.executionResult === 'INCOMPLETE' && <span className="day-plan-status">本次未完成</span>}
         <span className="day-plan-fixed">{previousSchedule ? '原作息时段' : slot.fixedOccupation ? '固定占用' : '作息安排'}</span>
         {slot.continuedFrom && <span className="day-plan-fixed">自前一天 {slot.continuedFrom}</span>}
         {continuedUntil && <span className="day-plan-fixed">延续至次日 {continuedUntil}</span>}
         {activeTimer && <span className="day-plan-status">计时中{timerZone && ` · ${formatLocal(activeTimer.startedAt, timerZone).slice(11)} 开始`}</span>}
       </div>
       <div className="day-plan-timing">
-        <TimerButtons date={date} dayRelation={day.relation} zone={zone} activity={activity} schedule={schedule} running={runningTimer}
+        <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} activity={activity} schedule={schedule} running={runningTimer}
           runningZone={timerZone} commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
       </div>
     </article>;
@@ -584,13 +593,18 @@ export function DayPlanPage({ date }: { date: string }) {
             data-tone={(activity.activityTag.colorKey ?? activity.activityTag.builtinCode)?.toLowerCase()}>
             <div className="day-activity-time">{activityTime(activity, zone)}</div>
             <div>
-              <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
+              <div className="day-result-title">
+                <TimerButtons placement="leading" date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone}
+                  commandsDisabled={timerCommandsDisabled} openForm={openForm} run={(action) => void run(action)} />
+                <button type="button" className={activity.voided ? 'day-item-title day-voided' : 'day-item-title'}
                 aria-pressed={activity.unplannedActivityId === selectedActivity?.unplannedActivityId}
                 aria-haspopup={!inlineDetails ? 'dialog' : undefined}
                 onClick={event => {
                   setSelection({ kind: 'UNPLANNED_ACTIVITY', id: activity.unplannedActivityId });
                   revealDetails(event.currentTarget);
                 }}>{activity.name}</button>
+              </div>
+              {activity.executionResult === 'INCOMPLETE' && !activity.voided && <span className="day-plan-status">本次未完成</span>}
               <small>{activity.activityTag.name} · {activity.task ? '关联任务：' + activity.task.name : '未关联任务'}</small>
             </div>
             <div className="day-activity-actual">
@@ -599,7 +613,7 @@ export function DayPlanPage({ date }: { date: string }) {
                   </>}
             </div>
             <div className="day-activity-action">
-              <TimerButtons date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled}
+              <TimerButtons placement="trailing" date={date} dayRelation={day.relation} zone={zone} activity={activity} running={runningTimer} runningZone={timerZone} commandsDisabled={timerCommandsDisabled}
                 openForm={openForm} run={(action) => void run(action)} />
             </div>
           </article>)}</div>

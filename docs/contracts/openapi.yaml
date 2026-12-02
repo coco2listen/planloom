@@ -1649,13 +1649,106 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/unplanned-activities/{unplannedActivityId}/execution-result:
+    post:
+      tags:
+      - execution
+      operationId: recordActivityResult
+      summary: 记录计划外活动本次结果
+      description: Stores the result and stops the bound running timer atomically. Optionally completes an ordinary linked task with its existing completion preview.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordActivityResultDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnplannedActivityVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [VERSION_CONFLICT, TIMER_RUNNING, RUNNING_TIMER_CHANGED, RECORD_VOIDED, PREVIEW_OUTDATED, INVALID_STATUS_TRANSITION, SEGMENT_OVERLAP]
+        '410': [RESOURCE_DELETED]
+        '422': [IDEMPOTENCY_KEY_REUSED, FIELD_NOT_APPLICABLE, INVALID_TIME_RANGE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
+  /api/unplanned-activities/{unplannedActivityId}/execution-result/result:
+    post:
+      tags:
+      - execution
+      operationId: readRecordActivityResult
+      summary: 核实计划外活动本次结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/UnplannedActivityId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordActivityResultDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/timer:
     post:
       tags:
       - execution
       operationId: startUnplannedActivityTimer
       summary: 开始计划外活动计时
-      description: Same as startPlanItemTimer without any status change (unplanned activities have no execution status). An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work. Schedule-backed activities can start on any date. Their segments use the actual start business date.
+      description: Starts the timer for an activity that has no confirmed result. An activity linked to an ordinary task requires all direct predecessors to be completed before any timer is stopped. Review activities keep their independent rules. Any linked task must still exist in current work. Schedule-backed activities can start on any date. Their segments use the actual start business date.
       security:
       - csrfHeader: []
       parameters:
@@ -1705,6 +1798,7 @@ paths:
         - NOT_FOUND
         '409':
         - EXECUTION_DEPENDENCY_UNMET
+        - EXECUTION_NOT_RESUMED
         - SEGMENT_OVERLAP
         - RUNNING_TIMER_CHANGED
         - RECORD_VOIDED
@@ -3458,6 +3552,46 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
+  /api/plan-items/{planItemId}/execution/complete-with-task/result:
+    post:
+      tags:
+      - execution
+      operationId: readCompletePlanItemWithTaskResult
+      summary: 核实计划项与任务组合完成结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/PlanItemId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletePlanItemWithTaskDTO'
       responses:
         '200':
           $ref: '#/components/responses/ExecutionWriteResult'
@@ -9982,7 +10116,7 @@ paths:
       - repetition
       operationId: confirmReviewPass
       summary: 确认复习达标
-      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201.
+      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
       security:
       - csrfHeader: []
       parameters:
@@ -10037,10 +10171,14 @@ paths:
         - REVIEW_ROUND_NOT_CURRENT
         - REVIEW_ROUND_ALREADY_PASSED
         - RECORD_VOIDED
+        - TIMER_RUNNING
+        - RUNNING_TIMER_CHANGED
+        - SEGMENT_OVERLAP
         '410':
         - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
+        - INVALID_TIME_RANGE
         - REVIEW_NOT_DUE
         - REVIEW_ROUND_ORDER
         - REFERENCE_INVALID
@@ -10048,6 +10186,47 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/rounds/{round}/pass/result:
+    post:
+      tags:
+      - repetition
+      operationId: readConfirmReviewPassResult
+      summary: 核实复习达标确认结果
+      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmReviewPassDTO'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExecutionWriteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/review-sequences/{sequenceId}/rounds/{round}/pass/undo:
     post:
       tags:
@@ -13623,9 +13802,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanItemBlockedActionVO'
+    RecordActivityResultDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, result]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        result:
+          $ref: '#/components/schemas/ActivityExecutionResult'
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        taskCompletion:
+          $ref: '#/components/schemas/PreviewedActionDTO'
+    ActivityExecutionResult:
+      type: string
+      description: The explicitly recorded result of the session. Web only. Omitted until a user confirms a result.
+      enum: [COMPLETED, INCOMPLETE]
     UnplannedActivityVO:
       type: object
-      description: Unplanned activity. It has no execution status (ticket 48 Q35); quick feedback does not apply.
+      description: Unplanned activity. Quick feedback does not apply.
       required:
       - unplannedActivityId
       - businessDate
@@ -13641,6 +13840,8 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        executionResult:
+          $ref: '#/components/schemas/ActivityExecutionResult'
         timerPaused:
           type: boolean
           description: Present and true when the owner has explicitly paused its most recent timer.
@@ -20002,6 +20203,21 @@ components:
           minimum: 0
         carrier:
           $ref: '#/components/schemas/ReviewPassCarrierDTO'
+        execution:
+          $ref: '#/components/schemas/CarrierExecutionDTO'
+    CarrierExecutionDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Execution layer or activity version.
+        stopRunningSegmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
     ReviewIntervalDTO:
       type: object
       required:

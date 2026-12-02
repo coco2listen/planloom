@@ -1,0 +1,30 @@
+{
+  "runningAfterCancel": "六道题，今天做完前三道",
+  "focusAfterCancel": true,
+  "wholeTaskDefault": false,
+  "manualDefault": true,
+  "final": [
+    [
+      "COMPLETED",
+      900,
+      false
+    ],
+    [
+      "INCOMPLETE",
+      900,
+      false
+    ],
+    [
+      "COMPLETED",
+      null,
+      false
+    ]
+  ],
+  "taskStatuses": [
+    "待办",
+    "待办",
+    "已完成"
+  ],
+  "incomplete": 1,
+  "completionMarks": 2
+}

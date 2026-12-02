@@ -1465,6 +1465,7 @@ GROUP BY p.business_date;
 | `execution_position` | TEXT |  |  |  |  |
 | `issue` | TEXT |  |  |  |  |
 | `note` | TEXT |  |  |  |  |
+| `execution_result` | TEXT |  |  | `CHECK execution_result IN ('COMPLETED', 'INCOMPLETE')` | 本次结果；未确认时为空 |
 | `note_voided_at` | INTEGER |  |  |  | 执行备注作废时刻 |
 | `voided_at` | INTEGER |  |  |  |  |
 | `version` | INTEGER | 是 | `0` |  |  |

@@ -1045,7 +1045,7 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   if (!started.ok()) throw new Error(await started.text())
   await service.setClock('2026-11-17T01:40:00Z')
   await page.reload()
-  await page.getByRole('button', { name: '现在停止', exact: true }).click()
+  await page.getByRole('button', { name: '暂停计时', exact: true }).click()
   await page.getByRole('button', { name: /开始计时|继续计时/ }).first().waitFor()
   await openDayExecution(page)
   await page.getByRole('button', { name: '确认复习达标', exact: true }).click()

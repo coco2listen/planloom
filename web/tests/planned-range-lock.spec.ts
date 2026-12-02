@@ -58,7 +58,7 @@ test('首次开始锁定计划时段，过期表单不能改排，实际执行�
   await other.goto(url);
   const otherCard = other.locator('article[data-plan-item]').filter({ hasText: title });
   await otherCard.getByRole('button', { name: '开始计时', exact: true }).click();
-  await otherCard.getByRole('button', { name: '现在停止', exact: true }).waitFor();
+  await otherCard.getByRole('button', { name: '暂停计时', exact: true }).waitFor();
   const pending = page.waitForResponse(response => response.url().endsWith('/api' + resource)
     && response.request().method() === 'PATCH');
   await save.click();
@@ -68,7 +68,7 @@ test('首次开始锁定计划时段，过期表单不能改排，实际执行�
   await card.getByRole('button', { name: title, exact: true }).click();
   const canEditRunning = await edit.isVisible();
   await service.setClock(date + 'T04:12:00Z');
-  await card.getByRole('button', { name: '现在停止', exact: true }).click();
+  await card.getByRole('button', { name: '暂停计时', exact: true }).click();
   await card.getByRole('button', { name: /^(开始|继续)计时$/ }).waitFor();
   const canEditStopped = await edit.isVisible();
   await openDayExecution(page);

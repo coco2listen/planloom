@@ -291,3 +291,36 @@
   .day-timer-ring-track { stroke: CanvasText; }
   .day-timer-ring-value, .day-timer-ring[data-overtime=true] .day-timer-ring-value { stroke: Highlight; }
 }
+
+.day-result-title {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.day-result-title .day-item-title { min-inline-size: 0; }
+
+.day-result-title .day-timer-control .day-timer-button[data-result-marker] {
+  border-color: transparent;
+}
+
+.day-result-completed {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  color: var(--color-primary);
+}
+
+.day-result-fields, .day-result-fields fieldset {
+  display: grid;
+  gap: 8px;
+}
+
+.day-result-fields label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

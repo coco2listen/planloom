@@ -90,6 +90,7 @@ type UnplannedActivityAction = 'EDIT' | 'EDIT_DISPOSITION' | 'START_TIMER' | 'ST
   | 'VOID' | 'RESTORE' | 'DELETE' | 'COMPLETE_TASK' | 'CONFIRM_REVIEW_PASS' | 'UNDO_REVIEW_PASS';
 
 export interface UnplannedActivityVO extends ExecutionDetailsVO {
+  executionResult?: 'COMPLETED' | 'INCOMPLETE';
   unplannedActivityId: string;
   businessDate: string;
   name: string;
