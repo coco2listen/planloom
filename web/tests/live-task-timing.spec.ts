@@ -84,8 +84,11 @@ test('计划时段已过与实际耗时达到阈值分别展示，暂停后仍�
   expect(JSON.stringify([narrowOverflow, [await overflow(page), await overflow(taskPage)]]))
     .toMatchSnapshot('live-timing-overflow.txt');
 
-  const { runningTimer } = await data('GET', day);
-  await data('POST', '/execution-segments/' + runningTimer.segmentId + '/stop', { baseVersion: runningTimer.version });
+  await card.getByRole('button', { name: '结束本次', exact: true }).click();
+  const result = page.getByRole('dialog', { name: '记录本次结果' });
+  await result.getByRole('radio', { name: '本次未完成' }).check();
+  await result.getByRole('button', { name: '确认', exact: true }).click();
+  await card.getByText('本次未完成', { exact: true }).waitFor();
   await page.reload();
   await taskPage.reload();
   await card.getByText('本项时长已用完', { exact: true }).waitFor();
@@ -129,15 +132,64 @@ test('跨业务日运行仍归属原计划项，历史暂停不会出现在次�
   await page.goto(service.url + '/day/' + today);
   await card.getByText('未开始', { exact: true }).waitFor();
   const newPlan = await card.locator('.day-live-reading').innerText();
-  await page.goto(service.url + '/tasks');
+  await page.goto(service.url + '/tasks?status=TODO');
   const row = page.getByRole('row').filter({ hasText: title });
+  const taskDuration = () => row.locator('.comparison-time [data-series="actual"][aria-label]').getAttribute('aria-label');
+  const taskBadges = () => row.locator('.comparison-live-badges').innerText();
   await row.getByText('任务预计时长已用完', { exact: true }).waitFor();
+  const task = {
+    duration: await taskDuration(),
+    badges: await taskBadges(),
+    completion: await row.locator('.comparison-task-name button').getAttribute('aria-label'),
+  };
+
+  await page.goto(service.url + '/day/' + today);
+  await start.click();
+  await pause.waitFor();
+  await service.setClock(yesterday + 'T16:15:00Z');
+  await card.getByText('已用 5 分钟', { exact: true }).waitFor();
+  const newPlanRunning = await card.locator('.day-live-reading').innerText();
+  await page.goto(service.url + '/tasks?status=TODO');
+  await row.getByRole('img', { name: '已用 20 分钟', exact: true }).waitFor();
+  const taskRunning = { duration: await taskDuration(), badges: await taskBadges() };
+  expect(JSON.stringify({ crossing, historical, newPlan, task, newPlanRunning, taskRunning }, null, 2))
+    .toMatchSnapshot('live-timing-cross-business-day.txt');
+});
+
+test('结束已暂停的关联活动后，任务保留投入并清除计时状态', async ({ page, service }) => {
+  const { data, createTask } = await goalTestSession(page, service);
+  const date = '2026-11-18';
+  const name = '补做这道题';
+  const work = (await data('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK');
+  const taskId = await createTask({ name: title, estimatedMinutes: 15, activityTagId: work.activityTagId });
+  await data('POST', '/days/' + date + '/unplanned-activities', { name, activityTagId: work.activityTagId, taskId });
+  await page.goto(service.url + '/day/' + date);
+  const activity = page.locator('article.day-activity').filter({ hasText: name });
+  await activity.getByRole('button', { name: '开始计时', exact: true }).click();
+  const pause = activity.getByRole('button', { name: '暂停计时', exact: true });
+  await pause.waitFor();
+  await service.setClock(date + 'T04:04:00Z');
+
+  const taskPage = await page.context().newPage();
+  await taskPage.goto(service.url + '/tasks');
+  const row = taskPage.getByRole('row').filter({ hasText: title });
+  const duration = row.getByRole('img', { name: '已用 4 分钟', exact: true });
+  const badges = row.locator('.comparison-live-badges');
+  await duration.waitFor();
+  const running = await badges.innerText();
+  await pause.click();
+  await row.getByText('计时已暂停', { exact: true }).waitFor();
+  const paused = await badges.innerText();
+
+  await service.setClock(date + 'T04:07:00Z');
+  await activity.getByRole('button', { name: '结束本次', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '记录本次结果' });
+  await dialog.getByRole('radio', { name: '本次未完成' }).check();
+  await dialog.getByRole('button', { name: '确认', exact: true }).click();
+  await activity.getByText('本次未完成', { exact: true }).waitFor();
+  await badges.waitFor({ state: 'detached' });
   expect(JSON.stringify({
-    crossing, historical, newPlan,
-    task: {
-      duration: await row.locator('.comparison-time [data-series="actual"][aria-label]').getAttribute('aria-label'),
-      badges: await row.locator('.comparison-live-badges').innerText(),
-      completion: await row.locator('.comparison-task-name button').getAttribute('aria-label'),
-    },
-  }, null, 2)).toMatchSnapshot('live-timing-cross-business-day.txt');
+    running, paused, endedTimerBadges: await badges.count(),
+    endedDuration: await duration.getAttribute('aria-label'),
+  }, null, 2)).toMatchSnapshot('live-timing-linked-activity.txt');
 });
