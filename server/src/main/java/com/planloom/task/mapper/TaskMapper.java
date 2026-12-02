@@ -109,6 +109,24 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<ExecutionRow> unplannedSegments(String taskIds);
 
     /**
+     * 批量读取当天最后一个计时操作为暂停的计划项。
+     *
+     * @param taskIds 任务标识 JSON 数组
+     * @param date 业务日期
+     * @return 计划项与任务的对应关系
+     */
+    List<PausedPlanItemRow> pausedPlanItems(String taskIds, String date);
+
+    /**
+     * 批量读取当天最后一个计时操作为暂停的有效计划外活动的任务。
+     *
+     * @param taskIds 任务标识 JSON 数组
+     * @param date 业务日期
+     * @return 任务标识
+     */
+    List<Long> pausedUnplannedTasks(String taskIds, String date);
+
+    /**
      * 批量读取正式计划项产生的开始事实。
      *
      * @param taskIds 任务标识 JSON 数组
@@ -392,6 +410,16 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @author silas
      * @since 2026-11-20
      */
-    record ExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate, long lastExecutedAt) {
+    record ExecutionRow(long taskId, Long durationMillis, LocalDate firstExecutedDate, long lastExecutedAt,
+        Long runningStartedAt) {
+    }
+
+    /**
+     * 暂停计时的计划项与其所属任务。
+     *
+     * @author silas
+     * @since 2026-12-02
+     */
+    record PausedPlanItemRow(long planItemId, long taskId) {
     }
 }

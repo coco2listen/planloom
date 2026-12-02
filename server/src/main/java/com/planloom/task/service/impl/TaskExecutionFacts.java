@@ -12,6 +12,7 @@ import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.ActivityHistoryRow;
 import com.planloom.task.mapper.TaskMapper.ExecutionDispositionRow;
 import com.planloom.task.mapper.TaskMapper.ExecutionRow;
+import com.planloom.task.mapper.TaskMapper.PausedPlanItemRow;
 import com.planloom.task.mapper.TaskMapper.PlanSnapshotRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
 import com.planloom.task.model.entity.Task;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -57,7 +59,25 @@ class TaskExecutionFacts {
         LocalDate earliest = left.firstExecutedDate().isBefore(right.firstExecutedDate())
             ? left.firstExecutedDate() : right.firstExecutedDate();
         return new ExecutionRow(left.taskId(), duration, earliest,
-            Math.max(left.lastExecutedAt(), right.lastExecutedAt()));
+            Math.max(left.lastExecutedAt(), right.lastExecutedAt()),
+            left.runningStartedAt() == null ? right.runningStartedAt() : left.runningStartedAt());
+    }
+
+    Set<Long> pausedTasks(Collection<Long> taskIds, LocalDate date) {
+        if (taskIds.isEmpty()) {
+            return Set.of();
+        }
+        String ids = taskIds.toString();
+        Set<Long> paused = new HashSet<>(tasks.pausedUnplannedTasks(ids, date.toString()));
+        Map<Long, Long> planItems = tasks.pausedPlanItems(ids, date.toString()).stream()
+            .collect(Collectors.toMap(PausedPlanItemRow::planItemId, PausedPlanItemRow::taskId));
+        if (!planItems.isEmpty()) {
+            tasks.executionPlanStates(planItems.keySet().toString()).stream()
+                .filter(state -> state.getStatus() == ExecutionStatus.IN_PROGRESS)
+                .map(state -> planItems.get(state.getPlanItemId()))
+                .forEach(paused::add);
+        }
+        return paused;
     }
 
     HistoryPage page(Task task, LocalDate before, int limit) {

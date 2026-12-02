@@ -23,11 +23,11 @@
   },
   "运行中": [
     {
-      "text": "计时中 · 12:00 开始",
+      "text": "计时中",
       "live": false
     },
     {
-      "text": "计时中 · 12:00 开始",
+      "text": "计时中",
       "live": false
     }
   ],
@@ -63,10 +63,10 @@
     "state": "ENDED",
     "running": false,
     "count": 1,
-    "actualSeconds": 600
+    "actualSeconds": 661
   },
   "读取": {
     "versions": 1,
-    "reviewSeconds": 600
+    "reviewSeconds": 661
   }
 }

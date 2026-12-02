@@ -236,8 +236,9 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
         Instant now = clock.instant();
-        return recent.read(days.currentDate(now), new DayRequest(date, mcp),
-            view -> currentHints(view, now), () -> readDay(date, mcp, now, false));
+        DayPlanVO view = recent.read(days.currentDate(now), new DayRequest(date, mcp),
+            cached -> currentHints(cached, now), () -> readDay(date, mcp, now, false));
+        return mcp ? view : view.at(now);
     }
 
     /**
@@ -268,7 +269,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             : days.businessDay(date, now, effective.configured());
         if (review && day.relation() == DayRelation.FUTURE) {
             return new DayPlanVO(day, null, null, List.of(), null, List.of(),
-                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), List.of(), null);
+                new ExecutionStatusCountsVO(0, 0, 0, 0, 0, 0), List.of(), List.of(), List.of(), null, null);
         }
         DayPlan plan = mapper.plan(date.toString());
         List<Item> items = plan == null ? List.<Item>of() : currentItems(plan);
@@ -308,7 +309,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         FormalPlanSummaryVO formalPlan = plan == null ? null : summary(plan, items);
         if (review) {
             return new DayPlanVO(day, null, formalPlan, views, null, List.of(), status, unplannedActivities, List.of(),
-                List.of(), null);
+                List.of(), null, null);
         }
 
         List<DayAction> dayActions = mcp ? List.of() : new ArrayList<>(day.allowedActions());
@@ -339,7 +340,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             unplannedActivities.stream().filter(activity -> activity.scheduleTimeRange() == null).toList(),
             unplannedActivities.stream().filter(activity -> activity.scheduleTimeRange() != null).toList(),
             freeSlots(items, effective),
-            mcp ? null : schedule.dayException(date, now));
+            mcp ? null : schedule.dayException(date, now), null);
     }
 
     @Override

@@ -140,7 +140,7 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
   await page.clock.install({ time: new Date('2026-11-20T04:00:00Z') })
   await page.goto(service.url + dayPage)
   const segment = await loseReceipt('开始', '/api/plan-items/' + item.planItemId + '/timer', '开始计时', /^现在停止$/)
-  const timing = page.getByText(/^计时中 · .* 开始$/)
+  const timing = page.locator('.day-live-reading').getByText('计时中', { exact: true })
   const timerOutput = () => timing.evaluate(element => ({
     text: element.textContent,
     live: Boolean(element.closest('[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]')),
@@ -154,14 +154,14 @@ test('开始和停止已提交但浏览器丢回执时凭执行时段身份收�
     description: element.getAttribute('aria-valuetext'),
     overtime: element.getAttribute('data-overtime'),
   }))
-  await page.clock.pauseAt(new Date('2026-11-20T04:05:01Z'))
-  await page.clock.runFor(1000)
+  await service.setClock('2026-11-20T04:05:01Z')
+  await page.reload()
+  await ring.waitFor()
   const halfProgress = await ringOutput()
-  await page.clock.fastForward('06:00')
-  await page.clock.runFor(1000)
+  await service.setClock('2026-11-20T04:11:01Z')
+  await page.reload()
+  await ring.waitFor()
   results['进度环'] = [halfProgress, await ringOutput()]
-  await page.clock.resume()
-  await service.setClock('2026-11-20T04:10:00Z')
   await loseReceipt('停止', '/api/execution-segments/' + segment + '/stop', '现在停止', /^(开始|继续)计时$/)
   const versions = await session.data('GET', target + '/plan-versions')
   const review = await session.data('GET', target + '/review')

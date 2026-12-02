@@ -382,6 +382,7 @@ type TimerProps = (Owner & { schedule?: never } | ScheduleTimerOwner) & {
   zone: string;
   running?: ExecutionSegmentVO;
   runningZone?: string;
+  elapsed?: number;
   commandsDisabled: boolean;
   openForm: (form: DayForm) => void;
   run: (form: DayForm) => void;
@@ -393,7 +394,7 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
     : undefined;
 }
 
-export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, commandsDisabled, openForm, run }: TimerProps) {
+export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, elapsed, commandsDisabled, openForm, run }: TimerProps) {
   const primaryTimerButton = useRef<HTMLButtonElement>(null);
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
@@ -467,8 +468,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   return <div className="day-timer-actions">
     <Tooltip.Provider delayDuration={150} disableHoverableContent>
       <div className="day-timer-control" title={restriction}>
-        {stopping && running && plannedSeconds > 0 && <TimerProgress key={running.segmentId} startedAt={running.startedAt}
-          plannedSeconds={plannedSeconds} recordedSeconds={item?.execution.actualSeconds ?? activity?.actualSeconds ?? 0} />}
+        {stopping && running && plannedSeconds > 0 && <TimerProgress plannedSeconds={plannedSeconds} elapsed={elapsed ?? 0} />}
         <Tooltip.Root>
           <Tooltip.Trigger asChild>
             <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping}
@@ -503,18 +503,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   </div>;
 }
 
-function TimerProgress({ startedAt, plannedSeconds, recordedSeconds }: {
-  startedAt: string;
-  plannedSeconds: number;
-  recordedSeconds: number;
-}) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  const elapsed = recordedSeconds + Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+function TimerProgress({ plannedSeconds, elapsed }: { plannedSeconds: number; elapsed: number }) {
   const progress = Math.min(100, elapsed * 100 / plannedSeconds);
   const remaining = plannedSeconds - elapsed;
   return <svg className="day-timer-ring" data-overtime={remaining < 0} viewBox="0 0 44 44"
@@ -534,7 +523,7 @@ type ScheduleDetailsProps = Omit<TimerProps, 'item' | 'activity' | 'schedule'> &
 };
 
 export function ScheduleActivityDetails({ schedule, activity, date, draftId, headingRef, close, timerDisabled,
-  zone, running, runningZone, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
+  zone, running, runningZone, elapsed, dayRelation, commandsDisabled, openForm, run }: ScheduleDetailsProps) {
   const { workspace, retained: noteWorkspace, draftKey } = useExecutionNoteWorkspace(['SCHEDULE_ACTIVITY', date, draftId]);
   const noteId = useId();
   const editable = Boolean(noteWorkspace) && (!activity || activity.allowedActions.includes('EDIT')) && !activity?.note?.voided;
@@ -559,7 +548,7 @@ export function ScheduleActivityDetails({ schedule, activity, date, draftId, hea
       <div className="day-compact-time">
         <span>{displayTimelineRange(schedule.range, zone)}</span>
         <TimerButtons activity={activity} schedule={schedule} date={date} zone={zone} running={running}
-          runningZone={runningZone} dayRelation={dayRelation} commandsDisabled={timerDisabled} openForm={openForm} run={run} />
+          runningZone={runningZone} elapsed={elapsed} dayRelation={dayRelation} commandsDisabled={timerDisabled} openForm={openForm} run={run} />
       </div>
       {activeRunning && <div className="day-row">
         <span>计时中{runningZone && ' · ' + displayBusinessTime(activeRunning.startedAt, runningZone) + ' 开始'}</span>

@@ -111,7 +111,11 @@ button.comparison-completion:focus-visible { outline: 2px solid var(--color-ring
 .comparison-time-values { display: grid; gap: 1px; font-size: 13px; line-height: 1.4; text-align: end; }
 .comparison-time-values > span { display: grid; grid-template-columns: 6px minmax(0, 1fr); align-items: center; gap: 5px; }
 .comparison-time-values > span::before, .comparison-time-heading i::before { display: inline-block; inline-size: 6px; block-size: 6px; background: currentColor; content: ''; }
+.comparison-time-values [data-series=actual][data-missing] { color: var(--comparison-muted); }
 .comparison-time-values [data-series=estimate]::before, .comparison-time-heading [data-series=estimate]::before { border-radius: 50%; }
+.comparison-live-badges { display: grid; gap: 2px; color: var(--comparison-text); font-size: 11px; }
+.comparison-live-badges > span { display: flex; align-items: baseline; gap: 3px; overflow-wrap: anywhere; }
+.comparison-live-badges svg { align-self: center; flex: none; inline-size: 11px; block-size: 11px; }
 .comparison-time-states { position: absolute; inset-inline-start: 3px; inset-block-start: 50%; translate: 0 -50%; display: grid; justify-items: center; gap: 1px; color: #544a65; }
 .comparison-time-states :is(span, svg) { display: block; inline-size: 15px; block-size: 15px; }
 .comparison-time-states :is(span, svg):has(+ span), .comparison-time-states span + span, .comparison-time-states span:has(+ span) svg, .comparison-time-states span + span svg { inline-size: 11px; block-size: 11px; }
@@ -165,7 +169,7 @@ button.comparison-completion:focus-visible { outline: 2px solid var(--color-ring
   .task-comparison[data-compact] .comparison-time-heading > span:first-child { gap: 1px 3px; justify-content: flex-start; }
   .task-comparison[data-compact] .comparison-time-heading i::before { margin-inline-end: 2px; }
   .task-comparison[data-compact] .comparison-time { display: block; }
-  .task-comparison[data-compact] :is(.comparison-time-states, .comparison-time-axis, .comparison-missing-date, [data-missing]) { display: none; }
+  .task-comparison[data-compact] :is(.comparison-time-states, .comparison-time-axis, .comparison-missing-date, [data-series=estimate][data-missing]) { display: none; }
   .task-comparison[data-compact] .comparison-time-values > span { gap: 2px; font-size: 12px; }
   .task-comparison[data-compact] .comparison-compact-state { display: inline-flex; align-items: center; }
   .comparison-compact-state svg { inline-size: 14px; block-size: 14px; }

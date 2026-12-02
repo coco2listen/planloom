@@ -13722,6 +13722,10 @@ components:
       - statusCounts
       - freeSlots
       properties:
+        businessNow:
+          type: string
+          format: date-time
+          description: Web only. Business clock sample used for live duration and passed planned ranges.
         freeSlots:
           type: array
           items:
@@ -17348,6 +17352,13 @@ components:
           - 'null'
           minimum: 0
           description: Ended valid segments of the task itself, excluding subtasks and running timers.
+        liveActualSeconds:
+          type: integer
+          minimum: 0
+          description: Present only for a running timer belonging to the task itself. Includes valid ended and current running execution.
+        timerPaused:
+          type: boolean
+          description: True when the task itself has a paused timer on the current business date and no running timer, otherwise absent.
         estimatedMinutes:
           type:
           - integer

@@ -162,6 +162,7 @@ interface DraftSummaryVO {
 }
 
 export interface DayPlanVO {
+  businessNow?: string;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
   draftSummary?: DraftSummaryVO;

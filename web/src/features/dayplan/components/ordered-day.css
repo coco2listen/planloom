@@ -135,6 +135,18 @@
   line-height: calc(10 / 7);
 }
 
+.day-live-reading {
+  display: grid;
+  gap: 2px;
+  color: var(--color-page-day-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.day-live-reading > span { display: flex; align-items: baseline; gap: 4px; }
+.day-live-reading svg { align-self: center; flex: none; inline-size: 12px; block-size: 12px; }
+
 .day-plan-timing { display: flex; align-self: start; }
 .day-formal-plan-item .day-timer-control .day-timer-button {
   inline-size: 32px;
