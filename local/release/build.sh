@@ -40,6 +40,18 @@ mv "$temporary/dependencies/node_modules" "$staging/local/"
 cp "$temporary/server-target/planloom-$version.jar" "$staging/server.jar"
 cp local/package.json "$staging/local/"
 cp -R local/bin "$staging/local/"
+
+# 将通知身份随发行包安装，运行时无需 Xcode 或其他通知工具。
+notification="$staging/local/Planloom Notifications.app"
+mkdir -p "$notification/Contents/MacOS"
+cp local/release/notification/Info.plist "$notification/Contents/"
+for architecture in arm64 x86_64; do
+  xcrun swiftc -O -target "$architecture-apple-macos13.0" local/release/notification/main.swift \
+    -o "$temporary/planloom-notification-$architecture"
+done
+xcrun lipo -create "$temporary/planloom-notification-arm64" "$temporary/planloom-notification-x86_64" \
+  -output "$notification/Contents/MacOS/planloom-notification"
+/usr/bin/codesign --sign - "$notification"
 cp -R skills "$staging/"
 node --input-type=module - "$staging" "$version" <<'NODE'
 import { readFileSync, writeFileSync } from 'node:fs';
