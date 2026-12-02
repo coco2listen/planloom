@@ -6,8 +6,8 @@ import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { ProblemError } from '../../../lib/http';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { Check, ChevronDown, CircleCheck, Ellipsis, Info, PanelRightClose, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
-import { DropdownMenu, Popover } from 'radix-ui';
+import { Check, ChevronDown, CircleCheck, Ellipsis, Info, PanelRightClose, Pause, Pencil, Play, Square, TriangleAlert } from 'lucide-react';
+import { DropdownMenu, Popover, Tooltip } from 'radix-ui';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
 import { Button } from '../../../components/ui/button';
 import * as api from '../api/execution';
@@ -167,10 +167,10 @@ function stopTimerCommand(segment: ExecutionSegmentVO, payload: (data: DayFields
   };
 }
 
-export function stopTimerAction(segment: ExecutionSegmentVO): DayForm {
+export function stopTimerAction(segment: ExecutionSegmentVO, pause?: true): DayForm {
   return {
-    title: '停止计时', submitLabel: '现在停止',
-    ...stopTimerCommand(segment, () => stopTimerSchema.parse({ baseVersion: segment.version })),
+    title: pause ? '暂停计时' : '停止计时', submitLabel: pause ? '暂停计时' : '现在停止',
+    ...stopTimerCommand(segment, () => stopTimerSchema.parse({ baseVersion: segment.version, pause })),
   };
 }
 
@@ -394,6 +394,7 @@ function executionDependencyMessage(predecessors: TaskPredecessor[] = []) {
 }
 
 export function TimerButtons({ item, activity, schedule, date, dayRelation, zone, running, runningZone, commandsDisabled, openForm, run }: TimerProps) {
+  const primaryTimerButton = useRef<HTMLButtonElement>(null);
   const version = item?.execution.version ?? activity?.version;
   const ownerId = item?.planItemId ?? activity?.unplannedActivityId;
   const ownerType = item ? 'PLAN_ITEM' : 'UNPLANNED_ACTIVITY';
@@ -401,6 +402,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
   const actions = item?.allowedActions ?? activity?.allowedActions ?? (schedule ? ['START_TIMER'] : []);
   const blocked = item?.blockedActions ?? activity?.blockedActions ?? [];
   const resume = item?.execution.status === 'COMPLETED' || item?.execution.status === 'INCOMPLETE';
+  const paused = item?.execution.timerPaused ?? activity?.timerPaused;
   const startBlock = blocked.find((entry) => entry.action === 'START_TIMER');
   const resumeRequired = startBlock?.reason === 'EXECUTION_NOT_RESUMED';
   const plannedRange = item?.timeRange ?? schedule?.range;
@@ -425,11 +427,11 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     }
     const previousStart = running && (runningZone ? displayBusinessTime(running.startedAt, runningZone) : running.startedAt);
     const form: DayForm = {
-      title: running ? '停止并开始' : resume ? '恢复执行并开始计时' : '开始计时',
-      submitLabel: running ? '停止并开始' : resume ? '恢复执行' : '开始计时',
+      title: running ? '暂停并开始' : resume ? '恢复执行并开始计时' : '开始计时',
+      submitLabel: running ? '暂停并开始' : resume ? '恢复执行' : '开始计时',
       refreshAfterConflict: true,
       timerReceipt: true,
-      content: running ? <p>{`停止「${running.ownerName}」从 ${previousStart} 开始的计时，并开始「${item?.title ?? schedule?.name ?? activity?.name}」`}
+      content: running ? <p>{`暂停「${running.ownerName}」从 ${previousStart} 开始的计时，并开始「${item?.title ?? schedule?.name ?? activity?.name}」`}
         {plannedRange && `（计划 ${displayRange(plannedRange, zone)}）`}的计时。{resume && '同时将此计划项恢复为进行中。'}</p>
         : resume ? <p>将「{item?.title}」恢复为进行中，并开始计时。</p> : undefined,
       submit: async (_, key) => {
@@ -454,23 +456,50 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
     else run(form);
   }
   if (!stopping && !actions.includes('START_TIMER') && !startBlock) return null;
-  const actionLabel = stopping ? '现在停止' : resume ? '恢复执行' : '开始计时';
+  const actionLabel = stopping ? '暂停计时' : resume ? '恢复执行' : paused ? '继续计时' : '开始计时';
   const startDisabled = outsideToday || (Boolean(startBlock) && !resumeRequired);
   const restriction = !stopping && startDisabled ? startBlockMessage : undefined;
   const plannedSeconds = schedule
     ? (Date.parse(schedule.range.endAt) - Date.parse(schedule.range.startAt)) / 1000 : (item?.plannedMinutes ?? 0) * 60;
-  const Icon = stopping ? Square : Play;
-  return <div className="day-timer-control" title={restriction}>
-    {stopping && running && plannedSeconds > 0 && <TimerProgress key={running.segmentId} startedAt={running.startedAt}
-      plannedSeconds={plannedSeconds} recordedSeconds={item?.execution.actualSeconds ?? activity?.actualSeconds ?? 0} />}
-    <Button type="button" variant="outline" className="day-timer-button" data-running={stopping}
-      disabled={commandsDisabled || (!stopping && startDisabled)}
-      aria-label={schedule ? `${actionLabel}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : actionLabel}
-      aria-description={restriction}
-      title={stopping ? actionLabel : startBlockMessage ?? actionLabel}
-      onClick={stopping && running ? () => run(stopTimerAction(running)) : start}>
-      <Icon aria-hidden size={15} />
-    </Button>
+  const Icon = stopping ? Pause : Play;
+  const accessibleLabel = schedule ? `${actionLabel}（${schedule.name}，${displayTimelineRange(schedule.range, zone)}）` : actionLabel;
+  const tooltip = restriction ?? actionLabel;
+  return <div className="day-timer-actions">
+    <Tooltip.Provider delayDuration={150} disableHoverableContent>
+      <div className="day-timer-control" title={restriction}>
+        {stopping && running && plannedSeconds > 0 && <TimerProgress key={running.segmentId} startedAt={running.startedAt}
+          plannedSeconds={plannedSeconds} recordedSeconds={item?.execution.actualSeconds ?? activity?.actualSeconds ?? 0} />}
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button ref={primaryTimerButton} type="button" variant="outline" className="day-timer-button" data-running={stopping}
+              disabled={commandsDisabled || (!stopping && startDisabled)}
+              aria-label={accessibleLabel} aria-description={restriction}
+              onClick={stopping && running ? () => run(stopTimerAction(running, true)) : start}>
+              <Icon aria-hidden size={15} />
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">{tooltip}</Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </div>
+      {stopping && running && <div className="day-timer-control">
+        <Tooltip.Root>
+          <Tooltip.Trigger asChild>
+            <Button type="button" variant="outline" className="day-timer-button" disabled={commandsDisabled}
+              aria-label="现在停止" onClick={() => run({
+                ...stopTimerAction(running),
+                restoreFocus: () => primaryTimerButton.current?.focus({ preventScroll: true }),
+              })}>
+              <Square aria-hidden size={15} />
+            </Button>
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Content sideOffset={6} className="panel z-30 px-2 py-1 text-xs">现在停止</Tooltip.Content>
+          </Tooltip.Portal>
+        </Tooltip.Root>
+      </div>}
+    </Tooltip.Provider>
   </div>;
 }
 

@@ -69,6 +69,7 @@ export const startPlanItemTimerSchema = startUnplannedActivityTimerSchema.extend
 export const stopTimerSchema = z.object({
   baseVersion,
   endedAt: localDateTimeSchema.optional(),
+  pause: z.boolean().optional(),
 });
 
 export const createPlanItemSegmentSchema = z.object({ baseVersion, timeRange: timeRangeSchema });

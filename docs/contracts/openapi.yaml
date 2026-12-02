@@ -1525,7 +1525,7 @@ paths:
       - execution
       operationId: startPlanItemTimer
       summary: 开始计划项计时
-      description: Server time on any plan date. The actual start determines the segment business date. Optionally stops the bound running timer (stopRunningSegmentId) with the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
+      description: Server time on any plan date. The actual start determines the segment business date. Optionally pauses the bound running timer (stopRunningSegmentId) at the same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires resumeExecution true. status takes part in the field conflict check only when it changes. All in one transaction. Ordinary task items require all direct predecessors to be completed before any timer is stopped. Any linked task must still exist in current work, including for review items.
       security:
       - csrfHeader: []
       parameters:
@@ -1781,8 +1781,8 @@ paths:
       tags:
       - execution
       operationId: stopTimer
-      summary: 停止计时或修正结束时刻
-      description: Stops the running segment at the server time, or at endedAt (end correction). endedAt must be after the start and not after now; global overlap is re-checked. The owner execution status never changes.
+      summary: 停止、暂停计时或修正结束时刻
+      description: Stops the running segment at the server time, or at endedAt (end correction). A true pause flag records an explicit pause. endedAt must be after the start and not after now; global overlap is re-checked. The owner execution status never changes.
       security:
       - csrfHeader: []
       parameters:
@@ -12722,6 +12722,9 @@ components:
           minimum: 0
         endedAt:
           $ref: '#/components/schemas/LocalDateTimeDTO'
+        pause:
+          type: boolean
+          description: Records an explicit timer pause. Omitted or false stops without pausing.
     CreatePlanItemSegmentDTO:
       type: object
       description: baseVersion is the plan item execution layer version, because the backfill may change NOT_STARTED to IN_PROGRESS (ticket 48 Q34).
@@ -13184,6 +13187,9 @@ components:
       - segments
       - actualSeconds
       properties:
+        timerPaused:
+          type: boolean
+          description: Present and true when the owner has explicitly paused its most recent timer.
         version:
           type: integer
           format: int64
@@ -13633,6 +13639,9 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        timerPaused:
+          type: boolean
+          description: Present and true when the owner has explicitly paused its most recent timer.
         executionDependencies:
           type: array
           minItems: 1

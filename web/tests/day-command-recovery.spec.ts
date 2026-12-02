@@ -621,9 +621,9 @@ test('计时切换只写一个新时段，复盘确认保持运行并可跨日�
 
   await service.setClock('2026-11-20T19:56:00Z')
   await nextButton.click()
-  const modal = page.getByRole('dialog', { name: '停止并开始', exact: true })
-  const confirmSwitch = modal.getByRole('button', { name: '停止并开始', exact: true })
-  const prompts = await modal.getByText('停止「', { exact: false }).textContent()
+  const modal = page.getByRole('dialog', { name: '暂停并开始', exact: true })
+  const confirmSwitch = modal.getByRole('button', { name: '暂停并开始', exact: true })
+  const prompts = await modal.getByText('暂停「', { exact: false }).textContent()
   const issued = page.waitForRequest(response => response.url().endsWith(secondTimerPath))
   await confirmSwitch.focus()
   await page.keyboard.press('Enter')

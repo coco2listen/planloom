@@ -2,7 +2,7 @@
   "开始": {
     "focus": {
       "tag": "BUTTON",
-      "text": "现在停止"
+      "text": "暂停计时"
     },
     "route": "/day/2026-11-20",
     "writes": [

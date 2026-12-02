@@ -268,7 +268,9 @@ public class ExecutionServiceImpl implements ExecutionService {
             execution == null ? null : execution.getExecutionPosition(),
             execution == null ? null : execution.getIssue(),
             note, quickFeedback, views,
-            execution == null ? NOT_STARTED : execution.getStatus(), execution == null ? 0L : execution.getVersion());
+            execution == null ? NOT_STARTED : execution.getStatus(),
+            execution != null && execution.getStatus() == IN_PROGRESS ? timerPaused(records) : null,
+            execution == null ? 0L : execution.getVersion());
     }
 
     @Override
@@ -1123,7 +1125,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 offset(record.getEndedAt()),
                 OffsetDateTime.ofInstant(end, ZoneOffset.UTC));
             checkVersion(SEGMENT, id, record.getVersion(), request.baseVersion(), true, List.of(change));
-            stop(record, end, operation, now);
+            stop(record, end, Boolean.TRUE.equals(request.pause()), operation, now);
             return id;
         });
     }
@@ -1497,6 +1499,9 @@ public class ExecutionServiceImpl implements ExecutionService {
         segment.setBusinessDate(date.toString());
         segment.setStartedAt(start);
         segment.setEndedAt(end);
+        if (end == null) {
+            segment.setTimerPaused(false);
+        }
         segment.setVersion(0L);
         segment.setCreatedAt(now.toEpochMilli());
         segment.setUpdatedAt(now.toEpochMilli());
@@ -1513,7 +1518,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         ExecutionSegment active = running();
         bindRunningTimer(active, boundId, SEGMENT_OVERLAP);
         if (active != null) {
-            stop(active, now, operation, now);
+            stop(active, now, true, operation, now);
         }
     }
 
@@ -1524,7 +1529,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         bindRunningTimer(active, boundId, TIMER_RUNNING);
         if (active != null) {
-            stop(active, now, operation, now);
+            stop(active, now, false, operation, now);
         }
     }
 
@@ -1541,15 +1546,19 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    private void stop(ExecutionSegment segment, Instant end, long operation, Instant now) {
+    private void stop(ExecutionSegment segment, Instant end, boolean pause, long operation, Instant now) {
         checkEnd(Instant.ofEpochMilli(segment.getStartedAt()), end, now);
         long id = segment.getId();
         long endAt = end.toEpochMilli();
         requireNoOverlap(segments.overlaps(segment.getStartedAt(), endAt, id));
         segment.setEndedAt(endAt);
+        segment.setTimerPaused(pause);
         segment.setUpdatedAt(now.toEpochMilli());
         requireUpdated(segment.getVersion(), segments.updateById(segment));
         audit.revision(operation, SEGMENT, id, segment.getVersion(), "endedAt", null, offset(endAt));
+        if (pause) {
+            audit.revision(operation, SEGMENT, id, segment.getVersion(), "timerPaused", false, true);
+        }
     }
 
     private void changeSegmentVoid(ExecutionSegment segment, String source, long operation, Instant now) {
@@ -1651,6 +1660,16 @@ public class ExecutionServiceImpl implements ExecutionService {
             segment.getVoidedAt() != null);
     }
 
+    private static Boolean timerPaused(List<ExecutionSegment> records) {
+        // 手工补录和修改实际时刻不改变最后一次计时操作的结果。
+        return records.stream()
+            .filter(segment -> segment.getTimerPaused() != null)
+            .max(Comparator.comparing(ExecutionSegment::getId))
+            .filter(segment -> segment.getVoidedAt() == null && Boolean.TRUE.equals(segment.getTimerPaused()))
+            .map(segment -> Boolean.TRUE)
+            .orElse(null);
+    }
+
     private void requireNoReviewPass(UnplannedActivity record) {
         boolean carried = record.getReviewSequenceId() != null
             && reviewPasses.activities(Set.of(record.getId())).containsKey(record.getId());
@@ -1745,7 +1764,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             round == null ? null : round.view(),
             scheduleTimeRange,
             records.stream().map(segment -> segmentView(segment, activity.getName(), date)).toList(), task, id,
-            activity.getVersion(), voided);
+            voided || mcp ? null : timerPaused(records), activity.getVersion(), voided);
     }
 
     private static boolean scheduleBacked(UnplannedActivity activity) {
