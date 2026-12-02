@@ -46,13 +46,13 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
 
   await page.setViewportSize({ width: 390, height: 844 });
   await meal.getByRole('button', { name: '开始计时' }).click();
-  await meal.getByRole('button', { name: '现在停止' }).waitFor();
+  await meal.getByRole('button', { name: '暂停计时' }).waitFor();
   await page.getByRole('button', { name: '前一天' }).click();
   const reminder = page.getByRole('region', { name: '未结束计时' });
   const ownerLink = reminder.getByRole('link', { name: '查看原业务日期' });
   const reminderOwner = await ownerLink.getAttribute('href');
   await ownerLink.click();
-  await meal.getByRole('button', { name: '现在停止' }).waitFor();
+  await meal.getByRole('button', { name: '暂停计时' }).waitFor();
   const selectionReset = await title.getAttribute('aria-pressed');
   await title.click();
   const drawer = page.getByRole('dialog', { name: '作息活动详情' });
@@ -74,10 +74,10 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await page.setViewportSize({ width: 1440, height: 900 });
   const free = page.locator('article.day-schedule-card').filter({ hasText: '21:30–23:00' });
   await free.getByRole('button', { name: '开始计时' }).click();
-  await free.getByRole('button', { name: '现在停止' }).waitFor();
+  await free.getByRole('button', { name: '暂停计时' }).waitFor();
   await service.setClock('2026-11-15T06:26:00Z');
-  await free.getByRole('button', { name: '现在停止' }).click();
-  await free.getByRole('button', { name: '开始计时' }).waitFor();
+  await free.getByRole('button', { name: '暂停计时' }).click();
+  await free.getByRole('button', { name: '继续计时' }).waitFor();
 
   const taskCard = page.locator('article[data-plan-item]').filter({ hasText: taskName });
   const timerPath = '/api/plan-items/' + before.items[0].planItemId + '/timer';
@@ -91,10 +91,10 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
     page.waitForResponse(response => response.url().endsWith(timerPath + '/result')),
     taskCard.getByRole('button', { name: '开始计时' }).click(),
   ]).then(([response]) => response.status());
-  await taskCard.getByRole('button', { name: '现在停止' }).waitFor();
+  await taskCard.getByRole('button', { name: '暂停计时' }).waitFor();
   await service.setClock('2026-11-15T06:31:00Z');
-  await taskCard.getByRole('button', { name: '现在停止' }).click();
-  await taskCard.getByRole('button', { name: '开始计时' }).waitFor();
+  await taskCard.getByRole('button', { name: '暂停计时' }).click();
+  await taskCard.getByRole('button', { name: '继续计时' }).waitFor();
   await taskCard.getByRole('button', { name: taskName }).click();
   await openDayExecution(page);
   const status = page.getByRole('button', { name: '执行状态', exact: true });
@@ -104,8 +104,10 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await confirmation.getByRole('radio', { name: /同时确认任务完成/ }).check();
   await confirmation.getByRole('button', { name: '确认', exact: true }).click();
   await confirmation.waitFor({ state: 'hidden' });
-  await taskCard.getByText('已完成', { exact: true }).waitFor();
+  await taskCard.getByRole('img', { name: '本次已完成', exact: true }).waitFor();
 
+  const originalMeal = (await fetchDay()).scheduleActivities?.find(activity => activity.name === '用餐');
+  if (!originalMeal?.scheduleTimeRange) throw new Error('缺少已开始的作息记录');
   const settings = await data('GET', '/schedule') as SchedulePageVO;
   const toTemplateSlot = ({ startTime, endTime, fixedOccupied, activityTag }: NonNullable<SchedulePageVO['template']>['baseSlots'][number]) =>
     ({ startTime, endTime, fixedOccupied, activityTagId: activityTag.activityTagId });
@@ -118,6 +120,9 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await title.click();
   const historicalNote = await aside.getByRole('textbox', { name: '备注' }).inputValue();
   const after = await fetchDay();
+  const retainedMeal = await data('POST', '/days/' + date + '/schedule-activities', {
+    activityTagId: originalMeal.activityTag.activityTagId, timeRange: originalMeal.scheduleTimeRange,
+  });
   const actualDay = await fetchDay('2026-11-15');
   const task = await data('GET', '/tasks/' + taskId);
   const stats = await data('GET', '/stats?period=DAY&anchor=2026-11-15&dimension=ACTIVITY_TAG') as StatsVO;
@@ -127,6 +132,11 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
     relation: after.day.relation, beforeSave: before.scheduleActivities?.length ?? 0, sidebarTime, linkedTaskAction,
     reminderOwner, selectionReset, zones: [actualDay.day.zoneId, after.day.zoneId], actualStart,
     mobileOverflow, savedNote, focusRestored, historicalNote,
+    retainedMeal: {
+      range: await meal.locator('time').allTextContents(),
+      originalCarrier: retainedMeal.unplannedActivityId === originalMeal.unplannedActivityId,
+      originalSegment: retainedMeal.segments[0]?.segmentId === originalMeal.segments[0]?.segmentId,
+    },
     formalVersion: [before.formalPlan?.planVersion, after.formalPlan?.planVersion],
     receipt: { timerRequests, checkedTimer }, unrelatedActivities: after.unplannedActivities.length,
     schedule: after.scheduleActivities?.map(activity => ({
@@ -650,7 +660,7 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
     baseVersion: completedPlan.items[0].execution.version, note,
   });
   await page.reload();
-  await formalRow.getByText('已完成', { exact: true }).waitFor();
+  await formalRow.getByRole('img', { name: '本次已完成', exact: true }).waitFor();
   const completed = {
     background: await formalRow.evaluate(element => getComputedStyle(element).backgroundColor),
     timerCanStart: await unselected.getByRole('button', { name: '开始计时', exact: true }).isEnabled(),

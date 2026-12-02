@@ -1,5 +1,6 @@
 package com.planloom.execution.model.vo;
 
+import com.planloom.execution.model.enums.ActivityExecutionResult;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.vo.TaskRefVO;
@@ -33,12 +34,14 @@ public record UnplannedActivityVO(
     @JsonInclude(JsonInclude.Include.ALWAYS) String executionPosition,
     @JsonInclude(JsonInclude.Include.ALWAYS) String issue,
     @NotNull String name,
+    @JsonInclude(JsonInclude.Include.NON_NULL) ActivityExecutionResult executionResult,
     @Valid ExecutionNoteVO note,
     @Valid ReviewRoundVO review,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Valid TimeRange scheduleTimeRange,
     @NotNull List<@Valid ExecutionSegmentVO> segments,
     TaskRefVO task,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String unplannedActivityId,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean timerPaused,
     @NotNull @Min(0L) Long version,
     @NotNull Boolean voided) {
 }

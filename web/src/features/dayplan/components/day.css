@@ -105,7 +105,6 @@
 .day-dialog-form[data-segment-overlap=true] input[name=start],
 .day-dialog-form[data-segment-overlap=true] input[name=end] { border-color: var(--color-destructive); }
 .day-reached-time { background: var(--color-warning-soft); color: var(--color-warning); }
-.day-over-duration { display: block; color: var(--color-warning); }
 
 body:has(.day-plan-page) { background: var(--color-background); }
 .day-plan-page { gap: 16px; }

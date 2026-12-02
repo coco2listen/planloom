@@ -72,7 +72,7 @@ export async function taskDetailFixture(page: Page, service: {
         VALUES (?, ?, ?, 1, ?, ?)`).run(id, date, id, start, start)
       db.prepare(`INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
         VALUES (?, ?, ?, 1, ?, ?)`).run(id, id, date, id, start)
-      db.prepare('INSERT INTO plan_item VALUES (?, ?, ?)').run(id, date, start)
+      db.prepare('INSERT INTO plan_item (id, business_date, created_at) VALUES (?, ?, ?)').run(id, date, start)
       db.prepare(`INSERT INTO plan_version_item (plan_version_id, plan_item_id, business_date, kind, task_id, activity_tag_id, start_at, end_at)
         VALUES (?, ?, ?, 'TASK', ?, ?, ?, ?)`).run(id, id, date, savedTask, study, start, start + minutes * 60_000)
       db.prepare(`INSERT INTO plan_item_execution

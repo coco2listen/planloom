@@ -13,6 +13,7 @@ import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.execution.service.ExecutionService.ReviewCarrierFacts;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
@@ -51,7 +52,7 @@ import org.sqlite.SQLiteException;
 @RequiredArgsConstructor
 public class ReviewPassServiceImpl implements ReviewPassService {
     /** 达标操作及重放指纹使用的接口名。 */
-    private static final String CONFIRM = "confirmReviewPass";
+    private static final String CONFIRM = ExecutionWriteOperation.CONFIRM_REVIEW_PASS.operationId();
     /** 撤销操作及重放指纹使用的接口名。 */
     private static final String UNDO = "undoReviewPass";
     /** 审计中的序列资源类型。 */
@@ -98,6 +99,12 @@ public class ReviewPassServiceImpl implements ReviewPassService {
                 round == 1 ? null : rounds.get(round - 2).passBusinessDate());
 
             long operation = receipt.operation(now);
+            if (request.execution() != null) {
+                boolean planned = pass.getPlanItemId() != null;
+                long ownerId = planned ? pass.getPlanItemId() : pass.getUnplannedActivityId();
+                execution.completeReviewCarrier(planned, ownerId, request.execution().baseVersion(),
+                    request.execution().stopRunningSegmentId(), operation, now);
+            }
             pass.setId(identifiers.nextId(pass).longValue());
             pass.setReviewSequenceId(sequenceId);
             pass.setRoundNo(round);
@@ -142,6 +149,9 @@ public class ReviewPassServiceImpl implements ReviewPassService {
                 throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.LATER_ROUND_PASSED, "后续复习轮次已达标");
             }
             long operation = receipt.operation(now);
+            boolean planned = pass.getPlanItemId() != null;
+            long ownerId = planned ? pass.getPlanItemId() : pass.getUnplannedActivityId();
+            execution.undoReviewCarrierCompletion(planned, ownerId, pass.getOperationId(), operation, now);
             passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
                 .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
             long version = sequence.version() + 1;

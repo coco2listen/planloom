@@ -9,6 +9,8 @@ import { chromium } from '@playwright/test';
 
 const home = realpathSync(homedir());
 const app = join(home, 'Library/Application Support/Planloom');
+const notificationApp = join(app, 'local/Planloom Notifications.app');
+const notificationHelper = join(notificationApp, 'Contents/MacOS/planloom-notification');
 const logDirectory = join(home, 'Library/Logs/Planloom');
 const workspace = join(home, 'Planloom');
 const cli = join(home, '.local/bin/planloom');
@@ -70,6 +72,12 @@ async function mcpHealth(pid) {
 
 run(join(release, '安装 Planloom.command'), [process.execPath], { stdio: ['ignore', 'inherit', 'inherit'] });
 try {
+  const notifications = {
+    executable: spawnSync('/bin/test', ['-x', notificationHelper], { timeout: 5000 }).status === 0,
+    codesign: spawnSync('/usr/bin/codesign', ['--verify', '--strict', notificationApp], {
+      timeout: 5000, stdio: 'inherit',
+    }).status === 0,
+  };
   run(cli, ['start']);
   const before = await service();
   const mcp = await mcpHealth(before.pid);
@@ -104,6 +112,7 @@ try {
       'PRAGMA integrity_check; SELECT version FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 1;']).trim();
     const observed = {
       initialPath,
+      notifications,
       mcp,
       health: [before.health, after.health],
       managed: [before.managed, after.managed],
@@ -115,13 +124,14 @@ try {
     console.log(JSON.stringify(observed, null, 2));
     deepStrictEqual(observed, {
       initialPath: '/day/:date',
+      notifications: { executable: true, codesign: true },
       mcp: { name: 'planloom', version, health: 'planloom UP', boundToInstalledService: true },
       health: ['200 planloom UP', '200 planloom UP'],
       managed: [true, true],
       restarted: true,
       created: 201,
       readBack: '发行验收独立任务',
-      database: 'ok\n13',
+      database: 'ok\n19',
     });
   } finally {
     await browser.close();

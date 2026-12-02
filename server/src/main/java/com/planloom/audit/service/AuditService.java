@@ -133,7 +133,7 @@ public interface AuditService {
      * @author silas
      * @since 2026-11-20
      */
-    public record OperationRevision(long entityId, long entityVersion, String newValue) {
+    public record OperationRevision(long entityId, long entityVersion, String oldValue, String newValue) {
     }
 
     /**

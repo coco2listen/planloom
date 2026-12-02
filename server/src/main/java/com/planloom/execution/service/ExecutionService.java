@@ -1,6 +1,7 @@
 package com.planloom.execution.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
@@ -177,6 +178,41 @@ public interface ExecutionService {
      * @throws com.planloom.common.exception.BusinessException 活动不存在或已作废、版本冲突或提交字段无效时
      */
     public UnplannedActivityVO updateUnplannedActivity(long id, String key, UpdateUnplannedActivityDTO request);
+
+    /**
+     * 记录本次活动结果，绑定本次停止的计时，按需原子完成关联任务。
+     *
+     * @param id 活动标识
+     * @param key 幂等键
+     * @param request 活动结果及版本
+     * @return 更新后的活动
+     */
+    public UnplannedActivityVO recordActivityResult(long id, String key, RecordActivityResultDTO request);
+
+    /**
+     * 在复习达标的同一个事务中记录承载记录的本次完成结果。
+     *
+     * @param planItem 是否为复习计划项
+     * @param id 承载记录标识
+     * @param version 承载记录版本
+     * @param segmentId 要停止的运行计时
+     * @param operation 达标审计操作
+     * @param now 确认时刻
+     */
+    public void completeReviewCarrier(boolean planItem, long id, long version, String segmentId,
+        long operation, Instant now);
+
+    /**
+     * 只撤回该次达标写入且尚未重新修改的执行结果。已结束的计时保留。
+     *
+     * @param planItem 承载记录是否为计划项
+     * @param id 承载记录标识
+     * @param originalOperation 写入达标的操作标识
+     * @param operation 撤销达标的操作标识
+     * @param now 撤销时刻
+     */
+    public void undoReviewCarrierCompletion(boolean planItem, long id, long originalOperation,
+        long operation, Instant now);
 
     /**
      * 使用活动版本修改关联任务的计划外活动处置意愿。

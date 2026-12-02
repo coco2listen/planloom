@@ -1,5 +1,6 @@
 package com.planloom.execution.model.entity;
 
+import com.planloom.execution.model.enums.ActivityExecutionResult;
 import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
@@ -21,6 +22,8 @@ public class UnplannedActivity {
     private Long id;
     private String businessDate;
     private String name;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private ActivityExecutionResult executionResult;
     private Long activityTagId;
     private Long scheduleStartAt;
     private Long scheduleEndAt;

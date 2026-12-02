@@ -69,7 +69,7 @@ function plan(db: DatabaseSync, value: number | string, tag: string, oldMinutes:
   const latest = newMinutes == null ? 1 : 2;
   db.prepare(`INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no, version,
     published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(number, date, number, latest, latest - 1, start, start);
-  db.prepare('INSERT INTO plan_item VALUES (?, ?, ?)').run(number, date, start);
+  db.prepare('INSERT INTO plan_item (id, business_date, created_at) VALUES (?, ?, ?)').run(number, date, start);
   db.prepare(`INSERT INTO plan_item_execution (plan_item_id, status, created_at, updated_at)
     VALUES (?, 'IN_PROGRESS', ?, ?)`).run(number, start, start);
   const from = start + 5 * 60 * minute;

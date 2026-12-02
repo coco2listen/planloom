@@ -1,0 +1,118 @@
+{
+  "reviewUnfinished": [
+    "INCOMPLETE",
+    420,
+    false
+  ],
+  "reviewStandard": "确认「巩固集合运算」第 1 轮已覆盖完整复习范围并符合完成标准。\n\n完成标准 · 正确写出交集",
+  "reviewWholeTask": 0,
+  "backfilledPass": {
+    "afterBackfill": "COMPLETED",
+    "afterUndo": "IN_PROGRESS",
+    "seconds": 120,
+    "passed": false,
+    "canStartFromTimeline": true
+  },
+  "failedPass": {
+    "status": 500,
+    "code": "INTERNAL_ERROR",
+    "sameTimer": true,
+    "execution": "IN_PROGRESS",
+    "seconds": 120,
+    "passed": false,
+    "committed": false
+  },
+  "retriedPassResult": {
+    "status": 201,
+    "committed": true,
+    "execution": "COMPLETED",
+    "passed": true,
+    "running": null,
+    "seconds": 420
+  },
+  "undonePass": {
+    "canResumeFromTimeline": true,
+    "execution": "INCOMPLETE",
+    "running": null,
+    "seconds": 420,
+    "passed": false
+  },
+  "resumedPass": {
+    "newSegment": true,
+    "state": "RUNNING"
+  },
+  "undoneActivityPass": {
+    "canStartFromTimeline": true,
+    "result": null,
+    "running": null,
+    "seconds": 60,
+    "passed": false,
+    "taskStatus": "COMPLETED"
+  },
+  "previousActivityResult": "INCOMPLETE",
+  "lifeWholeTask": 0,
+  "scheduleWholeTask": 0,
+  "scheduleNotStarted": true,
+  "staleStatus": 409,
+  "staleCode": "VERSION_CONFLICT",
+  "scheduleAfterStale": "COMPLETED",
+  "untimedWholeTask": 0,
+  "pausedAfterCancel": true,
+  "linkedWholeTaskDefault": false,
+  "rollback": {
+    "running": "盘点器材",
+    "result": null,
+    "actualSeconds": null,
+    "taskStatus": "TODO"
+  },
+  "receiptConfirmed": true,
+  "taskStatus": "COMPLETED",
+  "overflow": 0,
+  "plan": [
+    [
+      "REVIEW",
+      "COMPLETED",
+      480,
+      true
+    ],
+    [
+      "LIFE",
+      "COMPLETED",
+      null,
+      false
+    ]
+  ],
+  "schedule": [
+    [
+      "COMPLETED",
+      null,
+      false
+    ]
+  ],
+  "activities": [
+    [
+      "补做集合复习",
+      "INCOMPLETE",
+      60,
+      false
+    ],
+    [
+      "擦拭桌面",
+      "COMPLETED",
+      null,
+      false
+    ],
+    [
+      "盘点器材",
+      "COMPLETED",
+      480,
+      false
+    ],
+    [
+      "整理资料",
+      "INCOMPLETE",
+      240,
+      false
+    ]
+  ]
+}

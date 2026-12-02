@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { createQuickFeedbackSchema, updateQuickFeedbackSchema } from './validation';
+import type { createQuickFeedbackSchema, recordActivityResultSchema, updateQuickFeedbackSchema } from './validation';
 import { request } from '../../../lib/http';
 import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import type { ApiResponse } from '../../../types/api';
@@ -35,6 +35,11 @@ export function updateUnplannedActivity(id: string) {
   return executionWrite<UpdateUnplannedActivityDTO, UnplannedActivityVO>(`/api/unplanned-activities/${id}`, 'PATCH');
 }
 
+export function recordActivityResult(id: string) {
+  return executionWrite<z.output<typeof recordActivityResultSchema>, UnplannedActivityVO>(
+    `/api/unplanned-activities/${id}/execution-result`, 'POST');
+}
+
 export function previewUnplannedActivityDeletion(id: string, signal?: AbortSignal) {
   return request<UnplannedActivityDeletionPreviewVO>(`/api/unplanned-activities/${id}/deletion-preview`, {
     method: 'POST', readOnly: true, signal,
@@ -58,14 +63,19 @@ export function updatePlanItemExecutionStatus(id: string, payload: UpdateExecuti
   return executionStatusWrite(id).write(payload, headers);
 }
 
-export function completePlanItemWithTask(id: string, payload: {
-  baseVersion: number;
-  taskBaseVersion: number;
-  taskPreviewBasis: string;
-  stopRunningSegmentId?: string;
-}, headers: HeadersInit) {
-  return request<{ planItem: DayPlanItemVO; task: TaskCompletionResult }>(
-    `/api/plan-items/${id}/execution/complete-with-task`, { method: 'POST', json: payload, headers });
+export function completePlanItemWithTaskWrite(id: string) {
+  return executionWrite<{
+    baseVersion: number;
+    taskBaseVersion: number;
+    taskPreviewBasis: string;
+    stopRunningSegmentId?: string;
+  }, { planItem: DayPlanItemVO; task: TaskCompletionResult }>(
+    `/api/plan-items/${id}/execution/complete-with-task`, 'POST');
+}
+
+export function completePlanItemWithTask(id: string,
+  payload: Parameters<ReturnType<typeof completePlanItemWithTaskWrite>['write']>[0], headers: HeadersInit) {
+  return completePlanItemWithTaskWrite(id).write(payload, headers);
 }
 
 export function createQuickFeedback(id: string) {

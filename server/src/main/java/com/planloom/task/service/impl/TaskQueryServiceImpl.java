@@ -79,6 +79,7 @@ import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskCompletionParticipant;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -130,6 +131,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final GoalAttributionService goalReferences;
     private final ScheduleService schedule;
     private final BusinessDayService businessDays;
+    private final Clock clock;
 
     @Override
     public TaskVO view(long taskId, LocalDate today, boolean mcp) {
@@ -481,6 +483,14 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         return row == null ? null : seconds(row.durationMillis());
     }
 
+    private static Long liveActualSeconds(ExecutionRow row, Instant now) {
+        if (row == null || row.runningStartedAt() == null) {
+            return null;
+        }
+        long running = Math.max(0, now.toEpochMilli() - row.runningStartedAt());
+        return seconds(Objects.requireNonNullElse(row.durationMillis(), 0L) + running);
+    }
+
     private static PredecessorVO predecessor(DependencyRow row) {
         boolean satisfied = row.status() == TaskStatus.COMPLETED;
         UnmetReasonVO unmetReason = satisfied || row.unmetReason() == null ? null
@@ -530,11 +540,14 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     @Override
     public TaskListVO list(TaskListQueryDTO filters) {
-        LocalDate today = businessDays.today();
-        return recent.read(today, filters, () -> list(filters, today));
+        Instant now = clock.instant();
+        LocalDate today = businessDays.currentDate(now);
+        return recent.read(today, filters,
+            view -> view.items().stream().noneMatch(row -> row.liveActualSeconds() != null),
+            () -> list(filters, today, now));
     }
 
-    private TaskListVO list(TaskListQueryDTO filters, LocalDate today) {
+    private TaskListVO list(TaskListQueryDTO filters, LocalDate today, Instant now) {
         Map<Long,
             TaskCatalogRow> records = taskCatalog.selectList(Wrappers.<TaskCatalogRow>query().isNull("deleted_at"))
                 .stream()
@@ -569,6 +582,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         Map<Long, ActivityTagRefVO> tags =
             schedule.tagReferences(matched.stream().map(row -> row.task().activityTagId())
                 .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Set<Long> paused = executionFacts.pausedTasks(matched.stream().map(row -> row.task().id())
+            .filter(id -> {
+                ExecutionRow fact = actual.get(id);
+                return fact != null && fact.durationMillis() != null && fact.runningStartedAt() == null;
+            }).toList(), today);
         List<TaskListItemVO> rows = new ArrayList<>(matched.size());
         for (MatchedTask row : matched) {
             TaskCatalogRow task = row.task();
@@ -584,7 +602,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 task.dueDate(), dueHint(task.status(), task.dueDate(), today), actualSeconds(fact),
                 task.estimatedMinutes(), row.reasons(),
                 pending.contains(task.id()), fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
-                Instant.ofEpochMilli(task.updatedAt()), unmet));
+                Instant.ofEpochMilli(task.updatedAt()), unmet, liveActualSeconds(fact, now),
+                paused.contains(task.id()) ? Boolean.TRUE : null));
         }
         rows.sort(order(filters.sort()).thenComparingLong(row -> Long.parseLong(row.taskId())));
         return new TaskListVO(rows, rows.size());

@@ -70,6 +70,8 @@ export interface TaskListItem extends TaskSummary {
   dueDate: string | null;
   dueHint?: DueHint;
   ownActualSeconds: number | null;
+  liveActualSeconds?: number;
+  timerPaused?: boolean;
   estimatedMinutes: number | null;
   notSchedulableReasons: (keyof typeof notSchedulableReasons)[];
   unmetPredecessors?: TaskUnmetPredecessor[];

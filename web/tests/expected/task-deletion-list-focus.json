@@ -1,12 +1,12 @@
 {
   "anchor": {
     "scrolled": true,
-    "sameScroll": true,
+    "nearOriginalScroll": true,
     "focus": true,
     "fullyVisible": true
   },
   "firstAnnouncement": 1,
-  "beforeExpiry": "删除定位 14",
+  "beforeExpiry": "确认完成「删除定位 14」",
   "afterExpiry": "删除定位 13",
   "stayed": true,
   "deletedLink": 0,

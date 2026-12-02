@@ -45,7 +45,7 @@
       "route": "/day/2026-11-20",
       "focus": {
         "tag": "BUTTON",
-        "text": "现在停止"
+        "text": "暂停计时"
       },
       "formal": true,
       "segments": 1,
@@ -78,7 +78,7 @@
       "route": "/day/2026-11-20",
       "focus": {
         "tag": "BUTTON",
-        "text": "开始计时"
+        "text": "继续计时"
       },
       "formal": true,
       "segments": 1,

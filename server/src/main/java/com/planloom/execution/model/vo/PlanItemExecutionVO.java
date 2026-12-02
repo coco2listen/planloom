@@ -24,5 +24,6 @@ public record PlanItemExecutionVO(
     @NotNull List<@Valid QuickFeedbackVO> quickFeedback,
     @NotNull List<@Valid ExecutionSegmentVO> segments,
     @NotNull @Valid ExecutionStatus status,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean timerPaused,
     @NotNull @Min(0L) Long version) {
 }

@@ -35,7 +35,7 @@ export function isDeletedResource(error: unknown): error is ProblemError {
 }
 
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
-  | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
+  | 'executionResult' | 'estimatedProgress' | 'executionPosition' | 'issue' | 'reasonableMinutes' | 'reconsiderDate' | 'reviewSequenceId' | 'reviewMarked', string>>;
 type DayFieldName = keyof DayFields;
 type DayConflictField = NonNullable<Problem['versionConflict']>['fields'][number];
 
@@ -56,6 +56,7 @@ export type DayForm = {
   title: string;
   submitLabel: string;
   danger?: boolean;
+  discardChangesOnCancel?: boolean;
   content?: ReactNode;
   contentAfterFeedback?: ReactNode;
   defaultValues?: DayFields;
@@ -63,7 +64,7 @@ export type DayForm = {
   editorDraft?: { id: string; data?: DayFields; selection?: EditorSelection; error?: unknown; request?: DayRequest };
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
-  prepare?: (data: DayFields, key: string) => void;
+  prepare?: (data: DayFields, key: string) => void | Promise<void>;
   submit: (data: DayFields, key: string) => Promise<unknown>;
   readResult?: (data: DayFields, key: string) => Promise<boolean | 'segment-deleted'>;
   timerReceipt?: true;
@@ -160,7 +161,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
 
   function cancel() {
     if (busy.current || leaving) return;
-    if (dirty && !discard) {
+    if (dirty && !discard && !action.discardChangesOnCancel) {
       setDiscard(true);
       return;
     }

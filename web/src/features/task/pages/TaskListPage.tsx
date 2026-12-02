@@ -11,6 +11,7 @@ import { useListActivityTags } from '../../schedule/api/schedule';
 import { useCurrentBusinessDate } from '../../settings/api/app-shell';
 import { useListTasks } from '../api/tasks';
 import { CreateIndependentTaskDialog } from '../components/CreateIndependentTaskDialog';
+import { TaskCompletionDialog } from '../components/TaskCompletionDialog';
 import { comparisonGoalLabels, groupComparison, TaskComparisonTable } from '../components/TaskComparisonTable';
 import type { TaskListItem, TaskListSearch } from '../types/task';
 import { readTaskListView, rememberTaskListView, sameTaskSearch, type TaskListView } from './task-list-state';
@@ -55,6 +56,8 @@ export function TaskListPage({ search, change }: {
   const createTrigger = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const [completion, setCompletion] = useState<{ item: TaskListItem; trigger: HTMLButtonElement; fallbackIds: string[] }>();
+  const [completionOpen, setCompletionOpen] = useState(false);
   const [created, setCreated] = useState<{ taskId: string; name: string }>();
   const createdVisibility = created && tasks.isSuccess && !tasks.isPlaceholderData
     ? items.some(item => item.taskId === created.taskId) : undefined;
@@ -116,7 +119,9 @@ export function TaskListPage({ search, change }: {
     }
     link.focus({ preventScroll: true });
     const rect = link.getBoundingClientRect();
-    if (rect.top < 0 || rect.bottom > window.innerHeight) link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // 向外取整，避免浏览器忽略不足 1 像素的裁切。
+    const clipped = rect.top < 0 ? Math.floor(rect.top) : Math.ceil(rect.bottom - window.innerHeight);
+    if (rect.top < 0 || clipped > 0) window.scrollBy({ top: clipped, behavior: 'instant' });
   }
 
   function selected(event: MouseEvent, taskId: string) {
@@ -136,6 +141,18 @@ export function TaskListPage({ search, change }: {
     });
   }
 
+  async function refreshCompletion() {
+    await queries.invalidateQueries({ queryKey: ['tasks'] }, { throwOnError: true, cancelRefetch: false });
+    void Promise.all([
+      queries.invalidateQueries({ queryKey: ['due-review-rounds'] }),
+      queries.invalidateQueries({ queryKey: ['goals'] }),
+      queries.invalidateQueries({ queryKey: ['app-shell'] }),
+      queries.invalidateQueries({ queryKey: ['pending-changes'] }),
+      queries.invalidateQueries({ predicate: query => typeof query.queryKey[0] === 'string'
+        && query.queryKey[0].startsWith('/api/days/') }),
+    ]);
+  }
+
   function selectActivityTags(rows: TaskListItem[]) {
     return includeUntagged ? rows.filter(item => !item.activityTag || selectedTags.includes(item.activityTag.activityTagId)) : rows;
   }
@@ -152,7 +169,18 @@ export function TaskListPage({ search, change }: {
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
       createAction={<CreateIndependentTaskDialog trigger={createTrigger} readLatest={() => tasks.refetch({ throwOnError: true, cancelRefetch: false })}
         disabled={tasks.isError || tasks.isPending} tags={tagOptions} onCreated={task => void revealCreated(task)} />}
+      onComplete={(item, trigger) => {
+        setCompletion({ item, trigger, fallbackIds: [item.taskId, ...neighbors(item.taskId)] });
+        setCompletionOpen(true);
+      }}
       onFocus={(event, id) => { focusedRow.current = { element: event.currentTarget, view: neighbors(id) }; }} />
+    {completion && <TaskCompletionDialog action={{ taskId: completion.item.taskId, taskName: completion.item.name }}
+      open={completionOpen} close={() => setCompletionOpen(false)} onClosed={() => setCompletion(undefined)}
+      refresh={refreshCompletion} restoreFocus={() => {
+        if (completion.trigger.isConnected) completion.trigger.focus({ preventScroll: true });
+        else focusTask(completion.fallbackIds);
+        return false;
+      }} />}
     <p className="sr-only" role="status">{createdVisibility ? '已新建独立任务' : ''}</p>
     <aside className="panel task-toast" hidden={!showCreationNotice} inert={!showCreationNotice}>
       <p role="status">已新建独立任务，不在当前筛选结果中</p>

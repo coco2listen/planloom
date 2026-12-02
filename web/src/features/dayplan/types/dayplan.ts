@@ -129,7 +129,7 @@ export interface DayPlanItemVO extends PlanItemSummaryVO {
   allowedActions: PlanItemAction[];
   blockedActions: {
     action: PlanItemAction;
-    reason: 'HAS_EXECUTION_FACTS' | 'PLAN_LAYER_FROZEN' | 'FUTURE_DATE_NOTE_ONLY'
+    reason: 'HAS_EXECUTION_FACTS' | 'PLAN_ITEM_TIME_RANGE_LOCKED' | 'PLAN_LAYER_FROZEN' | 'FUTURE_DATE_NOTE_ONLY'
       | 'EXECUTION_NOT_RESUMED' | 'NOT_LINKED_TO_TASK' | 'LATER_ROUND_PASSED' | 'EXECUTION_DEPENDENCY_UNMET' | 'TASK_DELETED';
     facts?: ExecutionFact[];
   }[];
@@ -162,6 +162,7 @@ interface DraftSummaryVO {
 }
 
 export interface DayPlanVO {
+  businessNow?: string;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
   draftSummary?: DraftSummaryVO;

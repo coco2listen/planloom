@@ -43,7 +43,7 @@
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
 | `dayplan` | 计划项身份、草稿、草稿修订、正式计划与计划版本 | `plan_item`、`draft`、`draft_revision`、`draft_revision_item`、`draft_revision_unscheduled`、`day_plan`、`plan_version`、`plan_version_item` |
-| `execution` | 计划项执行层、计划外活动、执行时段、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`quick_feedback`、`disposition` |
+| `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
 | `dayreview` | 复盘确认 | `day_review_confirmation` |
 | `rule` | 规则与适用范围 | `rule`、`rule_goal` |
@@ -336,6 +336,9 @@ erDiagram
         INTEGER plan_item_id FK
         INTEGER unplanned_activity_id FK
         TEXT business_date FK
+    }
+    execution_deadline_notice {
+        TEXT carrier_key PK
     }
     quick_feedback {
         INTEGER id PK
@@ -1241,12 +1244,14 @@ GROUP BY p.business_date;
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `business_date` | TEXT | 是 |  | FK → `business_day(business_date)` |  |
+| `time_range_locked` | INTEGER | 是 | `0` | `CHECK time_range_locked IN (0, 1)` | 首次写入执行时段后永久锁定原定时段 |
 | `created_at` | INTEGER | 是 |  |  |  |
 
 表级约束、索引与触发器：
 
 - `UNIQUE (id, business_date)`
 - 索引 `INDEX ix_plan_item_date ON plan_item (business_date)`
+- V15 回填已有执行时段的计划项，包括已作废时段。触发器 `trg_plan_item_time_range_lock` 在插入该计划项首个时段时锁定。修订、作废或删除执行时段不解除锁定。
 
 #### `draft`
 
@@ -1465,6 +1470,7 @@ GROUP BY p.business_date;
 | `execution_position` | TEXT |  |  |  |  |
 | `issue` | TEXT |  |  |  |  |
 | `note` | TEXT |  |  |  |  |
+| `execution_result` | TEXT |  |  | `CHECK execution_result IN ('COMPLETED', 'INCOMPLETE')` | 本次结果；未确认时为空。V17 保留原有活动的空结果 |
 | `note_voided_at` | INTEGER |  |  |  | 执行备注作废时刻 |
 | `voided_at` | INTEGER |  |  |  |  |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -1497,6 +1503,9 @@ GROUP BY p.business_date;
 | `business_date` | TEXT | 是 |  | FK → `business_day(business_date)` | 实际开始时刻所属业务日期。计划项和作息卡的原日期可不同 |
 | `started_at` | INTEGER | 是 |  |  |  |
 | `ended_at` | INTEGER |  |  |  |  |
+| `timer_paused` | INTEGER |  |  | `CHECK timer_paused IN (0, 1)` | 末次计时操作以暂停结束时为 1，已开始或正常停止为 0，手工补录及 V16 前未写入该事实的时段为空 |
+| `timer_deadline_at` | INTEGER |  |  |  | 本次计时开始时固化的原定截止点。手工补录、无截止点或晚于截止才开始的计时为空 |
+| `timer_stopped_at` | INTEGER |  |  |  | 真实停表操作时刻。修改实耗起止或历史作废不改变此列 |
 | `voided_at` | INTEGER |  |  |  |  |
 | `void_source` | TEXT |  |  | `CHECK void_source IN ('SELF', 'ACTIVITY')` | ACTIVITY：随计划外活动作废，恢复活动时一并恢复 |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -1510,6 +1519,9 @@ GROUP BY p.business_date;
 - 普通计划外活动通过触发器保持时段日期与活动日期一致。
 - `CHECK ((plan_item_id IS NULL) <> (unplanned_activity_id IS NULL))`
 - `CHECK (ended_at IS NULL OR ended_at > started_at)`
+- 索引 `ix_execution_segment_active_start (started_at, ended_at) WHERE voided_at IS NULL` 供有效区间与重叠触发器查找。
+- 索引 `ix_execution_segment_timer_deadline (timer_deadline_at) WHERE timer_deadline_at IS NOT NULL` 供服务只检索本次经过的截止点。
+- V19 为升级前仍在运行的计时回填目前版本的计划项截止点或作息卡截止点。历史停止的计时无须回填。计时需在其截止点之前或恰好在截止点开始，停表操作需晚于截止点或尚未发生，才有资格发送。
 - 索引 `INDEX ix_execution_segment_date ON execution_segment (business_date)`
 - 索引 `INDEX ix_execution_segment_plan_item ON execution_segment (plan_item_id)`
 - 索引 `INDEX ix_execution_segment_started ON execution_segment (started_at)`
@@ -1520,6 +1532,14 @@ GROUP BY p.business_date;
 - 触发器 `trg_execution_segment_day_upd`：修改开始时刻后仍须属于记录的业务日期
 - 触发器 `trg_execution_segment_overlap_ins`：新增有效时段不得与其他有效时段重叠（`SEGMENT_OVERLAP`）
 - 触发器 `trg_execution_segment_overlap_upd`：修改、停止计时或撤销作废后不得重叠
+
+#### `execution_deadline_notice`
+
+V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-<计划项ID>` 或 `schedule-<作息承载活动ID>` 写入行。唯一键冲突表示该对象已用过一次通知机会。送达失败、重启或时钟回拨仍保留去重记录。服务停顿期间错过的截止点不补发。
+
+| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
+|---|---|---|---|---|---|
+| `carrier_key` | TEXT | 是 |  | PK | 含来源类型的执行对象标识 |
 
 #### `quick_feedback`
 

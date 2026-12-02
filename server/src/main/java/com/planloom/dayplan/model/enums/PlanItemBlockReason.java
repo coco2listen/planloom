@@ -20,6 +20,10 @@ public enum PlanItemBlockReason {
      */
     HAS_EXECUTION_FACTS,
     /**
+     * 计划项首次执行后锁定原定时段。
+     */
+    PLAN_ITEM_TIME_RANGE_LOCKED,
+    /**
      * 业务日已结束，计划层已冻结。
      */
     PLAN_LAYER_FROZEN,

@@ -5,6 +5,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
+import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
 import com.planloom.execution.model.dto.CreatePlanItemSegmentDTO;
 import com.planloom.execution.model.dto.CreateQuickFeedbackDTO;
@@ -167,6 +168,45 @@ public class ExecutionController {
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
         return Result.success(execution.updateUnplannedActivity(recordId(activityId), key, request));
+    }
+
+    /**
+     * 记录活动的本次结果。
+     *
+     * @param activityId 活动标识
+     * @param key 幂等键
+     * @param request 本次结果及版本
+     * @return 写入后的活动
+     */
+    @Operation(summary = "记录计划外活动本次结果",
+        description = "Stores the result and stops the bound running timer atomically. "
+            + "Optionally completes an ordinary linked task with its existing completion preview.")
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-result")
+    public Result<UnplannedActivityVO> recordActivityResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody RecordActivityResultDTO request) {
+
+        return Result.success(execution.recordActivityResult(recordId(activityId), key, request));
+    }
+
+    /**
+     * 核实记录本次活动结果的原请求。
+     *
+     * @param target 原请求的路径参数
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实计划外活动本次结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-result/result")
+    public Result<ExecutionWriteResultVO> readRecordActivityResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody RecordActivityResultDTO request) {
+
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.RECORD_ACTIVITY_RESULT,
+            recordId(target), key, request));
     }
 
     /**
@@ -427,6 +467,25 @@ public class ExecutionController {
     }
 
     /**
+     * 核实组合完成的原请求。
+     *
+     * @param target 原请求的计划项标识
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实计划项与任务组合完成结果", description = RESULT_DESCRIPTION)
+    @PostMapping("/plan-items/{planItemId}/execution/complete-with-task/result")
+    public Result<ExecutionWriteResultVO> readCompletePlanItemWithTaskResult(
+        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String target,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CompletePlanItemWithTaskDTO request) {
+
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.COMPLETE_PLAN_ITEM_WITH_TASK,
+            recordId(target), key, request));
+    }
+
+    /**
      * 作废计划项的执行备注。
      *
      * @param planItemId 正式计划项标识
@@ -476,7 +535,7 @@ public class ExecutionController {
     @Operation(
         summary = "开始计划项计时",
         description = "Server time on any plan date. The actual start determines the segment business date. "
-            + "Optionally stops the bound running timer (stopRunningSegmentId) with the "
+            + "Optionally pauses the bound running timer (stopRunningSegmentId) at the "
             + "same instant. NOT_STARTED becomes IN_PROGRESS; COMPLETED or INCOMPLETE requires "
             + "resumeExecution true. status takes part in the field conflict check only when it "
             + "changes. All in one transaction. "
@@ -518,8 +577,8 @@ public class ExecutionController {
      */
     @Operation(
         summary = "开始计划外活动计时",
-        description = "Same as startPlanItemTimer without any status change (unplanned activities have no "
-            + "execution status). An activity linked to an ordinary task requires all direct predecessors "
+        description = "Starts the timer for an activity that has no confirmed result. "
+            + "An activity linked to an ordinary task requires all direct predecessors "
             + "to be completed before any timer is stopped. Review activities keep their independent rules. "
             + "Any linked task must still exist in current work. Schedule-backed activities can start on any date. "
             + "Their segments use the actual start business date.")
@@ -558,8 +617,8 @@ public class ExecutionController {
      * @throws BusinessException 路径标识无效、计时已变化、版本不符或结束时刻无效时
      */
     @Operation(
-        summary = "停止计时或修正结束时刻",
-        description = "Stops the running segment at the server time, or at endedAt (end correction). endedAt "
+        summary = "停止、暂停计时或修正结束时刻",
+        description = "Stops the running segment at the server time, or at endedAt (end correction). A true pause flag records an explicit pause. endedAt "
             + "must be after the start and not after now; global overlap is re-checked. The owner "
             + "execution status never changes.")
     @PostMapping("/execution-segments/{segmentId}/stop")

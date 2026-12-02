@@ -1,0 +1,15 @@
+{
+  "crossing": "已用 15 分钟\n计时中\n计划时段已过\n本项时长已用完",
+  "historical": "已用 15 分钟\n已暂停\n计划时段已过\n本项时长已用完",
+  "newPlan": "未记录耗时\n未开始",
+  "task": {
+    "duration": "已用 15 分钟",
+    "badges": "任务预计时长已用完",
+    "completion": "确认完成「解答前三道题」"
+  },
+  "newPlanRunning": "已用 5 分钟\n计时中",
+  "taskRunning": {
+    "duration": "已用 20 分钟",
+    "badges": "计时中\n任务预计时长已用完"
+  }
+}

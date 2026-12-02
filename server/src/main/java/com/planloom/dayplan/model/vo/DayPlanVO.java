@@ -8,6 +8,7 @@ import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.settings.model.vo.BusinessDayVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -27,5 +28,17 @@ public record DayPlanVO(
     @NotNull List<@Valid UnplannedActivityVO> unplannedActivities,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@Valid UnplannedActivityVO> scheduleActivities,
     @NotNull List<@Valid FreeSlotVO> freeSlots,
-    @Valid ScheduleExceptionVO scheduleException) {
+    @Valid ScheduleExceptionVO scheduleException,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Instant businessNow) {
+
+    /**
+     * 为 Web 日计划附加本次读取的业务时刻。
+     *
+     * @param now 请求采样时刻
+     * @return 附带时刻的日计划
+     */
+    public DayPlanVO at(Instant now) {
+        return new DayPlanVO(day, draftSummary, formalPlan, items, runningTimer, scheduleTrack, statusCounts,
+            unplannedActivities, scheduleActivities, freeSlots, scheduleException, now);
+    }
 }

@@ -142,7 +142,8 @@ public class AuditServiceImpl implements AuditService {
     public Optional<OperationRevision> operationRevision(long operation, String type, String field) {
         return Optional.ofNullable(revisions.selectOne(Wrappers.<FieldRevision>query()
             .eq("operation_id", operation).eq("entity_type", type).eq("field_name", field)))
-            .map(row -> new OperationRevision(row.getEntityId(), row.getEntityVersion(), row.getNewValue()));
+            .map(row -> new OperationRevision(row.getEntityId(), row.getEntityVersion(), row.getOldValue(),
+                row.getNewValue()));
     }
 
     @Override

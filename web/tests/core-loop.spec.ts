@@ -144,27 +144,27 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await service.setClock(new Date(slot.timeRange.startAt).toISOString())
   await page.goto(target)
   const formalItem = page.locator('#plan-item-' + formal.items[0].planItemId)
-  const reachedHint = page.getByText('已到计划时间', { exact: true })
-  const overtimeHint = page.getByText('已超出计划时长', { exact: true })
+  const passedHint = formalItem.getByText('计划时段已过', { exact: true })
+  const usedHint = formalItem.getByText('本项时长已用完', { exact: true })
   await formalItem.getByRole('button', { name: '开始计时', exact: true }).waitFor()
-  const reachedBeforeTimer = await reachedHint.isVisible()
-  const notStartedBeforeTimer = await page.locator('.day-formal-plan-item').getByText('未开始', { exact: true }).count()
+  const passedBeforeTimer = await passedHint.isVisible()
+  const notStartedBeforeTimer = await formalItem.getByText('未开始', { exact: true }).count()
   const start = writes(page, 'POST', /\/api\/plan-items\/\d+\/timer$/)
   await formalItem.getByRole('button', { name: '开始计时', exact: true }).click()
   await data(await start)
   await service.setClock(new Date(Date.parse(slot.timeRange.startAt) + 600_000).toISOString())
   await page.reload()
-  await formalItem.getByRole('button', { name: '现在停止', exact: true }).waitFor()
-  const overtimeWhileRunning = await overtimeHint.isVisible()
-  const reachedWhileRunning = await reachedHint.isVisible()
+  await formalItem.getByRole('button', { name: '暂停计时', exact: true }).waitFor()
+  const usedWhileRunning = await usedHint.isVisible()
+  const passedWhileRunning = await passedHint.isVisible()
   const stop = writes(page, 'POST', /\/api\/execution-segments\/\d+\/stop$/)
-  await formalItem.getByRole('button', { name: '现在停止', exact: true }).click()
+  await formalItem.getByRole('button', { name: '暂停计时', exact: true }).click()
   await data(await stop)
 
   await page.reload()
   await formalItem.getByRole('button', { name: /^(开始|继续)计时$/ }).waitFor({ state: 'visible' })
   await measure('日计划')
-  const overtimeAfterStop = await overtimeHint.isVisible()
+  const usedAfterStop = await usedHint.isVisible()
   const final = await data<DayPlanVO>(await request.get(planUrl, web))
   const versionsResponse = writes(page, 'GET', /\/api\/days\/[^/]+\/plan-versions$/)
   await page.getByRole('button', { name: '版本历史' }).click()
@@ -215,7 +215,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
     },
     execution: {
       businessDate: final.day.businessDate,
-      hints: { reachedBeforeTimer, notStartedBeforeTimer, overtimeWhileRunning, reachedWhileRunning, overtimeAfterStop },
+      hints: { passedBeforeTimer, notStartedBeforeTimer, usedWhileRunning, passedWhileRunning, usedAfterStop },
       segments: final.items[0]?.execution.segments.map(segment => ({
         state: segment.state,
         startOffsetSeconds: (Date.parse(segment.startedAt) - Date.parse(slot.timeRange.startAt)) / 1000,

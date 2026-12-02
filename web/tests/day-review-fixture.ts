@@ -68,7 +68,7 @@ export function seedReviewBoards(database: string) {
       for (const [index, [start, end]] of plan.entries()) {
         const id = variant * 10 + index + 1;
         const [status, from, to] = history[index];
-        db.prepare('INSERT INTO plan_item VALUES (?, ?, ?)').run(id, date, day);
+        db.prepare('INSERT INTO plan_item (id, business_date, created_at) VALUES (?, ?, ?)').run(id, date, day);
         db.prepare(`INSERT INTO plan_item_execution
           (plan_item_id, status, estimated_progress, execution_position, issue, note, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(id, status, index === 2 ? 40 : null, index === 2 ? '讲到 MVCC' : null,

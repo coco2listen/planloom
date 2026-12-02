@@ -1,5 +1,6 @@
 package com.planloom.execution.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.dto.LocalDateTimeDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -17,5 +18,6 @@ import lombok.extern.jackson.Jacksonized;
 @Jacksonized
 public record StopTimerDTO(
     @NotNull @Min(0L) Long baseVersion,
-    @Valid LocalDateTimeDTO endedAt) {
+    @Valid LocalDateTimeDTO endedAt,
+    @JsonInclude(JsonInclude.Include.NON_NULL) Boolean pause) {
 }

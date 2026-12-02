@@ -2,7 +2,7 @@
   "开始": {
     "focus": {
       "tag": "BUTTON",
-      "text": "现在停止"
+      "text": "暂停计时"
     },
     "route": "/day/2026-11-20",
     "writes": [
@@ -23,11 +23,11 @@
   },
   "运行中": [
     {
-      "text": "计时中 · 12:00 开始",
+      "text": "计时中",
       "live": false
     },
     {
-      "text": "计时中 · 12:00 开始",
+      "text": "计时中",
       "live": false
     }
   ],
@@ -46,7 +46,7 @@
   "停止": {
     "focus": {
       "tag": "BUTTON",
-      "text": "开始计时"
+      "text": "继续计时"
     },
     "route": "/day/2026-11-20",
     "writes": [
@@ -63,10 +63,10 @@
     "state": "ENDED",
     "running": false,
     "count": 1,
-    "actualSeconds": 600
+    "actualSeconds": 661
   },
   "读取": {
     "versions": 1,
-    "reviewSeconds": 600
+    "reviewSeconds": 661
   }
 }

@@ -12,6 +12,7 @@ import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
 import com.planloom.task.service.TaskCompletionService;
@@ -32,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(rollbackFor = RuntimeException.class)
 public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWriteService {
-    private static final String COMPLETE = "completePlanItemWithTask";
+    private static final String COMPLETE = ExecutionWriteOperation.COMPLETE_PLAN_ITEM_WITH_TASK.operationId();
 
     private final ExecutionService execution;
     private final TaskCompletionService taskCompletion;

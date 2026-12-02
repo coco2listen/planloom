@@ -57,6 +57,16 @@ export const updateExecutionStatusSchema = z.object({
   stopRunningSegmentId: snowflakeIdSchema.optional(),
 });
 
+export const recordActivityResultSchema = z.object({
+  baseVersion,
+  result: z.enum(['COMPLETED', 'INCOMPLETE']),
+  stopRunningSegmentId: snowflakeIdSchema.optional(),
+  taskCompletion: z.object({
+    baseVersion,
+    previewBasis: z.string().regex(/^pv1:[0-9a-f]{64}$/),
+  }).optional(),
+});
+
 export const startUnplannedActivityTimerSchema = z.object({
   baseVersion,
   stopRunningSegmentId: snowflakeIdSchema.optional(),
@@ -69,6 +79,7 @@ export const startPlanItemTimerSchema = startUnplannedActivityTimerSchema.extend
 export const stopTimerSchema = z.object({
   baseVersion,
   endedAt: localDateTimeSchema.optional(),
+  pause: z.boolean().optional(),
 });
 
 export const createPlanItemSegmentSchema = z.object({ baseVersion, timeRange: timeRangeSchema });

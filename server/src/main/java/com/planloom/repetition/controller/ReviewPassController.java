@@ -4,9 +4,13 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.execution.model.vo.ExecutionWriteResultVO;
+import com.planloom.execution.service.ExecutionService;
+import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.repetition.model.dto.ConfirmReviewPassDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewPassService;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -34,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ReviewPassController {
     private final ReviewPassService passes;
+    private final ExecutionService execution;
 
     /**
      * 从明确关联本轮的记录确认复习达标。
@@ -46,7 +51,7 @@ public class ReviewPassController {
      * @throws BusinessException 不满足达标或幂等约束
      */
     @Operation(summary = "确认复习达标",
-        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201.")
+        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(
@@ -56,6 +61,28 @@ public class ReviewPassController {
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
         return Result.success(passes.confirm(sequenceId(sequenceId), round, key, request));
+    }
+
+    /**
+     * 核实达标确认的原请求。
+     *
+     * @param sequenceId 原请求的序列标识
+     * @param round 原请求的轮次
+     * @param key 原请求的幂等键
+     * @param request 原请求体
+     * @return 原请求是否已经提交
+     */
+    @Operation(summary = "核实复习达标确认结果",
+        description = "Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.")
+    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/result")
+    public Result<ExecutionWriteResultVO> readConfirmReviewPassResult(
+        @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
+        @PathVariable @Min(1) @Max(5) int round,
+        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Valid @RequestBody ConfirmReviewPassDTO request) {
+
+        return Result.success(execution.readWriteResult(ExecutionWriteOperation.CONFIRM_REVIEW_PASS,
+            new ReviewRoundKey(sequenceId(sequenceId), round), key, request));
     }
 
     /**

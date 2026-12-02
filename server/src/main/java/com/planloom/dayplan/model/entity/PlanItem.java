@@ -1,6 +1,8 @@
 package com.planloom.dayplan.model.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -22,4 +24,6 @@ public class PlanItem {
     private Long id;
     private String businessDate;
     private Long createdAt;
+    @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    private boolean timeRangeLocked;
 }
