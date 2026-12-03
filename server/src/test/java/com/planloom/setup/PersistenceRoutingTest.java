@@ -31,7 +31,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -90,7 +89,7 @@ class PersistenceRoutingTest {
         observed.put("write.foreign_keys", write.execute(status -> query("PRAGMA foreign_keys")));
 
         SQLiteDataSource migration =
-            SqliteDataSources.writable(workspace.resolve("planloom.db"), SQLiteConfig.TransactionMode.DEFERRED);
+            SqliteDataSources.writable(workspace.resolve("planloom.db"));
         try (Connection connection = migration.getConnection();
             Statement statement = connection.createStatement();
             ResultSet flag = statement.executeQuery("PRAGMA foreign_keys")) {

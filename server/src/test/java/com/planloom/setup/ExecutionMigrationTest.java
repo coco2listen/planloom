@@ -22,7 +22,6 @@ import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
@@ -67,8 +66,7 @@ class ExecutionMigrationTest {
 
     @Test
     void preservesExistingExceptionSlotsAndEnforcesTheirRevision(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
-            SQLiteConfig.TransactionMode.DEFERRED);
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("11").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             sql.executeUpdate("""
@@ -119,8 +117,7 @@ class ExecutionMigrationTest {
 
     @Test
     void bindsSlotsToTheOwningExceptionRevisionAcrossMigration(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
-            SQLiteConfig.TransactionMode.DEFERRED);
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("11").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             sql.executeUpdate("""
@@ -207,8 +204,7 @@ class ExecutionMigrationTest {
 
     @Test
     void preservesExecutionAndAllowsActualDateToDifferFromPlanDate(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
-            SQLiteConfig.TransactionMode.DEFERRED);
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("10").load().migrate();
         seed(source);
         Flyway.configure().dataSource(source).target("11").load().migrate();
@@ -276,8 +272,7 @@ class ExecutionMigrationTest {
 
     @Test
     void preservesOverlapDecisionsAcrossExecutionIndexUpgrade(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
-            SQLiteConfig.TransactionMode.DEFERRED);
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("13").load().migrate();
         seed(source);
         List<String> before = overlapObservations(source);
@@ -347,8 +342,7 @@ class ExecutionMigrationTest {
 
     @Test
     void backfillsRunningDeadlineAndIgnoresEditsToActualRange(@TempDir Path temporary) throws SQLException {
-        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"),
-            SQLiteConfig.TransactionMode.DEFERRED);
+        SQLiteDataSource source = SqliteDataSources.writable(temporary.resolve("workspace.db"));
         Flyway.configure().dataSource(source).target("18").load().migrate();
         seed(source);
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {

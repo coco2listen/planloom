@@ -42,7 +42,7 @@
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
-| `dayplan` | 计划项身份、正式计划与计划版本（含待迁移的旧草稿表） | `plan_item`、`draft`、`draft_revision`、`draft_revision_item`、`draft_revision_unscheduled`、`day_plan`、`plan_version`、`plan_version_item` |
+| `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
 | `dayreview` | 复盘确认 | `day_review_confirmation` |
@@ -254,32 +254,9 @@ erDiagram
         INTEGER id PK
         TEXT business_date FK
     }
-    draft {
-        INTEGER id PK
-        TEXT business_date FK
-    }
-    draft_revision {
-        INTEGER id PK
-        INTEGER draft_id FK
-        TEXT business_date FK
-        INTEGER operation_id FK
-    }
-    draft_revision_item {
-        INTEGER draft_revision_id PK, FK
-        INTEGER plan_item_id PK, FK
-        TEXT business_date FK
-        INTEGER task_id FK
-        INTEGER review_sequence_id FK
-        INTEGER activity_tag_id FK
-    }
-    draft_revision_unscheduled {
-        INTEGER draft_revision_id PK, FK
-        INTEGER task_id PK, FK
-    }
     day_plan {
         INTEGER id PK
         TEXT business_date FK
-        INTEGER published_draft_revision_id FK
         INTEGER draft_ai_generated
         INTEGER draft_web_edited_before_publish
     }
@@ -299,17 +276,6 @@ erDiagram
         TEXT ai_reason
     }
     business_day ||--o{ plan_item : "business_date"
-    business_day ||--o{ draft : "business_date"
-    draft ||--o{ draft_revision : "draft_id, business_date"
-    operation_record ||--o{ draft_revision : "operation_id"
-    review_sequence |o--o{ draft_revision_item : "review_sequence_id, task_id"
-    plan_item ||--o{ draft_revision_item : "plan_item_id, business_date"
-    draft_revision ||--o{ draft_revision_item : "draft_revision_id, business_date"
-    activity_tag ||--o{ draft_revision_item : "activity_tag_id"
-    task |o--o{ draft_revision_item : "task_id"
-    task ||--o{ draft_revision_unscheduled : "task_id"
-    draft_revision ||--o| draft_revision_unscheduled : "draft_revision_id"
-    draft_revision ||--o{ day_plan : "published_draft_revision_id, business_date"
     business_day ||--o{ day_plan : "business_date"
     day_plan ||--o{ plan_version : "day_plan_id, business_date"
     operation_record ||--o{ plan_version : "operation_id"
@@ -497,11 +463,11 @@ erDiagram
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
 - 生活计划项的名称固化在快照行的 `life_title`。新增计划项时复制活动标签名称。只调整时间时，之后的计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。同一事务保存创建回执。版本来源由首版的操作渠道与正式计划的来源字段确定。
-- 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。首次从草稿发布时，`day_plan` 固化是否由 AI 生成及发布前有无 Web 修改。过渡期的发布修订引用可为空，正式读取使用已固化的数据。
+- 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。旧草稿发布的正式首版在 `day_plan` 保留是否由 AI 生成及发布前有无 Web 修改，直接创建的首版留空。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
 - 计划时段的开始与结束组成逻辑字段 `timeRange`，正式时段修改基于最新计划按整个字段提交。计划项移出仍核对基准版本后的时段修订，并校验有效执行事实与复习达标。
 - 正式计划单项变更回执以原幂等记录定位操作和计划项，以计划版本的 `operation_id` 定位该操作实际产生的版本。仅原时段相同的移动不创建计划版本，回执的版本号为空。
-- #50 已退役草稿入口和运行时查询。ER 图及表定义仍描述 V20 的物理结构。旧草稿表、`day_plan.published_draft_revision_id` 及其外键由 #51 迁移清理。旧首版仍从正式计划的来源列读取发布来源和 Web 参与信息。
+- V20 将旧首版来源和安排理由迁入正式数据。V21 删除四张草稿表和草稿收据，并清理曾进入草稿且没有正式历史、执行或复习引用的计划项身份。
 
 ### 4.5 执行事实、作废与清除
 
@@ -554,7 +520,7 @@ erDiagram
 | 自定义活动标签 | 被 `task`、周模板时段、例外时段、正式计划版本快照、计划外活动引用（引用后只能停用） | 无 |
 
 - 无删除路径：业务日、正式计划及其版本、计划项身份、复盘确认、规则、决策、操作记录、删除记录。
-- 删除前检查覆盖全部实际引用，不只看上表列出的外键；正式计划快照引用的对象由删除预览阻断。V20 中仅被旧草稿引用的任务仍受旧表外键约束，迁移由 #51 完成。
+- 删除前检查覆盖全部实际引用，不只看上表列出的外键；正式计划快照引用的对象由删除预览阻断。
 - **自由文本残留提示**：永久删除不自动改写或清理其他记录中的自由文本，以保留正式计划快照、决策等历史的完整性；删除前做有限匹配并提示残留位置：
   - 匹配词：被删对象当前名称，以及删除前从其 `field_revision` 读到的历史名称。
   - 匹配范围：其他记录中由用户或 AI 填写的文本字段，包括决策的问题与结论、正式计划版本项的 AI 安排理由与生活标题、待确认变更的 AI 说明与拒绝理由、规则正文、执行备注、执行位置、问题、计划外活动名称、成果条件与成果证明、目标与任务的文本属性，以及这些字段在 `field_revision` 中的前后值。
@@ -666,7 +632,7 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `channel` | TEXT | 是 |  | `CHECK channel IN ('WEB', 'MCP', 'SYSTEM')` |  |
 | `client_label` | TEXT |  |  | `CHECK client_label IS NULL OR channel = 'MCP'` | MCP 自报名称，仅作标签 |
-| `operation_type` | TEXT | 是 |  |  | 业务操作类型，封闭的 Java 枚举，取写入 operationId 的 UPPER_SNAKE 形式，如 `UPDATE_TASK`、`PUBLISH_DRAFT` |
+| `operation_type` | TEXT | 是 |  |  | 业务操作类型，封闭的 Java 枚举，取写入 operationId 的 UPPER_SNAKE 形式，如 `UPDATE_TASK`、`CREATE_FORMAL_PLAN`；旧审计记录保留 `PUBLISH_DRAFT` |
 | `occurred_at` | INTEGER | 是 |  |  |  |
 
 表级约束、索引与触发器：
@@ -1241,7 +1207,7 @@ GROUP BY p.business_date;
 
 #### `plan_item`
 
-计划项的稳定身份，正式计划各版本的快照行引用它；永不删除。
+计划项的稳定身份，正式计划各版本的快照行引用它。正式计划项移出当前版本后仍保留身份。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1256,123 +1222,24 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_plan_item_date ON plan_item (business_date)`
 - V15 回填已有执行时段的计划项，包括已作废时段。触发器 `trg_plan_item_time_range_lock` 在插入该计划项首个时段时锁定。修订、作废或删除执行时段不解除锁定。
 
-#### `draft`（V20 旧表）
-
-某业务日期的日计划草稿；每个日期最多一份活动草稿、最多一份已发布草稿；过期由业务日期派生，不存储。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `id` | INTEGER | 是 |  | PK |  |
-| `business_date` | TEXT | 是 |  | FK → `business_day(business_date)` |  |
-| `status` | TEXT | 是 | `'ACTIVE'` | `CHECK status IN ('ACTIVE', 'PUBLISHED', 'REJECTED')` |  |
-| `rejected_reason` | TEXT |  |  |  |  |
-| `resolved_at` | INTEGER |  |  |  | 发布或拒绝时刻；活动草稿为 NULL |
-| `version` | INTEGER | 是 | `0` |  |  |
-| `created_at` | INTEGER | 是 |  |  |  |
-| `updated_at` | INTEGER | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- `UNIQUE (id, business_date)`
-- `CHECK ((status = 'ACTIVE') = (resolved_at IS NULL))`
-- `CHECK (rejected_reason IS NULL OR status = 'REJECTED')`
-- 索引 `UNIQUE INDEX uq_draft_active ON draft (business_date) WHERE status = 'ACTIVE'`
-- 索引 `UNIQUE INDEX uq_draft_published ON draft (business_date) WHERE status = 'PUBLISHED'`
-
-#### `draft_revision`（V20 旧表）
-
-草稿的一次修订（整份快照的表头），含 AI 说明与 AI 写入时的容量快照；不可改、不可删。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `id` | INTEGER | 是 |  | PK |  |
-| `draft_id` | INTEGER | 是 |  | 复合 FK → `draft(id, business_date)` |  |
-| `business_date` | TEXT | 是 |  | 复合 FK → `draft(id, business_date)` | 冗余业务日期，用于复合外键保证快照日期一致 |
-| `revision_no` | INTEGER | 是 |  | `CHECK revision_no >= 1` |  |
-| `ai_summary` | TEXT |  |  |  | AI 文字说明，无则为 NULL；容量数字见 `capacity_*` 列 |
-| `capacity_status` | TEXT |  |  | `CHECK capacity_status IN ('CONFIGURED', 'SCHEDULE_NOT_CONFIGURED')` | AI 修订写入时由后端计算的容量快照状态；NULL 表示快照缺失（Web 修订沿用来源 AI 修订） |
-| `capacity_allocatable_minutes` | INTEGER |  |  | `CHECK capacity_allocatable_minutes >= 0` | 任务类可分配分钟；作息未配置时为 NULL |
-| `capacity_scheduled_minutes` | INTEGER |  |  | `CHECK capacity_scheduled_minutes >= 0` | 已安排分钟；剩余 = 可分配 - 已安排，读取时派生，可为负 |
-| `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
-| `created_at` | INTEGER | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- `UNIQUE (draft_id, revision_no)`
-- `UNIQUE (id, business_date)`
-- `FOREIGN KEY (draft_id, business_date) REFERENCES draft (id, business_date) ON DELETE RESTRICT`
-- `CHECK ((capacity_status IS NULL AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NULL) OR (capacity_status IS 'SCHEDULE_NOT_CONFIGURED' AND capacity_allocatable_minutes IS NULL AND capacity_scheduled_minutes IS NOT NULL) OR (capacity_status IS 'CONFIGURED' AND capacity_allocatable_minutes IS NOT NULL AND capacity_scheduled_minutes IS NOT NULL))`：快照缺失、作息未配置与已配置三种状态互斥
-- 触发器 `trg_draft_revision_immutable`：草稿修订表头不可改
-- 触发器 `trg_draft_revision_no_delete`：草稿修订不可删
-
-#### `draft_revision_item`（V20 旧表）
-
-草稿修订中的计划项快照与 AI 安排理由；不可改、不可删。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `draft_revision_id` | INTEGER | 是 |  | 复合 FK → `draft_revision(id, business_date)` |  |
-| `plan_item_id` | INTEGER | 是 |  | 复合 FK → `plan_item(id, business_date)` |  |
-| `business_date` | TEXT | 是 |  | 复合 FK → `plan_item(id, business_date)`；复合 FK → `draft_revision(id, business_date)` | 与计划项、草稿修订的业务日期一致（复合外键） |
-| `kind` | TEXT | 是 |  | `CHECK kind IN ('TASK', 'REVIEW', 'LIFE')` | `TASK`/`REVIEW`/`LIFE` |
-| `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
-| `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round BETWEEN 1 AND 5` |  |
-| `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
-| `start_at` | INTEGER | 是 |  |  |  |
-| `end_at` | INTEGER | 是 |  |  |  |
-| `ai_reason` | TEXT |  |  |  |  |
-| `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
-
-表级约束、索引与触发器：
-
-- `PRIMARY KEY (draft_revision_id, plan_item_id)`
-- `FOREIGN KEY (draft_revision_id, business_date) REFERENCES draft_revision (id, business_date) ON DELETE RESTRICT`
-- `FOREIGN KEY (plan_item_id, business_date) REFERENCES plan_item (id, business_date) ON DELETE RESTRICT`
-- `FOREIGN KEY (review_sequence_id, task_id) REFERENCES review_sequence (id, task_id) ON DELETE RESTRICT`
-- `CHECK (end_at > start_at)`
-- `CHECK ( (kind = 'TASK' AND task_id IS NOT NULL AND review_sequence_id IS NULL AND review_round IS NULL) OR (kind = 'REVIEW' AND task_id IS NOT NULL AND review_sequence_id IS NOT NULL AND review_round IS NOT NULL) OR (kind = 'LIFE' AND task_id IS NULL AND review_sequence_id IS NULL AND review_round IS NULL) )`
-- `CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))`：生活计划项必须有非空白的固化名称（空白含空格、制表符、换行、回车、垂直制表、换页、不换行空格与全角空格；`trim` 默认只去空格，故显式列出），其他类型为 NULL
-- 索引 `INDEX ix_draft_revision_item_plan_item ON draft_revision_item (plan_item_id)`
-- 索引 `INDEX ix_draft_revision_item_review ON draft_revision_item (review_sequence_id)`
-- 索引 `INDEX ix_draft_revision_item_task ON draft_revision_item (task_id)`
-- 触发器 `trg_draft_revision_item_immutable`：草稿快照行不可改
-- 触发器 `trg_draft_revision_item_no_delete`：草稿快照行不可删
-- 触发器 `trg_draft_revision_item_start_in_day`：快照计划项开始时刻落在所属业务日内（跨午夜按开始日期归属）
-
-#### `draft_revision_unscheduled`（V20 旧表）
-
-草稿修订中未安排的任务及原因（AI 取舍理由的一部分）。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `draft_revision_id` | INTEGER | 是 |  | FK → `draft_revision(id)` |  |
-| `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
-| `reason` | TEXT | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- `PRIMARY KEY (draft_revision_id, task_id)`
-- 索引 `INDEX ix_draft_revision_unscheduled_task ON draft_revision_unscheduled (task_id)`
-
 #### `day_plan`
 
-某业务日期的正式计划，每个日期唯一；`current_version_no` 指向当前（冻结后即最终）版本，AI 理由经 `published_draft_revision_id` 读取。
+某业务日期的正式计划，每个日期唯一；`current_version_no` 指向当前（冻结后即最终）版本。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
-| `business_date` | TEXT | 是 |  | UNIQUE；复合 FK → `draft_revision(id, business_date)`；FK → `business_day(business_date)` |  |
-| `published_draft_revision_id` | INTEGER | 是 |  | UNIQUE；复合 FK → `draft_revision(id, business_date)` |  |
+| `business_date` | TEXT | 是 |  | UNIQUE；FK → `business_day(business_date)` |  |
 | `current_version_no` | INTEGER | 是 |  | `CHECK current_version_no >= 1` |  |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `published_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
+| `draft_ai_generated` | INTEGER |  |  | `CHECK draft_ai_generated IN (0, 1)` | 旧草稿发布的首版是否由 AI 生成 |
+| `draft_web_edited_before_publish` | INTEGER |  |  | 取值 0 或 1，与 `draft_ai_generated` 同时有值或同时为 NULL | 旧草稿发布前有无 Web 修改 |
 
 表级约束、索引与触发器：
 
 - `UNIQUE (id, business_date)`
-- `FOREIGN KEY (published_draft_revision_id, business_date) REFERENCES draft_revision (id, business_date) ON DELETE RESTRICT`
 
 #### `plan_version`
 
@@ -1412,6 +1279,7 @@ GROUP BY p.business_date;
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
+| `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
 
 表级约束、索引与触发器：
 
