@@ -2,6 +2,7 @@ package com.planloom.dayplan.service;
 
 import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
@@ -12,6 +13,7 @@ import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
 import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
 import com.planloom.dayplan.model.enums.DraftStatus;
+import com.planloom.dayplan.model.vo.DayPlanReplanReceiptVO;
 import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
@@ -245,6 +247,27 @@ public interface DayPlanService {
      */
     public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(
         LocalDate date, String key, PlanItemChangeDTO request);
+
+    /**
+     * 在一次写事务中提交用户确认的明天整天重排。
+     *
+     * @param date 目标业务日期
+     * @param key 幂等键
+     * @param request 已确认的新增、移动和移出
+     * @return 原始提交回执
+     */
+    public Receipt<DayPlanReplanReceiptVO> applyDayPlanReplan(LocalDate date, String key, DayPlanReplanDTO request);
+
+    /**
+     * 核实整天重排是否已经提交。
+     *
+     * @param date 原目标业务日期
+     * @param key 原幂等键
+     * @param request 原变更列表
+     * @return 原始回执，尚未提交时为空
+     */
+    public Receipt<DayPlanReplanReceiptVO> readDayPlanReplanResult(LocalDate date, String key,
+        DayPlanReplanDTO request);
 
     /**
      * 根据最新正式计划修改计划项时段，实际修改时保存新版本。

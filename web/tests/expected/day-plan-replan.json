@@ -1,0 +1,76 @@
+{
+  "shownBefore": [
+    "第 1 版"
+  ],
+  "pending": null,
+  "receipt": {
+    "versionNo": 3,
+    "affected": [
+      "整理笔记",
+      "练习",
+      "阅读"
+    ],
+    "operationId": true
+  },
+  "replayed": true,
+  "verified": true,
+  "items": [
+    [
+      "整理笔记",
+      "2026-11-17T01:00:00Z",
+      "NOT_STARTED"
+    ],
+    [
+      "阅读",
+      "2026-11-17T03:00:00Z",
+      "NOT_STARTED"
+    ],
+    [
+      "散步",
+      "2026-11-17T09:00:00Z",
+      "NOT_STARTED"
+    ]
+  ],
+  "webItemKept": true,
+  "history": [
+    "第 3 版",
+    "第 2 版",
+    "第 1 版"
+  ],
+  "versions": [
+    [
+      3,
+      "MCP",
+      [
+        [
+          "MOVED",
+          "阅读"
+        ],
+        [
+          "REMOVED",
+          "练习"
+        ],
+        [
+          "ADDED",
+          "整理笔记"
+        ]
+      ]
+    ],
+    [
+      2,
+      "WEB",
+      [
+        [
+          "MOVED",
+          "散步"
+        ]
+      ]
+    ],
+    [
+      1,
+      "MCP",
+      []
+    ]
+  ],
+  "horizontalOverflow": 0
+}
