@@ -1,5 +1,6 @@
 package com.planloom.goal.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.goal.model.dto.CreateMilestoneDTO;
 import com.planloom.goal.model.dto.CreatePhaseDTO;
 import com.planloom.goal.model.dto.UpdateGoalDTO;
@@ -27,7 +28,7 @@ public interface GoalEditService {
      * @param mcp 是否经 MCP 提交
      * @return 目标属性与影响提示
      */
-    public GoalUpdateResultVO updateGoal(long goalId, UpdateGoalDTO input, String key, boolean mcp);
+    public Receipt<GoalUpdateResultVO> updateGoal(long goalId, UpdateGoalDTO input, String key, boolean mcp);
 
     /**
      * 追加未开始阶段并校验目标路线。
@@ -47,7 +48,7 @@ public interface GoalEditService {
      * @param key 幂等键
      * @return 更新后的阶段
      */
-    public PhaseVO updatePhase(long phaseId, UpdatePhaseDTO input, String key);
+    public Receipt<PhaseVO> updatePhase(long phaseId, UpdatePhaseDTO input, String key);
 
     /**
      * 经 Web 修改阶段名称和说明。
@@ -57,7 +58,7 @@ public interface GoalEditService {
      * @param key 幂等键
      * @return 更新后的阶段
      */
-    public PhaseVO updatePhaseInfo(long phaseId, UpdateInfoDTO input, String key);
+    public Receipt<PhaseVO> updatePhaseInfo(long phaseId, UpdateInfoDTO input, String key);
 
     /**
      * 经 MCP 新建里程碑。
@@ -77,7 +78,7 @@ public interface GoalEditService {
      * @param key 幂等键
      * @return 更新后的里程碑
      */
-    public MilestoneWriteOutcomeVO updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key);
+    public Receipt<MilestoneWriteOutcomeVO> updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key);
 
     /**
      * 经 Web 修改里程碑名称和说明。
@@ -87,5 +88,5 @@ public interface GoalEditService {
      * @param key 幂等键
      * @return 更新后的里程碑
      */
-    public MilestoneVO updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key);
+    public Receipt<MilestoneVO> updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key);
 }

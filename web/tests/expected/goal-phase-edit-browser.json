@@ -1,5 +1,13 @@
 {
   "samePanel": true,
+  "phaseWrite": "APPLIED",
+  "inProgress": [
+    "排练准备",
+    "准备演讲提纲"
+  ],
+  "payload": {
+    "name": "排练准备"
+  },
   "saved": "准备演讲提纲",
   "focusReturned": true,
   "cancelled": {
