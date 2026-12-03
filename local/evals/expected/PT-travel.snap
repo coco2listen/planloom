@@ -13,15 +13,11 @@
   },
   "web": {
     "baseline": {
-      "tomorrowFormal": false,
-      "tomorrowDraft": true
+      "tomorrowFormal": false
     },
-    "firstChanged": [],
     "changed": [],
     "scheduleUpdated": false,
     "reviewUpdated": false,
-    "tomorrowFormal": false,
-    "tomorrowDraft": true,
-    "draft": null
+    "tomorrowFormal": false
   }
 }

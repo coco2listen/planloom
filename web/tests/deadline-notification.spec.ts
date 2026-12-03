@@ -50,8 +50,7 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
     baseSlots: [{ startTime: '09:00', endTime: '11:00', activityTagId: study, fixedOccupied: false }],
     weekdayOverrides: [],
   });
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: await Promise.all([target, missed].map(async (name, index) => {
       const hour = index === 0 ? '09' : '10';
       return {
@@ -60,7 +59,6 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
       };
     })),
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   const checked = deadlineChecks(info.outputPath('server.log'));
   const instant = (utc: string) => date + 'T' + utc + 'Z';
   const time = async (utc: string) => {

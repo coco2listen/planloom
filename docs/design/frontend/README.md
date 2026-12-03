@@ -18,7 +18,7 @@
 
 ## Dayplan
 
-`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置，草稿按业务条件保存和发布。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置。通过 Plan Tomorrow 保存后，日计划显示正式计划及版本历史。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
 
 ## Goals
 

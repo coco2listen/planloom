@@ -443,9 +443,8 @@ class ScheduleContractTest {
         JsonNode afterRejection = request(get(SETTINGS)).data();
 
         String future = scheduled.data().path("effectiveFromDate").asString();
-        Observation draft = createDraft(future, "fix-pending-day", """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[]}
-            """);
+        saveTemplate("pending-day-template", id(request(get(TAGS)).data().path("items"), "STUDY"), "00:00", "00:00");
+        Observation plan = createEmptyPlan(future, "fix-pending-day");
         ObjectNode replacement = next.deepCopy().put("boundaryTime", "21:00");
         Observation frozenCancellation = request(saveBoundary(current, pending, "cancel-fixed"));
         Observation frozenReplacement = request(saveBoundary(replacement, pending, "replace-fixed"));
@@ -465,7 +464,7 @@ class ScheduleContractTest {
             """.formatted(
             rejected.status(), rejected.code(), afterRejection.path("lastSaved").path("boundaryTime").asString(),
             pending.path("version").equals(afterRejection.path("version")),
-            draft.status(), future, frozenCancellation.status(), frozenCancellation.code(),
+            plan.status(), future, frozenCancellation.status(), frozenCancellation.code(),
             frozenReplacement.status(), frozenReplacement.code(),
             fixed.path("lastSaved").path("boundaryTime").asString(),
             pending.path("version").equals(fixed.path("version")),
@@ -760,10 +759,6 @@ class ScheduleContractTest {
         Duration overlapRange = java.time.Duration.between(
             java.time.OffsetDateTime.parse(repeatedSlot.path("startAt").asString()),
             java.time.OffsetDateTime.parse(repeatedSlot.path("endAt").asString()));
-        createDraft("2026-11-01", "fix-today",
-            """
-                {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[]}
-                """);
         String boundaryChange = observeBoundaryChangeAfterTomorrowIsFixed(sleep);
         String pins = observeBusinessDayPins(sleep, at);
 
@@ -782,7 +777,7 @@ class ScheduleContractTest {
                     duration=1500 legacy=01:30
                     overlap: INVALID_LOCAL_TIME/201 real minutes=60
                     invalid transition: 409/SCHEDULE_EXCEPTION_INVALID/["2026-11-02"]
-                    draft keeps version: 201/true
+                    plan keeps version: 201/true
                     deferred: 200/SCHEDULED/2026-11-03
                     pins: 201/201 2026-10-29..2026-11-07 count=10 gaps=0 legacy-interval=true current=01:00
                     """);
@@ -800,24 +795,21 @@ class ScheduleContractTest {
         request(write(delete(EXCEPTIONS + "/" + future.data().path("exceptionId").asString()).param("baseVersion", "0"),
             "remove-future", null));
 
-        Observation draft = createDraft("2026-11-02", "fix-tomorrow", """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"验证业务日期","unscheduledTasks":[],"items":[]}
-            """);
-        JsonNode afterDraft = request(get(SETTINGS)).data();
+        Observation plan = createEmptyPlan("2026-11-02", "fix-tomorrow");
+        JsonNode afterPlan = request(get(SETTINGS)).data();
         Observation confirmed = request(saveBoundary(change, before, "valid-boundary"));
 
         return """
             invalid transition: %d/%s/%s
-            draft keeps version: %d/%b
+            plan keeps version: %d/%b
             deferred: %s
             """.formatted(rejected.status(), rejected.code(), rejected.body().path("affectedDates"),
-            draft.status(), before.path("version").equals(afterDraft.path("version")), boundaryResult(confirmed));
+            plan.status(), before.path("version").equals(afterPlan.path("version")), boundaryResult(confirmed));
     }
 
     private String observeBusinessDayPins(String sleep, JsonNode at) throws Exception {
         clock("2026-11-06T12:00:00Z");
-        Observation forward = createDraft("2026-11-07", "forward-pin",
-            "{\"draftId\":null,\"baseDraftVersion\":null,\"aiSummary\":\"连续固化\",\"unscheduledTasks\":[],\"items\":[]}");
+        Observation forward = createEmptyPlan("2026-11-07", "forward-pin");
         Observation backward = request(write(post("/api/days/2026-10-29/unplanned-activities"), "backward-pin",
             "{\"name\":\"历史补录\",\"activityTagId\":\"" + sleep + "\"}"));
         List<String> fixedDates = jdbc.queryForList("""
@@ -840,10 +832,10 @@ class ScheduleContractTest {
             newCurrent.path("current").path("boundaryTime").asString());
     }
 
-    private Observation createDraft(String date, String key, String body) throws Exception {
+    private Observation createEmptyPlan(String date, String key) throws Exception {
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        return request(put("/api/days/" + date + "/draft").header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body));
+        return request(post("/api/days/" + date + "/plan").header("Authorization", "Bearer " + bearer)
+            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"));
     }
 
     private static List<String> namedSlots(JsonNode day) {

@@ -172,7 +172,7 @@ class ExecutionContractTest {
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
         String task = createReviewTask();
-        String item = publishTask(task.substring(task.lastIndexOf('/') + 1));
+        String item = createTaskPlan(task.substring(task.lastIndexOf('/') + 1));
         String completion = completionInput(task, "/complete", "{\"baseVersion\":1}", 1);
         String execution = "/api/plan-items/" + item;
         Reply started = send(post(execution + "/timer"), execution + "/timer", "start", ZERO);
@@ -231,7 +231,7 @@ class ExecutionContractTest {
         throws Exception {
         initializeWorkspace("UTC");
         String task = createReviewTask();
-        String item = "/api/plan-items/" + publishTask(task.substring(task.lastIndexOf('/') + 1));
+        String item = "/api/plan-items/" + createTaskPlan(task.substring(task.lastIndexOf('/') + 1));
         String execution = item + "/execution";
         JsonNode planNote = send(patch(execution), execution, "plan-note",
             "{\"baseVersion\":0,\"note\":\"将清除的计划备注\"}").body().path("data").path("execution");
@@ -364,7 +364,7 @@ class ExecutionContractTest {
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
         String task = createReviewTask();
-        String item = "/api/plan-items/" + publishTask(task.substring(task.lastIndexOf('/') + 1));
+        String item = "/api/plan-items/" + createTaskPlan(task.substring(task.lastIndexOf('/') + 1));
         String execution = item + "/execution";
         Reply plan = send(patch(execution), execution, "plan-note", "{\"baseVersion\":0,\"note\":\"计划备注\"}");
         String feedbacks = item + "/quick-feedback";
@@ -509,7 +509,7 @@ class ExecutionContractTest {
         return task;
     }
 
-    private String publishTask(String taskId) throws Exception {
+    private String createTaskPlan(String taskId) throws Exception {
         String tags = "/api/activity-tags";
         String tag =
             StreamSupport.stream(request(get(tags), tags).body().path("data").path("items").spliterator(), false)
@@ -525,26 +525,18 @@ class ExecutionContractTest {
             throw new IllegalStateException("作息保存失败：" + saved.body());
         }
 
-        String draft = DAY + "/draft";
+        String plan = DAY + "/plan";
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
-        String draftInput = """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],"items":[{
-            "kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
+        String input = """
+            {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
             """.formatted(taskId, tag, range("11:00", "12:00"));
-        Reply created = request(put(draft).header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", "draft").contentType(MediaType.APPLICATION_JSON).content(draftInput), draft);
+        Reply created = request(post(plan).header("Authorization", "Bearer " + bearer)
+            .header("Idempotency-Key", "plan").contentType(MediaType.APPLICATION_JSON).content(input), plan);
         if (created.status() != HttpStatus.CREATED.value()) {
-            throw new IllegalStateException("草稿准备失败：" + created.body());
-        }
-        JsonNode output = created.body().path("data");
-        String publish = "/api/drafts/" + output.path("draftId").asString() + "/publish";
-        Reply published = send(post(publish), publish, "publish",
-            "{\"baseDraftVersion\":" + output.path("draftVersion").asLong() + "}");
-        if (published.status() != HttpStatus.CREATED.value()) {
-            throw new IllegalStateException("计划发布失败：" + published.body());
+            throw new IllegalStateException("正式计划创建失败：" + created.body());
         }
         clock("12:00:00");
-        return output.path("items").path(0).path("planItemId").asString();
+        return request(get(DAY), DAY).body().path("data").path("items").path(0).path("planItemId").asString();
     }
 
     private String completionInput(String task, String action, String input, long version) throws Exception {

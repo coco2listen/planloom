@@ -20,11 +20,9 @@ async function publishPlan(page: Page, service: Parameters<typeof goalTestSessio
     weekdayOverrides: [],
   });
   const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } });
-  const draft = await data('PUT', path + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', path + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId: work.activityTagId, aiReason: null, timeRange: range('09:00', '10:00') }],
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   const read = async () => ((await data('GET', path)) as DayPlanVO).items[0];
   const item = await read();
   const resource = '/plan-items/' + item.planItemId;

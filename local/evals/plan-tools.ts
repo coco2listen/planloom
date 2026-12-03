@@ -1,3 +1,5 @@
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { evidenceDirectory } from './evidence.ts'
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -42,12 +44,9 @@ await isolatedRoot(async root => {
       await instance.configureBusinessDay()
       await instance.setClock(anchorTime)
     }
-    const codex = new CodexSession(instance, working, process.env.PLANLOOM_EVAL_CODEX)
-    await codex.prepare({
-      mcpEntry: absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js')),
-      authFile: absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json')),
-    })
-    const projection = mode === 'plan' ? await runPlan(instance, codex) : await runSchedule(instance, codex)
+    const projection = mode === 'plan'
+      ? await runPlan(instance)
+      : await runSchedule(instance, await scheduleClient(instance, working))
     await compareSnapshot(join(evals, 'expected', name + '.snap'), evidence, projection)
     console.log('Verified ' + name)
   } finally {
@@ -55,30 +54,34 @@ await isolatedRoot(async root => {
   }
 })
 
+async function scheduleClient(instance: IsolatedInstance, working: string) {
+  const codex = new CodexSession(instance, working, process.env.PLANLOOM_EVAL_CODEX)
+  await codex.prepare({
+    mcpEntry: absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js')),
+    authFile: absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.CODEX_HOME ?? process.env.HOME! + '/.codex', 'auth.json')),
+  })
+  return codex
+}
+
 type FormalItem = { planItemId: string; execution: { version: number; disposition?: { kind: string } } }
 type Activity = { unplannedActivityId: string; version: number; disposition?: { kind: string } }
-type Draft = { draftId: string; draftVersion: number; items: unknown[] }
+type DayPlan = { formalPlan: { versionNo: number } | null; items: unknown[] }
 
-async function runPlan(instance: IsolatedInstance, codex: CodexSession) {
+async function runPlan(instance: IsolatedInstance) {
   const date = '2026-03-19'
   const todayPath = '/api/days/2026-03-18'
   const priorPath = '/api/days/2026-03-17'
-  const draftPath = '/api/days/' + date + '/draft'
+  const targetPath = '/api/days/' + date
   const first = await instance.data<{ items: FormalItem[] }>(todayPath)
   const { planItemId, execution } = first.items[0]
   const prior = await instance.data<{ unplannedActivities: Activity[] }>(priorPath)
   const { unplannedActivityId, version } = prior.unplannedActivities[0]
-  const draft = await instance.data<Draft>(draftPath)
-  const commands = [
+  const commands: [string, Record<string, unknown>][] = [
     ['get_business_day_settings', {}],
     ['get_day_plan', { businessDate: '2026-03-18' }],
-    ['get_draft', { businessDate: date }],
-    ['list_draft_revisions', { businessDate: date }],
+    ['get_day_plan', { businessDate: date }],
     ['list_activity_tags', { category: 'TASK' }],
-    ['replace_draft', {
-      businessDate: date, draftId: draft.draftId, baseDraftVersion: draft.draftVersion,
-      items: [], unscheduledTasks: [], aiSummary: '按验收指令保留空草稿',
-    }],
+    ['create_day_plan', { businessDate: date, requestId: 'd99c14da-db1a-4138-8ee9-43ab39d5bdb0', items: [] }],
     ['update_plan_item_disposition', {
       planItemId, baseVersion: execution.version, disposition: { kind: 'CONTINUE' },
     }],
@@ -86,23 +89,35 @@ async function runPlan(instance: IsolatedInstance, codex: CodexSession) {
       unplannedActivityId, baseVersion: version, disposition: { kind: 'CONTINUE' },
     }],
   ]
-  const turn = await codex.turn('这是定向工具验收。按下列顺序对每对 [工具名, 参数] 准确调用一次 planloom MCP，包含三个已授权的写入。请勿额外读写或重试：' +
-    JSON.stringify(commands) + '。结束后只回复各工具是否成功。', join(evidence, 'turn-1.jsonl'))
+  const client = new Client({ name: 'planloom-directed-plan', version: '1.0.0' })
+  const calls = []
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js'))],
+      env: { PLANLOOM_HOME: instance.app },
+    }))
+    for (const [tool, args] of commands) {
+      const result = await client.callTool({ name: tool, arguments: args })
+      calls.push({
+        tool, args, status: result.isError ? 'failed' : 'completed',
+        response: result.structuredContent as { outcome?: string; code?: string } | undefined,
+      })
+    }
+  } finally {
+    await client.close()
+  }
   const normalizeId = (value: unknown) => JSON.parse(JSON.stringify(value ?? null, (_, entry) =>
-    entry === planItemId ? 'today.plan-item' : entry === unplannedActivityId ? 'previous.activity' :
-      entry === draft.draftId ? 'tomorrow.draft' : entry))
-  const readback = await instance.data<Draft>(draftPath)
+    entry === planItemId ? 'today.plan-item' : entry === unplannedActivityId ? 'previous.activity' : entry))
+  const readback = await instance.data<DayPlan>(targetPath)
   const today = await instance.data<{ items: FormalItem[] }>(todayPath)
   const previous = await instance.data<{ unplannedActivities: Activity[] }>(priorPath)
   return {
-    trace: turn.calls.map(call => {
-      const response = call.result as { outcome?: string; code?: string } | undefined
-      return [call.tool, call.status,
-        ...(response?.outcome || response?.code ? [normalizeId(call.arguments), response.outcome ?? response.code] : []),
-      ]
-    }),
+    trace: calls.map(({ tool, args, status, response }) => [
+      tool, status, ...(response?.outcome || response?.code ? [normalizeId(args), response.outcome ?? response.code] : []),
+    ]),
     fact: {
-      items: readback.items.length, version: readback.draftVersion, sameDraft: readback.draftId === draft.draftId,
+      items: readback.items.length, version: readback.formalPlan?.versionNo,
       planDisposition: today.items[0].execution.disposition?.kind,
       activityDisposition: previous.unplannedActivities[0].disposition?.kind,
     },

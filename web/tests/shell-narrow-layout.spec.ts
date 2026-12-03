@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
 
-test('日计划、草稿、复盘、规则与决策和统计在导航断点两侧均无根水平溢出', async ({ page, service }) => {
+test('日计划、复盘、规则与决策和统计在导航断点两侧均无根水平溢出', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
   const nav = page.getByRole('navigation', { name: '主导航', exact: true })
   const viewports = [
@@ -13,7 +13,7 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
     { width: 1366, height: 768 }, { width: 1440, height: 900 },
   ]
   const views = [
-    ['日计划', '/day/2026-11-19'], ['草稿', '/day/2026-11-19/draft'],
+    ['日计划', '/day/2026-11-19'],
     ['复盘', '/day/2026-11-19/review'], ['规则与决策', '/rules'], ['统计', '/stats'],
   ]
   const results = []
@@ -41,12 +41,12 @@ test('日计划、草稿、复盘、规则与决策和统计在导航断点两�
   expect(JSON.stringify(results) + '\n').toMatchSnapshot('shell-narrow-root-overflow.json')
 })
 
-test('主导航 Tab 依视觉行顺序且在草稿页标记当日工作区', async ({ page, service }) => {
+test('主导航 Tab 依视觉行顺序且在日计划页标记当日工作区', async ({ page, service }) => {
   await prepareWorkspace(page, service.url)
   const result = []
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
-    await page.goto(service.url + '/day/2026-11-19/draft')
+    await page.goto(service.url + '/day/2026-11-19')
     await page.getByRole('navigation', { name: '主导航', exact: true }).waitFor()
     const stops = []
     for (let index = 0; index < 9; index++) {
@@ -225,7 +225,7 @@ test('无效业务日期保留 HTTP 错误语义，并能从页面键盘返回�
   const headings = page.getByRole('heading', { name: '业务日期无效', exact: true })
   const day = page.getByRole('heading', { name: '19日 星期四', exact: true })
   const invalid = []
-  for (const suffix of ['', '/draft', '/review']) {
+  for (const suffix of ['', '/review']) {
     const address = '/day/2026-02-30' + suffix
     const response = await page.goto(service.url + address)
     await headings.waitFor()

@@ -68,12 +68,10 @@ test('任务继续计时直到确认暂停，结束休息后由用户手动继�
   await data('PUT', '/schedule/template', {
     baseSlots: [{ startTime: '11:00', endTime: '13:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
   });
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T12:00' }, end: { local: date + 'T13:00' } } }],
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   const time = async (minutes: number) => {
     const instant = new Date(Date.parse(date + 'T04:00:00Z') + minutes * 60_000);
     await service.setClock(instant.toISOString());

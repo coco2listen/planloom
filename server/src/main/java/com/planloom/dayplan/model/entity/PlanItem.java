@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * 记录计划项跨草稿修订和正式计划版本使用的稳定标识。
+ * 记录计划项跨正式计划版本使用的稳定标识。
  *
  * @author silas
  * @since 2026-11-20

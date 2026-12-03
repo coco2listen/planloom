@@ -47,7 +47,7 @@ export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
       {query.isError && <div className="plan-versions-failed" role="alert">未能读取版本历史
         <button className="button-secondary" type="button" onClick={() => void query.refetch()}>重试</button></div>}
       {total !== undefined && <p className="muted plan-versions-intro">共 {total} 版。{total === 1
-        ? '发布后尚无计划改动。' : '各版与上一版比较。'}</p>}
+        ? '首次保存后尚无计划改动。' : '各版与上一版比较。'}</p>}
       {versions.map((version, index) => {
         const changed = formatLocal(version.change.changedAt, zone);
         const newGroup = index === 0 || changed.slice(0, 10) !== formatLocal(versions[index - 1].change.changedAt, zone).slice(0, 10);

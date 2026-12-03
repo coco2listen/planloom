@@ -8,7 +8,7 @@ package com.planloom.dayplan.model.enums;
  */
 public enum PlanVersionOrigin {
     /**
-     * 草稿发布时生成的首个正式计划版本。
+     * 旧发布流程生成的首个正式计划版本。
      */
     PUBLISHED_FROM_DRAFT,
     /**

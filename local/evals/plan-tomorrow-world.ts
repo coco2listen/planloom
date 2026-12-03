@@ -34,11 +34,6 @@ export function planTomorrowWorld(service: IsolatedInstance) {
 
   return {
     steps, write,
-    async resetDraft() {
-      const draft = await service.data<{ draftId: string; draftVersion: number }>(day(tomorrow) + '/draft')
-      await write({ step: '关闭种子的活动草稿', method: 'POST', path: '/api/drafts/' + draft.draftId + '/reject',
-        body: { baseDraftVersion: draft.draftVersion, reason: '按当前作息重新规划' } })
-    },
     async settleToday() {
       const { runningTimer } = await service.data<{ runningTimer: { segmentId: string; version: number } }>(day(today))
       await write({ step: '结束今日的计时', method: 'POST', path: '/api/execution-segments/' + runningTimer.segmentId + '/stop',

@@ -10,22 +10,13 @@ import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
 import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
-import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
-import com.planloom.dayplan.model.dto.PublishDraftDTO;
-import com.planloom.dayplan.model.dto.RejectDraftDTO;
-import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
-import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
-import com.planloom.dayplan.model.enums.DraftStatus;
 import com.planloom.dayplan.model.vo.DayPlanReplanReceiptVO;
 import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
-import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
-import com.planloom.dayplan.model.vo.DraftRecordVO;
-import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
 import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
@@ -52,7 +43,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,7 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
 import static com.planloom.dayplan.service.DayPlanIds.id;
 
 /**
- * 提供日计划、草稿审核和计划版本历史的 HTTP 接口。
+ * 提供日计划和计划版本历史的 HTTP 接口。
  *
  * @author silas
  * @since 2026-11-20
@@ -71,11 +61,6 @@ import static com.planloom.dayplan.service.DayPlanIds.id;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class DayPlanController {
-    /** 草稿发布与拒绝结果核实的 OpenAPI 说明。 */
-    private static final String DRAFT_RESULT_DESCRIPTION =
-        "Web-only read of a committed request in the current planning space. Send the original key, target and body. "
-            + "The request never applies or retries the operation; data is null when no matching key has committed. "
-            + "A key bound to another request or channel is rejected.";
     /** 正式计划项结果核实的 OpenAPI 说明。 */
     private static final String PLAN_ITEM_RESULT_DESCRIPTION =
         "Web-only lookup by original operation, scope, input and idempotency key. "
@@ -108,7 +93,7 @@ public class DayPlanController {
     }
 
     /**
-     * 读取同一业务日期的作息、正式计划、草稿摘要和执行情况。
+     * 读取同一业务日期的作息、正式计划和执行情况。
      *
      * @param date 目标业务日期
      * @return 封装日计划页聚合数据的成功响应
@@ -124,52 +109,6 @@ public class DayPlanController {
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 
         return Result.success(service.dayPlan(date, mcp()));
-    }
-
-    /**
-     * 读取当前草稿以及与最近一次 AI 更新前基准修订相比的差异。
-     *
-     * @param date 目标业务日期
-     * @return 封装当前草稿的成功响应，没有活跃草稿时 {@code data} 为 {@code null}
-     */
-    @McpTool("get_draft")
-    @Operation(
-        summary = "读取日计划草稿聚合数据",
-        description = "Draft review aggregate for one business date, including per-field diff against the "
-            + "revision before the latest AI replacement. Field-level schema is completed by the "
-            + "dayplan contract ticket.")
-    @GetMapping("/days/{businessDate}/draft")
-    public Result<DraftVO> getDraft(
-        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-
-        return Result.success(service.draft(date, mcp()));
-    }
-
-    /**
-     * 按草稿倒序分页读取各草稿及其全部修订快照。
-     *
-     * @param date 目标业务日期
-     * @param status 草稿状态过滤条件，{@code null} 表示不限制状态
-     * @param before 上一页返回的排他游标，{@code null} 表示从最新记录开始
-     * @param limit 本页最多返回的记录数
-     * @return 封装草稿历史、本次筛选的总数和下一页游标的成功响应
-     * @throws BusinessException 游标无效时
-     */
-    @McpTool("list_draft_revisions")
-    @Operation(
-        summary = "读取草稿与修订历史",
-        description = "Drafts of the date (active, rejected, published), newest first, each with all of its "
-            + "revisions as full snapshots. Paged by draft, so \"the three latest rejected drafts\" is "
-            + "status=REJECTED&limit=3 (ticket 48 Q17, Q21).")
-    @GetMapping("/days/{businessDate}/draft-revisions")
-    public Result<DraftHistoryPageVO> listDraftRevisions(
-        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @Valid @RequestParam(value = "status", required = false) @Nullable DraftStatus status,
-        @Valid @RequestParam(value = "before", required = false) @Nullable String before,
-        @Min(value = 1) @Max(value = 10) @Valid @RequestParam(value = "limit", required = false,
-            defaultValue = "3") Integer limit) {
-
-        return Result.success(service.draftHistory(date, status, before, limit));
     }
 
     /**
@@ -249,194 +188,6 @@ public class DayPlanController {
         }
         response.setHeader(AuditService.OPERATION_ID_HEADER, Long.toString(saved.body().operationId()));
         return Result.success(saved.body());
-    }
-
-    /**
-     * 在下一业务日期创建草稿，或整份替换活跃草稿并写入新的 AI 修订。
-     *
-     * @param date 目标业务日期
-     * @param key 客户端提交的幂等键
-     * @param input 草稿标识与基准版本、AI 摘要及整份排程内容
-     * @return 封装最新草稿的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿身份或版本不符、日期不开放或排程有冲突时
-     */
-    @McpTool(value = "replace_draft", mcpOnly = true)
-    @Operation(
-        summary = "创建或整份替换草稿（Plan Tomorrow）",
-        description = "MCP only. Creates the draft for the next business date (draftId and baseDraftVersion "
-            + "both null; no active draft may exist) or replaces the active draft (both must match). "
-            + "Only the next business date is open (ticket 48 Q16). One transaction writes the draft if"
-            + " new, a new MCP revision with the server-computed capacity snapshot, its items and "
-            + "unscheduled tasks. The draft may not contain scheduling conflicts. 201 when created, 200"
-            + " when replaced.")
-    @PutMapping("/days/{businessDate}/draft")
-    public Result<DraftVO> replaceDraft(
-        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody ReplaceDraftDTO input) {
-
-        require(true);
-        return reply(service.replaceDraft(date, key, input));
-    }
-
-    /**
-     * 增加草稿计划项并写入全量草稿修订，排程冲突随结果返回。
-     *
-     * @param draft 草稿标识
-     * @param key 客户端提交的幂等键
-     * @param input 草稿基准版本、新计划项类型、活动标签和时段
-     * @return 封装最新草稿的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、基准版本不存在或计划项数据无效时
-     */
-    @Operation(
-        summary = "新增草稿计划项",
-        description = "Web adds an item and writes a whole-draft revision. An ordinary task with an"
-            + " unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific"
-            + " dependency details. Other scheduling conflicts retain their existing save policy.")
-    @PostMapping("/drafts/{draftId}/items")
-    public Result<DraftVO> createDraftItem(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody CreateDraftItemDTO input) {
-
-        require(false);
-        return reply(service.createDraftItem(id(draft), key, input));
-    }
-
-    /**
-     * 更新草稿计划项，按基准修订检测提交字段的并发变化。
-     *
-     * @param draft 草稿标识
-     * @param item 计划项标识
-     * @param key 客户端提交的幂等键
-     * @param input 草稿基准版本及要修改的计划项字段
-     * @return 封装最新草稿的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、计划项无效或有字段冲突时
-     */
-    @Operation(
-        summary = "修改草稿计划项",
-        description = "Changed fields since baseDraftVersion are computed by planItemId and intersected"
-            + " with submitted fields. An item removed since the base reports the field \"item\"."
-            + " An ordinary task move or relink with an unfinished direct predecessor is rejected"
-            + " with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.")
-    @PatchMapping("/drafts/{draftId}/items/{planItemId}")
-    public Result<DraftVO> updateDraftItem(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody UpdateDraftItemDTO input) {
-
-        require(false);
-        return reply(service.updateDraftItem(id(draft), id(item), key, input));
-    }
-
-    /**
-     * 写入移除该项的草稿修订，基准中存在但已移除的项可直接返回当前草稿。
-     *
-     * @param draft 草稿标识
-     * @param item 计划项标识
-     * @param base 草稿基准版本
-     * @param key 客户端提交的幂等键
-     * @return 封装最新草稿的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、该项在基准中不存在或已被修改时
-     */
-    @Operation(
-        summary = "删除草稿计划项",
-        description = "Writes a revision without the item. If the item changed after baseDraftVersion, returns "
-            + "VERSION_CONFLICT with operation DELETE and the changed fields. If it was already removed"
-            + " and existed in the base revision, returns the current draft. An item that never existed"
-            + " in the base revision of this draft is 404.")
-    @DeleteMapping("/drafts/{draftId}/items/{planItemId}")
-    public Result<DraftVO> deleteDraftItem(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
-        @NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseDraftVersion", required = true) Long base,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
-
-        require(false);
-        return reply(service.deleteDraftItem(id(draft), id(item), base, key));
-    }
-
-    /**
-     * 按草稿版本复核最新排程并发布，创建首个正式计划版本。
-     *
-     * @param draft 草稿标识
-     * @param key 客户端提交的幂等键
-     * @param input 审核时所见的草稿版本
-     * @return 封装正式计划概要的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期、作息未配置、已有正式计划或排程有冲突时
-     */
-    @Operation(
-        summary = "发布草稿为正式计划",
-        description = "Conditioned on draftId and the whole draft version. In one transaction re-validates "
-            + "scheduling, schedule configuration, date and task schedulability with the latest state, "
-            + "writes business_day.published_at, creates the day plan and version 1, and marks the "
-            + "draft PUBLISHED.")
-    @PostMapping("/drafts/{draftId}/publish")
-    public Result<FormalPlanSummaryVO> publishDraft(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody PublishDraftDTO input) {
-
-        require(false);
-        return reply(service.publish(id(draft), key, input));
-    }
-
-    /**
-     * 用原请求核实草稿发布是否已提交。
-     *
-     * @return 已提交的结果或空数据
-     */
-    @Operation(summary = "核实草稿发布结果", description = DRAFT_RESULT_DESCRIPTION)
-    @PostMapping("/drafts/{draftId}/publish/result")
-    public Result<FormalPlanSummaryVO> readPublishDraftResult(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
-        @Valid @RequestBody PublishDraftDTO input) {
-
-        require(false);
-        Replay<FormalPlanSummaryVO> saved = service.readPublishResult(id(draft), key, input);
-        return Result.success(saved == null ? null : saved.body());
-    }
-
-    /**
-     * 按草稿版本拒绝草稿并保留只读历史。
-     *
-     * @param draft 草稿标识
-     * @param key 客户端提交的幂等键
-     * @param input 审核时所见的草稿版本及拒绝理由，理由可明确提交 {@code null}
-     * @return 封装被拒绝草稿记录的成功响应
-     * @throws BusinessException 调用渠道不允许、草稿已变化、已过期或未明确提交拒绝理由的取值时
-     */
-    @Operation(
-        summary = "拒绝草稿",
-        description = "Conditioned on draftId and the whole draft version; the reason is optional. The rejected"
-            + " draft stays read-only and is read through listDraftRevisions.")
-    @PostMapping("/drafts/{draftId}/reject")
-    public Result<DraftRecordVO> rejectDraft(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody RejectDraftDTO input) {
-
-        require(false);
-        return reply(service.reject(id(draft), key, input));
-    }
-
-    /**
-     * 用原请求核实草稿拒绝是否已提交。
-     *
-     * @return 已提交的结果或空数据
-     */
-    @Operation(summary = "核实草稿拒绝结果", description = DRAFT_RESULT_DESCRIPTION)
-    @PostMapping("/drafts/{draftId}/reject/result")
-    public Result<DraftRecordVO> readRejectDraftResult(
-        @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("draftId") String draft,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
-        @Valid @RequestBody RejectDraftDTO input) {
-
-        require(false);
-        Replay<DraftRecordVO> saved = service.readRejectResult(id(draft), key, input);
-        return Result.success(saved == null ? null : saved.body());
     }
 
     /** 调整下一业务日期正式计划中的指定计划项。 */

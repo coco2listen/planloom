@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto'
+import { withGoalMcp } from './goal-detail-fixture'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import { openDayExecution } from './day-plan-interactions';
-import type { DayPlanItemVO, DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanItemVO, DayPlanVO } from '../src/features/dayplan/types/dayplan'
 import type { Decision, DecisionList } from '../src/features/decision/types/decision'
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution'
 import type { GoalDetail } from '../src/features/goal/types/goal'
@@ -22,7 +24,7 @@ function operation(page: Page, method: string, path: RegExp) {
     && path.test(new URL(response.url()).pathname))
 }
 
-test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及规则与决策', async ({ page, request, service }) => {
+test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完成及规则与决策', async ({ page, request, service }) => {
   const currentDay = '2026-11-19'
   const nextDay = '2026-11-20'
   const parentName = '实现订单查询接口'
@@ -83,11 +85,6 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const decision = await mcpWrite<Decision>('POST', '/decisions', 'planning-decision', {
     question, status: 'CONFIRMED', conclusion, links: [{ targetType: 'GOAL', targetId: goalId }],
   })
-  const draftPath = '/days/' + nextDay + '/draft'
-  await mcpWrite('PUT', draftPath, 'create-empty-draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, items: [], unscheduledTasks: [],
-  })
-
   const nav = page.getByRole('navigation', { name: '主导航' })
   const badge = nav.locator('.pending-change-nav-badge')
   const goalPath = '/goals/' + goalId
@@ -108,30 +105,13 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
   const inProgress = await webGet<GoalDetail>(goalPath)
 
   const planPath = '/day/' + nextDay
+  const saved = await withGoalMcp(service.home, call => call('create_day_plan', {
+    businessDate: nextDay, requestId: randomUUID(),
+    items: [{ kind: 'TASK', taskId: ids.parent, activityTagId, aiReason: null,
+      timeRange: { start: { local: nextDay + 'T09:00' }, end: { local: nextDay + 'T10:00' } } }],
+  }))
   await page.goto(service.url + planPath)
-  await page.getByRole('link', { name: '审阅草稿' }).click()
-  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
-  const add = page.getByRole('dialog', { name: '新增计划项' })
-  const taskChoice = add.getByRole('combobox', { name: '任务', exact: true })
-  await taskChoice.locator('option[value="' + ids.parent + '"]').waitFor({ state: 'attached' })
-  await taskChoice.selectOption(ids.parent)
-  await add.getByLabel('开始时刻').fill(nextDay + 'T09:00')
-  await add.getByLabel('结束时刻').fill(nextDay + 'T10:00')
-  const [placement] = await Promise.all([
-    operation(page, 'POST', /\/api\/drafts\/\d+\/items$/),
-    add.getByRole('button', { name: '新增', exact: true }).click(),
-  ])
-  const updatedDraft = await read<DraftVO>(placement)
-  const placed = updatedDraft.data.items[0]
-  await add.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: parentName, exact: true }).waitFor()
-  await page.getByRole('button', { name: '发布为正式计划', exact: true }).click()
-  const [publishing] = await Promise.all([
-    operation(page, 'POST', /\/api\/drafts\/\d+\/publish$/),
-    page.getByRole('button', { name: '确认发布', exact: true }).click(),
-  ])
-  const published = await read(publishing)
-  await page.waitForURL('**' + planPath)
   const planBefore = await webGet<DayPlanVO>('/days/' + nextDay)
 
   await service.setClock(nextDay + 'T01:00:00Z')
@@ -199,11 +179,8 @@ test('同一打包服务联验 MCP 规划、Web 审核发布、计时完成及�
       proposal: [proposal.status, proposal.code, proposal.data.status], rule: rule.status, decision: decision.status },
     webConfirmation: { note, badge: beforeBadge, result: [confirmed.status, confirmed.data.status, confirmed.data.pendingChangeId === proposal.data.pendingChangeId],
       phase: inProgress.phases.map(phase => [phase.name, phase.status]), badgeAfter: afterBadge },
-    planning: {
-      placement: [updatedDraft.status, placed.kind, placed.task?.taskId === ids.parent],
-      publication: [published.status, planBefore.day.businessDate, planBefore.formalPlan?.versionNo,
-        planBefore.items[0].planItemId === placed.planItemId],
-    },
+    formalSave: [saved.outcome, planBefore.day.businessDate, planBefore.formalPlan?.versionNo,
+      planBefore.items[0].kind, planBefore.items[0].task?.taskId === ids.parent],
     execution: {
       before: [planBefore.day.relation, planBefore.statusCounts.notStarted],
       running: [started.status, planRunning.day.relation, planRunning.runningTimer?.startedAt,

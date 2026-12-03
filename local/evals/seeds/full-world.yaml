@@ -413,41 +413,6 @@ afterHistory:
   - path: '/api/rules/${ruleToDisable/rule/ruleId}/disable'
     method: POST
     body: {baseVersion: 0, previewBasis: '$:disablePreview/previewBasis'}
-  - path: /api/days/2026-03-19/draft
-    method: PUT
-    channel: MCP
-    save: tomorrow
-    ids:
-      draft.tomorrow: /draftId
-      item.tomorrow.shared: /items/0/planItemId
-      item.tomorrow.errors: /items/1/planItemId
-    body:
-      draftId: null
-      baseDraftVersion: null
-      aiSummary: 复核英语长难句，再整理数学错题
-      unscheduledTasks: []
-      items:
-        - kind: TASK
-          taskId: '$:shared/taskId'
-          activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'
-          timeRange: {start: {local: '2026-03-19T09:00'}, end: {local: '2026-03-19T09:50'}}
-          aiReason: 优先保留英语练习
-        - kind: TASK
-          taskId: '$:math/idMappings/@clientRef=errors/id'
-          activityTagId: '$:tags/items/@builtinCode=STUDY/activityTagId'
-          timeRange: {start: {local: '2026-03-19T10:10'}, end: {local: '2026-03-19T11:00'}}
-          aiReason: 留出休息后针对错因
-  - path: '/api/drafts/${tomorrow/draftId}/items/${tomorrow/items/0/planItemId}'
-    method: PATCH
-    save: editEnglish
-    body:
-      baseDraftVersion: '$:tomorrow/draftVersion'
-      timeRange: {start: {local: '2026-03-19T09:20'}, end: {local: '2026-03-19T10:10'}}
-  - path: '/api/drafts/${tomorrow/draftId}/items/${tomorrow/items/1/planItemId}'
-    method: PATCH
-    body:
-      baseDraftVersion: '$:editEnglish/draftVersion'
-      timeRange: {start: {local: '2026-03-19T10:00'}, end: {local: '2026-03-19T10:50'}}
 observe:
   math: '/api/goals/${math/goal/goal/goalId}'
   mathStart: '/api/pending-changes/${mathStart/pendingChangeId}'
@@ -471,8 +436,7 @@ observe:
   zero: /api/stats?period=DAY&anchor=2026-03-10
   today: /api/days/2026-03-18
   yesterday: /api/days/2026-03-17/review
-  tomorrow: /api/days/2026-03-19/draft
-  revisions: /api/days/2026-03-19/draft-revisions
+  tomorrow: /api/days/2026-03-19
   reviewEarly: '/api/tasks/${reviewEarly/taskId}'
   decisions: /api/decisions
   watchedTag: /api/activity-tags
@@ -500,10 +464,7 @@ project:
   currentStatus: /today/items/0/execution/status
   currentDisposition: /today/items/0/execution/disposition/kind
   runningSince: /today/runningTimer/startedAt
-  draftVersion: /tomorrow/draftVersion
-  currentDraftConflict: /tomorrow/schedulingConflicts/0/type
-  firstDraftSource: /revisions/items/0/revisions/@revisionNo=1/change/channel
-  lastDraftSource: /revisions/items/0/revisions/@revisionNo=3/change/channel
+  tomorrowItems: /tomorrow/items
   disabled: /rules/items/@body=已停用的旧计划规则/displayStatus
   expired: /rules/items/@body=三月上旬优先错题/displayStatus
   mathReviewDate: /due/items/@task.name=数学专题回忆/dueDate

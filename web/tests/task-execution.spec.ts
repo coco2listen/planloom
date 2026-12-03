@@ -3,7 +3,7 @@ import { openDayExecution } from './day-plan-interactions';
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
-import type { DayPlanVO, DraftVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { AppShellVO } from '../src/features/settings/types/settings'
@@ -54,14 +54,12 @@ async function session(page: Page, service: {
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }
     await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
-    const draft = await read<DraftVO>('PUT', '/days/' + planDate + '/draft', {
-      draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    await read('POST', '/days/' + planDate + '/plan', {
       items: [{ kind: review ? 'REVIEW' : 'TASK', taskId, review, activityTagId, aiReason: null,
         timeRange: range(planDate, '09:00', '10:00') }],
     }, true)
-    await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
     await service.setClock(planDate + 'T03:00:00Z')
-    return draft.items[0].planItemId
+    return (await read<DayPlanVO>('GET', '/days/' + planDate)).items[0].planItemId
   }
   return { send, read, task, publish, activityTagId }
 }

@@ -22,9 +22,7 @@ body:has(.day-formal-page) {
 .day-plan-grid[data-details-collapsed=true] { --day-detail-reduction: 128px; }
 
 .day-plan-list { min-inline-size: 0; }
-.day-plan-list .day-draft-entry, .day-plan-list .day-empty { margin-block-start: 10px; }
-.day-plan-list .day-draft-entry { overflow-wrap: anywhere; }
-.day-plan-list .day-draft-entry-text { min-inline-size: 0; }
+.day-plan-list .day-empty { margin-block-start: 10px; }
 
 .day-plan-detail {
   position: sticky;
@@ -151,7 +149,6 @@ body:has(.day-formal-page) {
 }
 
 @media (width < 520px) {
-  .day-plan-list .day-draft-entry { flex-wrap: wrap; }
   .day-formal-page .day-activity { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
   .day-activity-actual { grid-column: 2; }
   .day-activity-action { grid-column: 3; grid-row: 1 / span 2; }

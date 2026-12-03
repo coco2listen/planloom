@@ -49,7 +49,7 @@ public interface TaskQueryService {
     public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
 
     /**
-     * 读取排序、草稿保存及发布需要的当前排程条件和真实依赖状态。
+     * 读取安排正式计划需要的当前排程条件和真实依赖状态。
      *
      * @param taskId 任务标识
      * @return 同一事务中的排程事实
@@ -126,7 +126,7 @@ public interface TaskQueryService {
     public boolean referencesExist(Set<Long> taskIds);
 
     /**
-     * 供草稿和正式计划复用的任务事实。
+     * 正式计划使用的任务事实。
      *
      * @author silas
      * @since 2026-11-20

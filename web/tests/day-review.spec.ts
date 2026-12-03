@@ -71,14 +71,13 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
   await api('PUT', '/schedule/template', { baseSlots: [
     { startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] });
-  const draft = await api('PUT', `/days/${ownerDate}/draft`, {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await api('POST', `/days/${ownerDate}/plan`, {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
       timeRange: { start: { local: `${ownerDate}T09:00` }, end: { local: `${ownerDate}T10:00` } } }],
   }, mcp);
-  await api('POST', `/drafts/${draft.draftId}/publish`, { baseDraftVersion: draft.draftVersion });
+  const initialPlan = await api('GET', `/days/${ownerDate}`);
   await api('POST', `/days/${actualDate}/review/confirmation`);
-  const itemPath = `/plan-items/${draft.items[0].planItemId}`;
+  const itemPath = `/plan-items/${initialPlan.items[0].planItemId}`;
   const read = (date: string): Promise<DayReviewVO> => api('GET', `/days/${date}/review`);
   const timer: ExecutionSegmentVO = await api('POST', itemPath + '/timer', { baseVersion: 0 });
   const running = await read(actualDate);
@@ -150,21 +149,25 @@ const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 const visualTolerance = 7_000;
 
 test('到期复习与已安排轮次都能定位原任务轮次，并按原日期返回入口', async ({ page, service }) => {
-  const { mcp } = await setupReview(page, service);
+  const { data: api, mcp } = await goalTestSession(page, service, reviewDate, '04:00');
   const database = (await service.readWorkspace()).database.path;
   seedReviewBoards(database);
   seedConfirmableReviewActivity(database);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const tomorrow = '2026-11-17';
-  await data(await page.request.put(service.url + `/api/days/${tomorrow}/draft`, {
-    headers: { ...mcp, 'Idempotency-Key': randomUUID() },
-    data: { draftId: null, baseDraftVersion: null, items: [], aiSummary: null, unscheduledTasks: [] },
-  }));
+  const tag = (await api('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'REVIEW');
+  await api('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '09:00', endTime: '10:00', activityTagId: tag.activityTagId, fixedOccupied: false },
+  ], weekdayOverrides: [] });
+  await api('POST', `/days/${tomorrow}/plan`, {
+    items: [{ kind: 'REVIEW', review: { reviewSequenceId: '8', round: 1 }, activityTagId: tag.activityTagId, aiReason: null,
+      timeRange: { start: { local: `${tomorrow}T09:00` }, end: { local: `${tomorrow}T09:30` } } }],
+  }, mcp);
   const cases = [
     { date: reviewDate, view: '', title: 'MySQL 索引原理' },
     { date: reviewDate, view: '/review', title: 'MySQL 索引原理' },
-    { date: tomorrow, view: '/draft', title: 'JVM 内存模型' },
+    { date: tomorrow, view: '', title: 'JVM 内存模型' },
   ];
   const capture = () => page.evaluate(() => {
     const active = document.activeElement;

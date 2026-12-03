@@ -21,14 +21,12 @@ test('六题任务的当天结果独立保存，取消时保留计时', async ({
     baseSlots: [{ startTime: '06:00', endTime: '10:00', activityTagId: study.activityTagId, fixedOccupied: false }],
     weekdayOverrides: [],
   });
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: taskIds.map((taskId, index) => ({
       kind: 'TASK', taskId, activityTagId: study.activityTagId, aiReason: '今天安排前三道',
       timeRange: { start: { local: date + 'T0' + (index + 6) + ':00' }, end: { local: date + 'T0' + (index + 6) + ':15' } },
     })),
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   await setTime('04:00');
   await page.goto(service.url + '/day/' + date);
   const button = (index: number, name: string) => page.getByRole('button', { name: names[index], exact: true })
@@ -109,14 +107,12 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
     weekdayOverrides: [],
   });
   const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } });
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: [
       { kind: 'REVIEW', taskId: reviewTaskId, review: { reviewSequenceId, round: 1 }, activityTagId: study, aiReason: null, timeRange: range('10:00', '10:30') },
       { kind: 'LIFE', activityTagId: meal, aiReason: null, timeRange: range('11:00', '11:30') },
     ],
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   await setTime('04:00');
   for (const [name, taskId] of [['整理资料', undefined], ['擦拭桌面', undefined], ['盘点器材', linkedTaskId]]) {
     await data('POST', day + '/unplanned-activities', { name, activityTagId: study, taskId });

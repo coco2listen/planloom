@@ -2,7 +2,7 @@ import { DeletionNoticeContext } from '../../../components/common/DesignFeedback
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { Calendar, Circle, Clock3, FileText, Hourglass, PanelRightClose, PanelRightOpen, Pause, Play, TimerOff, TriangleAlert, X } from 'lucide-react';
+import { Calendar, Circle, Clock3, Hourglass, PanelRightClose, PanelRightOpen, Pause, Play, TimerOff, TriangleAlert, X } from 'lucide-react';
 import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { TimeRange } from '../../../types/business-time';
 import { ignoreTriggerPointerOutside } from '../../../components/common/keep-trigger-pointer';
@@ -19,7 +19,7 @@ import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, ide
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { BreakTimer } from '../components/BreakTimer';
 import { DateBar } from '../components/DayFrame';
-import { displayBusinessTime, displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
+import { displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
 import { dayTimelineEntries, isFixedPlanItem, isScheduleCard, OrderedDayTimeline, scheduleEntryKey, type ScheduleEntry } from '../components/OrderedDayTimeline';
 import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
@@ -225,7 +225,7 @@ export function DayPlanPage({ date }: { date: string }) {
       : <p role="status">正在读取日计划…</p>}
   </main>;
 
-  const { day, items, formalPlan, runningTimer, draftSummary, scheduleTrack, freeSlots, unplannedActivities, scheduleActivities } = data;
+  const { day, items, formalPlan, runningTimer, scheduleTrack, freeSlots, unplannedActivities, scheduleActivities } = data;
   const zone = day.zoneId;
   const now = Date.parse(data.businessNow ?? day.startAt);
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
@@ -381,12 +381,9 @@ export function DayPlanPage({ date }: { date: string }) {
   const hasUnplannedCreate = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const canAdjustSchedule = day.allowedActions.includes('ADJUST_SCHEDULE');
   const canAddPlanItem = day.allowedActions.includes('CREATE_PLAN_ITEM');
-  const noFormalPlan = !formalPlan;
-  const pendingDraft = draftSummary && !draftSummary.expired ? draftSummary : undefined;
-  const empty = noFormalPlan || !items.length;
+  const empty = !formalPlan || !items.length;
   const emptyLabel = day.relation === 'TODAY' ? '今天没有正式计划' : '此业务日期没有正式计划';
   const showUnplanned = day.relation !== 'FUTURE';
-  const draftCallToAction = pendingDraft && noFormalPlan;
   const selectedId = selectedItem?.planItemId;
   const createInSlot = canAddPlanItem && !planCommandsDisabled && planTags.length > 0
     ? (slot: FreeSlotVO) => planEdit(undefined, slot) : undefined;
@@ -551,7 +548,6 @@ export function DayPlanPage({ date }: { date: string }) {
             showDrawer('versions');
           }
         } } : undefined,
-        draft: !draftCallToAction ? { pending: Boolean(pendingDraft) } : undefined,
         review: day.relation !== 'FUTURE',
         create: canAddPlanItem ? { disabled: planCommandsDisabled || !planTags.length, onClick: () => planEdit() } : undefined,
       }} />
@@ -559,7 +555,7 @@ export function DayPlanPage({ date }: { date: string }) {
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
     {!day.scheduleConfigured && <div className="day-schedule-notice">
-      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程，草稿才能发布。</p>
+      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
     {recovery && !forms.length && !commandPending && <DayRecoveryNotice recovery={recovery} resume={resumeRecovery} />}
@@ -590,21 +586,7 @@ export function DayPlanPage({ date }: { date: string }) {
             {timeline.map(entry => entry.kind === 'task' ? renderPlanItem(entry.item)
               : entry.kind === 'fixed' && isScheduleCard(entry) ? renderScheduleCard(entry) : null)}
           </div>}
-          {draftCallToAction ? <div className="day-draft-entry">
-            <span className="day-draft-icon"><FileText size={18} aria-hidden /></span>
-            <div className="day-draft-entry-text">
-              <h3>有 1 份草稿待审核</h3>
-              {pendingDraft.latestAiRevision && <p className="muted">
-                AI 更新于 {displayBusinessTime(pendingDraft.latestAiRevision.revisionAt, zone)}
-                {pendingDraft.latestAiRevision.webEditedAfter && ' · 之后有 Web 修改'}
-              </p>}
-              {pendingDraft.unresolvedConflictCount > 0 && <p className="day-draft-entry-warning">
-                <TriangleAlert size={16} aria-hidden />
-                存在 {pendingDraft.unresolvedConflictCount} 项排程冲突，解决后才能发布
-              </p>}
-            </div>
-            <Link to="/day/$date/draft" params={{ date }} className="button-primary">审阅草稿</Link>
-          </div> : empty && <div className="day-empty">
+          {empty && <div className="day-empty">
             <Calendar size={24} aria-hidden />
             <p>{formalPlan ? '此业务日期没有计划项' : emptyLabel}</p>
           </div>}

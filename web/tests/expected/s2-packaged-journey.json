@@ -54,19 +54,13 @@
     ],
     "badgeAfter": []
   },
-  "planning": {
-    "placement": [
-      201,
-      "TASK",
-      true
-    ],
-    "publication": [
-      201,
-      "2026-11-20",
-      1,
-      true
-    ]
-  },
+  "formalSave": [
+    "APPLIED",
+    "2026-11-20",
+    1,
+    "TASK",
+    true
+  ],
   "execution": {
     "before": [
       "FUTURE",

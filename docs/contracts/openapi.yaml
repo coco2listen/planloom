@@ -26,8 +26,7 @@ info:
       结果无法确认时重新读取真实状态，不宣称成功。重启本地服务（`restartLocalService`）在同一进程合并重复请求，也不带幂等键。
       无副作用的 POST 查询（各 `preview*`）同样不带。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
-    - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `baseDraftVersion`、`basePlanVersion`）。
-    - 草稿写入同时绑定 `draftId` 与 `baseDraftVersion`；草稿 ID 与当前活动草稿不符时返回 409 `DRAFT_CHANGED`（ticket 48 补充约束）。
+    - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `basePlanVersion`）。
     - 每个 operation 的 `x-problem-codes` 列出各状态码下可能的错误码；`ProblemCode` 的 `x-status` 规定每个错误码唯一的状态码。
     - ID 为十进制字符串；字段 camelCase；枚举 UPPER_SNAKE；响应中的时刻为 RFC 3339 UTC；业务日期 `YYYY-MM-DD`；
       本地时刻 `HH:mm`；实际耗时为整数秒，预计耗时与配置时长为整数分钟；未记录耗时为 `null`，不填 0。
@@ -70,7 +69,7 @@ tags:
   - name: setup
     description: 规划空间
   - name: dayplan
-    description: 日计划、草稿、正式计划、计划版本
+    description: 日计划、正式计划、计划版本
   - name: execution
     description: 执行记录、执行时段、计划外活动、处置意愿
   - name: dayreview
@@ -364,595 +363,6 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/draft:
-    get:
-      tags: [dayplan]
-      operationId: getDraft
-      summary: 读取日计划草稿聚合数据
-      description: Draft review aggregate for one business date, including per-field diff against the revision before the latest AI replacement. Field-level schema is completed by the dayplan contract ticket.
-      x-mcp-tool: get_draft
-      security:
-        - {}
-        - mcpBearer: []
-      parameters:
-        - $ref: '#/components/parameters/BusinessDate'
-      responses:
-        '200':
-          description: Draft aggregate.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-    put:
-      tags:
-      - dayplan
-      operationId: replaceDraft
-      summary: 创建或整份替换草稿（Plan Tomorrow）
-      description: MCP only. Creates the draft for the next business date (draftId and baseDraftVersion both null; no active draft may exist) or replaces the active draft (both must match). Only the next business date is open (ticket 48 Q16). One transaction writes the draft if new, a new MCP revision with the server-computed capacity snapshot, its items and unscheduled tasks. The draft may not contain scheduling conflicts. 201 when created, 200 when replaced.
-      x-mcp-tool: replace_draft
-      security:
-      - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReplaceDraftDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '201':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - DRAFT_CHANGED
-        - PLAN_ALREADY_PUBLISHED
-        '422':
-        - FIXED_OCCUPATION_OVERLAP
-        - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
-        - SCHEDULING_CONFLICTS
-        - TASK_NOT_SCHEDULABLE
-        - ACTIVITY_TAG_UNAVAILABLE
-        - REFERENCE_INVALID
-        - INVALID_LOCAL_TIME
-        - START_OUTSIDE_BUSINESS_DATE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/draft-revisions:
-    get:
-      tags:
-      - dayplan
-      operationId: listDraftRevisions
-      summary: 读取草稿与修订历史
-      description: Drafts of the date (active, rejected, published), newest first, each with all of its revisions as full snapshots. Paged by draft, so "the three latest rejected drafts" is status=REJECTED&limit=3 (ticket 48 Q17, Q21).
-      x-mcp-tool: list_draft_revisions
-      security:
-      - {}
-      - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/DraftStatusFilter'
-      - $ref: '#/components/parameters/HistoryBefore'
-      - $ref: '#/components/parameters/DraftHistoryLimit'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftHistoryPageVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - REQUEST_REJECTED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/items:
-    post:
-      tags:
-      - dayplan
-      operationId: createDraftItem
-      summary: 新增草稿计划项
-      description: Web adds an item and writes a whole-draft revision. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS and specific dependency details. Other scheduling conflicts retain their existing save policy.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateDraftItemDTO'
-      responses:
-        '201':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '409':
-        - DRAFT_CHANGED
-        - DRAFT_EXPIRED
-        '422':
-        - SCHEDULING_CONFLICTS
-        - IDEMPOTENCY_KEY_REUSED
-        - ACTIVITY_TAG_UNAVAILABLE
-        - REFERENCE_INVALID
-        - INVALID_LOCAL_TIME
-        - START_OUTSIDE_BUSINESS_DATE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/items/{planItemId}:
-    patch:
-      tags:
-      - dayplan
-      operationId: updateDraftItem
-      summary: 修改草稿计划项
-      description: 'Changed fields since baseDraftVersion are computed by planItemId and intersected with submitted fields. An item removed since the base reports the field "item". An ordinary task move or relink with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Draft not active or replaced: DRAFT_CHANGED.'
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateDraftItemDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '409':
-        - VERSION_CONFLICT
-        - DRAFT_CHANGED
-        - DRAFT_EXPIRED
-        '422':
-        - SCHEDULING_CONFLICTS
-        - IDEMPOTENCY_KEY_REUSED
-        - ACTIVITY_TAG_UNAVAILABLE
-        - REFERENCE_INVALID
-        - INVALID_LOCAL_TIME
-        - START_OUTSIDE_BUSINESS_DATE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-    delete:
-      tags:
-      - dayplan
-      operationId: deleteDraftItem
-      summary: 删除草稿计划项
-      description: Writes a revision without the item. If the item changed after baseDraftVersion, returns VERSION_CONFLICT with operation DELETE and the changed fields. If it was already removed and existed in the base revision, returns the current draft. An item that never existed in the base revision of this draft is 404.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/BaseDraftVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '409':
-        - VERSION_CONFLICT
-        - DRAFT_CHANGED
-        - DRAFT_EXPIRED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/publish:
-    post:
-      tags:
-      - dayplan
-      operationId: publishDraft
-      summary: 发布草稿为正式计划
-      description: Conditioned on draftId and the whole draft version. In one transaction re-validates scheduling, schedule configuration, date and task schedulability with the latest state, writes business_day.published_at, creates the day plan and version 1, and marks the draft PUBLISHED.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PublishDraftDTO'
-      responses:
-        '201':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FormalPlanSummaryVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '409':
-        - DRAFT_CHANGED
-        - DRAFT_EXPIRED
-        - PLAN_ALREADY_PUBLISHED
-        - SCHEDULING_CONFLICTS_UNRESOLVED
-        - SCHEDULE_NOT_CONFIGURED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/publish/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readPublishDraftResult
-      summary: 核实草稿发布结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PublishDraftDTO'
-      responses:
-        '200':
-          description: The committed request's resource, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/FormalPlanSummaryVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/reject:
-    post:
-      tags:
-      - dayplan
-      operationId: rejectDraft
-      summary: 拒绝草稿
-      description: Conditioned on draftId and the whole draft version; the reason is optional. The rejected draft stays read-only and is read through listDraftRevisions.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RejectDraftDTO'
-      responses:
-        '200':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftRecordVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '409':
-        - DRAFT_CHANGED
-        - DRAFT_EXPIRED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/drafts/{draftId}/reject/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readRejectDraftResult
-      summary: 核实草稿拒绝结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/DraftId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RejectDraftDTO'
-      responses:
-        '200':
-          description: The committed request's resource, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/DraftRecordVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
         '422':
         - IDEMPOTENCY_KEY_REUSED
         '500':
@@ -11689,19 +11099,11 @@ components:
         minimum: 1
         maximum: 200
         default: 50
-    DraftId:
-      name: draftId
-      in: path
-      required: true
-      description: Draft id; draft writes bind it together with baseDraftVersion.
-      schema:
-        type: string
-        pattern: ^[0-9]{1,19}$
     PlanItemId:
       name: planItemId
       in: path
       required: true
-      description: Plan item id (stable across draft revisions and plan versions).
+      description: Plan item id (stable across plan versions).
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
@@ -11742,14 +11144,6 @@ components:
       description: Preview basis returned by the matching Web-only preview (ticket 49 Q3). Recomputed in the write transaction; a mismatch returns 409 PREVIEW_OUTDATED.
       schema:
         $ref: '#/components/schemas/PreviewBasis'
-    BaseDraftVersionQuery:
-      name: baseDraftVersion
-      in: query
-      required: true
-      schema:
-        type: integer
-        format: int64
-        minimum: 0
     BasePlanVersionQuery:
       name: basePlanVersion
       in: query
@@ -11758,23 +11152,6 @@ components:
         type: integer
         format: int64
         minimum: 0
-    DraftStatusFilter:
-      name: status
-      in: query
-      required: false
-      description: Only drafts in this status; all statuses when omitted.
-      schema:
-        $ref: '#/components/schemas/DraftStatus'
-    DraftHistoryLimit:
-      name: limit
-      in: query
-      required: false
-      description: Maximum number of drafts (not revisions) per page.
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 10
-        default: 3
     PhaseId:
       name: phaseId
       in: path
@@ -12727,56 +12104,6 @@ components:
       enum:
       - RUNNING
       - ENDED
-    DraftStatus:
-      type: string
-      enum:
-      - ACTIVE
-      - PUBLISHED
-      - REJECTED
-      description: Persisted draft status; expiry is derived from the business date and reported separately.
-    AiRevisionKind:
-      type: string
-      enum:
-      - GENERATED
-      - UPDATED
-    DraftRevisionKind:
-      type: string
-      enum:
-      - AI_GENERATED
-      - AI_UPDATED
-      - WEB_EDIT
-    DiffSource:
-      type: string
-      enum:
-      - AI
-      - WEB
-      description: Source of a diff entry, computed per field from revision records (ticket 15 Q24).
-    DraftChangeKind:
-      type: string
-      enum:
-      - ADDED
-      - REMOVED
-      - MOVED
-      - FIELD_CHANGED
-    DraftItemField:
-      type: string
-      enum:
-      - TIME_RANGE
-      - KIND
-      - TASK
-      - REVIEW
-      - ACTIVITY_TAG
-    AdjudicationOutcome:
-      type: string
-      enum:
-      - AI_CHANGED_WEB_EDIT
-      - AI_KEPT_WEB_EDIT
-      description: 'Only what revisions prove: the field was edited on Web before the latest AI update, and the AI update changed or kept that value (ticket 29 decision 3).'
-    CapacityStatus:
-      type: string
-      enum:
-      - CONFIGURED
-      - SCHEDULE_NOT_CONFIGURED
     SchedulingConflictType:
       type: string
       enum:
@@ -12896,23 +12223,6 @@ components:
       - NOT_VOIDED
       - TIMER_RUNNING
       - LATER_ROUND_PASSED
-    DraftAction:
-      type: string
-      enum:
-      - CREATE_ITEM
-      - PUBLISH
-      - REJECT
-    DraftBlockReason:
-      type: string
-      enum:
-      - UNRESOLVED_CONFLICTS
-      - SCHEDULE_NOT_CONFIGURED
-      - EXPIRED
-    DraftItemAction:
-      type: string
-      enum:
-      - EDIT
-      - DELETE
     LocalDateTimeDTO:
       type: object
       description: 'User-entered time, resolved by the server with java.time: a DST gap is rejected (INVALID_LOCAL_TIME), never shifted (ticket 48 Q1).'
@@ -12972,21 +12282,6 @@ components:
           - 'null'
           format: date
           description: Only for DEFER.
-    UnscheduledTaskDTO:
-      type: object
-      required:
-      - taskId
-      - reason
-      additionalProperties: false
-      properties:
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        reason:
-          type: string
-          minLength: 1
-          maxLength: 2000
     CreateDayPlanDTO:
       type: object
       required:
@@ -13065,148 +12360,6 @@ components:
           anyOf:
           - $ref: '#/components/schemas/CreateDayPlanReceiptVO'
           - type: 'null'
-    ReplaceDraftItemDTO:
-      type: object
-      required:
-      - kind
-      - activityTagId
-      - timeRange
-      - aiReason
-      additionalProperties: false
-      properties:
-        planItemId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Echo the id of an item kept from this draft; omit for a new item. Must belong to a revision of the targeted draft and appear at most once per request.
-        kind:
-          $ref: '#/components/schemas/PlanItemKind'
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        review:
-          $ref: '#/components/schemas/ReviewRefDTO'
-        activityTagId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        timeRange:
-          $ref: '#/components/schemas/TimeRangeDTO'
-        aiReason:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
-    ReplaceDraftDTO:
-      type: object
-      description: Whole-draft creation or replacement by Plan Tomorrow. Capacity numbers are computed by the server, never submitted (ticket 48 Q5).
-      required:
-      - draftId
-      - baseDraftVersion
-      - items
-      - unscheduledTasks
-      - aiSummary
-      additionalProperties: false
-      properties:
-        draftId:
-          type:
-          - string
-          - 'null'
-          pattern: ^[0-9]{1,19}$
-          description: Active draft being replaced; null with baseDraftVersion null creates a new draft.
-        baseDraftVersion:
-          type:
-          - integer
-          - 'null'
-          format: int64
-          minimum: 0
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplaceDraftItemDTO'
-        unscheduledTasks:
-          type: array
-          items:
-            $ref: '#/components/schemas/UnscheduledTaskDTO'
-        aiSummary:
-          type:
-          - string
-          - 'null'
-          maxLength: 4000
-    CreateDraftItemDTO:
-      type: object
-      required:
-      - baseDraftVersion
-      - kind
-      - activityTagId
-      - timeRange
-      additionalProperties: false
-      properties:
-        baseDraftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        kind:
-          $ref: '#/components/schemas/PlanItemKind'
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        review:
-          $ref: '#/components/schemas/ReviewRefDTO'
-        activityTagId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        timeRange:
-          $ref: '#/components/schemas/TimeRangeDTO'
-    UpdateDraftItemDTO:
-      type: object
-      required:
-      - baseDraftVersion
-      minProperties: 2
-      additionalProperties: false
-      properties:
-        baseDraftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        activityTagId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        timeRange:
-          $ref: '#/components/schemas/TimeRangeDTO'
-    PublishDraftDTO:
-      type: object
-      required:
-      - baseDraftVersion
-      additionalProperties: false
-      properties:
-        baseDraftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-    RejectDraftDTO:
-      type: object
-      required:
-      - baseDraftVersion
-      - reason
-      additionalProperties: false
-      properties:
-        baseDraftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        reason:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
     CreatePlanItemDTO:
       type: object
       required:
@@ -14021,16 +13174,6 @@ components:
           $ref: '#/components/schemas/DayAction'
         reason:
           $ref: '#/components/schemas/DayBlockReason'
-    DraftBlockedActionVO:
-      type: object
-      required:
-      - action
-      - reason
-      properties:
-        action:
-          $ref: '#/components/schemas/DraftAction'
-        reason:
-          $ref: '#/components/schemas/DraftBlockReason'
     CapacityConflictDetailVO:
       type: object
       required:
@@ -14108,7 +13251,7 @@ components:
           format: date-time
     SchedulingConflictVO:
       type: object
-      description: 'One scheduling conflict; exactly the detail block of its type is present (CAPACITY_EXCEEDED: capacity; DEPENDENCY_UNMET: dependency; FIXED_OCCUPATION and SLEEP_OR_FREE_TIME: occupation; MISSING_BREAK: missingBreak; NOT_SCHEDULABLE: notSchedulable; TIME_OVERLAP: none). Shared by Web saves, MCP rejections and publish rejections.'
+      description: 'One scheduling conflict; exactly the detail block of its type is present (CAPACITY_EXCEEDED: capacity; DEPENDENCY_UNMET: dependency; FIXED_OCCUPATION and SLEEP_OR_FREE_TIME: occupation; MISSING_BREAK: missingBreak; NOT_SCHEDULABLE: notSchedulable; TIME_OVERLAP: none). Shared by Web and MCP plan writes and reads.'
       required:
       - type
       - planItemIds
@@ -14209,52 +13352,6 @@ components:
         lifeItemCount:
           type: integer
           minimum: 0
-    AiRevisionSummaryVO:
-      type: object
-      required:
-      - kind
-      - revisionAt
-      - clientLabel
-      - webEditedAfter
-      properties:
-        kind:
-          $ref: '#/components/schemas/AiRevisionKind'
-        revisionAt:
-          type: string
-          format: date-time
-        clientLabel:
-          type:
-          - string
-          - 'null'
-        webEditedAfter:
-          type: boolean
-    DraftSummaryVO:
-      type: object
-      required:
-      - draftId
-      - draftVersion
-      - expired
-      - itemCount
-      - unresolvedConflictCount
-      properties:
-        draftId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        draftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        expired:
-          type: boolean
-        itemCount:
-          type: integer
-          minimum: 0
-        unresolvedConflictCount:
-          type: integer
-          minimum: 0
-        latestAiRevision:
-          $ref: '#/components/schemas/AiRevisionSummaryVO'
     ScheduleTrackSegmentVO:
       type: object
       required:
@@ -14503,8 +13600,6 @@ components:
           $ref: '#/components/schemas/BusinessDayVO'
         formalPlan:
           $ref: '#/components/schemas/FormalPlanSummaryVO'
-        draftSummary:
-          $ref: '#/components/schemas/DraftSummaryVO'
         scheduleTrack:
           type: array
           items:
@@ -14530,370 +13625,6 @@ components:
         scheduleException:
           $ref: '#/components/schemas/ScheduleExceptionVO'
           description: Web only. The active schedule exception of this business date, with the version for updateScheduleException and deleteScheduleException; absent when the date has none (ADR 0017).
-    DraftDiffSummaryVO:
-      type: object
-      required:
-      - added
-      - removed
-      - moved
-      - fieldChanged
-      properties:
-        added:
-          type: integer
-          minimum: 0
-        removed:
-          type: integer
-          minimum: 0
-        moved:
-          type: integer
-          minimum: 0
-        fieldChanged:
-          type: integer
-          minimum: 0
-    DraftItemChangeVO:
-      type: object
-      description: Difference against the revision before the latest AI replacement. field is present for MOVED (TIME_RANGE) and FIELD_CHANGED; the baseline block of that field is present. A field changed back to its baseline value has no entry.
-      required:
-      - kind
-      - sources
-      properties:
-        kind:
-          $ref: '#/components/schemas/DraftChangeKind'
-        field:
-          $ref: '#/components/schemas/DraftItemField'
-        sources:
-          type: array
-          items:
-            $ref: '#/components/schemas/DiffSource'
-          minItems: 1
-          description: Deduplicated, ordered by first occurrence.
-        baselineTimeRange:
-          $ref: '#/components/schemas/TimeRange'
-        baselineKind:
-          $ref: '#/components/schemas/PlanItemKind'
-        baselineTask:
-          $ref: '#/components/schemas/TaskRefVO'
-        baselineReview:
-          $ref: '#/components/schemas/ReviewRefVO'
-        baselineActivityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
-    DraftAdjudicationVO:
-      type: object
-      required:
-      - field
-      - outcome
-      properties:
-        field:
-          $ref: '#/components/schemas/DraftItemField'
-        outcome:
-          $ref: '#/components/schemas/AdjudicationOutcome'
-    DraftItemVO:
-      type: object
-      description: Draft plan item. changes and adjudications are absent when the draft has never been updated by AI.
-      required:
-      - planItemId
-      - kind
-      - title
-      - activityTag
-      - timeRange
-      - plannedMinutes
-      - aiReason
-      - allowedActions
-      properties:
-        planItemId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        kind:
-          $ref: '#/components/schemas/PlanItemKind'
-        title:
-          type: string
-          description: Same rule as DayPlanItemVO.title; for LIFE the stored name of this snapshot.
-        task:
-          $ref: '#/components/schemas/TaskRefVO'
-        activityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
-        review:
-          $ref: '#/components/schemas/ReviewRefVO'
-        timeRange:
-          $ref: '#/components/schemas/TimeRange'
-        plannedMinutes:
-          type: integer
-          minimum: 0
-        aiReason:
-          type:
-          - string
-          - 'null'
-        changes:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftItemChangeVO'
-        adjudications:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftAdjudicationVO'
-        allowedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftItemAction'
-    CapacitySnapshotVO:
-      type: object
-      description: Capacity saved by the server when the AI revision was written; later edits never recompute it (ticket 48 Q5).
-      required:
-      - status
-      - allocatableMinutes
-      - scheduledMinutes
-      - remainingMinutes
-      properties:
-        status:
-          $ref: '#/components/schemas/CapacityStatus'
-        allocatableMinutes:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          description: null when the schedule was not configured.
-        scheduledMinutes:
-          type: integer
-          minimum: 0
-        remainingMinutes:
-          type:
-          - integer
-          - 'null'
-          description: allocatable - scheduled; negative when over capacity; null when the schedule was not configured.
-    UnscheduledTaskVO:
-      type: object
-      required:
-      - taskId
-      - name
-      - reason
-      properties:
-        taskId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        name:
-          type: string
-        reason:
-          type: string
-    AiRationaleVO:
-      type: object
-      description: AI trade-off rationale of the source AI revision. capacity is absent when no valid snapshot exists; it is never shown as 0.
-      required:
-      - sourceRevision
-      - summary
-      - unscheduledTasks
-      properties:
-        sourceRevision:
-          $ref: '#/components/schemas/AiRevisionSummaryVO'
-        summary:
-          type:
-          - string
-          - 'null'
-        capacity:
-          $ref: '#/components/schemas/CapacitySnapshotVO'
-        unscheduledTasks:
-          type: array
-          items:
-            $ref: '#/components/schemas/UnscheduledTaskVO'
-    DraftVO:
-      type: object
-      description: Active draft review aggregate, including an expired one (ticket 15 Q20, Q24). diffSummary and removedItems are absent when the draft has never been updated by AI. Draft writes bind draftId and baseDraftVersion.
-      required:
-      - draftId
-      - businessDate
-      - draftVersion
-      - expired
-      - scheduleConfigured
-      - items
-      - schedulingConflicts
-      - allowedActions
-      - blockedActions
-      - freeSlots
-      properties:
-        freeSlots:
-          type: array
-          items:
-            $ref: '#/components/schemas/FreeSlotVO'
-        draftId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        businessDate:
-          type: string
-          format: date
-        draftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        expired:
-          type: boolean
-        scheduleConfigured:
-          type: boolean
-        latestAiRevision:
-          $ref: '#/components/schemas/AiRevisionSummaryVO'
-        diffSummary:
-          $ref: '#/components/schemas/DraftDiffSummaryVO'
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftItemVO'
-        removedItems:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftItemVO'
-        schedulingConflicts:
-          type: array
-          items:
-            $ref: '#/components/schemas/SchedulingConflictVO'
-        aiRationale:
-          $ref: '#/components/schemas/AiRationaleVO'
-        allowedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftAction'
-        blockedActions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftBlockedActionVO'
-    DraftRecordVO:
-      type: object
-      required:
-      - draftId
-      - businessDate
-      - status
-      - expired
-      - draftVersion
-      - createdAt
-      - resolvedAt
-      - rejectedReason
-      properties:
-        draftId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        businessDate:
-          type: string
-          format: date
-        status:
-          $ref: '#/components/schemas/DraftStatus'
-        expired:
-          type: boolean
-        draftVersion:
-          type: integer
-          format: int64
-          minimum: 0
-        createdAt:
-          type: string
-          format: date-time
-        resolvedAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
-        rejectedReason:
-          type:
-          - string
-          - 'null'
-    DraftRevisionItemVO:
-      type: object
-      required:
-      - planItemId
-      - kind
-      - title
-      - activityTag
-      - timeRange
-      - aiReason
-      properties:
-        planItemId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        kind:
-          $ref: '#/components/schemas/PlanItemKind'
-        title:
-          type: string
-        task:
-          $ref: '#/components/schemas/TaskRefVO'
-        activityTag:
-          $ref: '#/components/schemas/ActivityTagRefVO'
-        review:
-          $ref: '#/components/schemas/ReviewRefVO'
-        timeRange:
-          $ref: '#/components/schemas/TimeRange'
-        aiReason:
-          type:
-          - string
-          - 'null'
-    DraftRevisionVO:
-      type: object
-      description: A whole-draft snapshot. capacity is present only on AI revisions with a snapshot.
-      required:
-      - revisionId
-      - revisionNo
-      - kind
-      - change
-      - items
-      - aiSummary
-      - unscheduledTasks
-      properties:
-        revisionId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        revisionNo:
-          type: integer
-          minimum: 1
-        kind:
-          $ref: '#/components/schemas/DraftRevisionKind'
-        change:
-          $ref: '#/components/schemas/LastChange'
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftRevisionItemVO'
-        aiSummary:
-          type:
-          - string
-          - 'null'
-        capacity:
-          $ref: '#/components/schemas/CapacitySnapshotVO'
-        unscheduledTasks:
-          type: array
-          items:
-            $ref: '#/components/schemas/UnscheduledTaskVO'
-    DraftHistoryVO:
-      type: object
-      required:
-      - draft
-      - revisions
-      properties:
-        draft:
-          $ref: '#/components/schemas/DraftRecordVO'
-        revisions:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftRevisionVO'
-          description: All revisions of this draft, newest first; never truncated.
-    DraftHistoryPageVO:
-      type: object
-      description: Paged by draft, newest first (ticket 48 Q21).
-      required:
-      - items
-      - total
-      - nextCursor
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/DraftHistoryVO'
-        total:
-          type: integer
-          minimum: 0
-        nextCursor:
-          type:
-          - string
-          - 'null'
     PlanVersionDraftOriginVO:
       type: object
       required:
@@ -14961,7 +13692,7 @@ components:
           $ref: '#/components/schemas/TimeRange'
     PlanVersionVO:
       type: object
-      description: One plan-layer version; execution records never create versions. draftOrigin is present for PUBLISHED_FROM_DRAFT.
+      description: One plan-layer version; execution records never create versions. Historical first versions produced by the retired publish flow retain PUBLISHED_FROM_DRAFT and its draftOrigin.
       required:
       - versionNo
       - isCurrent
@@ -15268,19 +13999,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayPlanVO'
-    DraftHistoryPageVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/DraftHistoryPageVO'
     FormalPlanSummaryVOResult:
       type: object
       required:
@@ -15294,19 +14012,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/FormalPlanSummaryVO'
-    DraftRecordVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/DraftRecordVO'
     DayPlanItemVOResult:
       type: object
       required:
@@ -15443,22 +14148,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayReviewConfirmationVO'
-    DraftVOResult:
-      type: object
-      description: data is null when the date has no active draft (ticket 15 Q29; ticket 48 Q17). Rejected and published drafts are read through listDraftRevisions.
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          anyOf:
-          - $ref: '#/components/schemas/DraftVO'
-          - type: 'null'
     GoalStatus:
       type: string
       enum:
@@ -15734,7 +14423,7 @@ components:
       enum:
       - EXECUTION_INVESTMENT
       - EXECUTION_RECORDS
-      - PLAN_OR_DRAFT_REFERENCES
+      - PLAN_REFERENCES
       - SUBTASKS
       - DEPENDENCY_REFERENCES
       - EVIDENCE_REFERENCES
@@ -15748,7 +14437,6 @@ components:
       - EXIT_CONDITION_REFERENCES
       - PENDING_CHANGES
       - EXTERNAL_TASK_DEPENDENCIES
-      - ACTIVE_DRAFT_REFERENCES
       description: schema.md 4.8 blocking conditions. EXECUTION_INVESTMENT includes voided segments, whose materialized attribution is kept.
     GraphRelation:
       type: string
@@ -15931,7 +14619,7 @@ components:
           items:
             type: string
             format: date
-          description: Business dates, e.g. plan and draft references or phase switch dates.
+          description: Business dates, e.g. formal plan references or phase switch dates.
         refs:
           type: array
           items:
@@ -15942,12 +14630,6 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/TaskDependencyDeletionReferenceVO'
-        draftTaskReferences:
-          type: array
-          description: Present only for ACTIVE_DRAFT_REFERENCES, with one entry per current plan item or latest AI unscheduled entry referencing an exclusive task in an unexpired active draft.
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/DraftTaskDeletionReferenceVO'
     TaskDependencyDeletionReferenceVO:
       type: object
       required: [task, dependentTask]
@@ -15957,22 +14639,6 @@ components:
         dependentTask:
           $ref: '#/components/schemas/PreviewRefVO'
           description: The task outside the exclusive task trees that requires task as a prerequisite.
-    DraftTaskDeletionReferenceVO:
-      type: object
-      required: [task, draftId, businessDate]
-      properties:
-        task:
-          $ref: '#/components/schemas/PreviewRefVO'
-        draftId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-        businessDate:
-          type: string
-          format: date
-        planItemId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: The current draft plan item identity. Omitted for an unscheduled AI rationale entry.
     ResidualNoticeVO:
       type: object
       description: Free-text residue matches; included in the preview basis (ticket 49 Q3.4). Name substring matching may miss abbreviations, old names or indirect references; no match does not mean no residue; some history is read-only and may still show the text after deletion.
@@ -16661,7 +15327,7 @@ components:
           description: All todo tasks, for "查看另外 N 个任务".
     GoalDeletionPreviewVO:
       type: object
-      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Formal plan versions, execution records, historical investment and confirmed attribution corrections remain readable and do not block goal deletion. Completion confirmation, outcome evidence, phase switch and milestone achievement history and pending changes retain their existing protections. Active reference blockers apply only to exclusive task trees. Historical plan versions and terminal or expired drafts are excluded from ACTIVE_DRAFT_REFERENCES.
+      description: The current goal, route and exclusive task trees leave current work. Shared task trees retain their remaining goals. Formal plan versions, execution records, historical investment and confirmed attribution corrections remain readable and do not block goal deletion. Completion confirmation, outcome evidence, phase switch and milestone achievement history and pending changes retain their existing protections. External task dependency blockers apply to exclusive task trees.
       required:
       - previewBasis
       - deletable
@@ -21340,7 +20006,7 @@ components:
           $ref: '#/components/schemas/StatsVO'
     HistoryEntityType:
       type: string
-      description: Whitelist of objects with a change history (ticket 51 Q10). Plan versions, drafts and execution history have their own operations.
+      description: Whitelist of objects with a change history (ticket 51 Q10). Plan versions and execution history have their own operations.
       enum: [GOAL, TASK, RULE, ACTIVITY_TAG, SCHEDULE_EXCEPTION, REVIEW_SEQUENCE, DECISION, SCHEDULE_SETTING, REPETITION_SETTING]
     RefTargetType:
       type: string
@@ -21732,13 +20398,10 @@ components:
       - IDEMPOTENCY_KEY_REUSED
       - RESOURCE_DELETED
       - SEGMENT_OVERLAP
-      - DRAFT_CHANGED
       - SERVICE_UNAVAILABLE
       - SERVICE_PROCESS_CHANGED
       - RESULT_UNVERIFIED
       - INTERNAL_ERROR
-      - DRAFT_EXPIRED
-      - SCHEDULING_CONFLICTS_UNRESOLVED
       - SCHEDULE_NOT_CONFIGURED
       - NO_FORMAL_PLAN
       - PLAN_LAYER_FROZEN
@@ -21826,10 +20489,7 @@ components:
         IDEMPOTENCY_KEY_REUSED: 422
         RESOURCE_DELETED: 410
         SEGMENT_OVERLAP: 409
-        DRAFT_CHANGED: 409
         INTERNAL_ERROR: 500
-        DRAFT_EXPIRED: 409
-        SCHEDULING_CONFLICTS_UNRESOLVED: 409
         SCHEDULE_NOT_CONFIGURED: 409
         NO_FORMAL_PLAN: 409
         PLAN_LAYER_FROZEN: 409
@@ -21944,11 +20604,9 @@ components:
           description: Present for SEGMENT_OVERLAP (every existing segment the submitted segment overlaps), TIMER_RUNNING (the running segment) and RUNNING_TIMER_CHANGED (the currently running segment; empty when none is running).
           items:
             $ref: '#/components/schemas/SegmentConflict'
-        draftChanged:
-          $ref: '#/components/schemas/DraftChanged'
         schedulingConflicts:
           type: array
-          description: Present for SCHEDULING_CONFLICTS (replaceDraft content) and SCHEDULING_CONFLICTS_UNRESOLVED (publishDraft).
+          description: Present for scheduling and fixed occupation conflicts from formal plan writes.
           items:
             $ref: '#/components/schemas/SchedulingConflictVO'
         executionFacts:
@@ -22074,7 +20732,7 @@ components:
       properties:
         field:
           type: string
-          description: Logical field name, e.g. timeRange or disposition. A planned time range is one field; start and end are never reported separately (ticket 48 Q3). "item" means the whole draft item was removed after baseVersion.
+          description: Logical field name, e.g. timeRange or disposition. A planned time range is one field; start and end are never reported separately (ticket 48 Q3).
         currentValue:
           anyOf:
             - $ref: '#/components/schemas/FieldValue'
@@ -22146,7 +20804,7 @@ components:
           $ref: '#/components/schemas/ReviewPassValue'
     LastChange:
       type: object
-      description: The last real change of a field or draft, taken from its operation record (field revision, draft revision or deletion record). Never filled with the request time (ticket 48 Q2).
+      description: The last real change of a field, taken from its operation record (field revision or deletion record). Never filled with the request time (ticket 48 Q2).
       required: [channel, clientLabel, changedAt]
       properties:
         channel:
@@ -22188,30 +20846,3 @@ components:
           type: string
           format: date-time
           description: Present only when state is ENDED.
-    DraftChanged:
-      type: object
-      description: Present for DRAFT_CHANGED. A draft write bound to draftId and baseDraftVersion was refused because that draft is no longer the active one (rejected, published or replaced by another draft) or, for whole-draft actions (replaceDraft, publishDraft, rejectDraft), its version changed; or a creation found an active draft. The caller must re-read and re-review. Not field-based, unlike VERSION_CONFLICT (ticket 48 Q11 and the draft identity rule).
-      required: [requestedDraftId, requestedDraftStatus, currentDraftId, currentDraftVersion, lastChange, latestAiRevisionAt]
-      properties:
-        requestedDraftId:
-          type: [string, 'null']
-          pattern: '^[0-9]{1,19}$'
-          description: Draft the request was bound to; null for a creation.
-        requestedDraftStatus:
-          type: [string, 'null']
-          enum: [ACTIVE, PUBLISHED, REJECTED, null]
-          description: Current status of the requested draft; null for a creation.
-        currentDraftId:
-          type: [string, 'null']
-          pattern: '^[0-9]{1,19}$'
-          description: Active draft of the date now; null when there is none.
-        currentDraftVersion:
-          type: [integer, 'null']
-          format: int64
-          description: Version of the active draft; null when there is none.
-        lastChange:
-          $ref: '#/components/schemas/LastChange'
-        latestAiRevisionAt:
-          type: [string, 'null']
-          format: date-time
-          description: Time of the latest AI revision of the active draft, shown as "AI 更新于 …". Null when there is no active draft or it has no AI revision; never invented.

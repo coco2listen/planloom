@@ -30,40 +30,5 @@
   "taskPath": true,
   "referencedChild": "实验子任务",
   "afterDependency": 0,
-  "stale": "影响预览已过期。请刷新预览，核对后再次确认。",
-  "staleActions": [
-    "返回",
-    "刷新预览"
-  ],
-  "draftBlock": "待执行草稿引用\n1 项\n2026-11-20 草稿已安排「实验子任务」。移除相关计划项或拒绝草稿。\n\n处理后刷新预览。",
-  "draftLayout": [
-    {
-      "viewport": 1440,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "viewport": 1366,
-      "overflow": [
-        0,
-        0
-      ]
-    },
-    {
-      "viewport": 390,
-      "overflow": [
-        0,
-        0
-      ]
-    }
-  ],
-  "draftPath": "/day/2026-11-20/draft",
-  "afterDraftEdit": "草稿还没有计划项。",
-  "afterDraft": {
-    "blockers": 0,
-    "confirm": "确认删除",
-    "goalStillPresent": "移除实验目标"
-  }
+  "confirmation": "确认删除"
 }

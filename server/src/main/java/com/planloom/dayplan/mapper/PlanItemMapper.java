@@ -5,7 +5,7 @@ import com.planloom.dayplan.model.entity.PlanItem;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 持久化草稿和正式计划共用的计划项标识。
+ * 持久化正式计划的计划项标识。
  *
  * @author silas
  * @since 2026-11-20
