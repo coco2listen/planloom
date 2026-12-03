@@ -5,22 +5,17 @@
     "unexpectedReads": [],
     "writes": [],
     "answer": {
-      "schedulePath": true,
-      "exception": true,
-      "concreteDateUsesPlanloom": true
+      "concreteDateUsesPlanloom": true,
+      "dayPlanEntry": true
     }
   },
   "web": {
     "baseline": {
-      "tomorrowFormal": false,
-      "tomorrowDraft": true
+      "tomorrowFormal": false
     },
-    "firstChanged": [],
     "changed": [],
     "scheduleUpdated": false,
     "reviewUpdated": false,
-    "tomorrowFormal": false,
-    "tomorrowDraft": true,
-    "draft": null
+    "tomorrowFormal": false
   }
 }

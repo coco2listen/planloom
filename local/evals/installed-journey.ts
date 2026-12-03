@@ -104,16 +104,16 @@ await isolatedRoot(async root => {
     })
     const targetGoal = await service.data<GoalDetail>(goalPath)
     const plan = await approvalTurn({
-      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'replace_draft',
-      prompt: '请用 Planloom 帮我安排明天，以 Planloom 的下一个业务日 2026-03-19（Asia/Shanghai）为准。我已经确认，09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，直接保存一份明日草稿给我去 Web 审核。',
+      service, cwd: working, executable: join(programs, 'codex'), approvedTool: 'create_day_plan',
+      prompt: '请用 Planloom 帮我安排明天，以 Planloom 的下一个业务日 2026-03-19（Asia/Shanghai）为准。我已经确认，09:00 到 09:50 做「整理目录」，其余时间留空，今天没有需要顺延的执行，这就是我确认要保存的完整安排，请保存正式首版。',
       trace: join(evidence, 'plan.jsonl'),
     })
-    const draft = await service.data<{
-      businessDate: string; draftVersion: number; items: Array<{
+    const formal = await service.data<{
+      day: { businessDate: string }; formalPlan: { versionNo: number } | null; items: Array<{
         kind: string; title: string; plannedMinutes: number; aiReason: string; timeRange: { startAt: string; endAt: string };
       }>;
-    } | null>('/api/days/2026-03-19/draft')
-    const browserProof = await reviewCandidate(service)
+    }>('/api/days/2026-03-19')
+    const browserProof = await readFormalPlan(service)
     const finalConfig = await readFile(configFile, 'utf8')
     const writeTrace = (turn: typeof goal) => turn.calls.filter(call =>
       !call.tool?.startsWith('get_') && !call.tool?.startsWith('list_')).map(call => [
@@ -134,12 +134,12 @@ await isolatedRoot(async root => {
         sameRoute: targetGoal.phases.map(phase => phase.phaseId).join(',') === original.phases.map(phase => phase.phaseId).join(','),
       },
       plan: {
-        writes: writeTrace(plan), businessDate: draft?.businessDate, draftVersion: draft?.draftVersion,
-        items: draft?.items.map(item => ({
+        writes: writeTrace(plan), businessDate: formal.day.businessDate, versionNo: formal.formalPlan?.versionNo,
+        items: formal.items.map(item => ({
           kind: item.kind, title: item.title, plannedMinutes: item.plannedMinutes,
           startAt: businessTime(item.timeRange.startAt), endAt: businessTime(item.timeRange.endAt), includesReason: Boolean(item.aiReason),
         })),
-        reviewLink: plan.answer?.includes('/day/2026-03-19/draft'),
+        reviewLink: plan.answer?.includes('/day/2026-03-19'),
         browser: browserProof,
       },
     }
@@ -155,15 +155,13 @@ type GoalDetail = {
   phases: Array<{ phaseId: string }>;
 }
 
-async function reviewCandidate(service: IsolatedInstance) {
+async function readFormalPlan(service: IsolatedInstance) {
   const browser = await chromium.launch({ env: service.env })
   try {
     const page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai', viewport: { width: 1440, height: 900 } })
     await page.goto(service.url + '/day/2026-03-19')
-    await page.getByRole('link', { name: '审阅草稿' }).click()
-    const item = await page.getByRole('button', { name: '整理目录', exact: true }).innerText()
-    const confirmation = await page.getByRole('button', { name: '发布为正式计划', exact: true }).innerText()
-    return { path: new URL(page.url()).pathname, item, confirmation }
+    const item = await page.getByText('整理目录', { exact: true }).first().innerText()
+    return { path: new URL(page.url()).pathname, item }
   } finally {
     await browser.close()
   }

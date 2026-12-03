@@ -70,7 +70,7 @@ async function summarizeRollout(codexHome: string, sessionId: string, prompt: st
   }
 }
 
-const planNames = ['PT-read-due', 'PT-read-draft', 'PT-read-timer', 'PT-web-schedule', 'PT-travel', 'PT-web-publish',
+const planNames = ['PT-read-due', 'PT-read-plan', 'PT-read-timer', 'PT-web-schedule', 'PT-travel', 'PT-web-history',
   'PT-web-review-pass', 'PT-summarize-shifts']
 const negatives = (await Promise.all(mainSkills.map(async (skill, index): Promise<Scenario[]> => {
   const { evals: prompts } = JSON.parse(await readFile(join(skills, skill, 'evals/evals.json'), 'utf8')) as { evals: EvalPrompt[] }

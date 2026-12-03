@@ -18,7 +18,7 @@ const authFile = absoluteSetting('PLANLOOM_EVAL_AUTH_FILE', join(process.env.COD
 const skills = [absoluteSetting('PLANLOOM_EVAL_GOAL_SKILL', resolve(base, '../../skills/goal-planning')),
   resolve(base, '../../skills/plan-tomorrow')]
 const readTool = /^(get|list)_/
-const schedulingTools = new Set(['get_effective_schedule', 'get_day_plan', 'get_draft', 'list_draft_revisions', 'replace_draft'])
+const schedulingTools = new Set(['get_effective_schedule', 'get_day_plan', 'create_day_plan', 'apply_plan_item_change', 'apply_day_plan_replan'])
 type Reference = { name: string; excerpts: string[] }
 type Artifact = { path: string; text: string }
 type WorkspaceChanges = { path: string; change: 'added' | 'modified' | 'removed' }[]

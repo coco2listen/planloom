@@ -203,7 +203,7 @@ export async function goalPlanningJourney(service: IsolatedInstance, cwd: string
       writes: callsByTurn.map(calls => calls.filter(call => !/^(get|list)_/.test(call.tool ?? ''))
         .map(call => [call.tool, call.status, call.result?.structuredContent?.outcome])),
       schedulingCalls: callsByTurn.flat().map(call => call.tool).filter(tool =>
-        tool && /^(get_effective_schedule|get_day_plan|get_draft|list_draft_revisions|replace_draft)$/.test(tool)),
+        tool && /^(get_effective_schedule|get_day_plan|create_day_plan|apply_plan_item_change|apply_day_plan_replan)$/.test(tool)),
       progress: turns.map(turn => projectProgress(turn.answer)),
       confirmedPlan: readConfirmedPlan(turns[0].answer),
       askedToWrite: /(?:是否|可否|要不要|请(?:(?:明确|回复\s*[「“]))?授权)[^。\n]*(?:写入|保存)|(?:写入|保存)[^。\n]*[？?]/

@@ -34,7 +34,6 @@ const scheduledItemInput = {
   kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
   timeRange: plannedTime, aiReason: text.max(2000).nullable(),
 };
-const draftItemInput = z.strictObject({ planItemId: id.optional(), ...scheduledItemInput });
 const planItemChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
   z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
@@ -48,29 +47,8 @@ const dayPlanReplanReceipt = z.strictObject({
   planId: id, affectedPlanItemIds: z.array(id), versionNo: z.int().positive().nullable(),
 });
 const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
-const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
-});
-const draftItem = scheduledItem.extend({ plannedMinutes: version, aiReason: text.nullable(), allowedActions: actions });
-const draft = z.looseObject({
-  draftId: id, businessDate: date, draftVersion: version, expired: z.boolean(),
-  items: z.array(draftItem), schedulingConflicts: z.array(z.looseObject({ type: text, planItemIds: z.array(id) })),
-  scheduleConfigured: z.boolean(), allowedActions: actions, freeSlots: z.array(freeSlot),
-  blockedActions: z.array(z.looseObject({ action: text, reason: text })),
-});
-const draftRevision = z.looseObject({
-  revisionId: id, revisionNo: z.int().positive(), kind: z.enum(["AI_GENERATED", "AI_UPDATED", "WEB_EDIT"]),
-  change: z.looseObject({ channel: text, changedAt: timestamp, clientLabel: text.nullable() }),
-  items: z.array(scheduledItem), aiSummary: text.nullable(),
-  unscheduledTasks: z.array(z.looseObject({ reason: text })),
-});
-const draftHistory = z.looseObject({
-  items: z.array(z.looseObject({
-    draft: z.looseObject({ draftId: id, status: draftStatus }),
-    revisions: z.array(draftRevision),
-  })),
-  nextCursor: text.nullable(), total: version,
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
 const savedDisposition = disposition.extend({ notBeforeDate: date.nullable() });
@@ -146,7 +124,6 @@ const tags = z.looseObject({
 });
 const forDate = z.strictObject({ businessDate: date });
 
-const activeDraft = draft.nullable();
 const createDayPlanInput = forDate.extend({
   requestId,
   items: z.array(z.strictObject(scheduledItemInput)),
@@ -179,31 +156,6 @@ export function registerPlanTools(server: McpServer) {
     method: "POST", path: `/api/days/${businessDate}/plan/result`, body, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
   }));
-  registerReadTool(server, "get_draft", {
-    description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
-    inputSchema: forDate,
-    request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/draft`, responses: { 200: activeDraft } }),
-  });
-  registerReadTool(server, "list_draft_revisions", {
-    description: "List drafts of a date, newest first, with all revisions and their sources. Page by draft.",
-    inputSchema: forDate.extend({
-      status: draftStatus.optional(), before: text.optional(), limit: z.int().min(1).max(10).optional(),
-    }),
-    request: ({ businessDate, ...query }) => ({
-      path: queryPath(`/api/days/${businessDate}/draft-revisions`, query), responses: { 200: draftHistory },
-    }),
-  });
-  registerWriteTool(server, "replace_draft", {
-    description: "Save the next business date's whole candidate draft. Set both draftId and baseDraftVersion to null for the first draft; keep planItemId for existing items. Avoid fixed occupations and do not auto-schedule in unscheduled spans.",
-    inputSchema: forDate.extend({
-      draftId: id.nullable(), baseDraftVersion: version.nullable(), items: z.array(draftItemInput),
-      unscheduledTasks: z.array(z.strictObject({ taskId: id, reason: text.min(1).max(2000) })),
-      aiSummary: text.max(4000).nullable(),
-    }),
-    request: ({ businessDate, ...body }) => ({
-      method: "PUT", path: `/api/days/${businessDate}/draft`, body, responses: { 200: draft, 201: draft },
-    }),
-  });
   registerWriteTool(server, "apply_plan_item_change", {
     description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. Use the same requestId with identical input to replay the original receipt.",
     inputSchema: planItemChangeInput,
