@@ -29,10 +29,11 @@ const localTime = z.strictObject({
   local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
-const draftItemInput = z.strictObject({
-  planItemId: id.optional(), kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
+const scheduledItemInput = {
+  kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
   timeRange: z.strictObject({ start: localTime, end: localTime }), aiReason: text.max(2000).nullable(),
-});
+};
+const draftItemInput = z.strictObject({ planItemId: id.optional(), ...scheduledItemInput });
 const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
@@ -134,7 +135,7 @@ const forDate = z.strictObject({ businessDate: date });
 const activeDraft = draft.nullable();
 const createDayPlanInput = forDate.extend({
   requestId,
-  items: z.array(draftItemInput.omit({ planItemId: true })),
+  items: z.array(z.strictObject(scheduledItemInput)),
 });
 const createDayPlanReceipt = z.strictObject({ planId: id, versionNo: z.literal(1) });
 
