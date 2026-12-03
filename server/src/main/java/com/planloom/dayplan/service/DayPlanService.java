@@ -225,10 +225,24 @@ public interface DayPlanService {
      */
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request);
 
-    /** 向下一个业务日期的正式计划提交单项变更。 */
+    /**
+     * 向下一个业务日期的正式计划提交单项变更。
+     *
+     * @param date 目标业务日期
+     * @param key 请求的幂等键
+     * @param request 计划项的排入、移动或移出
+     * @return 原始操作标识及正式计划项回执
+     */
     public Receipt<PlanItemChangeReceiptVO> applyPlanItemChange(LocalDate date, String key, PlanItemChangeDTO request);
 
-    /** 核实原幂等请求是否已经提交并读回原版本。 */
+    /**
+     * 核实原幂等请求是否已经提交并读回原版本。
+     *
+     * @param date 原请求的业务日期
+     * @param key 原请求的幂等键
+     * @param request 原请求的计划项变更
+     * @return 已提交回执，尚未提交时为 {@code null}
+     */
     public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(
         LocalDate date, String key, PlanItemChangeDTO request);
 
