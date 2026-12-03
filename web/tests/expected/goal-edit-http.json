@@ -12,70 +12,50 @@
     "description": "每周三次"
   },
   {
-    "status": 409,
-    "code": "VERSION_CONFLICT",
-    "conflict": {
-      "currentVersion": 2,
-      "fields": [
-        {
-          "currentValue": {
-            "type": "TEXT",
-            "text": "Java 基础"
-          },
-          "field": "name",
-          "lastChange": {
-            "changedAt": "2026-11-19T04:00:00Z",
-            "channel": "MCP",
-            "clientLabel": null
-          },
-          "proposedValue": {
-            "type": "TEXT",
-            "text": "Java 项目"
-          }
-        }
-      ],
-      "operation": "MODIFY"
-    }
-  },
-  {
     "status": 200,
-    "name": "Java 基础",
-    "version": 2,
+    "name": "Java 项目",
+    "version": 3,
     "description": "每周三次"
   },
   {
     "status": 200,
-    "name": "Java 基础",
-    "version": 2,
-    "description": "每周三次",
+    "name": "Java 项目",
+    "version": 3,
+    "description": "每周三次"
+  },
+  {
+    "status": 200,
+    "name": "Java 项目",
+    "version": 4,
+    "description": null,
     "history": [
-      {
-        "operation": "UPDATE_GOAL",
-        "channel": "WEB",
-        "changes": [
-          [
-            "DESCRIPTION",
-            null,
-            {
-              "type": "TEXT",
-              "text": "每周三次"
-            }
-          ]
-        ]
-      },
       {
         "operation": "UPDATE_GOAL",
         "channel": "MCP",
         "changes": [
           [
+            "DESCRIPTION",
+            {
+              "type": "TEXT",
+              "text": "每周三次"
+            },
+            null
+          ]
+        ]
+      },
+      {
+        "operation": "UPDATE_GOAL",
+        "channel": "WEB",
+        "changes": [
+          [
             "NAME",
             {
               "type": "TEXT",
-              "text": "Java 后端"
+              "text": "Java 基础"
             },
             {
               "type": "TEXT",
-              "text": "Java 基础"
+              "text": "Java 项目"
             }
           ]
         ]

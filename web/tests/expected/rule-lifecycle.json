@@ -46,10 +46,11 @@
     "安排项目实践",
     "WEB"
   ],
-  "conflict": [
-    409,
-    "VERSION_CONFLICT",
-    "body"
+  "later": [
+    200,
+    3,
+    "安排复习实践",
+    "MCP"
   ],
   "proposals": [
     [
@@ -84,8 +85,8 @@
     ]
   ],
   "after": [
-    5,
-    "安排项目实践",
+    6,
+    "安排复习实践",
     [
       "数据库专项"
     ],
@@ -103,6 +104,12 @@
       "field": "body",
       "previous": "\"分配专项实践\"",
       "current": "\"安排项目实践\""
+    },
+    {
+      "version": 3,
+      "field": "body",
+      "previous": "\"安排项目实践\"",
+      "current": "\"安排复习实践\""
     }
   ]
 }

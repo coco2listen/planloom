@@ -1,11 +1,12 @@
 package com.planloom.goal.model.dto;
 
 import com.planloom.goal.model.entity.Goal.Priority;
+import com.planloom.common.model.dto.BaseVersionDeserializer;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import lombok.Builder;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
@@ -18,7 +19,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 @Builder
 @Jacksonized
 public record UpdateGoalDTO(
-    @NotNull @Min(0) Long baseVersion,
+    @JsonDeserialize(using = BaseVersionDeserializer.class) @Min(0) Long baseVersion,
     @Size(min = 1, max = 200) String name,
     JsonNullable<@Size(max = 4000) String> description,
     JsonNullable<@Size(max = 4000) String> currentLevel,

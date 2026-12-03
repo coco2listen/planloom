@@ -1,6 +1,8 @@
 {
   "impact": "已保存。截止日期变更可能影响未达成的里程碑 1 个、待办任务 0 个。",
-  "comparison": "名称已被其他渠道修改\n\nAI 经 MCP · 2026/11/19 12:00\n当前值\nAI 演讲计划\n保留当前值\n我的修改\n我的演讲计划\n保留我的值",
+  "external": "APPLIED",
+  "currentLevel": "已完成热身",
+  "mergeChoices": 0,
   "focusReturned": true,
   "restored": [
     "我的演讲计划",
@@ -8,13 +10,13 @@
   ],
   "pendingDisabled": true,
   "writes": 1,
-  "decision": {
-    "previousBaseVersion": 1,
-    "resolvedBaseVersion": 2,
-    "newKey": true
+  "payload": {
+    "name": "我的演讲计划",
+    "description": "每周练习"
   },
+  "milestoneWrite": "APPLIED",
   "heading": "我的演讲计划",
-  "milestone": "里程碑「课堂演讲」更多操作",
+  "milestone": "里程碑「小组演讲」更多操作",
   "milestoneDescription": "准备讲义",
   "dialogOverflow": 0,
   "narrow": {

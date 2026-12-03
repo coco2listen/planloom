@@ -7,7 +7,7 @@ import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pendi
 import { ruleScopePreview, ruleStatusPreview } from "./rule-preview.js";
 import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
-import { registerWriteTool } from "./write.js";
+import { registerWriteTool, requestId } from "./write.js";
 
 const ruleList = z.looseObject({
   items: z.array(ruleResponse),
@@ -49,10 +49,12 @@ export function registerRuleTools(server: McpServer) {
   registerCreateRuleTool(server);
 
   registerWriteTool(server, "update_rule_text", {
-    description: "Update the text of an active rule using its current version.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, body: ruleText }),
-    request: ({ ruleId, ...body }) => ({
-      path: `/api/rules/${ruleId}`, method: "PATCH", body, responses: { 200: ruleResponse },
+    description: "Replace the current rule text.",
+    inputSchema: z.strictObject({ ruleId: id, requestId: requestId.optional(), baseVersion: version.optional(), body: ruleText }),
+    request: ({ ruleId, requestId, ...body }) => ({
+      path: `/api/rules/${ruleId}`, method: "PATCH", body,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
+      responses: { 200: ruleResponse },
     }),
   });
 

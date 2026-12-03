@@ -1,6 +1,8 @@
 package com.planloom.rule.controller;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
@@ -93,15 +95,17 @@ public class RuleController {
 
     @McpTool("update_rule_text")
     @Operation(summary = "修改规则正文",
-        description = "Ordinary write for both channels; a new version and a body field revision.")
+        description = "Update the current rule text through either channel. An actual change records a new version and a body field revision.")
     @PatchMapping("/rules/{ruleId}")
-    public Result<RuleVO> updateRuleText(
+    public ResponseEntity<Result<RuleVO>> updateRuleText(
         @PathVariable String ruleId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateRuleTextDTO input,
         HttpServletRequest request) {
 
-        return Result.success(rules.update(id(ruleId), input, key, SecurityConfig.isMcp(request)));
+        Receipt<RuleVO> receipt = rules.update(id(ruleId), input, key, SecurityConfig.isMcp(request));
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     @Operation(summary = "预览调整规则适用范围",

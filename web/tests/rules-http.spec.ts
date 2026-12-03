@@ -92,13 +92,14 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
     ...scope, previewBasis: scopePreview.data.data?.previewBasis,
   }, web)
   const edit = await send('PATCH', path, 'edit', { baseVersion: 0, body: '安排项目实践' }, web)
-  const conflict = await send('PATCH', path, 'conflict', { baseVersion: 0, body: '有冲突的正文' })
-  const newScope = await send('PUT', path + '/scope', 'scope-mcp', { ...scope, baseVersion: 2, goalIds: [database] })
+  const later = await send('PATCH', path, 'later', { body: '安排复习实践' })
+  if (later.status !== 200) throw new Error(JSON.stringify(later))
+  const newScope = await send('PUT', path + '/scope', 'scope-mcp', { ...scope, baseVersion: 3, goalIds: [database] })
   const pending = newScope.data.data?.pendingChange
   const appliedScope = pending && await confirm(pending.pendingChangeId, 'scope-review')
-  const disable = await send('POST', path + '/disable', 'disable-mcp', { baseVersion: 3 })
+  const disable = await send('POST', path + '/disable', 'disable-mcp', { baseVersion: 4 })
   const disabledOnReview = disable.data.data?.pendingChange && await confirm(disable.data.data.pendingChange.pendingChangeId, 'disable-review')
-  const enable = await send('POST', path + '/enable', 'enable-mcp', { baseVersion: 4 })
+  const enable = await send('POST', path + '/enable', 'enable-mcp', { baseVersion: 5 })
   const enabledOnReview = enable.data.data?.pendingChange && await confirm(enable.data.data.pendingChange.pendingChangeId, 'enable-review')
   const after = (await read('/rules?date=2026-11-21&goalIds=' + database)).items[0]
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
@@ -116,7 +117,7 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
     outdated: brief(oldPreview),
     scope: brief(changedScope),
     edit: [edit.status, edit.data.data?.version, edit.data.data?.body, edit.data.data?.lastChange.channel],
-    conflict: [conflict.status, conflict.data.code, conflict.data.versionConflict?.fields[0]?.field],
+    later: [later.status, later.data.data?.version, later.data.data?.body, later.data.data?.lastChange.channel],
     proposals: [brief(newScope), brief(appliedScope), brief(disable), brief(disabledOnReview), brief(enable), brief(enabledOnReview)],
     after: [after?.version, after?.body, after?.scope.goals.map(({ goal }: { goal: { name: string } }) => goal.name),
       after?.lastChangeViaProposal],

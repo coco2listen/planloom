@@ -109,13 +109,13 @@ export const goalDetailKey = (id: string) => ['goals', 'detail', id] as const;
 export function useGoalDetail(id: string) {
   return useQuery({
     queryKey: goalDetailKey(id),
+    refetchOnWindowFocus: 'always',
     queryFn: ({ signal }) => request<GoalDetail>('/api/goals/' + encodeURIComponent(id), { signal })
       .then(response => response.data.data),
   });
 }
 
 const infoFields = {
-  baseVersion: z.number().int().min(0),
   name: z.string().min(1).max(200).optional(),
   description: z.string().max(4000).nullable().optional(),
 };
