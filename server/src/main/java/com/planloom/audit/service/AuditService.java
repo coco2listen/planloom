@@ -16,6 +16,18 @@ import java.util.function.Function;
  * @since 2026-11-20
  */
 public interface AuditService {
+    /** 标识本次成功的原始操作，重放时返回相同标识。 */
+    String OPERATION_ID_HEADER = "Operation-Id";
+
+    /**
+     * 原始操作的回执和当前业务数据。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record Receipt<T>(long operationId, T body) {
+    }
+
     /**
      * 业务写入结果，幂等重放保留原 HTTP 状态码并重新读取响应数据。
      *
