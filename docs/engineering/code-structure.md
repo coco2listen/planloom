@@ -18,7 +18,7 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 | 模块 | 业务范围 |
 |---|---|
 | `setup` | 初始化与规划空间 |
-| `dayplan` | 日计划、草稿、正式计划、计划版本 |
+| `dayplan` | 日计划、正式计划、计划版本 |
 | `execution` | 执行记录、执行时段、计划外活动、处置意愿 |
 | `dayreview` | 复盘 |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 |
@@ -79,7 +79,7 @@ server/
    3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
    4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
 2. **Service**：业务规则、事务与模块协调；普通 Service 只声明接口，公共方法显式写 public；所有实现（包括单行操作）放在 `service/impl/*ServiceImpl`。
-3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
+3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。按 [ADR 0005](../adr/0005-backend-runtime-and-persistence.md)，`PlanVersionMapper.page` 使用注解 SQL 为正式计划版本游标分页绑定 SQLite `LIMIT` 参数。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 4. **模型**：
    1. `entity/`：数据库持久化对象，类名用业务对象名，不加 `Entity` 后缀（`Goal`、`Task`）。
    2. `dto/` 存放手写的请求 DTO，`vo/` 存放手写的响应 VO。两者一律使用 Java `record`，在组件上声明 Bean Validation 注解，覆盖必填性、长度、范围与正则等约束。保留 API 的 JSON 字段名及空值输出规则。

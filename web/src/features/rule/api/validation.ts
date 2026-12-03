@@ -13,7 +13,7 @@ function validRange(from: string | null, to: string | null) {
 export const ruleTextFormSchema = z.object({
   body: z.string().min(1).max(4000).refine(body => body.trim().length > 0),
 });
-export const ruleTextSchema = ruleTextFormSchema.extend(version).strict();
+export const ruleTextSchema = ruleTextFormSchema.strict();
 
 export type RuleTextForm = z.input<typeof ruleTextFormSchema>;
 

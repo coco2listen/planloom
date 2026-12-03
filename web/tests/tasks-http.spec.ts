@@ -195,45 +195,49 @@ test('任务详情读取和生命周期使用各自的正式渠道', async ({ pa
   const mcpMerge = await data<RelationDetail['task']>(
     await patch('', 'mcp-description', { baseVersion: 0, description: '说明保留' }, mcp))
   const clash = await patch('', 'same-field', { baseVersion: 0, completionCriteria: '覆盖已有标准' }, mcp)
-  const conflict = await clash.json()
+  const sameField = await data<RelationDetail['task']>(clash)
   const clear = await data<RelationDetail['task']>(
-    await patch('/details', 'clear-criteria', { baseVersion: 2, completionCriteria: null }, web))
+    await patch('/details', 'clear-criteria', { completionCriteria: null }, web))
   const transitions = []
   const sequence: [string, Record<string, string>][] = [
     ['pause', web], ['resume', mcp], ['cancel', web], ['restore', mcp],
     ['pause', mcp], ['resume', web], ['cancel', mcp], ['restore', web],
   ]
   for (const [index, [name, headers]] of sequence.entries()) {
-    const result = await data<RelationDetail['task']>(await action(name, 'transition-' + index, 3 + index, headers))
+    const result = await data<RelationDetail['task']>(await action(name, 'transition-' + index, 4 + index, headers))
     transitions.push([result.status, result.version])
     if (index === 6) {
-      const locked = await patch('/details', 'cancelled-criteria', { baseVersion: 10, completionCriteria: '越过锁定' }, web)
+      const locked = await patch('/details', 'cancelled-criteria', { baseVersion: 0, completionCriteria: '越过锁定' }, web)
       transitions.push([locked.status(), (await locked.json()).code])
     }
   }
-  const illegal = await action('restore', 'illegal-restore', 11, mcp)
+  const illegal = await action('restore', 'illegal-restore', 12, mcp)
   const after = await data<RelationDetail>(await read(mcp))
   const csrfRejected = await Promise.all(['pause', 'resume', 'cancel', 'restore']
-    .map(name => action(name, 'csrf-' + name, 11, webCsrfMissing).then(summary)))
+    .map(name => action(name, 'csrf-' + name, 12, webCsrfMissing).then(summary)))
   const invalidToken = await Promise.all(['pause', 'resume', 'cancel', 'restore']
-    .map(name => action(name, 'invalid-' + name, 11, mcpInvalid).then(summary)))
+    .map(name => action(name, 'invalid-' + name, 12, mcpInvalid).then(summary)))
   const channels = await Promise.all([
     read(webCsrfMissing), read(mcp), read(mcpInvalid), read({ Origin: 'https://example.invalid' }),
-    patch('', 'mcp-only', { baseVersion: 11, name: '拒绝' }, web),
-    patch('', 'mcp-invalid', { baseVersion: 11, name: '拒绝' }, mcpInvalid),
-    patch('/details', 'web-only', { baseVersion: 11, name: '拒绝' }, mcp),
-    patch('/details', 'web-invalid', { baseVersion: 11, name: '拒绝' }, mcpInvalid),
-    patch('/details', 'web-csrf', { baseVersion: 11, name: '拒绝' }, webCsrfMissing),
-    patch('/details', 'web-foreign-fields', { baseVersion: 11, dependencies: [] }, web),
-    patch('', 'mcp-foreign-fields', { baseVersion: 11, attributions: [] }, mcp),
+    patch('', 'mcp-only', { baseVersion: 12, name: '拒绝' }, web),
+    patch('', 'mcp-invalid', { baseVersion: 12, name: '拒绝' }, mcpInvalid),
+    patch('/details', 'web-only', { baseVersion: 12, name: '拒绝' }, mcp),
+    patch('/details', 'web-invalid', { baseVersion: 12, name: '拒绝' }, mcpInvalid),
+    patch('/details', 'web-csrf', { baseVersion: 12, name: '拒绝' }, webCsrfMissing),
+    patch('/details', 'web-foreign-fields', { baseVersion: 12, dependencies: [] }, web),
+    patch('', 'mcp-foreign-fields', { baseVersion: 12, attributions: [] }, mcp),
   ].map(async response => summary(await response)))
+  await data(await action('cancel', 'before-archive', 12, mcp))
+  await data(await action('archive', 'archive-task', 13, web))
+  const archiveLocked = await patch('', 'patch-archived', { name: '不能改名', dependencies: [], baseVersion: 12 }, mcp)
+  const archived = await data<RelationDetail>(await read(mcp))
   const observed = {
     updates: [webEdit.version, mcpMerge.version, mcpMerge.completionCriteria, mcpMerge.description,
       clear.version, clear.completionCriteria],
-    conflict: [clash.status(), conflict.code, conflict.versionConflict?.currentVersion,
-      conflict.versionConflict?.fields.map((field: { field: string }) => field.field)],
+    sameField: [clash.status(), sameField.version, sameField.completionCriteria],
     transitions,
     illegalAndReadback: [illegal.status(), (await illegal.json()).code, after.task.status, after.task.version],
+    archived: [archiveLocked.status(), (await archiveLocked.json()).code, archived.task.name, archived.task.version],
     channels, csrfRejected, invalidToken,
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('task-detail-status.json')
@@ -256,10 +260,10 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
   const other = await create('cross-goal-task', { name: '跨目标任务', attributions: [{ goalId: second }] })
   const proposals = await Promise.all([
     write('patch', '/tasks/' + root.taskId, 'root-depends-on-other', {
-      baseVersion: 0, dependencies: [{ dependsOnTaskId: other.taskId, unmetReason: '等待另一项工作' }],
+      baseVersion: 0, estimatedMinutes: 30, dependencies: [{ dependsOnTaskId: other.taskId, unmetReason: '等待另一项工作' }],
     }),
     write('patch', '/tasks/' + other.taskId, 'other-depends-on-root', {
-      baseVersion: 0, dependencies: [{ dependsOnTaskId: root.taskId, unmetReason: '等待另一项工作' }],
+      baseVersion: 0, estimatedMinutes: 30, dependencies: [{ dependsOnTaskId: root.taskId, unmetReason: '等待另一项工作' }],
     }),
   ])
   const outcomes = (await Promise.all(proposals.map(async response => {
@@ -271,7 +275,13 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
   const before = await load(winner.taskId)
   const afterRejected = await load(predecessor.taskId)
   const rejectedAsAncestor = await write('patch', '/tasks/' + child.taskId, 'child-depends-on-root', {
-    baseVersion: 0, dependencies: [{ dependsOnTaskId: root.taskId }],
+    baseVersion: 0, name: '应回滚的子任务名称', dependencies: [{ dependsOnTaskId: root.taskId }],
+  })
+  const rejectedParent = await write('patch', '/tasks/' + child.taskId, 'parent-cycle', {
+    baseVersion: 0, name: '应回滚的父子变更', parentTaskId: child.taskId,
+  })
+  const missingBasis = await write('patch', '/tasks/' + child.taskId, 'no-graph-basis', {
+    name: '缺少结构版本', parentTaskId: null,
   })
   await data(await write('post', '/tasks/' + predecessor.taskId + '/cancel', 'cancel-prerequisite', { baseVersion: 0 }))
   const after = await load(winner.taskId)
@@ -287,6 +297,12 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
       childDetail.attributions.map(value => [value.goal.name, value.pathValid])],
     ancestorBlock: childDetail.schedulability.reasons.includes('ANCESTOR_PAUSED_OR_CANCELLED') === (predecessor.taskId === root.taskId),
     cycleAndAncestor: [rejectedAsAncestor.status(), (await rejectedAsAncestor.json()).code],
+    mixedRollback: {
+      estimates: [before.task.estimatedMinutes, afterRejected.task.estimatedMinutes],
+      child: [childDetail.task.name, childDetail.task.version, childDetail.task.parent?.name],
+      parentCycle: [rejectedParent.status(), (await rejectedParent.json()).code],
+      missingBasis: [missingBasis.status(), (await missingBasis.json()).code],
+    },
     schedulabilityWithUnmet: after.schedulability,
   }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-graph.json')

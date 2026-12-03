@@ -15,28 +15,11 @@
       "每周两次",
       2
     ],
-    {
-      "currentVersion": 2,
-      "fields": [
-        {
-          "currentValue": {
-            "type": "TEXT",
-            "text": "课堂实践"
-          },
-          "field": "name",
-          "lastChange": {
-            "changedAt": "2026-11-19T04:00:00Z",
-            "channel": "MCP",
-            "clientLabel": null
-          },
-          "proposedValue": {
-            "type": "TEXT",
-            "text": "线下实践"
-          }
-        }
-      ],
-      "operation": "MODIFY"
-    }
+    [
+      "线下实践",
+      "每周两次",
+      3
+    ]
   ],
   "milestone": [
     [
@@ -87,9 +70,9 @@
         0
       ],
       [
-        "课堂实践",
+        "线下实践",
         "每周两次",
-        2
+        3
       ]
     ],
     "milestones": [
@@ -165,6 +148,13 @@
       "entity": "PHASE",
       "version": 2,
       "fields": "description"
+    },
+    {
+      "operation": "UPDATE_PHASE_INFO",
+      "channel": "WEB",
+      "entity": "PHASE",
+      "version": 3,
+      "fields": "name"
     },
     {
       "operation": "UPDATE_MILESTONE",

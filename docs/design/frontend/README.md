@@ -14,11 +14,11 @@
 
 ## Schedule
 
-`/schedule` 由 [`schedule`](../../../web/src/features/schedule/pages/SchedulePage.tsx) 提供，管理基础模板、星期覆盖、活动标签以及时长与偏好。活动标签仍被单日作息引用时，可从引用入口打开对应日期的日计划。见[作息页规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-template-only/spec.md)、[编辑器规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-editor-polish/spec.md)与 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+`/schedule` 由 [`schedule`](../../../web/src/features/schedule/pages/SchedulePage.tsx) 提供，管理基础模板、星期覆盖、活动标签以及时长与偏好。格子编辑完成后自动保存，星期覆盖、拆分、合并和恢复整点各以一次操作提交。空白作息可主动启用。未完成输入仅留在当前页面，待核实的写入可读回作息和原请求结果。活动标签仍被单日作息引用时，可从引用入口打开对应日期的日计划。见[作息页规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-template-only/spec.md)、[编辑器规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/schedule-editor-polish/spec.md)与 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
 
 ## Dayplan
 
-`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置，草稿按业务条件保存和发布。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置。通过 Plan Tomorrow 保存后，日计划显示正式计划及版本历史。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
 
 ## Goals
 

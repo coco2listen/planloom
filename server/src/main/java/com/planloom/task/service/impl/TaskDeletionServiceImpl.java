@@ -124,8 +124,6 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
 
     private Blockers blockers(long id, List<Long> pendingIds) {
         List<DatedReference> planned = facts.planItems(id);
-        List<DatedReference> draft = facts.draftItems(id);
-        List<DatedReference> unscheduled = facts.unscheduled(id);
         List<DatedReference> unplanned = facts.unplanned(id);
         List<Long> planItems = planned.stream().map(DatedReference::id).distinct().toList();
         List<Execution> execution = Stream.concat(facts.plannedSegments(planItems.toString()).stream(),
@@ -137,10 +135,9 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         List<Long> corrections = facts.corrections(id);
         List<DeletionBlockerVO> items = new ArrayList<>();
         addExecution(items, execution, unplanned);
-        List<DatedReference> planOrDraft = Stream.of(planned, draft, unscheduled).flatMap(List::stream).toList();
-        if (!planOrDraft.isEmpty()) {
-            items.add(new DeletionBlockerVO(Kind.PLAN_OR_DRAFT_REFERENCES, planOrDraft.size(), null,
-                planOrDraft.stream().map(DatedReference::businessDate).distinct().sorted().toList(), List.of()));
+        if (!planned.isEmpty()) {
+            items.add(new DeletionBlockerVO(Kind.PLAN_REFERENCES, planned.size(), null,
+                planned.stream().map(DatedReference::businessDate).distinct().sorted().toList(), List.of()));
         }
         addRefs(items, Kind.SUBTASKS,
             children.stream().map(child -> ref(RefTargetType.TASK, child.id(), child.name())).toList());
@@ -150,7 +147,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         addCount(items, Kind.REVIEW_SEQUENCE, sequences.size());
         addCount(items, Kind.ATTRIBUTION_CORRECTIONS, corrections.size());
         addCount(items, Kind.PENDING_CHANGES, pendingIds.size());
-        return new Blockers(items, planned, draft, unscheduled, unplanned, execution, dependencies,
+        return new Blockers(items, planned, unplanned, execution, dependencies,
             evidence, sequences, corrections);
     }
 
@@ -194,7 +191,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
     }
 
     private record Blockers(List<DeletionBlockerVO> items, List<DatedReference> planned,
-        List<DatedReference> draft, List<DatedReference> unscheduled, List<DatedReference> unplanned,
+        List<DatedReference> unplanned,
         List<Execution> execution, List<DependencyRow> dependencies, List<Long> evidence, List<Long> sequences,
         List<Long> corrections) {
     }

@@ -8,10 +8,11 @@
     "focusReturned": true,
     "closedOutside": true,
     "opened": 7,
-    "source": {
-      "aiGenerated": true,
-      "webEditedBeforePublish": true
-    },
+    "firstReason": "安排已启用的生活活动。",
+    "source": [
+      "CREATED_DIRECTLY",
+      "MCP"
+    ],
     "items": 7,
     "horizontalOverflow": 0
   },
@@ -24,10 +25,11 @@
     "focusReturned": true,
     "closedOutside": true,
     "opened": 7,
-    "source": {
-      "aiGenerated": true,
-      "webEditedBeforePublish": true
-    },
+    "firstReason": "安排已启用的生活活动。",
+    "source": [
+      "CREATED_DIRECTLY",
+      "MCP"
+    ],
     "items": 7,
     "horizontalOverflow": 0
   }

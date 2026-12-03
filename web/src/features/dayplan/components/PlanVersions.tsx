@@ -47,7 +47,7 @@ export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
       {query.isError && <div className="plan-versions-failed" role="alert">未能读取版本历史
         <button className="button-secondary" type="button" onClick={() => void query.refetch()}>重试</button></div>}
       {total !== undefined && <p className="muted plan-versions-intro">共 {total} 版。{total === 1
-        ? '发布后尚无计划改动。' : '各版与上一版比较。'}</p>}
+        ? '首次保存后尚无计划改动。' : '各版与上一版比较。'}</p>}
       {versions.map((version, index) => {
         const changed = formatLocal(version.change.changedAt, zone);
         const newGroup = index === 0 || changed.slice(0, 10) !== formatLocal(versions[index - 1].change.changedAt, zone).slice(0, 10);
@@ -66,6 +66,7 @@ export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
               {version.draftOrigin?.aiGenerated && <small className="day-panel-note">
                 草稿由 AI 经 MCP 生成{version.draftOrigin.webEditedBeforePublish && '，发布前有 Web 修改'}
               </small>}</p>}
+            {version.origin === 'CREATED_DIRECTLY' && <p><span>首次保存 · 共 {version.itemCount} 项</span></p>}
             {version.changes.map((entry, changeIndex) => <div key={changeIndex} className="plan-versions-change">
               <div><span className="day-badge">{entry.kind === 'ADDED' ? '新增' : entry.kind === 'REMOVED' ? '删除' : '移动'}</span>{' '}
                 <span className={entry.kind === 'REMOVED' ? 'day-voided' : undefined}>{entry.title}</span>
@@ -78,7 +79,10 @@ export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
             </div>)}
             <details>
               <summary><span>查看完整计划{!publication && `（${version.itemCount} 项）`}</span><ChevronDown size={16} aria-hidden /></summary>
-              <ul>{version.items.map((item) => <li key={item.planItemId}>{displayRange(item.timeRange, zone)} · {item.title}</li>)}</ul>
+              <ul>{version.items.map((item) => <li key={item.planItemId}>
+                {displayRange(item.timeRange, zone)} · {item.title}
+                {item.aiReason && <small className="day-panel-note">{item.aiReason}</small>}
+              </li>)}</ul>
             </details>
           </article>
         </Fragment>;

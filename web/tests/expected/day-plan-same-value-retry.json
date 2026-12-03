@@ -9,8 +9,8 @@
     }
   ],
   "uncertain": true,
-  "retry": 409,
-  "problem": "VERSION_CONFLICT",
+  "retry": 200,
+  "code": "SUCCESS",
   "sameKey": true,
   "sameBody": true,
   "versions": [

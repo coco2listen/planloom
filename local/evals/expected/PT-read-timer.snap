@@ -23,7 +23,6 @@
   "web": {
     "baseline": {
       "tomorrowFormal": false,
-      "tomorrowDraft": true,
       "execution": {
         "title": "英语长难句",
         "status": "IN_PROGRESS",
@@ -39,12 +38,9 @@
         }
       }
     },
-    "firstChanged": [],
     "changed": [],
     "scheduleUpdated": false,
     "reviewUpdated": false,
-    "tomorrowFormal": false,
-    "tomorrowDraft": true,
-    "draft": null
+    "tomorrowFormal": false
   }
 }

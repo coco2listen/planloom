@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * 按计划层基准版本修改正式计划项时段的请求。
+ * 修改正式计划项时段的请求，兼容旧客户端的基准版本。
  *
  * @author silas
  * @since 2026-11-20
@@ -16,6 +16,6 @@ import lombok.extern.jackson.Jacksonized;
 @Builder
 @Jacksonized
 public record UpdatePlanItemDTO(
-    @NotNull @Min(0L) Long basePlanVersion,
+    @Min(0L) Long basePlanVersion,
     @NotNull @Valid TimeRangeDTO timeRange) {
 }

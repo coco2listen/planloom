@@ -69,8 +69,6 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await cell.click()
     const editor = page.getByRole('dialog', { name: '编辑作息格子' })
     await editor.getByRole('switch', { name: '固定占用' }).click()
-    await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
-    await editor.waitFor({ state: 'hidden' })
     const sent = Promise.withResolvers<number>()
     const release = Promise.withResolvers<void>()
     await page.route('**/api/schedule/template', async route => {
@@ -86,11 +84,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     const announcement = () => status.evaluate((region, initial) => ({
       sameRegion: region === initial, live: region.matches('[role="status"]'), text: region.textContent,
     }), statusNode)
-    const save = saveBar.getByRole('button', { name: '保存作息' })
     const preferences = page.getByRole('button', { name: '时长与偏好' })
     async function observeSaving() {
       try {
-        await save.click()
+        await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
+        await editor.waitFor({ state: 'hidden' })
         await saveBar.getByText('正在保存', { exact: true }).waitFor()
         const persisted = await sent.promise
         const busy = {

@@ -208,14 +208,6 @@
     SELECT EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
       OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
   </select>
-  <select id="hasCorrectionOrDraftItem" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM attribution_correction WHERE task_id = #{taskId})
-      OR EXISTS(SELECT 1 FROM draft_revision_item WHERE task_id = #{taskId})
-  </select>
-  <select id="hasUnscheduledOrFormalItem" resultType="boolean">
-    SELECT EXISTS(SELECT 1 FROM draft_revision_unscheduled WHERE task_id = #{taskId})
-      OR EXISTS(SELECT 1 FROM plan_version_item WHERE task_id = #{taskId})
-  </select>
   <select id="hasUnplannedActivity" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
   </select>

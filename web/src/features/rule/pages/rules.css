@@ -34,8 +34,6 @@
 .rule-goal-picker { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 10px 10px; max-height: 180px; overflow: auto; }
 .rule-goal-option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
 .rule-goal-option small { margin-inline-start: auto; }
-.rule-text-conflict > div { width: 100%; }
-.rule-text-conflict button { margin-block-start: 4px; }
 .rule-form button[aria-disabled=true] { opacity: .6; cursor: default; }
 @media (max-width: 550px) {
   .rule-scope-comparison { grid-template-columns: 1fr; gap: 4px; }

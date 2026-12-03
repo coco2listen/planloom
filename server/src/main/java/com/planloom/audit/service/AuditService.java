@@ -3,6 +3,7 @@ package com.planloom.audit.service;
 import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,18 @@ import java.util.function.Function;
  * @since 2026-11-20
  */
 public interface AuditService {
+    /** 标识本次成功的原始操作，重放时返回相同标识。 */
+    String OPERATION_ID_HEADER = "Operation-Id";
+
+    /**
+     * 原始操作的回执和当前业务数据。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record Receipt<T>(long operationId, T body) {
+    }
+
     /**
      * 业务写入结果，幂等重放保留原 HTTP 状态码并重新读取响应数据。
      *
@@ -146,6 +159,16 @@ public interface AuditService {
      * @return 最近的修订来源，字段未发生后续变更时为空
      */
     public Optional<LastChange> source(String entityType, long id, String field, long baseVersion);
+
+    /**
+     * 批量读取指定字段最后一次修订的来源。
+     *
+     * @param entityType 实体类型
+     * @param ids 实体标识集合
+     * @param field 业务字段名
+     * @return 按实体标识索引的最近修订来源
+     */
+    public Map<Long, LastChange> latestFieldSources(String entityType, Collection<Long> ids, String field);
 
     /**
      * 批量读取操作来源。

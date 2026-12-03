@@ -1,0 +1,12 @@
+{
+  "newSpace": {
+    "different": true,
+    "editor": false,
+    "uncertain": false
+  },
+  "originalSpace": {
+    "same": true,
+    "uncertain": true,
+    "editor": false
+  }
+}

@@ -32,17 +32,16 @@ def observe(db, query, source, target):
     return row[1] if row else "OK", steps
 
 
-def run():
+def verify_task_graph(database):
     # 复用当前映射的整条静态查询，只将 MyBatis 的值占位符转换为 SQLite 绑定参数。
     element = ET.parse(GRAPH).find(".//select[@id='findViolation']")
     query = re.sub(r"#\{(\w+)\}", r":\1", element.text)
     decisions = [(1, 3, "OK"), (2, 1, "ANCESTOR"), (1, 2, "DESCENDANT")]
     with closing(sqlite3.connect(":memory:")) as db:
+        # 复制打包应用通过 Flyway 创建的库，避免让 Python 的 SQLite 解析迁移脚本。
+        with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as source:
+            source.backup(db)
         db.execute("PRAGMA foreign_keys=ON")
-        migrations = sorted((RESOURCES / "db/migration").glob("V*__*.sql"),
-                            key=lambda path: int(path.name[1:].split("__", 1)[0]))
-        for path in migrations:
-            db.executescript(path.read_text())
         # 初始图仅有 2 的父节点 1；3 独立。
         db.executemany(INSERT, [(1, None), (2, 1), (3, None)])
         original = [observe(db, query, source, target) for source, target, _ in decisions]
@@ -57,11 +56,7 @@ def run():
                 # 允许查询计划的常数开销波动；无关父链不应触发随深度增加的遍历。
                 if initial != expected or outcome != expected or steps > 2 * initial_steps:
                     failures.append([depth, source, target, initial, outcome, initial_steps, steps])
-    return json.dumps({"cases": len(lengths) * len(decisions), "counterexamples": failures})
-
-
-if __name__ == "__main__":
-    result = run()
+    result = json.dumps({"cases": len(lengths) * len(decisions), "counterexamples": failures})
     if result != '{"cases": 12, "counterexamples": []}':
-        raise SystemExit(result)
+        raise AssertionError(result)
     print(result)

@@ -32,7 +32,6 @@ type PlanActionButton = { disabled?: boolean; onClick: () => void };
 type PlanActions = {
   schedule?: PlanActionButton;
   versions?: PlanActionButton & { expanded: boolean };
-  draft?: { pending: boolean };
   review?: boolean;
   create?: PlanActionButton;
 };
@@ -44,13 +43,13 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
   badgesAfter?: ReactNode;
   summary?: ReactNode;
   controls?: ReactNode;
-  view?: 'plan' | 'draft' | 'review';
+  view?: 'plan' | 'review';
   headingRef?: Ref<HTMLHeadingElement>;
   planActions?: PlanActions;
 }) {
   const navigate = useNavigate();
   const date = day.businessDate;
-  const to = view === 'draft' ? '/day/$date/draft' : view === 'review' ? '/day/$date/review' : '/day/$date';
+  const to = view === 'review' ? '/day/$date/review' : '/day/$date';
   const businessSettings = useGetBusinessDaySettings();
   const today = day.relation === 'TODAY' ? date : businessSettings.data?.data.data.currentBusinessDay.businessDate;
   function go(next: string) {
@@ -165,7 +164,7 @@ function PlanDatePicker({ date, today, latest, onChange, children }: {
   </Dialog>;
 }
 
-function PlanHeaderActions({ date, schedule, versions, draft, review, create, controls }: PlanActions & {
+function PlanHeaderActions({ date, schedule, versions, review, create, controls }: PlanActions & {
   date: string;
   controls?: ReactNode;
 }) {
@@ -206,16 +205,8 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create, co
     target?.focus({ preventScroll: true });
   }, [condensed]);
 
-  const hasMenu = Boolean(schedule || versions || (draft && !draft.pending));
+  const hasMenu = Boolean(schedule || versions);
   const useMenu = condensed && hasMenu;
-  const draftLabel = draft?.pending ? '查看草稿' : '草稿历史';
-
-  function draftLink(priority: boolean) {
-    return <Button asChild variant="outline" className={priority ? 'day-plan-action-priority' : undefined}>
-      <Link to="/day/$date/draft" params={{ date }} data-day-overflow-action={priority ? undefined : 'draft'}>{draftLabel}</Link>
-    </Button>;
-  }
-
   function activate(trigger: HTMLButtonElement | null, click: () => void) {
     trigger?.focus({ preventScroll: true });
     click();
@@ -230,7 +221,6 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create, co
     {review && <Button asChild variant="outline" className="day-plan-action-priority">
       <Link to="/day/$date/review" params={{ date }}>开始复盘</Link>
     </Button>}
-    {draft?.pending && draftLink(true)}
     {useMenu ? <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedAction.current = false; }}>
       <DropdownMenu.Trigger asChild>
         <Button type="button" ref={more} variant="outline" size="sm" aria-label="更多当日操作" data-day-overflow-action="more">
@@ -249,9 +239,6 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create, co
               onSelect={() => selectFromMenu(schedule.onClick)}>调整当日作息</DropdownMenu.Item>}
             {versions && <DropdownMenu.Item className="list-menu-item"
               onSelect={() => selectFromMenu(versions.onClick)}>版本历史</DropdownMenu.Item>}
-            {draft && !draft.pending && <DropdownMenu.Item className="list-menu-item" asChild>
-              <Link to="/day/$date/draft" params={{ date }}>{draftLabel}</Link>
-            </DropdownMenu.Item>}
           </DropdownMenu.Group>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -260,7 +247,6 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create, co
         onClick={event => activate(event.currentTarget, schedule.onClick)}>调整当日作息</Button>}
       {versions && <Button type="button" variant="outline" aria-expanded={versions.expanded} data-day-overflow-action="versions"
         onClick={event => activate(event.currentTarget, versions.onClick)}>版本历史</Button>}
-      {draft && !draft.pending && draftLink(false)}
     </>}
     {create && <Button type="button" variant="outline" className="day-plan-add" disabled={create.disabled}
       onClick={event => activate(event.currentTarget, create.onClick)}>新增计划项</Button>}
@@ -268,7 +254,6 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create, co
       {review && <span className="button-secondary day-plan-action-priority">开始复盘</span>}
       {schedule && <span className="button-secondary">调整当日作息</span>}
       {versions && <span className="button-secondary">版本历史</span>}
-      {draft && <span className={draft.pending ? 'button-secondary day-plan-action-priority' : 'button-secondary'}>{draftLabel}</span>}
       {create && <span className="button-secondary day-plan-add">新增计划项</span>}
     </div></div>
   </div>;

@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
-import type { DayPlanVO, DraftHistoryPageVO, DraftVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
+import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import type { StatsVO } from '../src/features/stats/types/stats';
 import { goalTestSession } from './goal-detail-fixture';
@@ -60,12 +60,18 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   await data('PUT', '/schedule/template', {
     baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
   });
-  const draft: DraftVO = await data('PUT', dayPath + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-    items: [[exclusive, '09:00', '10:00'], [shared, '10:30', '11:30'], [only, '15:00', '16:00']]
-      .map(([taskId, from, to]) => ({ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(from, to) })),
-  }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
+  const items = [[exclusive, '09:00', '10:00'], [shared, '10:30', '11:30'], [only, '15:00', '16:00']]
+    .map(([taskId, from, to]) => ({ kind: 'TASK', taskId, activityTagId,
+      aiReason: taskId === exclusive ? '保留计划引用的安排理由。' : null, timeRange: range(from, to) }));
+  if (legacyJar) {
+    // 只有升级输入使用旧服务的草稿接口。
+    const draft = await data('PUT', dayPath + '/draft', {
+      draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [], items,
+    }, mcp);
+    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
+  } else {
+    await data('POST', dayPath + '/plan', { items }, mcp);
+  }
   const initialDay: DayPlanVO = await data('GET', dayPath);
   const exclusiveItem = initialDay.items.find(item => item.task?.taskId === exclusive)!;
   const sharedItem = initialDay.items.find(item => item.task?.taskId === shared)!;
@@ -95,16 +101,14 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   async function history(headers?: Record<string, string>, includeVersions = true) {
     const day: DayPlanVO = await data('GET', dayPath, undefined, headers);
     const segments = (rows: ExecutionSegmentVO[]) => rows.map(row => [row.startedAt, row.endedAt, row.voided]);
-    const planned = day.items.map(item => [item.title, item.task?.name, item.plannedMinutes, item.execution.actualSeconds,
+    const planned = day.items.map(item => [item.title, item.task?.name, item.aiReason, item.plannedMinutes, item.execution.actualSeconds,
       segments(item.execution.segments)]);
     const unplanned = day.unplannedActivities.map(item => [item.name, item.task?.name, item.actualSeconds, segments(item.segments)]);
-    const drafts: DraftHistoryPageVO = await data('GET', dayPath + '/draft-revisions', undefined, headers);
     const versions: PlanVersionPageVO | undefined = includeVersions ? await data('GET', dayPath + '/plan-versions') : undefined;
     return {
       day: [day.day.relation, day.day.planLayerFrozen, day.formalPlan?.versionNo, day.formalPlan?.versionCount], planned, unplanned,
       ...(versions && { versions: versions.items.map(version => [version.versionNo, version.isFinal,
-        version.items.map(item => [item.title, item.timeRange.startAt, item.timeRange.endAt])]) }),
-      publishedDraft: drafts.items.flatMap(row => row.revisions.map(revision => revision.items.map(item => item.title))),
+        version.items.map(item => [item.title, item.timeRange.startAt, item.timeRange.endAt, item.aiReason])]) }),
     };
   }
   async function investment(headers?: Record<string, string>) {
@@ -168,7 +172,7 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   }));
   const independent = await Promise.all([originalIndependent, detached].map(id => data('GET', '/tasks/' + id, undefined, mcp)));
   const after = { history: await history(), investment: await investment() };
-  const { versions: _formalVersions, ...dayWithDraft } = after.history;
+  const { versions: _formalVersions, ...dayWithFacts } = after.history;
   const mcpHistory = { history: await history(mcp, false), investment: await investment(mcp) };
   const stdio = new Client({ name: 'planloom-expect-test', version: '1.0.0' });
   let mcpTools;
@@ -201,7 +205,7 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   expect(JSON.stringify({
     before, after, mcpTools,
     sameAfterUpgrade: JSON.stringify(upgraded) === JSON.stringify(before),
-    sameViaMcp: JSON.stringify(mcpHistory) === JSON.stringify({ history: dayWithDraft, investment: after.investment }),
+    sameViaMcp: JSON.stringify(mcpHistory) === JSON.stringify({ history: dayWithFacts, investment: after.investment }),
     sameAfterReattribution: JSON.stringify(investmentAfterDeletion) === JSON.stringify(after.investment),
     removal: [result.status(), (await result.json()).code, response(retry), onlyPreview.deletable, response(deletedOnly)],
     current, replay, sameShared: originalShared.body.data?.taskId === shared,
@@ -212,7 +216,7 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   await page.goto(service.url + '/day/' + date);
   await page.getByRole('button', { name: '版本历史', exact: true }).click();
   const versions = page.getByRole('region', { name: '版本历史' });
-  await versions.getByText('查看完整计划', { exact: true }).click();
+  await versions.getByRole('article').filter({ hasText: '第 1 版' }).getByText(/^查看完整计划/).click();
   const plan = await versions.locator('details[open] li').allTextContents();
   const linkedRecord = await page.getByText('关联任务：' + exclusiveName, { exact: false }).innerText();
   const dayOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

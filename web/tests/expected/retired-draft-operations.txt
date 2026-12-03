@@ -1,0 +1,10 @@
+GET | /days/2026-11-19/draft | 404 | NOT_FOUND | 未找到该操作
+PUT | /days/2026-11-19/draft | 404 | NOT_FOUND | 未找到该操作
+GET | /days/2026-11-19/draft-revisions | 404 | NOT_FOUND | 未找到该操作
+POST | /drafts/1/items | 404 | NOT_FOUND | 未找到该操作
+PATCH | /drafts/1/items/2 | 404 | NOT_FOUND | 未找到该操作
+DELETE | /drafts/1/items/2 | 404 | NOT_FOUND | 未找到该操作
+POST | /drafts/1/publish | 404 | NOT_FOUND | 未找到该操作
+POST | /drafts/1/publish/result | 404 | NOT_FOUND | 未找到该操作
+POST | /drafts/1/reject | 404 | NOT_FOUND | 未找到该操作
+POST | /drafts/1/reject/result | 404 | NOT_FOUND | 未找到该操作

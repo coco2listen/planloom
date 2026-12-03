@@ -129,7 +129,7 @@ class WorkspaceDatabase {
     }
 
     void migrate(Path file) {
-        flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED)).migrate();
+        flyway(SqliteDataSources.writable(file)).migrate();
     }
 
     private static MigrationVersion resolveSchemaVersion() {
@@ -163,9 +163,7 @@ class WorkspaceDatabase {
                 throw new SQLException(LEGACY_WEEK_TEMPLATE_REASON);
             }
         }
-        Flyway migration = flyway(SqliteDataSources.writable(file, SQLiteConfig.TransactionMode.DEFERRED));
-        migration.validate();
-        migration.migrate();
+        migrate(file);
     }
 
     void backup(Path file, Path target) throws SQLException {

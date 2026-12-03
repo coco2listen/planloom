@@ -1,3 +1,6 @@
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+import { fileURLToPath } from 'node:url'
 import { prepareWorkspace } from './isolated-server'
 import type { Page } from '@playwright/test'
 
@@ -28,7 +31,7 @@ export async function goalTestSession(page: Page, service: GoalTestService, setu
     })
     return { status: response.status(), body: await response.json() }
   }
-  async function data(method: string, path: string, body?: object, headers = web, key?: string) {
+  async function data(method: string, path: string, body?: object, headers: Record<string, string> = web, key?: string) {
     const response = await request(method, path, body, headers, key)
     if (response.status >= 300) throw new Error(method + ' ' + path + ' ' + JSON.stringify(response))
     return response.body.data
@@ -152,4 +155,23 @@ export async function seedGoalDetailBoard(page: Page, service: GoalTestService, 
   await service.setClock('2026-11-20T11:30:00Z')
   return { goalPath, createTask, goalId }
 
+}
+
+export async function withGoalMcp<T>(home: string,
+  action: (call: (name: string, args: Record<string, unknown>) => Promise<Record<string, any>>) => Promise<T>) {
+  const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
+      env: { PLANLOOM_HOME: home },
+    }))
+    return await action(async (name, args) => {
+      const result = await client.callTool({ name, arguments: args })
+      if (result.isError || !result.structuredContent) throw new Error(JSON.stringify(result))
+      return result.structuredContent
+    })
+  } finally {
+    await client.close()
+  }
 }

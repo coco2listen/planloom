@@ -20,7 +20,7 @@ type Message = {
 
 type Client = { service: IsolatedInstance; cwd: string; executable: string }
 type Turn = {
-  prompt: string; trace: string; approvedTool?: 'update_goal' | 'replace_draft' | 'create_goal';
+  prompt: string; trace: string; approvedTool?: 'update_goal' | 'create_day_plan' | 'create_goal';
   authorizeArguments?: (input: unknown) => boolean;
   observeApproval?: (tool: string | undefined, input: unknown) => void;
 }

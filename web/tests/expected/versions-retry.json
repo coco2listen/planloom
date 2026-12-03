@@ -1,0 +1,10 @@
+{
+  "versions": {
+    "error": "未能读取版本历史重试",
+    "replayed": [
+      "08:00–09:00 · 用餐\n安排已启用的生活活动。"
+    ],
+    "focused": true,
+    "overflow": 0
+  }
+}

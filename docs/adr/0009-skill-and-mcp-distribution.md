@@ -18,6 +18,8 @@ Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `descript
 
 ## 2026-11-21 修订 · 安装后的正常审批验收
 
+该段保留当时的验收事实。[草稿退役](https://github.com/coco2listen/planloom/issues/50)后，明日安排使用正式保存工具契约。
+
 Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒绝需要交互审批的 MCP 写入。经确认，仅安装后的正常审批主链改用同一真实客户端的 `codex app-server --stdio`。验收从仓库外的隔离会话目录加载已安装的 MCP 与两个主 Skill，使用 `workspace-write` 和 `on-request`。测试驱动逐项响应真实的 MCP 工具审批请求，仅批准该场景已明确授权的一次 `create_goal` 和一次 `replace_draft`，其余审批请求拒绝。验收保留用户级配置中的审批设置，使用正常审批流程，核对原生 JSONL 的请求、响应与工具结果，并通过 Web API 读回写入。见 [S4 整体验收票据](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-s4-mcp-skills/issues/22-verify-s4-and-reconcile.md)。
 
 ## 2026-11-21 修订 · 改为项目级安装

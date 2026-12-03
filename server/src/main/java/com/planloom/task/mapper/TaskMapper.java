@@ -208,17 +208,6 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> ancestors(long taskId);
 
     /**
-     * 判断任务有无阻止永久删除的保留事实。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在需保留的事实或结构引用
-     */
-    default boolean hasBusinessHistory(long taskId) {
-        return hasTaskRelations(taskId) || hasEvidenceOrReview(taskId) || hasCorrectionOrDraftItem(taskId)
-            || hasUnscheduledOrFormalItem(taskId) || hasUnplannedActivity(taskId);
-    }
-
-    /**
      * 查询删除任务前需保留的父子和依赖关系。
      *
      * @param taskId 任务标识
@@ -233,22 +222,6 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 是否存在对应的保留事实
      */
     boolean hasEvidenceOrReview(long taskId);
-
-    /**
-     * 查询删除任务前需保留的归属更正和草稿项。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在对应的保留事实
-     */
-    boolean hasCorrectionOrDraftItem(long taskId);
-
-    /**
-     * 查询删除任务前需保留的待排记录或正式计划项。
-     *
-     * @param taskId 任务标识
-     * @return 是否存在对应的保留事实
-     */
-    boolean hasUnscheduledOrFormalItem(long taskId);
 
     /**
      * 查询删除任务前需保留的计划外活动。

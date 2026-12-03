@@ -17,12 +17,18 @@ import org.sqlite.SQLiteDataSource;
 public final class SqliteDataSources {
     private SqliteDataSources() {}
 
-    public static SQLiteDataSource writable(Path database, SQLiteConfig.TransactionMode mode) {
+    public static SQLiteDataSource writable(Path database) {
+        return source(database, false);
+    }
+
+    private static SQLiteDataSource source(Path database, boolean immediate) {
         SQLiteConfig config = new SQLiteConfig();
         config.enforceForeignKeys(true);
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
         config.setBusyTimeout(1500);
-        config.setTransactionMode(mode);
+        if (immediate) {
+            config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
+        }
         SQLiteDataSource dataSource = new SQLiteDataSource(config);
         dataSource.setUrl("jdbc:sqlite:" + database);
         return dataSource;
@@ -31,8 +37,7 @@ public final class SqliteDataSources {
     public static HikariDataSource pool(Path database, boolean readOnly) {
         HikariConfig config = new HikariConfig();
         config.setPoolName(readOnly ? "planloom-read" : "planloom-write");
-        config.setDataSource(writable(database,
-            readOnly ? SQLiteConfig.TransactionMode.DEFERRED : SQLiteConfig.TransactionMode.IMMEDIATE));
+        config.setDataSource(source(database, !readOnly));
         config.setMaximumPoolSize(4);
         config.setMinimumIdle(0);
         config.setInitializationFailTimeout(-1);

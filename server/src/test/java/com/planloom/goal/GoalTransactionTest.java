@@ -175,8 +175,8 @@ class GoalTransactionTest {
                 + "，读取语句 " + result.statements());
         }
         assertThat(String.join("\n", observations)).isEqualTo("""
-            HTTP 200，1 个阶段，可删除 true，读取语句 34
-            HTTP 200，24 个阶段，可删除 true，读取语句 34
+            HTTP 200，1 个阶段，可删除 true，读取语句 30
+            HTTP 200，24 个阶段，可删除 true，读取语句 30
             """.strip());
     }
 

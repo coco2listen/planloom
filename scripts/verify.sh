@@ -57,7 +57,6 @@ npm exec -w local -- vitest run --exclude test/planloom-cli-launchd.test.mjs
 
 stage '打包版业务测试时钟'
 python3 server/src/test/runtime/cleanup_test.py
-python3 server/src/test/runtime/task_graph_test.py
 python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR" --clock
 
 stage '打包 JAR 的页面直达和刷新'

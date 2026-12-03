@@ -1,5 +1,6 @@
 package com.planloom.execution.controller;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
@@ -32,6 +33,7 @@ import com.planloom.execution.service.UnplannedActivityDeletionService;
 import com.planloom.execution.model.vo.UnplannedActivityDeletionPreviewVO;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -52,6 +54,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.audit.service.AuditService.OPERATION_ID_HEADER;
 import static com.planloom.common.web.RecordIds.recordId;
 
 /**
@@ -233,21 +236,27 @@ public class ExecutionController {
      *
      * @param activityId 计划外活动标识
      * @param key 幂等键
-     * @param request 活动基准版本及拟写入值
-     * @return 写入后的计划外活动
-     * @throws BusinessException 活动失效、未关联任务或版本冲突时
+     * @param request 拟写入的处置意愿
+     * @param response 承载原操作回执的 HTTP 响应
+     * @return 当前的计划外活动
+     * @throws BusinessException 活动失效或未关联任务时
      */
     @Operation(
         summary = "写入计划外活动处置意愿（MCP）",
-        description = "MCP only. Requires a linked task. Shares the activity version and field conflict detection with Web.")
+        description = "MCP only. Requires a linked task. Updates the current disposition and shares the activity "
+            + "version with Web.")
     @McpTool(value = "update_unplanned_activity_disposition", mcpOnly = true)
     @PatchMapping("/unplanned-activities/{unplannedActivityId}/disposition")
     public Result<UnplannedActivityVO> updateUnplannedActivityDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody UpdateDispositionDTO request) {
+        @Valid @RequestBody UpdateDispositionDTO request,
+        HttpServletResponse response) {
 
-        return Result.success(execution.updateUnplannedActivityDisposition(recordId(activityId), key, request));
+        Receipt<UnplannedActivityVO> receipt =
+            execution.updateUnplannedActivityDisposition(recordId(activityId), key, request);
+        response.setHeader(OPERATION_ID_HEADER, Long.toString(receipt.operationId()));
+        return Result.success(receipt.body());
     }
 
     /**
@@ -379,22 +388,28 @@ public class ExecutionController {
      *
      * @param planItemId 计划项标识
      * @param key 幂等键
-     * @param request 执行层基准版本及拟写入值
-     * @return 写入后的正式计划项
-     * @throws BusinessException 当前计划不含该项、日期未开放、字段不适用或版本冲突时
+     * @param request 拟写入的处置意愿
+     * @param response 承载原操作回执的 HTTP 响应
+     * @return 当前的正式计划项，重放时若该项已移出则返回空数据
+     * @throws BusinessException 新写入时当前计划不含该项、日期未开放或字段不适用时
      */
     @Operation(
         summary = "写入计划项处置意愿（MCP）",
-        description = "MCP only; updates a plan item disposition (04 Q8). Shares the execution layer "
-            + "version and field conflict detection with Web.")
+        description = "MCP only; updates a plan item disposition (04 Q8). Updates the current "
+            + "disposition and shares the execution layer version with Web. Replay returns the original operation"
+            + " receipt and null data if the item was subsequently removed.")
     @McpTool(value = "update_plan_item_disposition", mcpOnly = true)
     @PatchMapping("/plan-items/{planItemId}/disposition")
     public Result<DayPlanItemVO> updatePlanItemDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
-        @Valid @RequestBody UpdateDispositionDTO request) {
+        @Valid @RequestBody UpdateDispositionDTO request,
+        HttpServletResponse response) {
 
-        return Result.success(planItemExecution.updateDisposition(recordId(planItemId), key, request));
+        Receipt<DayPlanItemVO> receipt =
+            planItemExecution.updateDisposition(recordId(planItemId), key, request);
+        response.setHeader(OPERATION_ID_HEADER, Long.toString(receipt.operationId()));
+        return Result.success(receipt.body());
     }
 
     /**

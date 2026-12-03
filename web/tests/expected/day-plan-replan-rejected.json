@@ -1,0 +1,26 @@
+{
+  "rejected": [
+    true,
+    422,
+    "SCHEDULING_CONFLICTS"
+  ],
+  "conflicts": [
+    [
+      "TIME_OVERLAP",
+      [
+        "阅读",
+        "散步"
+      ]
+    ]
+  ],
+  "duplicate": [
+    true,
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "rejectedReceipt": null,
+  "unchanged": {
+    "current": true,
+    "versions": true
+  }
+}

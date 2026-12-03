@@ -34,8 +34,8 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const action = deletingGoal ? '删除' : '永久删除';
   const object = label + '「' + name + '」';
   const blockers = preview?.result.blockers ?? [];
-  const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies || blocker.draftTaskReferences);
-  const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies && !blocker.draftTaskReferences);
+  const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies);
+  const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies);
   const title = outdated ? '删除范围有变动' : uncertain ? '删除结果待核实'
     : failed ? '删除未完成' : previewFailed ? '无法读取删除预览'
       : blocked ? '不能' + action + object : action + object + '？';
@@ -162,22 +162,6 @@ function DeletionImpact({ preview, kind, targetId, object }: {
                 </li>)}
               </ul>
               <p>在 Goal Planning 处理这些依赖，再刷新预览。</p>
-            </div>
-          </GoalImpactRow>;
-        }
-        if (blocker.draftTaskReferences) {
-          return <GoalImpactRow key={blocker.kind} label={label} count={blocker.count}>
-            <div className="flex flex-col gap-2">
-              <ul role="list" className="flex flex-col gap-1">
-                {blocker.draftTaskReferences.map(({ task, draftId, businessDate, planItemId }) =>
-                  <li key={draftId + '-' + (planItemId ?? task.id)}>
-                    <Link to="/day/$date/draft" params={{ date: businessDate }} target="_blank" rel="noopener noreferrer"
-                      className="text-primary font-semibold hover:text-primary-hover">{businessDate} 草稿</Link>
-                    {planItemId ? '已安排' : '列出了未安排任务'}「{task.name}」。
-                    {planItemId ? '移除相关计划项或拒绝草稿。' : '更新或拒绝草稿。'}
-                  </li>)}
-              </ul>
-              <p>处理后刷新预览。</p>
             </div>
           </GoalImpactRow>;
         }

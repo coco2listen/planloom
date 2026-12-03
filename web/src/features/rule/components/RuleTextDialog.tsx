@@ -3,23 +3,11 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RulesDialog } from '../../../components/rules/RulesDialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import type { Problem } from '../../../types/api';
 import { ruleTextFormSchema, type RuleTextForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
 import type { Rule } from '../types/rule';
-
-type Conflict = NonNullable<Problem['versionConflict']>;
-
-const changeTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' });
-const changeChannel = { MCP: 'AI 经 MCP', WEB: 'Web', SYSTEM: '系统' };
-
-function text(value: unknown) {
-  if (value && typeof value === 'object' && 'text' in value && typeof value.text === 'string') return value.text;
-  return '—';
-}
 
 export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
   rule: Rule;
@@ -28,73 +16,61 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
   onClose: (keepDraft?: boolean) => void;
   onBack: (keepDraft: boolean) => void;
 }) {
-  const [original, setOriginal] = useState(rule.body);
+  const original = rule.body;
   const form = useForm<RuleTextForm>({
     resolver: zodResolver(ruleTextFormSchema), defaultValues: { body: rule.body }, mode: 'onChange',
   });
   const body = useWatch({ control: form.control, name: 'body' });
   const { ref: bodyRef, ...bodyField } = form.register('body');
-  const [version, setVersion] = useState(rule.version);
-  const [conflict, setConflict] = useState<Conflict>();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const submittedBy = useRef<Element | null>(null);
-  const useCurrent = useRef<HTMLButtonElement>(null);
   const keys = useIdempotencyKey();
   const api = useRuleWrite(rule.ruleId);
   const recovery = useWriteReadBack(api.readLatest);
   const uncertain = isUncertainWrite(error);
-  const originalRequest = useRef<{ baseVersion: number; body: string }>(undefined);
+  const originalRequest = useRef<RuleTextForm>(undefined);
 
   function reset(updated = rule) {
-    setOriginal(updated.body);
     form.reset({ body: updated.body });
-    setVersion(updated.version);
-    setConflict(undefined);
     setError(undefined);
     keys.clear();
     recovery.clear();
     originalRequest.current = undefined;
   }
 
-  async function save({ body }: RuleTextForm, baseVersion = version) {
+  async function save({ body }: RuleTextForm) {
     if (disabled || recovery.required || writing.current) return;
-    submittedBy.current = document.activeElement;
     writing.current = true;
     setBusy(true);
     setError(undefined);
-    const input = originalRequest.current ?? { baseVersion, body };
+    const input = originalRequest.current ?? { body };
     try {
       const updated = await api.edit(input, keys.headers(input).headers);
       reset(updated);
       onClose();
     } catch (failure) {
-      const versionConflict = failure instanceof ProblemError ? failure.problem.versionConflict : undefined;
-      setConflict(versionConflict);
       originalRequest.current = isUncertainWrite(failure) ? input : undefined;
       recovery.requireFor(failure);
-      if (versionConflict) keys.clear();
-      else setError(failure);
+      setError(failure);
     } finally {
       writing.current = false;
       setBusy(false);
     }
   }
 
-  const other = conflict?.fields.find(field => field.field === 'body');
-  const source = other?.lastChange;
+  const { dirtyFields } = form.formState;
   const invalidSave = disabled || recovery.required || (!uncertain && (!form.formState.isValid || body === original));
   useLayoutEffect(() => {
-    if (other && document.activeElement === submittedBy.current) useCurrent.current?.focus();
-  }, [other]);
+    form.reset({ body: original }, { keepDirtyValues: true });
+  }, [form, original]);
 
   if (!open) return null;
-  const keepDraft = body !== original || Boolean(conflict) || uncertain;
+  const keepDraft = Boolean(dirtyFields.body && body !== original) || uncertain;
   return <RulesDialog title="编辑规则" onClose={() => onClose(keepDraft)} busy={busy} initialFocus={() => textarea.current}>
       <form className="stack rule-form" onSubmit={event => {
-        if (busy || conflict || invalidSave) {
+        if (busy || invalidSave) {
           event.preventDefault();
           return;
         }
@@ -105,7 +81,6 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
           void form.handleSubmit(values => save(values))(event);
         }
       }}>
-        {other && <div><strong>编辑前正文</strong><p className="rule-form-value">{original}</p></div>}
         <label className="field">
           <textarea aria-label="新正文" {...bodyField} ref={node => { bodyRef(node); textarea.current = node; }}
             rows={4} maxLength={4000} required aria-invalid={Boolean(form.formState.errors.body)} disabled={busy || uncertain} />
@@ -115,25 +90,10 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
           {!uncertain && '保存失败，修改仍保留。'}
         </Feedback>}
         <Feedback error={recovery.error} />
-        {other && conflict && <div className="feedback rule-text-conflict" role="alert">
-          <div className="stack">
-            <strong>其他渠道已修改正文</strong>
-            {source && <small>{source.clientLabel || changeChannel[source.channel]} · <time dateTime={source.changedAt}>
-              {changeTime.format(new Date(source.changedAt))}
-            </time></small>}
-            <div><strong>当前值</strong><p className="rule-form-value">{text(other.currentValue)}</p>
-              <button ref={useCurrent} type="button" className="button-secondary" disabled={busy}
-                onClick={() => { void api.refresh(); reset(); onClose(); }}>使用当前值</button></div>
-            <div><strong>我的修改</strong><p className="rule-form-value">{body}</p>
-              <button type="button" className="button-primary" disabled={disabled || !form.formState.isValid}
-                aria-disabled={busy || undefined}
-                onClick={form.handleSubmit(values => save(values, conflict.currentVersion))}>保留我的修改</button></div>
-          </div>
-        </div>}
         <footer className="rule-dialog-footer">
           {body !== original && <span className="muted">有未保存的修改</span>}
           <button type="button" className="quiet" disabled={busy} onClick={() => onBack(keepDraft)}>返回规则详情</button>
-          <button type="submit" className="button-primary" disabled={invalidSave} aria-disabled={busy || Boolean(conflict) || undefined}>
+          <button type="submit" className="button-primary" disabled={invalidSave} aria-disabled={busy || undefined}>
             {busy ? '正在保存…' : uncertain ? '按原请求重试' : '保存新版本'}
           </button>
         </footer>

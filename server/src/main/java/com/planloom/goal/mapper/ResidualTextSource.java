@@ -26,16 +26,8 @@ public enum ResidualTextSource {
     TASK("name", "description", "completionCriteria", "executionScope", "materials", "steps"),
     /** 决策。 */
     DECISION("question", "conclusion"),
-    /** 草稿。 */
-    DRAFT("rejectedReason"),
-    /** 草稿修订。 */
-    DRAFT_REVISION("aiSummary"),
-    /** 草稿修订项。 */
-    DRAFT_REVISION_ITEM("aiReason", "lifeTitle"),
     /** 正式计划版本项。 */
-    PLAN_VERSION_ITEM("lifeTitle"),
-    /** 草稿修订中的未排程任务。 */
-    DRAFT_REVISION_UNSCHEDULED("reason"),
+    PLAN_VERSION_ITEM("aiReason", "lifeTitle"),
     /** 待确认提议。 */
     PENDING_CHANGE("aiNote", "rejectReason"),
     /** 规则。 */
@@ -63,21 +55,19 @@ public enum ResidualTextSource {
 
     public String getEntityColumn() {
         return switch (this) {
-            case DRAFT_REVISION_ITEM, PLAN_VERSION_ITEM, PLAN_ITEM_EXECUTION -> "plan_item_id";
-            case DRAFT_REVISION_UNSCHEDULED -> "task_id";
+            case PLAN_VERSION_ITEM, PLAN_ITEM_EXECUTION -> "plan_item_id";
             default -> "id";
         };
     }
 
     public String getOccurrenceColumn() {
         return switch (this) {
-            case DRAFT_REVISION_ITEM, DRAFT_REVISION_UNSCHEDULED -> "draft_revision_id";
             case PLAN_VERSION_ITEM -> "plan_version_id";
             default -> getEntityColumn();
         };
     }
 
-    /** 旧的计划项修订使用过两种类型名。正式计划版本项的生活标题只存在于版本快照中。 */
+    /** 旧的计划项修订使用过两种类型名。正式计划版本项的自由文本只存在于版本快照中。 */
     public static List<List<String>> revisionFields() {
         return Arrays.stream(values()).filter(source -> source != PLAN_VERSION_ITEM)
             .flatMap(source -> source.fields.stream().flatMap(field -> source == PLAN_ITEM_EXECUTION

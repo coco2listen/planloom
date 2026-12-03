@@ -127,3 +127,27 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
   expect(JSON.stringify({ operations: cases.size, checks, mismatches, formalRoutes, degraded }, null, 2) + '\n')
     .toMatchSnapshot('operation-channel-matrix.json')
 })
+
+test('已退役的十个草稿操作均不再分派请求', async ({ page, service }) => {
+  const { request, web, mcp } = await goalTestSession(page, service)
+  const day = '/days/2026-11-19'
+  const retired = '/drafts/1'
+  const operations = [
+    ['GET', day + '/draft', mcp],
+    ['PUT', day + '/draft', mcp],
+    ['GET', day + '/draft-revisions', mcp],
+    ['POST', retired + '/items', web],
+    ['PATCH', retired + '/items/2', web],
+    ['DELETE', retired + '/items/2', web],
+    ['POST', retired + '/publish', web],
+    ['POST', retired + '/publish/result', web],
+    ['POST', retired + '/reject', web],
+    ['POST', retired + '/reject/result', web],
+  ] as const
+  const observed = []
+  for (const [method, path, headers] of operations) {
+    const { status, body } = await request(method, path, method === 'GET' ? undefined : {}, headers)
+    observed.push([method, path, status, body.code, body.detail].join(' | '))
+  }
+  expect(observed.join('\n') + '\n').toMatchSnapshot('retired-draft-operations.txt')
+})

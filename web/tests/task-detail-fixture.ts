@@ -63,13 +63,9 @@ export async function taskDetailFixture(page: Page, service: {
     for (const row of planned) {
       const start = Date.parse(`${row.date}T${row.time}:00+08:00`)
       const { id, date, minutes, actual, status, progress, position } = row
-      db.prepare("INSERT INTO operation_record VALUES (?, 'WEB', NULL, 'PUBLISH_DRAFT', ?)").run(id, start)
-      db.prepare(`INSERT INTO draft (id, business_date, status, resolved_at, created_at, updated_at)
-        VALUES (?, ?, 'PUBLISHED', ?, ?, ?)`).run(id, date, start, start, start)
-      db.prepare(`INSERT INTO draft_revision (id, draft_id, business_date, revision_no, operation_id, created_at)
-        VALUES (?, ?, ?, 1, ?, ?)`).run(id, id, date, id, start)
-      db.prepare(`INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no, published_at, updated_at)
-        VALUES (?, ?, ?, 1, ?, ?)`).run(id, date, id, start, start)
+      db.prepare("INSERT INTO operation_record VALUES (?, 'MCP', NULL, 'CREATE_DAY_PLAN', ?)").run(id, start)
+      db.prepare(`INSERT INTO day_plan (id, business_date, current_version_no, published_at, updated_at)
+        VALUES (?, ?, 1, ?, ?)`).run(id, date, start, start)
       db.prepare(`INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
         VALUES (?, ?, ?, 1, ?, ?)`).run(id, id, date, id, start)
       db.prepare('INSERT INTO plan_item (id, business_date, created_at) VALUES (?, ?, ?)').run(id, date, start)

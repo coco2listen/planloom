@@ -1,25 +1,4 @@
 {
-  "发布": {
-    "route": "/day/2026-11-20/draft",
-    "competingStatus": 201,
-    "read": {
-      "status": 200,
-      "attributed": false,
-      "sameKey": true,
-      "sameBody": true
-    },
-    "facts": [
-      [
-        2,
-        "PLAN_EDIT"
-      ],
-      [
-        1,
-        "PUBLISHED_FROM_DRAFT"
-      ]
-    ],
-    "pending": true
-  },
   "开始": {
     "route": "/day/2026-11-20",
     "competingStatus": 201,

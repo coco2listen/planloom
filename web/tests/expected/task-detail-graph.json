@@ -68,6 +68,25 @@
     422,
     "GRAPH_INVALID"
   ],
+  "mixedRollback": {
+    "estimates": [
+      30,
+      null
+    ],
+    "child": [
+      "子任务",
+      0,
+      "根任务"
+    ],
+    "parentCycle": [
+      422,
+      "GRAPH_INVALID"
+    ],
+    "missingBasis": [
+      400,
+      "VALIDATION_FAILED"
+    ]
+  },
   "schedulabilityWithUnmet": {
     "result": "NOT_SCHEDULABLE",
     "reasons": [

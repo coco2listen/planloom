@@ -22,32 +22,11 @@ const newPlanItem = {
   timeRange: timeRangeSchema,
 };
 
-export const createDraftItemSchema = z.object({
-  baseDraftVersion: version,
-  ...newPlanItem,
-});
-
-export const updateDraftItemSchema = z.object({
-  baseDraftVersion: version,
-  taskId: snowflakeIdSchema.optional(),
-  activityTagId: snowflakeIdSchema.optional(),
-  timeRange: timeRangeSchema.optional(),
-});
-
-export const publishDraftSchema = z.object({ baseDraftVersion: version });
-
-export const draftRejectionReasonMax = 2000;
-export const rejectDraftSchema = z.object({
-  baseDraftVersion: version,
-  reason: z.string().max(draftRejectionReasonMax).nullable(),
-});
-
 export const createPlanItemSchema = z.object({
   basePlanVersion: version,
   ...newPlanItem,
 });
 
 export const updatePlanItemSchema = z.object({
-  basePlanVersion: version,
   timeRange: timeRangeSchema,
 });

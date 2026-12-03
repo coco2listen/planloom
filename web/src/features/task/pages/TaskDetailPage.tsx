@@ -75,7 +75,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   async function refresh(throwOnError = false) {
     const options = { throwOnError, cancelRefetch: false };
     await Promise.all([
-      cache.invalidateQueries({ queryKey: ['tasks'] }, options),
+      cache.invalidateQueries({ queryKey: ['tasks'] }, { throwOnError }),
       cache.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),
       cache.invalidateQueries({ queryKey: ['goals'] }, options),
       cache.invalidateQueries({ queryKey: ['app-shell'] }, options),
@@ -88,9 +88,9 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   return <main className="page-frame task-detail-page">
     <title>{detail.data ? `${detail.data.task.name} · 任务 · Planloom` : '任务 · Planloom'}</title>
     <nav className="task-breadcrumb" aria-label="当前位置">
-      {dayDate ? <Link to={fromDayView?.view === 'draft' ? '/day/$date/draft' : fromDayView?.view === 'review' ? '/day/$date/review' : '/day/$date'}
+      {dayDate ? <Link to={fromDayView?.view === 'review' ? '/day/$date/review' : '/day/$date'}
         params={{ date: dayDate }} resetScroll={false}>
-        {fromDayView?.view === 'draft' ? '草稿' : fromDayView?.view === 'review' ? '复盘' : '日计划'} · {Number(dayDate.slice(5, 7))}月{Number(dayDate.slice(8))}日
+        {fromDayView?.view === 'review' ? '复盘' : '日计划'} · {Number(dayDate.slice(5, 7))}月{Number(dayDate.slice(8))}日
       </Link> : <Link to="/tasks" search={listSearch ?? {}} resetScroll={false}>
         返回任务
       </Link>}

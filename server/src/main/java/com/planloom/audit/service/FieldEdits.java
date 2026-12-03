@@ -54,10 +54,14 @@ public final class FieldEdits {
         return changes.stream().anyMatch(change -> change.field().equals(field) && change.changed());
     }
 
-    public void check(AuditService audit, String type, long id, long current, long base) {
+    public void requireSubmitted() {
         if (changes.isEmpty()) {
             throw invalid("request", "至少需要提交一个修改字段");
         }
+    }
+
+    public void check(AuditService audit, String type, long id, long current, long base) {
+        requireSubmitted();
         if (base > current) {
             throw invalid("baseVersion", "编辑版本晚于当前版本");
         }

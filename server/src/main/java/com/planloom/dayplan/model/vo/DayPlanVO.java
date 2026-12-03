@@ -19,7 +19,6 @@ import java.util.List;
  */
 public record DayPlanVO(
     @NotNull @Valid BusinessDayVO day,
-    @Valid DraftSummaryVO draftSummary,
     @Valid FormalPlanSummaryVO formalPlan,
     @NotNull List<@Valid DayPlanItemVO> items,
     @Valid ExecutionSegmentVO runningTimer,
@@ -38,7 +37,7 @@ public record DayPlanVO(
      * @return 附带时刻的日计划
      */
     public DayPlanVO at(Instant now) {
-        return new DayPlanVO(day, draftSummary, formalPlan, items, runningTimer, scheduleTrack, statusCounts,
+        return new DayPlanVO(day, formalPlan, items, runningTimer, scheduleTrack, statusCounts,
             unplannedActivities, scheduleActivities, freeSlots, scheduleException, now);
     }
 }

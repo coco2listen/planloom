@@ -8,12 +8,12 @@
 - 成功用 [ADR 0012](../adr/0012-result-wrapper-and-api-model-naming.md) 的 `Result<T>`。无业务数据时为 `Result<Void>`，`data: null`。`200` 表示操作成功且写入已生效，`201` 表示创建，`202` 表示已生成待确认变更。Web 与 MCP 按 HTTP 状态码、结果码与类型化数据判断结果，`message` 仅用于展示。
 - 错误用 `application/problem+json`，保留真实 HTTP 状态码、稳定的 `Problem.code` 和类型化细节。避免泄露堆栈、令牌和本机存储路径。
 - JSON 字段为 camelCase，枚举为 UPPER_SNAKE_CASE。雪花 ID 用字符串。绝对时刻用 RFC 3339 UTC 字符串，业务日期用 `YYYY-MM-DD`，本地时刻用 `HH:mm`。实际耗时用整数秒，预计与配置时长用整数分钟。按原始精度计算并统一处理展示取整，统计总量对多目标共享投入去重。未记录耗时用 `null`。
-- 按 ID 查不到资源返回 `404`。按业务日期读取尚未建立的草稿或正式计划返回 `200` 和空 `data`。业务列表的 `data` 为 `{items, total}`，空时为 `{items: [], total: 0}`。历史列表另有 `nextCursor`，游标按稳定顺序和唯一 ID 计算，对调用者保持不透明。页面聚合中的内部数组直接返回。
+- 按 ID 查不到资源返回 `404`。按业务日期读取尚未建立的正式计划返回 `200` 和空 `data`。业务列表的 `data` 为 `{items, total}`，空时为 `{items: [], total: 0}`。历史列表另有 `nextCursor`，游标按稳定顺序和唯一 ID 计算，对调用者保持不透明。页面聚合中的内部数组直接返回。
 - 用类型化字段表达多形态数据。带 `kind` 的变体只承载当前类型对应的字段。可空引用使用 `anyOf: [{$ref}, {type: 'null'}]`，OpenAPI 子集约束见 [ADR 0006](../adr/0006-openapi-contract-and-toolchain.md) 和现行契约。
 
 ## 写入与业务状态
 
-- `PATCH` 区分未提交、显式 `null` 和具体值。缺省保持原值，允许清除的字段用 `null` 清除。仅将提交的业务字段参与字段修订冲突判定。幂等比较区分缺省和显式 `null`。规划与执行各有独立版本，见 [ADR 0011](../adr/0011-operation-record-and-field-revision.md)。
+- `PATCH` 区分未提交、显式 `null` 和具体值。缺省保持原值，允许清除的字段用 `null` 清除。普通字段以最后一次成功写入为准。受保护操作按各自契约判断版本或字段冲突。幂等比较区分缺省和显式 `null`。规划与执行各有独立版本，见 [ADR 0011](../adr/0011-operation-record-and-field-revision.md)。
 - 状态转换用明确的动作 operation，注明适用渠道、前置条件及是否需要 Web 确认。Service 在事务内处理状态转换、冲突、并发与重放。遵守契约声明的 `baseVersion`、`Idempotency-Key` 和本机设置操作例外。
 - 页面聚合应一次返回首屏和当前任务所需信息，完整历史按需读取。由后端计算各对象的 `allowedActions`、冲突、影响预览与字段差异来源。危险变更的预览与执行用对应请求数据，执行或确认时重新校验。
 - `202` 的业务数据提供类型化待确认变更及受控站内 `webPath`。待确认状态保持可读，直到用户在 Web 完成确认。

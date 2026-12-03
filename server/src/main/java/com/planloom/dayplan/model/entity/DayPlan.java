@@ -22,10 +22,11 @@ public class DayPlan {
     @TableId(type = IdType.INPUT)
     private Long id;
     private String businessDate;
-    private Long publishedDraftRevisionId;
     private Integer currentVersionNo;
     @Version
     private Long version;
     private Long publishedAt;
     private Long updatedAt;
+    private Boolean draftAiGenerated;
+    private Boolean draftWebEditedBeforePublish;
 }

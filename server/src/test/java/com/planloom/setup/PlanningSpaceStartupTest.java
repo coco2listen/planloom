@@ -1,6 +1,7 @@
 package com.planloom.setup;
 
 import com.planloom.PlanloomApplication;
+import com.planloom.config.SqliteDataSources;
 import com.planloom.setup.model.enums.RelocationMode;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
@@ -26,10 +27,13 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.SQLiteException;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -89,6 +93,7 @@ class PlanningSpaceStartupTest {
         execute(database, "UPDATE schedule_setting SET focus_minutes = 37 WHERE id=1");
         try (Session restarted = start(home, port)) {
             seen.add("重启 HTTP: " + restarted.status());
+            seen.add("重启后读写: " + restarted.createAndReadTask("新库重启后创建"));
             seen.add("分钟: " + query(database, "SELECT focus_minutes||'/'||rest_minutes FROM schedule_setting"));
             seen.add("初始写入: " + query(database, "SELECT count(*) FROM operation_record"
                 + " WHERE operation_type='PROVISION_PLANNING_SPACE'"));
@@ -100,6 +105,7 @@ class PlanningSpaceStartupTest {
             日界: 00:00
             配置写回: Planloom
             重启 HTTP: 200 UP
+            重启后读写: 201/新库重启后创建
             分钟: 37/10
             初始写入: 1
             """.strip());
@@ -164,6 +170,147 @@ class PlanningSpaceStartupTest {
                 0
                 [planloom.db]
                 """.strip());
+    }
+
+    @Test
+    void upgradesPublishedPlanHistoryBeforeServingTheDay() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("legacy-formal-plan"));
+        int port = config(home, workspace);
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-22T01:00:00Z"}
+            """);
+        Path oldDatabase = home.resolve("legacy-v19.db");
+        migrate(oldDatabase, "19");
+        seedLegacyFormalPlan(oldDatabase);
+        Path database = Files.copy(oldDatabase, workspace.resolve(DATABASE));
+        String planIdentity = """
+            SELECT id || '/' || business_date || '/' || published_at FROM day_plan WHERE id = 60
+            """;
+        String dayPath = "/api/days/2026-11-20";
+        List<String> observed = new ArrayList<>();
+        observed.add("旧计划: " + query(oldDatabase, planIdentity));
+        try (Session running = start(home, port)) {
+            observeLegacyDay(running, dayPath, observed);
+        }
+        observed.add("草稿对象: " + query(database, "SELECT count(*) FROM sqlite_schema WHERE name LIKE '%draft%'"));
+        observed.add("旧外键: " + query(database,
+            "SELECT count(*) FROM pragma_foreign_key_list('day_plan') WHERE \"table\" != 'business_day'"));
+        observed.add("剩余身份: " + query(database, "SELECT group_concat(id) FROM (SELECT id FROM plan_item ORDER BY id)"));
+        observed.add("剩余收据: " + query(database, "SELECT group_concat(resource_type) FROM idempotency_record"));
+        observed.add("发布审计: " + query(database, "SELECT operation_type FROM operation_record WHERE id = 4"));
+        observed.add("升级后: " + query(database, planIdentity));
+        observed.add("外键: " + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
+        observed.add("复合外键: " + rejectedWrite(database, """
+            INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
+            VALUES (180, 60, '2026-11-21', 3, 5, 1)
+            """));
+        observed.add("快照更新: " + rejectedWrite(database, """
+            UPDATE plan_version_item SET ai_reason = '改写' WHERE plan_item_id = 20
+            """));
+        observed.add("快照删除: " + rejectedWrite(database, "DELETE FROM plan_version_item WHERE plan_item_id = 20"));
+        seedDirectFormalPlan(database);
+        try (Session running = start(home, port)) {
+            observed.add("重启: " + running.status() + "/" + running.request(get(dayPath)).getResponse().getStatus());
+            observed.add("重启后读写: " + running.createAndReadTask("旧库升级后创建"));
+            JsonNode direct = running.data(running.request(get("/api/days/2026-11-21/plan-versions")))
+                .path("items").path(0);
+            observed.add("直接首版: " + direct.path("versionNo").asInt() + "/" + direct.path("origin").asString()
+                + "/" + direct.path("change").path("channel").asString() + "/"
+                + direct.path("draftOrigin").isMissingNode());
+        }
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            旧计划: 60/2026-11-20/1795168800000
+            日视图: 200/2026-11-20/2026-11-20T10:00:00Z/2
+            当前项: 21/true/COMPLETED/2026-11-20T13:00:00Z
+            执行时段: 3600 秒/81
+            未发布的日期: 0/0
+            版本: 2/PLAN_EDIT/WEB [21=null]
+            版本: 1/PUBLISHED_FROM_DRAFT/WEB/true/true [20="先做准备", 21=null]
+            草稿对象: 0
+            旧外键: 0
+            剩余身份: 20,21,25
+            剩余收据: PLAN
+            发布审计: PUBLISH_DRAFT
+            升级后: 60/2026-11-20/1795168800000
+            外键: 0
+            复合外键: SQLITE_CONSTRAINT_FOREIGNKEY
+            快照更新: SQLITE_CONSTRAINT_TRIGGER
+            快照删除: SQLITE_CONSTRAINT_TRIGGER
+            重启: 200 UP/200
+            重启后读写: 201/旧库升级后创建
+            直接首版: 1/CREATED_DIRECTLY/MCP/true
+            """.strip());
+    }
+
+    private static void observeLegacyDay(Session running, String dayPath, List<String> observed) throws Exception {
+        MvcResult response = running.request(get(dayPath));
+        JsonNode day = running.data(response);
+        JsonNode current = day.path("items").path(0);
+        JsonNode formal = day.path("formalPlan");
+        observed.add("日视图: " + response.getResponse().getStatus() + "/" + formal.path("businessDate").asString()
+            + "/" + formal.path("publishedAt").asString() + "/" + formal.path("versionNo").asInt());
+        observed.add("当前项: " + current.path("planItemId").asString() + "/"
+            + current.path("aiReason").isNull() + "/" + current.path("execution").path("status").asString()
+            + "/" + current.path("review").path("passedAt").asString());
+        JsonNode execution = current.path("execution");
+        observed.add("执行时段: " + execution.path("actualSeconds").asInt() + " 秒/"
+            + execution.path("segments").path(0).path("segmentId").asString());
+        JsonNode expired = running.data(running.request(get("/api/days/2026-11-21")));
+        JsonNode active = running.data(running.request(get("/api/days/2026-11-22")));
+        observed.add("未发布的日期: " + expired.path("items").size() + "/" + active.path("items").size());
+        JsonNode history = running.data(running.request(get(dayPath + "/plan-versions"))).path("items");
+        for (JsonNode version : history) {
+            JsonNode origin = version.path("draftOrigin");
+            observed.add("版本: " + version.path("versionNo").asInt() + "/" + version.path("origin").asString()
+                + "/" + version.path("change").path("channel").asString()
+                + (origin.isMissingNode() ? "" : "/" + origin.path("aiGenerated").asBoolean() + "/"
+                    + origin.path("webEditedBeforePublish").asBoolean())
+                + " " + version.path("items").valueStream().map(row -> row.path("planItemId").asString()
+                    + "=" + row.path("aiReason")).toList());
+        }
+    }
+
+    private static void seedLegacyFormalPlan(Path database) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database + "?foreign_keys=on")) {
+            ScriptUtils.executeSqlScript(connection, new ClassPathResource("legacy-formal-plan-v19.sql"));
+        }
+    }
+
+    private static void seedDirectFormalPlan(Path database) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database + "?foreign_keys=on");
+            Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+                VALUES (91, 'MCP', 'CREATE_FORMAL_PLAN', 1795179600000)
+                """);
+            statement.executeUpdate("""
+                UPDATE business_day SET published_at = 1795179600000 WHERE business_date = '2026-11-21'
+                """);
+            statement.executeUpdate("""
+                INSERT INTO day_plan (id, business_date, current_version_no, published_at, updated_at)
+                VALUES (92, '2026-11-21', 1, 1795179600000, 1795179600000)
+                """);
+            statement.executeUpdate("""
+                INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
+                VALUES (93, 92, '2026-11-21', 1, 91, 1795179600000)
+                """);
+        }
+    }
+
+    private static String rejectedWrite(Path database, String sql) throws SQLException {
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database + "?foreign_keys=on");
+            Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            try {
+                statement.executeUpdate(sql);
+                return "允许";
+            } catch (SQLiteException rejected) {
+                return rejected.getResultCode().name();
+            } finally {
+                connection.rollback();
+            }
+        }
     }
 
     @Test
@@ -243,6 +390,85 @@ class PlanningSpaceStartupTest {
             旧库: 1 备份: ok
             业务: 503 SERVICE_UNAVAILABLE
             """.strip());
+    }
+
+    @Test
+    void rollsBackDraftRetirementWhenForeignKeyCheckFails() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("broken-draft-retirement"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "19");
+        seedLegacyFormalPlan(database);
+        migrate(database, "20");
+        // 模拟旧库曾在关闭外键的连接中写入的坏数据。
+        execute(database, """
+            INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
+            VALUES (72, 99, '2026-11-20', 1, 5, 1)
+            """);
+        Path original = Files.copy(database, home.resolve("before-upgrade.db"));
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            Path backup = Path.of(state.path("backupPath").asString());
+            Path candidate = backup.resolveSibling("candidate").resolve(DATABASE);
+            observed.add(running.status() + " " + state.path("reason").asString());
+            observed.add("旧库字节未变: " + (Files.mismatch(database, original) == -1));
+            observed.add("备份: " + query(backup, "SELECT max(CAST(version AS INTEGER)) FROM flyway_schema_history")
+                + "/" + query(backup, "SELECT count(*) FROM draft"));
+            observed.add("候选: " + query(candidate, """
+                SELECT (SELECT count(*) FROM flyway_schema_history WHERE version = '21') || '/' ||
+                       (SELECT count(*) FROM draft) || '/' || (SELECT count(*) FROM draft_revision_item) || '/' ||
+                       (SELECT count(*) FROM idempotency_record WHERE resource_type = 'DRAFT') || '/' ||
+                       (SELECT published_draft_revision_id FROM day_plan WHERE id = 60)
+                """));
+            observed.add("业务: " + running.problem(running.request(get(TAGS))));
+        }
+        // 修复夹具中的坏行后，用同一规划空间重新启动升级。
+        execute(database, "DROP TRIGGER trg_plan_version_no_delete");
+        execute(database, "DELETE FROM plan_version WHERE id = 72");
+        execute(database, """
+            CREATE TRIGGER trg_plan_version_no_delete BEFORE DELETE ON plan_version
+            BEGIN SELECT RAISE(ABORT, 'SNAPSHOT_IMMUTABLE'); END;
+            """);
+        try (Session recovered = start(home, port)) {
+            observed.add("恢复: " + recovered.status()
+                + "/" + recovered.request(get("/api/days/2026-11-20")).getResponse().getStatus()
+                + "/" + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
+        }
+        observed.add("恢复目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED 规划空间数据库升级失败
+            旧库字节未变: true
+            备份: 20/4
+            候选: 0/4/8/1/41
+            业务: 503 SERVICE_UNAVAILABLE
+            恢复: 200 UP/200/0
+            恢复目录: [planloom.db]
+            """.strip());
+    }
+
+    @Test
+    void rejectsOldDatabaseWithChangedMigrationChecksum() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("invalid-checksum"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "19");
+        execute(database, "UPDATE flyway_schema_history SET checksum = checksum + 1 WHERE version = '19'");
+        Path original = Files.copy(database, home.resolve("invalid-checksum.db"));
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            assertThat(String.join("\n", running.status(), state.path("reason").asString(),
+                running.problem(running.request(get(TAGS))), "旧库字节未变: " + (Files.mismatch(database, original) == -1),
+                workspaceListing(workspace))).isEqualTo("""
+                    200 DEGRADED
+                    无法读取规划空间数据库或验证其结构
+                    503 SERVICE_UNAVAILABLE
+                    旧库字节未变: true
+                    [planloom.db]
+                    """.strip());
+        }
     }
 
     @Test
@@ -609,7 +835,7 @@ class PlanningSpaceStartupTest {
 
     private static void migrate(Path database, String version) {
         FluentConfiguration config =
-            Flyway.configure().dataSource("jdbc:sqlite:" + database, null, null).locations(MIGRATIONS);
+            Flyway.configure().dataSource(SqliteDataSources.writable(database)).locations(MIGRATIONS);
         if (version != null) {
             config.target(version);
         }
@@ -699,6 +925,15 @@ class PlanningSpaceStartupTest {
         String status() throws Exception {
             MvcResult response = request(get(HEALTH));
             return response.getResponse().getStatus() + " " + data(response).path("status").asString();
+        }
+
+        String createAndReadTask(String name) throws Exception {
+            ObjectNode input = json.createObjectNode().put("name", name);
+            MvcResult created = write(post("/api/tasks/independent").header("Idempotency-Key", "restart-write"),
+                json.writeValueAsString(input));
+            String taskId = data(created).required("taskId").asString();
+            JsonNode task = data(request(get("/api/tasks/" + taskId))).path("task");
+            return created.getResponse().getStatus() + "/" + task.path("name").asString();
         }
 
         String problem(MvcResult response) throws IOException {

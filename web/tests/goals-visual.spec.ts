@@ -47,7 +47,10 @@ test('从详情返回、浏览器后退和刷新都恢复原列表的查询、�
   const target = list.getByRole('link', { name: 'Java 目标 99', exact: true });
   const first = await list.getByRole('heading', { level: 2 }).first().innerText();
   await target.scrollIntoViewIfNeeded();
-  const scroll = await page.evaluate(() => window.scrollY);
+  // 点击可能再将链接滚入视口。以导航发生时的页面位置作为返回基准。
+  await target.evaluate(link => link.addEventListener('click', () => {
+    sessionStorage.setItem('test:goal-list-open-scroll', String(window.scrollY));
+  }, { capture: true, once: true }));
   const detail = page.getByRole('heading', { name: 'Java 目标 99', exact: true });
 
   async function restored() {
@@ -61,6 +64,7 @@ test('从详情返回、浏览器后退和刷新都恢复原列表的查询、�
 
   await target.click();
   await detail.waitFor();
+  const scroll = await page.evaluate(() => Number(sessionStorage.getItem('test:goal-list-open-scroll')));
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回目标列表', exact: true }).click();
   const returned = await restored();
   await page.reload();

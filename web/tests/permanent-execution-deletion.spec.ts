@@ -81,13 +81,11 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
   await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots) })
-  const draft = await data('PUT', '/days/' + businessDate + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', '/days/' + businessDate + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],
   }, mcp)
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
   await service.setClock(businessDate + 'T04:00:00Z')
-  return { ...session, activityTagId, id: draft.items[0].planItemId as string }
+  return { ...session, activityTagId, id: (await data('GET', '/days/' + businessDate)).items[0].planItemId as string }
 }
 
 test.describe('隔离业务时钟', () => {

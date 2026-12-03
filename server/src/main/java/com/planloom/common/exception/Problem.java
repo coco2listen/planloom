@@ -33,7 +33,6 @@ public final class Problem {
     private GraphViolation graphViolation;
     private VersionConflict versionConflict;
     private List<SegmentConflict> segmentConflicts;
-    private DraftChanged draftChanged;
     private List<SchedulingConflictVO> schedulingConflicts;
     private List<ExecutionFact> executionFacts;
     private List<PredecessorVO> executionDependencies;

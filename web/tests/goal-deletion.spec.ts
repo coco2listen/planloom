@@ -1,3 +1,4 @@
+import type { PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
@@ -184,69 +185,43 @@ test('专属子任务的外部强制依赖阻断删除，处理后重新预览�
   }, null, 2) + '\n').toMatchSnapshot('goal-deletion-external-reference.json');
 });
 
-test('只阻断仍可审核的草稿引用，区分被移除计划项、续留的共享计划项和历史正式计划', async ({ page, service }) => {
-  const { createGoal, createTask, data, mcp, request } = await goalTestSession(page, service);
-  const target = (await createGoal({ name: '草稿引用的目标' })).goal.goal;
-  const other = (await createGoal({ name: '共享目标' })).goal.goal;
-  const path = '/goals/' + target.goalId;
-  const preview = () => data('POST', path + '/deletion-preview');
-  const remove = (basis: string) => request('DELETE', path + '?' + new URLSearchParams({
-    baseVersion: String(target.version), previewBasis: basis,
-  }));
+test('移出正式计划项后，历史仍阻断任务永久删除并保留 AI 安排理由', async ({ page, service }) => {
+  const { createTask, data, mcp, request } = await goalTestSession(page, service);
   const tags = (await data('GET', '/activity-tags')).items;
-  const study = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
   await data('PUT', '/schedule/template', {
-    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: study, fixedOccupied: false }], weekdayOverrides: [],
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
   });
-  const planned = await createTask({ name: '草稿专属任务', attributions: [{ goalId: target.goalId }], activityTagId: study });
-  const omitted = await createTask({ name: '草稿未安排专属任务', attributions: [{ goalId: target.goalId }], activityTagId: study });
-  const shared = await createTask({ name: '草稿共享任务', attributions: [{ goalId: target.goalId }, { goalId: other.goalId }], activityTagId: study });
-  const before = await preview();
+  const name = '历史引用的任务';
+  const taskId = await createTask({ name, activityTagId });
   const date = '2026-11-20';
-  const item = (taskId: string, start: string, end: string, businessDate = date) => ({ kind: 'TASK', taskId, activityTagId: study, aiReason: null,
-    timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } } });
-  const draftPath = '/days/' + date + '/draft';
-  const draft = await data('PUT', draftPath, { draftId: null, baseDraftVersion: null, aiSummary: null, items: [item(planned, '09:00', '10:00'), item(shared, '10:30', '11:00')],
-    unscheduledTasks: [{ taskId: omitted, reason: '下次安排' }] }, mcp);
-  const blocked = await preview();
-  const stale = await remove(before.previewBasis);
-  const refused = await remove(blocked.previewBasis);
-  const readback = await data('GET', draftPath);
-  const unchanged = [
-    (await data('GET', path)).goal.name, (await data('GET', '/tasks/' + planned)).task.name,
-    readback.items.map((row: { title: string }) => row.title), readback.aiRationale.unscheduledTasks.map((row: { name: string }) => row.name),
-  ];
-  const scheduledItem = draft.items.find((row: { task: { taskId: string } }) => row.task.taskId === planned);
-  const updated = await data('DELETE', '/drafts/' + draft.draftId + '/items/' + scheduledItem.planItemId
-    + '?baseDraftVersion=' + draft.draftVersion);
-  const afterItemRemoved = await preview();
-  const replaced = await data('PUT', draftPath, { draftId: draft.draftId, baseDraftVersion: updated.draftVersion,
-    aiSummary: null, items: [item(planned, '09:00', '10:00')], unscheduledTasks: [] }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: replaced.draftVersion });
-  await service.setClock('2026-11-22T04:00:00Z');
-  const afterPublication = await preview();
-  const formal = await data('GET', '/days/' + date);
-  const later = '2026-11-23';
-  const laterDraftPath = '/days/' + later + '/draft';
-  await data('PUT', laterDraftPath, { draftId: null, baseDraftVersion: null, aiSummary: null,
-    items: [item(planned, '09:00', '10:00', later)], unscheduledTasks: [] }, mcp);
-  const activeLater = await preview();
-  await service.setClock('2026-11-24T04:00:00Z');
-  const expired = await data('GET', laterDraftPath);
-  const afterExpiration = await preview();
-  const deleted = await remove(afterExpiration.previewBasis);
-  const retainedDraft = await data('GET', laterDraftPath);
-  const blockerDetails = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
-    row.draftTaskReferences?.map(reference => [reference.task.name, reference.businessDate,
-      reference.draftId === draft.draftId, reference.planItemId === scheduledItem.planItemId])]);
-  expect(JSON.stringify({ before: before.deletable, stale: [stale.status, stale.body.code],
-    blocked: [blocked.deletable, blockerDetails(blocked.blockers), refused.status, refused.body.code,
-      blockerDetails(refused.body.deletionBlockers)], unchanged,
-    afterItemRemoved: [afterItemRemoved.deletable, blockerDetails(afterItemRemoved.blockers)],
-    afterPublication: [afterPublication.deletable, blockerDetails(afterPublication.blockers), formal.items.map((row: { title: string }) => row.title)],
-    afterExpiration: [activeLater.deletable, expired.expired, afterExpiration.deletable, blockerDetails(afterExpiration.blockers),
-      deleted.status, deleted.body.code, retainedDraft.expired, retainedDraft.items.map((row: { title: string }) => row.title)],
-  }, null, 2) + '\n').toMatchSnapshot('goal-deletion-active-draft-reference.json');
+  const plan = '/days/' + date;
+  const task = '/tasks/' + taskId;
+  const preview = () => data('POST', task + '/deletion-preview');
+  const before = await preview();
+  const aiReason = '优先执行「' + name + '」。';
+  await data('POST', plan + '/plan', { items: [{
+    kind: 'TASK', taskId, activityTagId, aiReason,
+    timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' } },
+  }] }, mcp);
+  const current = await preview();
+  const { items: [item] } = await data('GET', plan);
+  await data('DELETE', '/plan-items/' + item.planItemId + '?basePlanVersion=' + item.planVersion);
+  const after = await preview();
+  const remove = await request('DELETE', task + '?' + new URLSearchParams({
+    baseVersion: '0', previewBasis: after.previewBasis,
+  }));
+  const versions: PlanVersionPageVO = await data('GET', plan + '/plan-versions');
+  const blockers = (rows: DeletionBlocker[]) => rows.map(row => [row.kind, row.count, row.dates]);
+  expect(JSON.stringify({
+    before: before.deletable,
+    current: [current.deletable, blockers(current.blockers)],
+    after: [after.deletable, blockers(after.blockers)],
+    deletion: [remove.status, remove.body.code, (await data('GET', task)).task.name],
+    residue: after.residue.matches.map((row: { entityType: string; field: string; snippet: string }) =>
+      [row.entityType, row.field.split(' · 修订 ')[0], row.snippet]),
+    versions: versions.items.map(row => [row.versionNo, row.items.map(value => [value.title, value.aiReason])]),
+  }, null, 2) + '\n').toMatchSnapshot('task-deletion-formal-history.json');
 });
 
 test('目标与专属任务树退出当前工作，共享树及既有独立任务继续排程', async ({ page, service }) => {
@@ -304,10 +279,13 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
     request('PATCH', path, { baseVersion: 0, name: '改旧目标' }, mcp),
     request('PATCH', '/tasks/' + exclusive, { baseVersion: 0, name: '改旧任务' }, mcp),
     request('PATCH', '/milestones/' + route.milestones[0].milestoneId, { baseVersion: 0, name: '改旧节点' }, mcp)]);
-  const rejected = await request('PUT', '/days/2026-11-20/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
-    unscheduledTasks: [{ taskId: exclusiveChild, reason: '不能再次使用' }],
-  }, mcp);
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: study, fixedOccupied: false }], weekdayOverrides: [],
+  });
+  const rejected = await request('POST', '/days/2026-11-20/plan', { items: [{
+    kind: 'TASK', taskId: exclusiveChild, activityTagId: study, aiReason: null,
+    timeRange: { start: { local: '2026-11-20T09:00' }, end: { local: '2026-11-20T10:00' } },
+  }] }, mcp);
   const currentIds = [shared, sharedChild, unrelated, formerlyAttributed, originalIndependent];
   const available = await Promise.all(currentIds.map(taskId => request('GET', '/tasks/' + taskId, undefined, mcp)));
   expect(JSON.stringify({
