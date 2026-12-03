@@ -109,10 +109,9 @@ test('实时读回更新未编辑字段并保留输入，只保存本次编辑',
     let receivedRead!: () => void
     const startedRead = new Promise<void>(resolve => { receivedRead = resolve })
     await page.route('**/api' + path, async route => {
-      const response = await route.fetch()
       receivedRead()
       await holdRead
-      await route.fulfill({ response })
+      await route.continue()
     }, { times: 1 })
     await write({ estimatedMinutes: 60 })
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
