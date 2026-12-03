@@ -48,6 +48,5 @@ export const createPlanItemSchema = z.object({
 });
 
 export const updatePlanItemSchema = z.object({
-  basePlanVersion: version,
   timeRange: timeRangeSchema,
 });

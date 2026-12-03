@@ -1,6 +1,6 @@
 ---
 name: plan-tomorrow
-description: 在 Planloom 中规划下一个业务日期。用户要筛选明天推进或续排的任务、权衡到期复习、按作息预览或确认保存明天的首份正式安排时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。作息例外和复习达标的入口属于 Web 导航帮助，直接依据 MCP 工具说明回答。长期目标与阶段路线的规划交给 Goal Planning。
+description: 在 Planloom 中规划下一个业务日期。用户要筛选明天推进或续排的任务、权衡到期复习、按作息预览、确认保存明天的首份正式安排，或调整明天的正式计划项时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。作息例外和复习达标的入口属于 Web 导航帮助，直接依据 MCP 工具说明回答。长期目标与阶段路线的规划交给 Goal Planning。
 ---
 
 # Plan Tomorrow
@@ -12,7 +12,7 @@ description: 在 Planloom 中规划下一个业务日期。用户要筛选明天
 1. 只查看已有事实时直接用 Planloom MCP 的读取工具。只要求挑选明天的任务时，到选定事项为止。「先给我看看怎么排」「别保存」只做只读预览。要求调整今天的计划时，停止本流程，保持请求指向今天，不把它转为明天的安排。
 2. 本次规划的第一项 Planloom 操作是在 `planloom` MCP 服务器调用 `get_health`。工具未注册时提示用户用「安装 AI 集成.command」为当前客户端安装 Planloom MCP。`SERVICE_UNAVAILABLE` 时提示用户执行 `planloom start`，由用户启动后再继续。`DEGRADED` 时说明数据库不可用，停止业务调用。其他预检失败按实际原因说明。只在服务正常时继续。所有业务对象 ID 按工具 schema 传十进制字符串。
 3. 调用 `get_business_day_settings`。用 `currentBusinessDay.businessDate` 读取今天，用 `nextBusinessDay.businessDate` 作为唯一的规划和保存日期。使用目标业务日期的业务时区与实际起止时刻安排跨午夜时段。具体日历日期与下一个业务日期不一致时，说明日界及日期差异。用户明确改为安排下一业务日期后，才按新请求继续。
-4. 用 `nextBusinessDay.businessDate` 作为参数 `businessDate` 调用 `get_day_plan`，等结果返回后再读取该日有效作息。已有 `formalPlan` 时，说明当天已有正式计划，只在对话中给出调整建议。能在 Web 做的局部调整由用户通过当天的日计划入口 `/day/<业务日期>` 完成。
+4. 用 `nextBusinessDay.businessDate` 作为参数 `businessDate` 调用 `get_day_plan`，等结果返回后再读取该日有效作息。已有 `formalPlan` 且用户要调整指定计划项时，按第 6 节处理。
 
 ## 2. 读今天的事实和明天的约束
 
@@ -51,3 +51,11 @@ description: 在 Planloom 中规划下一个业务日期。用户要筛选明天
 2. 目标日期无正式计划时，调用 `create_day_plan`，提交业务日期、一次新写入专用的 UUID `requestId` 和完整 `items`。为每项传简短的 `aiReason`，无理由时传 `null`。开始和结束的 `local` 使用业务时区的 `YYYY-MM-DDTHH:mm`，涉及夏令时重复时刻时另传已确认的 `offsetMinutes`。成功回执给出计划标识、版本 1 和操作标识。用 `get_day_plan` 核对当前内容，并提供日计划入口 `/day/<业务日期>`。
 3. `PLAN_ALREADY_PUBLISHED` 时读回现有正式计划。遇到 `DATE_NOT_OPEN` 时重读业务日期设置；不同日期的安排需另行确认。排程失败时用 `schedulingConflicts` 及返回原因说明受影响的安排，修订后重新确认，再用新的 `requestId` 提交。
 4. 超时或结果待核实时，用 `get_create_day_plan_result` 提交同一日期、`requestId` 和 `items` 核实。结果为 `null` 时，可以在业务条件仍满足的情况下用完全相同的请求重试。服务不可用时按预检说明处理，恢复后先核实原请求。
+
+## 6. 调整明天的正式计划项
+
+- 只调整 `nextBusinessDay.businessDate`。用户要求改今天时，说明 Plan Tomorrow 的日期范围后结束本次写入。不要将今天的请求改写成明天。只要求看方案时，给出对话预览。
+- 从 `get_day_plan` 的最新正式计划定位指定项。用户说「把阅读移到 10 点」等明确指令时，直接调用 `apply_plan_item_change`。有同名项、时间不明确或改动会牵连其他未获授权的计划项时，只讨论待决定的事项。
+- 移动（`MOVE`）提交该项的 `planItemId` 和新的完整 `timeRange`。排入（`ADD`）提交活动标签、时段、已有任务或当前到期复习轮次的引用，以及安排理由 `aiReason`（无理由时为 `null`）。移出（`REMOVE`）提交指定的 `planItemId` 和最新读到的 `basePlanVersion`，使用正式计划的 `planVersion`。一项明确改动对应一个新的 `requestId`。涉及整天重排时，先展示整组差异供用户确认。
+- 成功后说明已保存的改动和版本，并给出 `/day/<业务日期>`。回执的 `versionNo` 为空表示时段已有相同安排。结果待核实时，用原 `businessDate`、`change` 和 `requestId` 调用 `read_plan_item_change_result`。需要重试时复用原参数，再用 `get_day_plan` 核对当前安排。
+- 服务拒绝时说明具体原因。时段锁定、执行事实或复习达标阻止改动时保留该项。版本冲突时读回指定计划项，向用户说明已发生的变化；时段、作息或任务资格不允许时，只讨论合法的可选调整。日期变化时重读业务日期。

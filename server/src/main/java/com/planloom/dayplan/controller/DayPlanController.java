@@ -1,6 +1,7 @@
 package com.planloom.dayplan.controller;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
@@ -10,6 +11,7 @@ import com.planloom.config.SecurityConfig;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.PublishDraftDTO;
 import com.planloom.dayplan.model.dto.RejectDraftDTO;
 import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
@@ -23,6 +25,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import com.planloom.dayplan.service.BreakTimerService;
@@ -434,6 +437,46 @@ public class DayPlanController {
         return Result.success(saved == null ? null : saved.body());
     }
 
+    /** 调整下一业务日期正式计划中的指定计划项。 */
+    @McpTool(value = "apply_plan_item_change", mcpOnly = true)
+    @Operation(summary = "调整明天的正式计划项",
+        description = "MCP only. Add, move or remove one item from the next business date's formal plan. Uses the"
+            + " latest plan, preserves unrelated changes and saves one version for an actual change. Remove checks"
+            + " the specified item's time range revision since basePlanVersion and rejects execution facts or a"
+            + " review pass. Replay returns the original receipt.")
+    @PostMapping("/days/{businessDate}/plan-item-changes")
+    public Result<PlanItemChangeReceiptVO> applyPlanItemChange(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody PlanItemChangeDTO input) {
+
+        require(true);
+        return planItemChangeReceipt(service.applyPlanItemChange(date, key, input));
+    }
+
+    /** 用原请求核实单项变更的结果。 */
+    @McpTool(value = "read_plan_item_change_result", mcpOnly = true)
+    @Operation(summary = "核实正式计划单项变更结果",
+        description = "MCP only. Read the original receipt using the same date, change and key. Returns null when"
+            + " no matching request has committed; never applies the change.")
+    @PostMapping("/days/{businessDate}/plan-item-changes/result")
+    public Result<PlanItemChangeReceiptVO> readPlanItemChangeResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody PlanItemChangeDTO input) {
+
+        require(true);
+        return planItemChangeReceipt(service.readPlanItemChangeResult(date, key, input));
+    }
+
+    private Result<PlanItemChangeReceiptVO> planItemChangeReceipt(Receipt<PlanItemChangeReceiptVO> receipt) {
+        if (receipt == null) {
+            return Result.success(null);
+        }
+        response.setHeader(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()));
+        return Result.success(receipt.body());
+    }
+
     /**
      * 新增正式计划项、初始化执行层并保存新的计划版本。
      *
@@ -459,17 +502,17 @@ public class DayPlanController {
     }
 
     /**
-     * 按基准版本校验正式计划项时段，实际修改时保存新版本。
+     * 根据最新正式计划修改计划项时段，实际修改时保存新版本。
      *
      * @param item 计划项标识
      * @param key 客户端提交的幂等键
-     * @param input 计划基准版本和新时段
+     * @param input 新时段及可选的旧客户端基准版本
      * @return 封装计划项的成功响应
-     * @throws BusinessException 调用渠道不允许、计划项不存在、计划已冻结、基准版本冲突或时段无效时
+     * @throws BusinessException 调用渠道不允许、计划项不存在、计划已冻结、时段已锁定或时段无效时
      */
     @Operation(
         summary = "修改正式计划项时段",
-        description = "Plan-layer local adjustment with version checks by planItemId. A move of an"
+        description = "Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an"
             + " ordinary task with an unfinished direct predecessor is rejected with"
             + " SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID,"
             + " including a review item. Once an execution segment is recorded, the planned range is locked.")
