@@ -7,7 +7,9 @@ import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.model.enums.OperationChannel;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.AuditService.ReplayRecord;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.WriteReceipt;
 import com.planloom.common.exception.BusinessException;
@@ -33,6 +35,11 @@ import com.planloom.dayplan.mapper.PlanVersionItemMapper;
 import com.planloom.dayplan.mapper.PlanVersionMapper;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO.AddPlanItemChangeDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO.MovePlanItemChangeDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO.RemovePlanItemChangeDTO;
+import com.planloom.dayplan.model.dto.PlanItemPlacementDTO;
 import com.planloom.dayplan.model.dto.PublishDraftDTO;
 import com.planloom.dayplan.model.dto.RejectDraftDTO;
 import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
@@ -94,6 +101,7 @@ import com.planloom.dayplan.model.vo.FreeSlotVO;
 import com.planloom.dayplan.model.vo.OccupationConflictDetailVO;
 import com.planloom.dayplan.model.vo.PlanItemBlockedActionVO;
 import com.planloom.dayplan.model.vo.PlanItemHintsVO;
+import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionChangeVO;
 import com.planloom.dayplan.model.vo.PlanVersionDraftOriginVO;
@@ -208,6 +216,7 @@ public class DayPlanServiceImpl implements DayPlanService {
      * 正式计划项幂等记录使用的资源类型。
      */
     private static final String ITEM = "PLAN_ITEM";
+    private static final String APPLY_PLAN_ITEM_CHANGE = "applyPlanItemChange";
     private static final String CREATE_PLAN_ITEM = "createPlanItem";
     private static final String UPDATE_PLAN_ITEM = "updatePlanItem";
     private static final String DELETE_PLAN_ITEM = "deletePlanItem";
@@ -759,6 +768,121 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
+    public Receipt<PlanItemChangeReceiptVO> applyPlanItemChange(LocalDate date, String key, PlanItemChangeDTO request) {
+        WriteReceipt receipt = new WriteReceipt(audit, key, APPLY_PLAN_ITEM_CHANGE, true, request, date);
+        return receipt.write(record -> planItemChangeReceipt(date, record), () -> {
+            Instant now = clock.instant();
+            DayPlan plan = requireTomorrowPlan(date, now);
+            Map<Long, Item> items = byId(currentItems(plan));
+            PlannedItemChange change = stagePlanItemChange(plan, date, items, request);
+            change.applyTo(items);
+            List<Item> finalItems = List.copyOf(items.values());
+            validateFormalItemChanges(date, finalItems, List.of(change));
+            long operationId = receipt.operation(now);
+            Integer versionNo = null;
+            if (change.applied()) {
+                initializeAddedItem(date, change, now);
+                advancePlan(plan, finalItems, operationId, now);
+                auditItemTimeRange(plan, change, operationId);
+                versionNo = plan.getCurrentVersionNo() + 1;
+            }
+            return receipt.save(200, ITEM, change.id(), operationId, now,
+                new Receipt<>(operationId, new PlanItemChangeReceiptVO(text(plan.getId()), text(change.id()), versionNo)));
+        }).body();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(LocalDate date, String key, PlanItemChangeDTO request) {
+        WriteReceipt receipt = new WriteReceipt(audit, key, APPLY_PLAN_ITEM_CHANGE, true, request, date);
+        Replay<Receipt<PlanItemChangeReceiptVO>> saved = receipt.replay(record -> planItemChangeReceipt(date, record));
+        return saved == null ? null : saved.body();
+    }
+
+    private Receipt<PlanItemChangeReceiptVO> planItemChangeReceipt(LocalDate date, ReplayRecord record) {
+        DayPlan plan = mapper.plan(date.toString());
+        PlanVersion version = planVersions.selectOne(Wrappers.<PlanVersion>query()
+            .eq("day_plan_id", plan.getId()).eq("operation_id", record.operationId()));
+        return new Receipt<>(record.operationId(), new PlanItemChangeReceiptVO(
+            text(plan.getId()), text(record.resourceId()), version == null ? null : version.getVersionNo()));
+    }
+
+    private DayPlan requireTomorrowPlan(LocalDate date, Instant now) {
+        if (!date.equals(days.currentDate(now).plusDays(1))) {
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, DATE_NOT_OPEN, "只能调整下一业务日期的正式计划");
+        }
+        return requireWritablePlan(mapper.plan(date.toString()));
+    }
+
+    private PlannedItemChange stagePlanItemChange(DayPlan plan, LocalDate date, Map<Long, Item> items,
+        PlanItemChangeDTO request) {
+        return switch (request) {
+            case AddPlanItemChangeDTO add -> new PlannedItemChange(null, placeItem(date, nextId(), add.item()));
+            case MovePlanItemChangeDTO move -> {
+                long itemId = id(move.planItemId());
+                Item old = requireCurrentItem(items.get(itemId));
+                yield new PlannedItemChange(old, moveItem(old, requireItemIdentity(itemId), move.timeRange(), days.day(date)));
+            }
+            case RemovePlanItemChangeDTO remove -> {
+                Item old = requireCurrentItem(items.get(id(remove.planItemId())));
+                requireRemovablePlanItem(plan, old, remove.basePlanVersion());
+                yield new PlannedItemChange(old, null);
+            }
+        };
+    }
+
+    private void validateFormalItemChanges(LocalDate date, List<Item> finalItems, List<PlannedItemChange> changes) {
+        List<Item> placed = changes.stream().filter(PlannedItemChange::applied)
+            .map(PlannedItemChange::after).filter(Objects::nonNull).toList();
+        if (placed.isEmpty()) {
+            return;
+        }
+        EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
+        rejectFixedOverlaps(placed, effective);
+        Set<String> affected = placed.stream().map(item -> text(item.planItemId())).collect(Collectors.toSet());
+        List<SchedulingConflictVO> violations = conflicts(finalItems, effective, lookupTags(finalItems),
+            historicalTaskFacts(finalItems), planningFacts(finalItems, date), true).stream()
+            .filter(conflict -> conflict.planItemIds().stream().anyMatch(affected::contains))
+            .toList();
+        if (!violations.isEmpty()) {
+            throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, violations);
+        }
+    }
+
+    private void initializeAddedItem(LocalDate date, PlannedItemChange change, Instant now) {
+        if (change.before() == null) {
+            planItems.insert(new PlanItem(change.id(), date.toString(), now.toEpochMilli(), false));
+            execution.initialize(change.id(), now);
+        }
+    }
+
+    private void auditItemTimeRange(DayPlan plan, PlannedItemChange change, long operationId) {
+        if (change.after() != null) {
+            TimeRange prior = change.before() == null ? null : range(change.before());
+            audit.revision(operationId, ITEM, change.id(), plan.getVersion() + 1, "timeRange", prior, range(change.after()));
+        }
+    }
+
+    private record PlannedItemChange(Item before, Item after) {
+        private long id() {
+            return after == null ? before.planItemId() : after.planItemId();
+        }
+
+        private boolean applied() {
+            return !Objects.equals(before, after);
+        }
+
+        private void applyTo(Map<Long, Item> items) {
+            if (after == null) {
+                items.remove(id());
+            } else {
+                items.put(id(), after);
+            }
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = RuntimeException.class)
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request) {
         WriteReceipt receipt = new WriteReceipt(audit, key, CREATE_PLAN_ITEM, false, request, date);
         return receipt.write(record -> item(record.resourceId()), () -> {
@@ -766,15 +890,13 @@ public class DayPlanServiceImpl implements DayPlanService {
             if (request.basePlanVersion() > plan.getVersion()) {
                 throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "计划版本不存在");
             }
-            ReviewRoundKey review = reviewKey(request.review());
-            Long taskId = newItemTask(date, request.kind(), request.taskId(), review);
-            if (taskId != null && !taskQuery.referencesExist(Set.of(taskId))) {
-                throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
-            }
             Instant now = clock.instant();
             long id = newIdentity(date, now);
-            Item item = checkedNewItem(date, id, request.kind(), request.activityTagId(), request.timeRange(), taskId,
-                review, schedule.effectiveDay(date));
+            PlanItemPlacementDTO placement = new PlanItemPlacementDTO(
+                request.kind(), request.activityTagId(), request.taskId(), request.review(), request.timeRange(), null);
+            Item item = placeItem(date, id, placement);
+            rejectFixedOverlaps(List.of(item), schedule.effectiveDay(date));
+            rejectUnmetDependencies(item);
             List<Item> items = new ArrayList<>(currentItems(plan));
             items.add(item);
             long operationId = receipt.operation(now);
@@ -795,28 +917,11 @@ public class DayPlanServiceImpl implements DayPlanService {
             List<Item> items = currentItems(plan);
             Item old = requirePlanItem(items, id);
             Day day = days.day(LocalDate.parse(plan.getBusinessDate()));
-            TimeRange range = resolve(request.timeRange(), day);
-            Item changed = new Item(
-                id,
-                old.activityTagId(),
-                millis(range.startAt()),
-                millis(range.endAt()),
-                old.lifeTitle(),
-                old.aiReason(),
-                old.kind(),
-                old.taskId(),
-                old.review());
+            Item changed = moveItem(old, identity, request.timeRange(), day);
             boolean applied = !old.equals(changed);
-            if (applied && identity.isTimeRangeLocked()) {
-                throw error(HttpStatus.CONFLICT, PLAN_ITEM_TIME_RANGE_LOCKED, "已开始执行，原定时段已锁定");
-            }
-            validateReviewRange(old.kind(), range, day);
-            checkPlanFields(plan, id, request.basePlanVersion(), old, changed, false);
+            checkKnownPlanVersion(plan, request.basePlanVersion());
             rejectFixedOverlaps(List.of(changed), schedule.effectiveDay(day.date()));
             if (applied) {
-                if (changed.kind() == PlanItemKind.REVIEW && !taskQuery.referencesExist(Set.of(changed.taskId()))) {
-                    throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
-                }
                 rejectUnmetDependencies(changed);
             }
             Instant now = clock.instant();
@@ -842,17 +947,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             DayPlan plan = requireWritablePlan(itemPlan(requireItemIdentity(id)));
             List<Item> items = currentItems(plan);
             Item old = requirePlanItem(items, id);
-            checkPlanFields(plan, id, base, old, null, true);
-            List<ExecutionFact> facts = execution.facts(id);
-            boolean carriesReviewPass = old.review() != null && reviewPasses.planItems(Set.of(id)).containsKey(id);
-            if (!facts.isEmpty() || carriesReviewPass) {
-                String detail = carriesReviewPass ? "请先撤销达标，再删除计划项" : "计划项已有执行事实";
-                throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, detail, problem -> {
-                    if (!facts.isEmpty()) {
-                        problem.setExecutionFacts(facts);
-                    }
-                });
-            }
+            requireRemovablePlanItem(plan, old, base);
             Instant now = clock.instant();
             long operationId = receipt.operation(now);
             List<Item> remaining = items.stream().filter(item -> item.planItemId() != id).toList();
@@ -865,6 +960,50 @@ public class DayPlanServiceImpl implements DayPlanService {
                 now,
                 summary(mapper.selectById(plan.getId()), remaining));
         });
+    }
+
+    private Item placeItem(LocalDate date, long itemId, PlanItemPlacementDTO placement) {
+        ReviewRoundKey review = reviewKey(placement.review());
+        Long task = newItemTask(date, placement.kind(), placement.taskId(), review);
+        if (task != null && !taskQuery.referencesExist(Set.of(task))) {
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务不存在");
+        }
+        return newItem(itemId, availableTag(placement.activityTagId(), placement.kind()), placement.timeRange(),
+            placement.aiReason(), days.day(date), placement.kind(), task, review);
+    }
+
+    private Item moveItem(Item old, PlanItem identity, TimeRangeDTO requested, Day day) {
+        TimeRange range = resolve(requested, day);
+        Item changed = new Item(old.planItemId(), old.activityTagId(), millis(range.startAt()), millis(range.endAt()),
+            old.lifeTitle(), old.aiReason(), old.kind(), old.taskId(), old.review());
+        boolean applied = !old.equals(changed);
+        if (applied && identity.isTimeRangeLocked()) {
+            throw error(HttpStatus.CONFLICT, PLAN_ITEM_TIME_RANGE_LOCKED, "已开始执行，原定时段已锁定");
+        }
+        validateReviewRange(old.kind(), range, day);
+        if (applied && changed.taskId() != null && !taskQuery.referencesExist(Set.of(changed.taskId()))) {
+            throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
+        }
+        return changed;
+    }
+
+    private void requireRemovablePlanItem(DayPlan plan, Item old, long base) {
+        long id = old.planItemId();
+        checkKnownPlanVersion(plan, base);
+        audit.source(ITEM, id, "timeRange", base).ifPresent(change -> {
+            throw fieldConflict(plan.getVersion(),
+                List.of(conflictField("timeRange", timeField(old), null, change, true)), true);
+        });
+        List<ExecutionFact> facts = execution.facts(id);
+        boolean carriesReviewPass = old.review() != null && reviewPasses.planItems(Set.of(id)).containsKey(id);
+        if (!facts.isEmpty() || carriesReviewPass) {
+            String detail = carriesReviewPass ? "请先撤销达标，再删除计划项" : "计划项已有执行事实";
+            throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, detail, problem -> {
+                if (!facts.isEmpty()) {
+                problem.setExecutionFacts(facts);
+                }
+            });
+        }
     }
 
     @Override
@@ -1594,16 +1733,10 @@ public class DayPlanServiceImpl implements DayPlanService {
             .collect(Collectors.toMap(ItemSnapshot::revisionId, ItemSnapshot::item));
     }
 
-    private void checkPlanFields(DayPlan plan, long id, long base, Item item, Item proposed, boolean delete) {
-        if (base > plan.getVersion()) {
+    private static void checkKnownPlanVersion(DayPlan plan, Long base) {
+        if (base != null && base > plan.getVersion()) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "计划版本不存在");
         }
-        audit.source(ITEM, id, "timeRange", base).ifPresent(change -> {
-            throw fieldConflict(
-                plan.getVersion(),
-                List.of(conflictField("timeRange", timeField(item), timeField(proposed), change, delete)),
-                delete);
-        });
     }
 
     private FieldValue tagField(Item item) {
@@ -2181,8 +2314,14 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static Item requirePlanItem(List<Item> items, long id) {
-        return items.stream().filter(item -> item.planItemId() == id).findFirst()
-            .orElseThrow(() -> error(HttpStatus.CONFLICT, PLAN_ITEM_NOT_IN_CURRENT_PLAN, "计划项不在当前正式计划"));
+        return requireCurrentItem(items.stream().filter(item -> item.planItemId() == id).findFirst().orElse(null));
+    }
+
+    private static Item requireCurrentItem(Item item) {
+        if (item == null) {
+            throw error(HttpStatus.CONFLICT, PLAN_ITEM_NOT_IN_CURRENT_PLAN, "计划项不在当前正式计划");
+        }
+        return item;
     }
 
     private long newIdentity(LocalDate date, Instant now) {

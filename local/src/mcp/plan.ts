@@ -1,9 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { PlanloomError, requestPlanloom } from "./http.js";
+import { invalidResponse, PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
-import { registerWriteTool } from "./write.js";
+import { registerWriteTool, requestId } from "./write.js";
 
 const actions = z.array(text);
 const timestampRange = { startAt: timestamp, endAt: timestamp };
@@ -29,9 +29,22 @@ const localTime = z.strictObject({
   local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
+const plannedTime = z.strictObject({ start: localTime, end: localTime });
+const planItemChangeInput = z.strictObject({
+  businessDate: date, requestId,
+  change: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("ADD"), item: z.strictObject({
+      kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
+      timeRange: plannedTime, aiReason: text.max(2000).nullable().optional(),
+    }) }),
+    z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
+    z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
+  ]),
+});
+const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
 const draftItemInput = z.strictObject({
   planItemId: id.optional(), kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
-  timeRange: z.strictObject({ start: localTime, end: localTime }), aiReason: text.max(2000).nullable(),
+  timeRange: plannedTime, aiReason: text.max(2000).nullable(),
 });
 const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
 const scheduledItem = z.looseObject({
@@ -160,6 +173,27 @@ export function registerPlanTools(server: McpServer) {
     request: ({ businessDate, ...body }) => ({
       method: "PUT", path: `/api/days/${businessDate}/draft`, body, responses: { 200: draft, 201: draft },
     }),
+  });
+  registerWriteTool(server, "apply_plan_item_change", {
+    description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. Use the same requestId with identical input to replay the original receipt.",
+    inputSchema: planItemChangeInput,
+    request: ({ businessDate, requestId, change }) => ({
+      method: "POST", path: `/api/days/${businessDate}/plan-item-changes`, body: change,
+      headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt },
+    }),
+  });
+  registerPlanloomTool(server, "read_plan_item_change_result", {
+    description: "Look up the committed receipt with the original businessDate, change and requestId. Returns null if the request has not committed. Does not apply the change.",
+    inputSchema: planItemChangeInput,
+  }, true, async ({ businessDate, requestId, change }, signal) => {
+    const { status, data, headers } = await requestPlanloom({
+      method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, body: change,
+      headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() }, signal,
+    });
+    if (data === null) return null;
+    const operationId = id.safeParse(headers.get("Operation-Id"));
+    if (!operationId.success) throw invalidResponse(status);
+    return { ...data, operationId: operationId.data };
   });
   registerPlanloomTool(server, "get_effective_schedule", {
     description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. Adjust one date's routine on its Planloom Web day plan at /day/<businessDate>.",

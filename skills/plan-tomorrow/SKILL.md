@@ -1,6 +1,6 @@
 ---
 name: plan-tomorrow
-description: 在 Planloom 中规划下一个业务日期。用户要筛选明天推进或续排的任务、权衡到期复习、按作息预览或生成安排，或调整明天的草稿时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。作息例外、草稿发布和复习达标的入口属于 Web 导航帮助，直接依据 MCP 工具说明回答。长期目标与阶段路线的规划交给 Goal Planning。
+description: 在 Planloom 中规划下一个业务日期。用户要筛选明天推进或续排的任务、权衡到期复习、按作息预览或生成安排，或调整明天的正式计划项时使用。只查看已保存的计划、复盘、作息或到期轮次时直接查询 MCP。作息例外、草稿发布和复习达标的入口属于 Web 导航帮助，直接依据 MCP 工具说明回答。长期目标与阶段路线的规划交给 Goal Planning。
 ---
 
 # Plan Tomorrow
@@ -12,7 +12,7 @@ description: 在 Planloom 中规划下一个业务日期。用户要筛选明天
 1. 只查看已有事实时直接用 Planloom MCP 的读取工具。只要求挑选明天的任务时，到选定事项为止。「先给我看看怎么排」「别保存」只给预览。「帮我安排明天」在必要裁决结束后保存首份草稿；「出候选」「暂不发布」允许保存候选草稿，发布需在 Web 另行操作。已有草稿按第 5 节确认差异。
 2. 本次规划的第一项 Planloom 操作是在 `planloom` MCP 服务器调用 `get_health`。工具未注册时提示用户用「安装 AI 集成.command」为当前客户端安装 Planloom MCP。`SERVICE_UNAVAILABLE` 时提示用户执行 `planloom start`，由用户启动后再继续。`DEGRADED` 时说明数据库不可用，停止业务调用。其他预检失败按实际原因说明。只在服务正常时继续。所有业务对象 ID 按工具 schema 传十进制字符串。
 3. 调用 `get_business_day_settings`。用 `currentBusinessDay.businessDate` 读取今天，用 `nextBusinessDay.businessDate` 作为唯一的草稿日期。使用目标业务日期的业务时区与实际起止时刻安排跨午夜时段。用户给出的具体日历日期和下一个业务日期不一致时，说明差异，待用户确认要安排下一个业务日期后再继续。
-4. 用 `nextBusinessDay.businessDate` 作为参数 `businessDate` 调用 `get_day_plan`，等结果返回后再读取该日有效作息。已有 `formalPlan` 时，说明当天已有正式计划，只在对话中给出调整建议。能在 Web 做的局部调整由用户通过当天的日计划入口 `/day/<业务日期>` 完成。
+4. 用 `nextBusinessDay.businessDate` 作为参数 `businessDate` 调用 `get_day_plan`，等结果返回后再读取该日有效作息。已有 `formalPlan` 且用户只要求调整指定计划项时，按第 6 节处理。
 
 ## 2. 读今天的事实和明天的约束
 
@@ -56,3 +56,12 @@ description: 在 Planloom 中规划下一个业务日期。用户要筛选明天
    - `FIXED_OCCUPATION_OVERLAP` 时读取 `schedulingConflicts`，指出被占用的固定时段并说明本次草稿未保存。调整到可用时段；会改变用户已确认取舍时，先取得确认再提交。
    - `SCHEDULING_CONFLICTS` 时读响应中的 `schedulingConflicts`，说明涉及的计划项与冲突，再按实际时段、预算、依赖、固定活动或休息规则修订。`TASK_NOT_SCHEDULABLE` 时重读任务状态和归属。会改变用户已确认取舍的修订须重新征得同意。没有可提交方案时保留草稿现状，报告未保存。
    - 超时或结果待核实时，用 `get_draft`、`list_draft_revisions` 以及需要的 `get_day_plan` 核对目标日期、计划项与修订结果，再决定能否继续。服务不可用时沿用预检指引，停止当次写入。恢复后先核对状态再决定是否提交。
+
+
+## 6. 调整明天的正式计划项
+
+- 只调整 `nextBusinessDay.businessDate`。用户要求改今天时，说明 Plan Tomorrow 的日期范围后结束本次写入。不要将今天的请求改写成明天。只要求看方案时，给出对话预览。
+- 从 `get_day_plan` 的最新正式计划定位指定项。用户已点名对象并明确要保存的改动时，直接调用 `apply_plan_item_change`。有同名项、时间不明确或改动会牵连其他未获授权的计划项时，只讨论待决定的事项。
+- 移动（`MOVE`）提交该项的 `planItemId` 和新的完整 `timeRange`。排入（`ADD`）提交活动标签、时段和已有任务或当前到期复习轮次的引用。移出（`REMOVE`）提交指定的 `planItemId` 和最新读到的 `basePlanVersion`，使用正式计划的 `planVersion`。一项明确改动对应一个新的 `requestId`。涉及整天重排时，先展示整组差异供用户确认。
+- 成功后说明已保存的改动和版本，并给出 `/day/<业务日期>`。回执的 `versionNo` 为空表示时段已有相同安排。结果待核实时，用原 `businessDate`、`change` 和 `requestId` 调用 `read_plan_item_change_result`。需要重试时复用原参数，再用 `get_day_plan` 核对当前安排。
+- 服务拒绝时说明具体原因。时段锁定、执行事实或复习达标阻止改动时保留该项。版本冲突时读回指定计划项，向用户说明已发生的变化；时段、作息或任务资格不允许时，只讨论合法的可选调整。日期变化时重读业务日期。

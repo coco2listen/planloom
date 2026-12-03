@@ -911,8 +911,8 @@ class DayPlanContractTest {
             published: 201/201 version=1 items=1
             deferred boundary: 200/SCHEDULED/2026-11-21
             published item: 用餐/NOT_STARTED
-            plan writes: 200/200/409 field=timeRange/WEB
-            frozen: 409/PLAN_LAYER_FROZEN total=2 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
+            plan writes: 200/200/200
+            frozen: 409/PLAN_LAYER_FROZEN total=3 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
             draft history: 2 rejected=请重新安排
             """);
     }
@@ -992,6 +992,164 @@ class DayPlanContractTest {
                 publication rows after retry: [1, 1, 1, 2, 1, 1, 2]
                 draft status: PUBLISHED
                 """);
+    }
+
+    @Test
+    void mcpMoveAndWebMovesUseLatestPlanAndReplayOriginalReceipt() throws Exception {
+        String tag = enableAndConfigure();
+        JsonNode draft = lifeDraft(tag);
+        String reading = draft.path(ITEMS).path(0).path("planItemId").asString();
+        write(post("/api/drafts/" + draft.path("draftId").asString() + "/publish"),
+            "publish", "{\"baseDraftVersion\":0}", false);
+        Reply added = write(post(DAY + "/plan-items"), "add-walk", """
+            {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+            """.formatted(tag, range("15:00", "16:00")), false);
+        String walking = added.data().path("planItemId").asString();
+        String changes = DAY + "/plan-item-changes";
+        String move = """
+            {"kind":"MOVE","planItemId":"%s","timeRange":%s}
+            """.formatted(reading, range("11:00", "12:00"));
+        Reply pending = write(post(changes + "/result"), "move-reading", move, true);
+        Reply moved = write(post(changes), "move-reading", move, true);
+        Reply movedOther = write(patch("/api/plan-items/" + walking), "move-walk",
+            "{\"timeRange\":" + range("17:00", "18:00") + "}", false);
+        JsonNode both = read(get(DAY)).data().path(ITEMS);
+        Reply movedAgain = write(patch("/api/plan-items/" + reading), "move-reading-web",
+            "{\"basePlanVersion\":1,\"timeRange\":" + range("12:00", "13:00") + "}", false);
+        Reply replay = write(post(changes), "move-reading", move, true);
+        Reply checked = write(post(changes + "/result"), "move-reading", move, true);
+        Reply noChange = write(post(changes), "move-reading-same", """
+            {"kind":"MOVE","planItemId":"%s","timeRange":%s}
+            """.formatted(reading, range("12:00", "13:00")), true);
+        JsonNode versions = read(get(DAY + "/plan-versions")).data();
+        JsonNode current = read(get(DAY)).data().path(ITEMS);
+        assertThat(String.join("\n",
+            "uncommitted: " + pending.status() + "/" + pending.data(),
+            "MCP: " + moved.status() + "/v" + moved.data().path("versionNo").asInt(),
+            "Web: " + movedOther.status() + "/" + movedAgain.status(),
+            "both: " + itemStarts(both),
+            "replay: " + replay.status() + "/" + replay.data().equals(moved.data()) + "/"
+                + java.util.Objects.equals(replay.operationId(), moved.operationId()),
+            "receipt: " + checked.status() + "/" + checked.data().equals(moved.data()) + "/"
+                + java.util.Objects.equals(checked.operationId(), moved.operationId()),
+            "no-op: " + noChange.status() + "/" + noChange.data().path("versionNo"),
+            "versions: " + versions.path("total").asInt(),
+            "latest: " + itemStarts(current)) + "\n").isEqualTo("""
+                uncommitted: 200/null
+                MCP: 200/v3
+                Web: 200/200
+                both: [11:00, 17:00]
+                replay: 200/true/true
+                receipt: 200/true/true
+                no-op: 200/null
+                versions: 5
+                latest: [12:00, 17:00]
+                """);
+    }
+
+    private static List<String> itemStarts(JsonNode items) {
+        List<String> times = new ArrayList<>();
+        items.forEach(item -> times.add(clockTime(item.path("timeRange").path("startAt"))));
+        return times;
+    }
+
+    @Test
+    void mcpChangesEnforceSchedulingDateAndProtectedRemovalAgainstLatestFacts() throws Exception {
+        String study = tagId("STUDY");
+        String review = tagId("REVIEW");
+        saveTemplate(List.of(slot("04:00", "12:00", study, false), slot("12:00", "14:00", review, false),
+            slot("14:00", "15:00", study, true), slot("15:00", "04:00", study, false)));
+        String firstDraft = write(put(DRAFT), "empty-schedule", AI_EMPTY, true).data().path("draftId").asString();
+        write(post("/api/drafts/" + firstDraft + "/publish"), "publish-guard", "{\"baseDraftVersion\":0}", false);
+        String task = createDraftTask("可排程", study);
+        String paused = createDraftTask("已暂停", study);
+        write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
+        String dependent = write(post("/api/tasks"), "dependent", """
+            {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s"}]}
+            """.formatted(study, task), true).data().path("taskId").asString();
+        String reviewTask = write(post("/api/tasks"), "review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}",
+            true).data().path("taskId").asString();
+        String sequence = completeForReview(reviewTask);
+
+        String changes = DAY + "/plan-item-changes";
+        String addTask = placement("TASK", study, task, "", "09:00", "10:00");
+        Reply date = write(post("/api/days/2026-11-19/plan-item-changes"), "wrong-date", addTask, true);
+        Reply pausedAdd = write(post(changes), "paused", placement("TASK", study, paused, "", "10:00", "11:00"), true);
+        Reply dependencyAdd = write(post(changes), "blocked", placement("TASK", study, dependent, "", "10:00", "11:00"),
+            true);
+        Reply fixed = write(post(changes), "fixed", placement("TASK", study, task, "", "14:00", "15:00"), true);
+        String reviewRef = ",\"review\":{\"reviewSequenceId\":\"" + sequence + "\",\"round\":%d}";
+        Reply laterReview = write(post(changes), "later-review",
+            placement("REVIEW", review, reviewTask, reviewRef.formatted(2), "12:00", "13:00"), true);
+        Reply added = write(post(changes), "add-task", addTask, true);
+        String plannedTask = added.data().path("planItemId").asString();
+        Reply addedReview = write(post(changes), "add-review",
+            placement("REVIEW", review, reviewTask, reviewRef.formatted(1), "12:00", "13:00"), true);
+        String plannedReview = addedReview.data().path("planItemId").asString();
+        String move = """
+            {"kind":"MOVE","planItemId":"%s","timeRange":%s}
+            """.formatted(plannedTask, range("10:00", "11:00"));
+        write(post(changes), "initial-move", move, true);
+        Reply outdated = write(post(changes), "outdated-remove", removal(plannedTask, 2), true);
+        Reply note = write(patch("/api/plan-items/" + plannedTask + "/execution"), "note",
+            "{\"baseVersion\":0,\"note\":\"有执行事实\"}", false);
+        int afterNote = read(get(DAY + "/plan-versions")).data().path("total").asInt();
+        Reply refusedNote = write(post(changes), "remove-with-note", removal(plannedTask, 3), true);
+
+        clock(caseHome(), "2026-11-20T10:10:00Z");
+        Reply started = write(post("/api/plan-items/" + plannedTask + "/timer"), "timer", "{\"baseVersion\":1}", false);
+        Reply pass = write(post("/api/review-sequences/" + sequence + "/rounds/1/pass"), "pass",
+            "{\"baseVersion\":0,\"carrier\":{\"planItemId\":\"" + plannedReview + "\"}}", false);
+        // 以次日计划入口检查已存在的锁定和达标记录，模拟时钟设回执行前的业务日期。
+        clock(caseHome(), "2026-11-19T12:00:00Z");
+        Reply locked = write(post(changes), "locked", """
+            {"kind":"MOVE","planItemId":"%s","timeRange":%s}
+            """.formatted(plannedTask, range("11:00", "11:30")), true);
+        Reply refusedPass = write(post(changes), "remove-passed-review", removal(plannedReview, 3), true);
+        JsonNode current = read(get(DAY)).data();
+        assertThat(String.join("\n",
+            "wrong date: " + outcome(date),
+            "paused: " + outcome(pausedAdd) + "/" + pausedAdd.body().path("schedulingConflicts").path(0)
+                .path("notSchedulable").path("reason").asString(),
+            "dependency: " + outcome(dependencyAdd) + "/" + dependencyAdd.body().path("schedulingConflicts").path(0)
+                .path("type").asString(),
+            "fixed: " + outcome(fixed),
+            "review: " + outcome(laterReview) + "/" + addedReview.status(),
+            "stale removal: " + outcome(outdated),
+            "note: " + note.status() + "/versions=" + afterNote,
+            "protected note: " + outcome(refusedNote) + "/" + refusedNote.body().path("executionFacts").path(0).asString(),
+            "locked: " + started.status() + "/" + outcome(locked),
+            "passed: " + pass.status() + "/" + outcome(refusedPass) + "/" + refusedPass.body().path("detail").asString(),
+            "latest: v" + current.path("formalPlan").path("versionNo").asInt()
+                + " " + itemStarts(current.path(ITEMS))) + "\n").isEqualTo("""
+                    wrong date: 422/DATE_NOT_OPEN
+                    paused: 422/SCHEDULING_CONFLICTS/TASK_PAUSED
+                    dependency: 422/SCHEDULING_CONFLICTS/DEPENDENCY_UNMET
+                    fixed: 422/FIXED_OCCUPATION_OVERLAP
+                    review: 422/REFERENCE_INVALID/200
+                    stale removal: 409/VERSION_CONFLICT
+                    note: 200/versions=4
+                    protected note: 409/PLAN_ITEM_HAS_EXECUTION_FACTS/NOTE
+                    locked: 201/409/PLAN_ITEM_TIME_RANGE_LOCKED
+                    passed: 201/409/PLAN_ITEM_HAS_EXECUTION_FACTS/请先撤销达标，再删除计划项
+                    latest: v4 [10:00, 12:00]
+                    """);
+    }
+
+    private static String placement(String kind, String tag, String task, String review, String start, String end) {
+        return """
+            {"kind":"ADD","item":{"kind":"%s","activityTagId":"%s","taskId":"%s","timeRange":%s%s}}
+            """.formatted(kind, tag, task, range(start, end), review);
+    }
+
+    private static String removal(String item, int base) {
+        return """
+            {"kind":"REMOVE","planItemId":"%s","basePlanVersion":%d}
+            """.formatted(item, base);
+    }
+
+    private static String outcome(Reply reply) {
+        return reply.status() + "/" + reply.body().path("code").asString();
     }
 
     @Test
@@ -1182,18 +1340,16 @@ class DayPlanContractTest {
             "{\"basePlanVersion\":0,\"timeRange\":" + range("11:00", "12:00") + "}", false);
         Reply noop = write(patch(itemPath), "noop",
             "{\"basePlanVersion\":1,\"timeRange\":" + range("11:00", "12:00") + "}", false);
-        Reply conflict = write(patch(itemPath), "concurrent",
+        Reply concurrent = write(patch(itemPath), "concurrent",
             "{\"basePlanVersion\":0,\"timeRange\":" + range("12:00", "13:00") + "}", false);
-        JsonNode field = conflict.body().path("versionConflict").path("fields").path(0);
-        observations.add("plan writes: " + moved.status() + "/" + noop.status() + "/" + conflict.status()
-            + " field=" + field.path("field").asString() + "/" + field.path("lastChange").path("channel").asString());
+        observations.add("plan writes: " + moved.status() + "/" + noop.status() + "/" + concurrent.status());
 
         clock(caseHome(), "2026-11-21T12:00:00Z");
         Reply frozen = write(patch(itemPath), "frozen",
             "{\"basePlanVersion\":1,\"timeRange\":" + range("12:00", "13:00") + "}", false);
         JsonNode versions = read(get(DAY + "/plan-versions")).data();
         JsonNode latest = versions.path(ITEMS).path(0);
-        JsonNode first = versions.path(ITEMS).path(1);
+        JsonNode first = versions.path(ITEMS).path(2);
         observations.add("frozen: " + frozen.status() + "/" + frozen.body().path("code").asString()
             + " total=" + versions.path("total").asInt() + " final=" + latest.path("isFinal").asBoolean()
             + " change=" + latest.path("changes").path(0).path("kind").asString()
@@ -1574,7 +1730,8 @@ class DayPlanContractTest {
                 servlet.setServletPath(servlet.getRequestURI());
                 return servlet;
             })).andReturn();
-        return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()));
+        return new Reply(result.getResponse().getStatus(), json.readTree(result.getResponse().getContentAsByteArray()),
+            result.getResponse().getHeader("Operation-Id"));
     }
 
     private Path caseHome() {
@@ -1606,7 +1763,7 @@ class DayPlanContractTest {
      * @author silas
      * @since 2026-11-20
      */
-    private record Reply(int status, JsonNode body) {
+    private record Reply(int status, JsonNode body, String operationId) {
         JsonNode data() {
             return body.path("data");
         }

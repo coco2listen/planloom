@@ -298,12 +298,12 @@ export function DayPlanPage({ date }: { date: string }) {
     let savedItemId: string | undefined;
     let committed = false;
     let prepared: { key: string; write: PlanItemWrite } | undefined;
-    let basePlanVersion = item?.planVersion ?? formalPlan.planVersion;
+    const basePlanVersion = formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     function prepare(input: DayFields, key: string) {
       const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
       if (item) {
-        prepared = { key, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ basePlanVersion, timeRange }) } };
+        prepared = { key, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ timeRange }) } };
         return;
       }
       const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
@@ -348,12 +348,7 @@ export function DayPlanPage({ date }: { date: string }) {
           target.focus();
         }
       },
-      resolveConflict: async (problem) => {
-        await refresh();
-        if (!problem.versionConflict) return false;
-        basePlanVersion = problem.versionConflict.currentVersion;
-        return true;
-      },
+      refreshAfterConflict: true,
     });
   }
 

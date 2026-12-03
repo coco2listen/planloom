@@ -1,8 +1,10 @@
 package com.planloom.dayplan.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.PublishDraftDTO;
 import com.planloom.dayplan.model.dto.RejectDraftDTO;
 import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
@@ -15,6 +17,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.Instant;
@@ -197,6 +200,13 @@ public interface DayPlanService {
      * @throws com.planloom.common.exception.BusinessException 计划不存在、已冻结、基准版本不存在或计划项数据无效时
      */
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request);
+
+    /** 向下一个业务日期的正式计划提交单项变更。 */
+    public Receipt<PlanItemChangeReceiptVO> applyPlanItemChange(LocalDate date, String key, PlanItemChangeDTO request);
+
+    /** 核实原幂等请求是否已经提交并读回原版本。 */
+    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(
+        LocalDate date, String key, PlanItemChangeDTO request);
 
     /**
      * 按基准版本校验正式计划项时段，实际修改时保存新版本。

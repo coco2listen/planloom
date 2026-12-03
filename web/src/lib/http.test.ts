@@ -148,7 +148,7 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         () => previewTaskCompletion('23', 0),
         () => previewTaskCompletionUndo('23', 0),
         () => repetitionSettingsWrite.receipt({ baseVersion: 0 }, headers),
-        () => updatePlanItem('25').receipt({ basePlanVersion: 0, timeRange: {
+        () => updatePlanItem('25').receipt({ timeRange: {
           start: { local: '2026-11-19T08:00' }, end: { local: '2026-11-19T09:00' },
         } }, headers),
       ].map(send => ({ send, writes: false })),
