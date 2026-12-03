@@ -1,6 +1,7 @@
 package com.planloom.execution.service.impl;
 
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.model.dto.VersionedActionDTO;
@@ -49,10 +50,10 @@ public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWrite
     }
 
     @Override
-    public DayPlanItemVO updateDisposition(long id, String key, UpdateDispositionDTO request) {
+    public Receipt<DayPlanItemVO> updateDisposition(long id, String key, UpdateDispositionDTO request) {
         Instant now = clock.instant();
-        execution.updatePlanItemDisposition(id, key, request, now);
-        return plans.item(id, true, now);
+        long operationId = execution.updatePlanItemDisposition(id, key, request, now);
+        return new Receipt<>(operationId, plans.item(id, true, now));
     }
 
     @Override

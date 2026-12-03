@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -18,7 +17,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 @Builder
 @Jacksonized
 public record UpdateDispositionDTO(
-    @NotNull @Min(0L) Long baseVersion,
+    @Min(0L) Long baseVersion,
     JsonNullable<@Valid DispositionDTO> disposition) {
     /**
      * @return 请求是否提供处置意愿字段，包含显式 null

@@ -10,6 +10,17 @@
         ORDER BY r.entity_version DESC, r.id DESC
         LIMIT 1
     </select>
+    <select id="latestFieldSources" resultType="com.planloom.audit.mapper.AuditMapper$FieldSource">
+        SELECT entity_id, operation_id
+        FROM (
+            SELECT entity_id, operation_id,
+                   ROW_NUMBER() OVER (PARTITION BY entity_id ORDER BY entity_version DESC, id DESC) AS position
+            FROM field_revision
+            WHERE entity_type = #{type} AND field_name = #{field}
+              AND entity_id IN (SELECT value FROM json_each(#{ids}))
+        )
+        WHERE position = 1
+    </select>
     <select id="countRevisionVersions" resultType="long">
         SELECT COUNT(DISTINCT entity_version) FROM field_revision
         WHERE entity_type = #{type} AND entity_id = #{id}
