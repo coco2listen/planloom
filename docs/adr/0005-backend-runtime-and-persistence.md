@@ -6,17 +6,17 @@
 
 > 已被取代：本段「运行期初始化」的决定已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代（服务启动时自动建库，删除 `/setup` 与 `NOT_INITIALIZED`，读写分池路由保留）。以下保留原决策供追溯。
 
-服务启动时用户可能尚未完成 `/setup`，此时没有数据库。决定：Spring `AbstractRoutingDataSource` 作为唯一 `DataSource` bean，`/setup` 前没有实际目标，关闭 Boot 的 Flyway 自动配置；`/setup` 用不经路由的独立数据源建库并执行 Flyway，成功后才设置路由目标并开放业务 API，全程不重启 Spring Boot。未初始化时业务请求返回 HTTP 409 `NOT_INITIALIZED`。该方案已由探针在真实 SQLite 文件与正式迁移上实测成立，因此不引入 `dynamic-datasource-spring-boot4-starter`。
+服务启动时用户可能尚未完成 `/setup`，此时没有数据库。决定：Spring `AbstractRoutingDataSource` 作为唯一 `DataSource` bean，`/setup` 前没有实际目标。项目直接依赖 `flyway-core`，由应用显式管理迁移；`/setup` 用不经路由的独立数据源建库并执行 Flyway，成功后才设置路由目标并开放业务 API，全程不重启 Spring Boot。未初始化时业务请求返回 HTTP 409 `NOT_INITIALIZED`。该方案已由探针在真实 SQLite 文件与正式迁移上实测成立，因此不引入 `dynamic-datasource-spring-boot4-starter`。
 
 ## Consequences
 
 - 写事务使用 `transactionMode=IMMEDIATE`，开始时即取得写锁，避免 DEFERRED 事务读升级写时立即失败的 `SQLITE_BUSY`（探针实测 0 ms 失败，不受 `busy_timeout` 约束）。每个连接都带 WAL、外键约束与 `busy_timeout`。
 - 读写分池：只读事务进入带 `PRAGMA query_only=ON` 的读池，写事务进入写池。默认路由无法区分只读事务（取连接时只读标志尚未设置），因此用自定义 `DataSourceTransactionManager` 在 `doBegin` 前后传递 `definition.isReadOnly()`，路由键优先读它。不采用 `LazyConnectionDataSourceProxy`：它在 `SQLITE_BUSY` 之后泄漏池连接，连续发生会耗尽连接池。
 - `SQLITE_BUSY` 使 `BEGIN IMMEDIATE` 失败后，连接会保持 `autoCommit=false` 却无活动事务，被 Hikari 交给下一个借用者，随后提交报 `cannot commit - no transaction is active`。Hikari 须配置 `exceptionOverrideClassName`，对 `SQLITE_BUSY` 返回 `MUST_EVICT`（实现类上写 `@java.lang.Override`，因该接口内嵌枚举 `Override` 会遮蔽 `java.lang.Override`）。
-- [草稿退役](https://github.com/coco2listen/planloom/issues/50)后，只有正式计划版本列表使用 `PaginationInnerInterceptor`（`DbType.SQLITE`）及 `mybatis-plus-jsqlparser`。按[存储清理票据](https://github.com/coco2listen/planloom/issues/51)，该列表将改用按计划 ID、排他游标、版本倒序和绑定的 SQLite `LIMIT` 查询，并移除分页插件与依赖。乐观锁用 `OptimisticLockerInnerInterceptor` 与 `@Version`；`insert` 不回填数据库默认值，实体的 `version` 须初始化为 0 或重新查询。
+- 正式计划版本列表按计划 ID 筛选，以排他游标按版本倒序读取，并绑定 SQLite `LIMIT` 参数。乐观锁用 `OptimisticLockerInnerInterceptor` 与 `@Version`；`insert` 不回填数据库默认值，实体的 `version` 须初始化为 0 或重新查询。
 - （已被取代：`NotInitializedException` 随运行期初始化删除，见 [ADR 0015](0015-planning-space-auto-provisioning.md)）异常翻译须遍历 cause 链：经 MyBatis 与 `@Transactional` 后 `NotInitializedException` 会被包装，只看顶层异常会漏判。
 - 构建须显式选定 JDK 25（Maven Toolchains 或固定入口）：本机 jenv shim 的 `mvn` 会无视 `JAVA_HOME` 使用 JDK 21。JVM 启动参数加 `--enable-native-access=ALL-UNNAMED`，否则 Java 25 加载 `sqlite-jdbc` 本地库时输出警告；launchd plist 须同步（[ADR 0008](0008-local-service-launchd-and-request-protection.md)）。
-- 若以后引入 `spring-boot-starter-flyway`，须排除 `FlywayAutoConfiguration`；该排除写法 **Unverified**。
+- 检查规划空间兼容性时用只读连接校验已应用迁移的校验和。Flyway 的 `migrate()` 写入前也会校验，升级后再检查数据库完整性、外键和必要配置。
 - 语义匹配时优先使用 Hutool（至少 `hutool-core`），替换前核对空值、时间和边界行为；其余按需使用 JDK 或 Spring 的现成能力。样板成员使用 Lombok 或 record。
 - 常规 CRUD、存在性和计数使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 - **Unverified**：进程被杀或断电时迁移中途的恢复、SQL 迁移中途失败后的重试；更高并发与更长事务下 `SQLITE_BUSY` 的频率；启动时已存在 `planloom.db` 的自动激活流程（交给后端第一个切片设计；已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 的启动时幂等建库取代）。

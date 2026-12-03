@@ -30,7 +30,6 @@ public final class RoutingDataSource extends AbstractRoutingDataSource implement
 
     public RoutingDataSource() {
         super.setTargetDataSources(Map.of());
-        super.setLenientFallback(false);
     }
 
     /**

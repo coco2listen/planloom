@@ -1,6 +1,7 @@
 package com.planloom.setup;
 
 import com.planloom.PlanloomApplication;
+import com.planloom.config.SqliteDataSources;
 import com.planloom.setup.model.enums.RelocationMode;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
@@ -92,6 +93,7 @@ class PlanningSpaceStartupTest {
         execute(database, "UPDATE schedule_setting SET focus_minutes = 37 WHERE id=1");
         try (Session restarted = start(home, port)) {
             seen.add("重启 HTTP: " + restarted.status());
+            seen.add("重启后读写: " + restarted.createAndReadTask("新库重启后创建"));
             seen.add("分钟: " + query(database, "SELECT focus_minutes||'/'||rest_minutes FROM schedule_setting"));
             seen.add("初始写入: " + query(database, "SELECT count(*) FROM operation_record"
                 + " WHERE operation_type='PROVISION_PLANNING_SPACE'"));
@@ -103,6 +105,7 @@ class PlanningSpaceStartupTest {
             日界: 00:00
             配置写回: Planloom
             重启 HTTP: 200 UP
+            重启后读写: 201/新库重启后创建
             分钟: 37/10
             初始写入: 1
             """.strip());
@@ -174,6 +177,9 @@ class PlanningSpaceStartupTest {
         Path home = home();
         Path workspace = Files.createDirectory(home.resolve("legacy-formal-plan"));
         int port = config(home, workspace);
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-22T01:00:00Z"}
+            """);
         Path oldDatabase = home.resolve("legacy-v19.db");
         migrate(oldDatabase, "19");
         seedLegacyFormalPlan(oldDatabase);
@@ -194,6 +200,12 @@ class PlanningSpaceStartupTest {
             observed.add("当前项: " + current.path("planItemId").asString() + "/"
                 + current.path("aiReason").isNull() + "/" + current.path("execution").path("status").asString()
                 + "/" + current.path("review").path("passedAt").asString());
+            JsonNode execution = current.path("execution");
+            observed.add("执行时段: " + execution.path("actualSeconds").asInt() + " 秒/"
+                + execution.path("segments").path(0).path("segmentId").asString());
+            JsonNode expired = running.data(running.request(get("/api/days/2026-11-21")));
+            JsonNode active = running.data(running.request(get("/api/days/2026-11-22")));
+            observed.add("未发布的日期: " + expired.path("items").size() + "/" + active.path("items").size());
             JsonNode history = running.data(running.request(get(dayPath + "/plan-versions"))).path("items");
             for (JsonNode version : history) {
                 JsonNode origin = version.path("draftOrigin");
@@ -205,6 +217,12 @@ class PlanningSpaceStartupTest {
                         + "=" + row.path("aiReason")).toList());
             }
         }
+        observed.add("草稿对象: " + query(database, "SELECT count(*) FROM sqlite_schema WHERE name LIKE '%draft%'"));
+        observed.add("旧外键: " + query(database,
+            "SELECT count(*) FROM pragma_foreign_key_list('day_plan') WHERE \"table\" != 'business_day'"));
+        observed.add("剩余身份: " + query(database, "SELECT group_concat(id) FROM (SELECT id FROM plan_item ORDER BY id)"));
+        observed.add("剩余收据: " + query(database, "SELECT group_concat(resource_type) FROM idempotency_record"));
+        observed.add("发布审计: " + query(database, "SELECT operation_type FROM operation_record WHERE id = 4"));
         observed.add("升级后: " + query(database, planIdentity));
         observed.add("外键: " + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
         observed.add("复合外键: " + rejectedWrite(database, """
@@ -218,6 +236,7 @@ class PlanningSpaceStartupTest {
         seedDirectFormalPlan(database);
         try (Session running = start(home, port)) {
             observed.add("重启: " + running.status() + "/" + running.request(get(dayPath)).getResponse().getStatus());
+            observed.add("重启后读写: " + running.createAndReadTask("旧库升级后创建"));
             JsonNode direct = running.data(running.request(get("/api/days/2026-11-21/plan-versions")))
                 .path("items").path(0);
             observed.add("直接首版: " + direct.path("versionNo").asInt() + "/" + direct.path("origin").asString()
@@ -228,14 +247,22 @@ class PlanningSpaceStartupTest {
             旧计划: 60/2026-11-20/1795168800000
             日视图: 200/2026-11-20/2026-11-20T10:00:00Z/2
             当前项: 21/true/COMPLETED/2026-11-20T13:00:00Z
+            执行时段: 3600 秒/81
+            未发布的日期: 0/0
             版本: 2/PLAN_EDIT/WEB [21=null]
             版本: 1/PUBLISHED_FROM_DRAFT/WEB/true/true [20="先做准备", 21=null]
+            草稿对象: 0
+            旧外键: 0
+            剩余身份: 20,21,25
+            剩余收据: PLAN
+            发布审计: PUBLISH_DRAFT
             升级后: 60/2026-11-20/1795168800000
             外键: 0
             复合外键: SQLITE_CONSTRAINT_FOREIGNKEY
             快照更新: SQLITE_CONSTRAINT_TRIGGER
             快照删除: SQLITE_CONSTRAINT_TRIGGER
             重启: 200 UP/200
+            重启后读写: 201/旧库升级后创建
             直接首版: 1/CREATED_DIRECTLY/MCP/true
             """.strip());
     }
@@ -243,57 +270,82 @@ class PlanningSpaceStartupTest {
     private static void seedLegacyFormalPlan(Path database) throws SQLException {
         try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database + "?foreign_keys=on");
             Statement statement = connection.createStatement()) {
-            String fixture = """
-                INSERT INTO operation_record (id, channel, operation_type, occurred_at)
-                VALUES (1, 'SYSTEM', 'PROVISION_PLANNING_SPACE', 1), (2, 'MCP', 'REPLACE_DRAFT', 2),
-                       (3, 'WEB', 'UPDATE_DRAFT_ITEM', 3), (4, 'WEB', 'PUBLISH_DRAFT', 1795168800000),
-                       (5, 'WEB', 'DELETE_PLAN_ITEM', 1795172400000),
-                       (6, 'WEB', 'CONFIRM_REVIEW_PASS', 1795179600000);
-                INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id,
-                    created_at) VALUES (7, '2026-11-20', '00:00', 'UTC', 1, 1);
-                INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time,
-                    day_boundary_setting_id, published_at)
-                VALUES ('2026-11-20', 1795132800000, 1795219200000, 'UTC', '00:00', 7, 1795168800000),
-                       ('2026-11-21', 1795219200000, 1795305600000, 'UTC', '00:00', 7, NULL);
-                INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
-                VALUES (8, '旧休闲标签', 'LIFE', 'rest', 1, 1), (9, '旧学习标签', 'TASK', 'study', 1, 1);
-                INSERT INTO task (id, name, created_at, updated_at) VALUES (10, '旧复习任务', 1, 1);
-                INSERT INTO review_sequence (id, task_id, base_business_date, interval_days_1,
-                    interval_days_2, interval_days_3, interval_days_4, interval_days_5, created_at, updated_at)
-                VALUES (11, 10, '2026-11-20', 1, 3, 7, 14, 30, 1, 1);
-                INSERT INTO plan_item (id, business_date, created_at)
-                VALUES (20, '2026-11-20', 2), (21, '2026-11-20', 2);
-                INSERT INTO draft (id, business_date, status, resolved_at, version, created_at, updated_at)
-                VALUES (30, '2026-11-20', 'PUBLISHED', 1795168800000, 1, 2, 1795168800000);
-                INSERT INTO draft_revision (id, draft_id, business_date, revision_no, operation_id, created_at)
-                VALUES (40, 30, '2026-11-20', 1, 2, 2), (41, 30, '2026-11-20', 2, 3, 3);
-                INSERT INTO draft_revision_item (draft_revision_id, plan_item_id, business_date, kind,
-                    task_id, review_sequence_id, review_round, activity_tag_id, start_at, end_at, ai_reason, life_title)
-                VALUES (40, 20, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795172400000, 1795176000000,
-                        '先做准备', '准备'),
-                       (40, 21, '2026-11-20', 'REVIEW', 10, 11, 1, 9, 1795176000000, 1795179600000, NULL, NULL),
-                       (41, 20, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795173300000, 1795176000000,
-                        '先做准备', '准备'),
-                       (41, 21, '2026-11-20', 'REVIEW', 10, 11, 1, 9, 1795176000000, 1795179600000, NULL, NULL);
-                INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no,
-                    version, published_at, updated_at)
-                VALUES (60, '2026-11-20', 41, 2, 1, 1795168800000, 1795172400000);
-                INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
-                VALUES (70, 60, '2026-11-20', 1, 4, 1795168800000), (71, 60, '2026-11-20', 2, 5, 1795172400000);
-                INSERT INTO plan_version_item (plan_version_id, plan_item_id, business_date, kind, task_id,
-                    review_sequence_id, review_round, activity_tag_id, start_at, end_at, life_title)
-                SELECT 70, plan_item_id, business_date, kind, task_id, review_sequence_id, review_round,
-                    activity_tag_id, start_at, end_at, life_title FROM draft_revision_item WHERE draft_revision_id = 41
-                UNION ALL
-                SELECT 71, plan_item_id, business_date, kind, task_id, review_sequence_id, review_round,
-                    activity_tag_id, start_at, end_at, life_title FROM draft_revision_item WHERE draft_revision_id = 41
-                    AND plan_item_id = 21;
-                INSERT INTO plan_item_execution (plan_item_id, status, created_at, updated_at)
-                VALUES (20, 'NOT_STARTED', 1795168800000, 1795168800000),
-                       (21, 'COMPLETED', 1795168800000, 1795179600000);
-                INSERT INTO review_pass (id, review_sequence_id, round_no, plan_item_id, completion_business_date,
-                    confirmed_at, operation_id) VALUES (80, 11, 1, 21, '2026-11-20', 1795179600000, 6)
-                """;
+            String fixture =
+                """
+                    INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+                    VALUES (1, 'SYSTEM', 'PROVISION_PLANNING_SPACE', 1), (2, 'MCP', 'REPLACE_DRAFT', 2),
+                           (3, 'WEB', 'UPDATE_DRAFT_ITEM', 3), (4, 'WEB', 'PUBLISH_DRAFT', 1795168800000),
+                           (5, 'WEB', 'DELETE_PLAN_ITEM', 1795172400000),
+                           (6, 'WEB', 'CONFIRM_REVIEW_PASS', 1795179600000);
+                    INSERT INTO day_boundary_setting (id, effective_from_date, boundary_time, zone_id, operation_id,
+                        created_at) VALUES (7, '2026-11-20', '00:00', 'UTC', 1, 1);
+                    INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time,
+                        day_boundary_setting_id, published_at)
+                    VALUES ('2026-11-20', 1795132800000, 1795219200000, 'UTC', '00:00', 7, 1795168800000),
+                           ('2026-11-21', 1795219200000, 1795305600000, 'UTC', '00:00', 7, NULL),
+                           ('2026-11-22', 1795305600000, 1795392000000, 'UTC', '00:00', 7, NULL);
+                    INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+                    VALUES (8, '旧休闲标签', 'LIFE', 'rest', 1, 1), (9, '旧学习标签', 'TASK', 'study', 1, 1);
+                    INSERT INTO task (id, name, created_at, updated_at) VALUES (10, '旧复习任务', 1, 1);
+                    INSERT INTO review_sequence (id, task_id, base_business_date, interval_days_1,
+                        interval_days_2, interval_days_3, interval_days_4, interval_days_5, created_at, updated_at)
+                    VALUES (11, 10, '2026-11-20', 1, 3, 7, 14, 30, 1, 1);
+                    INSERT INTO plan_item (id, business_date, created_at)
+                    VALUES (20, '2026-11-20', 2), (21, '2026-11-20', 2), (22, '2026-11-20', 2),
+                           (23, '2026-11-21', 2), (24, '2026-11-22', 2), (25, '2026-11-20', 2);
+                    INSERT INTO draft (id, business_date, status, resolved_at, version, created_at, updated_at)
+                    VALUES (30, '2026-11-20', 'PUBLISHED', 1795168800000, 1, 2, 1795168800000),
+                           (31, '2026-11-20', 'REJECTED', 1795168800001, 1, 2, 1795168800001),
+                           (32, '2026-11-21', 'ACTIVE', NULL, 0, 2, 2),
+                           (33, '2026-11-22', 'ACTIVE', NULL, 0, 2, 2);
+                    INSERT INTO draft_revision (id, draft_id, business_date, revision_no, operation_id, created_at)
+                    VALUES (40, 30, '2026-11-20', 1, 2, 2), (41, 30, '2026-11-20', 2, 3, 3),
+                           (42, 31, '2026-11-20', 1, 2, 2), (43, 32, '2026-11-21', 1, 2, 2),
+                           (44, 33, '2026-11-22', 1, 2, 2);
+                    INSERT INTO draft_revision_item (draft_revision_id, plan_item_id, business_date, kind,
+                        task_id, review_sequence_id, review_round, activity_tag_id, start_at, end_at, ai_reason, life_title)
+                    VALUES (40, 20, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795172400000, 1795176000000,
+                            '先做准备', '准备'),
+                           (40, 21, '2026-11-20', 'REVIEW', 10, 11, 1, 9, 1795176000000, 1795179600000, NULL, NULL),
+                           (41, 20, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795173300000, 1795176000000,
+                            '先做准备', '准备'),
+                           (41, 21, '2026-11-20', 'REVIEW', 10, 11, 1, 9, 1795176000000, 1795179600000, NULL, NULL),
+                           (42, 22, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795176000000, 1795179600000,
+                            NULL, '拒绝安排'),
+                           (42, 25, '2026-11-20', 'LIFE', NULL, NULL, NULL, 8, 1795176000000, 1795179600000,
+                            NULL, '已有正式执行的身份'),
+                           (43, 23, '2026-11-21', 'LIFE', NULL, NULL, NULL, 8, 1795222800000, 1795226400000,
+                            NULL, '已过期安排'),
+                           (44, 24, '2026-11-22', 'LIFE', NULL, NULL, NULL, 8, 1795309200000, 1795312800000,
+                            NULL, '仍有效安排');
+                    INSERT INTO draft_revision_unscheduled (draft_revision_id, task_id, reason)
+                    VALUES (44, 10, '未安排原因');
+                    INSERT INTO idempotency_record (idempotency_key, channel, request_fingerprint, http_status,
+                        resource_type, resource_id, operation_id, created_at)
+                    VALUES ('draft-write', 'MCP', 'draft', 200, 'DRAFT', 33, 2, 2),
+                           ('publish', 'WEB', 'publish', 200, 'PLAN', 60, 4, 1795168800000);
+                    INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no,
+                        version, published_at, updated_at)
+                    VALUES (60, '2026-11-20', 41, 2, 1, 1795168800000, 1795172400000);
+                    INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
+                    VALUES (70, 60, '2026-11-20', 1, 4, 1795168800000), (71, 60, '2026-11-20', 2, 5, 1795172400000);
+                    INSERT INTO plan_version_item (plan_version_id, plan_item_id, business_date, kind, task_id,
+                        review_sequence_id, review_round, activity_tag_id, start_at, end_at, life_title)
+                    SELECT 70, plan_item_id, business_date, kind, task_id, review_sequence_id, review_round,
+                        activity_tag_id, start_at, end_at, life_title FROM draft_revision_item WHERE draft_revision_id = 41
+                    UNION ALL
+                    SELECT 71, plan_item_id, business_date, kind, task_id, review_sequence_id, review_round,
+                        activity_tag_id, start_at, end_at, life_title FROM draft_revision_item WHERE draft_revision_id = 41
+                        AND plan_item_id = 21;
+                    INSERT INTO plan_item_execution (plan_item_id, status, created_at, updated_at)
+                    VALUES (20, 'NOT_STARTED', 1795168800000, 1795168800000),
+                           (21, 'COMPLETED', 1795168800000, 1795179600000),
+                           (25, 'NOT_STARTED', 1795168800000, 1795168800000);
+                    INSERT INTO execution_segment (id, plan_item_id, business_date, started_at, ended_at, created_at, updated_at)
+                    VALUES (81, 21, '2026-11-20', 1795176000000, 1795179600000, 1795176000000, 1795179600000);
+                    INSERT INTO review_pass (id, review_sequence_id, round_no, plan_item_id, completion_business_date,
+                        confirmed_at, operation_id) VALUES (80, 11, 1, 21, '2026-11-20', 1795179600000, 6)
+                    """;
             for (String sql : fixture.split(SQL_SEPARATOR)) {
                 statement.executeUpdate(sql);
             }
@@ -413,6 +465,85 @@ class PlanningSpaceStartupTest {
             旧库: 1 备份: ok
             业务: 503 SERVICE_UNAVAILABLE
             """.strip());
+    }
+
+    @Test
+    void rollsBackDraftRetirementWhenForeignKeyCheckFails() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("broken-draft-retirement"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "19");
+        seedLegacyFormalPlan(database);
+        migrate(database, "20");
+        // 模拟旧库曾在关闭外键的连接中写入的坏数据。
+        execute(database, """
+            INSERT INTO plan_version (id, day_plan_id, business_date, version_no, operation_id, created_at)
+            VALUES (72, 99, '2026-11-20', 1, 5, 1)
+            """);
+        Path original = Files.copy(database, home.resolve("before-upgrade.db"));
+        List<String> observed = new ArrayList<>();
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            Path backup = Path.of(state.path("backupPath").asString());
+            Path candidate = backup.resolveSibling("candidate").resolve(DATABASE);
+            observed.add(running.status() + " " + state.path("reason").asString());
+            observed.add("旧库字节未变: " + (Files.mismatch(database, original) == -1));
+            observed.add("备份: " + query(backup, "SELECT max(CAST(version AS INTEGER)) FROM flyway_schema_history")
+                + "/" + query(backup, "SELECT count(*) FROM draft"));
+            observed.add("候选: " + query(candidate, """
+                SELECT (SELECT count(*) FROM flyway_schema_history WHERE version = '21') || '/' ||
+                       (SELECT count(*) FROM draft) || '/' || (SELECT count(*) FROM draft_revision_item) || '/' ||
+                       (SELECT count(*) FROM idempotency_record WHERE resource_type = 'DRAFT') || '/' ||
+                       (SELECT published_draft_revision_id FROM day_plan WHERE id = 60)
+                """));
+            observed.add("业务: " + running.problem(running.request(get(TAGS))));
+        }
+        // 修复夹具中的坏行后，用同一规划空间重新启动升级。
+        execute(database, "DROP TRIGGER trg_plan_version_no_delete");
+        execute(database, "DELETE FROM plan_version WHERE id = 72");
+        execute(database, """
+            CREATE TRIGGER trg_plan_version_no_delete BEFORE DELETE ON plan_version
+            BEGIN SELECT RAISE(ABORT, 'SNAPSHOT_IMMUTABLE'); END;
+            """);
+        try (Session recovered = start(home, port)) {
+            observed.add("恢复: " + recovered.status()
+                + "/" + recovered.request(get("/api/days/2026-11-20")).getResponse().getStatus()
+                + "/" + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
+        }
+        observed.add("恢复目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED 规划空间数据库升级失败
+            旧库字节未变: true
+            备份: 20/4
+            候选: 0/4/8/1/41
+            业务: 503 SERVICE_UNAVAILABLE
+            恢复: 200 UP/200/0
+            恢复目录: [planloom.db]
+            """.strip());
+    }
+
+    @Test
+    void rejectsOldDatabaseWithChangedMigrationChecksum() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("invalid-checksum"));
+        int port = config(home, workspace);
+        Path database = workspace.resolve(DATABASE);
+        migrate(database, "19");
+        execute(database, "UPDATE flyway_schema_history SET checksum = checksum + 1 WHERE version = '19'");
+        Path original = Files.copy(database, home.resolve("invalid-checksum.db"));
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            assertThat(String.join("\n", running.status(), state.path("reason").asString(),
+                running.problem(running.request(get(TAGS))), "旧库字节未变: " + (Files.mismatch(database, original) == -1),
+                workspaceListing(workspace))).isEqualTo("""
+                    200 DEGRADED
+                    无法读取规划空间数据库或验证其结构
+                    503 SERVICE_UNAVAILABLE
+                    旧库字节未变: true
+                    [planloom.db]
+                    """.strip());
+        }
     }
 
     @Test
@@ -779,7 +910,7 @@ class PlanningSpaceStartupTest {
 
     private static void migrate(Path database, String version) {
         FluentConfiguration config =
-            Flyway.configure().dataSource("jdbc:sqlite:" + database, null, null).locations(MIGRATIONS);
+            Flyway.configure().dataSource(SqliteDataSources.writable(database)).locations(MIGRATIONS);
         if (version != null) {
             config.target(version);
         }
@@ -869,6 +1000,15 @@ class PlanningSpaceStartupTest {
         String status() throws Exception {
             MvcResult response = request(get(HEALTH));
             return response.getResponse().getStatus() + " " + data(response).path("status").asString();
+        }
+
+        String createAndReadTask(String name) throws Exception {
+            ObjectNode input = json.createObjectNode().put("name", name);
+            MvcResult created = write(post("/api/tasks/independent").header("Idempotency-Key", "restart-write"),
+                json.writeValueAsString(input));
+            String taskId = data(created).required("taskId").asString();
+            JsonNode task = data(request(get("/api/tasks/" + taskId))).path("task");
+            return created.getResponse().getStatus() + "/" + task.path("name").asString();
         }
 
         String problem(MvcResult response) throws IOException {
