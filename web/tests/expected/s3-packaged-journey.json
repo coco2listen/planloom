@@ -7,14 +7,11 @@
     true,
     true
   ],
-  "draft": [
+  "formal": [
     201,
     "2026-11-17",
-    "REVIEW",
-    "S3 联验：讲清索引选择"
-  ],
-  "published": [
     1,
+    "S3 联验：讲清索引选择",
     "REVIEW",
     1
   ],

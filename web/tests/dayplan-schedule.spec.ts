@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
-import type { DraftVO } from '../src/features/dayplan/types/dayplan';
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule';
 import { prepareWorkspace, test } from './isolated-server';
 import { goalTestSession } from './goal-detail-fixture';
@@ -10,7 +9,7 @@ test.use({ initialClock: '2026-10-30T16:00:00Z' });
 test('日计划原地新建和删除例外，刷新当天的时间轴、空时段与排程冲突', async ({ page, service }) => {
   const date = '2026-10-31';
   const dayPath = '/day/' + date;
-  const draftPath = '/api/days/' + date + '/draft';
+  const planPath = '/api/days/' + date + '/plan';
   await prepareWorkspace(page, service.url, 'UTC', '04:00');
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
   if (!csrf) throw new Error('缺少隔离浏览器 CSRF Cookie');
@@ -67,14 +66,12 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   await editor.getByRole('button', { name: '取消', exact: true }).click();
 
   const task = await write<{ taskId: string }>('/api/tasks', 'POST', { name: '阅读材料', activityTagId: tag.activityTagId }, true);
-  const draft = await write<DraftVO>(draftPath, 'PUT', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await write(planPath, 'POST', {
     items: [{
       kind: 'TASK', taskId: task.taskId, activityTagId: tag.activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T10:00' }, end: { local: date + 'T11:00' } },
     }],
   }, true);
-  await write('/api/drafts/' + draft.draftId + '/publish', 'POST', { baseDraftVersion: draft.draftVersion });
   await service.setClock('2026-10-31T08:00:00Z');
   await page.goto(service.url + dayPath);
   await timeline.getByRole('button', { name: '空时段 09:00–10:00 · 学习', exact: true }).waitFor();

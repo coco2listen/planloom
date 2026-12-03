@@ -1,40 +1,4 @@
 {
-  "发布": {
-    "waiting": {
-      "route": "/day/2026-11-20/draft",
-      "uncertain": true,
-      "replayAllowed": false,
-      "formal": true,
-      "segments": 0,
-      "state": null
-    },
-    "after": {
-      "route": "/day/2026-11-20",
-      "focus": {
-        "tag": "H1",
-        "text": "20日 星期五"
-      },
-      "formal": true,
-      "segments": 0,
-      "state": null,
-      "seconds": null
-    },
-    "writes": [
-      201
-    ],
-    "reads": [
-      [
-        null,
-        null
-      ],
-      [
-        200,
-        true
-      ]
-    ],
-    "originalKey": true,
-    "originalBody": true
-  },
   "开始": {
     "waiting": {
       "route": "/day/2026-11-20",
@@ -110,7 +74,7 @@
   "版本历史": [
     [
       1,
-      "PUBLISHED_FROM_DRAFT"
+      "CREATED_DIRECTLY"
     ]
   ]
 }

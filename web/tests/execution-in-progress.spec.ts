@@ -59,15 +59,13 @@ test('日计划及复盘的计划内外备注按字段裁决，并允许用空�
   const work = (await data('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK')
   const task = await createTask({ name: '计划内记录', activityTagId: work.activityTagId })
   await data('PUT', '/schedule/template', { baseSlots: [{ startTime: '09:00', endTime: '12:00', activityTagId: work.activityTagId, fixedOccupied: false }], weekdayOverrides: [] })
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: [{ kind: 'TASK', taskId: task, activityTagId: work.activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' } } }],
   }, mcp)
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
   await service.setClock(date + 'T04:00:00Z')
   const activity = await data('POST', day + '/unplanned-activities', { name: '计划外记录', activityTagId: work.activityTagId, taskId: task, note: '最初的活动备注' })
-  const planPath = '/plan-items/' + draft.items[0].planItemId + '/execution'
+  const planPath = '/plan-items/' + (await data('GET', day)).items[0].planItemId + '/execution'
   const activityPath = '/unplanned-activities/' + activity.unplannedActivityId
   const scenarios = [
     { view: '', path: planPath, title: '计划内记录', decision: '保留我的修改', external: '第一处并发备注' },

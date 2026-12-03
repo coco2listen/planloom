@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
-import type { DayPlanItemVO, DayPlanVO, DraftVO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanItemVO, DayPlanVO } from '../src/features/dayplan/types/dayplan'
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { Problem } from '../src/types/api'
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
@@ -63,14 +63,18 @@ async function setup(page: Page, service: { url: string; workspace: string; mcpT
   await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
   const dayPath = '/days/' + date
   const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } })
-  const draft = await read<DraftVO>('PUT', dayPath + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-    items: [
+  const items = [
       { kind: 'TASK', taskId, activityTagId: tag, timeRange: range('11:10', '12:00'), aiReason: null },
       { kind: 'TASK', taskId: other.taskId, activityTagId: tag, timeRange: range('13:30', '14:20'), aiReason: null },
-    ],
-  }, true)
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  ]
+  if (legacyJar) {
+    const prior = await read<{ draftId: string; draftVersion: number }>('PUT', dayPath + '/draft', {
+      draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [], items,
+    }, true)
+    await read('POST', '/drafts/' + prior.draftId + '/publish', { baseDraftVersion: prior.draftVersion })
+  } else {
+    await read('POST', dayPath + '/plan', { items }, true)
+  }
   const day = () => read<DayPlanVO>('GET', dayPath)
   const plan = await day()
   const planItem = plan.items.find(row => row.task?.taskId === taskId)!

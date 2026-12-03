@@ -31,7 +31,7 @@ export async function goalTestSession(page: Page, service: GoalTestService, setu
     })
     return { status: response.status(), body: await response.json() }
   }
-  async function data(method: string, path: string, body?: object, headers = web, key?: string) {
+  async function data(method: string, path: string, body?: object, headers: Record<string, string> = web, key?: string) {
     const response = await request(method, path, body, headers, key)
     if (response.status >= 300) throw new Error(method + ' ' + path + ' ' + JSON.stringify(response))
     return response.body.data

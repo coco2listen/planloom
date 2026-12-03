@@ -61,14 +61,10 @@ function plan(db: DatabaseSync, value: number | string, tag: string, oldMinutes:
   const number = typeof value === 'number' ? value : Number(value.replaceAll('-', ''));
   const start = businessStart(date);
   db.prepare('UPDATE business_day SET published_at = ? WHERE business_date = ?').run(start, date);
-  db.prepare("INSERT INTO operation_record VALUES (?, 'WEB', NULL, 'PUBLISH_DRAFT', ?)").run(number, start);
-  db.prepare(`INSERT INTO draft (id, business_date, status, resolved_at, created_at, updated_at)
-    VALUES (?, ?, 'PUBLISHED', ?, ?, ?)`).run(number, date, start, start, start);
-  db.prepare(`INSERT INTO draft_revision (id, draft_id, business_date, revision_no, operation_id, created_at)
-    VALUES (?, ?, ?, 1, ?, ?)`).run(number, number, date, number, start);
+  db.prepare("INSERT INTO operation_record VALUES (?, 'MCP', NULL, 'CREATE_DAY_PLAN', ?)").run(number, start);
   const latest = newMinutes == null ? 1 : 2;
-  db.prepare(`INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no, version,
-    published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(number, date, number, latest, latest - 1, start, start);
+  db.prepare(`INSERT INTO day_plan (id, business_date, current_version_no, version,
+    published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`).run(number, date, latest, latest - 1, start, start);
   db.prepare('INSERT INTO plan_item (id, business_date, created_at) VALUES (?, ?, ?)').run(number, date, start);
   db.prepare(`INSERT INTO plan_item_execution (plan_item_id, status, created_at, updated_at)
     VALUES (?, 'IN_PROGRESS', ?, ?)`).run(number, start, start);

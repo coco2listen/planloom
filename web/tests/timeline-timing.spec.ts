@@ -93,15 +93,13 @@ test('普通任务、复习、生活计划项和作息卡共用时间轴暂停�
     ],
     weekdayOverrides: [],
   });
-  const draft = await data('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', day + '/plan', {
     items: [
       { kind: 'TASK', taskId, activityTagId: study, aiReason: null, timeRange: range('09:00', '09:30') },
       { kind: 'REVIEW', taskId: reviewTaskId, review: { reviewSequenceId, round: 1 }, activityTagId: study, aiReason: null, timeRange: range('10:00', '10:30') },
       { kind: 'LIFE', activityTagId: meal, aiReason: null, timeRange: range('11:00', '11:30') },
     ],
   }, mcp);
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   await service.setClock(date + 'T04:00:00Z');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date(date + 'T04:00:10Z'));

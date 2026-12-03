@@ -85,27 +85,29 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
     invalidBearer: [token.status, token.body.code],
   }, null, 2) + '\n').toMatchSnapshot('s3-due-review-rounds.json')
 
-  await test.step('草稿页面显示到期轮次与排程原因', async () => {
+  await test.step('正式计划仅提供可排程的到期轮次', async () => {
     const date = '2026-11-19'
     await service.setClock('2026-11-18T04:00:00Z')
-    const created = await page.request.put(service.url + '/api/days/' + date + '/draft', {
-      headers: { ...mcp, 'Idempotency-Key': randomUUID() },
-      data: { draftId: null, baseDraftVersion: null, aiSummary: null, items: [], unscheduledTasks: [] },
+    const configured = await page.request.put(service.url + '/api/schedule/template', {
+      headers: { ...web, 'Idempotency-Key': randomUUID() },
+      data: { baseSlots: [], weekdayOverrides: [] },
     })
-    if (!created.ok()) throw new Error(await created.text())
+    if (!configured.ok()) throw new Error(await configured.text())
+    await post('/days/' + date + '/plan', { items: [] })
     const layout = []
     for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(size)
-      await page.goto(service.url + '/day/' + date + '/draft')
-      const panel = page.locator('section', { has: page.getByRole('heading', { name: '到期复习' }) })
-      await panel.waitFor()
-      const labels = (await panel.locator('li').allInnerTexts()).map(text => text.replace(/\s*\n\s*/g, ' '))
-        .sort()
+      await page.goto(service.url + '/day/' + date)
+      const add = page.getByRole('button', { name: '新增计划项', exact: true })
+      await add.click()
+      const editor = page.getByRole('dialog', { name: '新增计划项' })
+      await editor.getByRole('radio', { name: /到期复习/ }).check()
+      const labels = await editor.getByRole('combobox', { name: '复习轮次' }).locator('option:enabled').allTextContents()
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       layout.push({ ...size, overflow, labels })
       await page.evaluate(async () => { await document.fonts.ready })
     }
-    expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-due-review-draft-layout.json')
+    expect(JSON.stringify(layout, null, 2) + '\n').toMatchSnapshot('s3-due-review-formal-layout.json')
 
   })
 

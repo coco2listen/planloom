@@ -1,0 +1,54 @@
+{
+  "before": true,
+  "current": [
+    false,
+    [
+      [
+        "PLAN_REFERENCES",
+        1,
+        [
+          "2026-11-20"
+        ]
+      ]
+    ]
+  ],
+  "after": [
+    false,
+    [
+      [
+        "PLAN_REFERENCES",
+        1,
+        [
+          "2026-11-20"
+        ]
+      ]
+    ]
+  ],
+  "deletion": [
+    409,
+    "DELETION_BLOCKED",
+    "历史引用的任务"
+  ],
+  "residue": [
+    [
+      "PLAN_VERSION_ITEM",
+      "aiReason",
+      "优先执行「历史引用的任务」。"
+    ]
+  ],
+  "versions": [
+    [
+      2,
+      []
+    ],
+    [
+      1,
+      [
+        [
+          "历史引用的任务",
+          "优先执行「历史引用的任务」。"
+        ]
+      ]
+    ]
+  ]
+}

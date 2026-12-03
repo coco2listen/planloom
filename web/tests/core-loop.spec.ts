@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
-import type { DayPlanVO, DraftVO, PlanVersionPageVO, ReplaceDraftDTO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 import { test } from './isolated-server'
+import { withGoalMcp } from './goal-detail-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
   const payload = await response.json()
@@ -24,7 +25,7 @@ async function overflow(page: Page) {
   })
 }
 
-test('在同一服务进程自动建库、发布生活计划并读回十分钟计时', async ({ page, request, service }, info) => {
+test('在同一服务进程自动建库、保存正式生活计划并读回十分钟计时', async ({ page, request, service }, info) => {
   const before = await service.health()
   const web = { headers: { 'Sec-Fetch-Site': 'same-origin' } }
   const viewportOverflow: Record<string, number[]> = {}
@@ -85,11 +86,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   const startLocal = slot.startLocal.slice(0, 16)
   const fiveMinutesLater = new Date(Date.parse(startLocal + ':00Z') + 300_000).toISOString().slice(0, 16)
   const endLocal = [fiveMinutesLater, slot.endLocal.slice(0, 16)].sort()[0]
-  const input: ReplaceDraftDTO = {
-    draftId: null,
-    baseDraftVersion: null,
-    aiSummary: '在有效作息内安排用餐。',
-    unscheduledTasks: [],
+  const input = {
     items: [{
       kind: 'LIFE',
       activityTagId: slot.activityTag.activityTagId,
@@ -97,48 +94,11 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
       aiReason: '沿用已启用的用餐时段。',
     }],
   }
-  const draftPath = '/api/days/' + nextDate + '/draft'
-  const draftKey = randomUUID()
-  const created = await fetch(service.url + draftPath, {
-    method: 'PUT',
-    headers: { ...bearer, 'Idempotency-Key': draftKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  const draft = await data<DraftVO>(created)
-  const invalidReplay = await fetch(service.url + draftPath, {
-    method: 'PUT',
-    headers: { Authorization: 'Bearer invalid', 'Idempotency-Key': draftKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  const webReplay = await page.evaluate(async ({ path, key, input }) => {
-    const token = document.cookie.split('; ').find(entry => entry.startsWith('XSRF-TOKEN='))?.slice(11) ?? ''
-    const response = await fetch(path, {
-      method: 'PUT',
-      headers: {
-        'Idempotency-Key': key,
-        'Content-Type': 'application/json',
-        'X-XSRF-TOKEN': decodeURIComponent(token),
-      },
-      body: JSON.stringify(input),
-    })
-    return { status: response.status, code: (await response.json()).code }
-  }, { path: draftPath, key: draftKey, input })
-  await info.attach('MCP 草稿证据', {
-    body: JSON.stringify({ status: created.status, id: draft.draftId, version: draft.draftVersion, date: draft.businessDate }),
-    contentType: 'application/json',
-  })
+  const created = await withGoalMcp(service.home, call => call('create_day_plan', {
+    businessDate: nextDate, requestId: randomUUID(), ...input,
+  }))
 
   const target = service.url + '/day/' + nextDate
-  await page.goto(target)
-  await page.getByRole('link', { name: '审阅草稿' }).click()
-  await page.getByRole('button', { name: '发布草稿' }).waitFor({ state: 'visible' })
-  await measure('草稿')
-  await page.getByRole('button', { name: '发布草稿' }).click()
-  const publish = writes(page, 'POST', /\/api\/drafts\/\d+\/publish$/)
-  await page.getByRole('button', { name: '确认发布' }).click()
-  const published = await publish
-  await data(published)
-
   const planUrl = service.url + '/api/days/' + nextDate
   const formal = await data<DayPlanVO>(await request.get(planUrl, web))
   await service.setClock(new Date(slot.timeRange.startAt).toISOString())
@@ -170,7 +130,7 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
   await page.getByRole('button', { name: '版本历史' }).click()
   const versions = await data<PlanVersionPageVO>(await versionsResponse)
   const versionPane = page.getByRole('region', { name: '版本历史', exact: true })
-  await versionPane.getByText('由草稿发布 · 共 1 项', { exact: true }).waitFor()
+  await versionPane.getByText('首次保存 · 共 1 项', { exact: true }).waitFor()
   await measure('版本历史')
   const closeVersionPane = page.getByRole('button', { name: '关闭版本历史', exact: true })
   const paneReceivedFocus = await closeVersionPane.evaluate(button => button === document.activeElement)
@@ -200,16 +160,9 @@ test('在同一服务进程自动建库、发布生活计划并读回十分钟�
       sameProcess: before.pid === service.pid && after.pid === service.pid,
     },
     effectiveScheduleDays: effective.days.length,
-    draft: {
-      status: created.status,
-      identified: Boolean(draft.draftId),
-      version: draft.draftVersion,
-      date: draft.businessDate,
-      invalidReplay: { status: invalidReplay.status, code: (await invalidReplay.json()).code },
-      webReplay,
-    },
-    publish: {
-      status: published.status(),
+    formalPlan: {
+      outcome: created.outcome,
+      identified: Boolean(created.data?.planId),
       version: formal.formalPlan?.versionNo,
       kind: formal.items[0]?.kind,
     },

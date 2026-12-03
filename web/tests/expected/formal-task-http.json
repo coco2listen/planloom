@@ -80,8 +80,8 @@
     {
       "version": 1,
       "final": false,
-      "channel": "WEB",
-      "origin": "PUBLISHED_FROM_DRAFT",
+      "channel": "MCP",
+      "origin": "CREATED_DIRECTLY",
       "entries": [],
       "changes": []
     }

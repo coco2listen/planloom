@@ -149,8 +149,7 @@
     "overflow": 0,
     "menuActions": [
       "调整当日作息",
-      "版本历史",
-      "草稿历史"
+      "版本历史"
     ],
     "menuFocus": true,
     "timelineSelected": {

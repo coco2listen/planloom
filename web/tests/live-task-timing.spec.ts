@@ -16,14 +16,12 @@ async function preparePlans(page: Page, service: Parameters<typeof goalTestSessi
   });
   for (const date of dates) {
     await service.setClock(new Date(Date.parse(date + 'T04:00:00Z') - 86_400_000).toISOString());
-    const draft = await data('PUT', '/days/' + date + '/draft', {
-      draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+    await data('POST', '/days/' + date + '/plan', {
       items: [{
         kind: 'TASK', taskId, activityTagId: work.activityTagId, aiReason: null,
         timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T09:15' } },
       }],
     }, mcp);
-    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   }
   return data;
 }

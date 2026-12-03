@@ -6,22 +6,9 @@
     "sameProcess": true
   },
   "effectiveScheduleDays": 31,
-  "draft": {
-    "status": 201,
+  "formalPlan": {
+    "outcome": "APPLIED",
     "identified": true,
-    "version": 0,
-    "date": "2026-11-20",
-    "invalidReplay": {
-      "status": 401,
-      "code": "MCP_TOKEN_INVALID"
-    },
-    "webReplay": {
-      "status": 403,
-      "code": "CHANNEL_FORBIDDEN"
-    }
-  },
-  "publish": {
-    "status": 201,
     "version": 1,
     "kind": "LIFE"
   },
@@ -62,10 +49,6 @@
       0
     ],
     "作息": [
-      0,
-      0
-    ],
-    "草稿": [
       0,
       0
     ],

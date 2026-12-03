@@ -3,7 +3,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { queryClient } from '../app/providers';
 import { publishWorkspaceAdmission } from '../app/workspace-admission';
-import { publishDraft, updatePlanItem } from '../features/dayplan/api/dayplan';
+import { updatePlanItem } from '../features/dayplan/api/dayplan';
 import { createUnplannedActivity, previewUnplannedActivityDeletion } from '../features/execution/api/execution';
 import { repetitionSettingsWrite } from '../features/repetition/api/repetition';
 import { previewTaskCompletion, previewTaskCompletionUndo } from '../features/task/api/tasks';
@@ -133,13 +133,10 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
     workspace: { pid: 420, path: '/isolated/planloom.sqlite' } });
   try {
     const activity = createUnplannedActivity('2026-11-19');
-    const publication = publishDraft('24');
     const payload = { name: '测试活动', activityTagId: '1' };
     const headers = { 'Idempotency-Key': 'fixture-key' };
     const pairs = [
       [() => activity.readResult(payload, headers), () => activity.write(payload, headers)],
-      [() => publication.receipt({ baseDraftVersion: 0 }, headers),
-        () => publication.write({ baseDraftVersion: 0 }, headers)],
     ] as const;
     const endpoints = [
       ...pairs.flatMap(([read, write]) => [{ send: read, writes: false }, { send: write, writes: true }]),
@@ -187,24 +184,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         ],
         [
           "/api/days/2026-11-19/unplanned-activities",
-          "POST",
-          "420",
-          "fixture",
-          true,
-          false,
-          "结果待核实，请刷新读回后再重试。",
-        ],
-        [
-          "/api/drafts/24/publish/result",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/drafts/24/publish",
           "POST",
           "420",
           "fixture",

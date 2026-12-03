@@ -1,7 +1,7 @@
 {
-  "publication": [
-    409,
-    "SCHEDULING_CONFLICTS_UNRESOLVED",
+  "firstVersionRejection": [
+    422,
+    "TASK_NOT_SCHEDULABLE",
     [
       "ANCESTOR_PAUSED_OR_CANCELLED"
     ]

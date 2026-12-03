@@ -34,7 +34,7 @@
     }
   },
   {
-    "breadcrumb": "草稿 · 11月17日",
+    "breadcrumb": "日计划 · 11月17日",
     "task": {
       "path": "/tasks/8",
       "anchor": "#review-round-8-1",
@@ -43,10 +43,10 @@
       "overflow": 0
     },
     "returned": {
-      "path": "/day/2026-11-17/draft",
+      "path": "/day/2026-11-17",
       "anchor": "",
       "focus": "JVM 内存模型",
-      "scroll": true,
+      "scroll": false,
       "overflow": 0
     }
   }
