@@ -9,7 +9,7 @@ export const servicePidHeader = 'X-Planloom-Service-Pid';
 // 这些接口用于核对连接或恢复本地服务，不读取当前数据库中的业务对象。
 export function localServiceResource(resource: unknown) {
   return typeof resource === 'string' &&
-    /^\/api\/(?:health|time-zones|integrations|settings\/(?:planning-space|runtime))(?:[/?]|$)/.test(resource);
+    /^\/api\/(?:health|time-zones|integrations|break-timers\/chime|settings\/(?:planning-space|runtime))(?:[/?]|$)/.test(resource);
 }
 
 export class ProblemError<P extends Problem = Problem> extends Error {

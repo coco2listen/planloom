@@ -11,7 +11,11 @@ const formalPath = process.env.PLANLOOM_FORMAL_DAY_HTML
   ? pathToFileURL(resolve(process.env.PLANLOOM_FORMAL_DAY_HTML)) : defaultFormalPath;
 const businessOrigin = process.env.PLANLOOM_DAY_VISUAL_WEB_URL ?? 'http://127.0.0.1:5173';
 const formalApprovedControls = '.live-day-shell-inner > button';
-const businessApprovedControls = '.topbar > .topbar-actions > button.connection, .topbar > .topbar-actions > a[href^="/settings"]';
+const businessApprovedControls = [
+  '.topbar > .topbar-actions > button.connection',
+  '.topbar > .topbar-actions > a[href^="/settings"]',
+  '.day-plan-header-controls > button',
+].join(', ');
 const executionTimerControls = '.day-timer-control > button';
 const strictPixelmatch = { threshold: 0, includeAA: true };
 const deterministicRasterArgs = ['--disable-gpu-rasterization'];

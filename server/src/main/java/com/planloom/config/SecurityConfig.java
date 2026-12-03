@@ -157,9 +157,10 @@ public class SecurityConfig {
      * @since 2026-11-20
      */
     private static final class LocalRequestFilter extends OncePerRequestFilter {
-        /** 数据库降级时仍可用的辅助设置路由。 */
+        /** 数据库降级时仍可用的本机服务路由。 */
         private static final Set<String> DEGRADED_ROUTES = Set.of(
-            "/api/app-shell", "/api/time-zones", "/api/integrations", "/api/integrations/install",
+            "/api/app-shell", "/api/break-timers/chime", "/api/time-zones", "/api/integrations",
+            "/api/integrations/install",
             "/api/settings/runtime", "/api/settings/runtime/launch-mode", "/api/settings/runtime/restart",
             "/api/settings/planning-space", "/api/settings/planning-space/relocation");
         /** 浏览器直接导航时可提交的 Fetch Metadata 来源值。 */

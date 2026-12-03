@@ -78,7 +78,8 @@ export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls,
         <Button type="button" variant="outline" size="sm" aria-current={day.relation === 'TODAY' ? 'date' : undefined}
           disabled={!today} onClick={() => { if (today) go(today); }}>今天</Button>
       </div>
-      {planActions ? <PlanHeaderActions date={date} {...planActions} /> : <div className="day-actions day-header-controls">{controls}</div>}
+      {planActions ? <PlanHeaderActions date={date} controls={controls} {...planActions} />
+        : <div className="day-actions day-header-controls">{controls}</div>}
     </div>
     {(badge || badgesAfter || summary) && <div className="day-actions day-header-summary">
       {badge && <span className="day-badge" data-tone={badgeTone}>{badge}</span>}
@@ -164,7 +165,10 @@ function PlanDatePicker({ date, today, latest, onChange, children }: {
   </Dialog>;
 }
 
-function PlanHeaderActions({ date, schedule, versions, draft, review, create }: PlanActions & { date: string }) {
+function PlanHeaderActions({ date, schedule, versions, draft, review, create, controls }: PlanActions & {
+  date: string;
+  controls?: ReactNode;
+}) {
   const row = useRef<HTMLDivElement>(null);
   const fullWidth = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -222,7 +226,7 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create }: 
     activate(more.current, click);
   }
 
-  return <div className="day-plan-header-actions" role="group" aria-label="当日操作" ref={row}>
+  const actions = <div className="day-plan-header-actions" role="group" aria-label="当日操作" ref={row}>
     {review && <Button asChild variant="outline" className="day-plan-action-priority">
       <Link to="/day/$date/review" params={{ date }}>开始复盘</Link>
     </Button>}
@@ -268,6 +272,10 @@ function PlanHeaderActions({ date, schedule, versions, draft, review, create }: 
       {create && <span className="button-secondary day-plan-add">新增计划项</span>}
     </div></div>
   </div>;
+  return controls ? <div className="day-plan-header-operations">
+    <div className="day-plan-header-controls">{controls}</div>
+    {actions}
+  </div> : actions;
 }
 
 const fixedOccupationHelp = '这段时间有固定安排（如上班），AI 规划不会在这里安排任务，也不能手动排入任务；不计入可分配时间。';

@@ -1,0 +1,9 @@
+{
+  "rejected": "RUNNING_TIMER_CHANGED",
+  "stillRunning": "整理",
+  "afterConfirmation": null,
+  "pausedMinutes": [
+    1,
+    1
+  ]
+}
