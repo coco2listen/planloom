@@ -190,7 +190,15 @@ public class DayPlanController {
         return Result.success(saved.body());
     }
 
-    /** 调整下一业务日期正式计划中的指定计划项。 */
+    /**
+     * 调整下一业务日期正式计划中的指定计划项。
+     *
+     * @param date 目标业务日期
+     * @param key 幂等键
+     * @param input 要执行的单项变更
+     * @return 原始提交回执，无实际改动时回执无新版本号
+     * @throws BusinessException 日期、渠道、当前计划或变更违反约束，或者幂等键与原请求不匹配时
+     */
     @McpTool(value = "apply_plan_item_change", mcpOnly = true)
     @Operation(summary = "调整明天的正式计划项",
         description = "MCP only. Add, move or remove one item from the next business date's formal plan. Uses the"
@@ -207,7 +215,15 @@ public class DayPlanController {
         return formalPlanReceipt(service.applyPlanItemChange(date, key, input));
     }
 
-    /** 用原请求核实单项变更的结果。 */
+    /**
+     * 用原请求核实单项变更的结果。
+     *
+     * @param date 原目标业务日期
+     * @param key 原幂等键
+     * @param input 原单项变更
+     * @return 原始回执或空数据
+     * @throws BusinessException 渠道不允许或幂等键与原请求不匹配时
+     */
     @McpTool(value = "read_plan_item_change_result", mcpOnly = true)
     @Operation(summary = "核实正式计划单项变更结果",
         description = "MCP only. Read the original receipt using the same date, change and key. Returns null when"
@@ -228,7 +244,8 @@ public class DayPlanController {
      * @param date 目标业务日期
      * @param key 幂等键
      * @param input 已确认的变更列表
-     * @return 原始提交回执
+     * @return 原始提交回执，无实际改动时回执无新版本号
+     * @throws BusinessException 日期、渠道、当前计划或任一变更违反约束，或者幂等键与原请求不匹配时
      */
     @McpTool(value = "apply_day_plan_replan", mcpOnly = true)
     @Operation(summary = "提交已确认的明天整天重排",
@@ -253,6 +270,7 @@ public class DayPlanController {
      * @param key 原幂等键
      * @param input 原变更列表
      * @return 原始回执或空数据
+     * @throws BusinessException 渠道不允许或幂等键与原请求不匹配时
      */
     @McpTool(value = "read_day_plan_replan_result", mcpOnly = true)
     @Operation(summary = "核实明天整天重排结果",

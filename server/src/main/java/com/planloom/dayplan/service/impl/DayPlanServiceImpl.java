@@ -166,11 +166,15 @@ public class DayPlanServiceImpl implements DayPlanService {
      * 正式计划项幂等记录使用的资源类型。
      */
     private static final String ITEM = "PLAN_ITEM";
-    /** 一次提交用户确认的整天重排。 */
+    /** 整天重排的幂等操作名。 */
     private static final String APPLY_DAY_PLAN_REPLAN = "applyDayPlanReplan";
+    /** 单项正式计划变更的幂等操作名。 */
     private static final String APPLY_PLAN_ITEM_CHANGE = "applyPlanItemChange";
+    /** Web 排入计划项的幂等操作名。 */
     private static final String CREATE_PLAN_ITEM = "createPlanItem";
+    /** Web 调整计划项的幂等操作名。 */
     private static final String UPDATE_PLAN_ITEM = "updatePlanItem";
+    /** Web 移出计划项的幂等操作名。 */
     private static final String DELETE_PLAN_ITEM = "deletePlanItem";
     private final ReadSnapshotCache<DayRequest, DayPlanVO> recent;
     private final PlanVersionItemMapper versionRows;
@@ -297,10 +301,23 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanItemVO item(long id, boolean mcp, Instant now) {
+        return readCurrentItem(id, mcp, now, false);
+    }
+
+    @Override
+    public DayPlanItemVO itemForMcpReceipt(long id, Instant now) {
+        return readCurrentItem(id, true, now, true);
+    }
+
+    private DayPlanItemVO readCurrentItem(long id, boolean mcp, Instant now, boolean allowRemoved) {
         PlanItem identity = requireItemIdentity(id);
         DayPlan plan = itemPlan(identity);
         List<Item> items = currentItems(plan);
-        Item item = requirePlanItem(items, id);
+        Item current = findPlanItem(items, id);
+        if (current == null && allowRemoved) {
+            return null;
+        }
+        Item item = requireCurrentItem(current);
         LocalDate date = LocalDate.parse(plan.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);
@@ -409,20 +426,11 @@ public class DayPlanServiceImpl implements DayPlanService {
             DayPlan plan = requireTomorrowPlan(date, now);
             Map<Long, Item> items = byId(currentItems(plan));
             PlannedItemChange change = stagePlanItemChange(plan, date, items, request);
-            change.applyTo(items);
-            List<Item> finalItems = List.copyOf(items.values());
-            validateFormalItemChanges(date, finalItems, List.of(change));
-            long operationId = receipt.operation(now);
-            Integer versionNo = null;
-            if (change.applied()) {
-                initializeAddedItem(date, change, now);
-                advancePlan(plan, finalItems, operationId, now);
-                auditItemTimeRange(plan, change, operationId);
-                versionNo = plan.getCurrentVersionNo() + 1;
-            }
-            return receipt.save(200, ITEM, change.id(), operationId, now,
-                new Receipt<>(operationId,
-                    new PlanItemChangeReceiptVO(text(plan.getId()), text(change.id()), versionNo)));
+            List<PlannedItemChange> changes = change.applied() ? List.of(change) : List.of();
+            AppliedPlanChanges applied = applyFormalItemChanges(plan, date, items, changes, receipt, now);
+            return receipt.save(200, ITEM, change.id(), applied.operationId(), now,
+                new Receipt<>(applied.operationId(),
+                    new PlanItemChangeReceiptVO(text(plan.getId()), text(change.id()), applied.versionNo())));
         }).body();
     }
 
@@ -437,8 +445,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private Receipt<PlanItemChangeReceiptVO> planItemChangeReceipt(LocalDate date, ReplayRecord record) {
         DayPlan plan = mapper.plan(date.toString());
-        PlanVersion version = planVersions.selectOne(Wrappers.<PlanVersion>query()
-            .eq("day_plan_id", plan.getId()).eq("operation_id", record.operationId()));
+        PlanVersion version = planVersions.versionForOperation(plan.getId(), record.operationId());
         return new Receipt<>(record.operationId(), new PlanItemChangeReceiptVO(
             text(plan.getId()), text(record.resourceId()), version == null ? null : version.getVersionNo()));
     }
@@ -452,21 +459,12 @@ public class DayPlanServiceImpl implements DayPlanService {
             DayPlan plan = requireTomorrowPlan(date, now);
             Map<Long, Item> items = byId(currentItems(plan));
             List<PlannedItemChange> changes = stageDayPlanReplan(plan, date, items, request.changes());
-            changes.forEach(change -> change.applyTo(items));
-            List<Item> finalItems = List.copyOf(items.values());
-            validateFormalItemChanges(date, finalItems, changes);
-            long operationId = receipt.operation(now);
-            Integer versionNo = null;
-            if (!changes.isEmpty()) {
-                changes.forEach(change -> initializeAddedItem(date, change, now));
-                advancePlan(plan, finalItems, operationId, now);
-                changes.forEach(change -> auditItemTimeRange(plan, change, operationId));
-                versionNo = plan.getCurrentVersionNo() + 1;
-            }
+            AppliedPlanChanges applied = applyFormalItemChanges(plan, date, items, changes, receipt, now);
             List<String> affected = changes.stream().map(PlannedItemChange::id).sorted()
                 .map(DayPlanServiceImpl::text).toList();
-            return receipt.save(200, PLAN, plan.getId(), operationId, now,
-                new Receipt<>(operationId, new DayPlanReplanReceiptVO(text(plan.getId()), affected, versionNo)));
+            return receipt.save(200, PLAN, plan.getId(), applied.operationId(), now,
+                new Receipt<>(applied.operationId(),
+                    new DayPlanReplanReceiptVO(text(plan.getId()), affected, applied.versionNo())));
         }).body();
     }
 
@@ -498,8 +496,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private Receipt<DayPlanReplanReceiptVO> dayPlanReplanReceipt(ReplayRecord record) {
         long planId = record.resourceId();
         long operationId = record.operationId();
-        PlanVersion version = planVersions.selectOne(Wrappers.<PlanVersion>query()
-            .eq("day_plan_id", planId).eq("operation_id", operationId));
+        PlanVersion version = planVersions.versionForOperation(planId, operationId);
         if (version == null) {
             return new Receipt<>(operationId, new DayPlanReplanReceiptVO(text(planId), List.of(), null));
         }
@@ -547,9 +544,33 @@ public class DayPlanServiceImpl implements DayPlanService {
         };
     }
 
+    private AppliedPlanChanges applyFormalItemChanges(DayPlan plan, LocalDate date, Map<Long, Item> items,
+        List<PlannedItemChange> changes, WriteReceipt receipt, Instant now) {
+        changes.forEach(change -> change.applyTo(items));
+        List<Item> finalItems = List.copyOf(items.values());
+        validateFormalItemChanges(date, finalItems, changes);
+        long operationId = receipt.operation(now);
+        if (changes.isEmpty()) {
+            return new AppliedPlanChanges(operationId, null);
+        }
+
+        changes.forEach(change -> initializeAddedItem(date, change, now));
+        advancePlan(plan, finalItems, operationId, now);
+        changes.forEach(change -> auditItemTimeRange(plan, change, operationId));
+        return new AppliedPlanChanges(operationId, plan.getCurrentVersionNo() + 1);
+    }
+
+    /**
+     * 正式计划操作及其产生的版本号，无实际改动时没有新版本。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    private record AppliedPlanChanges(long operationId, Integer versionNo) {
+    }
+
     private void validateFormalItemChanges(LocalDate date, List<Item> finalItems, List<PlannedItemChange> changes) {
-        List<Item> placed = changes.stream().filter(PlannedItemChange::applied)
-            .map(PlannedItemChange::after).filter(Objects::nonNull).toList();
+        List<Item> placed = changes.stream().map(PlannedItemChange::after).filter(Objects::nonNull).toList();
         if (placed.isEmpty()) {
             return;
         }
@@ -580,6 +601,12 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
     }
 
+    /**
+     * 单个计划项在正式计划变更前后的状态。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
     private record PlannedItemChange(Item before, Item after) {
         private long id() {
             return after == null ? before.planItemId() : after.planItemId();
@@ -1502,7 +1529,11 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private static Item requirePlanItem(List<Item> items, long id) {
-        return requireCurrentItem(items.stream().filter(item -> item.planItemId() == id).findFirst().orElse(null));
+        return requireCurrentItem(findPlanItem(items, id));
+    }
+
+    private static Item findPlanItem(List<Item> items, long id) {
+        return items.stream().filter(item -> item.planItemId() == id).findFirst().orElse(null);
     }
 
     private static Item requireCurrentItem(Item item) {

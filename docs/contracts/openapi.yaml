@@ -1068,7 +1068,7 @@ paths:
       - execution
       operationId: updatePlanItemDisposition
       summary: 写入计划项处置意愿（MCP）
-      description: MCP only; updates a plan item disposition (04 Q8). Updates the current disposition and shares the execution layer version with Web.
+      description: MCP only; updates a plan item disposition (04 Q8). Updates the current disposition and shares the execution layer version with Web. Replay returns the original operation receipt and null data if the item was subsequently removed.
       x-mcp-tool: update_plan_item_disposition
       security:
       - mcpBearer: []
@@ -1083,14 +1083,14 @@ paths:
               $ref: '#/components/schemas/UpdateDispositionDTO'
       responses:
         '200':
-          description: Original operation receipt and current resource.
+          description: Original operation receipt and current resource, or null data if a replayed item was subsequently removed.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DayPlanItemVOResult'
+                $ref: '#/components/schemas/NullableDayPlanItemVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -14025,6 +14025,18 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayPlanItemVO'
+    NullableDayPlanItemVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/DayPlanItemVO'
+          - type: 'null'
     PlanItemWriteResultVO:
       type: object
       required: [planItemId]

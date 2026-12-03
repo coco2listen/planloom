@@ -29,6 +29,18 @@ public interface PlanVersionMapper extends BaseMapper<PlanVersion> {
     }
 
     /**
+     * 读取一次写入产生的正式计划版本。
+     *
+     * @param plan 正式计划标识
+     * @param operation 操作记录标识
+     * @return 该操作产生的版本，无实际改动时为 {@code null}
+     */
+    public default PlanVersion versionForOperation(long plan, long operation) {
+        return selectOne(Wrappers.<PlanVersion>query()
+            .eq("day_plan_id", plan).eq("operation_id", operation));
+    }
+
+    /**
      * 按版本号倒序分页读取某个正式计划的版本行。
      *
      * @param plan 正式计划标识

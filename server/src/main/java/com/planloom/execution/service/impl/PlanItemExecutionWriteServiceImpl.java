@@ -53,7 +53,7 @@ public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWrite
     public Receipt<DayPlanItemVO> updateDisposition(long id, String key, UpdateDispositionDTO request) {
         Instant now = clock.instant();
         long operationId = execution.updatePlanItemDisposition(id, key, request, now);
-        return new Receipt<>(operationId, plans.item(id, true, now));
+        return new Receipt<>(operationId, plans.itemForMcpReceipt(id, now));
     }
 
     @Override

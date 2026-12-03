@@ -201,13 +201,13 @@ export function registerPlanTools(server: McpServer) {
     request: query => ({ path: queryPath("/api/activity-tags", query), responses: { 200: tags } }),
   });
   registerWriteTool(server, "update_plan_item_disposition", {
-    description: "Save or clear the user's disposition for a formal plan item. Reuse requestId and the same input to check a missing receipt.",
+    description: "Save or clear the user's disposition for a formal plan item. Reuse requestId and the same input to check a missing receipt. Replay returns the original operationId and null data if the item was subsequently removed.",
     inputSchema: z.strictObject({ planItemId: id, disposition: disposition.nullable(), requestId: requestId.optional(),
       baseVersion: version.optional().describe("Legacy request field. Omit for new writes.") }),
     request: ({ planItemId, requestId, ...body }) => ({
       method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`,
       headers: requestId ? { "Idempotency-Key": requestId } : undefined,
-      body, responses: { 200: planItem },
+      body, responses: { 200: planItem.nullable() },
     }),
   });
   registerWriteTool(server, "update_unplanned_activity_disposition", {

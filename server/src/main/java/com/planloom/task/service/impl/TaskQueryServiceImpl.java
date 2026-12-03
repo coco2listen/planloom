@@ -44,6 +44,8 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.dayplan.mapper.PlanVersionItemMapper;
+import com.planloom.dayplan.model.entity.PlanVersionItem;
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
 import com.planloom.goal.service.GoalAttributionService.MilestoneRow;
 import com.planloom.goal.service.GoalAttributionService.PhaseRow;
@@ -56,12 +58,14 @@ import com.planloom.goal.service.GoalAttributionService.References;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.mapper.AttributionCorrectionMapper;
 import com.planloom.task.mapper.TaskCatalogMapper;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
 import com.planloom.task.mapper.TaskMapper.LifecycleTaskRow;
 import com.planloom.task.model.dto.TaskListQueryDTO;
+import com.planloom.task.model.entity.AttributionCorrection;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskCatalogRow;
 import com.planloom.task.model.entity.TaskGoalLink;
@@ -124,6 +128,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private final ReadSnapshotCache<TaskListQueryDTO, TaskListVO> recent;
     private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
+    private final AttributionCorrectionMapper corrections;
+    private final PlanVersionItemMapper planVersionItems;
     private final TaskCatalogMapper taskCatalog;
     private final TaskExecutionFacts executionFacts;
     private final TaskCompletionParticipant repetition;
@@ -529,13 +535,22 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             return List.of();
         }
         List<TaskBlockedActionVO> blockers = new ArrayList<>();
-        if (tasks.hasBusinessHistory(taskId)) {
+        if (hasBusinessHistory(taskId)) {
             blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_BUSINESS_HISTORY));
         }
         if (hasPendingChange) {
             blockers.add(new TaskBlockedActionVO(TaskAction.DELETE, Reason.HAS_PENDING_CHANGE));
         }
         return blockers;
+    }
+
+    private boolean hasBusinessHistory(long taskId) {
+        return tasks.hasTaskRelations(taskId) || tasks.hasEvidenceOrReview(taskId)
+            || corrections.selectOne(Wrappers.<AttributionCorrection>query()
+                .select("id").eq("task_id", taskId).last("LIMIT 1")) != null
+            || planVersionItems.selectOne(Wrappers.<PlanVersionItem>query()
+                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")) != null
+            || tasks.hasUnplannedActivity(taskId);
     }
 
     @Override
