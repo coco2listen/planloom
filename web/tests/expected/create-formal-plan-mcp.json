@@ -6,7 +6,10 @@
   "unchecked": null,
   "invalid": [
     422,
-    "SCHEDULING_CONFLICTS"
+    "SCHEDULING_CONFLICTS",
+    [
+      "TIME_OVERLAP"
+    ]
   ],
   "wrongDate": [
     422,

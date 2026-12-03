@@ -49,5 +49,19 @@
     "visibleVersion": "第 1 版",
     "visibleReason": "早上集中阅读",
     "horizontalOverflow": 0
+  },
+  "afterWebEdit": {
+    "originalReceipt": true,
+    "current": 2,
+    "versions": [
+      [
+        2,
+        "早上集中阅读"
+      ],
+      [
+        1,
+        "早上集中阅读"
+      ]
+    ]
   }
 }

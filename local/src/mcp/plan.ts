@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
-import { registerWriteTool, requestId } from "./write.js";
+import { registerWriteTool, requestId, writePlanloom } from "./write.js";
 
 const actions = z.array(text);
 const timestampRange = { startAt: timestamp, endAt: timestamp };
@@ -157,14 +157,13 @@ export function registerPlanTools(server: McpServer) {
       headers: { "Idempotency-Key": requestId }, responses: { 201: createDayPlanReceipt },
     }),
   });
-  registerWriteTool(server, "get_create_day_plan_result", {
+  registerPlanloomTool(server, "get_create_day_plan_result", {
     description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. Null data means it has not committed.",
     inputSchema: createDayPlanInput,
-    request: ({ businessDate, requestId, ...body }) => ({
-      method: "POST", path: `/api/days/${businessDate}/plan/result`, body,
-      headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
-    }),
-  });
+  }, true, ({ businessDate, requestId, ...body }, signal) => writePlanloom({
+    method: "POST", path: `/api/days/${businessDate}/plan/result`, body, signal,
+    headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
+  }));
   registerReadTool(server, "get_draft", {
     description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,

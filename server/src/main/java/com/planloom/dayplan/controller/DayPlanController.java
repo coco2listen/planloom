@@ -232,7 +232,7 @@ public class DayPlanController {
             + "Returns null data when no matching write has committed.")
     @McpTool(value = "get_create_day_plan_result", mcpOnly = true)
     @PostMapping("/days/{businessDate}/plan/result")
-    public Result<CreateDayPlanReceiptVO> readCreateDayPlanResult(
+    public Result<CreateDayPlanReceiptVO> getCreateDayPlanResult(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
         @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
         @Valid @RequestBody CreateDayPlanDTO input) {

@@ -315,7 +315,7 @@ paths:
     post:
       tags:
       - dayplan
-      operationId: readCreateDayPlanResult
+      operationId: getCreateDayPlanResult
       summary: 核实正式计划首版创建结果
       description: MCP only. Looks up the original request by date, key and body without writing. Returns null data when no matching write has committed.
       x-mcp-tool: get_create_day_plan_result
@@ -12838,7 +12838,7 @@ components:
         message:
           type: string
         data:
-          oneOf:
+          anyOf:
           - $ref: '#/components/schemas/CreateDayPlanReceiptVO'
           - type: 'null'
     ReplaceDraftItemDTO:

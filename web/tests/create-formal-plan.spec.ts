@@ -38,7 +38,8 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
       const result = await client.callTool({ name, arguments: args })
       return result.structuredContent as {
         outcome?: string; code?: string; status?: number; operationId?: string;
-        data?: { planId: string; versionNo: number }
+        data?: { planId: string; versionNo: number } | null
+        schedulingConflicts?: { type: string }[]
       } | undefined
     }
     const webWrite = await request('POST', path + '/plan', { items: [item] })
@@ -50,7 +51,7 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
     expect(JSON.stringify({
       webWrite: [webWrite.status, webWrite.body.code],
       unchecked: unchecked?.data,
-      invalid: [invalid?.status, invalid?.code],
+      invalid: [invalid?.status, invalid?.code, invalid?.schedulingConflicts?.map(conflict => conflict.type)],
       wrongDate: [wrongDate?.status, wrongDate?.code],
       before: before.formalPlan ?? null,
       created: [created?.outcome, created?.data?.versionNo, Boolean(created?.operationId)],
@@ -75,6 +76,14 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
     await panel.getByText('查看完整计划（1 项）', { exact: true }).click()
     const visibleReason = await panel.getByText('早上集中阅读', { exact: true }).innerText()
     const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    const originalItem = formal.items[0]
+    await data('PATCH', '/plan-items/' + originalItem.planItemId, {
+      basePlanVersion: originalItem.planVersion,
+      timeRange: { start: { local: businessDate + 'T11:00' }, end: { local: businessDate + 'T11:50' } },
+    })
+    const retained = await call('create_day_plan')
+    const edited: DayPlanVO = await data('GET', path)
+    const editedHistory: PlanVersionPageVO = await data('GET', path + '/plan-versions')
     expect(JSON.stringify({
       duplicate: [duplicate?.status, duplicate?.code],
       changed: [changed?.status, changed?.code],
@@ -87,6 +96,11 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
         version.items.map(row => [row.title, row.aiReason, row.timeRange]),
       ]),
       rendered: { visibleTask, visibleVersion, visibleReason, horizontalOverflow },
+      afterWebEdit: {
+        originalReceipt: JSON.stringify(retained) === JSON.stringify(created),
+        current: edited.formalPlan?.versionNo,
+        versions: editedHistory.items.map(version => [version.versionNo, version.items[0].aiReason]),
+      },
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-readback.json')
   } finally {
     await client.close()
