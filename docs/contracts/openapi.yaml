@@ -1063,6 +1063,110 @@ paths:
         '422': [IDEMPOTENCY_KEY_REUSED]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
+  /api/days/{businessDate}/plan-replans:
+    post:
+      tags:
+      - dayplan
+      operationId: applyDayPlanReplan
+      summary: 提交已确认的明天整天重排
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
+      x-mcp-tool: apply_day_plan_replan
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayPlanReplanDTO'
+      responses:
+        '200':
+          description: Original receipt, with the committed Operation-Id.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlanReplanReceiptVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [NO_FORMAL_PLAN, PLAN_LAYER_FROZEN, PLAN_ITEM_NOT_IN_CURRENT_PLAN, PLAN_ITEM_TIME_RANGE_LOCKED, PLAN_ITEM_HAS_EXECUTION_FACTS, VERSION_CONFLICT]
+        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, IDEMPOTENCY_KEY_REUSED, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
+  /api/days/{businessDate}/plan-replans/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readDayPlanReplanResult
+      summary: 核实明天整天重排结果
+      description: MCP only. Read the original receipt using the same date, changes and key. Returns null when no matching request has committed; never applies the change.
+      x-mcp-tool: read_day_plan_replan_result
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayPlanReplanDTO'
+      responses:
+        '200':
+          description: The original receipt and Operation-Id, or null without the header.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/DayPlanReplanReceiptVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/days/{businessDate}/plan-items:
     post:
       tags:
@@ -13174,6 +13278,44 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/PlanItemChangeReceiptVO'
+    DayPlanReplanDTO:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          description: The exact changes confirmed by the user.
+          items:
+            $ref: '#/components/schemas/PlanItemChangeDTO'
+    DayPlanReplanReceiptVO:
+      type: object
+      required: [planId, affectedPlanItemIds, versionNo]
+      properties:
+        planId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        affectedPlanItemIds:
+          type: array
+          description: IDs actually added, moved or removed, in ascending numeric order.
+          items:
+            type: string
+            pattern: '^[0-9]{1,19}$'
+        versionNo:
+          type: [integer, 'null']
+          minimum: 1
+          description: The single version created by this batch, or null if no item changed.
+    DayPlanReplanReceiptVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayPlanReplanReceiptVO'
     UpdatePlanItemDTO:
       type: object
       description: Adjusts the time range of a formal plan item against its latest state.

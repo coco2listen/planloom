@@ -101,6 +101,142 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
   } finally { await client.close(); }
 });
 
+test('确认的整天重排一次写入，Web 的其他计划项修改得以保留', async ({ page, service }) => {
+  const { data, mcp, createTask } = await goalTestSession(page, service);
+  const date = '2026-11-17';
+  const day = '/days/' + date;
+  const activityTagId = (await data('GET', '/activity-tags')).items
+    .find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId, fixedOccupied: false }],
+    weekdayOverrides: [],
+  });
+  const range = (start: string, end: string) => ({
+    start: { local: date + 'T' + start }, end: { local: date + 'T' + end },
+  });
+  const create = async (title: string, start: string, end: string) => ({
+    kind: 'TASK', activityTagId, aiReason: null, timeRange: range(start, end),
+    taskId: await createTask({ name: title, activityTagId }),
+  });
+  const entries = [
+    await create('阅读', '09:00', '09:40'),
+    await create('练习', '11:00', '11:40'),
+    await create('散步', '15:00', '15:40'),
+  ];
+  await data('POST', day + '/plan', { items: entries }, mcp);
+  const initial: DayPlanVO = await data('GET', day);
+  const [reading, practice, walking] = initial.items;
+  const extra = await create('整理笔记', '09:00', '09:40');
+  const args = {
+    businessDate: date, requestId: randomUUID(),
+    changes: [
+      { kind: 'ADD', item: extra },
+      { kind: 'MOVE', planItemId: reading.planItemId, timeRange: range('11:00', '11:40') },
+      { kind: 'REMOVE', planItemId: practice.planItemId, basePlanVersion: practice.planVersion },
+    ],
+  };
+
+  const history = page.getByRole('region', { name: '版本历史' });
+  const versionLabels = () => history.locator('.plan-versions-entry-title strong').allTextContents();
+  await page.goto(service.url + '/day/' + date);
+  await page.getByRole('button', { name: '版本历史', exact: true }).click();
+  await history.getByText('第 1 版', { exact: true }).waitFor();
+  const shownBefore = await versionLabels();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '散步', exact: true }).click();
+  await page.getByRole('button', { name: '修改计划时段', exact: true }).click();
+  const form = page.getByRole('dialog', { name: '修改计划时段', exact: true });
+  await form.getByLabel('开始时刻', { exact: true }).fill(date + 'T17:00');
+  await form.getByLabel('结束时刻', { exact: true }).fill(date + 'T17:40');
+  await form.getByRole('button', { name: '保存', exact: true }).click();
+  await form.waitFor({ state: 'hidden' });
+
+  const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
+      env: { PLANLOOM_HOME: service.home },
+    }));
+    const apply = (arguments_: typeof args) => client.callTool({ name: 'apply_day_plan_replan', arguments: arguments_ });
+    const result = (arguments_: typeof args) => client.callTool({ name: 'read_day_plan_replan_result', arguments: arguments_ });
+    const pending = await result(args);
+    const applied = await apply(args);
+    if (applied.isError) throw new Error(JSON.stringify(applied));
+    const receipt = applied.structuredContent?.data as {
+      planId: string; affectedPlanItemIds: string[]; versionNo: number;
+    };
+    const replayed = await apply(args);
+    const verified = await result(args);
+    const snapshot = async () => {
+      const current: DayPlanVO = await data('GET', day);
+      const versions: PlanVersionPageVO = await data('GET', day + '/plan-versions');
+      return { current, versions };
+    };
+    const committed = await snapshot();
+    const titles = new Map([...initial.items, ...committed.current.items].map(item => [item.planItemId, item.title]));
+    await page.reload();
+    await page.getByRole('button', { name: '整理笔记', exact: true }).waitFor();
+    await page.getByRole('button', { name: '版本历史', exact: true }).click();
+    await history.getByText('第 3 版', { exact: true }).waitFor();
+    expect(JSON.stringify({
+      shownBefore,
+      pending: pending.structuredContent?.data,
+      receipt: {
+        versionNo: receipt.versionNo,
+        affected: receipt.affectedPlanItemIds.map(id => titles.get(id)).sort(),
+        operationId: Boolean(applied.structuredContent?.operationId),
+      },
+      replayed: JSON.stringify(replayed.structuredContent) === JSON.stringify(applied.structuredContent),
+      verified: JSON.stringify(verified.structuredContent) === JSON.stringify(applied.structuredContent),
+      items: committed.current.items.map(item => [item.title, item.timeRange.startAt, item.execution.status]),
+      webItemKept: committed.current.items.find(item => item.title === '散步')?.planItemId === walking.planItemId,
+      history: await versionLabels(),
+      versions: committed.versions.items.map(version => [version.versionNo, version.change.channel,
+        version.changes.map(change => [change.kind, change.title])]),
+      horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    }, null, 2) + '\n').toMatchSnapshot('day-plan-replan.json');
+
+    const rejectedArgs = {
+      ...args, requestId: randomUUID(),
+      changes: [
+        { kind: 'ADD', item: { ...entries[1], timeRange: range('14:00', '14:40') } },
+        { kind: 'MOVE', planItemId: reading.planItemId, timeRange: range('17:00', '17:40') },
+      ],
+    };
+    const rejected = await apply(rejectedArgs);
+    const duplicate = await apply({
+      ...args, requestId: randomUUID(),
+      changes: [
+        { kind: 'MOVE', planItemId: reading.planItemId, timeRange: range('13:00', '13:40') },
+        { kind: 'MOVE', planItemId: reading.planItemId, timeRange: range('18:00', '18:40') },
+      ],
+    });
+    const afterRejections = await snapshot();
+    const missing = await result(rejectedArgs);
+    const conflicts = rejected.structuredContent?.schedulingConflicts as { type: string; planItemIds: string[] }[];
+    expect(JSON.stringify({
+      rejected: [rejected.isError, rejected.structuredContent?.status, rejected.structuredContent?.code],
+      conflicts: conflicts?.map(conflict => [conflict.type, conflict.planItemIds.map(id => titles.get(id))]),
+      duplicate: [duplicate.isError, duplicate.structuredContent?.status, duplicate.structuredContent?.code],
+      rejectedReceipt: missing.structuredContent?.data,
+      unchanged: {
+        current: JSON.stringify(afterRejections.current) === JSON.stringify(committed.current),
+        versions: JSON.stringify(afterRejections.versions) === JSON.stringify(committed.versions),
+      },
+    }, null, 2) + '\n').toMatchSnapshot('day-plan-replan-rejected.json');
+
+    await data('PATCH', '/plan-items/' + reading.planItemId, { timeRange: range('13:00', '13:40') });
+    const afterLaterEdit = await apply(args);
+    const afterLaterReplay = await snapshot();
+    expect(JSON.stringify({
+      originalReceipt: JSON.stringify(afterLaterEdit.structuredContent) === JSON.stringify(applied.structuredContent),
+      currentVersion: afterLaterReplay.versions.items[0].versionNo,
+      readingStart: afterLaterReplay.current.items.find(item => item.planItemId === reading.planItemId)?.timeRange.startAt,
+    }, null, 2) + '\n').toMatchSnapshot('day-plan-replan-replay.json');
+  } finally { await client.close(); }
+});
+
 test('另一次请求保存相同时段时仍保留待核实请求，原请求重试成功且不增加版本', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   seedReviewBoards((await service.readWorkspace()).database.path);

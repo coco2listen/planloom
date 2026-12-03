@@ -8,6 +8,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
+import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
@@ -18,6 +19,7 @@ import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
 import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
 import com.planloom.dayplan.model.enums.DraftStatus;
+import com.planloom.dayplan.model.vo.DayPlanReplanReceiptVO;
 import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
@@ -451,7 +453,7 @@ public class DayPlanController {
         @Valid @RequestBody PlanItemChangeDTO input) {
 
         require(true);
-        return planItemChangeReceipt(service.applyPlanItemChange(date, key, input));
+        return formalPlanReceipt(service.applyPlanItemChange(date, key, input));
     }
 
     /** 用原请求核实单项变更的结果。 */
@@ -466,10 +468,56 @@ public class DayPlanController {
         @Valid @RequestBody PlanItemChangeDTO input) {
 
         require(true);
-        return planItemChangeReceipt(service.readPlanItemChangeResult(date, key, input));
+        return formalPlanReceipt(service.readPlanItemChangeResult(date, key, input));
     }
 
-    private Result<PlanItemChangeReceiptVO> planItemChangeReceipt(Receipt<PlanItemChangeReceiptVO> receipt) {
+    /**
+     * 提交明天的整天重排。
+     *
+     * @param date 目标业务日期
+     * @param key 幂等键
+     * @param input 已确认的变更列表
+     * @return 原始提交回执
+     */
+    @McpTool(value = "apply_day_plan_replan", mcpOnly = true)
+    @Operation(summary = "提交已确认的明天整天重排",
+        description = "MCP only. Apply the user-confirmed additions, moves and removals to the next business date's"
+            + " latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the"
+            + " final plan. A plan item can be targeted only once. An invalid change rejects the entire batch."
+            + " Replay returns the original receipt.")
+    @PostMapping("/days/{businessDate}/plan-replans")
+    public Result<DayPlanReplanReceiptVO> applyDayPlanReplan(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody DayPlanReplanDTO input) {
+
+        require(true);
+        return formalPlanReceipt(service.applyDayPlanReplan(date, key, input));
+    }
+
+    /**
+     * 用原请求核实整天重排是否已提交。
+     *
+     * @param date 原目标业务日期
+     * @param key 原幂等键
+     * @param input 原变更列表
+     * @return 原始回执或空数据
+     */
+    @McpTool(value = "read_day_plan_replan_result", mcpOnly = true)
+    @Operation(summary = "核实明天整天重排结果",
+        description = "MCP only. Read the original receipt using the same date, changes and key. Returns null when"
+            + " no matching request has committed; never applies the change.")
+    @PostMapping("/days/{businessDate}/plan-replans/result")
+    public Result<DayPlanReplanReceiptVO> readDayPlanReplanResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody DayPlanReplanDTO input) {
+
+        require(true);
+        return formalPlanReceipt(service.readDayPlanReplanResult(date, key, input));
+    }
+
+    private <T> Result<T> formalPlanReceipt(Receipt<T> receipt) {
         if (receipt == null) {
             return Result.success(null);
         }

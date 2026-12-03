@@ -35,13 +35,17 @@ const scheduledItemInput = {
   timeRange: plannedTime, aiReason: text.max(2000).nullable(),
 };
 const draftItemInput = z.strictObject({ planItemId: id.optional(), ...scheduledItemInput });
-const planItemChangeInput = z.strictObject({
-  businessDate: date, requestId,
-  change: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
-    z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
-    z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
-  ]),
+const planItemChange = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
+  z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
+  z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
+]);
+const planItemChangeInput = z.strictObject({ businessDate: date, requestId, change: planItemChange });
+const dayPlanReplanInput = z.strictObject({
+  businessDate: date, requestId, changes: z.array(planItemChange).min(1),
+});
+const dayPlanReplanReceipt = z.strictObject({
+  planId: id, affectedPlanItemIds: z.array(id), versionNo: z.int().positive().nullable(),
 });
 const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
 const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
@@ -214,6 +218,21 @@ export function registerPlanTools(server: McpServer) {
   }, true, ({ businessDate, requestId, change }, signal) => writePlanloom({
     method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, body: change, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() },
+  }));
+  registerWriteTool(server, "apply_day_plan_replan", {
+    description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. Use a fresh requestId for a new batch and reuse it with identical input to retry.",
+    inputSchema: dayPlanReplanInput,
+    request: ({ businessDate, requestId, changes }) => ({
+      method: "POST", path: `/api/days/${businessDate}/plan-replans`, body: { changes },
+      headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt },
+    }),
+  });
+  registerPlanloomTool(server, "read_day_plan_replan_result", {
+    description: "Look up the original replan receipt without writing. Send the original businessDate, changes and requestId. Null data means it has not committed.",
+    inputSchema: dayPlanReplanInput,
+  }, true, ({ businessDate, requestId, changes }, signal) => writePlanloom({
+    method: "POST", path: `/api/days/${businessDate}/plan-replans/result`, body: { changes }, signal,
+    headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt.nullable() },
   }));
   registerPlanloomTool(server, "get_effective_schedule", {
     description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. Adjust one date's routine on its Planloom Web day plan at /day/<businessDate>.",
