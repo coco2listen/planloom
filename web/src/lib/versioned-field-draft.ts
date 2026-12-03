@@ -13,7 +13,7 @@ export function editField<Field extends string>(
   draft: FieldDraft<Field>, field: Field, value: string, live: string | undefined, liveVersion: number,
 ): FieldDraft<Field> {
   const dirty = Object.keys(draft.changes).length > 0;
-  const baseline = draft.changes[field] === undefined ? { ...draft.baseline, [field]: live } : draft.baseline;
+  const baseline = { ...draft.baseline, [field]: live };
   const changes = { ...draft.changes };
   if (baseline[field] === value) delete changes[field];
   else changes[field] = value;

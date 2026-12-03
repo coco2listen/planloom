@@ -173,9 +173,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   }
 
   function change(field: Field, value: string) {
-    const latest = live[field];
-    setDraft(current => editField({ ...current, baseline: { ...current.baseline, [field]: latest } },
-      field, value, latest, Math.max(data.version, current.baseVersion)));
+    setDraft(current => editField(current, field, value, live[field], Math.max(data.version, current.baseVersion)));
   }
 
   function requestLeave() {
