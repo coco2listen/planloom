@@ -1,5 +1,6 @@
 package com.planloom.execution.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.execution.model.dto.RecordActivityResultDTO;
 import com.planloom.execution.model.dto.CompletePlanItemWithTaskDTO;
@@ -219,11 +220,12 @@ public interface ExecutionService {
      *
      * @param id 活动标识
      * @param key 幂等键
-     * @param request 活动基准版本及拟写入值
-     * @return 适用于 MCP 的修改后活动
-     * @throws com.planloom.common.exception.BusinessException 活动失效、未关联任务或版本冲突时
+     * @param request 拟写入的处置意愿
+     * @return 原操作的回执与适用于 MCP 的当前活动
+     * @throws com.planloom.common.exception.BusinessException 活动失效、未关联任务时
      */
-    public UnplannedActivityVO updateUnplannedActivityDisposition(long id, String key, UpdateDispositionDTO request);
+    public Receipt<UnplannedActivityVO> updateUnplannedActivityDisposition(long id, String key,
+        UpdateDispositionDTO request);
 
     /**
      * 作废活动时一并作废有效时段，恢复时只检查并恢复随活动作废的时段。
@@ -265,11 +267,12 @@ public interface ExecutionService {
      *
      * @param id 计划项标识
      * @param key 幂等键
-     * @param request 执行层基准版本及拟写入值
+     * @param request 拟写入的处置意愿
      * @param now 本次请求的业务时刻
-     * @throws com.planloom.common.exception.BusinessException 计划项不在当前计划、日期未开放、字段不适用或版本冲突时
+     * @return 原操作标识
+     * @throws com.planloom.common.exception.BusinessException 计划项不在当前计划、日期未开放或字段不适用时
      */
-    public void updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now);
+    public long updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now);
 
     /**
      * 修改计划项执行状态，可在同一事务停止该项绑定的计时。

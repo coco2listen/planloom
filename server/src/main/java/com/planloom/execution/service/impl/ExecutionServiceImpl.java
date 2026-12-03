@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.conditions.query.LambdaQueryChainWrapper;
 import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.WriteReceipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -607,12 +608,13 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public UnplannedActivityVO updateUnplannedActivityDisposition(long id, String key, UpdateDispositionDTO request) {
+    public Receipt<UnplannedActivityVO> updateUnplannedActivityDisposition(long id, String key,
+        UpdateDispositionDTO request) {
         Instant now = now();
         LocalDate today = days.currentDate(now);
         UpdateUnplannedActivityDTO updates = UpdateUnplannedActivityDTO.builder()
             .baseVersion(request.baseVersion()).disposition(request.disposition()).build();
-        return write(key, "updateUnplannedActivityDisposition", id, request, 200, ACTIVITY, now, true,
+        return writeWithReceipt(key, "updateUnplannedActivityDisposition", id, request, 200, ACTIVITY, now, true,
             resource -> activityView(activity(resource, true), today, true),
             operation -> changeActivity(id, updates, true, operation, now));
     }
@@ -780,11 +782,11 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now) {
+    public long updatePlanItemDisposition(long id, String key, UpdateDispositionDTO request, Instant now) {
         UpdatePlanItemExecutionDTO updates = UpdatePlanItemExecutionDTO.builder()
             .baseVersion(request.baseVersion()).disposition(request.disposition()).build();
-        write(key, "updatePlanItemDisposition", id, request, 200, PLAN_EXECUTION, now, true, resource -> resource,
-            operation -> changePlanItemExecution(id, updates, operation, now));
+        return writeWithReceipt(key, "updatePlanItemDisposition", id, request, 200, PLAN_EXECUTION, now, true,
+            resource -> resource, operation -> changePlanItemExecution(id, updates, operation, now)).operationId();
     }
 
     private long changePlanItemExecution(long id, UpdatePlanItemExecutionDTO request, long operation, Instant now) {
@@ -1479,17 +1481,18 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
         Instant now, LongFunction<T> readBack, LongFunction<Long> mutation) {
-        return write(key, operationId, scope, request, status, resourceType, now, false, readBack, mutation);
+        return writeWithReceipt(key, operationId, scope, request, status, resourceType, now, false, readBack, mutation)
+            .body();
     }
 
-    private <T> T write(String key, String operationId, Object scope, Object request, int status, String resourceType,
-        Instant now, boolean mcp, LongFunction<T> readBack, LongFunction<Long> mutation) {
+    private <T> Receipt<T> writeWithReceipt(String key, String operationId, Object scope, Object request, int status,
+        String resourceType, Instant now, boolean mcp, LongFunction<T> readBack, LongFunction<Long> mutation) {
         WriteReceipt receipt = new WriteReceipt(audit, key, operationId, mcp, request, scope);
-        return receipt.write(saved -> readBack.apply(saved.resourceId()), () -> {
+        return receipt.write(saved -> new Receipt<>(saved.operationId(), readBack.apply(saved.resourceId())), () -> {
             long operation = receipt.operation(now);
             long id = mutation.apply(operation);
-            receipt.record(status, resourceType, id, operation, now);
-            return new AuditService.Replay<>(status, readBack.apply(id));
+            return receipt.saveAndRead(status, resourceType, id, operation, now,
+                () -> new Receipt<>(operation, readBack.apply(id)));
         }).body();
     }
 

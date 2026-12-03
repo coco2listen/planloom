@@ -1,5 +1,12 @@
 {
-  "planMcp": "APPLIED",
+  "planMcp": {
+    "outcome": "APPLIED",
+    "receipt": true
+  },
+  "planReplay": {
+    "outcome": "APPLIED",
+    "sameReceipt": true
+  },
   "planWeb": {
     "status": 200,
     "code": "SUCCESS"
@@ -8,7 +15,10 @@
     "status": 200,
     "code": "SUCCESS"
   },
-  "activityMcp": "APPLIED",
+  "activityMcp": {
+    "outcome": "APPLIED",
+    "receipt": true
+  },
   "web": {
     "planVersion": 1,
     "plan": {

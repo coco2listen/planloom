@@ -142,6 +142,16 @@
       "code": "DISPOSITION_REQUIRES_TASK"
     }
   },
+  "webReplay": {
+    "status": 200,
+    "code": "SUCCESS",
+    "committed": true
+  },
+  "mcpReplay": {
+    "status": 200,
+    "code": "SUCCESS",
+    "sameReceipt": true
+  },
   "readBack": {
     "plan": {
       "version": 6,
@@ -303,13 +313,13 @@
       "cleared": 1
     },
     {
-      "kind": "CANCEL",
-      "not_before_date": null,
+      "kind": "DEFER",
+      "not_before_date": "2026-11-20",
       "cleared": 0
     },
     {
-      "kind": "DEFER",
-      "not_before_date": "2026-11-20",
+      "kind": "CANCEL",
+      "not_before_date": null,
       "cleared": 0
     }
   ]
