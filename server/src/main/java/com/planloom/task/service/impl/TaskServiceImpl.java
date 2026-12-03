@@ -306,7 +306,9 @@ public class TaskServiceImpl implements TaskService {
         UpdateWrapper<Task> fields = editDetails(input, task, attributes);
         FieldEdits structure = new FieldEdits();
         RelationEdits graphEdits = null;
-        if (relations != null && (present(relations.parentTaskId()) || relations.dependencies() != null)) {
+        boolean parentSubmitted = mcp && present(relations.parentTaskId());
+        boolean dependenciesSubmitted = mcp && relations.dependencies() != null;
+        if (parentSubmitted || dependenciesSubmitted) {
             if (relations.baseVersion() == null) {
                 throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
                     "修改父任务或依赖需要提交 baseVersion");
