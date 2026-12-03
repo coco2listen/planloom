@@ -147,6 +147,7 @@ test('版本历史以正式首版发布资料和真实读取核验双视口的�
     const focus = await close.evaluate(button => document.activeElement === button)
     await panel.getByText('查看完整计划', { exact: true }).click()
     const opened = await panel.locator('li').allTextContents()
+    const visibleReasons = await panel.locator('li .day-panel-note:visible').allTextContents()
     await close.press('Escape')
     const focusReturned = await trigger.evaluate(button => document.activeElement === button)
     await trigger.click()
@@ -154,6 +155,7 @@ test('版本历史以正式首版发布资料和真实读取核验双视口的�
     const closedOutside = !(await panel.isVisible())
     samples.push({
       viewport, focus, focusReturned, closedOutside, opened: opened.length,
+      firstReason: visibleReasons[0],
       source: version.draftOrigin, items: version.itemCount, horizontalOverflow: await overflow(page),
     })
   }
@@ -205,7 +207,7 @@ test('草稿发生新修订时重新审核，正式历史读取失败后仍可�
   await problem.getByRole('button', { name: '重试', exact: true }).click()
   await versions.getByText('由草稿发布 · 共 1 项', { exact: true }).waitFor()
   await versions.getByText('查看完整计划', { exact: true }).click()
-  const replayed = await versions.getByRole('listitem').allTextContents()
+  const replayed = await versions.getByRole('listitem').allInnerTexts()
   await page.keyboard.press('Escape')
   await versions.waitFor({ state: 'hidden' })
   expect(JSON.stringify({

@@ -704,6 +704,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             long planId = nextId();
             transitionDraft(draft, DraftStatus.PUBLISHED.name(), null, now);
             days.markPublished(LocalDate.parse(draft.getBusinessDate()), now);
+            List<Revision> revisions = mapper.revisions(List.of(id));
+            boolean aiGenerated = revisions.stream().anyMatch(row -> OperationChannel.MCP.name().equals(row.channel()));
+            boolean webEdited = revisions.stream().anyMatch(row -> OperationChannel.WEB.name().equals(row.channel()));
             mapper.insert(new DayPlan(
                 planId,
                 draft.getBusinessDate(),
@@ -711,7 +714,9 @@ public class DayPlanServiceImpl implements DayPlanService {
                 1,
                 0L,
                 now.toEpochMilli(),
-                now.toEpochMilli()));
+                now.toEpochMilli(),
+                aiGenerated,
+                webEdited));
             appendPlanVersion(planId, draft.getBusinessDate(), 1, items, operationId, now);
             items.forEach(item -> execution.initialize(item.planItemId(), now));
             return receipt.save(
@@ -936,7 +941,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         PlanVersion currentVersion = planVersions.version(plan.getId(), plan.getCurrentVersionNo());
         Set<Long> versionIds = page.stream().map(PlanVersion::getId).collect(Collectors.toSet());
         versionIds.add(currentVersion.getId());
-        Map<Long, List<Item>> snapshots = versionItems(versionIds, plan.getPublishedDraftRevisionId());
+        Map<Long, List<Item>> snapshots = versionItems(versionIds);
         Map<Long, Item> current = byId(snapshots.getOrDefault(currentVersion.getId(), List.of()));
         List<Item> allItems = snapshots.values().stream().flatMap(List::stream).toList();
         Function<Long, ActivityTagRefVO> tags = references(lookupTags(allItems));
@@ -954,20 +959,26 @@ public class DayPlanServiceImpl implements DayPlanService {
             boolean first = number == 1;
             List<Item> prior = first ? List.<Item>of() : snapshots.getOrDefault(page.get(index + 1).getId(), List.of());
             boolean isCurrent = number == plan.getCurrentVersionNo();
+            PlanVersionOrigin origin = PlanVersionOrigin.PLAN_EDIT;
             PlanVersionDraftOriginVO draftOrigin = null;
             if (first) {
-                DayPlanMapper.DraftOrigin origin = mapper.draftOrigin(plan.getPublishedDraftRevisionId());
-                draftOrigin = new PlanVersionDraftOriginVO(origin.aiGenerated(), origin.webEditedBeforePublish());
+                if (plan.getDraftAiGenerated() != null) {
+                    draftOrigin = new PlanVersionDraftOriginVO(plan.getDraftAiGenerated(),
+                        plan.getDraftWebEditedBeforePublish());
+                    origin = PlanVersionOrigin.PUBLISHED_FROM_DRAFT;
+                } else {
+                    origin = PlanVersionOrigin.CREATED_DIRECTLY;
+                }
             }
             List<PlanVersionItemVO> versionItems = items.stream().map(item -> new PlanVersionItemVO(
                 tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()), range(item),
-                itemTitle(item, taskFacts), taskRef(item, taskFacts), reviewRef(item, reviews))).toList();
+                itemTitle(item, taskFacts), taskRef(item, taskFacts), reviewRef(item, reviews), item.aiReason()))
+                .toList();
             history.add(new PlanVersionVO(sources.get(version.getOperationId()),
                 first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
                 isCurrent && frozen,
                 items.size(), versionItems,
-                first ? PlanVersionOrigin.PUBLISHED_FROM_DRAFT : PlanVersionOrigin.PLAN_EDIT,
-                number));
+                origin, number));
         }
         String next = page.size() > limit ? cursor(page.get(limit - 1).getVersionNo()) : null;
         return new PlanVersionPageVO(history, next, plan.getCurrentVersionNo());
@@ -2073,8 +2084,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             .toList();
     }
 
-    private Map<Long, List<Item>> versionItems(Set<Long> versions, long publishedRevision) {
-        return versions.isEmpty() ? Map.of() : groupSnapshots(mapper.versionSnapshots(versions, publishedRevision));
+    private Map<Long, List<Item>> versionItems(Set<Long> versions) {
+        return versions.isEmpty() ? Map.of() : groupSnapshots(mapper.versionSnapshots(versions));
     }
 
     private static Item snapshotItem(BasePlanItemSnapshot row, String aiReason) {
@@ -2111,7 +2122,7 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private List<Item> currentItems(DayPlan plan) {
         long version = planVersions.version(plan.getId(), plan.getCurrentVersionNo()).getId();
-        return versionItems(Set.of(version), plan.getPublishedDraftRevisionId()).getOrDefault(version, List.of());
+        return versionItems(Set.of(version)).getOrDefault(version, List.of());
     }
 
     private Draft requiredDraft(long id) {
@@ -2186,6 +2197,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         versionRows.insert(items.stream().map(item -> {
             PlanVersionItem row = new PlanVersionItem();
             row.setPlanVersionId(version);
+            row.setAiReason(item.aiReason());
             writeSnapshot(row, date, item);
             return row;
         }).toList());

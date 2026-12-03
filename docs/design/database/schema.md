@@ -280,6 +280,8 @@ erDiagram
         INTEGER id PK
         TEXT business_date FK
         INTEGER published_draft_revision_id FK
+        INTEGER draft_ai_generated
+        INTEGER draft_web_edited_before_publish
     }
     plan_version {
         INTEGER id PK
@@ -294,6 +296,7 @@ erDiagram
         INTEGER task_id FK
         INTEGER review_sequence_id FK
         INTEGER activity_tag_id FK
+        TEXT ai_reason
     }
     business_day ||--o{ plan_item : "business_date"
     business_day ||--o{ draft : "business_date"
@@ -495,7 +498,7 @@ erDiagram
 - 生活计划项的名称固化在快照行的 `life_title`。新建、重新生成或更换活动标签时，复制活动标签名称。只调整时间时，之后的修订与计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。不同草稿的 `version` 可能相同，草稿写入同时绑定 `draft.id` 与 `version`，草稿 ID 不是当前活动草稿时拒绝；整份替换回传的计划项 ID 必须属于该草稿的修订，同一请求内不得重复。
 - 发布：同一事务中校验草稿版本、以最新业务状态重新校验排程冲突与作息、写 `business_day.published_at`（只能写一次）、创建 `day_plan` 与第 1 版、草稿转 `PUBLISHED`。
-- 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。AI 理由经 `day_plan.published_draft_revision_id` 从原草稿修订读取；发布后由 Web 新增的计划项没有 AI 理由。
+- 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。首次从草稿发布时，`day_plan` 固化是否由 AI 生成及发布前有无 Web 修改。过渡期的发布修订引用可为空，正式读取使用已固化的数据。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
 - 计划时段的开始与结束是一个逻辑字段 `timeRange`：草稿差异、正式计划版本差异、同字段冲突与审计都以完整时段为单位比较，不拆成开始与结束分别判断。
 - AI 容量快照：AI 修订（`replace_draft`）的写入事务中，后端按当时的有效作息、固定占用与任务类活动规则计算任务类可分配与已安排分钟，写入 `draft_revision.capacity_*`，不接受 AI 自报；剩余由读取时相减派生，可为负。作息未配置时 `capacity_status = 'SCHEDULE_NOT_CONFIGURED'` 且可分配为 NULL；三列皆 NULL 表示快照缺失，与真实的 0 区分。Web 修订不写快照（由 Service 保证，数据库不按渠道约束），读取时沿用来源 AI 修订；修订不可改，之后的修改与作息变化不覆盖历史快照。

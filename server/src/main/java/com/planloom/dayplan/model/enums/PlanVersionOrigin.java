@@ -12,6 +12,10 @@ public enum PlanVersionOrigin {
      */
     PUBLISHED_FROM_DRAFT,
     /**
+     * 直接创建正式计划时生成的首版。操作渠道记录于 change。
+     */
+    CREATED_DIRECTLY,
+    /**
      * 编辑正式计划时生成的新版本。
      */
     PLAN_EDIT

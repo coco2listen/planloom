@@ -279,7 +279,7 @@ interface PlanVersionVO {
   isCurrent: boolean;
   isFinal: boolean;
   change: LastChange;
-  origin: 'PUBLISHED_FROM_DRAFT' | 'PLAN_EDIT';
+  origin: 'PUBLISHED_FROM_DRAFT' | 'CREATED_DIRECTLY' | 'PLAN_EDIT';
   draftOrigin?: { aiGenerated: boolean; webEditedBeforePublish: boolean };
   itemCount: number;
   changes: {
@@ -290,7 +290,7 @@ interface PlanVersionVO {
     after?: TimeRange;
     inCurrentPlan: boolean;
   }[];
-  items: PlanItemSummaryVO[];
+  items: (PlanItemSummaryVO & { aiReason: string | null })[];
 }
 
 export type PlanVersionPageVO = HistoryPage<PlanVersionVO>;
