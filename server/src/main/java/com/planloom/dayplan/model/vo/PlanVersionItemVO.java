@@ -1,5 +1,6 @@
 package com.planloom.dayplan.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
@@ -21,5 +22,6 @@ public record PlanVersionItemVO(
     @NotNull @Valid TimeRange timeRange,
     @NotNull String title,
     @Valid TaskRefVO task,
-    @Valid ReviewRefVO review) {
+    @Valid ReviewRefVO review,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason) {
 }

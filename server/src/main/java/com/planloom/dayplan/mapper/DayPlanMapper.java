@@ -71,15 +71,6 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     }
 
     /**
-     * 草稿发布前是否经过 AI 生成与 Web 编辑的查询结果。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record DraftOrigin(boolean aiGenerated, boolean webEditedBeforePublish) {
-    }
-
-    /**
      * 按业务日期读取正式计划。
      *
      * @param date 目标业务日期
@@ -137,14 +128,6 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public List<Revision> recentRevisions(@Param("draftId") long draftId);
 
     /**
-     * 根据发布修订当时及此前的渠道计算草稿来源。
-     *
-     * @param publishedRevision 发布正式计划时采用的草稿修订标识
-     * @return 是否包含 AI 生成及 Web 编辑的查询结果
-     */
-    public DraftOrigin draftOrigin(@Param("publishedRevision") long publishedRevision);
-
-    /**
      * 批量读取指定修订号及以后的草稿计划项快照。
      *
      * @param draftIds 待查询的草稿标识列表，不能为空
@@ -156,14 +139,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
         @Param("planItemId") Long planItemId);
 
     /**
-     * 将正式版本条目与发布时的草稿说明按稳定计划项标识关联，发布后新增的条目也会返回。
+     * 读取正式版本的计划项快照及其安排理由。
      *
      * @param versions 正式版本标识
-     * @param publishedRevision 发布来源修订
      * @return 按时段起点、条目标识排序的快照
      */
-    public List<ItemSnapshot> versionSnapshots(@Param("versions") Set<Long> versions,
-        @Param("publishedRevision") long publishedRevision);
+    public List<ItemSnapshot> versionSnapshots(@Param("versions") Set<Long> versions);
 
     /**
      * 写入 AI 未排入的任务和原因。
