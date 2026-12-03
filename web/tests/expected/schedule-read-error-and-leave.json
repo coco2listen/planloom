@@ -8,11 +8,11 @@
     "afterDismiss": false
   },
   "confirmation": "- alertdialog \"有未保存的改动\":\n  - heading \"有未保存的改动\" [level=2]\n  - paragraph: 离开后，未保存的作息改动将丢失。\n  - button \"留下\"\n  - button \"放弃并离开\"",
-  "draftPreserved": {
+  "editPreserved": {
     "path": "/schedule",
     "overflow": 0,
     "navBackground": "rgb(250, 247, 242)",
-    "canSave": true
+    "canRetry": true
   },
   "left": "/rules"
 }

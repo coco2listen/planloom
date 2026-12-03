@@ -2,13 +2,9 @@
   "mergedUp": "星期三 10:00 – 11:00 工作",
   "afterUndoingSplit": "已保存",
   "mergedDown": "星期三 10:00 – 12:00 工作",
-  "afterMergingActivity": "2 处未保存",
-  "afterDiscard": [
-    "星期三 10:00 – 11:00 工作",
-    "星期三 11:00 – 12:00 学习"
-  ],
+  "afterMergingActivity": "已保存",
   "unscheduled": "星期四 12:00 – 13:00 未安排",
-  "afterFillingGap": "1 处未保存",
+  "afterFillingGap": "已保存",
   "base": [
     [
       "10:00",
@@ -29,15 +25,9 @@
       [
         [
           "10:00",
-          "11:00",
+          "12:00",
           "工作",
           true
-        ],
-        [
-          "11:00",
-          "12:00",
-          "学习",
-          false
         ]
       ]
     ],

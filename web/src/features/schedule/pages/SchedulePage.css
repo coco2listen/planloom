@@ -243,7 +243,6 @@
   box-shadow: var(--shadow-ui-bar);
 }
 .schedule-save-info, .schedule-save-actions { display: flex; gap: var(--spacing-ui-2); align-items: center; }
-.schedule-save-info small { display: block; color: var(--color-ui-secondary); font-weight: var(--font-weight-medium); }
 .schedule-save-actions { flex-wrap: wrap; justify-content: end; }
 .schedule-save-dot {
   flex: none;

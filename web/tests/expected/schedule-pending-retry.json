@@ -1,0 +1,13 @@
+{
+  "pending": "- region \"保存作息\":\n  - status:\n    - strong: 结果待核实\n  - button \"放弃改动\"\n  - button \"读回作息\"",
+  "attempts": 2,
+  "originalWriteObserved": false,
+  "sameRequest": true,
+  "sameVersionAfterReadBack": false,
+  "slots": [
+    [
+      "16:00",
+      "17:00"
+    ]
+  ]
+}

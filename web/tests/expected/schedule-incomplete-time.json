@@ -1,0 +1,19 @@
+{
+  "partial": {
+    "input": "09:",
+    "sameVersion": true
+  },
+  "partialFromKeyboard": {
+    "input": "09:3",
+    "sameVersion": true
+  },
+  "invalid": {
+    "message": "请输入业务日内有效的开始和结束时间，且保留当前格子的一部分。",
+    "sameVersion": true
+  },
+  "reloaded": {
+    "editorRestored": false,
+    "input": "09:00",
+    "sameVersion": true
+  }
+}

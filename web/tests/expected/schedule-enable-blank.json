@@ -1,0 +1,12 @@
+{
+  "before": {
+    "configured": false,
+    "budget": null
+  },
+  "saveControls": 0,
+  "after": {
+    "configured": true,
+    "budget": 0
+  },
+  "slots": []
+}

@@ -20,7 +20,7 @@ test('作息首次加载显示骨架，断连保留矩阵并限制编辑，恢�
   await service.stopProcess();
   const retention = page.locator('.ui-connection-banner').filter({ hasText: '连接已断开，页面暂为只读。' });
   await retention.waitFor();
-  const states = await Promise.all(['活动标签', '时长与偏好', '保存作息'].map(async name =>
+  const states = await Promise.all(['活动标签', '时长与偏好', '启用空白作息'].map(async name =>
     [name, await page.getByRole('button', { name, exact: true }).isDisabled()]));
   const offlineText = (await retention.textContent())?.split('上次读取')[0];
   const navBackground = await page.getByRole('banner').first().evaluate(header => {
@@ -107,7 +107,6 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
     await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
     const editor = page.getByRole('dialog', { name: '编辑作息格子' });
     await editor.getByRole('button', { name: '工作', exact: true }).click();
-    await editor.getByRole('button', { name: '应用到草稿' }).click();
 
     const keys: string[] = [];
     await page.route('**/api/schedule/template', async route => {
@@ -115,10 +114,10 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
       if (keys.length === 1) await route.abort('failed');
       else await route.continue();
     });
-    const save = page.getByRole('button', { name: '保存作息', exact: true });
+    const retryEdit = page.getByRole('button', { name: '重试此编辑', exact: true });
     const readBack = page.getByRole('button', { name: '读回作息', exact: true });
     const retry = page.getByRole('button', { name: '按原请求重试', exact: true });
-    await save.click();
+    await editor.getByRole('button', { name: '完成编辑', exact: true }).click();
     await readBack.waitFor();
     if (concurrentSave === 'after-readback') {
       await readBack.click();
@@ -135,7 +134,7 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
       .getAttribute('aria-label');
 
     await readBack.click();
-    await save.click();
+    await retryEdit.click();
     await page.getByText('已保存', { exact: true }).waitFor();
     const latest: ScheduleTemplateVO = (await data('GET', '/schedule')).template;
     const slots = latest.baseSlots.map(slot => [slot.startTime, slot.endTime, slot.activityTag.builtinCode]);
@@ -275,25 +274,26 @@ test('模板读回检测其他更新，并保留不同时间格的改动', async
   const wednesday = page.getByRole('group', { name: '星期三' });
   await wednesday.getByRole('button', { name: '星期三 10:00 – 11:00 未安排' }).click();
   await editor.getByRole('button', { name: '学习', exact: true }).click();
-  await editor.getByRole('button', { name: '应用到草稿' }).click();
+  await editor.getByRole('button', { name: '完成编辑' }).click();
   await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
   await editor.getByRole('button', { name: '工作', exact: true }).click();
-  await editor.getByRole('button', { name: '应用到草稿' }).click();
 
   await data('PUT', '/schedule/template', { baseSlots: [
     { startTime: '12:00', endTime: '13:00', activityTagId: tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId,
       fixedOccupied: false },
   ], weekdayOverrides: [{ weekday: 3, slots: [
+    { startTime: '10:00', endTime: '11:00', activityTagId: tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId,
+      fixedOccupied: false },
     { startTime: '14:00', endTime: '15:00', activityTagId: tags.find(tag => tag.builtinCode === 'EXERCISE')!.activityTagId,
       fixedOccupied: false },
   ] }] });
-  const save = page.getByRole('button', { name: '保存作息', exact: true });
-  await save.click();
+  const retryEdit = page.getByRole('button', { name: '重试此编辑', exact: true });
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click();
   const conflict = page.getByText('作息已在其他位置更新', { exact: true });
   await conflict.waitFor();
   const conflictBar = await page.getByRole('region', { name: '保存作息' }).ariaSnapshot();
   await page.getByRole('button', { name: '读回作息' }).click();
-  await save.click();
+  await retryEdit.click();
   await page.getByText('已保存', { exact: true }).waitFor();
   const latest: ScheduleTemplateVO = (await data('GET', '/schedule')).template;
   const summarize = (slot: ScheduleTemplateVO['baseSlots'][number]) => [slot.startTime, slot.endTime, slot.activityTag.builtinCode];
