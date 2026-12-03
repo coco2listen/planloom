@@ -42,7 +42,7 @@
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
-| `dayplan` | 计划项身份、草稿、草稿修订、正式计划与计划版本 | `plan_item`、`draft`、`draft_revision`、`draft_revision_item`、`draft_revision_unscheduled`、`day_plan`、`plan_version`、`plan_version_item` |
+| `dayplan` | 计划项身份、正式计划与计划版本（含待迁移的旧草稿表） | `plan_item`、`draft`、`draft_revision`、`draft_revision_item`、`draft_revision_unscheduled`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
 | `dayreview` | 复盘确认 | `day_review_confirmation` |
@@ -466,7 +466,7 @@ erDiagram
 ### 4.1 业务日固化与日界、时区变更
 
 - `day_boundary_setting` 保存日界与业务时区的生效历史。无已固化业务日时可直接替换初始配置。后续变更按日期增加新行，可以删除或替换尚未生效且未被固化业务日引用的配置。
-- `business_day` 只在日期首次被草稿、正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
+- `business_day` 只在日期首次被正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
 - 区间计算：`start_at(D) = end_at(D−1)`；`end_at(D)` 用 D 适用的配置，以 `ZonedDateTime.of(LocalDateTime, ZoneId)` 解析 D+1 的本地日界时刻（Gap 向后调整，Overlap 取较早偏移）。过渡日与夏令时日可以不是 24 小时。
 - 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。在写事务中计算和校验。保存被拒时返回阻止原因，作息例外失效时返回涉及日期。
 - `day_boundary_write` 记录成功请求的配置修订号和原结果。可编辑版本由修订号和待生效配置是否已生效共同决定，旧库未写入新版保存记录时修订号从 0 开始。
@@ -490,20 +490,18 @@ erDiagram
 - 历史归属更正对范围内日期持续有效：以后补录到范围内、原归属匹配的时段同样按更正计入，确认时须向用户说明。更正不修改执行时段、实际耗时或冻结的计划版本。
 - 作废时段的物化行保留（作废可撤销），因此作废时段同样阻止删除其目标。
 
-### 4.4 日计划：计划项身份、草稿修订与计划版本
+### 4.4 日计划：计划项身份与正式计划版本
 
-- `plan_item` 是稳定身份，永不删除；草稿修订（`draft_revision` + `draft_revision_item`）与正式计划版本（`plan_version` + `plan_version_item`）都是整份快照，表头与快照行不可改、不可删。
+- `plan_item` 是稳定身份。正式计划版本（`plan_version` + `plan_version_item`）保存整份快照，表头与快照行不可改、不可删。
 - 计划项类型 `TASK`、`REVIEW`、`LIFE` 与任务、复习序列、轮次的组合由 `CHECK` 约束，复习序列属于该任务由复合外键 `(review_sequence_id, task_id)` 保证；活动标签分类与类型是否匹配、标签是否已停用、任务是否可排程由 Service 校验。
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
-- 生活计划项的名称固化在快照行的 `life_title`。新建、重新生成或更换活动标签时，复制活动标签名称。只调整时间时，之后的修订与计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
-- 草稿：每个日期最多一份 `ACTIVE`、最多一份 `PUBLISHED`；`REJECTED` 可有多份；过期由业务日期派生。Plan Tomorrow 整份替换生成新修订，严格版本冲突。不同草稿的 `version` 可能相同，草稿写入同时绑定 `draft.id` 与 `version`，草稿 ID 不是当前活动草稿时拒绝；整份替换回传的计划项 ID 必须属于该草稿的修订，同一请求内不得重复。
-- 发布：同一事务中校验草稿版本、以最新业务状态重新校验排程冲突与作息、写 `business_day.published_at`（只能写一次）、创建 `day_plan` 与第 1 版、草稿转 `PUBLISHED`。
+- 生活计划项的名称固化在快照行的 `life_title`。新增计划项时复制活动标签名称。只调整时间时，之后的计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。同一事务保存创建回执。版本来源由首版的操作渠道与正式计划的来源字段确定。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。首次从草稿发布时，`day_plan` 固化是否由 AI 生成及发布前有无 Web 修改。过渡期的发布修订引用可为空，正式读取使用已固化的数据。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
 - 计划时段的开始与结束组成逻辑字段 `timeRange`，正式时段修改基于最新计划按整个字段提交。计划项移出仍核对基准版本后的时段修订，并校验有效执行事实与复习达标。
 - 正式计划单项变更回执以原幂等记录定位操作和计划项，以计划版本的 `operation_id` 定位该操作实际产生的版本。仅原时段相同的移动不创建计划版本，回执的版本号为空。
-- AI 容量快照：AI 修订（`replace_draft`）的写入事务中，后端按当时的有效作息、固定占用与任务类活动规则计算任务类可分配与已安排分钟，写入 `draft_revision.capacity_*`，不接受 AI 自报；剩余由读取时相减派生，可为负。作息未配置时 `capacity_status = 'SCHEDULE_NOT_CONFIGURED'` 且可分配为 NULL；三列皆 NULL 表示快照缺失，与真实的 0 区分。Web 修订不写快照（由 Service 保证，数据库不按渠道约束），读取时沿用来源 AI 修订；修订不可改，之后的修改与作息变化不覆盖历史快照。
+- #50 已退役草稿入口和运行时查询。ER 图及表定义仍描述 V20 的物理结构。旧草稿表、`day_plan.published_draft_revision_id` 及其外键由 #51 迁移清理。旧首版仍从正式计划的来源列读取发布来源和 Web 参与信息。
 
 ### 4.5 执行事实、作废与清除
 
@@ -520,7 +518,7 @@ erDiagram
 - 每次逻辑写入一行 `operation_record`（渠道由服务端依据 MCP 令牌或 Web 同源校验判定；`client_label` 为 MCP 自报名称，只作标签）。与待确认变更的关联由 `pending_change.proposed_operation_id`、`resolved_operation_id` 表达。
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
 - 逻辑字段：阶段的新增、删除与先后关系变化记为目标的 `field_revision(field_name = 'route')` 并计入 `goal.version`；新建里程碑不计入目标版本；任务的当前归属与依赖整组记为 `attributions`、`dependencies`，父任务记为 `parent`，计入 `task.version`；成果证明的记录、重新记录与撤回计入所属 `outcome_condition.version`（`field_name = 'evidence'`）；决策的关联与依赖记为 `links`、`dependsOn`。
-- 同字段冲突：请求带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。草稿整份替换、发布与拒绝以整份草稿版本为前置条件，任何版本变化都返回 `DRAFT_CHANGED`，不按字段比较。Web 对草稿单个计划项的修改不写 `field_revision`，改为按 `plan_item_id` 比较提交所基于的草稿修订与最新修订得出变化字段（与 `day-draft` 差异计算相同），再与本次提交字段取交集，交集为空则合并为新修订，非空则返回 `VERSION_CONFLICT`。
+- 受保护写入的同字段冲突：按对应操作的约定携带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。
 - 变更历史：以 `operation_record` 为条目粒度，直接读取已有业务事实，不另建历史表、不为展示重复保存内容。数据源为范围内实体的 `field_revision`；以对象为主目标的 `pending_change`（提议条目取 `proposed_operation_id`，确认执行的操作经 `resolved_operation_id` 关联原提议）；`attribution_correction.operation_id`（计入该任务、原目标与新目标）；`review_pass.operation_id` 与 `revoked_operation_id`（复习达标的确认与撤销）；`deletion_record` 中所属对象为本对象的记录。同一操作来自多个数据源时按 `operation_id` 合并。`operation_record.operation_type` 为封闭的 Java 枚举；确认待确认变更时记录被执行的业务类型。
 - 任务的 `parent` 修订值为带引号的十进制 ID 字符串（如 `"123"`），无父任务为 JSON `null`；父任务的变更历史按前值或后值等值匹配查找子任务的新增、移入与移出（部分索引 `ix_field_revision_parent_old`、`ix_field_revision_parent_new`）。
 - 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
@@ -550,18 +548,18 @@ erDiagram
 | 计划外活动 | 未作废；承载有效复习达标 | 其执行时段（连同物化归属）、处置意愿（含已清除）、已撤销的达标行 |
 | 快捷反馈 | 无 | 无 |
 | 执行备注（字段级） | 无 | 清空 `note` 与 `note_voided_at`，删除该字段的修订行，写 `deletion_record(field_name='note')` |
-| 任务 | 执行时段（经计划项或计划外活动）、快照与未安排原因引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正 | `task_goal_link`、`task_goal_period`、`decision_link`、以其为主目标对象的终态提议 |
+| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正 | `task_goal_link`、`task_goal_period`、`decision_link`、以其为主目标对象的终态提议 |
 | 目标（含内部结构） | `execution_segment_goal`（含作废时段）、历史归属更正、完成确认历史、成果证明、阶段切换或里程碑达成历史；自身或其阶段、里程碑存在 `PENDING` 提议 | 阶段、阶段先后、里程碑、成果条件；`task_goal_link` 与该目标的 `task_goal_period`（只归属它的任务成为独立任务，任务实体保留）；`rule_goal`（规则失去全部目标时自动停用）；`decision_link`；终态提议 |
 | 阶段、里程碑 | 成果证明、任务归属、退出条件引用、`PENDING` 提议、验收历史 | 成果条件、阶段先后、`decision_link`、终态提议 |
-| 自定义活动标签 | 被 `task`、周模板时段、例外时段、草稿或版本快照、计划外活动引用（引用后只能停用） | 无 |
+| 自定义活动标签 | 被 `task`、周模板时段、例外时段、正式计划版本快照、计划外活动引用（引用后只能停用） | 无 |
 
-- 无删除路径：业务日、草稿及其修订、正式计划及其版本、计划项身份、复盘确认、规则、决策、操作记录、删除记录。
-- 删除前检查覆盖全部实际引用，不只看上表列出的外键；快照引用的对象都已被阻断，所以快照不可删触发器不会与永久删除冲突。
-- **自由文本残留提示**：永久删除不自动改写或清理其他记录中的自由文本，以保留草稿快照、决策等历史的完整性；删除前做有限匹配并提示残留位置：
+- 无删除路径：业务日、正式计划及其版本、计划项身份、复盘确认、规则、决策、操作记录、删除记录。
+- 删除前检查覆盖全部实际引用，不只看上表列出的外键；正式计划快照引用的对象由删除预览阻断。V20 中仅被旧草稿引用的任务仍受旧表外键约束，迁移由 #51 完成。
+- **自由文本残留提示**：永久删除不自动改写或清理其他记录中的自由文本，以保留正式计划快照、决策等历史的完整性；删除前做有限匹配并提示残留位置：
   - 匹配词：被删对象当前名称，以及删除前从其 `field_revision` 读到的历史名称。
-  - 匹配范围：其他记录中由用户或 AI 填写的文本字段，包括决策的问题与结论、草稿的 AI 说明与 AI 安排理由、未安排原因、草稿拒绝理由、待确认变更的 AI 说明与拒绝理由、规则正文、执行备注、执行位置、问题、计划外活动名称、成果条件与成果证明、目标与任务的文本属性，以及这些字段在 `field_revision` 中的前后值。
+  - 匹配范围：其他记录中由用户或 AI 填写的文本字段，包括决策的问题与结论、正式计划版本项的 AI 安排理由与生活标题、待确认变更的 AI 说明与拒绝理由、规则正文、执行备注、执行位置、问题、计划外活动名称、成果条件与成果证明、目标与任务的文本属性，以及这些字段在 `field_revision` 中的前后值。
   - 方式：Mapper XML 中用 `instr(col, :name) > 0` 做名称子串匹配，不新增表或全文索引。
-  - 预览列出匹配到的记录、字段与必要的文本片段，并明确说明：名称子串匹配可能遗漏简称、旧称、代称或间接引用，未发现匹配不代表不存在残留；部分历史记录只读（草稿快照、决策在 Web 只读），删除后其中的文字仍可能显示。
+  - 预览列出匹配到的记录、字段与必要的文本片段，并明确说明：名称子串匹配可能遗漏简称、旧称、代称或间接引用，未发现匹配不代表不存在残留；部分历史记录只读（正式计划快照、决策在 Web 只读），删除后其中的文字仍可能显示。
   - 提示只用于告知，不阻断删除；用户确认后照常删除。预览片段只用于展示，不写入数据库。
   - 界面与契约中，该操作称为「删除对象及其关联数据」，避免让用户以为所有提及该对象的文字都会被清除；领域术语仍为「永久删除」。
 - 应用层永久删除不代表 SQLite 文件空闲页、WAL 或外部副本中的历史字节已被物理擦除。
@@ -610,8 +608,8 @@ SELECT EXISTS (SELECT 1 FROM reach WHERE src = dst);
 
 > 部分已被取代（2026-11-21）：新写入的计划项与固定占用时段重叠时直接拒绝，「占用固定活动」只保留给作息变更前已存在的重叠（[ADR 0016](../../adr/0016-schedule-base-template.md)）。
 
-- 七类排程冲突（时间重叠、容量超出、依赖不满足、占用固定活动、睡眠或自由时间、缺少必要休息、不可排程）用 `java.time` 与 Service 代码校验，不引入求解器、规则引擎或区间库；Web 与 MCP 共用一个校验入口与报告结构；发布时以最新业务状态重新校验。数据库只保证时间区间与引用的基本合法性。
-- 状态值由 `CHECK` 约束；状态转换（目标、阶段、里程碑、任务、草稿、待确认变更、复习序列等）由 Service 显式方法校验，非法转换返回业务错误。
+- 七类排程冲突（时间重叠、容量超出、依赖不满足、占用固定活动、睡眠或自由时间、缺少必要休息、不可排程）用 `java.time` 与 Service 代码校验，不引入求解器、规则引擎或区间库；Web 与 MCP 共用一个校验入口与报告结构；正式计划写入以最新业务状态校验。数据库只保证时间区间与引用的基本合法性。
+- 状态值由 `CHECK` 约束；状态转换（目标、阶段、里程碑、任务、待确认变更、复习序列等）由 Service 显式方法校验，非法转换返回业务错误。
 
 ### 4.11 统计口径
 
@@ -647,13 +645,13 @@ GROUP BY p.business_date;
 | 类别 | 数据库保证（兜底） | 必须由 Service 或 Mapper 实现 |
 |---|---|---|
 | 取值 | 枚举、格式、非负与范围 `CHECK`；状态与时间戳一致性 | 日历合法性；状态转换合法性 |
-| 唯一性 | 主键、`UNIQUE`、部分唯一索引（活动草稿、`PENDING`、未撤回成果证明、有效复习达标、进行中序列、有效处置意愿、有效快捷反馈、开放归属区间、锚定时段、运行中计时） | 冲突时返回具体业务错误 |
+| 唯一性 | 主键、`UNIQUE`、部分唯一索引（`PENDING`、未撤回成果证明、有效复习达标、进行中序列、有效处置意愿、有效快捷反馈、开放归属区间、锚定时段、运行中计时） | 冲突时返回具体业务错误 |
 | 引用 | 外键 `RESTRICT`；复合外键保证同目标、同阶段、同业务日期、复习序列属于任务 | 多态引用（`field_revision`、`decision_link`、`pending_change`）的存在性与类型；只有根任务可有归属；里程碑与归属阶段一致；退出条件引用状态 |
 | 时间 | 业务日连续且不可改；执行时段与快照开始时刻落在业务日内；时段不重叠；归属区间不重叠 | 业务日期计算、日界与时区变更生效日期；作息时段覆盖完整业务日；作息例外解析；七类排程冲突 |
 | 历史 | 操作记录、删除记录、字段修订、快照、复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；幂等重放 |
 | 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入同一 `IMMEDIATE` 事务 |
 | 删除 | `RESTRICT` 阻断被引用的删除；业务日、快照、历史表不可删 | 永久删除矩阵的阻断检查与关联清理；`field_revision` 清理；自由文本残留的有限匹配与提示 |
-| 派生 | — | 草稿过期、计划冻结、任务是否已开始、可排程、复习可排程、当前轮次与到期日、证明有效性、「达成后有修改」、规则过期 |
+| 派生 | — | 计划冻结、任务是否已开始、可排程、复习可排程、当前轮次与到期日、证明有效性、「达成后有修改」、规则过期 |
 
 ## 6. 表结构
 
@@ -792,7 +790,7 @@ GROUP BY p.business_date;
 
 #### `business_day`
 
-已固化的业务日区间：首次被草稿、正式计划、执行时段、计划外活动或复习达标引用时固化，之后不可改、不可删；从最早日期起连续无空缺。`published_at` 是历史唯一发布标记。
+已固化的业务日区间：首次被正式计划、执行时段、计划外活动或复习达标引用时固化，之后不可改、不可删；从最早日期起连续无空缺。`published_at` 是历史唯一发布标记。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1239,11 +1237,11 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_execution_segment_goal_goal ON execution_segment_goal (goal_id)`
 
 
-### `dayplan`：计划项身份、草稿、草稿修订、正式计划与计划版本
+### `dayplan`：计划项身份、正式计划与计划版本
 
 #### `plan_item`
 
-计划项的稳定身份，草稿各修订与正式计划各版本的快照行都引用它；永不删除。
+计划项的稳定身份，正式计划各版本的快照行引用它；永不删除。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1258,7 +1256,7 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_plan_item_date ON plan_item (business_date)`
 - V15 回填已有执行时段的计划项，包括已作废时段。触发器 `trg_plan_item_time_range_lock` 在插入该计划项首个时段时锁定。修订、作废或删除执行时段不解除锁定。
 
-#### `draft`
+#### `draft`（V20 旧表）
 
 某业务日期的日计划草稿；每个日期最多一份活动草稿、最多一份已发布草稿；过期由业务日期派生，不存储。
 
@@ -1281,7 +1279,7 @@ GROUP BY p.business_date;
 - 索引 `UNIQUE INDEX uq_draft_active ON draft (business_date) WHERE status = 'ACTIVE'`
 - 索引 `UNIQUE INDEX uq_draft_published ON draft (business_date) WHERE status = 'PUBLISHED'`
 
-#### `draft_revision`
+#### `draft_revision`（V20 旧表）
 
 草稿的一次修订（整份快照的表头），含 AI 说明与 AI 写入时的容量快照；不可改、不可删。
 
@@ -1307,7 +1305,7 @@ GROUP BY p.business_date;
 - 触发器 `trg_draft_revision_immutable`：草稿修订表头不可改
 - 触发器 `trg_draft_revision_no_delete`：草稿修订不可删
 
-#### `draft_revision_item`
+#### `draft_revision_item`（V20 旧表）
 
 草稿修订中的计划项快照与 AI 安排理由；不可改、不可删。
 
@@ -1342,7 +1340,7 @@ GROUP BY p.business_date;
 - 触发器 `trg_draft_revision_item_no_delete`：草稿快照行不可删
 - 触发器 `trg_draft_revision_item_start_in_day`：快照计划项开始时刻落在所属业务日内（跨午夜按开始日期归属）
 
-#### `draft_revision_unscheduled`
+#### `draft_revision_unscheduled`（V20 旧表）
 
 草稿修订中未安排的任务及原因（AI 取舍理由的一部分）。
 

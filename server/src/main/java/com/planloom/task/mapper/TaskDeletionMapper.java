@@ -21,22 +21,6 @@ public interface TaskDeletionMapper {
     List<DatedReference> planItems(long id);
 
     /**
-     * 读取草稿快照引用以核对删除限制。
-     *
-     * @param id 任务标识
-     * @return 草稿快照引用
-     */
-    List<DatedReference> draftItems(long id);
-
-    /**
-     * 读取草稿未安排原因引用以核对删除限制。
-     *
-     * @param id 任务标识
-     * @return 草稿未安排原因引用
-     */
-    List<DatedReference> unscheduled(long id);
-
-    /**
      * 读取引用任务的计划外活动以核对删除限制。
      *
      * @param id 任务标识

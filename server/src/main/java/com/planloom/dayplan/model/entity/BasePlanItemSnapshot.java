@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * 草稿修订与正式计划版本都保留的计划项字段。
+ * 正式计划版本保留的计划项字段。
  *
  * @author silas
  * @since 2026-12-01

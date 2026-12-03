@@ -8,7 +8,7 @@
 - 成功用 [ADR 0012](../adr/0012-result-wrapper-and-api-model-naming.md) 的 `Result<T>`。无业务数据时为 `Result<Void>`，`data: null`。`200` 表示操作成功且写入已生效，`201` 表示创建，`202` 表示已生成待确认变更。Web 与 MCP 按 HTTP 状态码、结果码与类型化数据判断结果，`message` 仅用于展示。
 - 错误用 `application/problem+json`，保留真实 HTTP 状态码、稳定的 `Problem.code` 和类型化细节。避免泄露堆栈、令牌和本机存储路径。
 - JSON 字段为 camelCase，枚举为 UPPER_SNAKE_CASE。雪花 ID 用字符串。绝对时刻用 RFC 3339 UTC 字符串，业务日期用 `YYYY-MM-DD`，本地时刻用 `HH:mm`。实际耗时用整数秒，预计与配置时长用整数分钟。按原始精度计算并统一处理展示取整，统计总量对多目标共享投入去重。未记录耗时用 `null`。
-- 按 ID 查不到资源返回 `404`。按业务日期读取尚未建立的草稿或正式计划返回 `200` 和空 `data`。业务列表的 `data` 为 `{items, total}`，空时为 `{items: [], total: 0}`。历史列表另有 `nextCursor`，游标按稳定顺序和唯一 ID 计算，对调用者保持不透明。页面聚合中的内部数组直接返回。
+- 按 ID 查不到资源返回 `404`。按业务日期读取尚未建立的正式计划返回 `200` 和空 `data`。业务列表的 `data` 为 `{items, total}`，空时为 `{items: [], total: 0}`。历史列表另有 `nextCursor`，游标按稳定顺序和唯一 ID 计算，对调用者保持不透明。页面聚合中的内部数组直接返回。
 - 用类型化字段表达多形态数据。带 `kind` 的变体只承载当前类型对应的字段。可空引用使用 `anyOf: [{$ref}, {type: 'null'}]`，OpenAPI 子集约束见 [ADR 0006](../adr/0006-openapi-contract-and-toolchain.md) 和现行契约。
 
 ## 写入与业务状态

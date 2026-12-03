@@ -35,8 +35,6 @@ public enum ProblemCode {
     RESOURCE_DELETED,
     /** 执行时段与现有有效时段重叠。 */
     SEGMENT_OVERLAP,
-    /** 审核时的草稿身份、状态或版本已发生变化。 */
-    DRAFT_CHANGED,
     /** 本地服务或规划空间数据库不可用。 */
     SERVICE_UNAVAILABLE,
     /** Web 请求基于另一个本地服务进程，未执行操作。 */
@@ -45,10 +43,6 @@ public enum ProblemCode {
     RESULT_UNVERIFIED,
     /** 服务内部异常阻止请求完成。 */
     INTERNAL_ERROR,
-    /** 草稿已超过允许发布的业务时间。 */
-    DRAFT_EXPIRED,
-    /** 草稿仍存在阻止发布的排程冲突。 */
-    SCHEDULING_CONFLICTS_UNRESOLVED,
     /** 业务日期缺少有效作息配置。 */
     SCHEDULE_NOT_CONFIGURED,
     /** 业务日期尚无正式计划。 */

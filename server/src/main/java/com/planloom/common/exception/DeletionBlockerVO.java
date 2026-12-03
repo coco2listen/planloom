@@ -1,7 +1,6 @@
 package com.planloom.common.exception;
 
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -12,9 +11,9 @@ import java.util.List;
  * @since 2026-11-20
  */
 public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalDate> dates, List<PreviewRefVO> refs,
-    List<TaskDependencyDeletionReferenceVO> taskDependencies, List<DraftTaskDeletionReferenceVO> draftTaskReferences) {
+    List<TaskDependencyDeletionReferenceVO> taskDependencies) {
     public DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalDate> dates, List<PreviewRefVO> refs) {
-        this(kind, count, seconds, dates, refs, null, null);
+        this(kind, count, seconds, dates, refs, null);
     }
 
     /**
@@ -24,17 +23,6 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
      * @since 2026-11-25
      */
     public record TaskDependencyDeletionReferenceVO(@NotNull PreviewRefVO task, @NotNull PreviewRefVO dependentTask) {
-    }
-
-    /**
-     * 草稿引用的待删专属任务，未安排的任务没有计划项标识。
-     *
-     * @author silas
-     * @since 2026-11-25
-     */
-    public record DraftTaskDeletionReferenceVO(@NotNull PreviewRefVO task,
-        @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String draftId, @NotNull LocalDate businessDate,
-        @Pattern(regexp = "^[0-9]{1,19}$") String planItemId) {
     }
 
     /**
@@ -48,8 +36,8 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
         EXECUTION_INVESTMENT,
         /** 任务由执行事实引用。 */
         EXECUTION_RECORDS,
-        /** 任务由正式计划或草稿快照引用。 */
-        PLAN_OR_DRAFT_REFERENCES,
+        /** 任务由正式计划快照引用。 */
+        PLAN_REFERENCES,
         /** 任务有子任务。 */
         SUBTASKS,
         /** 任务由成果证明引用。 */
@@ -75,8 +63,6 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
         /** 未处理的提议。 */
         PENDING_CHANGES,
         /** 专属任务仍被删除范围外的任务强制依赖。 */
-        EXTERNAL_TASK_DEPENDENCIES,
-        /** 专属任务仍被未过期的待审核草稿引用。 */
-        ACTIVE_DRAFT_REFERENCES
+        EXTERNAL_TASK_DEPENDENCIES
     }
 }

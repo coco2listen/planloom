@@ -214,8 +214,8 @@ public interface TaskMapper extends BaseMapper<Task> {
      * @return 是否存在需保留的事实或结构引用
      */
     default boolean hasBusinessHistory(long taskId) {
-        return hasTaskRelations(taskId) || hasEvidenceOrReview(taskId) || hasCorrectionOrDraftItem(taskId)
-            || hasUnscheduledOrFormalItem(taskId) || hasUnplannedActivity(taskId);
+        return hasTaskRelations(taskId) || hasEvidenceOrReview(taskId) || hasCorrection(taskId)
+            || hasFormalItem(taskId) || hasUnplannedActivity(taskId);
     }
 
     /**
@@ -235,20 +235,20 @@ public interface TaskMapper extends BaseMapper<Task> {
     boolean hasEvidenceOrReview(long taskId);
 
     /**
-     * 查询删除任务前需保留的归属更正和草稿项。
+     * 查询删除任务前需保留的归属更正。
      *
      * @param taskId 任务标识
      * @return 是否存在对应的保留事实
      */
-    boolean hasCorrectionOrDraftItem(long taskId);
+    boolean hasCorrection(long taskId);
 
     /**
-     * 查询删除任务前需保留的待排记录或正式计划项。
+     * 查询删除任务前需保留的正式计划项。
      *
      * @param taskId 任务标识
      * @return 是否存在对应的保留事实
      */
-    boolean hasUnscheduledOrFormalItem(long taskId);
+    boolean hasFormalItem(long taskId);
 
     /**
      * 查询删除任务前需保留的计划外活动。

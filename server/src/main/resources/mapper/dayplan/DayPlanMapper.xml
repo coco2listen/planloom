@@ -1,87 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.dayplan.mapper.DayPlanMapper">
-    <sql id="revisionWithSource">
-        SELECT r.id, r.draft_id, r.revision_no, r.ai_summary, r.capacity_status, r.capacity_allocatable_minutes,
-               r.capacity_scheduled_minutes, r.operation_id, o.channel, o.client_label, r.created_at
-        FROM draft_revision r
-        JOIN operation_record o ON o.id = r.operation_id
-    </sql>
-
-    <select id="revisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
-        <include refid="revisionWithSource"/>
-        WHERE r.draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-        ORDER BY r.revision_no
-    </select>
-
-    <select id="recentRevisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
-        WITH latest AS (
-            SELECT id FROM draft_revision
-            WHERE draft_id = #{draftId} ORDER BY revision_no DESC LIMIT 1
-        ), latest_ai AS (
-            SELECT r.id FROM draft_revision r
-            JOIN operation_record o ON o.id = r.operation_id
-            WHERE r.draft_id = #{draftId} AND o.channel = 'MCP'
-            ORDER BY r.revision_no DESC LIMIT 1
-        )
-        <include refid="revisionWithSource"/>
-        WHERE r.id IN (SELECT id FROM latest UNION SELECT id FROM latest_ai)
-        ORDER BY r.revision_no
-    </select>
-
-    <select id="latestDraftRevisions" resultType="com.planloom.dayplan.mapper.DayPlanMapper$Revision">
-        WITH revisions AS (
-            <include refid="revisionWithSource"/>
-            WHERE r.draft_id IN (SELECT value FROM json_each(#{draftIds}))
-        ), ranked AS (
-            SELECT revisions.*,
-                   row_number() OVER (PARTITION BY draft_id ORDER BY revision_no DESC) AS latest,
-                   row_number() OVER (PARTITION BY draft_id, channel ORDER BY revision_no DESC) AS latest_by_channel
-            FROM revisions
-        )
-        SELECT id, draft_id, revision_no, ai_summary, capacity_status, capacity_allocatable_minutes,
-               capacity_scheduled_minutes, operation_id, channel, client_label, created_at
-        FROM ranked
-        WHERE latest = 1 OR (channel = 'MCP' AND latest_by_channel = 1)
-        ORDER BY draft_id, revision_no
-    </select>
-
-    <select id="snapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemSnapshot">
-        SELECT r.id AS revision_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at, i.life_title, i.ai_reason, i.kind, i.task_id,
-               i.review_sequence_id, i.review_round
-        FROM draft_revision r
-        JOIN draft_revision_item i ON i.draft_revision_id = r.id
-        WHERE r.draft_id IN <foreach collection="draftIds" item="id" open="(" separator="," close=")">#{id}</foreach> AND r.revision_no &gt;= #{from}
-        <if test="planItemId != null">AND i.plan_item_id = #{planItemId}</if>
-        ORDER BY r.revision_no, i.start_at, i.plan_item_id
-    </select>
-
     <select id="versionSnapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemSnapshot">
-        SELECT i.plan_version_id AS revision_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at,
+        SELECT i.plan_version_id AS version_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at,
                i.life_title, i.ai_reason, i.kind, i.task_id, i.review_sequence_id, i.review_round
         FROM plan_version_item i
         WHERE i.plan_version_id IN <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY i.start_at, i.plan_item_id
-    </select>
-
-    <insert id="insertUnscheduled">
-        INSERT INTO draft_revision_unscheduled (draft_revision_id, task_id, reason)
-        VALUES (#{revision}, #{taskId}, #{reason})
-    </insert>
-
-    <select id="unscheduled" resultType="com.planloom.dayplan.mapper.DayPlanMapper$UnscheduledRow">
-        SELECT omitted.draft_revision_id AS revision_id, CAST(task.id AS TEXT) AS task_id, task.name, omitted.reason
-        FROM draft_revision_unscheduled omitted JOIN task ON task.id = omitted.task_id
-        WHERE omitted.draft_revision_id IN
-        <foreach collection="revisions" item="id" open="(" separator="," close=")">#{id}</foreach>
-        ORDER BY omitted.draft_revision_id, omitted.task_id
-    </select>
-
-    <select id="draftItemIdentities" resultType="long">
-        SELECT DISTINCT i.plan_item_id
-        FROM draft_revision_item i
-        JOIN draft_revision r ON r.id = i.draft_revision_id
-        WHERE r.draft_id = #{draft}
     </select>
 
     <select id="currentExecutionItem" resultType="com.planloom.dayplan.service.DayPlanItemLookupService$CurrentItem">
@@ -119,15 +44,4 @@
         ORDER BY v.version_no DESC
         LIMIT 1
     </select>
-
-    <select id="rejectionOperation" resultType="long">
-        SELECT o.id
-        FROM idempotency_record r
-        JOIN operation_record o ON o.id = r.operation_id
-        WHERE r.resource_type = 'DRAFT' AND r.resource_id = #{id} AND r.channel = 'WEB'
-          AND o.operation_type = 'REJECT_DRAFT'
-        ORDER BY o.id DESC
-        LIMIT 1
-    </select>
-
 </mapper>

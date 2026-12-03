@@ -68,7 +68,7 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * 通过 MockMvc 和真实 SQLite 验证日计划草稿、发布、版本历史及跨日执行的外部行为。
+ * 通过 MockMvc 和真实 SQLite 验证正式日计划、版本历史及跨日执行的外部行为。
  *
  * @author silas
  * @since 2026-11-20
@@ -92,17 +92,6 @@ class DayPlanContractTest {
      */
     private static final String DAY = "/api/days/2026-11-20";
     /**
-     * 该业务日期的草稿请求路径。
-     */
-    private static final String DRAFT = DAY + "/draft";
-    /**
-     * 由 MCP 提交的不含计划项的初始草稿请求体。
-     */
-    private static final String AI_EMPTY = """
-        {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[]}
-        """;
-
-    /**
      * 读取活动标签列表使用的请求路径。
      */
     private static final String ACTIVITY_TAGS = "/api/activity-tags";
@@ -111,7 +100,7 @@ class DayPlanContractTest {
      */
     private static final String ITEMS = "items";
     /**
-     * 发布、新增、移动和移除生成的计划版本数。
+     * 创建首版、新增、移动和移除生成的计划版本数。
      */
     private static final int PLAN_HISTORY_VERSION_COUNT = 4;
 
@@ -158,6 +147,72 @@ class DayPlanContractTest {
                 .writeValueAsString(Map.of("port", 18095, "workspace", caseHome.resolve("space").toString())));
         clock(caseHome, "2026-11-19T12:00:00Z");
         properties.add("PLANLOOM_HOME", caseHome::toString);
+    }
+
+    @Test
+    void allRetiredDraftOperationsReturnNotFound() throws Exception {
+        String obsolete = "/api/drafts/1";
+        List<Reply> replies = List.of(
+            read(get(DAY + "/draft").header("Authorization", "Bearer " + bearer)),
+            write(put(DAY + "/draft"), "retired-replace", "{}", true),
+            read(get(DAY + "/draft-revisions").header("Authorization", "Bearer " + bearer)),
+            write(post(obsolete + "/items"), "retired-add", "{}", false),
+            write(patch(obsolete + "/items/1"), "retired-edit", "{}", false),
+            write(delete(obsolete + "/items/1"), "retired-remove", "{}", false),
+            write(post(obsolete + "/publish"), "retired-publish", "{}", false),
+            write(post(obsolete + "/publish/result"), "retired-publish-result", "{}", false),
+            write(post(obsolete + "/reject"), "retired-reject", "{}", false),
+            write(post(obsolete + "/reject/result"), "retired-reject-result", "{}", false));
+        assertThat(String.join("\n", replies.stream()
+            .map(reply -> reply.status() + "/" + reply.body().path("code").asString()).toList())).isEqualTo("""
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                404/NOT_FOUND
+                """.strip());
+    }
+
+    @Test
+    void taskDeletionPreviewRetainsRemovedFormalItemReferenceAndReason() throws Exception {
+        String tag = tagId("STUDY");
+        saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
+        String task = createIndependentTask("历史参考任务", tag);
+        write(post(DAY + "/plan"), "plan-with-reason", """
+            {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,
+             "aiReason":"参考历史参考任务的结果"}]}
+            """.formatted(task, tag, range("10:00", "11:00")), true);
+        String item = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
+        Reply removed = write(delete("/api/plan-items/" + item).param("basePlanVersion", "0"),
+            "remove-for-preview", "", false);
+        Reply preview = write(post("/api/tasks/" + task + "/deletion-preview"), "preview-after-remove", "", false);
+        List<String> blockers = preview.data().path("blockers").valueStream()
+            .map(blocker -> blocker.path("kind").asString() + "/" + blocker.path("count").asInt() + "/"
+                + blocker.path("dates"))
+            .toList();
+        List<String> reasons = preview.data().path("residue").path("matches").valueStream()
+            .map(match -> match.path("entityType").asString() + "/"
+                + match.path("field").asString().replaceFirst(" · 修订 [0-9]+$", " · 修订 <id>")
+                + "/" + item.equals(match.path("entityId").asString()) + "/" + match.path("snippet").asString())
+            .toList();
+
+        assertThat("""
+            remove: %d
+            preview: %d/%s
+            blockers: %s
+            residue: %s
+            """.formatted(removed.status(), preview.status(), preview.data().path("deletable"), blockers, reasons))
+            .isEqualTo("""
+                remove: 200
+                preview: 200/false
+                blockers: [PLAN_REFERENCES/1/["2026-11-20"]]
+                residue: [PLAN_VERSION_ITEM/aiReason · 修订 <id>/true/参考历史参考任务的结果]
+                """);
     }
 
     @Test
@@ -348,8 +403,7 @@ class DayPlanContractTest {
     @Test
     void reviewReadsGrowingPlanInOneReadOnlySnapshotAtTheRequestTime() throws Exception {
         String tag = enableAndConfigure();
-        String draftId = lifeDraft(tag).path("draftId").asString();
-        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        createLifePlan(tag);
         clock(caseHome(), "2026-11-20T12:00:00Z");
         String path = DAY + "/review";
         SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(path)), sql -> true);
@@ -405,10 +459,8 @@ class DayPlanContractTest {
 
     @Test
     void statsShareUsesCombinedDurationAcrossWholeSecondBoundary() throws Exception {
-        JsonNode draft = lifeDraft(enableAndConfigure());
-        String draftId = draft.path("draftId").asString();
-        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
-        String itemId = draft.path(ITEMS).path(0).path("planItemId").asString();
+        createLifePlan(enableAndConfigure());
+        String itemId = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         List<Integer> fixedTrace = List.of(1, 5, 99, 250, 600, 44, 1, 999, 1, 1000);
         List<Integer> durations = new ArrayList<>(fixedTrace);
         for (int i = 1; i <= SECOND_PARTITIONS; i++) {
@@ -467,8 +519,7 @@ class DayPlanContractTest {
     @Test
     void statsReadThousandsOfFactsUsingOneSnapshotAndDateIndexes() throws Exception {
         String tag = enableAndConfigure();
-        String draftId = lifeDraft(tag).path("draftId").asString();
-        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
+        createLifePlan(tag);
         populateStats(tag);
         clock(caseHome(), "2026-11-20T12:00:00Z");
         String path = "/api/stats";
@@ -523,8 +574,7 @@ class DayPlanContractTest {
     @Test
     void taskHistoryReadsLargeSamplesWithoutQueriesPerDateOrSegment() throws Exception {
         String tag = enableAndConfigure();
-        String draftId = lifeDraft(tag).path("draftId").asString();
-        write(post("/api/drafts/" + draftId + "/publish"), "history-publish", "{\"baseDraftVersion\":0}", false);
+        createLifePlan(tag);
         String taskId = write(post("/api/tasks"), "history-task", "{\"name\":\"长期任务\"}", true)
             .data().path("taskId").asString();
         populateStats(tag);
@@ -676,22 +726,21 @@ class DayPlanContractTest {
     }
 
     @Test
-    void draftReadsTaskFactsInOneSnapshotAsTheItemCountGrows() throws Exception {
+    void formalPlanReadsTaskFactsInOneSnapshotAsTheItemCountGrows() throws Exception {
         enableAndConfigure();
-        Reply empty = write(put(DRAFT), "task-initial", AI_EMPTY, true);
-        String draftId = empty.data().path("draftId").asString();
-        String items = "/api/drafts/" + draftId + "/items";
+        write(post(DAY + "/plan"), "task-initial", "{\"items\":[]}", true);
+        String items = DAY + "/plan-items";
         String taskTag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
             .filter(candidate -> "TASK".equals(candidate.path("category").asString()))
             .findFirst().orElseThrow().path("activityTagId").asString();
-        String first = createDraftTask("前置任务", taskTag);
-        String second = createDraftTask("后续任务", taskTag);
+        String first = createIndependentTask("前置任务", taskTag);
+        String second = createIndependentTask("后续任务", taskTag);
 
         Reply created = write(post(items), "task-first", taskItem(first, taskTag, 0, "08:00", "09:00"), false);
-        SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(DRAFT)), sql -> true);
+        SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(DAY)), sql -> true);
         Reply appended = write(post(items), "task-second", taskItem(second, taskTag, 1, "09:00", "10:00"), false);
         Set<String> modes = new LinkedHashSet<>();
-        SqlObservation.Sample<Reply> two = queries.measure(() -> read(get(DRAFT)), sql -> true, statement -> {
+        SqlObservation.Sample<Reply> two = queries.measure(() -> read(get(DAY)), sql -> true, statement -> {
             Connection connection = statement.connection();
             try {
                 modes.add(connection.unwrap(SQLiteConnection.class).getCurrentTransactionMode() + "/"
@@ -706,7 +755,7 @@ class DayPlanContractTest {
                 throw new UncheckedIOException(failure);
             }
         });
-        Reply next = read(get(DRAFT));
+        Reply next = read(get(DAY));
         List<String> titles = two.response().data().path(ITEMS).valueStream()
             .map(row -> row.path("kind").asString() + "/" + row.path("title").asString()
                 + "/" + row.path("task").path("goalPath").size())
@@ -717,17 +766,18 @@ class DayPlanContractTest {
             task growth: %d → %d
             extra queries: %d
             connections and transaction mode: %d/%s
-            expires within the request/next request: %s/%s
+            relation for the request/next request: %s/%s
             projection: %s
             """.formatted(created.status(), appended.status(), one.response().data().path(ITEMS).size(),
             two.response().data().path(ITEMS).size(), two.statements() - one.statements(), two.connections(), modes,
-            two.response().data().path("expired").asBoolean(), next.data().path("expired").asBoolean(), titles))
+            two.response().data().path("day").path("relation").asString(),
+            next.data().path("day").path("relation").asString(), titles))
             .isEqualTo("""
                 saves: 201/201
                 task growth: 1 → 2
                 extra queries: 0
                 connections and transaction mode: 1/[DEFERRED/false/true]
-                expires within the request/next request: false/true
+                relation for the request/next request: FUTURE/PAST
                 projection: [TASK/前置任务/0, TASK/后续任务/0]
                 """);
     }
@@ -735,7 +785,7 @@ class DayPlanContractTest {
     @Test
     void ordinaryTaskAcrossBoundaryNeedsContinuousMatchingCapacity() throws Exception {
         String study = tagId("STUDY");
-        String task = createDraftTask("跨日学习", study);
+        String task = createIndependentTask("跨日学习", study);
         saveTemplate(List.of(slot("04:00", "04:00", study, false)));
         String work = tagId("WORK");
         List<String> observed = new ArrayList<>();
@@ -753,11 +803,11 @@ class DayPlanContractTest {
                 new BoundarySchedule("两侧独立匹配时段", boundary, study));
             for (BoundarySchedule schedule : schedules) {
                 // 用分钟集合覆盖检查 UTC 的半开区间，不依赖生产服务如何合并时段。
-                boolean canPublish = IntStream.range(0, minutes * 2)
+                boolean canCreate = IntStream.range(0, minutes * 2)
                     .mapToObj(from::plusMinutes).allMatch(minute -> schedule.covers(minute, boundary, study));
-                List<String> result = submitBoundaryDraft(date, task, study, from, to, schedule);
+                List<String> result = submitBoundaryPlan(date, task, study, from, to, schedule);
                 String example = minutes + " 分钟 / " + schedule.label() + ": " + String.join("/", result);
-                if (result.getLast().equals("201") != canPublish) {
+                if (result.contains("SUCCESS") != canCreate) {
                     counterexamples.add(example);
                 }
                 observed.add(example);
@@ -768,25 +818,25 @@ class DayPlanContractTest {
         assertThat(String.join("\n", observed) + "\n").isEqualTo("""
             1 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
             1 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
-            1 分钟 / 连续匹配: 201/SUCCESS/[]/201
-            1 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            1 分钟 / 连续匹配: 201/SUCCESS/[]
+            1 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]
             5 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
             5 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
-            5 分钟 / 连续匹配: 201/SUCCESS/[]/201
-            5 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            5 分钟 / 连续匹配: 201/SUCCESS/[]
+            5 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]
             10 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
             10 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
-            10 分钟 / 连续匹配: 201/SUCCESS/[]/201
-            10 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            10 分钟 / 连续匹配: 201/SUCCESS/[]
+            10 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]
             20 分钟 / 有空档: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
             20 分钟 / 标签不同: 201/422/SCHEDULING_CONFLICTS/[CAPACITY_EXCEEDED]
-            20 分钟 / 连续匹配: 201/SUCCESS/[]/201
-            20 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]/201
+            20 分钟 / 连续匹配: 201/SUCCESS/[]
+            20 分钟 / 两侧独立匹配时段: 201/201/SUCCESS/[]
             覆盖模型反例 []
             """);
     }
 
-    private List<String> submitBoundaryDraft(LocalDate date, String task, String study, LocalTime from, LocalTime to,
+    private List<String> submitBoundaryPlan(LocalDate date, String task, String study, LocalTime from, LocalTime to,
         BoundarySchedule schedule) throws Exception {
         clock(caseHome(), date.minusDays(2) + "T12:00:00Z");
         List<String> observed = new ArrayList<>();
@@ -799,20 +849,14 @@ class DayPlanContractTest {
                 .status()));
         }
         String input = """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
-             "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":{
+            {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":{
              "start":{"local":"%sT%s"},"end":{"local":"%sT%s"}},"aiReason":null}]}
             """.formatted(task, study, date, from, date, to);
-        Reply draft = write(put("/api/days/" + date.minusDays(1) + "/draft"), "cross-" + date, input, true);
-        observed.add(Integer.toString(draft.status()));
-        observed.add(draft.body().path("code").asString());
-        observed.add(draft.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
+        Reply plan = write(post("/api/days/" + date.minusDays(1) + "/plan"), "cross-" + date, input, true);
+        observed.add(Integer.toString(plan.status()));
+        observed.add(plan.body().path("code").asString());
+        observed.add(plan.body().path("schedulingConflicts").valueStream().map(row -> row.path("type").asString())
             .toList().toString());
-        if (draft.status() == HttpStatus.CREATED.value()) {
-            observed
-                .add(Integer.toString(write(post("/api/drafts/" + draft.data().path("draftId").asString() + "/publish"),
-                    "publish-" + date, "{\"baseDraftVersion\":0}", false).status()));
-        }
         return observed;
     }
 
@@ -829,7 +873,7 @@ class DayPlanContractTest {
         }
     }
 
-    private String createDraftTask(String name, String tag) throws Exception {
+    private String createIndependentTask(String name, String tag) throws Exception {
         Reply created = write(post("/api/tasks/independent"), "create-" + name, """
             {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
             """.formatted(name, tag), false);
@@ -838,104 +882,40 @@ class DayPlanContractTest {
 
     private static String taskItem(String task, String tag, int version, String start, String end) {
         return """
-            {"baseDraftVersion":%d,"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s}
+            {"basePlanVersion":%d,"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s}
             """.formatted(version, task, tag, range(start, end));
     }
 
     @Test
-    void staleDraftIdentityDoesNotAffectNewDraftAndPublishProducesVersionHistory() throws Exception {
-        ArrayList<String> observations = new ArrayList<>();
-
-        Reply emptyDraft = write(put(DRAFT), "initial", AI_EMPTY, true);
-        String rejectedId = emptyDraft.data().path("draftId").asString();
-        observations
-            .add("initial draft: " + emptyDraft.status() + "/" + emptyDraft.data().path("draftVersion").asInt());
-        Reply rejected = write(post("/api/drafts/" + rejectedId + "/reject"), "reject",
-            "{\"baseDraftVersion\":0,\"reason\":\"请重新安排\"}", false);
-        observations.add("reject: " + rejected.status() + "/" + rejected.data().path("status").asString());
-
-        String tag = enableAndConfigure();
-        String proposal = """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
-             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
-            """.formatted(tag, range("10:00", "11:00"));
-        Reply created = write(put(DRAFT), "replacement", proposal, true);
-        String activeId = created.data().path("draftId").asString();
-        observations.add("new draft: " + created.status() + "/" + created.data().path("draftVersion").asInt());
-        Reply stale = write(post("/api/drafts/" + rejectedId + "/publish"), "stale", "{\"baseDraftVersion\":0}", false);
-        JsonNode details = stale.body().path("draftChanged");
-        observations.add("stale publish: " + stale.status() + "/" + stale.body().path("code").asString()
-            + " requested=" + rejectedId.equals(details.path("requestedDraftId").asString())
-            + " active=" + activeId.equals(details.path("currentDraftId").asString()));
-        String single = measureDraftRead();
-        write(post("/api/drafts/" + activeId + "/items"), "append",
-            "{\"baseDraftVersion\":0,\"kind\":\"LIFE\",\"activityTagId\":\"" + tag + "\",\"timeRange\":"
-                + range("08:00", "09:00") + "}",
-            false);
-        String multiple = measureDraftRead();
-        observations.add("draft aggregate growth: " + single + " -> " + multiple);
-
-        String draftItem = created.data().path(ITEMS).path(0).path("planItemId").asString();
-        String draftItemPath = "/api/drafts/" + activeId + "/items/" + draftItem;
-        Reply edited = write(patch(draftItemPath), "web-edit",
-            "{\"baseDraftVersion\":0,\"timeRange\":" + range("10:15", "11:00") + "}", false);
-        String aiEdit = """
-            {"draftId":"%s","baseDraftVersion":2,"aiSummary":null,"unscheduledTasks":[],
-             "items":[{"planItemId":"%s","kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-            """.formatted(activeId, draftItem, tag, range("10:30", "11:00"));
-        Reply aiUpdated = write(put(DRAFT), "ai-update", aiEdit, true);
-        Reply staleField = write(patch(draftItemPath), "web-conflict",
-            "{\"baseDraftVersion\":2,\"timeRange\":" + range("10:15", "11:15") + "}", false);
-        JsonNode diff = aiUpdated.data().path(ITEMS).path(0);
-        observations.add("draft edits: " + edited.status() + "/" + aiUpdated.status() + "/" + staleField.status()
-            + " diff=" + diff.path("changes").path(0).path("sources").path(0).asString()
-            + " adjudication=" + diff.path("adjudications").path(0).path("outcome").asString()
-            + " conflict source=" + staleField.body().path("versionConflict").path("fields").path(0)
-                .path("lastChange").path("channel").asString());
-        String publishPath = "/api/drafts/" + activeId + "/publish";
-        Reply published = write(post(publishPath), "publish", "{\"baseDraftVersion\":3}", false);
-        Reply replayed = write(post(publishPath), "publish", "{\"baseDraftVersion\":3}", false);
-        observations.add("published: " + published.status() + "/" + replayed.status()
-            + " version=" + replayed.data().path("versionNo").asInt() + " items="
-            + replayed.data().path("itemCount").asInt());
-
-        observePublishedPlanAndHistory(observations);
-
+    void frozenFormalPlanRetainsVersionsAndDefersBoundaryChanges() throws Exception {
+        createLifePlan(enableAndConfigure());
+        List<String> observations = new ArrayList<>();
+        observeFormalPlanAndHistory(observations);
         assertThat(String.join("\n", observations) + "\n").isEqualTo("""
-            initial draft: 201/0
-            reject: 200/REJECTED
-            new draft: 201/0
-            stale publish: 409/DRAFT_CHANGED requested=true active=true
-            draft aggregate growth: items=1 queries=11 -> items=2 queries=11
-            draft edits: 200/200/409 diff=AI adjudication=AI_CHANGED_WEB_EDIT conflict source=MCP
-            published: 201/201 version=1 items=1
             deferred boundary: 200/SCHEDULED/2026-11-21
-            published item: 用餐/NOT_STARTED
+            initial item: 用餐/NOT_STARTED
             plan writes: 200/200/200
-            frozen: 409/PLAN_LAYER_FROZEN total=3 final=true change=MOVED first=PUBLISHED_FROM_DRAFT
-            draft history: 2 rejected=请重新安排
+            frozen: 409/PLAN_LAYER_FROZEN total=3 final=true change=MOVED first=CREATED_DIRECTLY
             """);
     }
 
     @Test
-    void failedPublishRollsBackAndConcurrentSameKeyCommitsOnlyOnce() throws Exception {
+    void failedPlanCreationRollsBackAndConcurrentSameKeyCommitsOnlyOnce() throws Exception {
         String tag = enableAndConfigure();
-        String draftId = write(put(DRAFT), "life-draft", """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],"items":[
+        String planPath = DAY + "/plan";
+        String input = """
+            {"items":[
             {"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"},
             {"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第二项"}]}
-            """.formatted(tag, range("10:00", "10:30"), tag, range("10:30", "11:00")), true)
-            .data().path("draftId").asString();
-        String publishPath = "/api/drafts/" + draftId + "/publish";
-        String input = "{\"baseDraftVersion\":0}";
+            """.formatted(tag, range("10:00", "10:30"), tag, range("10:30", "11:00"));
 
         String freeTag = tagId("FREE");
         JsonNode exception = write(post("/api/schedule/exceptions"), "replace-effective-schedule", """
             {"businessDate":"2026-11-20","slots":[{"start":null,"end":null,
               "activityTagId":"%s","fixedOccupied":false}]}
             """.formatted(freeTag), false).data();
-        Reply guard = write(post(publishPath), "schedule-conflict", input, false);
-        List<Long> initialFacts = publishFacts();
+        Reply guard = write(post(planPath), "schedule-conflict", input, true);
+        List<Long> initialFacts = planCreationFacts();
         String exceptionPath = "/api/schedule/exceptions/" + exception.path("exceptionId").asString();
         send(delete(exceptionPath).param("baseVersion", exception.path("version").asString())
             .header("Idempotency-Key", "restore-effective-schedule").cookie(csrf)
@@ -944,53 +924,53 @@ class DayPlanContractTest {
         Reply failed;
         try (Connection connection = workspaceConnection(); Statement statement = connection.createStatement()) {
             statement.execute("""
-                CREATE TRIGGER test_abort_publish BEFORE INSERT ON plan_version_item
+                CREATE TRIGGER test_abort_plan_creation BEFORE INSERT ON plan_version_item
                 WHEN EXISTS (SELECT 1 FROM plan_version_item WHERE plan_version_id = NEW.plan_version_id)
-                BEGIN SELECT RAISE(ABORT, 'TEST_ABORT_PUBLISH'); END
+                BEGIN SELECT RAISE(ABORT, 'TEST_ABORT_PLAN_CREATION'); END
                 """);
             try {
-                failed = write(post(publishPath), "publish", input, false);
+                failed = write(post(planPath), "create", input, true);
             } finally {
-                statement.execute("DROP TRIGGER test_abort_publish");
+                statement.execute("DROP TRIGGER test_abort_plan_creation");
             }
         }
-        JsonNode draftAfterFailure = read(get(DRAFT)).data();
-        List<Long> failedRows = publishFacts();
+        JsonNode afterFailure = read(get(DAY)).data();
+        List<Long> failedRows = planCreationFacts();
 
         List<Reply> concurrent;
         CyclicBarrier start = new CyclicBarrier(2);
         try (ExecutorService threads =
             new ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(),
-                Thread.ofPlatform().name("publish-race-", 0).factory())) {
+                Thread.ofPlatform().name("create-plan-race-", 0).factory())) {
             Future<Reply> first = threads.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
-                return write(post(publishPath), "publish", input, false);
+                return write(post(planPath), "create", input, true);
             });
             Future<Reply> second = threads.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
-                return write(post(publishPath), "publish", input, false);
+                return write(post(planPath), "create", input, true);
             });
             concurrent = List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
         }
 
-        JsonNode history = read(get(DAY + "/draft-revisions")).data().path(ITEMS).path(0);
+        JsonNode history = read(get(DAY + "/plan-versions")).data().path(ITEMS).path(0);
         assertThat(String.join("\n",
             "latest schedule: " + guard.status() + "/" + guard.body().path("code").asString() + " rows=" + initialFacts,
             "failed: " + failed.status() + "/" + failed.body().path("code").asString(),
-            "active after failure: " + draftId.equals(draftAfterFailure.path("draftId").asString())
-                + "/" + draftAfterFailure.path("draftVersion").asInt(),
-            "publication rows after failure: " + failedRows,
+            "plan after failure: " + afterFailure.path("formalPlan").isMissingNode()
+                + "/" + afterFailure.path(ITEMS).size(),
+            "formal plan rows after failure: " + failedRows,
             "concurrent: " + concurrent.stream().map(Reply::status).toList()
                 + " versions=" + concurrent.stream().map(reply -> reply.data().path("versionNo").asInt()).toList(),
-            "publication rows after retry: " + publishFacts(),
-            "draft status: " + history.path("draft").path("status").asString()) + "\n").isEqualTo("""
-                latest schedule: 409/SCHEDULING_CONFLICTS_UNRESOLVED rows=[0, 0, 0, 0, 0, 0, 0]
+            "formal plan rows after retry: " + planCreationFacts(),
+            "origin: " + history.path("origin").asString()) + "\n").isEqualTo("""
+                latest schedule: 422/SCHEDULING_CONFLICTS rows=[0, 0, 0, 0, 0, 0, 0]
                 failed: 500/INTERNAL_ERROR
-                active after failure: true/0
-                publication rows after failure: [0, 0, 0, 0, 0, 0, 0]
+                plan after failure: true/0
+                formal plan rows after failure: [0, 0, 0, 0, 0, 0, 0]
                 concurrent: [201, 201] versions=[1, 1]
-                publication rows after retry: [1, 1, 1, 2, 1, 1, 2]
-                draft status: PUBLISHED
+                formal plan rows after retry: [1, 1, 1, 2, 1, 1, 2]
+                origin: CREATED_DIRECTLY
                 """);
     }
 
@@ -1060,8 +1040,8 @@ class DayPlanContractTest {
         saveTemplate(List.of(slot("04:00", "12:00", study, false), slot("12:00", "14:00", review, false),
             slot("14:00", "15:00", study, true), slot("15:00", "04:00", study, false)));
         write(post(DAY + "/plan"), "empty-schedule", "{\"items\":[]}", true);
-        String task = createDraftTask("可排程", study);
-        String paused = createDraftTask("已暂停", study);
+        String task = createIndependentTask("可排程", study);
+        String paused = createIndependentTask("已暂停", study);
         write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
         String dependent = write(post("/api/tasks"), "dependent", """
             {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s"}]}
@@ -1178,11 +1158,9 @@ class DayPlanContractTest {
             """, false);
         String tag = createdTag.data().path("activityTagId").asString();
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        JsonNode draft = lifeDraft(tag);
-        String draftId = draft.path("draftId").asString();
-        String item = draft.path(ITEMS).path(0).path("planItemId").asString();
+        createLifePlan(tag);
+        String item = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         String itemPath = "/api/plan-items/" + item;
-        write(post("/api/drafts/" + draftId + "/publish"), "publish", "{\"baseDraftVersion\":0}", false);
 
         Reply renamed = write(patch(ACTIVITY_TAGS + "/" + tag), "rename-tag", """
             {"baseVersion":0,"name":"休息阅读"}
@@ -1239,9 +1217,7 @@ class DayPlanContractTest {
 
     @Test
     void lifeExecutionPersistsAcrossBusinessDaysWithoutChangingPlanVersion() throws Exception {
-        JsonNode draft = lifeDraft(enableAndConfigure());
-        Reply published = write(post("/api/drafts/" + draft.path("draftId").asString() + "/publish"),
-            "life-publish", "{\"baseDraftVersion\":0}", false);
+        Reply published = createLifePlan(enableAndConfigure());
         String itemId = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         String item = "/api/plan-items/" + itemId;
         LinkedHashMap<String, Object> expectation = new LinkedHashMap<>();
@@ -1272,21 +1248,8 @@ class DayPlanContractTest {
     @Test
     void patchesDistinguishOmittedAndNullFields() throws Exception {
         String tag = enableAndConfigure();
-        JsonNode draft = lifeDraft(tag);
-        String draftPath = "/api/drafts/" + draft.path("draftId").asString();
-        JsonNode draftItem = draft.path(ITEMS).path(0);
-        String draftItemPath = draftPath + "/items/" + draftItem.path("planItemId").asString();
-        String draftRange = range("10:15", "11:00");
-        Reply draftNull = write(patch(draftItemPath), "draft-null",
-            """
-                {"baseDraftVersion":0,"timeRange":%s,"activityTagId":null}
-                """.formatted(draftRange), false);
-        Reply draftOmitted = write(patch(draftItemPath), "draft-omitted",
-            """
-                {"baseDraftVersion":0,"timeRange":%s}
-                """.formatted(draftRange), false);
-        write(post(draftPath + "/publish"), "patch-publish", "{\"baseDraftVersion\":1}", false);
-        String itemPath = "/api/plan-items/" + draftItem.path("planItemId").asString();
+        createLifePlan(tag);
+        String itemPath = "/api/plan-items/" + read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         Reply planOmitted = write(patch(itemPath), "plan-omitted", "{\"basePlanVersion\":0}", false);
         Reply planNull = write(patch(itemPath), "plan-null", "{\"basePlanVersion\":0,\"timeRange\":null}", false);
 
@@ -1314,12 +1277,7 @@ class DayPlanContractTest {
         Reply segmentOmitted = write(patch(segmentPath), "segment-omitted", "{\"baseVersion\":0}", false);
         Reply segmentNull = write(patch(segmentPath), "segment-null", "{\"baseVersion\":0,\"timeRange\":null}", false);
 
-        JsonNode revisedItem = draftOmitted.data().path(ITEMS).path(0);
         assertThat(String.join("\n",
-            "draft null: " + patchError(draftNull),
-            "draft omitted: " + draftOmitted.status() + "/"
-                + revisedItem.path("activityTag").path("activityTagId")
-                    .equals(draftItem.path("activityTag").path("activityTagId")),
             "plan omitted: " + patchError(planOmitted),
             "plan null: " + patchError(planNull),
             "execution omitted: " + patchError(executionOmitted),
@@ -1331,8 +1289,6 @@ class DayPlanContractTest {
             "nested validation: " + patchError(invalidReview),
             "segment omitted: " + patchError(segmentOmitted),
             "segment null: " + patchError(segmentNull)) + "\n").isEqualTo("""
-                draft null: 400/VALIDATION_FAILED/activityTagId/不允许为 null
-                draft omitted: 200/true
                 plan omitted: 400/VALIDATION_FAILED/timeRange/字段不合法
                 plan null: 400/VALIDATION_FAILED/timeRange/不允许为 null
                 execution omitted: 400/VALIDATION_FAILED/note/至少提交一个可修改字段
@@ -1345,14 +1301,14 @@ class DayPlanContractTest {
                 """);
     }
 
-    private void observePublishedPlanAndHistory(List<String> observations) throws Exception {
+    private void observeFormalPlanAndHistory(List<String> observations) throws Exception {
         Reply changed = saveBoundary("05:00", "change-boundary");
         observations.add("deferred boundary: " + changed.status() + "/" + changed.data().path("outcome").asString()
             + "/" + changed.data().path("effectiveFromDate").asString());
         JsonNode plan = read(get(DAY)).data();
         JsonNode item = plan.path(ITEMS).path(0);
         String itemId = item.path("planItemId").asString();
-        observations.add("published item: " + item.path("title").asString() + "/"
+        observations.add("initial item: " + item.path("title").asString() + "/"
             + item.path("execution").path("status").asString());
         String itemPath = "/api/plan-items/" + itemId;
         Reply moved = write(patch(itemPath), "move",
@@ -1373,9 +1329,6 @@ class DayPlanContractTest {
             + " total=" + versions.path("total").asInt() + " final=" + latest.path("isFinal").asBoolean()
             + " change=" + latest.path("changes").path(0).path("kind").asString()
             + " first=" + first.path("origin").asString());
-        JsonNode history = read(get(DAY + "/draft-revisions")).data();
-        observations.add("draft history: " + history.path("total").asInt() + " rejected="
-            + history.path(ITEMS).path(1).path("draft").path("rejectedReason").asString());
     }
 
     private String retainedExecutionNote(String item) throws Exception {
@@ -1408,7 +1361,7 @@ class DayPlanContractTest {
             next = page.path("nextCursor").asString(null);
         }
         assertThat(pageAnchors + " totals=" + counts + " finalCursor=" + next).isEqualTo(
-            "[4:REMOVED, 3:MOVED, 2:ADDED, 1:PUBLISHED_FROM_DRAFT] totals=[4, 4, 4, 4] finalCursor=null");
+            "[4:REMOVED, 3:MOVED, 2:ADDED, 1:CREATED_DIRECTLY] totals=[4, 4, 4, 4] finalCursor=null");
     }
 
     private TimerSegments observeExecutionThroughResume(String item, Map<String, Object> expectation) throws Exception {
@@ -1486,10 +1439,8 @@ class DayPlanContractTest {
     }
 
     @Test
-    void fixedOccupationRejectsWebAndMcpWritesAndBlocksPreviouslySavedDraft() throws Exception {
+    void fixedOccupationRejectsFormalWritesAcrossChannels() throws Exception {
         String tag = enableAndConfigure();
-        JsonNode draft = lifeDraft(tag);
-        String draftId = draft.path("draftId").asString();
         Reply change = write(post("/api/schedule/exceptions"), "fixed-exception",
             """
                 {"businessDate":"2026-11-20","slots":[
@@ -1498,31 +1449,31 @@ class DayPlanContractTest {
                 """
                 .formatted(tag, tagId("FREE")),
             false);
-        String draftPath = "/api/drafts/" + draftId;
-        Reply web = write(post(draftPath + "/items"), "fixed-web", """
-            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+        Reply initial = createLifePlan(tag);
+        write(post(DAY + "/plan"), "empty-plan", "{\"items\":[]}", true);
+        Reply web = write(post(DAY + "/plan-items"), "fixed-web", """
+            {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(tag, range("10:15", "10:45")), false);
-        Reply mcp = write(put(DRAFT), "fixed-mcp", """
-            {"draftId":"%s","baseDraftVersion":0,"aiSummary":null,"unscheduledTasks":[],
-             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-            """.formatted(draftId, tag, range("10:15", "10:45")), true);
-        Reply blocked = write(post(draftPath + "/publish"), "fixed-publish", "{\"baseDraftVersion\":0}", false);
-        Reply life = write(post(draftPath + "/items"), "life-web", """
-            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+        Reply mcp = write(post(DAY + "/plan-item-changes"), "fixed-mcp", """
+            {"kind":"ADD","item":{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}}
+            """.formatted(tag, range("10:15", "10:45")), true);
+        Reply life = write(post(DAY + "/plan-items"), "life-web", """
+            {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(tag, range("11:30", "12:00")), false);
         List<String> lifeWarnings = new ArrayList<>();
-        life.data().path("schedulingConflicts").forEach(conflict -> lifeWarnings.add(conflict.path("type").asString()));
+        read(get(DAY)).data().path(ITEMS).path(0).path("schedulingConflicts")
+            .forEach(conflict -> lifeWarnings.add(conflict.path("type").asString()));
         assertThat(String.join("\n",
             "exception " + change.status(),
             "web " + fixedResponse(web),
             "mcp " + fixedResponse(mcp),
-            "publish " + fixedResponse(blocked),
+            "initial " + fixedResponse(initial),
             "life " + life.status() + "/" + lifeWarnings) + "\n").isEqualTo("""
                 exception 201
                 web 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/用餐/10:00–11:00
                 mcp 422/FIXED_OCCUPATION_OVERLAP/FIXED_OCCUPATION/用餐/10:00–11:00
-                publish 409/SCHEDULING_CONFLICTS_UNRESOLVED/FIXED_OCCUPATION/用餐/10:00–11:00
-                life 201/[FIXED_OCCUPATION, SLEEP_OR_FREE_TIME]
+                initial 422/SCHEDULING_CONFLICTS/FIXED_OCCUPATION/用餐/10:00–11:00
+                life 201/[SLEEP_OR_FREE_TIME]
                 """);
     }
 
@@ -1579,7 +1530,7 @@ class DayPlanContractTest {
     }
 
     @Test
-    void freeSlotsExcludeFixedAndOccupiedRangesForDayAndDraft() throws Exception {
+    void formalFreeSlotsExcludeFixedAndOccupiedRanges() throws Exception {
         String life = tagId("FREE");
         JsonNode tag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
             .filter(item -> life.equals(item.path("activityTagId").asString())).findFirst().orElseThrow();
@@ -1592,24 +1543,21 @@ class DayPlanContractTest {
         String task = write(post("/api/tasks"), "slot-task", """
             {"name":"复习练习","activityTagId":"%s"}
             """.formatted(study), true).data().path("taskId").asString();
-        String draft = write(put(DRAFT), "create-free", """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":null,"unscheduledTasks":[],
-             "items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-            """.formatted(task, study, range("10:00", "11:00")), true).data().path("draftId").asString();
-        Reply created = write(post("/api/drafts/" + draft + "/items"), "manual-gap", """
-            {"baseDraftVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
+        Reply initial = write(post(DAY + "/plan"), "create-free", """
+            {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(task, study, range("10:00", "11:00")), true);
+        Reply created = write(post(DAY + "/plan-items"), "manual-gap", """
+            {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(life, range("14:00", "15:00")), false);
-        Reply mcp = read(get(DRAFT).header("Authorization", "Bearer " + bearer));
-        Reply published = write(post("/api/drafts/" + draft + "/publish"), "publish-gap",
-            "{\"baseDraftVersion\":1}", false);
+        Reply mcp = read(get(DAY).header("Authorization", "Bearer " + bearer));
         JsonNode plan = read(get(DAY)).data();
         assertThat(String.join("\n",
-            "draft Web " + created.status() + " " + freeSlotsView(created.data()),
-            "draft MCP " + mcp.status() + " " + freeSlotsView(mcp.data()),
-            "plan " + published.status() + " " + freeSlotsView(plan)) + "\n").isEqualTo("""
-                draft Web 201 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
-                draft MCP 200 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
-                plan 201 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+            "plan writes " + initial.status() + "/" + created.status(),
+            "plan MCP " + mcp.status() + " " + freeSlotsView(mcp.data()),
+            "plan Web " + freeSlotsView(plan)) + "\n").isEqualTo("""
+                plan writes 201/201
+                plan MCP 200 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                plan Web [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
                 """);
     }
 
@@ -1649,18 +1597,17 @@ class DayPlanContractTest {
         throw new IllegalStateException("隔离规划空间没有所需的内置标签");
     }
 
-    private JsonNode lifeDraft(String tag) throws Exception {
-        return write(put(DRAFT), "life-draft", """
-            {"draftId":null,"baseDraftVersion":null,"aiSummary":"安排","unscheduledTasks":[],
-             "items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
-            """.formatted(tag, range("10:00", "11:00")), true).data();
+    private Reply createLifePlan(String tag) throws Exception {
+        return write(post(DAY + "/plan"), "life-plan", """
+            {"items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":"第一项"}]}
+            """.formatted(tag, range("10:00", "11:00")), true);
     }
 
     private Connection workspaceConnection() throws Exception {
         return DriverManager.getConnection("jdbc:sqlite:" + caseHome().resolve("space/planloom.db"));
     }
 
-    private List<Long> publishFacts() throws Exception {
+    private List<Long> planCreationFacts() throws Exception {
         try (Connection connection = workspaceConnection();
             Statement statement = connection.createStatement();
             ResultSet result = statement.executeQuery("""
@@ -1668,8 +1615,8 @@ class DayPlanContractTest {
                        (SELECT count(*) FROM day_plan),
                        (SELECT count(*) FROM plan_version),
                        (SELECT count(*) FROM plan_item_execution),
-                       (SELECT count(*) FROM operation_record WHERE operation_type = 'PUBLISH_DRAFT'),
-                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'publish'),
+                       (SELECT count(*) FROM operation_record WHERE operation_type = 'CREATE_DAY_PLAN'),
+                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'create'),
                        (SELECT count(*) FROM plan_version_item)
                 """)) {
             result.next();
@@ -1680,13 +1627,8 @@ class DayPlanContractTest {
 
     private String measurePlanRead() throws Exception {
         SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DAY)),
-            sql -> sql.contains("from plan_version_item") || sql.contains("from draft_revision_item"));
+            sql -> sql.contains("from plan_version_item"));
         return sample.response().data().path(ITEMS).size() + "/" + sample.statements() + "/" + sample.connections();
-    }
-
-    private String measureDraftRead() throws Exception {
-        SqlObservation.Sample<Reply> sample = queries.measure(() -> read(get(DRAFT)), sql -> true);
-        return "items=" + sample.response().data().path(ITEMS).size() + " queries=" + sample.statements();
     }
 
     @BeforeEach
