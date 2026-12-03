@@ -28,4 +28,6 @@ public class DayPlan {
     private Long version;
     private Long publishedAt;
     private Long updatedAt;
+    private Boolean draftAiGenerated;
+    private Boolean draftWebEditedBeforePublish;
 }
