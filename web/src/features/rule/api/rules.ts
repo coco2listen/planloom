@@ -6,6 +6,7 @@ import type { Rule, RuleDraft, RuleList, RuleMajorAction, RuleMajorPreview } fro
 export function useRules(includeDisabled: boolean) {
   return useQuery<RuleList>({
     queryKey: ['rules', includeDisabled],
+    refetchOnWindowFocus: 'always',
     queryFn: ({ signal }) => request<RuleList>('/api/rules?includeDisabled=' + includeDisabled, { signal })
       .then(response => response.data.data),
     placeholderData: (previous: RuleList | undefined) => previous,
@@ -26,7 +27,7 @@ export function useRuleWrite(id: string) {
     }
   }
 
-  async function edit(json: { baseVersion: number; body: string }, headers: HeadersInit) {
+  async function edit(json: { body: string }, headers: HeadersInit) {
     const updated = await submit<Rule>(path, 'PATCH', ruleTextSchema.parse(json), { headers });
     await refresh();
     return updated;

@@ -1,5 +1,6 @@
 package com.planloom.rule.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService;
 import com.planloom.rule.model.dto.ChangeRuleScopeDTO;
 import com.planloom.rule.model.dto.CreateRuleDTO;
@@ -52,7 +53,7 @@ public interface RuleService {
      * @param mcp 是否为 MCP 请求
      * @return 写入后的规则
      */
-    public RuleVO update(long id, UpdateRuleTextDTO input, String key, boolean mcp);
+    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, String key, boolean mcp);
 
     /**
      * 预览规则适用范围。

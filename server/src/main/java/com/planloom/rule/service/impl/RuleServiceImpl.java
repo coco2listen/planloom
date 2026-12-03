@@ -1,5 +1,6 @@
 package com.planloom.rule.service.impl;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import static com.planloom.rule.service.RuleCoreService.parseId;
 
 import com.planloom.rule.service.RuleService;
@@ -123,9 +124,9 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public RuleVO update(long id, UpdateRuleTextDTO input, String key, boolean mcp) {
-        AuditService.Replay<RuleVO> replay = audit.replay(key, UPDATE, mcp, input, id,
-            record -> readRule(record.resourceId(), mcp));
+    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, String key, boolean mcp) {
+        AuditService.Replay<Receipt<RuleVO>> replay = audit.replay(key, UPDATE, mcp, input, id,
+            record -> new Receipt<>(record.operationId(), readRule(record.resourceId(), mcp)));
         if (replay != null) {
             return replay.body();
         }
@@ -135,7 +136,7 @@ public class RuleServiceImpl implements RuleService {
         }
         FieldEdits fields = new FieldEdits();
         String body = fields.submit("body", rule.body(), input.body());
-        fields.check(audit, RuleCoreService.TYPE, id, rule.version(), input.baseVersion());
+        fields.requireSubmitted();
         Instant now = clock.instant();
         long operation = audit.operation(UPDATE, mcp, now);
         if (fields.changed()) {
@@ -145,7 +146,7 @@ public class RuleServiceImpl implements RuleService {
             fields.revise(audit, operation, RuleCoreService.TYPE, id, version);
         }
         audit.record(key, UPDATE, mcp, input, id, HttpStatus.OK.value(), RuleCoreService.TYPE, id, operation, now);
-        return readRule(id, mcp);
+        return new Receipt<>(operation, readRule(id, mcp));
     }
 
     @Override

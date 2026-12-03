@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type APIResponse } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 
 test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
@@ -37,13 +38,13 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
   const milestonePath = '/milestones/' + milestone.milestoneId
   const mcpPhase = await read(await response('PATCH', phasePath, 'phase-mcp', { baseVersion: 0, name: '课堂实践',
     exitConditions: [{ content: '完成演讲', referencedMilestoneId: milestone.milestoneId }] }))
-  const webPhase = await read(await response('PATCH', phasePath + '/info', 'phase-web', { baseVersion: 0, description: '每周两次' }, web))
-  const phaseConflict = await response('PATCH', phasePath + '/info', 'phase-conflict', { baseVersion: 0, name: '线下实践' }, web)
+  const webPhase = await read(await response('PATCH', phasePath + '/info', 'phase-web', { description: '每周两次' }, web))
+  const phaseLater = await read(await response('PATCH', phasePath + '/info', 'phase-later', { name: '线下实践' }, web))
   const mcpMilestone = (await read(await response('PATCH', milestonePath, 'milestone-mcp', {
     baseVersion: 0, expectedDate: '2026-11-30', conditions: [{ content: '独立演示' }],
   }))).milestone
   const webMilestone = await read(await response('PATCH', milestonePath + '/info', 'milestone-web', {
-    baseVersion: 0, name: '首次演讲', description: '在课堂上',
+    name: '首次演讲', description: '在课堂上',
   }, web))
   const postpone = await response('PATCH', milestonePath, 'postpone', { baseVersion: 2, name: '不应写入', expectedDate: null })
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
@@ -93,7 +94,7 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
     }
     const observed = {
       created: [phaseResponse.status(), milestoneResponse.status(), appendReplay.phaseId === phase.phaseId],
-      phase: [fields(mcpPhase), fields(webPhase), (await phaseConflict.json()).versionConflict],
+      phase: [fields(mcpPhase), fields(webPhase), fields(phaseLater)],
       milestone: [fields(mcpMilestone), fields(webMilestone), webMilestone.expectedDate],
       boundary: [await observeBoundary(boundary), await observeBoundary(milestoneBoundary), await problem(postpone)],
       goal: { version: goal.goal.version, phases: goal.phases.map(fields), milestones: goal.milestones.map(fields),
@@ -105,4 +106,40 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
   } finally {
     db.close()
   }
+})
+
+test('里程碑按最新日期生成延期审批，历史保留提前与批准的来源', async ({ page, service }) => {
+  const { createGoal, request, data } = await goalTestSession(page, service)
+  const created = await createGoal({
+    name: '交付演练', milestones: [{ clientRef: 'demo', name: '完成演示', expectedDate: '2026-12-20' }],
+  })
+  const goalId = created.goal.goal.goalId
+  const milestoneId = created.idMappings[0].id
+  const observed = await withGoalMcp(service.home, async call => {
+    const firstRead = await call('get_goal_detail', { goalId })
+    const first = firstRead.milestones[0]
+    const advance = await call('update_milestone', { milestoneId, baseVersion: first.version, expectedDate: '2026-12-10' })
+    const args = {
+      milestoneId, baseVersion: first.version, expectedDate: '2026-12-15',
+      requestId: 'dfb19744-d07e-4d63-a540-fc84422b9625',
+    }
+    const proposed = await call('update_milestone', args)
+    const pending = proposed.pendingChange
+    const before = await data('GET', '/goals/' + goalId)
+    const confirmed = await request('POST', '/pending-changes/' + pending.pendingChangeId + '/confirm')
+    const replay = await call('update_milestone', args)
+    const after = await data('GET', '/goals/' + goalId)
+    const history = await data('GET', '/history/GOAL/' + goalId)
+    return {
+      initial: first.expectedDate, advanced: [advance.outcome, advance.milestone.expectedDate],
+      proposed: [proposed.outcome, pending.changeType, pending.milestonePostpone.fromDate, pending.milestonePostpone.toDate],
+      before: before.milestones[0].expectedDate,
+      confirmed: [confirmed.status, confirmed.body.data?.status], after: after.milestones[0].expectedDate,
+      replay: [Boolean(proposed.operationId) && proposed.operationId === replay.operationId,
+        pending.pendingChangeId === replay.pendingChange.pendingChangeId],
+      history: history.items.map((entry: { channel: string; changes: { field: string; oldValue: unknown; newValue: unknown }[] }) =>
+        [entry.channel, ...entry.changes.filter(field => field.field === 'EXPECTED_DATE').map(field => [field.oldValue, field.newValue])]),
+    }
+  })
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('milestone-latest-date-approval.json')
 })
