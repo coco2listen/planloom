@@ -15,6 +15,7 @@ import urllib.request
 from urllib.error import HTTPError
 
 from cleanup import cleanup
+from task_graph_test import verify_task_graph
 
 parser = argparse.ArgumentParser()
 parser.add_argument("java")
@@ -114,6 +115,8 @@ def verify_clock():
     workspace = app_home / "Planloom"
     port = portnum()
     child, health = start(app_home, port, "2026-11-20T03:59:00Z")
+    database = workspace / "planloom.db"
+    verify_task_graph(database)
     security = csrf(port)
     settings_path = "/api/settings/business-day"
     settings = {"zoneId": "UTC", "boundaryTime": "04:00"}
@@ -159,7 +162,6 @@ def verify_clock():
     mcp_response = call(port, settings_path, **mcp_headers)
     mcp = mcp_response[1]["data"]
     mcp_private = compact(call(port, "/api/settings/planning-space", **mcp_headers))
-    database = workspace / "planloom.db"
     with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro&readonly_shm=1", uri=True)) as reader:
         persisted = reader.execute("""
           SELECT (SELECT COUNT(*) FROM operation_record), (SELECT COUNT(*) FROM unplanned_activity),
