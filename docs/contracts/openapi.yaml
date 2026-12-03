@@ -167,6 +167,41 @@ paths:
         - REQUEST_REJECTED
         '500':
         - INTERNAL_ERROR
+  /api/break-timers/chime:
+    post:
+      tags: [dayplan]
+      operationId: playBreakTimerChime
+      summary: 播放休息结束提示音
+      description: Web only. At the end of a break, the open browser requests one immediate sound from the local service. The service does not schedule playback or write planning data. Within the same process, replays of the last 128 completed requests return the original outcome without playing the sound again. Available when the planning space is unavailable.
+      security:
+        - csrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The sound finished playing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
   /api/days/{businessDate}:
     get:
       tags: [dayplan]
