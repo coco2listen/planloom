@@ -4,7 +4,6 @@ import com.planloom.repetition.model.dto.ReviewRefDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Builder;
@@ -21,7 +20,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 @Jacksonized
 public record UpdateUnplannedActivityDTO(
     @Pattern(regexp = "^[0-9]{1,19}$") String activityTagId,
-    @NotNull @Min(0L) Long baseVersion,
+    @Min(0L) Long baseVersion,
     JsonNullable<@Valid DispositionDTO> disposition,
     JsonNullable<@Min(0) @Max(100) Integer> estimatedProgress,
     JsonNullable<@Size(max = 2000) String> executionPosition,

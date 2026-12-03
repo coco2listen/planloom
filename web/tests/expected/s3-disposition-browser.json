@@ -1,12 +1,65 @@
 {
-  "choices": [
-    "保留当前值：延期",
-    "使用你的修改：暂停"
-  ],
-  "source": "11月16日 14:12 · AI 经 MCP",
-  "saved": {
-    "kind": "PAUSE",
-    "notBeforeDate": null
+  "planMcp": {
+    "outcome": "APPLIED",
+    "receipt": true
+  },
+  "planReplay": {
+    "outcome": "APPLIED",
+    "sameReceipt": true
+  },
+  "planWeb": {
+    "status": 200,
+    "code": "SUCCESS"
+  },
+  "activityWeb": {
+    "status": 200,
+    "code": "SUCCESS"
+  },
+  "activityMcp": {
+    "outcome": "APPLIED",
+    "receipt": true
+  },
+  "web": {
+    "planVersion": 1,
+    "plan": {
+      "value": {
+        "kind": "PAUSE",
+        "notBeforeDate": null
+      },
+      "source": "WEB"
+    },
+    "activity": {
+      "value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
+      "source": "MCP"
+    }
+  },
+  "mcp": {
+    "planVersion": 1,
+    "plan": {
+      "value": {
+        "kind": "PAUSE",
+        "notBeforeDate": null
+      },
+      "source": "WEB"
+    },
+    "activity": {
+      "value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
+      "source": "MCP"
+    }
+  },
+  "renderedPlan": {
+    "value": "PAUSE",
+    "source": "最近修改 11月16日 14:12 · Web"
+  },
+  "renderedActivity": {
+    "value": "CANCEL",
+    "source": "最近修改 11月16日 14:12 · AI 经 MCP"
   },
   "hint": "关联任务后才能记录处置意愿",
   "layout": [

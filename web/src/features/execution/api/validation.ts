@@ -38,7 +38,7 @@ export const createUnplannedActivitySchema = z.object({
 });
 
 export const updateUnplannedActivitySchema = z.object({
-  baseVersion,
+  baseVersion: baseVersion.optional(),
   name: activityName.optional(),
   activityTagId: snowflakeIdSchema.optional(),
   taskId: snowflakeIdSchema.nullish(),
@@ -47,7 +47,7 @@ export const updateUnplannedActivitySchema = z.object({
 });
 
 export const updatePlanItemExecutionSchema = z.object({
-  baseVersion,
+  baseVersion: baseVersion.optional(),
   ...executionFields,
 });
 

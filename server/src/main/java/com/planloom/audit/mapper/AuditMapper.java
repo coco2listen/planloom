@@ -1,5 +1,6 @@
 package com.planloom.audit.mapper;
 
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -31,6 +32,26 @@ public interface AuditMapper {
      */
     public Change source(@Param("type") String type, @Param("id") long id,
         @Param("field") String field, @Param("baseVersion") long baseVersion);
+
+    /**
+     * 指定字段最后一次修订的实体与操作标识。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    public record FieldSource(long entityId, long operationId) {
+    }
+
+    /**
+     * 批量读取指定字段的最近修订。
+     *
+     * @param type 实体类型
+     * @param ids 实体标识的 JSON 数组
+     * @param field 业务字段名
+     * @return 最近修订所关联的操作
+     */
+    public List<FieldSource> latestFieldSources(@Param("type") String type, @Param("ids") String ids,
+        @Param("field") String field);
 
     /**
      * 计算两个版本之间仍有修订的实体版本数。
