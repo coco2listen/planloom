@@ -21,17 +21,37 @@ import jakarta.validation.constraints.Pattern;
     @JsonSubTypes.Type(value = PlanItemChangeDTO.RemovePlanItemChangeDTO.class, name = "REMOVE")
 })
 public sealed interface PlanItemChangeDTO {
-    /** 把已有任务、复习轮次或生活活动排入正式计划。 */
+    /**
+     * 把已有任务、复习轮次或生活活动排入正式计划。
+     *
+     * @author silas
+     * @since 2026-12-03
+     * @param item 待排入的计划项
+     */
     public record AddPlanItemChangeDTO(@NotNull @Valid CreateDayPlanItemDTO item) implements PlanItemChangeDTO {
     }
 
-    /** 按稳定标识修改时段。 */
+    /**
+     * 按稳定标识修改时段。
+     *
+     * @author silas
+     * @since 2026-12-03
+     * @param planItemId 计划项标识
+     * @param timeRange 新时段
+     */
     public record MovePlanItemChangeDTO(
         @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
         @NotNull @Valid TimeRangeDTO timeRange) implements PlanItemChangeDTO {
     }
 
-    /** 从正式计划移出指定项。 */
+    /**
+     * 从正式计划移出指定项。
+     *
+     * @author silas
+     * @since 2026-12-03
+     * @param planItemId 计划项标识
+     * @param basePlanVersion 用户确认时的计划编辑版本
+     */
     public record RemovePlanItemChangeDTO(
         @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
         @NotNull @Min(0L) Long basePlanVersion) implements PlanItemChangeDTO {

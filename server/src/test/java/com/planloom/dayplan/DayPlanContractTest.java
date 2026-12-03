@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -175,6 +176,44 @@ class DayPlanContractTest {
                 404/NOT_FOUND
                 404/NOT_FOUND
                 404/NOT_FOUND
+                """.strip());
+    }
+
+    @Test
+    void mcpDispositionCanReplayAfterWebClearsItAndRemovesFormalItem() throws Exception {
+        String tag = tagId("STUDY");
+        saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
+        String task = createIndependentTask("原处置意愿回执", tag);
+        write(post(DAY + "/plan"), "plan-for-disposition", """
+            {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(task, tag, range("10:00", "11:00")), true);
+        String item = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
+        String itemPath = "/api/plan-items/" + item;
+        clock(caseHome(), "2026-11-20T09:00:00Z");
+        String input = """
+            {"disposition":{"kind":"PAUSE"}}
+            """;
+
+        Reply committed = write(patch(itemPath + "/disposition"), "pause", input, true);
+        Reply cleared = write(patch(itemPath + "/execution"), "clear-pause", """
+            {"disposition":null}
+            """, false);
+        Reply removed = write(delete(itemPath).param("basePlanVersion", "0"), "remove-after-clear", "", false);
+        Reply replayed = write(patch(itemPath + "/disposition"), "pause", input, true);
+        Reply fresh = write(patch(itemPath + "/disposition"), "pause-after-remove", input, true);
+
+        assertThat(String.join("\n",
+            "committed: " + outcome(committed) + "/" + (committed.operationId() != null),
+            "cleared: " + outcome(cleared),
+            "removed: " + outcome(removed),
+            "replay: " + outcome(replayed) + "/" + replayed.data() + "/"
+                + Objects.equals(committed.operationId(), replayed.operationId()),
+            "fresh: " + outcome(fresh))).isEqualTo("""
+                committed: 200/SUCCESS/true
+                cleared: 200/SUCCESS
+                removed: 200/SUCCESS
+                replay: 200/SUCCESS/null/true
+                fresh: 409/PLAN_ITEM_NOT_IN_CURRENT_PLAN
                 """.strip());
     }
 

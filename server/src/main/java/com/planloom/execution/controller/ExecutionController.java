@@ -390,13 +390,14 @@ public class ExecutionController {
      * @param key 幂等键
      * @param request 拟写入的处置意愿
      * @param response 承载原操作回执的 HTTP 响应
-     * @return 当前的正式计划项
-     * @throws BusinessException 当前计划不含该项、日期未开放或字段不适用时
+     * @return 当前的正式计划项，重放时若该项已移出则返回空数据
+     * @throws BusinessException 新写入时当前计划不含该项、日期未开放或字段不适用时
      */
     @Operation(
         summary = "写入计划项处置意愿（MCP）",
         description = "MCP only; updates a plan item disposition (04 Q8). Updates the current "
-            + "disposition and shares the execution layer version with Web.")
+            + "disposition and shares the execution layer version with Web. Replay returns the original operation"
+            + " receipt and null data if the item was subsequently removed.")
     @McpTool(value = "update_plan_item_disposition", mcpOnly = true)
     @PatchMapping("/plan-items/{planItemId}/disposition")
     public Result<DayPlanItemVO> updatePlanItemDisposition(

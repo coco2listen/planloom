@@ -34,7 +34,7 @@ public interface PlanItemExecutionWriteService {
      * @param id 计划项标识
      * @param key 幂等键
      * @param request 拟写入的处置意愿
-     * @return 原操作的回执与当前正式计划项
+     * @return 原操作的回执与当前正式计划项，重放时若计划项已移出则回执无计划项数据
      */
     public Receipt<DayPlanItemVO> updateDisposition(long id, String key, UpdateDispositionDTO request);
 
