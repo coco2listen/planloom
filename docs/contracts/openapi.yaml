@@ -959,6 +959,110 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/plan-item-changes:
+    post:
+      tags:
+      - dayplan
+      operationId: applyPlanItemChange
+      summary: 调整明天的正式计划项
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
+      x-mcp-tool: apply_plan_item_change
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanItemChangeDTO'
+      responses:
+        '200':
+          description: Original receipt, with the committed Operation-Id.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanItemChangeReceiptVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [NO_FORMAL_PLAN, PLAN_LAYER_FROZEN, PLAN_ITEM_NOT_IN_CURRENT_PLAN, PLAN_ITEM_TIME_RANGE_LOCKED, PLAN_ITEM_HAS_EXECUTION_FACTS, VERSION_CONFLICT]
+        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, IDEMPOTENCY_KEY_REUSED, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
+  /api/days/{businessDate}/plan-item-changes/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readPlanItemChangeResult
+      summary: 核实正式计划单项变更结果
+      description: MCP only. Read the original receipt using the same date, change and key. Returns null when no matching request has committed; never applies the change.
+      x-mcp-tool: read_plan_item_change_result
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanItemChangeDTO'
+      responses:
+        '200':
+          description: The original receipt and Operation-Id, or null without the header.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/PlanItemChangeReceiptVOResult'
+                - $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '422': [IDEMPOTENCY_KEY_REUSED]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/days/{businessDate}/plan-items:
     post:
       tags:
@@ -1028,7 +1132,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment with version checks by planItemId. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. Once an execution segment is recorded, the planned range is locked.
+      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. Once an execution segment is recorded, the planned range is locked.
       security:
       - csrfHeader: []
       parameters:
@@ -1075,7 +1179,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - PLAN_LAYER_FROZEN
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         - PLAN_ITEM_TIME_RANGE_LOCKED
@@ -13027,11 +13130,54 @@ components:
           description: Snowflake id as a decimal string.
         timeRange:
           $ref: '#/components/schemas/TimeRangeDTO'
+    PlanItemChangeDTO:
+      type: object
+      description: ADD takes only item, MOVE takes planItemId and timeRange, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [ADD, MOVE, REMOVE]
+        item:
+          $ref: '#/components/schemas/CreateDayPlanItemDTO'
+        planItemId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+        basePlanVersion:
+          type: integer
+          format: int64
+          minimum: 0
+    PlanItemChangeReceiptVO:
+      type: object
+      required: [planId, planItemId, versionNo]
+      properties:
+        planId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        planItemId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+        versionNo:
+          type: [integer, 'null']
+          minimum: 1
+          description: The version created by this change, or null for a no-op move.
+    PlanItemChangeReceiptVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PlanItemChangeReceiptVO'
     UpdatePlanItemDTO:
       type: object
-      description: F32 allows the time range and the note on a formal plan item; the note belongs to the execution layer.
+      description: Adjusts the time range of a formal plan item against its latest state.
       required:
-      - basePlanVersion
       - timeRange
       additionalProperties: false
       properties:
@@ -13039,6 +13185,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          description: Optional legacy input. Must refer to an existing revision and does not check for stale changes.
         timeRange:
           $ref: '#/components/schemas/TimeRangeDTO'
     UpdatePlanItemExecutionDTO:
@@ -13910,7 +14057,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Plan layer version (basePlanVersion of the next plan-layer write).
+          description: Plan layer version used as basePlanVersion for protected plan item removal.
         publishedAt:
           type: string
           format: date-time

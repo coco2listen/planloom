@@ -12,7 +12,7 @@ import lombok.extern.jackson.Jacksonized;
 import org.openapitools.jackson.nullable.JsonNullable;
 
 /**
- * 创建正式首版时提交的计划项及其安排理由。
+ * 排入正式计划的计划项及其安排理由。
  *
  * @author silas
  * @since 2026-12-03

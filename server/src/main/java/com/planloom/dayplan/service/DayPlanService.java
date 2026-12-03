@@ -1,9 +1,11 @@
 package com.planloom.dayplan.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
+import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.PublishDraftDTO;
 import com.planloom.dayplan.model.dto.RejectDraftDTO;
 import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
@@ -17,6 +19,7 @@ import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
 import com.planloom.dayplan.model.vo.DraftRecordVO;
 import com.planloom.dayplan.model.vo.DraftVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
+import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
 import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.Instant;
@@ -223,13 +226,34 @@ public interface DayPlanService {
     public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request);
 
     /**
-     * 按基准版本校验正式计划项时段，实际修改时保存新版本。
+     * 向下一个业务日期的正式计划提交单项变更。
+     *
+     * @param date 目标业务日期
+     * @param key 请求的幂等键
+     * @param request 计划项的排入、移动或移出
+     * @return 原始操作标识及正式计划项回执
+     */
+    public Receipt<PlanItemChangeReceiptVO> applyPlanItemChange(LocalDate date, String key, PlanItemChangeDTO request);
+
+    /**
+     * 核实原幂等请求是否已经提交并读回原版本。
+     *
+     * @param date 原请求的业务日期
+     * @param key 原请求的幂等键
+     * @param request 原请求的计划项变更
+     * @return 已提交回执，尚未提交时为 {@code null}
+     */
+    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(
+        LocalDate date, String key, PlanItemChangeDTO request);
+
+    /**
+     * 根据最新正式计划修改计划项时段，实际修改时保存新版本。
      *
      * @param item 计划项标识
      * @param key 客户端提交的幂等键
-     * @param request 计划基准版本和新时段
+     * @param request 新时段及可选的旧客户端基准版本
      * @return 含状态码和计划项的幂等结果
-     * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、基准版本冲突或时段无效时
+     * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、时段已锁定或无效时
      */
     public Replay<DayPlanItemVO> updatePlanItem(long item, String key, UpdatePlanItemDTO request);
 

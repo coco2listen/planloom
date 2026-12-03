@@ -1,0 +1,102 @@
+{
+  "uncommitted": null,
+  "agent": [
+    "APPLIED",
+    2,
+    true
+  ],
+  "sameField": "APPLIED",
+  "web": [
+    200,
+    [
+      "timeRange"
+    ]
+  ],
+  "replay": true,
+  "receipt": true,
+  "placement": [
+    "APPLIED",
+    5
+  ],
+  "removal": [
+    "APPLIED",
+    6,
+    "复查阅读笔记"
+  ],
+  "items": [
+    [
+      "阅读",
+      "2026-11-17T02:00:00Z"
+    ],
+    [
+      "散步",
+      "2026-11-17T09:00:00Z"
+    ]
+  ],
+  "history": [
+    "第 6 版",
+    "第 5 版",
+    "第 4 版",
+    "第 3 版",
+    "第 2 版",
+    "第 1 版"
+  ],
+  "changes": [
+    [
+      6,
+      "MCP",
+      [
+        [
+          "REMOVED",
+          "复查阅读笔记"
+        ]
+      ]
+    ],
+    [
+      5,
+      "MCP",
+      [
+        [
+          "ADDED",
+          "复查阅读笔记"
+        ]
+      ]
+    ],
+    [
+      4,
+      "WEB",
+      [
+        [
+          "MOVED",
+          "散步"
+        ]
+      ]
+    ],
+    [
+      3,
+      "MCP",
+      [
+        [
+          "MOVED",
+          "散步"
+        ]
+      ]
+    ],
+    [
+      2,
+      "MCP",
+      [
+        [
+          "MOVED",
+          "阅读"
+        ]
+      ]
+    ],
+    [
+      1,
+      "MCP",
+      []
+    ]
+  ],
+  "horizontalOverflow": 0
+}
