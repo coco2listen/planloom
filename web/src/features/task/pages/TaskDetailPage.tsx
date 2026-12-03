@@ -75,7 +75,7 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
   async function refresh(throwOnError = false) {
     const options = { throwOnError, cancelRefetch: false };
     await Promise.all([
-      cache.invalidateQueries({ queryKey: ['tasks'] }, options),
+      cache.invalidateQueries({ queryKey: ['tasks'] }, { throwOnError }),
       cache.invalidateQueries({ queryKey: ['due-review-rounds'] }, options),
       cache.invalidateQueries({ queryKey: ['goals'] }, options),
       cache.invalidateQueries({ queryKey: ['app-shell'] }, options),

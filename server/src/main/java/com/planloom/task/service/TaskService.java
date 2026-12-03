@@ -1,5 +1,6 @@
 package com.planloom.task.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateIndependentTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
@@ -82,9 +83,9 @@ public interface TaskService {
      * @param id 任务标识
      * @param request 待合并的属性及结构
      * @param key 幂等键
-     * @return 当前任务
+     * @return 原操作标识及当前任务
      */
-    public TaskVO update(long id, UpdateTaskDTO request, String key);
+    public Receipt<TaskVO> update(long id, UpdateTaskDTO request, String key);
 
     /**
      * 从 Web 修改任务属性和执行详情。
@@ -92,9 +93,9 @@ public interface TaskService {
      * @param id 任务标识
      * @param request 待合并的属性
      * @param key 幂等键
-     * @return 当前任务
+     * @return 原操作标识及当前任务
      */
-    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key);
+    public Receipt<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request, String key);
 
     /**
      * 替换根任务当前归属，并在同一生效时刻更新整棵子树的有效归属区间。

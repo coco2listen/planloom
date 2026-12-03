@@ -1,6 +1,5 @@
 import { ChevronDown, Pencil, X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { FieldConflictChoices } from '../../../components/common/ContractFormFeedback';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
@@ -9,7 +8,7 @@ import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, 
 import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
-import { conflictFieldValue, editField, resolveFieldConflict, startFieldDraft, type FieldDraft } from '../../../lib/versioned-field-draft';
+import { editField, startFieldDraft, type FieldDraft } from '../../../lib/versioned-field-draft';
 import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
@@ -33,7 +32,7 @@ const attributeFields = [
   ['needsReview', 'NEEDS_REVIEW', '需要复习'],
 ] as const;
 
-type Field = Exclude<keyof TaskDetailsInput, 'baseVersion'>;
+type Field = keyof TaskDetailsInput;
 type SavedEditor = { open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection };
 const drafts = new Map<string, SavedEditor>();
 
@@ -60,13 +59,11 @@ export function TaskEditDialog(props: Props) {
 function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
-  const firstConflictField = useRef<string>(undefined);
   const fields = section === 'execution' ? detailsFields : attributeFields;
   const title = section === 'execution' ? '编辑执行详情' : '编辑任务属性';
   const [saved] = useState(() => drafts.get(draftKey));
   const [open, setOpen] = useState(saved?.open ?? false);
   const [draft, setDraft] = useState(saved?.draft);
-  const conflict = draft?.conflict;
   const [confirmLeave, setConfirmLeave] = useState(false);
   const selection = useRef(saved?.focus);
   const restoreSelection = useRef(saved?.open ? saved.focus : undefined);
@@ -89,22 +86,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current });
     else drafts.delete(draftKey);
   }, [dirty, draft, draftKey, open]);
-
-  useLayoutEffect(() => {
-    const next = conflict?.fields[0]?.field;
-    if (saving) return;
-    if (open && conflict && next && next !== firstConflictField.current) {
-      for (const item of conflict.fields) {
-        const field = document.getElementById(formId + item.field);
-        const group = field?.closest('details');
-        if (group) group.open = true;
-      }
-      const row = document.getElementById(formId + next)?.parentElement;
-      row?.scrollIntoView({ block: 'nearest' });
-      row?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
-    }
-    firstConflictField.current = open ? next : undefined;
-  }, [conflict, formId, open, saving]);
 
   if (!canEdit && !open && !dirty) return null;
 
@@ -137,7 +118,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   function onOpenChange(next: boolean) {
     if (inFlight.current) return;
-    if (next && !dirty && !conflict) {
+    if (next && !dirty) {
       const baseline = Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)]));
       setDraft(startFieldDraft<Field>(task.version, baseline));
       setError(undefined);
@@ -147,44 +128,22 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     setOpen(next);
   }
 
-  function currentValue(name: Field, basis?: FieldDraft<Field>) {
-    return basis && task.version < basis.baseVersion ? basis.baseline[name] ?? fieldValue(task, name) : fieldValue(task, name);
-  }
-
   function change(name: Field, value: string) {
-    setDraft(current => current && editField(current, name, value, currentValue(name, current), task.version));
-  }
-
-  function resolve(name: Field, current: string, mine?: string) {
-    if (!draft || !conflict) return;
-    idempotency.clear();
-    const next = resolveFieldConflict(draft, name, current, mine);
-    setDraft(next);
-    if (!Object.keys(next.changes).length) setOpen(false);
-  }
-
-  function display(name: Field, value: string) {
-    if (name === 'priority') return priorities[value as Priority] ?? value;
-    if (name === 'needsReview') return value === 'true' ? '是' : '否';
-    if (name === 'activityTagId') {
-      return tagItems.find(tag => tag.activityTagId === value)?.name
-        ?? (task.activityTag?.activityTagId === value ? task.activityTag.name : value || '未填写');
-    }
-    return value || '未填写';
+    setDraft(current => current && editField(current, name, value, fieldValue(task, name), task.version));
   }
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (disconnected || recovery.required || !draft || !dirty || (!canEdit && !original.current) || conflict || inFlight.current) return;
-    const input: Record<string, unknown> = { baseVersion: draft.baseVersion };
-    for (const [name, field] of fields) {
+    if (disconnected || recovery.required || !draft || !dirty || (!canEdit && !original.current) || inFlight.current) return;
+    const input: Record<string, unknown> = {};
+    for (const [name] of fields) {
       const value = draft.changes[name];
-      if (value === undefined || locked(field)) continue;
+      if (value === undefined) continue;
       if (name === 'estimatedMinutes') input[name] = value === '' ? null : Number(value);
       else if (name === 'needsReview') input[name] = value === 'true';
       else input[name] = value === '' && name !== 'name' ? null : value;
     }
-    if (!original.current && Object.keys(input).length < 2) return;
+    if (!original.current && Object.keys(input).length === 0) return;
     const checked = taskDetailsSchema.safeParse(original.current ?? input);
     if (!checked.success) {
       setError(new Error('请检查编辑字段。'));
@@ -205,17 +164,9 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       await refresh();
     } catch (failure) {
       original.current = isUncertainWrite(failure) ? checked.data : undefined;
-      const versionConflict = failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT'
-        ? failure.problem.versionConflict : undefined;
-      if (versionConflict?.fields.length) {
-        // 只有已提交的字段以该次服务器响应为基准进行重试。
-        const retryFields = fields.map(([name]) => name).filter(name => Object.hasOwn(checked.data, name));
-        setDraft(current => current && { ...current, conflict: versionConflict, retryFields });
-      } else {
-        setError(failure);
-        recovery.requireFor(failure);
-      }
-      if (failure instanceof ProblemError && ['VERSION_CONFLICT', 'FIELD_LOCKED', 'INVALID_STATUS_TRANSITION']
+      setError(failure);
+      recovery.requireFor(failure);
+      if (failure instanceof ProblemError && ['FIELD_LOCKED', 'INVALID_STATUS_TRANSITION']
         .includes(failure.problem.code)) await refresh();
     } finally {
       inFlight.current = false;
@@ -225,11 +176,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   function renderField([name, field, label]: typeof fields[number]) {
     if (!draft) return null;
-    const { changes, retryFields } = draft;
-    const value = changes[name] ?? currentValue(name, draft);
-    const unavailable = uncertain || !canEdit || locked(field) || (retryFields != null && !retryFields.includes(name));
-    const changedByOther = conflict?.fields.find(item => item.field === name);
-    const current = conflictFieldValue(changedByOther?.currentValue, true);
+    const value = draft.changes[name] ?? fieldValue(task, name);
+    const unavailable = uncertain || !canEdit || locked(field);
     const id = formId + name;
     return <div className={section === 'attributes' && (name === 'name' || name === 'description') ? 'task-form-wide' : undefined} key={name}>
       <label htmlFor={id}>{label}</label>
@@ -247,9 +195,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
         : <input id={id} data-edit-field={name} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
           min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
           required={name === 'name'} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)} />}
-      {changedByOther && <FieldConflictChoices field={changedByOther} label={label}
-        current={display(name, current)} mine={display(name, value)}
-        choose={keepMine => resolve(name, current, keepMine ? changes[name] : undefined)} />}
     </div>;
   }
 
@@ -308,7 +253,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
         </div>
         <footer>
           <button type="button" className="button-secondary" disabled={saving} onClick={closeEditor}>取消</button>
-          <button type="submit" className="button-primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving || Boolean(conflict)}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
+          <button type="submit" className="button-primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
         </footer>
       </form>}
       {confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={discard}

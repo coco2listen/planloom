@@ -4,45 +4,42 @@
     2,
     "逐项验收",
     "说明保留",
-    3,
+    4,
     null
   ],
-  "conflict": [
-    409,
-    "VERSION_CONFLICT",
-    2,
-    [
-      "completionCriteria"
-    ]
+  "sameField": [
+    200,
+    3,
+    "覆盖已有标准"
   ],
   "transitions": [
     [
       "PAUSED",
-      4
-    ],
-    [
-      "TODO",
       5
     ],
     [
-      "CANCELLED",
+      "TODO",
       6
     ],
     [
-      "TODO",
+      "CANCELLED",
       7
     ],
     [
-      "PAUSED",
+      "TODO",
       8
     ],
     [
-      "TODO",
+      "PAUSED",
       9
     ],
     [
-      "CANCELLED",
+      "TODO",
       10
+    ],
+    [
+      "CANCELLED",
+      11
     ],
     [
       409,
@@ -50,14 +47,20 @@
     ],
     [
       "TODO",
-      11
+      12
     ]
   ],
   "illegalAndReadback": [
     409,
     "INVALID_STATUS_TRANSITION",
     "TODO",
-    11
+    12
+  ],
+  "archived": [
+    409,
+    "FIELD_LOCKED",
+    "任务详情验收",
+    14
   ],
   "channels": [
     [

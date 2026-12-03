@@ -84,6 +84,8 @@ export function useTaskDetail(taskId: string, enabled = true) {
     queryKey: taskDetailKey(taskId),
     enabled,
     queryFn: ({ signal }) => readTaskDetail(taskId, signal),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     refetchInterval: 60_000,
   });
 }
@@ -104,7 +106,6 @@ export function useTaskExecutionHistory(taskId: string, afterRecent: string | nu
 }
 
 export const taskDetailsSchema = z.object({
-  baseVersion: z.number().int().nonnegative(),
   name: z.string().min(1).max(200).optional(),
   activityTagId: z.string().regex(/^\d{1,19}$/).optional(),
   priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
