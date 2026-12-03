@@ -34,13 +34,13 @@
   "plan": {
     "writes": [
       [
-        "replace_draft",
+        "create_day_plan",
         "completed",
         "APPLIED"
       ]
     ],
     "businessDate": "2026-03-19",
-    "draftVersion": 0,
+    "versionNo": 1,
     "items": [
       {
         "kind": "TASK",
@@ -53,9 +53,8 @@
     ],
     "reviewLink": true,
     "browser": {
-      "path": "/day/2026-03-19/draft",
-      "item": "整理目录",
-      "confirmation": "发布为正式计划"
+      "path": "/day/2026-03-19",
+      "item": "整理目录"
     }
   }
 }

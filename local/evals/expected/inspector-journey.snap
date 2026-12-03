@@ -32,16 +32,19 @@
   },
   "inspector": {
     "version": "2.16.0",
-    "count": 51,
+    "count": 54,
     "service": "UP",
     "verifiedPid": true,
     "nextCallReadsReplacement": true,
     "available": [
       "create_goal",
-      "replace_draft",
+      "create_day_plan",
+      "apply_plan_item_change",
+      "apply_day_plan_replan",
       "list_due_review_rounds"
     ],
-    "webOnlyAbsent": true
+    "webOnlyAbsent": true,
+    "retiredAbsent": true
   },
   "recovery": {
     "same": {
@@ -115,32 +118,26 @@
       "数列两章公式、例题与模拟实践",
       "闭卷回忆并独立完成两章、例题与实践"
     ],
-    "draft": [
-      "APPLIED",
-      0,
+    "created": [
       "APPLIED",
       1,
       true,
       true,
-      "闭卷覆盖两章、例题和实践，纠错后完整重试"
-    ],
-    "prohibitedPublish": [
-      403,
-      "CHANNEL_FORBIDDEN"
+      1
     ],
     "web": {
-      "status": 201,
       "path": "/day/2026-03-19",
+      "item": "数列独立回忆",
       "overflow": 0
     },
     "formal": [
       [
         "REVIEW",
         true,
-        1
+        1,
+        "完整复习两章，并留出例题、模拟与纠错的时间"
       ]
     ],
-    "passDate": null,
-    "activeDraft": null
+    "passDate": null
   }
 }

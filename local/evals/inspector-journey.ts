@@ -16,8 +16,6 @@ type ToolCall<T> = { exit: number; result: ToolResponse<T> }
 type Goal = { goal: { goalId: string; name: string; version: number; description: string; status: string };
   phases: { phaseId: string; name: string }[] }
 type Pending = { pendingChangeId: string; status: string; changeType: string; webPath: string; proposedBy: { channel: string } }
-type Draft = { draftId: string; draftVersion: number; businessDate: string;
-  items: { planItemId: string; kind: string; review: { reviewSequenceId: string; round: number }; aiReason: string }[] }
 type InstallState = { clients: { client: string; mcp: { state: string }; skills: { state: string } }[];
   recordedDirectory: { path: string } }
 
@@ -150,25 +148,20 @@ await isolatedRoot(async root => {
     const round = due.items.find(item => item.task.id === taskId)
     if (!round) throw new Error('未读回原任务到期轮次 ' + JSON.stringify(due))
     const input = {
-      businessDate: date, draftId: null, baseDraftVersion: null, aiSummary: '安排同一轮闭卷复习', unscheduledTasks: [],
+      businessDate: date, requestId: '0a747e2b-6d6e-4687-bec3-dc3270678242',
       items: [{ kind: 'REVIEW', activityTagId: tag.activityTagId, taskId,
         review: { reviewSequenceId: round.reviewSequenceId, round: round.round },
         timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T09:30' } },
         aiReason: '完整复习两章，并留出例题、模拟与纠错的时间' }],
     }
-    const created = await read<{ outcome: string; data: Draft }>('replace_draft', input)
-    const changed = await read<{ outcome: string; data: Draft }>('replace_draft', {
-      ...input, draftId: created.data.draftId, baseDraftVersion: created.data.draftVersion,
-      items: [{ ...input.items[0], planItemId: created.data.items[0].planItemId,
-        aiReason: '闭卷覆盖两章、例题和实践，纠错后完整重试' }],
-    })
-    const draft = await read<Draft>('get_draft', { businessDate: date })
-    const prohibitedPublish = await service.request<{ code: string }>('/api/drafts/' + draft.draftId + '/publish', {
-      method: 'POST', channel: 'MCP', body: { baseDraftVersion: draft.draftVersion },
-    })
-    const web = await publishInWeb(service, date)
-    const formal = await service.data<{ items: { kind: string; review: { reviewSequenceId: string; round: number } }[] }>('/api/days/' + date)
-    const activeDraft = await service.data('/api/days/' + date + '/draft')
+    type Receipt = { outcome: string; operationId: string; data: { planId: string; versionNo: number } }
+    const created = await read<Receipt>('create_day_plan', input)
+    const replay = await read<Receipt>('create_day_plan', input)
+    const observed = await read<{ operationId: string }>('get_create_day_plan_result', input)
+    const web = await readFormalInWeb(service, date, '数列独立回忆')
+    const formal = await service.data<{ formalPlan: { versionNo: number }; items: {
+      kind: string; aiReason: string; review: { reviewSequenceId: string; round: number };
+    }[] }>('/api/days/' + date)
     const reviewTaskDetail = await service.data<{ review: { sequences: { reviewSequenceId: string;
       rounds: { round: number; passBusinessDate: string | null }[] }[] } }>('/api/tasks/' + taskId)
     const installed = (status: InstallState) => status.clients.filter(item => item.client === 'CODEX')
@@ -185,8 +178,9 @@ await isolatedRoot(async root => {
       inspector: { version: inspectorVersion.stdout.trim(), count: toolNames.length, service: health.status,
         verifiedPid: health.pid === (await service.health()).pid,
         nextCallReadsReplacement: replacementHealth.pid === (await replacement.health()).pid && replacementHealth.pid !== health.pid,
-        available: ['create_goal', 'replace_draft', 'list_due_review_rounds'].filter(name => toolNames.includes(name)),
-        webOnlyAbsent: ['confirm_pending_change', 'publish_draft', 'confirm_review_pass'].every(name => !toolNames.includes(name)) },
+        available: ['create_goal', 'create_day_plan', 'apply_plan_item_change', 'apply_day_plan_replan', 'list_due_review_rounds'].filter(name => toolNames.includes(name)),
+        webOnlyAbsent: ['confirm_pending_change', 'confirm_review_pass'].every(name => !toolNames.includes(name)),
+        retiredAbsent: ['get_draft', 'list_draft_revisions', 'replace_draft'].every(name => !toolNames.includes(name)) },
       recovery: { same, rotated },
       goal: { confirmation, permission, outcome: updated.outcome,
         before: previous.goal.description, after: goal.goal.description, goalStillActive: goal.goal.status,
@@ -194,14 +188,13 @@ await isolatedRoot(async root => {
         proposal: [proposed.outcome, proposal.status, proposal.changeType, proposal.proposedBy.channel,
           proposal.webPath.includes('/goals/' + goal.goal.goalId)] },
       plan: { current: currentBusinessDay.businessDate, date, due: [round.dueDate, round.round, round.lockedScope, round.completionCriteria],
-        draft: [created.outcome, created.data.draftVersion, changed.outcome, draft.draftVersion,
-          draft.draftId === created.data.draftId, draft.items[0].planItemId === created.data.items[0].planItemId,
-          draft.items[0].aiReason],
-        prohibitedPublish: [prohibitedPublish.status, prohibitedPublish.body.code], web,
-        formal: formal.items.map(item => [item.kind, item.review.reviewSequenceId === round.reviewSequenceId, item.review.round]),
+        created: [created.outcome, created.data.versionNo, replay.operationId === created.operationId,
+          observed.operationId === created.operationId, formal.formalPlan.versionNo],
+        web,
+        formal: formal.items.map(item => [item.kind, item.review.reviewSequenceId === round.reviewSequenceId,
+          item.review.round, item.aiReason]),
         passDate: reviewTaskDetail.review.sequences.find(sequence => sequence.reviewSequenceId === round.reviewSequenceId)
           ?.rounds.find(item => item.round === round.round)?.passBusinessDate,
-        activeDraft,
       },
     })
   } finally {
@@ -269,22 +262,17 @@ async function droppedReceipt<Input extends { name: string }>(root: string, orig
   }
 }
 
-async function publishInWeb(service: IsolatedInstance, date: string) {
+async function readFormalInWeb(service: IsolatedInstance, date: string, title: string) {
   const browser = await chromium.launch({ env: service.env })
   try {
     const page = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai', viewport: { width: 390, height: 844 } })
-    await page.goto(service.url + '/day/' + date + '/draft')
-    await page.getByRole('button', { name: '发布为正式计划', exact: true }).click()
-    const confirmation = page.getByRole('button', { name: '确认发布', exact: true })
-    const publish = page.waitForResponse(response => response.request().method() === 'POST' && /\/api\/drafts\/\d+\/publish$/.test(response.url()))
-    await confirmation.press('Enter')
-    const response = await publish
-    await page.waitForURL(service.url + '/day/' + date)
-    return { status: response.status(), path: new URL(page.url()).pathname,
+    await page.goto(service.url + '/day/' + date)
+    const item = await page.getByText(title, { exact: true }).first().innerText()
+    return { path: new URL(page.url()).pathname, item,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) }
   } catch (error) {
     const [page] = browser.contexts().flatMap(context => context.pages())
-    if (page) await writeFile(join(evidence, 'publish-page.txt'), await page.locator('body').ariaSnapshot())
+    if (page) await writeFile(join(evidence, 'formal-plan-page.txt'), await page.locator('body').ariaSnapshot())
     throw error
   } finally {
     await browser.close()

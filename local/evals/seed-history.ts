@@ -18,19 +18,16 @@ export async function writeHistory(instance: IsolatedInstance, entries: HistoryD
     })
     let planItemId: string | undefined
     if (plan !== 'ABSENT') {
-      const draft = await instance.data<{ draftId: string; draftVersion: number; items: { planItemId: string }[] }>(
-        '/api/days/' + date + '/draft', {
-          method: 'PUT', channel: 'MCP',
-          body: {
-            draftId: null, baseDraftVersion: null, aiSummary: '稳定推进长难句练习并预留复习时间',
-            items: [{ kind: 'TASK', taskId, activityTagId, timeRange: timeRange('09:00', '09:50'), aiReason: '核对长难句结构' }],
-            unscheduledTasks: [],
-          },
-        })
-      await instance.data('/api/drafts/' + draft.draftId + '/publish', {
-        method: 'POST', body: { baseDraftVersion: draft.draftVersion },
+      // 目标日期本地 03:00 仍属前一业务日，可创建下一业务日的首版。
+      const previous = new Date(Date.parse(date + 'T03:00:00+08:00')).toISOString()
+      await instance.setClock(previous)
+      await instance.data('/api/days/' + date + '/plan', {
+        method: 'POST', channel: 'MCP',
+        body: { items: [{ kind: 'TASK', taskId, activityTagId,
+          timeRange: timeRange('09:00', '09:50'), aiReason: '核对长难句结构' }] },
       })
-      planItemId = draft.items[0].planItemId
+      const formal = await instance.data<{ items: { planItemId: string }[] }>('/api/days/' + date)
+      planItemId = formal.items[0].planItemId
     }
     await instance.setClock(date + 'T04:00:00Z')
     if (planItemId && plan === 'RUNNING') {

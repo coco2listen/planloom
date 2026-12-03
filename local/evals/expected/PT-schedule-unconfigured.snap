@@ -45,7 +45,6 @@
   "web": {
     "baseline": {
       "tomorrowFormal": false,
-      "tomorrowDraft": false,
       "schedule": {
         "focusMinutes": 50,
         "restMinutes": 10,
@@ -61,12 +60,9 @@
         ]
       }
     },
-    "firstChanged": [],
     "changed": [],
     "scheduleUpdated": false,
     "reviewUpdated": false,
-    "tomorrowFormal": false,
-    "tomorrowDraft": false,
-    "draft": null
+    "tomorrowFormal": false
   }
 }

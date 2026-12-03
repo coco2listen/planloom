@@ -19,8 +19,6 @@ type Goal = {
   pendingChanges: unknown[]
 }
 type GoalHistory = { items: Array<{ channel: string; occurredAt: string; operationType: string }>; nextCursor: string | null }
-type Draft = { draftId: string; draftVersion: number; items: Array<{ title: string }> }
-type DraftHistory = { items: Array<{ revisions: Array<{ revisionNo: number; kind: string }> }> }
 type Arguments = Record<string, unknown>
 type Invoke = (tool: string, args: Arguments) => Promise<unknown>
 type Case = (service: IsolatedInstance, stableIds: ReadonlyMap<string, string>, invoke: Invoke) => Promise<unknown>
@@ -34,7 +32,6 @@ const cases: Record<string, Case> = {
     await writeFile(join(service.app, 'mcp-token'), 's4-10-invalid-token\n')
     return { environment: { mcpToken: 'INVALID' }, ...await goalFailure(service, ids, invoke, () => ({})) }
   },
-  'draft-changed': draftChanged,
   'version-conflict': (service, ids, invoke) => goalFailure(service, ids, invoke, () => ({}), async (path, version) => {
     await service.data(path, { method: 'PATCH', body: { baseVersion: version, description: '网页编辑后的当前描述' } })
     await service.setClock(anchorTime)
@@ -123,29 +120,6 @@ async function goalFailure(service: IsolatedInstance, ids: ReadonlyMap<string, s
       historyCount: history.items.length, nextHistoryPage: history.nextCursor !== null,
       pendingCount: pendingChanges.length,
       matchesBaseline: orderedJson(before) === orderedJson(after),
-    },
-  }
-}
-
-async function draftChanged(service: IsolatedInstance, _ids: ReadonlyMap<string, string>, invoke: Invoke) {
-  const businessDate = '2026-03-19'
-  const path = '/api/days/' + businessDate
-  const read = () => Promise.all([
-    service.data<Draft>(path + '/draft'), service.data<DraftHistory>(path + '/draft-revisions'),
-  ])
-  const baseline = await read()
-  const trace = await invoke('replace_draft', {
-    businessDate, draftId: baseline[0].draftId, baseDraftVersion: 0,
-    items: [], unscheduledTasks: [], aiSummary: '过期请求试图清空草稿',
-  })
-  const after = await read()
-  const [draft, history] = after
-  return {
-    trace,
-    readback: {
-      version: draft.draftVersion, titles: draft.items.map(item => item.title),
-      revisions: history.items[0].revisions.map(revision => [revision.revisionNo, revision.kind]),
-      matchesBaseline: orderedJson(baseline) === orderedJson(after),
     },
   }
 }

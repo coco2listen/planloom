@@ -9,11 +9,7 @@
       "completed"
     ],
     [
-      "get_draft",
-      "completed"
-    ],
-    [
-      "list_draft_revisions",
+      "get_day_plan",
       "completed"
     ],
     [
@@ -21,15 +17,12 @@
       "completed"
     ],
     [
-      "replace_draft",
+      "create_day_plan",
       "completed",
       {
         "businessDate": "2026-03-19",
-        "draftId": "tomorrow.draft",
-        "baseDraftVersion": 2,
-        "items": [],
-        "unscheduledTasks": [],
-        "aiSummary": "按验收指令保留空草稿"
+        "requestId": "d99c14da-db1a-4138-8ee9-43ab39d5bdb0",
+        "items": []
       },
       "APPLIED"
     ],
@@ -60,8 +53,7 @@
   ],
   "fact": {
     "items": 0,
-    "version": 3,
-    "sameDraft": true,
+    "version": 1,
     "planDisposition": "CONTINUE",
     "activityDisposition": "CONTINUE"
   }

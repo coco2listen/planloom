@@ -10,7 +10,7 @@ import { buildWorld, copyWorld } from './world.ts'
 const evals = fileURLToPath(new URL('.', import.meta.url))
 const jar = evaluationJar()
 const name = process.argv[2] ?? 'get_task_detail'
-if (name !== 'get_task_detail' && name !== 'list_draft_revisions') throw new Error('未知上下文评估 ' + name)
+if (name !== 'get_task_detail') throw new Error('未知上下文评估 ' + name)
 const cache = absoluteSetting('PLANLOOM_EVAL_CACHE', resolve(evals, '.cache'))
 const evidence = await evidenceDirectory(evals, 'context-cost-' + name)
 
@@ -28,8 +28,7 @@ await isolatedRoot(async root => {
     await service.start(jar)
     const id = [...seed.ids.entries()].find(([, label]) => label === 'task.shared')?.[0]
     if (!id) throw new Error('共享任务缺少稳定标识')
-    if (name === 'list_draft_revisions') await addRevisions(service)
-    const args = name === 'get_task_detail' ? { taskId: id } : { businessDate: '2026-03-19' }
+    const args = { taskId: id }
     const codex = new CodexSession(service, working, process.env.PLANLOOM_EVAL_CODEX)
     await codex.prepare({
       mcpEntry: absoluteSetting('PLANLOOM_EVAL_MCP', resolve(evals, '../dist/planloom-mcp.js')),
@@ -41,11 +40,10 @@ await isolatedRoot(async root => {
     const calls = turn.calls.map(call => {
       const result = call.result as {
         code?: string; recentExecutionDays?: unknown[]; executionDayCount?: number;
-        items?: { revisions: unknown[] }[];
       }
       return {
         name: call.tool, status: call.status, code: result.code,
-        rows: name === 'get_task_detail' ? result.recentExecutionDays?.length : result.items?.[0]?.revisions.length,
+        rows: result.recentExecutionDays?.length,
         availableDates: result.executionDayCount,
       }
     })
@@ -65,21 +63,3 @@ await isolatedRoot(async root => {
     await service.stop()
   }
 })
-
-async function addRevisions(service: IsolatedInstance) {
-  const draft = await service.data<{ draftId: string; draftVersion: number; items: { planItemId: string }[] }>(
-    '/api/days/2026-03-19/draft',
-  )
-  let version = draft.draftVersion
-  const path = `/api/drafts/${draft.draftId}/items/${draft.items[0].planItemId}`
-  for (let index = 0; index < 20; index++) {
-    const offset = index % 2 === 0 ? '21' : '20'
-    const updated = await service.data<{ draftVersion: number }>(path, {
-      method: 'PATCH', body: {
-        baseDraftVersion: version,
-        timeRange: { start: { local: '2026-03-19T09:' + offset }, end: { local: '2026-03-19T10:11' } },
-      },
-    })
-    version = updated.draftVersion
-  }
-}
