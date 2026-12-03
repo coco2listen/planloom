@@ -44,7 +44,6 @@
   },
   "writes": [
     {
-      "baseVersion": 1,
       "materials": "最终资料"
     }
   ],

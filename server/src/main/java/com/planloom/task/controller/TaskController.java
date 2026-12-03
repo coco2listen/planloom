@@ -1,5 +1,7 @@
 package com.planloom.task.controller;
 
+import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.common.model.dto.VersionedActionDTO;
@@ -205,16 +207,21 @@ public class TaskController {
      * @param taskId 任务标识
      * @param key 幂等键
      * @param request 待合并的属性和结构
-     * @return 写入后的任务
-     * @throws BusinessException 字段冲突或图不合法
+     * @return 原操作标识及当前任务
+     * @throws BusinessException 字段锁定、结构冲突或图不合法
      */
     @McpTool(value = "update_task", mcpOnly = true)
-    @Operation(summary = "修改任务（属性、父子与依赖）")
+    @Operation(summary = "修改任务（属性、父子与依赖）",
+        description = "MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically.")
     @PatchMapping("/tasks/{taskId}")
-    public Result<TaskVO> updateTask(@PathVariable String taskId,
+    public ResponseEntity<Result<TaskVO>> updateTask(
+        @PathVariable String taskId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDTO request) {
-        return Result.success(tasks.update(taskId(taskId), request, key));
+
+        Receipt<TaskVO> receipt = tasks.update(taskId(taskId), request, key);
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     /**
@@ -223,15 +230,20 @@ public class TaskController {
      * @param taskId 任务标识
      * @param key 幂等键
      * @param request 待合并的属性
-     * @return 写入后的任务
-     * @throws BusinessException 字段冲突或已锁定
+     * @return 原操作标识及当前任务
+     * @throws BusinessException 字段锁定或写入请求不合法
      */
-    @Operation(summary = "修改任务属性与执行详情")
+    @Operation(summary = "修改任务属性与执行详情",
+        description = "Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled.")
     @PatchMapping("/tasks/{taskId}/details")
-    public Result<TaskVO> updateTaskDetails(@PathVariable String taskId,
+    public ResponseEntity<Result<TaskVO>> updateTaskDetails(
+        @PathVariable String taskId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDetailsDTO request) {
-        return Result.success(tasks.updateDetails(taskId(taskId), request, key));
+
+        Receipt<TaskVO> receipt = tasks.updateDetails(taskId(taskId), request, key);
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     /**

@@ -3,7 +3,6 @@ package com.planloom.task.model.dto;
 import com.planloom.common.model.dto.BaseVersionDeserializer;
 import com.planloom.goal.model.entity.Goal.Priority;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
@@ -21,7 +20,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 @Builder
 @Jacksonized
 public record UpdateTaskDetailsDTO(
-    @JsonDeserialize(using = BaseVersionDeserializer.class) @NotNull @Min(0) Long baseVersion,
+    @JsonDeserialize(using = BaseVersionDeserializer.class) @Min(0) Long baseVersion,
     @Size(min = 1, max = 200) String name,
     JsonNullable<@Size(max = 4000) String> description,
     @Pattern(regexp = "^[0-9]{1,19}$") String activityTagId,

@@ -6790,7 +6790,7 @@ paths:
       - task
       operationId: updateTask
       summary: 修改任务（属性、父子与依赖）
-      description: 'MCP only. Changing the parent re-resolves attribution periods of the subtree with one effective time; a root task with own attributions needs clearOwnAttributions: true (ticket 49 Q21). Dependencies are replaced as a whole, with server-set unmet reason times.'
+      description: 'MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically.'
       x-mcp-tool: update_task
       security:
       - mcpBearer: []
@@ -6805,7 +6805,10 @@ paths:
               $ref: '#/components/schemas/UpdateTaskDTO'
       responses:
         '200':
-          description: Success.
+          description: Successful write or replay. The response body is the current task.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -7246,7 +7249,7 @@ paths:
       - task
       operationId: updateTaskDetails
       summary: 修改任务属性与执行详情
-      description: Web only (ticket 15 Q30 split). Criteria, details and needsReview are locked when completed; criteria and details when cancelled.
+      description: 'Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled.'
       security:
       - csrfHeader: []
       parameters:
@@ -7260,7 +7263,10 @@ paths:
               $ref: '#/components/schemas/UpdateTaskDetailsDTO'
       responses:
         '200':
-          description: Success.
+          description: Successful write or replay. The response body is the current task.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -7295,7 +7301,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - FIELD_LOCKED
         '410':
         - RESOURCE_DELETED
@@ -11265,6 +11270,13 @@ paths:
         - INTERNAL_ERROR
         - INTEGRATION_INSTALLER_UNAVAILABLE
 components:
+  headers:
+    OperationId:
+      required: true
+      description: Identifies the original successful operation, including on idempotent replay.
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
   securitySchemes:
     csrfHeader:
       type: apiKey
@@ -18542,16 +18554,18 @@ components:
           maxLength: 4000
     UpdateTaskDTO:
       type: object
-      description: MCP only.
-      required:
-      - baseVersion
-      minProperties: 2
+      description: MCP only. At least one editable field is required.
+      minProperties: 1
       additionalProperties: false
+      dependentRequired:
+        parentTaskId: [baseVersion]
+        dependencies: [baseVersion]
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Required when parentTaskId or dependencies is supplied. Retained for compatibility with older ordinary-edit requests.
         name:
           type: string
           minLength: 1
@@ -18614,16 +18628,15 @@ components:
           description: Replaces all dependencies; the final graph is checked.
     UpdateTaskDetailsDTO:
       type: object
-      description: Web only. Relations and attributions are read-only on Web (05 Q12.2).
-      required:
-      - baseVersion
-      minProperties: 2
+      description: Web only. At least one editable field is required. Relations and attributions are read-only on Web (05 Q12.2).
+      minProperties: 1
       additionalProperties: false
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Accepted for compatibility with older clients and exact replay. Ordinary edits ignore the base version.
         name:
           type: string
           minLength: 1
