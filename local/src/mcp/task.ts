@@ -5,7 +5,7 @@ import { attributionCorrection, minutes, status, task, taskDetailCore, taskList 
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
 import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
-import { registerWriteTool } from "./write.js";
+import { registerWriteTool, requestId } from "./write.js";
 
 export const taskName = text.min(1).max(200);
 const taskText = text.max(4000).nullable().optional();
@@ -86,19 +86,30 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_task", {
-    description: "Modify task fields using its current version. Null clears nullable fields. Dependencies replace the entire list when supplied.",
+    description: "Update only the supplied task fields. Null clears nullable fields. A parent change or dependency-list replacement requires baseVersion. Success includes the original operationId and the current task.",
     inputSchema: z.strictObject({
       taskId: id,
-      baseVersion: version,
+      requestId: requestId.optional(),
+      baseVersion: version.optional().describe("Required when changing parentTaskId or replacing dependencies."),
       name: taskName.optional(),
       ...taskFields,
       parentTaskId: id.nullable().optional(),
       clearOwnAttributions: z.literal(true).optional()
         .describe("Required when assigning a parent to a root task that has its own attributions."),
       dependencies: z.array(dependency).optional(),
-    }).refine(args => Object.keys(args).length > 2, "Supply at least one field to update.")
-      .meta({ minProperties: 3 }),
-    request: ({ taskId, ...body }) => ({ path: `/api/tasks/${taskId}`, method: "PATCH", body, responses: { 200: task } }),
+    }).superRefine(({ taskId, requestId, baseVersion, clearOwnAttributions, ...fields }, ctx) => {
+      if (!Object.keys(fields).length) {
+        ctx.addIssue({ code: "custom", message: "Supply at least one field to update." });
+      }
+      if (baseVersion === undefined && (fields.parentTaskId !== undefined || fields.dependencies !== undefined)) {
+        ctx.addIssue({ code: "custom", path: ["baseVersion"], message: "Supply baseVersion for a task relationship change." });
+      }
+    }).meta({ minProperties: 2, dependentRequired: { parentTaskId: ["baseVersion"], dependencies: ["baseVersion"] } }),
+    request: ({ taskId, requestId, ...body }) => ({
+      path: `/api/tasks/${taskId}`, method: "PATCH", body,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
+      responses: { 200: task },
+    }),
   });
 
   const transitions = {

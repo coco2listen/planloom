@@ -23,6 +23,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
@@ -193,13 +194,13 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO update(long id, UpdateTaskDTO request, String key) {
+    public Receipt<TaskVO> update(long id, UpdateTaskDTO request, String key) {
         return edit(id, request.details(), request, key);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request, String key) {
+    public Receipt<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request, String key) {
         return edit(id, request, null, key);
     }
 
@@ -286,14 +287,14 @@ public class TaskServiceImpl implements TaskService {
         return queries.view(id, today, mcp);
     }
 
-    private TaskVO edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations, String key) {
+    private Receipt<TaskVO> edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations, String key) {
         boolean mcp = relations != null;
         String operationName = mcp ? "updateTask" : "updateTaskDetails";
         Object request = mcp ? relations : input;
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<TaskVO> replay = audit.replay(key, operationName, mcp, request, id,
-            saved -> queries.view(saved.resourceId(), today, mcp));
+        Replay<Receipt<TaskVO>> replay = audit.replay(key, operationName, mcp, request, id,
+            saved -> new Receipt<>(saved.operationId(), queries.view(saved.resourceId(), today, mcp)));
         if (replay != null) {
             return replay.body();
         }
@@ -301,22 +302,33 @@ public class TaskServiceImpl implements TaskService {
         if (task.archivedAt() != null) {
             throw locked("status");
         }
-        FieldEdits edits = new FieldEdits();
-        UpdateWrapper<Task> fields = editDetails(input, task, edits);
-        RelationEdits graphEdits = relations == null ? null : editRelations(relations, task, edits);
-        edits.check(audit, TASK, id, task.version(), input.baseVersion());
+        FieldEdits attributes = new FieldEdits();
+        UpdateWrapper<Task> fields = editDetails(input, task, attributes);
+        FieldEdits structure = new FieldEdits();
+        RelationEdits graphEdits = null;
+        if (relations != null && (present(relations.parentTaskId()) || relations.dependencies() != null)) {
+            if (relations.baseVersion() == null) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
+                    "修改父任务或依赖需要提交 baseVersion");
+            }
+            graphEdits = editRelations(relations, task, structure);
+            structure.check(audit, TASK, id, task.version(), relations.baseVersion());
+        } else {
+            attributes.requireSubmitted();
+        }
 
         long operation = audit.operation(operationName, mcp, now);
-        if (edits.changed()) {
+        if (attributes.changed() || structure.changed()) {
             long version = task.version() + 1;
-            if (graphEdits != null) {
-                applyRelations(task, graphEdits, edits, now.toEpochMilli());
+            if (structure.changed()) {
+                applyRelations(task, graphEdits, structure, now.toEpochMilli());
             }
             tasks.update(fields.eq("id", id).set("version", version).set("updated_at", now.toEpochMilli()));
-            edits.revise(audit, operation, TASK, id, version);
+            attributes.revise(audit, operation, TASK, id, version);
+            structure.revise(audit, operation, TASK, id, version);
         }
         audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
-        return queries.view(id, today, mcp);
+        return new Receipt<>(operation, queries.view(id, today, mcp));
     }
 
     private UpdateWrapper<Task> editDetails(UpdateTaskDetailsDTO input, Task task, FieldEdits edits) {
@@ -349,10 +361,18 @@ public class TaskServiceImpl implements TaskService {
                 throw locked(field.getEditName());
             }
         }
-        return Wrappers.<Task>update().set("name", name).set("description", description)
-            .set("activity_tag_id", activityTagId).set("priority", priority.name()).set("due_date", dueDate)
-            .set("estimated_minutes", estimate).set("completion_criteria", criteria).set("execution_scope", scope)
-            .set("materials", materials).set("steps", steps).set("needs_review", needsReview);
+        return Wrappers.<Task>update()
+            .set(edits.changed(TaskField.NAME.getEditName()), "name", name)
+            .set(edits.changed(TaskField.DESCRIPTION.getEditName()), "description", description)
+            .set(edits.changed(TaskField.ACTIVITY_TAG.getEditName()), "activity_tag_id", activityTagId)
+            .set(edits.changed(TaskField.PRIORITY.getEditName()), "priority", priority.name())
+            .set(edits.changed(TaskField.DUE_DATE.getEditName()), "due_date", dueDate)
+            .set(edits.changed(TaskField.ESTIMATED_MINUTES.getEditName()), "estimated_minutes", estimate)
+            .set(edits.changed(TaskField.COMPLETION_CRITERIA.getEditName()), "completion_criteria", criteria)
+            .set(edits.changed(TaskField.EXECUTION_SCOPE.getEditName()), "execution_scope", scope)
+            .set(edits.changed(TaskField.MATERIALS.getEditName()), "materials", materials)
+            .set(edits.changed(TaskField.STEPS.getEditName()), "steps", steps)
+            .set(edits.changed(TaskField.NEEDS_REVIEW.getEditName()), "needs_review", needsReview);
     }
 
     private RelationEdits editRelations(UpdateTaskDTO request, Task task, FieldEdits edits) {
