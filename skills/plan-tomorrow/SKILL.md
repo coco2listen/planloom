@@ -55,7 +55,7 @@ description: 在 Planloom 中规划下一个业务日期。用户要筛选明天
 ## 6. 调整明天的正式计划项
 
 - 只调整 `nextBusinessDay.businessDate`。用户要求改今天时，说明 Plan Tomorrow 的日期范围后结束本次写入。不要将今天的请求改写成明天。只要求看方案时，给出对话预览。
-- 从 `get_day_plan` 的最新正式计划定位指定项。用户已点名对象并明确要保存的改动时，直接调用 `apply_plan_item_change`。有同名项、时间不明确或改动会牵连其他未获授权的计划项时，只讨论待决定的事项。
+- 从 `get_day_plan` 的最新正式计划定位指定项。用户说「把阅读移到 10 点」等明确指令时，直接调用 `apply_plan_item_change`。有同名项、时间不明确或改动会牵连其他未获授权的计划项时，只讨论待决定的事项。
 - 移动（`MOVE`）提交该项的 `planItemId` 和新的完整 `timeRange`。排入（`ADD`）提交活动标签、时段、已有任务或当前到期复习轮次的引用，以及安排理由 `aiReason`（无理由时为 `null`）。移出（`REMOVE`）提交指定的 `planItemId` 和最新读到的 `basePlanVersion`，使用正式计划的 `planVersion`。一项明确改动对应一个新的 `requestId`。涉及整天重排时，先展示整组差异供用户确认。
 - 成功后说明已保存的改动和版本，并给出 `/day/<业务日期>`。回执的 `versionNo` 为空表示时段已有相同安排。结果待核实时，用原 `businessDate`、`change` 和 `requestId` 调用 `read_plan_item_change_result`。需要重试时复用原参数，再用 `get_day_plan` 核对当前安排。
 - 服务拒绝时说明具体原因。时段锁定、执行事实或复习达标阻止改动时保留该项。版本冲突时读回指定计划项，向用户说明已发生的变化；时段、作息或任务资格不允许时，只讨论合法的可选调整。日期变化时重读业务日期。
