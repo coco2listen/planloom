@@ -24,6 +24,8 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -149,6 +151,18 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public Optional<LastChange> source(String entityType, long id, String field, long baseVersion) {
         return Optional.ofNullable(mapper.source(entityType, id, field, baseVersion)).map(AuditServiceImpl::change);
+    }
+
+    @Override
+    public Map<Long, LastChange> latestFieldSources(String entityType, Collection<Long> ids, String field) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<AuditMapper.FieldSource> revisions = mapper.latestFieldSources(entityType, ids.toString(), field);
+        Map<Long, LastChange> operations = sources(revisions.stream().map(AuditMapper.FieldSource::operationId)
+            .collect(Collectors.toSet()));
+        return revisions.stream().collect(Collectors.toMap(AuditMapper.FieldSource::entityId,
+            revision -> operations.get(revision.operationId())));
     }
 
     @Override

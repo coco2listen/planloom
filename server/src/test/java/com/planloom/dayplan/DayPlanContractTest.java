@@ -1138,7 +1138,7 @@ class DayPlanContractTest {
 
     private static String placement(String kind, String tag, String task, String review, String start, String end) {
         return """
-            {"kind":"ADD","item":{"kind":"%s","activityTagId":"%s","taskId":"%s","timeRange":%s%s}}
+            {"kind":"ADD","item":{"kind":"%s","activityTagId":"%s","taskId":"%s","aiReason":null,"timeRange":%s%s}}
             """.formatted(kind, tag, task, range(start, end), review);
     }
 

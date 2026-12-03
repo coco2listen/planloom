@@ -38,10 +38,7 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
     taskId: (await fixture('POST', '/api/tasks', { name: title, activityTagId }, true)).taskId,
   });
   const entries = [await create('阅读', '09:00', '09:40'), await create('散步', '15:00', '15:40')];
-  const draft = await fixture('PUT', day + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, items: entries, unscheduledTasks: [],
-  }, true);
-  await fixture('POST', '/api/drafts/' + draft.draftId + '/publish', { baseDraftVersion: 0 });
+  await fixture('POST', day + '/plan', { items: entries }, true);
   const initial: DayPlanVO = await fixture('GET', day);
   const reading = initial.items.find(row => row.title === '阅读')!;
   const walking = initial.items.find(row => row.title === '散步')!;

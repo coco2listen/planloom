@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { invalidResponse, PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
-import { registerWriteTool, requestId } from "./write.js";
+import { registerWriteTool, requestId, writePlanloom } from "./write.js";
 
 const actions = z.array(text);
 const timestampRange = { startAt: timestamp, endAt: timestamp };
@@ -30,22 +30,20 @@ const localTime = z.strictObject({
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
 const plannedTime = z.strictObject({ start: localTime, end: localTime });
+const scheduledItemInput = {
+  kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
+  timeRange: plannedTime, aiReason: text.max(2000).nullable(),
+};
+const draftItemInput = z.strictObject({ planItemId: id.optional(), ...scheduledItemInput });
 const planItemChangeInput = z.strictObject({
   businessDate: date, requestId,
   change: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("ADD"), item: z.strictObject({
-      kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
-      timeRange: plannedTime, aiReason: text.max(2000).nullable().optional(),
-    }) }),
+    z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
     z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
     z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
   ]),
 });
 const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
-const draftItemInput = z.strictObject({
-  planItemId: id.optional(), kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
-  timeRange: plannedTime, aiReason: text.max(2000).nullable(),
-});
 const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
@@ -71,12 +69,20 @@ const draftHistory = z.looseObject({
   nextCursor: text.nullable(), total: version,
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
+const savedDisposition = disposition.extend({ notBeforeDate: date.nullable() });
+const dispositionChange = z.looseObject({
+  channel: z.enum(["WEB", "MCP", "SYSTEM"]), changedAt: timestamp, clientLabel: text.nullable(),
+});
 export const planItem = scheduledItem.extend({
   planVersion: version, plannedMinutes: version,
-  execution: z.looseObject({ status: executionStatus, version, actualSeconds: version.nullable() }),
+  execution: z.looseObject({
+    status: executionStatus, version, actualSeconds: version.nullable(),
+    disposition: savedDisposition.optional(), dispositionChange: dispositionChange.optional(),
+  }),
 });
 export const unplannedActivity = z.looseObject({
   unplannedActivityId: id, version, name: text, activityTag,
+  disposition: savedDisposition.optional(), dispositionChange: dispositionChange.optional(),
 });
 export const businessDay = z.looseObject({
   businessDate: date, zoneId: text, ...timestampRange,
@@ -137,6 +143,11 @@ const tags = z.looseObject({
 const forDate = z.strictObject({ businessDate: date });
 
 const activeDraft = draft.nullable();
+const createDayPlanInput = forDate.extend({
+  requestId,
+  items: z.array(z.strictObject(scheduledItemInput)),
+});
+const createDayPlanReceipt = z.strictObject({ planId: id, versionNo: z.literal(1) });
 
 export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_business_day_settings", {
@@ -149,6 +160,21 @@ export function registerPlanTools(server: McpServer) {
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
   });
+  registerWriteTool(server, "create_day_plan", {
+    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Supply a fresh requestId for a new request and reuse it with identical input to retry.",
+    inputSchema: createDayPlanInput,
+    request: ({ businessDate, requestId, ...body }) => ({
+      method: "POST", path: `/api/days/${businessDate}/plan`, body,
+      headers: { "Idempotency-Key": requestId }, responses: { 201: createDayPlanReceipt },
+    }),
+  });
+  registerPlanloomTool(server, "get_create_day_plan_result", {
+    description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. Null data means it has not committed.",
+    inputSchema: createDayPlanInput,
+  }, true, ({ businessDate, requestId, ...body }, signal) => writePlanloom({
+    method: "POST", path: `/api/days/${businessDate}/plan/result`, body, signal,
+    headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
+  }));
   registerReadTool(server, "get_draft", {
     description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,
@@ -210,17 +236,22 @@ export function registerPlanTools(server: McpServer) {
     request: query => ({ path: queryPath("/api/activity-tags", query), responses: { 200: tags } }),
   });
   registerWriteTool(server, "update_plan_item_disposition", {
-    description: "Save or clear the user's disposition for a formal plan item, using the current execution-layer version.",
-    inputSchema: z.strictObject({ planItemId: id, baseVersion: version, disposition: disposition.nullable() }),
-    request: ({ planItemId, ...body }) => ({
-      method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`, body, responses: { 200: planItem },
+    description: "Save or clear the user's disposition for a formal plan item. Reuse requestId and the same input to check a missing receipt.",
+    inputSchema: z.strictObject({ planItemId: id, disposition: disposition.nullable(), requestId: requestId.optional(),
+      baseVersion: version.optional().describe("Legacy request field. Omit for new writes.") }),
+    request: ({ planItemId, requestId, ...body }) => ({
+      method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
+      body, responses: { 200: planItem },
     }),
   });
   registerWriteTool(server, "update_unplanned_activity_disposition", {
-    description: "Save or clear the user's disposition for an unplanned activity linked to a task, using its current version.",
-    inputSchema: z.strictObject({ unplannedActivityId: id, baseVersion: version, disposition: disposition.nullable() }),
-    request: ({ unplannedActivityId, ...body }) => ({
+    description: "Save or clear the user's disposition for an unplanned activity linked to a task. Reuse requestId and the same input to check a missing receipt.",
+    inputSchema: z.strictObject({ unplannedActivityId: id, disposition: disposition.nullable(), requestId: requestId.optional(),
+      baseVersion: version.optional().describe("Legacy request field. Omit for new writes.") }),
+    request: ({ unplannedActivityId, requestId, ...body }) => ({
       method: "PATCH", path: `/api/unplanned-activities/${unplannedActivityId}/disposition`,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
       body, responses: { 200: unplannedActivity },
     }),
   });

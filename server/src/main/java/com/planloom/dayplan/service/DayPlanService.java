@@ -2,6 +2,7 @@ package com.planloom.dayplan.service;
 
 import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
@@ -11,6 +12,7 @@ import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
 import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
 import com.planloom.dayplan.model.enums.DraftStatus;
+import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
 import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
@@ -30,6 +32,28 @@ import java.time.LocalDate;
  * @since 2026-11-20
  */
 public interface DayPlanService {
+    /**
+     * 创建下一业务日的正式计划首版。
+     *
+     * @param date 目标业务日期
+     * @param key 幂等键
+     * @param request 已确认的完整计划项
+     * @return 正式首版的回执
+     * @throws com.planloom.common.exception.BusinessException 日期、作息或排程不合法，或正式计划已存在
+     */
+    public Replay<CreateDayPlanReceiptVO> createDayPlan(LocalDate date, String key, CreateDayPlanDTO request);
+
+    /**
+     * 按原写入请求核实正式首版创建。
+     *
+     * @param date 原业务日期
+     * @param key 原幂等键
+     * @param request 原请求体
+     * @return 已提交的回执，或未提交时的空值
+     * @throws com.planloom.common.exception.BusinessException 幂等键已用于其他请求
+     */
+    public Replay<CreateDayPlanReceiptVO> readCreateDayPlanResult(LocalDate date, String key, CreateDayPlanDTO request);
+
     /**
      * 读取同一业务日期的作息、正式计划、草稿摘要和执行情况。
      *

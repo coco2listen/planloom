@@ -22,7 +22,7 @@ import jakarta.validation.constraints.Pattern;
 })
 public sealed interface PlanItemChangeDTO {
     /** 把已有任务、复习轮次或生活活动排入正式计划。 */
-    public record AddPlanItemChangeDTO(@NotNull @Valid PlanItemPlacementDTO item) implements PlanItemChangeDTO {
+    public record AddPlanItemChangeDTO(@NotNull @Valid CreateDayPlanItemDTO item) implements PlanItemChangeDTO {
     }
 
     /** 按稳定标识修改时段。 */
