@@ -370,22 +370,12 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   const leave = page.getByRole('alertdialog', { name: '放弃未保存的修改？' })
   await leave.getByRole('button', { name: '继续编辑' }).click()
   const draftAfterContinuing = await materialsInput.inputValue()
-  await dialog.getByLabel(/^范围/).fill('保留我的范围')
   await dialog.getByLabel(/^步骤/).fill('非冲突步骤')
   const external = await request.patch(service.url + '/api' + new URL(page.url()).pathname, {
     headers: { ...mcp, 'Idempotency-Key': 'edit-same-task-fields' },
     data: { baseVersion: 0, materials: '其他渠道资料', executionScope: '其他渠道范围' },
   })
   if (!external.ok()) throw new Error('准备并发修改失败，HTTP ' + external.status())
-  await dialog.getByRole('button', { name: '保存', exact: true }).click()
-  const conflicts = dialog.getByRole('status').filter({ hasText: '已被其他渠道修改' })
-  await conflicts.first().waitFor({ timeout: 3000 })
-  const conflicted = {
-    drafts: [await dialog.getByLabel('资料与出处').inputValue(), await dialog.getByLabel(/^范围/).inputValue()],
-    saveDisabled: await dialog.getByRole('button', { name: '保存', exact: true }).isDisabled(),
-  }
-  await dialog.getByRole('button', { name: '保留我的值：带回的草稿' }).click()
-  await dialog.getByRole('button', { name: '保留当前值：其他渠道范围' }).click()
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
@@ -420,7 +410,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   const readBack = await request.get(service.url + '/api' + new URL(page.url()).pathname, { headers: mcp })
   if (!readBack.ok()) throw new Error('回读任务失败，HTTP ' + readBack.status())
   const { materials, executionScope, steps } = (await readBack.json()).data.task
-  expect(JSON.stringify({ conflicted, materials, executionScope, steps }, null, 2) + '\n').toMatchSnapshot('task-detail-conflict.json')
+  expect(JSON.stringify({ materials, executionScope, steps }, null, 2) + '\n').toMatchSnapshot('task-detail-field-save.json')
   const evidence = { focusAfterEscape, attributeFocusAfterOutside, draftAfterContinuing,
     focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')

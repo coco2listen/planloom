@@ -1,0 +1,29 @@
+{
+  "receipt": true,
+  "status": "APPLIED",
+  "replayTaskMinutes": 80,
+  "latest": 80,
+  "history": [
+    [
+      "WEB",
+      [
+        60,
+        80
+      ]
+    ],
+    [
+      "MCP",
+      [
+        80,
+        60
+      ]
+    ],
+    [
+      "WEB",
+      [
+        50,
+        80
+      ]
+    ]
+  ]
+}
