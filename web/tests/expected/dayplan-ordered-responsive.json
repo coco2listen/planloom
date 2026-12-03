@@ -100,7 +100,9 @@
       "inlineDetail": true,
       "timelineButton": true,
       "add": true,
-      "addInDateRow": true
+      "addInDateRow": true,
+      "breakBelowNavigation": true,
+      "breakAlignedWithMore": true
     },
     {
       "width": 719,
@@ -108,7 +110,9 @@
       "inlineDetail": false,
       "timelineButton": true,
       "add": true,
-      "addInDateRow": true
+      "addInDateRow": true,
+      "breakBelowNavigation": true,
+      "breakAlignedWithMore": true
     },
     {
       "width": 632,
@@ -116,7 +120,9 @@
       "inlineDetail": false,
       "timelineButton": true,
       "add": true,
-      "addInDateRow": true
+      "addInDateRow": false,
+      "breakBelowNavigation": true,
+      "breakAlignedWithMore": null
     },
     {
       "width": 390,
@@ -124,7 +130,9 @@
       "inlineDetail": false,
       "timelineButton": true,
       "add": true,
-      "addInDateRow": false
+      "addInDateRow": false,
+      "breakBelowNavigation": true,
+      "breakAlignedWithMore": true
     },
     {
       "width": 320,
@@ -132,7 +140,9 @@
       "inlineDetail": false,
       "timelineButton": true,
       "add": true,
-      "addInDateRow": false
+      "addInDateRow": false,
+      "breakBelowNavigation": true,
+      "breakAlignedWithMore": true
     }
   ],
   "mobile": {

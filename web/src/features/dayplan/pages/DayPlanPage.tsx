@@ -17,6 +17,7 @@ import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/ty
 import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
 import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayFields } from '../components/DayDialog';
 import { ExceptionEditor } from '../components/ExceptionEditor';
+import { BreakTimer } from '../components/BreakTimer';
 import { DateBar } from '../components/DayFrame';
 import { displayBusinessTime, displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
 import { dayTimelineEntries, isFixedPlanItem, isScheduleCard, OrderedDayTimeline, scheduleEntryKey, type ScheduleEntry } from '../components/OrderedDayTimeline';
@@ -541,7 +542,7 @@ export function DayPlanPage({ date }: { date: string }) {
   }
 
   return <main className="day-page day-formal-page page-frame">
-    <DateBar day={day} headingRef={heading}
+    <DateBar day={day} headingRef={heading} controls={<BreakTimer date={date} disabled={timerCommandsDisabled} openForm={openForm} />}
       planActions={{
         schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
           id: current && current.phase !== 'saved' ? current.id : crypto.randomUUID(), phase: 'open',

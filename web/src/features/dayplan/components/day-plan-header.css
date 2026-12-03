@@ -100,6 +100,25 @@
   justify-content: flex-end;
 }
 
+.day-plan-header-operations {
+  display: flex;
+  flex: 1 1 340px;
+  min-inline-size: 0;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.day-plan-header-controls {
+  display: flex;
+  max-inline-size: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.day-plan-header-operations .day-plan-header-actions { flex-basis: 140px; }
+
 .day-plan-header-actions .day-plan-action-priority {
   border-color: transparent;
   background-color: var(--color-page-day-study);

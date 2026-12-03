@@ -13,6 +13,10 @@ export const draftQueryKey = (date: string) => [`/api/days/${date}/draft`] as co
 export const draftRevisionsQueryKey = (date: string) => [`/api/days/${date}/draft-revisions`] as const;
 export const planVersionsQueryKey = (date: string) => [`/api/days/${date}/plan-versions`] as const;
 
+export function playBreakTimerChime(key: string) {
+  return request<null>('/api/break-timers/chime', { method: 'POST', keepalive: true, headers: { 'Idempotency-Key': key } });
+}
+
 export function getDayPlan(date: string, signal?: AbortSignal) {
   return request<DayPlanVO>(dayPlanQueryKey(date)[0], { signal });
 }
