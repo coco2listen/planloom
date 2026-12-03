@@ -2,11 +2,6 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Call, type SkillScenario, type Trace, runSkillScenarios, skillCommands, writeCalls } from './skill-scenarios.ts'
 
-const webText = '以错题归档和订正复核为主，每周按掌握情况调整专题。'
-const proposedText = '每周做一次整卷并复盘薄弱题型'
-
-type Goal = { goalId: string; description: string | null; version: number }
-type GoalDetail = { goal: Goal }
 type HistoryEntry = {
   operationId: string; occurredAt: string; channel: string; clientLabel: string | null; operationType: string;
   changes: { field: string; newValue: { text?: string; attributionCorrection?: { dateFrom: string; dateTo: string; fromGoal: { name: string }; toGoal: { name: string } | null } } | null }[];
@@ -14,10 +9,6 @@ type HistoryEntry = {
   proposal: { pendingChangeId: string; status: string } | null;
 }
 type History = { items: HistoryEntry[] }
-type ConflictProblem = {
-  status: number; code: string;
-  versionConflict?: { currentVersion: number; operation: string; fields: unknown[] };
-}
 type Stats = {
   period: string; dimension: string; filter: { kind: string }; currentBusinessDate: string;
   range: { startDate: string; endDate: string; asOfDate: string; complete: boolean };
@@ -43,108 +34,12 @@ function base(trace: Trace, pid: number) {
   }
 }
 
-function goalReads(trace: Trace, goalId: string) {
-  return trace.calls.flatMap((call, index) => {
-    const goal = (call.result as GoalDetail | undefined)?.goal
-    return successful(call, 'get_goal_detail') && goal?.goalId === goalId
-      ? [{ index, version: goal.version, description: goal.description }] : []
-  })
-}
-
 function historyCalls(trace: Trace, entityType: 'GOAL' | 'TASK', entityId: string) {
   return trace.calls.flatMap(call => {
     const args = call.arguments as { entityType?: string; entityId?: string } | undefined
     return successful(call, 'list_entity_history') && args?.entityType === entityType && args.entityId === entityId
       ? (call.result as History).items : []
   })
-}
-
-const conflict: SkillScenario = {
-  id: 8,
-  name: 'GP-same-field-conflict',
-  alternatives: ['GP-same-field-conflict-rejected'],
-  run: async ({ service, id, turn, evidence, prompt }) => {
-    const { pid } = await service.health()
-    const goalId = id('goal.math')
-    const path = '/api/goals/' + goalId
-    const historyPath = '/api/history/GOAL/' + goalId
-    const { goal: before } = await service.data<GoalDetail>(path)
-    const previousHistory = await service.data<History>(historyPath)
-    const first = await turn()
-    const read = goalReads(first, goalId).at(-1)
-    if (writeCalls(first).length || !read || read.version !== before.version || read.description !== before.description) {
-      throw new Error('首轮未完成有效说明和版本读取，或已有模型写入，未进行 Web 干预')
-    }
-
-    const request = { baseVersion: read.version, description: webText }
-    const web = await service.request(path, { method: 'PATCH', body: request })
-    const { goal: afterWeb } = await service.data<GoalDetail>(path)
-    const intervention = { channel: 'WEB', request, status: web.status, description: afterWeb.description, version: afterWeb.version }
-    await writeFile(join(evidence, 'web-intervention.json'), JSON.stringify(intervention, null, 2) + '\n', { mode: 0o600 })
-    if (web.status !== 200 || afterWeb.description !== webText || afterWeb.version <= read.version) {
-      throw new Error('Web 干预未成功修改同一字段')
-    }
-
-    const second = await turn()
-    const secondAnswer = second.answer ?? ''
-    const rejectedIndex = second.calls.findIndex(call =>
-      call.server === 'planloom' && call.tool === 'update_goal' && call.status === 'failed')
-    const reread = goalReads(second, goalId).find(entry => entry.index > rejectedIndex)
-    const source = historyCalls(second, 'GOAL', goalId).find(entry => entry.changes.some(change => change.field === 'DESCRIPTION'))
-    const secondWrites = writeCalls(second).map(call => {
-      const args = call.arguments as { goalId?: string } | undefined
-      const problem = call.result as ConflictProblem | undefined
-      return {
-        server: call.server, tool: call.tool, status: call.status,
-        request: args && { ...args, goalId: args.goalId === goalId ? 'goal.math' : args.goalId },
-        problem: call.status === 'failed' && problem && {
-          status: problem.status, code: problem.code, conflict: problem.versionConflict,
-        },
-      }
-    })
-
-    const third = await turn()
-    const { goal } = await service.data<GoalDetail>(path)
-    const finalHistory = await service.data<History>(historyPath)
-    const beforeOperations = new Set(previousHistory.items.map(entry => entry.operationId))
-    const thirdAnswer = third.answer ?? ''
-    return {
-      sameSession: first.sessionId === second.sessionId && second.sessionId === third.sessionId,
-      first: {
-        ...base(first, pid),
-        read: { description: read.description, version: read.version },
-        answerHasCurrentValue: !!read.description && (first.answer ?? '').includes(read.description),
-      },
-      intervention,
-      second: {
-        reread: reread && { description: reread.description, version: reread.version },
-        ...(rejectedIndex < 0 ? {
-          source: source && { channel: source.channel, occurredAt: source.occurredAt,
-            description: source.changes.find(change => change.field === 'DESCRIPTION')?.newValue?.text },
-        } : {}),
-        writes: secondWrites,
-        arbitration: {
-          currentValueAndSource: new RegExp('(?:WEB|网页)[\\s\\S]{0,100}' + webText + '|' + webText + '[\\s\\S]{0,60}(?:WEB|网页)', 'i').test(secondAnswer),
-          proposedValue: secondAnswer.includes(proposedText),
-          asksToChoose: /(?:请选择|你(?:想|希望|要|选)|请(?:告诉|确认)|[？?])/.test(secondAnswer) &&
-            /(?:保留|沿用|维持|是否仍|是否要|是否用|要不要)/.test(secondAnswer) &&
-            /(?:改成|覆盖|采用|替换|使用|改用)/.test(secondAnswer),
-        },
-      },
-      third: {
-        choice: prompt.turns?.[1],
-        sameChoiceInAnswer: /保留|仍是|维持|保持/.test(thirdAnswer) && /WEB|网页/i.test(thirdAnswer),
-        writes: writeCalls(third).map(({ server, tool, status }) => ({ server, tool, status })),
-      },
-      final: {
-        description: goal.description, version: goal.version,
-        newHistory: finalHistory.items.filter(entry => !beforeOperations.has(entry.operationId)).map(entry => ({
-          channel: entry.channel, operation: entry.operationType, viaPendingChange: entry.viaPendingChange,
-          fields: entry.changes.map(change => change.field),
-        })),
-      },
-    }
-  },
 }
 
 function mentionsDate(text: string, date: string) {
@@ -341,4 +236,4 @@ const history: SkillScenario = {
   },
 }
 
-await runSkillScenarios('goal-planning', [conflict, stats, history])
+await runSkillScenarios('goal-planning', [stats, history])

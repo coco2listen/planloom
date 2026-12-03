@@ -1,5 +1,7 @@
 package com.planloom.goal.controller;
 
+import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -77,15 +79,18 @@ public class GoalEditController {
 
     @McpTool("update_goal")
     @Operation(summary = "修改目标属性",
-        description = "Ordinary goal properties (05 Q12); merges by field against field revisions. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties (ticket 49 Q23).")
+        description = "Overwrite only supplied ordinary properties against the latest goal. Null clears nullable fields. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties.")
     @PatchMapping("/goals/{goalId}")
-    public Result<GoalUpdateResultVO> updateGoal(
+    public ResponseEntity<Result<GoalUpdateResultVO>> updateGoal(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateGoalDTO input,
         HttpServletRequest request) {
 
-        return Result.success(edits.updateGoal(id(goalId, "goalId"), input, key, SecurityConfig.isMcp(request)));
+        Receipt<GoalUpdateResultVO> receipt =
+            edits.updateGoal(id(goalId, "goalId"), input, key, SecurityConfig.isMcp(request));
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     @McpTool(value = "create_phase", mcpOnly = true)
@@ -103,24 +108,29 @@ public class GoalEditController {
 
     @McpTool(value = "update_phase", mcpOnly = true)
     @Operation(summary = "修改阶段（普通部分）",
-        description = "MCP only. Name, description and the exit conditions of a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED (ticket 49 Q6).")
+        description = "MCP only. Name and description apply against the latest phase. Replacing exit conditions requires baseVersion and a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED.")
     @PatchMapping("/phases/{phaseId}")
-    public Result<PhaseVO> updatePhase(
+    public ResponseEntity<Result<PhaseVO>> updatePhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdatePhaseDTO input) {
 
-        return Result.success(edits.updatePhase(id(phaseId, "phaseId"), input, key));
+        Receipt<PhaseVO> receipt = edits.updatePhase(id(phaseId, "phaseId"), input, key);
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
-    @Operation(summary = "修改阶段名称与说明", description = "Web only (ticket 15 Q30 split).")
+    @Operation(summary = "修改阶段名称与说明",
+        description = "Web only. Write supplied name or description against the latest resource. Null clears the description.")
     @PatchMapping("/phases/{phaseId}/info")
-    public Result<PhaseVO> updatePhaseInfo(
+    public ResponseEntity<Result<PhaseVO>> updatePhaseInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
-        return Result.success(edits.updatePhaseInfo(id(phaseId, "phaseId"), input, key));
+        Receipt<PhaseVO> receipt = edits.updatePhaseInfo(id(phaseId, "phaseId"), input, key);
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     @McpTool(value = "create_milestone", mcpOnly = true)
@@ -137,27 +147,33 @@ public class GoalEditController {
 
     @McpTool(value = "update_milestone", mcpOnly = true)
     @Operation(summary = "修改里程碑（含预计时间）",
-        description = "MCP only. Advancing or first setting the expected date applies (200); postponing or clearing it creates a MILESTONE_POSTPONE pending change (202) and must be the only business field (ticket 49 Q17). Condition edits are allowed only while the milestone phase has not started; other major parts are 422 ROUTE_CHANGE_REQUIRED.")
+        description = "MCP only. Name and description apply against the latest milestone. Advancing or first setting the current expected date applies (200). Postponing or clearing the current date creates a MILESTONE_POSTPONE pending change (202) and must be the only business field. Replacing outcome conditions requires baseVersion, an unachieved milestone and a not-started phase.")
     @PatchMapping("/milestones/{milestoneId}")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> updateMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateMilestoneDTO input) {
 
-        MilestoneWriteOutcomeVO result = edits.updateMilestone(id(milestoneId, "milestoneId"), input, key);
+        Receipt<MilestoneWriteOutcomeVO> receipt = edits.updateMilestone(id(milestoneId, "milestoneId"), input, key);
+        MilestoneWriteOutcomeVO result = receipt.body();
+        String operation = Long.toString(receipt.operationId());
         return result.outcome() == MilestoneWriteOutcomeVO.Outcome.PENDING_CHANGE
-            ? ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result))
-            : ResponseEntity.ok(Result.success(result));
+            ? ResponseEntity.status(HttpStatus.ACCEPTED).header(AuditService.OPERATION_ID_HEADER, operation)
+                .body(Result.pending(result))
+            : ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, operation).body(Result.success(result));
     }
 
-    @Operation(summary = "修改里程碑名称与说明", description = "Web only (ticket 15 Q30 split).")
+    @Operation(summary = "修改里程碑名称与说明",
+        description = "Web only. Write supplied name or description against the latest resource. Null clears the description.")
     @PatchMapping("/milestones/{milestoneId}/info")
-    public Result<MilestoneVO> updateMilestoneInfo(
+    public ResponseEntity<Result<MilestoneVO>> updateMilestoneInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
-        return Result.success(edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input, key));
+        Receipt<MilestoneVO> receipt = edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input, key);
+        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
+            .body(Result.success(receipt.body()));
     }
 
     private static long id(String value, String field) {

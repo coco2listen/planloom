@@ -1,5 +1,6 @@
 package com.planloom.pendingchange.service.impl;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
@@ -76,6 +77,13 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now) {
+        return proposeWithReceipt(proposal, payload, prepared, now).body();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public Receipt<PendingChangeVO> proposeWithReceipt(Proposal proposal, Record payload, Prepared<?> prepared,
+        Instant now) {
         Long targetId = proposal.targetId();
         PendingChange current = targetId == null ? null : mapper.pending(proposal.targetType(), targetId);
         if (targetId == null && proposal.supersedesId() != null) {
@@ -105,8 +113,8 @@ public class PendingChangeServiceImpl implements PendingChangeService {
         mapper.insert(change);
         audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
             HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
-        return view(change, display(executor(proposal.type()), stored), false, prepared.blockReason(), true,
-            context(List.of(change)));
+        return new Receipt<>(operation, view(change, display(executor(proposal.type()), stored), false,
+            prepared.blockReason(), true, context(List.of(change))));
     }
 
     private static boolean matchesNewProposal(PendingChange current, Proposal proposal) {

@@ -3747,6 +3747,12 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Reuse the same ID with identical input to check or retry the original write."
+        },
         "baseVersion": {
           "type": "integer",
           "minimum": 0,
@@ -3836,12 +3842,11 @@
         }
       },
       "required": [
-        "goalId",
-        "baseVersion"
+        "goalId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 3
+      "minProperties": 2
     }
   },
   {
@@ -3853,6 +3858,12 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "baseVersion": {
           "type": "integer",
@@ -3918,12 +3929,16 @@
         }
       },
       "required": [
-        "milestoneId",
-        "baseVersion"
+        "milestoneId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 3
+      "minProperties": 2,
+      "dependentRequired": {
+        "conditions": [
+          "baseVersion"
+        ]
+      }
     }
   },
   {
@@ -3935,6 +3950,12 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
+        },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "baseVersion": {
           "type": "integer",
@@ -3982,12 +4003,16 @@
         }
       },
       "required": [
-        "phaseId",
-        "baseVersion"
+        "phaseId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 3
+      "minProperties": 2,
+      "dependentRequired": {
+        "exitConditions": [
+          "baseVersion"
+        ]
+      }
     }
   },
   {
@@ -4069,6 +4094,12 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Reuse the same ID with identical input to check or retry the original write."
+        },
         "baseVersion": {
           "type": "integer",
           "minimum": 0,
@@ -4082,7 +4113,6 @@
       },
       "required": [
         "ruleId",
-        "baseVersion",
         "body"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import type { RuleList } from '../src/features/rule/types/rule'
 
 const activeFilter = '生效中'
@@ -189,76 +189,52 @@ test('业务日切换后在原规则页刷新生效状态并保留显示选项',
     .toMatchSnapshot('rules-day-refresh.json')
 })
 
-test('窄屏规则正文冲突保留两值和输入，按用户选择读取实际版本', async ({ page, service }) => {
+test('窄屏规则编辑保留在途正文，Web 写入后重放 MCP 原请求', async ({ page, service }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { data, mcp } = await goalTestSession(page, service)
-  const dates = { dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [] }
   const original = '每天先复习。'
-  const long = 'ABCDEF0123456789'.repeat(16)
-  const external = '当前安排 ' + long + ' 最后回顾。'
-  const edited = '我的安排 ' + long + ' 先补题。'
-  const { rule } = await data('POST', '/rules', { body: original, ...dates }, mcp)
-  const rulePath = '/rules/' + rule.ruleId
+  const external = '调整先后顺序。'
+  const edited = '我的复习安排。'
+  const { rule } = await data('POST', '/rules', {
+    body: original, dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [],
+  }, mcp)
+  const ruleId = rule.ruleId
+  const path = '/api/rules/' + ruleId
   await page.goto(service.url + '/rules')
   const list = page.getByRole('region', { name: '规则列表' })
-  const row = (name: string) => list.getByRole('button', { name, exact: true })
-  await row(original).waitFor()
-  const filter = list.getByRole('radio', { name: activeFilter })
-  const details = page.getByRole('dialog', { name: '规则详情' })
+  await list.getByRole('button', { name: original, exact: true }).click()
+  await page.getByRole('dialog', { name: '规则详情' }).getByRole('button', { name: '编辑正文' }).click()
   const dialog = page.getByRole('dialog', { name: '编辑规则' })
   const input = dialog.getByLabel('新正文')
-  const conflict = dialog.getByRole('alert').filter({ hasText: '其他渠道已修改正文' })
-  const chooseCurrent = conflict.getByRole('button', { name: /使用当前值|保留其他修改/ })
-  const chooseMine = conflict.getByRole('button', { name: /保留我的修改|使用本页修改/ })
-  const nextPatch = () => page.waitForResponse(response => response.url().endsWith('/api' + rulePath)
-    && response.request().method() === 'PATCH')
-  const readBody = async () => {
-    const list = await data('GET', '/rules?includeDisabled=true')
-    const row = list.items.find((item: { ruleId: string }) => item.ruleId === rule.ruleId)
-    return [row.version, row.body]
-  }
-  const edit = async (before: string, local: string, server: string, baseVersion: number) => {
-    await row(before).press('Enter')
-    await details.getByRole('button', { name: '编辑正文' }).press('Enter')
-    await input.fill(local)
-    await input.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(1, 4))
-    await data('PATCH', rulePath, { baseVersion, body: server }, mcp)
-    const patch = nextPatch()
-    await dialog.getByRole('button', { name: '保存新版本' }).press('Enter')
-    const response = await patch
-    await conflict.waitFor()
-    return [response.status(), (await response.json()).versionConflict.fields[0].lastChange.channel]
-  }
-  const firstConflict = await edit(original, edited, external, 0)
-  const choiceLabels = await conflict.getByRole('button').allTextContents()
-  const beforeChoice = {
-    values: [await conflict.getByText(edited, { exact: true }).count(), await conflict.getByText(external, { exact: true }).count()],
-    input: await input.evaluate(node => {
+  await input.fill(edited)
+  await input.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(1, 4))
+  const observed = await withGoalMcp(service.home, async call => {
+    const args = { ruleId, requestId: 'f7429c02-bcf0-4e74-8eb9-d0d87b97ee51', body: external }
+    const first = await call('update_rule_text', args)
+    const reloaded = page.waitForResponse(response => response.url().includes('/api/rules?') && response.ok())
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+    await reloaded
+    const inProgress = await input.evaluate(node => {
       const field = node as HTMLTextAreaElement
-      return { startsWith: field.value.slice(0, 4), selection: [field.selectionStart, field.selectionEnd] }
-    }),
-    help: await conflict.locator('time').getAttribute('datetime', { timeout: 1500 }).catch(() => null),
-    focusesCurrent: await chooseCurrent.and(page.locator(':focus')).count(),
-    overflow: await dialog.evaluate(node => [node.scrollWidth - node.clientWidth,
-      document.documentElement.scrollWidth - document.documentElement.clientWidth]),
-  }
-  await chooseCurrent.press('Enter')
-  await dialog.waitFor({ state: 'hidden' })
-  await row(external).and(page.locator(':focus')).waitFor()
-  const current = await readBody()
-  const localRetry = '自己复习旧内容，再做新题。'
-  const secondConflict = await edit(external, localRetry, '他端又修改了正文。', 1)
-  const retry = nextPatch()
-  await chooseMine.press('Enter')
-  const written = await retry
-  await row(localRetry).waitFor()
-  const mine = await readBody()
-  expect(JSON.stringify({ firstConflict, labels: choiceLabels, beforeChoice,
-    current: [current[0], current[1] === external], secondConflict,
-    mine: [written.status(), written.request().postDataJSON().baseVersion, ...mine],
-    filterRetained: await filter.isChecked(),
-  }, null, 2) + '\n').toMatchSnapshot('rules-narrow-text-conflict.json')
+      return { body: field.value, selection: [field.selectionStart, field.selectionEnd] }
+    })
+    const overflow = await dialog.evaluate(node => [node.scrollWidth - node.clientWidth,
+      document.documentElement.scrollWidth - document.documentElement.clientWidth])
+    const submitted = page.waitForResponse(response => response.url().endsWith(path) && response.request().method() === 'PATCH')
+    await dialog.getByRole('button', { name: '保存新版本' }).click()
+    const web = await submitted
+    await list.getByRole('button', { name: edited, exact: true }).waitFor()
+    const replay = await call('update_rule_text', args)
+    const history = await data('GET', '/history/RULE/' + ruleId)
+    return {
+      first: [first.outcome, first.data.body], inProgress, overflow,
+      web: [web.status(), web.request().postDataJSON()],
+      replay: [Boolean(first.operationId) && first.operationId === replay.operationId, replay.outcome, replay.data.body],
+      history: history.items.map((entry: { channel: string; changes: { field: string; oldValue: unknown; newValue: unknown }[] }) =>
+        [entry.channel, ...entry.changes.filter(field => field.field === 'BODY').map(field => [field.oldValue, field.newValue])]),
+    }
+  })
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('rules-narrow-text-edit.json')
 })
 
 test('窄屏逐项拒绝与确认规则提议，核对导航数量和实际生效范围', async ({ page, service }) => {

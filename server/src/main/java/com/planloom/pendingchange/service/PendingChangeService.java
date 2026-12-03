@@ -1,5 +1,6 @@
 package com.planloom.pendingchange.service;
 
+import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Filter;
@@ -31,6 +32,18 @@ public interface PendingChangeService {
      * @throws BusinessException 主目标已有待确认变更且未指定正确的取代标识
      */
     public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now);
+
+    /**
+     * 保存提议并返回记录该提议的操作标识。
+     *
+     * @param proposal 提议元数据与原始请求
+     * @param payload 确认时使用的业务参数
+     * @param prepared 按当前状态生成的影响和绑定
+     * @param now 操作时间
+     * @return 提议及操作回执
+     */
+    public Receipt<PendingChangeVO> proposeWithReceipt(Proposal proposal, Record payload, Prepared<?> prepared,
+        Instant now);
 
     /**
      * 回读一条提议。

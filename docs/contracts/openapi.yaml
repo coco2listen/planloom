@@ -4385,7 +4385,7 @@ paths:
       - goal
       operationId: updateGoal
       summary: 修改目标属性
-      description: Ordinary goal properties (05 Q12); merges by field against field revisions. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties (ticket 49 Q23).
+      description: Overwrite only supplied ordinary properties against the latest goal. Null clears nullable fields. The completion criteria of a completed goal are locked. A cancelled goal keeps editable properties.
       x-mcp-tool: update_goal
       security:
       - csrfHeader: []
@@ -4402,6 +4402,9 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -4435,7 +4438,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - FIELD_LOCKED
         '410':
         - RESOURCE_DELETED
@@ -5621,7 +5623,7 @@ paths:
       - goal
       operationId: updatePhase
       summary: 修改阶段（普通部分）
-      description: MCP only. Name, description and the exit conditions of a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED (ticket 49 Q6).
+      description: MCP only. Name and description apply against the latest phase. Replacing exit conditions requires baseVersion and a not-started phase. Major parts are refused as a whole with 422 ROUTE_CHANGE_REQUIRED.
       x-mcp-tool: update_phase
       security:
       - mcpBearer: []
@@ -5637,6 +5639,9 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -5752,7 +5757,7 @@ paths:
       - goal
       operationId: updatePhaseInfo
       summary: 修改阶段名称与说明
-      description: Web only (ticket 15 Q30 split).
+      description: Web only. Write supplied name or description against the latest resource. Null clears the description.
       security:
       - csrfHeader: []
       parameters:
@@ -5767,6 +5772,9 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -5801,7 +5809,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -6065,7 +6072,7 @@ paths:
       - goal
       operationId: updateMilestone
       summary: 修改里程碑（含预计时间）
-      description: MCP only. Advancing or first setting the expected date applies (200); postponing or clearing it creates a MILESTONE_POSTPONE pending change (202) and must be the only business field (ticket 49 Q17). Condition edits are allowed only while the milestone phase has not started; other major parts are 422 ROUTE_CHANGE_REQUIRED.
+      description: MCP only. Name and description apply against the latest milestone. Advancing or first setting the current expected date applies (200). Postponing or clearing the current date creates a MILESTONE_POSTPONE pending change (202) and must be the only business field. Replacing outcome conditions requires baseVersion, an unachieved milestone and a not-started phase.
       x-mcp-tool: update_milestone
       security:
       - mcpBearer: []
@@ -6081,12 +6088,18 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MilestoneWriteOutcomeVOResult'
         '202':
           description: Pending change created; must be confirmed on Web (code PENDING_CHANGE_CREATED).
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -6203,7 +6216,7 @@ paths:
       - goal
       operationId: updateMilestoneInfo
       summary: 修改里程碑名称与说明
-      description: Web only (ticket 15 Q30 split).
+      description: Web only. Write supplied name or description against the latest resource. Null clears the description.
       security:
       - csrfHeader: []
       parameters:
@@ -6218,6 +6231,9 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -6252,7 +6268,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
@@ -9878,7 +9893,7 @@ paths:
       - rule
       operationId: updateRuleText
       summary: 修改规则正文
-      description: Ordinary write for both channels; a new version and a body field revision.
+      description: Update the current rule text through either channel. An actual change records a new version and a body field revision.
       x-mcp-tool: update_rule_text
       security:
       - csrfHeader: []
@@ -9895,6 +9910,9 @@ paths:
       responses:
         '200':
           description: Success.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
@@ -9928,7 +9946,6 @@ paths:
         '404':
         - NOT_FOUND
         '409':
-        - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
@@ -18168,15 +18185,14 @@ components:
     UpdateGoalDTO:
       type: object
       description: Both channels may change the same fields (05 Q12), so the operation is shared.
-      required:
-      - baseVersion
-      minProperties: 2
+      minProperties: 1
       additionalProperties: false
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Legacy input accepted for compatibility with replayed requests.
         name:
           type: string
           minLength: 1
@@ -18491,15 +18507,17 @@ components:
             $ref: '#/components/schemas/ConditionDTO'
     UpdatePhaseDTO:
       type: object
-      required:
-      - baseVersion
-      minProperties: 2
+      minProperties: 1
+      dependentRequired:
+        exitConditions:
+        - baseVersion
       additionalProperties: false
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Required for condition replacement. Ignored for ordinary fields and date classification.
         name:
           type: string
           minLength: 1
@@ -18517,15 +18535,14 @@ components:
     UpdateInfoDTO:
       type: object
       description: 'Web edit of a phase or milestone: name and description only (05 Q12).'
-      required:
-      - baseVersion
-      minProperties: 2
+      minProperties: 1
       additionalProperties: false
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Legacy input accepted for compatibility with replayed requests.
         name:
           type: string
           minLength: 1
@@ -18732,15 +18749,17 @@ components:
     UpdateMilestoneDTO:
       type: object
       description: MCP only. Conditions only while the milestone phase has not started; changing the phase is a route change.
-      required:
-      - baseVersion
-      minProperties: 2
+      minProperties: 1
+      dependentRequired:
+        conditions:
+        - baseVersion
       additionalProperties: false
       properties:
         baseVersion:
           type: integer
           format: int64
           minimum: 0
+          description: Required for condition replacement. Ignored for ordinary fields and date classification.
         name:
           type: string
           minLength: 1
@@ -20484,7 +20503,6 @@ components:
     UpdateRuleTextDTO:
       type: object
       required:
-      - baseVersion
       - body
       additionalProperties: false
       properties:
@@ -20492,6 +20510,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          description: Legacy input accepted for compatibility with replayed requests.
         body:
           type: string
           minLength: 1

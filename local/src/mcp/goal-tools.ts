@@ -10,7 +10,7 @@ import { pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { goalStatus } from "./goal-status.js";
 import { date, id, queryPath, uniqueFilter, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
-import { registerWriteTool } from "./write.js";
+import { registerWriteTool, requestId } from "./write.js";
 import { newGoalTaskDependency, taskFields, taskName } from "./task.js";
 
 const name = z.string().min(1).max(200);
@@ -141,12 +141,14 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_goal", {
-    description: "Update ordinary goal properties using its current version. Omit unchanged fields and send null to clear a nullable field.",
-    inputSchema: z.strictObject({ goalId: id, baseVersion, name: name.optional(), ...goalProperties })
-      .refine(({ goalId, baseVersion, ...changes }) => Object.keys(changes).length > 0, "Supply a goal property to change.")
-      .meta({ minProperties: 3 }),
-    request: ({ goalId, ...body }) => ({
-      path: `/api/goals/${goalId}`, method: "PATCH", body, responses: { 200: updatedGoalResponse },
+    description: "Update only supplied goal properties against the latest goal. Null clears nullable fields.",
+    inputSchema: z.strictObject({ goalId: id, requestId: requestId.optional(), baseVersion: baseVersion.optional(), name: name.optional(), ...goalProperties })
+      .refine(({ goalId, requestId, baseVersion, ...changes }) => Object.keys(changes).length > 0, "Supply a goal property to change.")
+      .meta({ minProperties: 2 }),
+    request: ({ goalId, requestId, ...body }) => ({
+      path: `/api/goals/${goalId}`, method: "PATCH", body,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
+      responses: { 200: updatedGoalResponse },
     }),
   });
 
@@ -182,13 +184,17 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_phase", {
-    description: "Update a phase's name or description, or replace a not-started phase's exit conditions. baseVersion is the phase's version.",
+    description: "Update only supplied phase properties. Supply baseVersion when replacing exit conditions of a not-started phase. Null clears the description.",
     inputSchema: z.strictObject({
-      phaseId: id, baseVersion, name: name.optional(), description, exitConditions: z.array(phaseCondition).optional(),
-    }).refine(({ phaseId, baseVersion, ...changes }) => Object.keys(changes).length > 0, "Supply a phase property to change.")
-      .meta({ minProperties: 3 }),
-    request: ({ phaseId, ...body }) => ({
-      path: `/api/phases/${phaseId}`, method: "PATCH", body, responses: { 200: phaseResponse },
+      phaseId: id, requestId: requestId.optional(), baseVersion: baseVersion.optional(), name: name.optional(), description, exitConditions: z.array(phaseCondition).optional(),
+    }).refine(({ phaseId, requestId, baseVersion, ...changes }) => Object.keys(changes).length > 0, "Supply a phase property to change.")
+      .refine(args => args.exitConditions === undefined || args.baseVersion !== undefined, {
+      path: ["baseVersion"], error: "Supply baseVersion when replacing conditions.",
+    }).meta({ minProperties: 2, dependentRequired: { exitConditions: ["baseVersion"] } }),
+    request: ({ phaseId, requestId, ...body }) => ({
+      path: `/api/phases/${phaseId}`, method: "PATCH", body,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
+      responses: { 200: phaseResponse },
     }),
   });
 
@@ -211,22 +217,25 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_milestone", {
-    description: "Update ordinary milestone properties. Postponing or clearing an existing date must be the only business change and requires Web review. Use proposal metadata only for postponement.",
+    description: "Update only supplied milestone properties. Supply baseVersion when replacing outcome conditions. The service compares against the current expected date. Postponing or clearing it must be the only business change and requires Web review. Use proposal metadata only for postponement.",
     inputSchema: z.strictObject({
-      milestoneId: id, baseVersion, ...milestoneFields, name: name.optional(), expectedDate: optionalDate, ...proposalMetadata,
+      milestoneId: id, requestId: requestId.optional(), baseVersion: baseVersion.optional(), ...milestoneFields, name: name.optional(), expectedDate: optionalDate, ...proposalMetadata,
     }).refine(({ name, description, conditions, expectedDate, aiNote, supersedesPendingChangeId }) => {
       if (aiNote !== undefined || supersedesPendingChangeId !== undefined) {
         return expectedDate !== undefined && name === undefined && description === undefined && conditions === undefined;
       }
       return [name, description, conditions, expectedDate].some(field => field !== undefined);
     }, "Supply a milestone property to change. Proposal metadata is only applicable to a date-only postponement.")
-      .meta({ minProperties: 3 }),
+      .refine(args => args.conditions === undefined || args.baseVersion !== undefined, {
+      path: ["baseVersion"], error: "Supply baseVersion when replacing conditions.",
+    }).meta({ minProperties: 2, dependentRequired: { conditions: ["baseVersion"] } }),
     outcome: "wrapped",
     appliedField: "milestone",
-    request: ({ milestoneId, ...body }) => ({
+    request: ({ milestoneId, requestId, ...body }) => ({
       path: `/api/milestones/${milestoneId}`,
       method: "PATCH",
       body,
+      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
       responses: updateMilestoneResponses,
     }),
   });
