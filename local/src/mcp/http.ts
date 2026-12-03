@@ -121,7 +121,7 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   request: PlanloomRequest<Schemas>,
   body: string | undefined,
   { origin, token }: Awaited<ReturnType<typeof connection>>,
-): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
   request.signal?.throwIfAborted();
   const url = new URL(request.path, origin);
   if (url.origin !== new URL(origin).origin || !url.pathname.startsWith("/api/")) {
@@ -169,14 +169,14 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   if (!result || !result.success) {
     throw invalidResponse(response.status);
   }
-  return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]> };
+  return { status: response.status, data: result.data.data as z.output<Schemas[keyof Schemas]>, headers: response.headers };
 }
 
 
 export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
   retryUncertain = false,
-): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]> }> {
+): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
   request.signal?.throwIfAborted();
   const initial = await connection();
   const body = request.body === undefined ? undefined : JSON.stringify(request.body);
