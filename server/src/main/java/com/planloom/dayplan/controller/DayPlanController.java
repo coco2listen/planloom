@@ -1,11 +1,13 @@
 package com.planloom.dayplan.controller;
 
+import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
+import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDraftItemDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PublishDraftDTO;
@@ -14,6 +16,7 @@ import com.planloom.dayplan.model.dto.ReplaceDraftDTO;
 import com.planloom.dayplan.model.dto.UpdateDraftItemDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
 import com.planloom.dayplan.model.enums.DraftStatus;
+import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
 import com.planloom.dayplan.model.vo.DraftHistoryPageVO;
@@ -186,6 +189,61 @@ public class DayPlanController {
 
         require(false);
         return Result.success(service.planHistory(date, before, limit));
+    }
+
+    /**
+     * 将用户确认的完整安排保存为下一业务日的正式计划首版。
+     *
+     * @param date 目标业务日期
+     * @param key 幂等键
+     * @param input 用户确认的安排
+     * @return 已保存的首版回执
+     * @throws BusinessException 调用渠道不允许、日期不开放、正式计划已存在或排程不合法
+     */
+    @Operation(
+        summary = "确认并创建正式计划首版",
+        description = "MCP only. Creates version 1 and initializes execution after revalidating the next business "
+            + "date and the entire confirmed schedule in one write transaction. Replay returns the original receipt.")
+    @McpTool(value = "create_day_plan", mcpOnly = true)
+    @PostMapping("/days/{businessDate}/plan")
+    public Result<CreateDayPlanReceiptVO> createDayPlan(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateDayPlanDTO input) {
+
+        require(true);
+        Replay<CreateDayPlanReceiptVO> saved = service.createDayPlan(date, key, input);
+        response.setHeader(AuditService.OPERATION_ID_HEADER, Long.toString(saved.body().operationId()));
+        return reply(saved);
+    }
+
+    /**
+     * 用原请求核实正式首版是否已保存。
+     *
+     * @param date 原业务日期
+     * @param key 原幂等键
+     * @param input 原请求体
+     * @return 已提交的回执或空数据
+     * @throws BusinessException 调用渠道不允许或幂等键已用于其他请求
+     */
+    @Operation(
+        summary = "核实正式计划首版创建结果",
+        description = "MCP only. Looks up the original request by date, key and body without writing. "
+            + "Returns null data when no matching write has committed.")
+    @McpTool(value = "get_create_day_plan_result", mcpOnly = true)
+    @PostMapping("/days/{businessDate}/plan/result")
+    public Result<CreateDayPlanReceiptVO> getCreateDayPlanResult(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Valid @RequestBody CreateDayPlanDTO input) {
+
+        require(true);
+        Replay<CreateDayPlanReceiptVO> saved = service.readCreateDayPlanResult(date, key, input);
+        if (saved == null) {
+            return Result.success(null);
+        }
+        response.setHeader(AuditService.OPERATION_ID_HEADER, Long.toString(saved.body().operationId()));
+        return Result.success(saved.body());
     }
 
     /**

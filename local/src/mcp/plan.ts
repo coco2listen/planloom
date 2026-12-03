@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
-import { registerWriteTool, requestId } from "./write.js";
+import { registerWriteTool, requestId, writePlanloom } from "./write.js";
 
 const actions = z.array(text);
 const timestampRange = { startAt: timestamp, endAt: timestamp };
@@ -29,10 +29,11 @@ const localTime = z.strictObject({
   local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
-const draftItemInput = z.strictObject({
-  planItemId: id.optional(), kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
+const scheduledItemInput = {
+  kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
   timeRange: z.strictObject({ start: localTime, end: localTime }), aiReason: text.max(2000).nullable(),
-});
+};
+const draftItemInput = z.strictObject({ planItemId: id.optional(), ...scheduledItemInput });
 const draftStatus = z.enum(["ACTIVE", "PUBLISHED", "REJECTED"]);
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
@@ -132,6 +133,11 @@ const tags = z.looseObject({
 const forDate = z.strictObject({ businessDate: date });
 
 const activeDraft = draft.nullable();
+const createDayPlanInput = forDate.extend({
+  requestId,
+  items: z.array(z.strictObject(scheduledItemInput)),
+});
+const createDayPlanReceipt = z.strictObject({ planId: id, versionNo: z.literal(1) });
 
 export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_business_day_settings", {
@@ -144,6 +150,21 @@ export function registerPlanTools(server: McpServer) {
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
   });
+  registerWriteTool(server, "create_day_plan", {
+    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Supply a fresh requestId for a new request and reuse it with identical input to retry.",
+    inputSchema: createDayPlanInput,
+    request: ({ businessDate, requestId, ...body }) => ({
+      method: "POST", path: `/api/days/${businessDate}/plan`, body,
+      headers: { "Idempotency-Key": requestId }, responses: { 201: createDayPlanReceipt },
+    }),
+  });
+  registerPlanloomTool(server, "get_create_day_plan_result", {
+    description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. Null data means it has not committed.",
+    inputSchema: createDayPlanInput,
+  }, true, ({ businessDate, requestId, ...body }, signal) => writePlanloom({
+    method: "POST", path: `/api/days/${businessDate}/plan/result`, body, signal,
+    headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
+  }));
   registerReadTool(server, "get_draft", {
     description: "Read the active draft, scheduling conflicts and free slots of one business date. Returns null if there is no active draft. Review and publish in Planloom Web at /day/<businessDate>/draft.",
     inputSchema: forDate,

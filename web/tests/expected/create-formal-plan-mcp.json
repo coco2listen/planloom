@@ -1,0 +1,24 @@
+{
+  "webWrite": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
+  "unchecked": null,
+  "invalid": [
+    422,
+    "SCHEDULING_CONFLICTS",
+    [
+      "TIME_OVERLAP"
+    ]
+  ],
+  "wrongDate": [
+    422,
+    "DATE_NOT_OPEN"
+  ],
+  "before": null,
+  "created": [
+    "APPLIED",
+    1,
+    true
+  ]
+}
