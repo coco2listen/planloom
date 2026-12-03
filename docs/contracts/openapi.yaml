@@ -14040,7 +14040,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Plan layer version (basePlanVersion of the next plan-layer write).
+          description: Plan layer version used as basePlanVersion for protected plan item removal.
         publishedAt:
           type: string
           format: date-time

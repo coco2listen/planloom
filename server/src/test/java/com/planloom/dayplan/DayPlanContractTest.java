@@ -997,10 +997,10 @@ class DayPlanContractTest {
     @Test
     void mcpMoveAndWebMovesUseLatestPlanAndReplayOriginalReceipt() throws Exception {
         String tag = enableAndConfigure();
-        JsonNode draft = lifeDraft(tag);
-        String reading = draft.path(ITEMS).path(0).path("planItemId").asString();
-        write(post("/api/drafts/" + draft.path("draftId").asString() + "/publish"),
-            "publish", "{\"baseDraftVersion\":0}", false);
+        write(post(DAY + "/plan"), "formal-reading", """
+            {"items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
+            """.formatted(tag, range("09:00", "10:00")), true);
+        String reading = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         Reply added = write(post(DAY + "/plan-items"), "add-walk", """
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(tag, range("15:00", "16:00")), false);
@@ -1008,7 +1008,7 @@ class DayPlanContractTest {
         String changes = DAY + "/plan-item-changes";
         String move = """
             {"kind":"MOVE","planItemId":"%s","timeRange":%s}
-            """.formatted(reading, range("11:00", "12:00"));
+            """.formatted(reading, range("10:00", "11:00"));
         Reply pending = write(post(changes + "/result"), "move-reading", move, true);
         Reply moved = write(post(changes), "move-reading", move, true);
         Reply movedOther = write(patch("/api/plan-items/" + walking), "move-walk",
@@ -1038,7 +1038,7 @@ class DayPlanContractTest {
                 uncommitted: 200/null
                 MCP: 200/v3
                 Web: 200/200
-                both: [11:00, 17:00]
+                both: [10:00, 17:00]
                 replay: 200/true/true
                 receipt: 200/true/true
                 no-op: 200/null
@@ -1059,8 +1059,7 @@ class DayPlanContractTest {
         String review = tagId("REVIEW");
         saveTemplate(List.of(slot("04:00", "12:00", study, false), slot("12:00", "14:00", review, false),
             slot("14:00", "15:00", study, true), slot("15:00", "04:00", study, false)));
-        String firstDraft = write(put(DRAFT), "empty-schedule", AI_EMPTY, true).data().path("draftId").asString();
-        write(post("/api/drafts/" + firstDraft + "/publish"), "publish-guard", "{\"baseDraftVersion\":0}", false);
+        write(post(DAY + "/plan"), "empty-schedule", "{\"items\":[]}", true);
         String task = createDraftTask("可排程", study);
         String paused = createDraftTask("已暂停", study);
         write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
@@ -1096,12 +1095,7 @@ class DayPlanContractTest {
         int afterNote = read(get(DAY + "/plan-versions")).data().path("total").asInt();
         Reply refusedNote = write(post(changes), "remove-with-note", removal(plannedTask, 3), true);
 
-        clock(caseHome(), "2026-11-20T10:10:00Z");
-        Reply started = write(post("/api/plan-items/" + plannedTask + "/timer"), "timer", "{\"baseVersion\":1}", false);
-        Reply pass = write(post("/api/review-sequences/" + sequence + "/rounds/1/pass"), "pass",
-            "{\"baseVersion\":0,\"carrier\":{\"planItemId\":\"" + plannedReview + "\"}}", false);
-        // 以次日计划入口检查已存在的锁定和达标记录，模拟时钟设回执行前的业务日期。
-        clock(caseHome(), "2026-11-19T12:00:00Z");
+        seedPlanItemProtections(plannedTask, plannedReview, sequence);
         Reply locked = write(post(changes), "locked", """
             {"kind":"MOVE","planItemId":"%s","timeRange":%s}
             """.formatted(plannedTask, range("11:00", "11:30")), true);
@@ -1117,23 +1111,48 @@ class DayPlanContractTest {
             "review: " + outcome(laterReview) + "/" + addedReview.status(),
             "stale removal: " + outcome(outdated),
             "note: " + note.status() + "/versions=" + afterNote,
-            "protected note: " + outcome(refusedNote) + "/" + refusedNote.body().path("executionFacts").path(0).asString(),
-            "locked: " + started.status() + "/" + outcome(locked),
-            "passed: " + pass.status() + "/" + outcome(refusedPass) + "/" + refusedPass.body().path("detail").asString(),
+            "protected note: " + outcome(refusedNote) + "/"
+                + refusedNote.body().path("executionFacts").path(0).asString(),
+            "locked: " + outcome(locked),
+            "passed: " + outcome(refusedPass) + "/" + refusedPass.body().path("detail").asString(),
             "latest: v" + current.path("formalPlan").path("versionNo").asInt()
-                + " " + itemStarts(current.path(ITEMS))) + "\n").isEqualTo("""
-                    wrong date: 422/DATE_NOT_OPEN
-                    paused: 422/SCHEDULING_CONFLICTS/TASK_PAUSED
-                    dependency: 422/SCHEDULING_CONFLICTS/DEPENDENCY_UNMET
-                    fixed: 422/FIXED_OCCUPATION_OVERLAP
-                    review: 422/REFERENCE_INVALID/200
-                    stale removal: 409/VERSION_CONFLICT
-                    note: 200/versions=4
-                    protected note: 409/PLAN_ITEM_HAS_EXECUTION_FACTS/NOTE
-                    locked: 201/409/PLAN_ITEM_TIME_RANGE_LOCKED
-                    passed: 201/409/PLAN_ITEM_HAS_EXECUTION_FACTS/请先撤销达标，再删除计划项
-                    latest: v4 [10:00, 12:00]
-                    """);
+                + " " + itemStarts(current.path(ITEMS)))
+            + "\n").isEqualTo("""
+                wrong date: 422/DATE_NOT_OPEN
+                paused: 422/SCHEDULING_CONFLICTS/TASK_PAUSED
+                dependency: 422/SCHEDULING_CONFLICTS/DEPENDENCY_UNMET
+                fixed: 422/FIXED_OCCUPATION_OVERLAP
+                review: 422/REFERENCE_INVALID/200
+                stale removal: 409/VERSION_CONFLICT
+                note: 200/versions=4
+                protected note: 409/PLAN_ITEM_HAS_EXECUTION_FACTS/NOTE
+                locked: 409/PLAN_ITEM_TIME_RANGE_LOCKED
+                passed: 409/PLAN_ITEM_HAS_EXECUTION_FACTS/请先撤销达标，再删除计划项
+                latest: v4 [10:00, 12:00]
+                """);
+    }
+
+    private void seedPlanItemProtections(String plannedTask, String plannedReview, String sequence) throws Exception {
+        // 模拟已经留下锁定或达标的工作区在较早业务日期重新启动。
+        try (Connection connection = workspaceConnection();
+            Statement statement = connection.createStatement();
+            PreparedStatement lock = connection.prepareStatement(
+                "UPDATE plan_item SET time_range_locked = 1 WHERE id = ?");
+            PreparedStatement pass = connection.prepareStatement("""
+                INSERT INTO review_pass (review_sequence_id, round_no, plan_item_id, completion_business_date,
+                  confirmed_at, operation_id) VALUES (?, 1, ?, '2026-11-20', 1795179600000, 1)
+                """)) {
+            statement.execute("PRAGMA foreign_keys = ON");
+            statement.execute("""
+                INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+                VALUES (1, 'WEB', 'CONFIRM_REVIEW_PASS', 1795179600000)
+                """);
+            lock.setLong(1, Long.parseLong(plannedTask));
+            lock.executeUpdate();
+            pass.setLong(1, Long.parseLong(sequence));
+            pass.setLong(2, Long.parseLong(plannedReview));
+            pass.executeUpdate();
+        }
     }
 
     private static String placement(String kind, String tag, String task, String review, String start, String end) {

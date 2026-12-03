@@ -141,7 +141,8 @@
                   "required": [
                     "kind",
                     "activityTagId",
-                    "timeRange"
+                    "timeRange",
+                    "aiReason"
                   ],
                   "additionalProperties": false
                 }
@@ -3140,7 +3141,8 @@
                   "required": [
                     "kind",
                     "activityTagId",
-                    "timeRange"
+                    "timeRange",
+                    "aiReason"
                   ],
                   "additionalProperties": false
                 }

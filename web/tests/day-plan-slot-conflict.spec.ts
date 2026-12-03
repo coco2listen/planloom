@@ -3,30 +3,20 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
-import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
+import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
+import { goalTestSession } from './goal-detail-fixture';
 import { seedReviewBoards } from './day-review-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 test.use({ initialClock: '2026-11-16T14:25:00Z' });
 
 test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和每一版历史', async ({ page, service }) => {
-  await prepareWorkspace(page, service.url);
+  const { data, mcp, createTask } = await goalTestSession(page, service);
   const date = '2026-11-17';
-  const day = '/api/days/' + date;
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
-  if (!csrf) throw new Error('浏览器没有取得 Web CSRF Cookie');
-  const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  async function fixture(method: string, path: string, data?: object, fromMcp = false) {
-    const response = await page.request.fetch(service.url + path, {
-      method, data, headers: { ...(fromMcp ? mcp : web), 'Idempotency-Key': randomUUID() },
-    });
-    if (!response.ok()) throw new Error(method + ' ' + path + ' ' + await response.text());
-    return (await response.json()).data;
-  }
-  const activityTagId = (await fixture('GET', '/api/activity-tags')).items
+  const day = '/days/' + date;
+  const activityTagId = (await data('GET', '/activity-tags')).items
     .find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
-  await fixture('PUT', '/api/schedule/template', {
+  await data('PUT', '/schedule/template', {
     baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId, fixedOccupied: false }],
     weekdayOverrides: [],
   });
@@ -35,11 +25,11 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
   });
   const create = async (title: string, start: string, end: string) => ({
     kind: 'TASK', activityTagId, aiReason: null, timeRange: range(start, end),
-    taskId: (await fixture('POST', '/api/tasks', { name: title, activityTagId }, true)).taskId,
+    taskId: await createTask({ name: title, activityTagId }),
   });
   const entries = [await create('阅读', '09:00', '09:40'), await create('散步', '15:00', '15:40')];
-  await fixture('POST', day + '/plan', { items: entries }, true);
-  const initial: DayPlanVO = await fixture('GET', day);
+  await data('POST', day + '/plan', { items: entries }, mcp);
+  const initial: DayPlanVO = await data('GET', day);
   const reading = initial.items.find(row => row.title === '阅读')!;
   const walking = initial.items.find(row => row.title === '散步')!;
   await page.goto(service.url + '/day/' + date);
@@ -61,6 +51,7 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
       change: { kind: 'MOVE', planItemId, timeRange: range(start, end) },
     });
     const args = move(reading.planItemId, '10:00', '10:40');
+    const uncommitted = await client.callTool({ name: 'read_plan_item_change_result', arguments: args });
     const agent = await client.callTool({ name: 'apply_plan_item_change', arguments: args });
     const sameField = await client.callTool({
       name: 'apply_plan_item_change', arguments: move(walking.planItemId, '16:00', '16:40'),
@@ -83,8 +74,9 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
       },
     } });
     const removal = removed.structuredContent?.data as { planItemId?: string; versionNo?: number } | undefined;
-    const retainedTask = await fixture('GET', '/api/tasks/' + additional.taskId);
-    const latest: DayPlanVO = await fixture('GET', day);
+    const retainedTask = await data('GET', '/tasks/' + additional.taskId);
+    const versions: PlanVersionPageVO = await data('GET', day + '/plan-versions');
+    const latest: DayPlanVO = await data('GET', day);
     await page.getByRole('button', { name: '版本历史', exact: true }).click();
     const history = page.getByRole('region', { name: '版本历史' });
     await history.getByText('第 6 版', { exact: true }).waitFor();
@@ -92,17 +84,19 @@ test('Web 与 MCP 交错移动正式计划项，保留对其他项的改动和�
       outcome?: string; operationId?: string; data?: { planId: string; planItemId: string; versionNo: number };
     };
     expect(JSON.stringify({
-      agent: [applied.outcome, applied.data?.versionNo],
+      uncommitted: uncommitted.structuredContent?.data,
+      agent: [applied.outcome, applied.data?.versionNo, Boolean(applied.operationId)],
       sameField: sameField.structuredContent?.outcome,
       web: [saved.status(), Object.keys(saved.request().postDataJSON())],
       replay: JSON.stringify(replay.structuredContent) === JSON.stringify(agent.structuredContent),
-      receipt: applied.operationId === receipt.structuredContent?.operationId
-        && applied.data?.planItemId === receipt.structuredContent?.planItemId
-        && applied.data?.versionNo === receipt.structuredContent?.versionNo,
+      receipt: JSON.stringify(receipt.structuredContent) === JSON.stringify(agent.structuredContent),
       placement: [added.structuredContent?.outcome, placement?.versionNo],
-      removal: [removed.structuredContent?.outcome, removal?.versionNo, retainedTask.name],
+      removal: [removed.structuredContent?.outcome, removal?.versionNo, retainedTask.task.name],
       items: latest.items.map(row => [row.title, row.timeRange.startAt]),
       history: await history.locator('.plan-versions-entry-title strong').allTextContents(),
+      changes: versions.items.map(version => [version.versionNo, version.change.channel,
+        version.changes.map(change => [change.kind, change.title])]),
+      horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
     }, null, 2) + '\n').toMatchSnapshot('day-plan-time-latest.json');
   } finally { await client.close(); }
 });

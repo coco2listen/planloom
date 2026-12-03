@@ -454,10 +454,11 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, ActivityTagVO> tags = schedule.tags(tagIds);
         List<Item> items = new ArrayList<>();
         for (CreateDayPlanItemDTO input : inputs) {
+            String reason = arrangementReason(input);
             ReviewRoundKey review = reviewKey(input.review());
             Long taskId = planTaskId(input.kind(), input.taskId(), review, reviews);
             ActivityTagVO tag = availableTag(tags.get(id(input.activityTagId())), input.kind());
-            items.add(newItem(newIdentity(day.date(), now), tag, input.timeRange(), arrangementReason(input),
+            items.add(newItem(newIdentity(day.date(), now), tag, input.timeRange(), reason,
                 day, input.kind(), taskId, review));
         }
         return items;
@@ -597,6 +598,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         for (ReplaceDraftItemDTO input : inputItems) {
             ReviewRoundKey review = reviewKey(input.review());
             Long taskId = planTaskId(input.kind(), input.taskId(), review, reviews);
+            if (!input.aiReason().isPresent()) {
+                throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "请提供安排理由或 null");
+            }
             long itemId;
             if (input.planItemId() == null) {
                 itemId = newIdentity(day.date(), now);
@@ -865,13 +869,15 @@ public class DayPlanServiceImpl implements DayPlanService {
                 versionNo = plan.getCurrentVersionNo() + 1;
             }
             return receipt.save(200, ITEM, change.id(), operationId, now,
-                new Receipt<>(operationId, new PlanItemChangeReceiptVO(text(plan.getId()), text(change.id()), versionNo)));
+                new Receipt<>(operationId,
+                    new PlanItemChangeReceiptVO(text(plan.getId()), text(change.id()), versionNo)));
         }).body();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(LocalDate date, String key, PlanItemChangeDTO request) {
+    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(LocalDate date, String key,
+        PlanItemChangeDTO request) {
         WriteReceipt receipt = new WriteReceipt(audit, key, APPLY_PLAN_ITEM_CHANGE, true, request, date);
         Replay<Receipt<PlanItemChangeReceiptVO>> saved = receipt.replay(record -> planItemChangeReceipt(date, record));
         return saved == null ? null : saved.body();
@@ -895,13 +901,19 @@ public class DayPlanServiceImpl implements DayPlanService {
     private PlannedItemChange stagePlanItemChange(DayPlan plan, LocalDate date, Map<Long, Item> items,
         PlanItemChangeDTO request) {
         return switch (request) {
-            case AddPlanItemChangeDTO add -> new PlannedItemChange(null, placeItem(date, nextId(), add.item().kind(),
-                add.item().activityTagId(), add.item().taskId(), add.item().review(), add.item().timeRange(),
-                arrangementReason(add.item())));
+            case AddPlanItemChangeDTO add -> {
+                CreateDayPlanItemDTO input = add.item();
+                yield new PlannedItemChange(null, placeItem(date, nextId(), input.kind(), input.activityTagId(),
+                    input.taskId(), input.review(), input.timeRange(), arrangementReason(input)));
+            }
             case MovePlanItemChangeDTO move -> {
                 long itemId = id(move.planItemId());
                 Item old = requireCurrentItem(items.get(itemId));
-                yield new PlannedItemChange(old, moveItem(old, requireItemIdentity(itemId), move.timeRange(), days.day(date)));
+                Item moved = moveItem(old, requireItemIdentity(itemId), move.timeRange(), days.day(date));
+                if (!old.equals(moved)) {
+                    requireActiveTaskReference(moved);
+                }
+                yield new PlannedItemChange(old, moved);
             }
             case RemovePlanItemChangeDTO remove -> {
                 Item old = requireCurrentItem(items.get(id(remove.planItemId())));
@@ -939,7 +951,8 @@ public class DayPlanServiceImpl implements DayPlanService {
     private void auditItemTimeRange(DayPlan plan, PlannedItemChange change, long operationId) {
         if (change.after() != null) {
             TimeRange prior = change.before() == null ? null : range(change.before());
-            audit.revision(operationId, ITEM, change.id(), plan.getVersion() + 1, "timeRange", prior, range(change.after()));
+            audit.revision(operationId, ITEM, change.id(), plan.getVersion() + 1, "timeRange", prior,
+                range(change.after()));
         }
     }
 
@@ -1001,6 +1014,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             checkKnownPlanVersion(plan, request.basePlanVersion());
             rejectFixedOverlaps(List.of(changed), schedule.effectiveDay(day.date()));
             if (applied) {
+                if (changed.kind() == PlanItemKind.REVIEW) {
+                    requireActiveTaskReference(changed);
+                }
                 rejectUnmetDependencies(changed);
             }
             Instant now = clock.instant();
@@ -1060,10 +1076,13 @@ public class DayPlanServiceImpl implements DayPlanService {
             throw error(HttpStatus.CONFLICT, PLAN_ITEM_TIME_RANGE_LOCKED, "已开始执行，原定时段已锁定");
         }
         validateReviewRange(old.kind(), range, day);
-        if (applied && changed.taskId() != null && !taskQuery.referencesExist(Set.of(changed.taskId()))) {
+        return changed;
+    }
+
+    private void requireActiveTaskReference(Item item) {
+        if (item.taskId() != null && !taskQuery.referencesExist(Set.of(item.taskId()))) {
             throw error(HttpStatus.UNPROCESSABLE_CONTENT, REFERENCE_INVALID, "关联任务已删除");
         }
-        return changed;
     }
 
     private void requireRemovablePlanItem(DayPlan plan, Item old, long base) {
@@ -1079,7 +1098,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             String detail = carriesReviewPass ? "请先撤销达标，再删除计划项" : "计划项已有执行事实";
             throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, detail, problem -> {
                 if (!facts.isEmpty()) {
-                problem.setExecutionFacts(facts);
+                    problem.setExecutionFacts(facts);
                 }
             });
         }

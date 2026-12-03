@@ -233,13 +233,13 @@ public interface DayPlanService {
         LocalDate date, String key, PlanItemChangeDTO request);
 
     /**
-     * 按基准版本校验正式计划项时段，实际修改时保存新版本。
+     * 根据最新正式计划修改计划项时段，实际修改时保存新版本。
      *
      * @param item 计划项标识
      * @param key 客户端提交的幂等键
-     * @param request 计划基准版本和新时段
+     * @param request 新时段及可选的旧客户端基准版本
      * @return 含状态码和计划项的幂等结果
-     * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、基准版本冲突或时段无效时
+     * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、时段已锁定或无效时
      */
     public Replay<DayPlanItemVO> updatePlanItem(long item, String key, UpdatePlanItemDTO request);
 

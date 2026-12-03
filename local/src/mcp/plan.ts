@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { invalidResponse, PlanloomError, requestPlanloom } from "./http.js";
+import { PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
 import { registerWriteTool, requestId, writePlanloom } from "./write.js";
@@ -209,18 +209,12 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "read_plan_item_change_result", {
-    description: "Look up the committed receipt with the original businessDate, change and requestId. Returns null if the request has not committed. Does not apply the change.",
+    description: "Look up a single-item change without writing. Send the original businessDate, change and requestId. Null data means it has not committed.",
     inputSchema: planItemChangeInput,
-  }, true, async ({ businessDate, requestId, change }, signal) => {
-    const { status, data, headers } = await requestPlanloom({
-      method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, body: change,
-      headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() }, signal,
-    });
-    if (data === null) return null;
-    const operationId = id.safeParse(headers.get("Operation-Id"));
-    if (!operationId.success) throw invalidResponse(status);
-    return { ...data, operationId: operationId.data };
-  });
+  }, true, ({ businessDate, requestId, change }, signal) => writePlanloom({
+    method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, body: change, signal,
+    headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() },
+  }));
   registerPlanloomTool(server, "get_effective_schedule", {
     description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. Adjust one date's routine on its Planloom Web day plan at /day/<businessDate>.",
     inputSchema: z.strictObject({ from: date, to: date }),
