@@ -238,7 +238,8 @@ public class ExecutionServiceImpl implements ExecutionService {
     public PlanItemExecutionVO planItemExecution(long planItemId, String title, LocalDate ownerDate) {
         return executionView(executions.selectById(planItemId), planSegments(planItemId), title, ownerDate,
             feedbackByItems(Set.of(planItemId)).getOrDefault(planItemId, List.of()),
-            dispositionView(activeDisposition(PLAN_ITEM_ID_COLUMN, planItemId)));
+            dispositionView(activeDisposition(PLAN_ITEM_ID_COLUMN, planItemId)),
+            audit.source(PLAN_EXECUTION, planItemId, DISPOSITION_FIELD, -1).orElse(null));
     }
 
     @Override
@@ -255,19 +256,22 @@ public class ExecutionServiceImpl implements ExecutionService {
         Map<Long, List<QuickFeedbackVO>> byItem = feedbackByItems(titles.keySet());
         Map<Long, DispositionVO> byDisposition = dispositionViews(PLAN_ITEM_ID_COLUMN, titles.keySet(),
             Disposition::getPlanItemId);
+        Map<Long, LastChange> dispositionSources = audit.latestFieldSources(PLAN_EXECUTION, titles.keySet(),
+            DISPOSITION_FIELD);
         Map<Long, PlanItemExecutionVO> result = HashMap.newHashMap(titles.size());
         titles.forEach(
             (id, title) -> result.put(id, executionView(states.get(id), grouped.getOrDefault(id, List.of()), title,
-                ownerDate, byItem.getOrDefault(id, List.of()), byDisposition.get(id))));
+                ownerDate, byItem.getOrDefault(id, List.of()), byDisposition.get(id), dispositionSources.get(id))));
         return result;
     }
 
     private PlanItemExecutionVO executionView(PlanItemExecution execution, List<ExecutionSegment> records,
-        String title, LocalDate ownerDate, List<QuickFeedbackVO> quickFeedback, DispositionVO disposition) {
+        String title, LocalDate ownerDate, List<QuickFeedbackVO> quickFeedback, DispositionVO disposition,
+        LastChange dispositionSource) {
         List<ExecutionSegmentVO> views = records.stream().map(segment -> segmentView(segment, title, ownerDate))
             .toList();
         ExecutionNoteVO note = execution == null ? null : noteView(execution.getNote(), execution.getNoteVoidedAt());
-        return new PlanItemExecutionVO(actualSeconds(records), disposition,
+        return new PlanItemExecutionVO(actualSeconds(records), disposition, dispositionSource,
             execution == null ? null : execution.getEstimatedProgress(),
             execution == null ? null : execution.getExecutionPosition(),
             execution == null ? null : execution.getIssue(),
@@ -339,6 +343,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
         Map<Long, DispositionVO> byDisposition = dispositionViews(ACTIVITY_ID_COLUMN, ids,
             Disposition::getUnplannedActivityId);
+        Map<Long, LastChange> dispositionSources = audit.latestFieldSources(ACTIVITY, ids, DISPOSITION_FIELD);
         Map<Long, CarrierPass> carried = mcp ? Map.of() : reviewPasses.activities(records.stream()
             .filter(record -> record.getReviewSequenceId() != null).map(UnplannedActivity::getId)
             .collect(Collectors.toSet()));
@@ -346,7 +351,8 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(activity -> activityView(activity, allowNewTimer || allowScheduleTimer && scheduleBacked(activity),
                 tags.get(activity.getActivityTagId()),
                 byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, reviewByKey,
-                byDisposition.get(activity.getId()), carried.get(activity.getId()), mcp))
+                byDisposition.get(activity.getId()), dispositionSources.get(activity.getId()),
+                carried.get(activity.getId()), mcp))
             .toList();
     }
 
@@ -666,7 +672,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (changes.isEmpty()) {
             throw invalid("name", "至少提交一个可修改字段");
         }
-        checkVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), false, changes);
+        checkExecutionPatchVersion(ACTIVITY, id, record.getVersion(), request.baseVersion(), changes);
         if (!Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId)) {
             requireNoReviewPass(record);
             validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
@@ -809,7 +815,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             requireActive(record.getNoteVoidedAt());
             changes.add(new Change(NOTE_FIELD, record.getNote(), request.note().orElse(null)));
         }
-        checkVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), false, changes);
+        checkExecutionPatchVersion(PLAN_EXECUTION, id, record.getVersion(), request.baseVersion(), changes);
         if (changes.stream().anyMatch(Change::changed)) {
             if (dispositionChange != null && dispositionChange.changed()) {
                 saveDisposition(active, (DispositionVO)dispositionChange.after(), id, null, item.date(), now);
@@ -1805,12 +1811,14 @@ public class ExecutionServiceImpl implements ExecutionService {
             schedule.tagRef(Long.toString(activity.getActivityTagId())),
             activitySegments(activity.getId()),
             activity.getTaskId() == null ? Map.of() : taskQueries.historicalPlanFacts(Set.of(activity.getTaskId())),
-            reviewByKey, dispositionView(activeDisposition(ACTIVITY_ID_COLUMN, activity.getId())), carried, mcp);
+            reviewByKey, dispositionView(activeDisposition(ACTIVITY_ID_COLUMN, activity.getId())),
+            audit.source(ACTIVITY, activity.getId(), DISPOSITION_FIELD, -1).orElse(null), carried, mcp);
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, boolean allowNewTimer,
         ActivityTagRefVO tag, List<ExecutionSegment> records, Map<Long, PlanTaskFacts> linkedTasks,
-        Map<ReviewRoundKey, RoundDetails> reviewByKey, DispositionVO disposition, CarrierPass carried, boolean mcp) {
+        Map<ReviewRoundKey, RoundDetails> reviewByKey, DispositionVO disposition, LastChange dispositionSource,
+        CarrierPass carried, boolean mcp) {
         LocalDate date = LocalDate.parse(activity.getBusinessDate());
         boolean voided = activity.getVoidedAt() != null;
         TimeRange scheduleTimeRange = scheduleBacked(activity)
@@ -1870,7 +1878,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             blocked.removeIf(block -> block.action() != UnplannedActivityAction.EDIT_DISPOSITION);
         }
         return new UnplannedActivityVO(tag, actualSeconds(records),
-            allowed, blocked, date, disposition, executionDependencies,
+            allowed, blocked, date, disposition, dispositionSource, executionDependencies,
             activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(), activity.getName(),
             mcp ? null : activity.getExecutionResult(),
             noteView(activity.getNote(), activity.getNoteVoidedAt()),
@@ -1964,6 +1972,18 @@ public class ExecutionServiceImpl implements ExecutionService {
         OptionalLong elapsed = records.stream().filter(s -> s.getVoidedAt() == null && s.getEndedAt() != null)
             .mapToLong(s -> s.getEndedAt() - s.getStartedAt()).reduce(Long::sum);
         return elapsed.isEmpty() ? null : Math.toIntExact(elapsed.getAsLong() / 1000);
+    }
+
+    private void checkExecutionPatchVersion(String entity, long id, long version, Long baseVersion,
+        List<Change> changes) {
+        List<Change> versioned = changes.stream().filter(change -> !DISPOSITION_FIELD.equals(change.field()))
+            .toList();
+        if (!versioned.isEmpty()) {
+            if (baseVersion == null) {
+                throw invalid("baseVersion", "修改其他执行字段时必须提交 baseVersion");
+            }
+            checkVersion(entity, id, version, baseVersion, false, versioned);
+        }
     }
 
     private void checkVersion(String entity, long id, long version, long baseVersion, boolean exact,

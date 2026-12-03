@@ -20,6 +20,28 @@
       {
         "status": 403,
         "code": "CHANNEL_FORBIDDEN"
+      },
+      {
+        "status": 403,
+        "code": "CHANNEL_FORBIDDEN"
+      },
+      {
+        "status": 403,
+        "code": "CHANNEL_FORBIDDEN"
+      },
+      {
+        "status": 403,
+        "code": "CHANNEL_FORBIDDEN"
+      }
+    ],
+    "versionedFieldsRequireBase": [
+      {
+        "status": 400,
+        "code": "VALIDATION_FAILED"
+      },
+      {
+        "status": 400,
+        "code": "VALIDATION_FAILED"
       }
     ],
     "invalidBearer": {
@@ -52,36 +74,11 @@
       "status": 200,
       "code": "SUCCESS"
     },
-    "planMcpConflict": {
-      "status": 409,
-      "code": "VERSION_CONFLICT",
-      "fields": [
-        {
-          "currentValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "CONTINUE",
-              "notBeforeDate": null
-            }
-          },
-          "field": "disposition",
-          "lastChange": {
-            "changedAt": "2026-11-16T06:12:00Z",
-            "channel": "WEB",
-            "clientLabel": null
-          },
-          "proposedValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "DEFER",
-              "notBeforeDate": "2026-11-20"
-            }
-          }
-        }
-      ],
-      "currentVersion": 1
+    "planMcpStale": {
+      "status": 200,
+      "code": "SUCCESS"
     },
-    "planMcp": {
+    "planMcpVersionless": {
       "status": 200,
       "code": "SUCCESS"
     },
@@ -89,34 +86,32 @@
       "status": 200,
       "code": "SUCCESS"
     },
-    "planWebConflict": {
+    "protectedFieldConflict": {
       "status": 409,
       "code": "VERSION_CONFLICT",
       "fields": [
         {
           "currentValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "DEFER",
-              "notBeforeDate": "2026-11-20"
-            }
+            "type": "TEXT",
+            "text": "可与处置意愿并存"
           },
-          "field": "disposition",
+          "field": "note",
           "lastChange": {
             "changedAt": "2026-11-16T06:12:00Z",
-            "channel": "MCP",
+            "channel": "WEB",
             "clientLabel": null
           },
           "proposedValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "CANCEL",
-              "notBeforeDate": null
-            }
+            "type": "TEXT",
+            "text": "旧备注"
           }
         }
       ],
       "currentVersion": 3
+    },
+    "planWebStale": {
+      "status": 200,
+      "code": "SUCCESS"
     },
     "planCleared": {
       "status": 200,
@@ -134,34 +129,9 @@
       "status": 200,
       "code": "SUCCESS"
     },
-    "activityConflict": {
-      "status": 409,
-      "code": "VERSION_CONFLICT",
-      "fields": [
-        {
-          "currentValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "PAUSE",
-              "notBeforeDate": null
-            }
-          },
-          "field": "disposition",
-          "lastChange": {
-            "changedAt": "2026-11-16T06:12:00Z",
-            "channel": "MCP",
-            "clientLabel": null
-          },
-          "proposedValue": {
-            "type": "DISPOSITION",
-            "disposition": {
-              "kind": "CANCEL",
-              "notBeforeDate": null
-            }
-          }
-        }
-      ],
-      "currentVersion": 2
+    "activityWebStale": {
+      "status": 200,
+      "code": "SUCCESS"
     },
     "activityWeb": {
       "status": 200,
@@ -174,7 +144,7 @@
   },
   "readBack": {
     "plan": {
-      "version": 5,
+      "version": 6,
       "disposition": {
         "kind": "CANCEL",
         "notBeforeDate": null
@@ -187,7 +157,7 @@
       ]
     },
     "activity": {
-      "version": 3,
+      "version": 4,
       "disposition": {
         "kind": "DEFER",
         "notBeforeDate": "2026-11-20"
@@ -257,13 +227,27 @@
         "kind": "DEFER",
         "notBeforeDate": "2026-11-20"
       },
+      "new_value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
+      "channel": "WEB",
+      "operation_type": "UPDATE_PLAN_ITEM_EXECUTION"
+    },
+    {
+      "entity_type": "PLAN_ITEM_EXECUTION",
+      "entity_version": 5,
+      "old_value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
       "new_value": null,
       "channel": "MCP",
       "operation_type": "UPDATE_PLAN_ITEM_DISPOSITION"
     },
     {
       "entity_type": "PLAN_ITEM_EXECUTION",
-      "entity_version": 5,
+      "entity_version": 6,
       "old_value": null,
       "new_value": {
         "kind": "CANCEL",
@@ -291,6 +275,20 @@
         "notBeforeDate": null
       },
       "new_value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
+      "channel": "WEB",
+      "operation_type": "UPDATE_UNPLANNED_ACTIVITY"
+    },
+    {
+      "entity_type": "UNPLANNED_ACTIVITY",
+      "entity_version": 4,
+      "old_value": {
+        "kind": "CANCEL",
+        "notBeforeDate": null
+      },
+      "new_value": {
         "kind": "DEFER",
         "notBeforeDate": "2026-11-20"
       },
@@ -300,8 +298,8 @@
   ],
   "rows": [
     {
-      "kind": "DEFER",
-      "not_before_date": "2026-11-20",
+      "kind": "CANCEL",
+      "not_before_date": null,
       "cleared": 1
     },
     {

@@ -13,6 +13,8 @@ export interface ApiResponse<T> {
   headers: Headers;
 }
 
+export type LastChange = { clientLabel?: string | null; channel: 'WEB' | 'MCP' | 'SYSTEM'; changedAt: string };
+
 export interface Problem {
   type: string;
   title: string;
@@ -28,7 +30,7 @@ export interface Problem {
       field: string;
       currentValue: unknown;
       proposedValue?: unknown;
-      lastChange?: { clientLabel?: string | null; channel: 'WEB' | 'MCP' | 'SYSTEM'; changedAt: string };
+      lastChange?: LastChange;
     }[];
   };
   schedulingConflicts?: SchedulingConflictVO[];

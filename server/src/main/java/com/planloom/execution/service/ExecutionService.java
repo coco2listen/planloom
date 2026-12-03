@@ -215,7 +215,7 @@ public interface ExecutionService {
         long operation, Instant now);
 
     /**
-     * 使用活动版本修改关联任务的计划外活动处置意愿。
+     * 修改关联任务的计划外活动处置意愿。
      *
      * @param id 活动标识
      * @param key 幂等键
@@ -261,7 +261,7 @@ public interface ExecutionService {
     public void updatePlanItemExecution(long id, String key, UpdatePlanItemExecutionDTO request, Instant now);
 
     /**
-     * 使用计划项执行层版本修改处置意愿。
+     * 修改计划项处置意愿。
      *
      * @param id 计划项标识
      * @param key 幂等键

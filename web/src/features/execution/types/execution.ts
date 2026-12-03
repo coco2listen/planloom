@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { LastChange } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
 import type { TaskPredecessor } from '../../task/types/task';
 import type { ResidualTextMatch } from '../../goal/api/route-deletion';
@@ -64,6 +65,7 @@ interface ExecutionDetailsVO {
   issue: string | null;
   note?: { text: string; voided: boolean };
   disposition?: DispositionVO;
+  dispositionChange?: LastChange;
   segments: ExecutionSegmentVO[];
   actualSeconds: number | null;
   timerPaused?: boolean;
