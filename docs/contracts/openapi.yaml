@@ -243,6 +243,133 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/plan:
+    post:
+      tags:
+      - dayplan
+      operationId: createDayPlan
+      summary: 确认并创建正式计划首版
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Replay returns the original receipt.
+      x-mcp-tool: create_day_plan
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDayPlanDTO'
+      responses:
+        '201':
+          description: Created or replayed the original creation receipt.
+          headers:
+            Operation-Id:
+              $ref: '#/components/headers/OperationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateDayPlanReceiptVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '409':
+        - SCHEDULE_NOT_CONFIGURED
+        - PLAN_ALREADY_PUBLISHED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        - DATE_NOT_OPEN
+        - TASK_NOT_SCHEDULABLE
+        - SCHEDULING_CONFLICTS
+        - ACTIVITY_TAG_UNAVAILABLE
+        - REFERENCE_INVALID
+        - INVALID_LOCAL_TIME
+        - START_OUTSIDE_BUSINESS_DATE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/plan/result:
+    post:
+      tags:
+      - dayplan
+      operationId: readCreateDayPlanResult
+      summary: 核实正式计划首版创建结果
+      description: MCP only. Looks up the original request by date, key and body without writing. Returns null data when no matching write has committed.
+      x-mcp-tool: get_create_day_plan_result
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDayPlanDTO'
+      responses:
+        '200':
+          description: Lookup result.
+          headers:
+            Operation-Id:
+              description: Identifies the original operation when data is non-null.
+              schema:
+                type: string
+                pattern: ^[0-9]{1,19}$
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateDayPlanResultVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '422':
+        - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/days/{businessDate}/draft:
     get:
       tags: [dayplan]
@@ -12630,6 +12757,84 @@ components:
           type: string
           minLength: 1
           maxLength: 2000
+    CreateDayPlanDTO:
+      type: object
+      required:
+      - items
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreateDayPlanItemDTO'
+    CreateDayPlanItemDTO:
+      type: object
+      required:
+      - kind
+      - activityTagId
+      - timeRange
+      - aiReason
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/PlanItemKind'
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        review:
+          $ref: '#/components/schemas/ReviewRefDTO'
+        activityTagId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        timeRange:
+          $ref: '#/components/schemas/TimeRangeDTO'
+        aiReason:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
+    CreateDayPlanReceiptVO:
+      type: object
+      required:
+      - planId
+      - versionNo
+      properties:
+        planId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        versionNo:
+          type: integer
+          const: 1
+    CreateDayPlanReceiptVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/CreateDayPlanReceiptVO'
+    CreateDayPlanResultVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          oneOf:
+          - $ref: '#/components/schemas/CreateDayPlanReceiptVO'
+          - type: 'null'
     ReplaceDraftItemDTO:
       type: object
       required:

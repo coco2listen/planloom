@@ -1,0 +1,53 @@
+{
+  "duplicate": [
+    409,
+    "PLAN_ALREADY_PUBLISHED"
+  ],
+  "changed": [
+    422,
+    "IDEMPOTENCY_KEY_REUSED"
+  ],
+  "receipt": [
+    true,
+    true,
+    200,
+    true,
+    true
+  ],
+  "plan": [
+    "2026-11-17",
+    1
+  ],
+  "item": [
+    [
+      "阅读章节",
+      50,
+      "NOT_STARTED",
+      0
+    ]
+  ],
+  "history": [
+    [
+      1,
+      true,
+      "CREATED_DIRECTLY",
+      "MCP",
+      [
+        [
+          "阅读章节",
+          "早上集中阅读",
+          {
+            "endAt": "2026-11-17T02:20:00Z",
+            "startAt": "2026-11-17T01:30:00Z"
+          }
+        ]
+      ]
+    ]
+  ],
+  "rendered": {
+    "visibleTask": "阅读章节",
+    "visibleVersion": "第 1 版",
+    "visibleReason": "早上集中阅读",
+    "horizontalOverflow": 0
+  }
+}
