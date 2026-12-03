@@ -169,6 +169,12 @@ test('未完成时间留在编辑器，非法区间和刷新都不创建配置�
   await start.press('Escape')
   await complete.click()
   const partial = { input: await start.inputValue(), sameVersion: await version() === initial }
+  await start.fill('09:00')
+  await start.press('End')
+  await start.press('3')
+  await start.press('Escape')
+  await complete.click()
+  const partialFromKeyboard = { input: await start.inputValue(), sameVersion: await version() === initial }
 
   await start.fill('10:30')
   await start.press('Escape')
@@ -179,7 +185,7 @@ test('未完成时间留在编辑器，非法区间和刷新都不创建配置�
   const editorRestored = await editor.isVisible()
   await cell.click()
   const reloaded = { editorRestored, input: await start.inputValue(), sameVersion: await version() === initial }
-  expect(JSON.stringify({ partial, invalid, reloaded }, null, 2) + '\n')
+  expect(JSON.stringify({ partial, partialFromKeyboard, invalid, reloaded }, null, 2) + '\n')
     .toMatchSnapshot('schedule-incomplete-time.json')
 })
 
