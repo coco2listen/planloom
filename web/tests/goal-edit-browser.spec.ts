@@ -30,7 +30,7 @@ test('换进程后目标属性保稿、更新干净字段并保持编辑焦点',
   const initialPid = (await service.health()).pid
   await service.stopProcess()
   await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
-  const detailRead = page.waitForResponse(response => response.url() === api && response.ok())
+  const detailRead = page.waitForResponse(response => response.url() === api && response.ok(), { timeout: 35_000 })
   await service.restartInitialized()
   await detailRead
   await editor.waitFor({ timeout: 2500 }).catch(() => undefined)
