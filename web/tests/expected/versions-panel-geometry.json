@@ -9,10 +9,10 @@
     "closedOutside": true,
     "opened": 7,
     "firstReason": "安排已启用的生活活动。",
-    "source": {
-      "aiGenerated": true,
-      "webEditedBeforePublish": true
-    },
+    "source": [
+      "CREATED_DIRECTLY",
+      "MCP"
+    ],
     "items": 7,
     "horizontalOverflow": 0
   },
@@ -26,10 +26,10 @@
     "closedOutside": true,
     "opened": 7,
     "firstReason": "安排已启用的生活活动。",
-    "source": {
-      "aiGenerated": true,
-      "webEditedBeforePublish": true
-    },
+    "source": [
+      "CREATED_DIRECTLY",
+      "MCP"
+    ],
     "items": 7,
     "horizontalOverflow": 0
   }

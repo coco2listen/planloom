@@ -4,36 +4,14 @@ import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
 import type { ActivityTagRefVO, ScheduleExceptionVO } from '../../schedule/types/schedule';
 import type {
-  createDraftItemSchema, createPlanItemSchema, planItemKindSchema, publishDraftSchema, rejectDraftSchema,
-  reviewRefSchema, timeRangeSchema, updateDraftItemSchema, updatePlanItemSchema,
+  createPlanItemSchema, planItemKindSchema, timeRangeSchema, updatePlanItemSchema,
 } from '../api/validation';
 
-export type CreateDraftItemDTO = z.output<typeof createDraftItemSchema>;
 export type CreatePlanItemDTO = z.output<typeof createPlanItemSchema>;
-export type PublishDraftDTO = z.output<typeof publishDraftSchema>;
-export type RejectDraftDTO = z.output<typeof rejectDraftSchema>;
-export type ReviewRefDTO = z.output<typeof reviewRefSchema>;
 export type TimeRangeDTO = z.output<typeof timeRangeSchema>;
-export type UpdateDraftItemDTO = z.output<typeof updateDraftItemSchema>;
 export type UpdatePlanItemDTO = z.output<typeof updatePlanItemSchema>;
 export type PlanItemWriteResultVO = { planItemId: string };
 type PlanItemKind = z.output<typeof planItemKindSchema>;
-
-export interface ReplaceDraftDTO {
-  draftId: string | null;
-  baseDraftVersion: number | null;
-  items: {
-    planItemId?: string;
-    kind: PlanItemKind;
-    taskId?: string;
-    review?: ReviewRefDTO;
-    activityTagId: string;
-    timeRange: TimeRangeDTO;
-    aiReason: string | null;
-  }[];
-  unscheduledTasks: { taskId: string; reason: string }[];
-  aiSummary: string | null;
-}
 
 type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'CONFIRM_REVIEW' | 'ADJUST_SCHEDULE';
 
@@ -145,27 +123,10 @@ export interface FormalPlanSummaryVO {
   lifeItemCount: number;
 }
 
-interface AiRevisionSummaryVO {
-  kind: 'GENERATED' | 'UPDATED';
-  revisionAt: string;
-  clientLabel: string | null;
-  webEditedAfter: boolean;
-}
-
-interface DraftSummaryVO {
-  draftId: string;
-  draftVersion: number;
-  expired: boolean;
-  itemCount: number;
-  unresolvedConflictCount: number;
-  latestAiRevision?: AiRevisionSummaryVO;
-}
-
 export interface DayPlanVO {
   businessNow?: string;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
-  draftSummary?: DraftSummaryVO;
   scheduleTrack: ScheduleTrackSegmentVO[];
   freeSlots: FreeSlotVO[];
   items: DayPlanItemVO[];
@@ -176,94 +137,10 @@ export interface DayPlanVO {
   scheduleException?: ScheduleExceptionVO;
 }
 
-export type DraftChangeKind = 'ADDED' | 'REMOVED' | 'MOVED' | 'FIELD_CHANGED';
-export type DraftItemField = 'TIME_RANGE' | 'KIND' | 'TASK' | 'REVIEW' | 'ACTIVITY_TAG';
-
-interface DraftRevisionItemVO extends PlanItemSummaryVO {
-  aiReason: string | null;
-}
-
-export interface DraftItemVO extends DraftRevisionItemVO {
-  plannedMinutes: number;
-  changes?: {
-    kind: DraftChangeKind;
-    field?: DraftItemField;
-    sources: ('AI' | 'WEB')[];
-    baselineTimeRange?: TimeRange;
-    baselineKind?: PlanItemKind;
-    baselineTask?: TaskRefVO;
-    baselineReview?: ReviewRefVO;
-    baselineActivityTag?: ActivityTagRefVO;
-  }[];
-  adjudications?: { field: DraftItemField; outcome: 'AI_CHANGED_WEB_EDIT' | 'AI_KEPT_WEB_EDIT' }[];
-  allowedActions: ('EDIT' | 'DELETE')[];
-}
-
-type DraftAction = 'CREATE_ITEM' | 'PUBLISH' | 'REJECT';
-
-interface CapacitySnapshotVO {
-  status: 'CONFIGURED' | 'SCHEDULE_NOT_CONFIGURED';
-  allocatableMinutes: number | null;
-  scheduledMinutes: number;
-  remainingMinutes: number | null;
-}
-
-interface UnscheduledTaskVO {
-  taskId: string;
-  name: string;
-  reason: string;
-}
-
-export interface DraftVO {
-  freeSlots: FreeSlotVO[];
-  draftId: string;
-  businessDate: string;
-  draftVersion: number;
-  expired: boolean;
-  scheduleConfigured: boolean;
-  latestAiRevision?: AiRevisionSummaryVO;
-  diffSummary?: { added: number; removed: number; moved: number; fieldChanged: number };
-  items: DraftItemVO[];
-  removedItems?: DraftItemVO[];
-  schedulingConflicts: SchedulingConflictVO[];
-  aiRationale?: {
-    sourceRevision: AiRevisionSummaryVO;
-    summary: string | null;
-    capacity?: CapacitySnapshotVO;
-    unscheduledTasks: UnscheduledTaskVO[];
-  };
-  allowedActions: DraftAction[];
-  blockedActions: { action: DraftAction; reason: 'UNRESOLVED_CONFLICTS' | 'SCHEDULE_NOT_CONFIGURED' | 'EXPIRED' }[];
-}
-
-type DraftStatus = 'ACTIVE' | 'PUBLISHED' | 'REJECTED';
-
-export interface DraftRecordVO {
-  draftId: string;
-  businessDate: string;
-  status: DraftStatus;
-  expired: boolean;
-  draftVersion: number;
-  createdAt: string;
-  resolvedAt: string | null;
-  rejectedReason: string | null;
-}
-
 interface LastChange {
   channel: 'WEB' | 'MCP' | 'SYSTEM';
   clientLabel: string | null;
   changedAt: string;
-}
-
-interface DraftRevisionVO {
-  revisionId: string;
-  revisionNo: number;
-  kind: 'AI_GENERATED' | 'AI_UPDATED' | 'WEB_EDIT';
-  change: LastChange;
-  items: DraftRevisionItemVO[];
-  aiSummary: string | null;
-  capacity?: CapacitySnapshotVO;
-  unscheduledTasks: UnscheduledTaskVO[];
 }
 
 interface HistoryPage<T> {
@@ -271,8 +148,6 @@ interface HistoryPage<T> {
   total: number;
   nextCursor: string | null;
 }
-
-export type DraftHistoryPageVO = HistoryPage<{ draft: DraftRecordVO; revisions: DraftRevisionVO[] }>;
 
 interface PlanVersionVO {
   versionNo: number;

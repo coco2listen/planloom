@@ -277,15 +277,12 @@ test('预览响应丢失时只提示重试预览，重新取得范围后才可�
     .toMatchSnapshot('goal-deletion-preview-recovery-browser.json');
 });
 
-test('删除预览定位外部依赖与待执行草稿，处理引用后刷新才恢复确认', async ({ page, service }, info) => {
+test('删除预览定位外部依赖，处理后刷新可恢复确认', async ({ page, service }, info) => {
   const { createGoal, createTask, data, mcp } = await goalTestSession(page, service);
   const goal = (await createGoal({ name: '移除实验目标' })).goal.goal;
   const other = (await createGoal({ name: '保留实验目标' })).goal.goal;
   const path = '/goals/' + goal.goalId;
   const study = (await data('GET', '/activity-tags')).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
-  await data('PUT', '/schedule/template', {
-    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: study, fixedOccupied: false }], weekdayOverrides: [],
-  });
   const root = await createTask({ name: '实验根任务', attributions: [{ goalId: goal.goalId }], activityTagId: study });
   const child = await createTask({ name: '实验子任务', parentTaskId: root, activityTagId: study });
   const source = await createTask({ name: '外部验证任务', attributions: [{ goalId: other.goalId }],
@@ -314,31 +311,7 @@ test('删除预览定位外部依赖与待执行草稿，处理引用后刷新�
   await confirm.waitFor();
   const afterDependency = await blocked.count();
 
-  const date = '2026-11-20';
-  await data('PUT', '/days/' + date + '/draft', { draftId: null, baseDraftVersion: null, aiSummary: null,
-    items: [{ kind: 'TASK', taskId: child, activityTagId: study, aiReason: null, timeRange: {
-      start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' },
-    } }], unscheduledTasks: [],
-  }, mcp);
-  await confirm.click();
-  const stale = await dialog.getByRole('alert').innerText();
-  const staleActions = await dialog.locator('footer').getByRole('button').allTextContents();
-  await refresh.click();
-  await blocked.getByRole('button', { name: /待执行草稿引用/ }).click();
-  const draftBlock = await blocked.innerText();
-  const draftLayout = await capture(page, dialog, '待执行草稿阻断', info);
-  const draft = await openReference(date + ' 草稿');
-  await draft.getByRole('button', { name: '删除实验子任务', exact: true }).click();
-  const draftPath = new URL(draft.url()).pathname;
-  await draft.getByRole('dialog', { name: '删除草稿计划项' }).getByRole('button', { name: '确认删除' }).click();
-  const afterDraftEdit = await draft.getByText('草稿还没有计划项。', { exact: true }).textContent();
-  await draft.close();
-  await refresh.click();
-  await confirm.waitFor();
-  const afterDraft = { blockers: await blocked.count(), confirm: await confirm.innerText(),
-    goalStillPresent: (await data('GET', path)).goal.name };
-
-  expect(JSON.stringify({ dependency, dependencyActions, dependencyLayout, taskPath, referencedChild, afterDependency,
-    stale, staleActions, draftBlock, draftLayout, draftPath, afterDraftEdit, afterDraft }, null, 2) + '\n')
+  expect(JSON.stringify({ dependency, dependencyActions, dependencyLayout, taskPath, referencedChild,
+    afterDependency, confirmation: await confirm.innerText() }, null, 2) + '\n')
     .toMatchSnapshot('goal-deletion-active-references-browser.json');
 });

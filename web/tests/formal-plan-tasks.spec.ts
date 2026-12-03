@@ -1,18 +1,15 @@
-import { Client } from '@modelcontextprotocol/client'
 import { openDayExecution } from './day-plan-interactions';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
-import type { DayPlanItemVO, DayPlanVO, DraftVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
+import type { DayPlanItemVO, DayPlanVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-16T13:10:00Z' })
 
 const date = '2026-11-17'
-const draftPath = '/days/' + date + '/draft'
+const createPath = '/days/' + date + '/plan'
 const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } })
 
 async function session(page: Page, service: {
@@ -47,10 +44,6 @@ async function session(page: Page, service: {
   const item = (taskId: string, start = '09:30', end = '11:00') => ({
     kind: 'TASK', taskId, activityTagId: study, aiReason: null, timeRange: range(start, end),
   })
-  const replace = (items: ReturnType<typeof item>[], draft?: DraftVO, unscheduledTasks: object[] = []) =>
-    send('PUT', draftPath, {
-      draftId: draft?.draftId ?? null, baseDraftVersion: draft?.draftVersion ?? null, aiSummary: null, items, unscheduledTasks,
-    }, true)
   async function configureSchedule(entries?: {
     start: string; end: string; activityTagId: string; fixedOccupied?: boolean;
   }[]) {
@@ -59,7 +52,7 @@ async function session(page: Page, service: {
       ({ startTime: start, endTime: end, activityTagId, fixedOccupied }))
     await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [] })
   }
-  return { send, read, task, item, replace, study, practice, tags: tags.items, configureSchedule }
+  return { send, read, task, item, study, practice, tags: tags.items, configureSchedule }
 }
 
 async function completeTask(read: Awaited<ReturnType<typeof session>>['read'], taskId: string, baseVersion: number) {
@@ -74,163 +67,12 @@ function conflicts(values: SchedulingConflictVO[]) {
     : [value.type, value.dependency?.taskName, value.dependency?.predecessorCancelled])
 }
 
-test('真实 HTTP 读写任务草稿并根据实际前置状态校验排程', async ({ page, service }) => {
-  const { send, read, task, item, replace, configureSchedule } = await session(page, service)
-  await configureSchedule()
-  const independent = await task('可排程任务')
-  const prerequisite = await task('前置')
-  const downstream = await task('后续', { dependencies: [{ dependsOnTaskId: prerequisite }] })
-  const paused = await task('暂停的父任务')
-  const pausedChild = await task('暂停任务的子任务', { parentTaskId: paused })
-  const cancelled = await task('取消的父任务')
-  const cancelledChild = await task('取消任务的子任务', { parentTaskId: cancelled })
-  const completed = await task('已完成任务')
-  const goalId = (await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name: '暂停的目标' }, true)).goal.goal.goalId
-  const attached = await task('目标暂停的任务', { attributions: [{ goalId }] })
-  await read('POST', '/tasks/' + paused + '/pause', { baseVersion: 0 }, true)
-  await read('POST', '/tasks/' + cancelled + '/cancel', { baseVersion: 0 }, true)
-  const pause = await read<{ previewBasis: string }>('POST', '/goals/' + goalId + '/pause/preview', { baseVersion: 0 })
-  await read('POST', '/goals/' + goalId + '/pause', { baseVersion: 0, previewBasis: pause.previewBasis })
-  const initial = await replace([item(independent)])
-  await completeTask(read, completed, 0)
-  const initialRead = await read<DraftVO>('GET', draftPath, undefined, true)
-  const repeated = await replace([item(independent)], initialRead)
-  const draft = repeated.body.data as DraftVO
-  const rejected = []
-  for (const id of [paused, cancelled, completed, pausedChild, cancelledChild, attached]) {
-    const rejectedStatus = await replace([item(id)], draft)
-    rejected.push([rejectedStatus.status, rejectedStatus.body.code, conflicts(rejectedStatus.body.schedulingConflicts)])
-  }
-  const mcpReplace = async (entries: ReturnType<typeof item>[], current: DraftVO) => {
-    const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
-    try {
-      await client.connect(new StdioClientTransport({
-        command: process.execPath,
-        args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
-        env: { PLANLOOM_HOME: service.home },
-      }))
-      const result = await client.callTool({ name: 'replace_draft', arguments: {
-        businessDate: date, draftId: current.draftId, baseDraftVersion: current.draftVersion,
-        aiSummary: null, items: entries, unscheduledTasks: [],
-      } })
-      return result.structuredContent as { status?: number; code?: string; outcome?: string;
-        schedulingConflicts?: SchedulingConflictVO[]; data?: DraftVO }
-    } finally {
-      await client.close()
-    }
-  }
-  const sameDay = await mcpReplace([item(prerequisite), item(downstream, '11:10', '12:00')], draft)
-  const lockedFromMcp = await mcpReplace([item(downstream)], draft)
-  const original = await read<DraftVO>('GET', draftPath)
-  const shortBreak = await replace([item(prerequisite), item(independent, '11:05', '12:00')], draft)
-  const itemsPath = '/drafts/' + draft.draftId + '/items'
-  const { aiReason: _reason, ...downstreamItem } = item(downstream)
-  const placement = { ...downstreamItem, timeRange: range('11:10', '12:00'), baseDraftVersion: draft.draftVersion }
-  const lockedAdd = await send('POST', itemsPath, placement)
-  expect(JSON.stringify([lockedAdd.status, lockedAdd.body.code,
-    (lockedAdd.body.schedulingConflicts ?? []).map((row: SchedulingConflictVO) => row.dependency?.taskName),
-  ], null, 2) + '\n').toMatchSnapshot('draft-task-locked-add.json')
-  await completeTask(read, prerequisite, 0)
-  const added = await send('POST', itemsPath, placement)
-  const saved = added.body.data as DraftVO
-  const downstreamPath = itemsPath + '/' + saved.items.find(row => row.task?.taskId === downstream)!.planItemId
-  const undo = '/tasks/' + prerequisite + '/undo-completion'
-  const undoPreview = await read<{ previewBasis: string }>('POST', undo + '/preview', { baseVersion: 1 })
-  await read('POST', undo, { baseVersion: 1, previewBasis: undoPreview.previewBasis })
-  const cancelledPrerequisite = await send('POST', '/tasks/' + prerequisite + '/cancel', { baseVersion: 2 }, true)
-  const edited = await send('PATCH', downstreamPath, { baseDraftVersion: saved.draftVersion, timeRange: range('11:20', '12:00') })
-  const cancelledRead = await read<DraftVO>('GET', draftPath, undefined, true)
-  await page.goto(service.url + '/day/' + date + '/draft')
-  const dependencyLabel = await page.getByText('前置 · 依赖已取消', { exact: true }).textContent()
-  await read('POST', '/tasks/' + prerequisite + '/restore', { baseVersion: 3 }, true)
-  await completeTask(read, prerequisite, 4)
-  const satisfied = await read<DraftVO>('GET', draftPath, undefined, true)
-  const pausedEdit = await send('PATCH', downstreamPath, {
-    baseDraftVersion: satisfied.draftVersion, taskId: paused,
-  })
-  const pausedDraft = pausedEdit.body.data as DraftVO
-  await page.goto(service.url + '/day/' + date + '/draft')
-  const reason = await page.getByText('任务已暂停', { exact: true }).textContent()
-  await page.getByRole('button', { name: '修改暂停的父任务', exact: true }).click()
-  const edit = page.getByRole('dialog', { name: '编辑计划项' })
-  await edit.getByRole('combobox', { name: '关联任务', exact: true }).locator('option[value="' + downstream + '"]').waitFor({ state: 'attached' })
-  await edit.getByRole('combobox', { name: '关联任务', exact: true }).selectOption(downstream)
-  await edit.getByRole('button', { name: '保存', exact: true }).click()
-  await edit.waitFor({ state: 'hidden' })
-  const updated = await read<DraftVO>('GET', draftPath, undefined, true)
-  const accepted = await mcpReplace([item(downstream)], updated)
-  const acceptedRead = await read<DraftVO>('GET', draftPath)
-  expect(JSON.stringify({
-    initial: [initial.status, repeated.status, initialRead.items[0].kind, initialRead.items[0].title,
-      initialRead.items[0].task?.goalPath, conflicts(initialRead.schedulingConflicts)],
-    rejected,
-    dependent: [sameDay.status, sameDay.code, conflicts(sameDay.schedulingConflicts ?? [])],
-    fromMcp: {
-      blocked: [lockedFromMcp.status, lockedFromMcp.code, conflicts(lockedFromMcp.schedulingConflicts ?? [])],
-      unchanged: [original.draftVersion === draft.draftVersion, original.items.map(row => row.title)],
-      accepted: [accepted.outcome, accepted.data?.items.map(row => row.title), acceptedRead.items.map(row => row.title)],
-    },
-    shortBreak: [shortBreak.status, shortBreak.body.code, shortBreak.body.schedulingConflicts[0].missingBreak],
-    webSaved: [added.status, conflicts(saved.schedulingConflicts)],
-    webEdited: [cancelledPrerequisite.status, edited.status, edited.body.code, cancelledRead.draftVersion === saved.draftVersion,
-      conflicts(edited.body.schedulingConflicts), conflicts(cancelledRead.schedulingConflicts), dependencyLabel],
-    completedPrerequisite: conflicts(satisfied.schedulingConflicts),
-    relinked: [pausedEdit.status, conflicts(pausedDraft.schedulingConflicts), reason, updated.items[1].title],
-  }, null, 2) + '\n').toMatchSnapshot('draft-task-http.json')
-})
-
-test('发布按当前任务状态和实际前置完成重新校验，并保留任务身份', async ({ page, service }) => {
-  const { read, send, task, item, replace, configureSchedule } = await session(page, service)
-  await configureSchedule()
-  const prerequisite = await task('发布前置')
-  const first = await task('发布后续', { dependencies: [{ dependsOnTaskId: prerequisite }] })
-  const added = await replace([])
-  const base = added.body.data as DraftVO
-  const { aiReason: _reason, ...fields } = item(first)
-  await completeTask(read, prerequisite, 0)
-  const draft = await read<DraftVO>('POST', '/drafts/' + base.draftId + '/items', {
-    ...fields, baseDraftVersion: base.draftVersion,
-  })
-  const plan = '/days/' + date
-  const history = plan + '/plan-versions'
-  const undo = '/tasks/' + prerequisite + '/undo-completion'
-  const preview = await read<{ previewBasis: string }>('POST', undo + '/preview', { baseVersion: 1 })
-  await read('POST', undo, { baseVersion: 1, previewBasis: preview.previewBasis })
-  const publish = () => send('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
-  const attempts = []
-  for (const [action, baseVersion] of [['pause', 0], ['cancel', 2]] as const) {
-    await read('POST', '/tasks/' + first + '/' + action, { baseVersion }, true)
-    const failed = await publish()
-    const versions = await read<PlanVersionPageVO>('GET', history)
-    attempts.push([failed.status, failed.body.code,
-      failed.body.schedulingConflicts.map((row: SchedulingConflictVO) =>
-        [row.type, row.notSchedulable?.reason ?? row.dependency?.taskName]),
-      versions.items.length])
-    await read('POST', '/tasks/' + first + (action === 'pause' ? '/resume' : '/restore'), { baseVersion: baseVersion + 1 }, true)
-  }
-  const unmet = await publish()
-  await completeTask(read, prerequisite, 2)
-  const published = await publish()
-  const current = await read<DayPlanVO>('GET', plan)
-  const versions = await read<PlanVersionPageVO>('GET', history)
-  const entry = (row: { kind: string; planItemId: string; title: string; task?: { taskId: string } }) =>
-    [row.kind, row.title, row.task?.taskId === first, row.planItemId === draft.items[0]?.planItemId]
-  expect(JSON.stringify({
-    attempts,
-    unmet: [unmet.status, unmet.body.code, unmet.body.schedulingConflicts?.map((row: SchedulingConflictVO) => row.type)],
-    published: published.status,
-    current: current.items.map(entry),
-    versions: versions.items.map(version => [version.versionNo, version.origin, version.items.map(entry)]),
-  }, null, 2) + '\n').toMatchSnapshot('published-task-http.json')
-})
-
 test('正式计划新增并移动任务，保留各版任务身份、排程冲突与来源', async ({ page, service }) => {
-  const { read, send, task, item, replace, configureSchedule } = await session(page, service)
+  const { read, send, task, item, configureSchedule } = await session(page, service)
   await configureSchedule()
   const first = await task('正式首项')
   const second = await task('正式新增的任务')
-  const draft = (await replace([item(first)])).body.data as DraftVO
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  await read('POST', createPath, { items: [item(first)] }, true)
   const plan = '/days/' + date
   const base = await read<DayPlanVO>('GET', plan)
   await read('POST', '/tasks/' + second + '/pause', { baseVersion: 0 }, true)
@@ -260,15 +102,14 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
   }, null, 2) + '\n').toMatchSnapshot('formal-task-http.json')
 })
 
-test('正式计划拒绝新增和改排锁定任务，保留已发布的原安排', async ({ page, service }, info) => {
-  const { read, send, task, item, replace, configureSchedule } = await session(page, service)
+test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({ page, service }, info) => {
+  const { read, send, task, item, configureSchedule } = await session(page, service)
   await configureSchedule()
   const prerequisite = await task('准备简历')
   const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite }] })
   const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite }] })
   await completeTask(read, prerequisite, 0)
-  const draft = (await replace([item(placed)])).body.data as DraftVO
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  await read('POST', createPath, { items: [item(placed)] }, true)
   const plan = '/days/' + date
   const original = await read<DayPlanVO>('GET', plan)
   const undo = '/tasks/' + prerequisite + '/undo-completion'
@@ -315,9 +156,9 @@ test('正式计划拒绝新增和改排锁定任务，保留已发布的原安�
   }, null, 2) + '\n').toMatchSnapshot('formal-plan-dependency-lock.json')
 })
 
-async function publishTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
-  captureMixedDraft?: () => Promise<void>) {
-  const { read, task, item, replace, study, practice, tags, configureSchedule } = await session(page, service)
+async function saveTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
+  includeReview = false) {
+  const { read, task, item, study, practice, tags, configureSchedule } = await session(page, service)
   const tag = (name: string) => tags.find(value => value.name === name)!.activityTagId
   await configureSchedule([
     { start: '04:00', end: '08:30', activityTagId: tag('睡眠') },
@@ -357,7 +198,7 @@ async function publishTaskBoard(page: Page, service: Parameters<typeof session>[
     await attributed('算法练习：二叉树遍历', '19:00', '20:30', study, phase('prep')),
   ]
   const reviewItems = []
-  if (captureMixedDraft) {
+  if (includeReview) {
     const source = await task('Redis 持久化', { needsReview: true, activityTagId: tag('复习') })
     const path = '/tasks/' + source + '/complete'
     const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
@@ -365,11 +206,7 @@ async function publishTaskBoard(page: Page, service: Parameters<typeof session>[
     reviewItems.push({ ...item(source, '08:30', '09:20'), activityTagId: tag('复习'),
       kind: 'REVIEW', review: { reviewSequenceId: done.reviewSequenceId, round: 1 } })
   }
-  const response = await replace([...browserRows, ...reviewItems])
-  if (response.status !== 201) throw new Error(JSON.stringify(response.body))
-  const draft = response.body.data as DraftVO
-  if (captureMixedDraft) await captureMixedDraft()
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  await read('POST', createPath, { items: [...browserRows, ...reviewItems] }, true)
 
   return { read, task, study, taskId: selected.taskId }
 }
@@ -378,7 +215,7 @@ const futureTaskReason = '11月16日 估计进度 40%，执行位置「讲到 MV
 const todayTaskReason = '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。'
 
 test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }) => {
-  const { task, study, taskId } = await publishTaskBoard(page, service, futureTaskReason)
+  const { task, study, taskId } = await saveTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   const heading = page.locator('.day-compact-heading h2')
@@ -452,7 +289,7 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
 for (const state of ['future', 'today'] as const) {
   test('日计划详情右栏 · ' + state, async ({ page, service }) => {
     const future = state === 'future'
-    const { read, taskId } = await publishTaskBoard(page, service, future ? futureTaskReason : todayTaskReason)
+    const { read, taskId } = await saveTaskBoard(page, service, future ? futureTaskReason : todayTaskReason)
     if (!future) await service.setClock(date + 'T06:20:00Z')
     const latest = async () => (await read<DayPlanVO>('GET', '/days/' + date))
       .items.find(entry => entry.task?.taskId === taskId)!
@@ -490,154 +327,8 @@ for (const state of ['future', 'today'] as const) {
   })
 }
 
-test('未配置作息仍可在草稿加入两项任务并显示发布阻断', async ({ page, service }) => {
-  const { read, task, replace, practice } = await session(page, service)
-  const goal = await read<{ goal: { goal: { goalId: string } }; idMappings: { clientRef: string; id: string }[] }>(
-    'POST', '/goals', {
-      name: 'Java 后端', phases: [{ clientRef: 'project', name: '项目实践' }, { clientRef: 'prep', name: '面试准备' }],
-    }, true)
-  const phase = (key: string) => goal.idMappings.find(row => row.clientRef === key)!.id
-  const goalId = goal.goal.goal.goalId
-  const first = await task('实现订单查询接口', { attributions: [{ goalId, phaseId: phase('project') }], activityTagId: practice })
-  const second = await task('刷 MySQL 面试题', { attributions: [{ goalId, phaseId: phase('prep') }] })
-  const switchProposal = await read<{ pendingChangeId: string }>('POST', '/goals/' + goalId + '/phase-switches', {
-    baseVersion: 0, startPhaseIds: [phase('project'), phase('prep')], completePhaseIds: [],
-  }, true)
-  await read('POST', '/pending-changes/' + switchProposal.pendingChangeId + '/confirm')
-  const omitted = await Promise.all(['算法练习：二叉树遍历', '编写订单服务单元测试', 'Docker 入门：网络与数据卷'].map(name => task(name)))
-  const created = await replace([], undefined, omitted.map(taskId => ({ taskId, reason: '作息未配置' })))
-  if (created.status !== 201) throw new Error(JSON.stringify(created.body))
-  await service.setClock('2026-11-16T13:11:00Z')
-  await page.goto(service.url + '/day/' + date + '/draft')
-  for (const row of [
-    { id: first, title: '实现订单查询接口', start: '09:30', end: '11:00' },
-    { id: second, title: '刷 MySQL 面试题', start: '11:10', end: '12:00' },
-  ]) {
-    await page.getByRole('button', { name: '新增计划项', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: '新增计划项' })
-    await dialog.getByRole('combobox', { name: '任务', exact: true }).locator('option[value="' + row.id + '"]').waitFor({ state: 'attached' })
-    await dialog.getByRole('combobox', { name: '任务', exact: true }).selectOption(row.id)
-    await dialog.getByLabel('开始时刻').fill(date + 'T' + row.start)
-    await dialog.getByLabel('结束时刻').fill(date + 'T' + row.end)
-    await dialog.getByRole('button', { name: '新增', exact: true }).click()
-    await dialog.waitFor({ state: 'hidden' })
-    await page.getByRole('button', { name: row.title, exact: true }).waitFor()
-  }
-  const sample = []
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-    await page.setViewportSize(viewport)
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    sample.push({
-      viewport,
-      horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-      blocked: await page.getByRole('button', { name: '发布为正式计划', exact: true }).isDisabled(),
-      items: await page.locator('.day-item-title').allTextContents(),
-      goalPaths: await page.locator('.day-item-title + small').allTextContents(),
-      publishReason: await page.locator('.draft-publish-conflict').textContent(),
-      conflicts: await page.locator('[data-task-conflict] > div').allTextContents(),
-      unscheduled: await page.getByText('未安排的任务（3）', { exact: true }).textContent(),
-    })
-  }
-  expect(JSON.stringify(sample, null, 2) + '\n').toMatchSnapshot('draft-task-unconfigured.json')
-})
-
-test('Web 与 MCP 在草稿保存同轮复习时段，失效后显示排程冲突', async ({ page, service }) => {
-  const { send, read, task, replace, study, configureSchedule } = await session(page, service)
-  await configureSchedule()
-  const parent = await task('父任务')
-  const source = await task('刷 MySQL 面试题', { parentTaskId: parent, needsReview: true })
-  const mismatch = await task('其它任务')
-  const path = '/tasks/' + source + '/complete'
-  const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
-  const done = await read<{ reviewSequenceId: string }>('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
-  const review = { reviewSequenceId: done.reviewSequenceId, round: 1 }
-  const initial = (await replace([])).body.data as DraftVO
-  const itemsPath = '/drafts/' + initial.draftId + '/items'
-  function item(start: string, end: string) {
-    return { kind: 'REVIEW', review, taskId: source, activityTagId: study, timeRange: range(start, end) }
-  }
-  const valid = item('09:30', '10:00')
-  const notCurrent = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, review: { ...review, round: 2 } })
-  const crossDate = await send('POST', itemsPath, {
-    ...valid, baseDraftVersion: 0, timeRange: { ...valid.timeRange, end: { local: '2026-11-18T04:30' } },
-  })
-  const wrongTask = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, taskId: mismatch })
-  const wrongKind = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0, kind: 'TASK' })
-  const first = await send('POST', itemsPath, { ...valid, baseDraftVersion: 0 })
-  if (first.status !== 201) throw new Error(JSON.stringify(first.body))
-  const saved = first.body.data as DraftVO
-  const second = await send('PUT', draftPath, {
-    draftId: saved.draftId, baseDraftVersion: saved.draftVersion, aiSummary: null, unscheduledTasks: [],
-    items: [
-      { ...valid, planItemId: saved.items[0].planItemId, aiReason: null },
-      { ...item('10:10', '10:50'), aiReason: null },
-    ],
-  }, true)
-  if (second.status !== 200) throw new Error(JSON.stringify(second.body))
-  const all = await read<DraftVO>('GET', draftPath)
-  const brief = (draft: DraftVO) => draft.items.map(row => ({
-    kind: row.kind, title: row.title, minutes: row.plannedMinutes, sameRound: row.review?.reviewSequenceId === review.reviewSequenceId,
-    round: row.review?.round, dueDate: row.review?.dueDate,
-  }))
-  const playwright = []
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
-    await page.setViewportSize(viewport)
-    await page.goto(service.url + '/day/' + date + '/draft')
-    await page.getByRole('heading', { name: '到期复习' }).waitFor()
-    await page.evaluate(() => document.fonts.ready)
-    playwright.push({ width: viewport.width,
-      overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
-  }
-  const dueColors = () => page.locator('.draft-due-rounds small').evaluateAll(nodes =>
-    nodes.map(node => getComputedStyle(node).color))
-  async function observeDueColors() {
-    const observations = []
-    for (const width of [390, 1440, 1366]) {
-      await page.setViewportSize({ width, height: 900 })
-      const compared = await page.locator('.draft-due-rounds small').evaluateAll(nodes => nodes.map(node => {
-        const text = node.textContent!.trim()
-        const expected = document.createElement('span')
-        expected.style.color = 'var(--color-muted-foreground)'
-        node.append(expected)
-        const matchesToken = getComputedStyle(node).color === getComputedStyle(expected).color
-        expected.remove()
-        return [text.includes('不可排程') ? 'blocked' : 'due', matchesToken]
-      }))
-      observations.push({ width, compared })
-    }
-    return observations
-  }
-  const eligibleColors = await dueColors()
-  const eligibleWidths = await observeDueColors()
-  await page.getByRole('button', { name: '新增计划项', exact: true }).click()
-  const form = page.getByRole('dialog', { name: '新增计划项' })
-  await form.getByRole('radio', { name: /到期复习/ }).check()
-  await form.getByRole('combobox', { name: '复习轮次' }).selectOption(review.reviewSequenceId)
-  await form.getByRole('combobox', { name: '活动标签' }).selectOption(study)
-  await form.getByLabel('开始时刻').fill(date + 'T11:00')
-  await form.getByLabel('结束时刻').fill(date + 'T11:15')
-  await form.getByRole('button', { name: '新增', exact: true }).click()
-  await form.waitFor({ state: 'hidden' })
-  await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 }, true)
-  const blocked = await read<DraftVO>('GET', draftPath)
-  await page.reload()
-  await page.getByText('上级任务已暂停或已取消', { exact: true }).first().waitFor()
-  await page.locator('.draft-due-rounds small').filter({ hasText: '不可排程' }).waitFor()
-  expect(JSON.stringify({ eligible: eligibleColors, blocked: await dueColors() }) + '\n')
-    .toMatchSnapshot('draft-due-rounds-colors.json')
-  expect(JSON.stringify({ eligible: eligibleWidths, blocked: await observeDueColors() }) + '\n')
-    .toMatchSnapshot('draft-due-rounds-viewport-colors.json')
-  const results = [notCurrent, crossDate, wrongTask, wrongKind]
-  expect(JSON.stringify({
-    web: brief(saved), mcp: brief(all), errors: results.map(row => [row.status, row.body.code]),
-    blocked: blocked.schedulingConflicts.map(row => [row.type, row.notSchedulable?.reason]),
-    uiCount: await page.locator('.day-item-title').filter({ hasText: '刷 MySQL 面试题' }).count(),
-    layout: playwright.map(({ width, overflow }) => ({ width, overflow })),
-  }, null, 2) + '\n').toMatchSnapshot('s3-review-draft.json')
-})
-
-test('正式复习计划重新校验发布、保留计划快照并能记录执行', async ({ page, service }) => {
-  const { send, read, task, item, replace, study, configureSchedule } = await session(page, service)
+test('正式首版校验复习资格、保留计划快照并能记录执行', async ({ page, service }) => {
+  const { send, read, task, item, study, configureSchedule } = await session(page, service)
   await configureSchedule()
   const parent = await task('上级任务')
   const source = await task('MySQL 索引原理', {
@@ -647,15 +338,11 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   const preview = await read<{ previewBasis: string }>('POST', path + '/preview', { baseVersion: 0 })
   const done = await read<{ reviewSequenceId: string }>('POST', path, { baseVersion: 0, previewBasis: preview.previewBasis })
   const review = { reviewSequenceId: done.reviewSequenceId, round: 1 }
-  const draft = (await send('PUT', draftPath, {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-    items: [{ ...item(source, '09:30', '10:00'), kind: 'REVIEW', review }],
-  }, true)).body.data as DraftVO
+  const input = { items: [{ ...item(source, '09:30', '10:00'), kind: 'REVIEW', review }] }
   await read('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 }, true)
-  const publish = '/drafts/' + draft.draftId + '/publish'
-  const rejected = await send('POST', publish, { baseDraftVersion: draft.draftVersion })
+  const rejected = await send('POST', createPath, input, true)
   await read('POST', '/tasks/' + parent + '/resume', { baseVersion: 1 }, true)
-  await read('POST', publish, { baseDraftVersion: draft.draftVersion })
+  await read('POST', createPath, input, true)
   const plan = '/days/' + date
   const original = (await read<DayPlanVO>('GET', plan)).items[0]
   if (!original.review) throw new Error('正式计划没有读重复习轮次')
@@ -700,9 +387,9 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
     completionCriteria: original.review.completionCriteria,
     sameDayItems: added.review?.roundPlanItems.length,
   }
-  const sourceConflicts = rejected.body.schedulingConflicts as SchedulingConflictVO[]
+  const sourceConflicts = (rejected.body.schedulingConflicts ?? []) as SchedulingConflictVO[]
   expect(JSON.stringify({
-    publication: [rejected.status, rejected.body.code, sourceConflicts.map(row => row.notSchedulable?.reason)],
+    firstVersionRejection: [rejected.status, rejected.body.code, sourceConflicts.map(row => row.notSchedulable?.reason)],
     detail, formalWarning: blocked.schedulingConflicts.map(row => row.notSchedulable?.reason), warning,
     changes: versions.items.map(version => ({
       version: version.versionNo, changes: version.changes.map(row => row.kind),
@@ -714,26 +401,22 @@ test('正式复习计划重新校验发布、保留计划快照并能记录执�
   }, null, 2) + '\n').toMatchSnapshot('s3-formal-review-items.json')
 })
 
-test('混合任务和复习的正式计划及草稿在两个视口可读', async ({ page, service }) => {
-  const records = []
+test('混合任务和复习的正式计划在两个视口可读', async ({ page, service }) => {
+  const records: { width: number; overflow: number }[] = []
   const sizes = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
-  async function capture(kind: '草稿' | '正式计划') {
+  async function capture() {
     for (const viewport of sizes) {
       await page.setViewportSize(viewport)
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.evaluate(() => document.fonts.ready)
-      records.push({ kind, width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
+      records.push({ width: viewport.width, overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) })
     }
   }
-  await publishTaskBoard(page, service, futureTaskReason, async () => {
-    await page.goto(service.url + '/day/' + date + '/draft')
-    await page.getByRole('button', { name: 'Redis 持久化', exact: true }).waitFor()
-    await capture('草稿')
-  })
+  await saveTaskBoard(page, service, futureTaskReason, true)
   await page.goto(service.url + '/day/' + date)
   await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
   await page.getByRole('heading', { name: '刷 MySQL 面试题', exact: true }).waitFor()
-  await capture('正式计划')
+  await capture()
   expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
 })
 
@@ -749,14 +432,12 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   const sequence = '/review-sequences/' + reviewSequenceId
   const route = (round: number) => sequence + '/rounds/' + round + '/pass'
   const review = (round: number) => ({ reviewSequenceId, round })
-  const { body: { data: draft } } = await send('PUT', draftPath, {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await read('POST', createPath, {
     items: [
       { ...item(taskId, '09:30', '10:00'), kind: 'REVIEW', review: review(1) },
       { ...item(taskId, '10:10', '10:30'), kind: 'REVIEW', review: review(1) },
     ],
   }, true)
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
   const layout = []
   async function capture(label: string) {
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -884,14 +565,12 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   const eventual = await make('准备重做第五轮')
   const abandoned = await make('误确认任务完成')
   const passRoute = (seq: string, round: number) => '/review-sequences/' + seq + '/rounds/' + round + '/pass'
-  const { body: { data: draft } } = await send('PUT', draftPath, {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await read('POST', createPath, {
     items: [
       { ...item(scheduled.id, '08:00', '08:20'), activityTagId: reviewTag, kind: 'REVIEW', review: { reviewSequenceId: scheduled.seq, round: 1 } },
       { ...item(scheduled.id, '08:30', '09:20'), activityTagId: reviewTag, kind: 'REVIEW', review: { reviewSequenceId: scheduled.seq, round: 1 } },
     ],
   }, true)
-  await read('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
   await service.setClock('2026-11-17T02:05:00Z')
   const plan = '/days/' + date
   const carrier = (await read<DayPlanVO>('GET', plan)).items[0]
@@ -1018,20 +697,11 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   const { previewBasis } = await read<{ previewBasis: string }>('POST', complete + '/preview', { baseVersion: 0 })
   const { reviewSequenceId } = await read<{ reviewSequenceId: string }>('POST', complete, { baseVersion: 0, previewBasis })
   const review = { reviewSequenceId, round: 1 }
-  const draftResult = await send('PUT', draftPath, {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  const created = await send('POST', createPath, {
     items: [{ ...item(taskId, '09:30', '10:00'), kind: 'REVIEW', review }],
   }, true)
-  if (draftResult.status >= 400) throw new Error(JSON.stringify(draftResult))
-  const draft = draftResult.body.data as DraftVO
-
+  if (created.status >= 400) throw new Error(JSON.stringify(created))
   const route = service.url + '/day/' + date
-  await page.goto(route + '/draft')
-  const draftTitle = await page.getByText('S3 联验：讲清索引选择', { exact: true }).first().innerText()
-  await page.getByRole('button', { name: '发布为正式计划', exact: true }).click()
-  await page.getByRole('button', { name: '确认发布', exact: true }).click()
-  await page.waitForURL('**/day/' + date)
-
   const day = '/days/' + date
   const formal = await read<DayPlanVO>('GET', day)
   const planItem = formal.items[0]
@@ -1115,8 +785,7 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   expect(JSON.stringify({
     isolated: [preflight.pid === service.pid, preflight.status === 'UP', health.pid === service.pid,
       health.status === 'UP', space.location.path === service.workspace, space.appDirectory.path === service.home],
-    draft: [draftResult.status, draft.businessDate, draft.items[0].kind, draftTitle],
-    published: [formal.formalPlan?.versionNo, planItem.kind, planItem.review?.round],
+    formal: [created.status, formal.day.businessDate, formal.formalPlan?.versionNo, planItem.title, planItem.kind, planItem.review?.round],
     execution: [webExecution.segments.length, webExecution.actualSeconds, webExecution.disposition?.kind,
       JSON.stringify(webExecution) === JSON.stringify(mcpExecution)],
     review: [checkedWeb.summary.plannedMinutes, checkedWeb.summary.plannedActualSeconds,

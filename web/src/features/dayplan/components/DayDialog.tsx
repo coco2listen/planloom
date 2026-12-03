@@ -342,8 +342,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     return () => document.removeEventListener('selectionchange', rememberFocusedField, true);
   }, [action.editorDraft]);
   useOnServiceRecovery(() => { if (uncertain && !readBack) void readLatest(); });
-  const draftChanged = problem?.code === 'DRAFT_CHANGED' || problem?.code === 'SCHEDULING_CONFLICTS_UNRESOLVED'
-    || problem?.code === 'SCHEDULE_NOT_CONFIGURED';
   const overlaps = [...(problem?.segmentConflicts ?? [])].sort((a, b) => Number(b.state === 'RUNNING') - Number(a.state === 'RUNNING'));
   function rememberSelection(target: EventTarget) {
     const editor = action.editorDraft;
@@ -444,9 +442,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
           {readBack ? '已读取，可手动重试' : '读取最新结果'}
         </button>}
-        {draftChanged && <button type="button" className="day-link" disabled={saving} onClick={() => {
-          void readLatest().then((success) => { if (success) close(); });
-        }}>重新审核</button>}
       </section>}
       {segmentOverlap && action.variant === 'activity-create' &&
         <small className="muted">修正结束时刻或停止计时后，再次保存时会重新校验本次时段。停止计时不会让重叠自动消除。</small>}
@@ -460,7 +455,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
           aria-disabled={saving || undefined}
-          disabled={!saving && (blocked || timerReplayRejected || (!!retry.current && !readBack) || draftChanged || !!problem?.versionConflict)}>
+          disabled={!saving && (blocked || timerReplayRejected || (!!retry.current && !readBack) || !!problem?.versionConflict)}>
           {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>

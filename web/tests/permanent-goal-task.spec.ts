@@ -181,10 +181,10 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     })),
   };
   await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
-  await data('PUT', '/days/' + tomorrow + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, items: [],
-    unscheduledTasks: [{ taskId, reason: '等待安排执行' }],
-  }, mcp);
+  await data('POST', '/days/' + tomorrow + '/plan', { items: [{
+    kind: 'TASK', taskId, activityTagId, aiReason: null,
+    timeRange: { start: { local: tomorrow + 'T09:00' }, end: { local: tomorrow + 'T10:00' } },
+  }] }, mcp);
   await service.setClock('2026-11-19T05:00:00Z');
   const activity = await data('POST', '/days/' + today + '/unplanned-activities', {
     name: '已有时段的活动', activityTagId, taskId,

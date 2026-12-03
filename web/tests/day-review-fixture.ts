@@ -58,13 +58,9 @@ export function seedReviewBoards(database: string) {
     ] as const) {
       const day = at(date, '04:00');
       db.prepare('UPDATE business_day SET published_at = ? WHERE business_date = ?').run(day, date);
-      db.prepare("INSERT INTO operation_record VALUES (?, 'WEB', NULL, 'PUBLISH_DRAFT', ?)").run(variant, day);
-      db.prepare(`INSERT INTO draft (id, business_date, status, resolved_at, created_at, updated_at)
-        VALUES (?, ?, 'PUBLISHED', ?, ?, ?)`).run(variant, date, day, day, day);
-      db.prepare(`INSERT INTO draft_revision (id, draft_id, business_date, revision_no, operation_id, created_at)
-        VALUES (?, ?, ?, 1, ?, ?)`).run(variant, variant, date, variant, day);
-      db.prepare(`INSERT INTO day_plan (id, business_date, published_draft_revision_id, current_version_no, version,
-        published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(variant, date, variant, version, version - 1, day, day);
+      db.prepare("INSERT INTO operation_record VALUES (?, 'MCP', NULL, 'CREATE_DAY_PLAN', ?)").run(variant, day);
+      db.prepare(`INSERT INTO day_plan (id, business_date, current_version_no, version,
+        published_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`).run(variant, date, version, version - 1, day, day);
       for (const [index, [start, end]] of plan.entries()) {
         const id = variant * 10 + index + 1;
         const [status, from, to] = history[index];

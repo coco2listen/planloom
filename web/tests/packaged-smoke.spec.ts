@@ -27,7 +27,7 @@ test.describe('空规划空间的打包版首页', () => {
       status: response?.status(),
       path: new URL(page.url()).pathname,
       heading: (await heading.innerText()).replace(/\s+/g, ' ').trim(),
-      scheduleNotice: await page.getByText('作息未配置。配置作息后，Plan Tomorrow 才能排程，草稿才能发布。', { exact: true }).isVisible(),
+      scheduleNotice: await page.getByText('作息未配置。配置作息后，Plan Tomorrow 才能排程。', { exact: true }).isVisible(),
       scheduleLink: await page.getByRole('link', { name: '前往作息配置', exact: true }).getAttribute('href', { timeout: 1000 }).catch(() => null),
     }
     expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('packaged-empty-home.json')
@@ -109,4 +109,22 @@ test('隔离夹具在写入前报告测试时钟回拨', { tag: '@packaged-smoke
 
   const observed = { rejected, status: response.status(), businessDate: body.data?.currentBusinessDate }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('test-clock-rollback.json')
+})
+
+test('日计划不再提供草稿入口，旧书签可以返回日计划', async ({ page, service }) => {
+  const date = '2026-11-19'
+  await page.goto(service.url + '/day/' + date)
+  await page.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+  const draftLinks = await page.locator('a[href$="/draft"]').count()
+  await page.goto(service.url + '/day/' + date + '/draft')
+  const returnLink = page.getByRole('link', { name: '返回日计划', exact: true })
+  const returnPath = await returnLink.getAttribute('href', { timeout: 1000 }).catch(() => null)
+  const title = await page.title()
+  let reached: string | null = null
+  if (returnPath) {
+    await returnLink.click()
+    await page.getByRole('heading', { name: '19日 星期四', exact: true }).waitFor()
+    reached = new URL(page.url()).pathname
+  }
+  expect(JSON.stringify({ draftLinks, title, returnPath, reached }, null, 2) + '\n').toMatchSnapshot('retired-draft-navigation.json')
 })

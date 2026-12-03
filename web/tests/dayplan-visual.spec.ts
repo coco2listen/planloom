@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
-import type { DayPlanVO, DraftVO, ReplaceDraftDTO } from '../src/features/dayplan/types/dayplan';
+import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
 import type { SchedulePageVO } from '../src/features/schedule/types/schedule';
 import type { StatsVO } from '../src/features/stats/types/stats';
 import { goalTestSession } from './goal-detail-fixture';
@@ -23,12 +23,10 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await saveFormalSchedule(page);
   const taskName = '提前完成资料整理';
   const taskId = await createTask({ name: taskName, activityTagId });
-  const draft = await data('PUT', '/days/' + date + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  await data('POST', '/days/' + date + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T11:00' }, end: { local: date + 'T11:30' } } }],
-  }, mcp) as DraftVO;
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
+  }, mcp);
   const fetchDay = (day = date): Promise<DayPlanVO> => data('GET', '/days/' + day);
   await page.goto(service.url + '/day/' + date);
   const note = '午餐准备记录';
@@ -152,17 +150,6 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   expect(JSON.stringify(observation, null, 2) + '\n').toMatchSnapshot('dayplan-advance-execution.json');
 });
 
-async function write(page: Page, path: string, method: 'POST' | 'PUT', data: object) {
-  const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')?.value;
-  if (!csrf) throw new Error('缺少隔离浏览器 CSRF Cookie');
-  const response = await page.request.fetch(path, {
-    method, data, headers: { Origin: new URL(page.url()).origin, 'Sec-Fetch-Site': 'same-origin',
-      'X-XSRF-TOKEN': decodeURIComponent(csrf), 'Idempotency-Key': randomUUID() },
-  });
-  if (!response.ok()) throw new Error(path + ' 返回 HTTP ' + response.status() + ' ' + await response.text());
-  return (await response.json()).data;
-}
-
 async function saveFormalSchedule(page: Page, crossesBoundary = false) {
   const monday: readonly [string, string, string, boolean?][] = [
     ['04:00', '07:30', '睡眠'], ['07:30', '08:00', '用餐'], ['08:00', '09:30', '复习'],
@@ -256,174 +243,24 @@ for (const configured of [false, true]) {
   });
 }
 
-test('日计划正式视觉 · 未来日期有待审核草稿', async ({ page, service }) => {
-  await prepareWorkspace(page, service.url);
-  const mealTag = await saveFormalSchedule(page);
-  await service.setClock('2026-11-16T14:35:00Z');
-  const target = '2026-11-17';
-  const range = (from: string, to: string) => ({ start: { local: target + 'T' + from }, end: { local: target + 'T' + to } });
-  const input: ReplaceDraftDTO = {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
-    items: [
-      { kind: 'LIFE', activityTagId: mealTag, timeRange: range('18:00', '18:20'), aiReason: null },
-      { kind: 'LIFE', activityTagId: mealTag, timeRange: range('18:30', '18:50'), aiReason: null },
-    ],
-  };
-  const created = await fetch(service.url + '/api/days/' + target + '/draft', {
-    method: 'PUT',
-    headers: {
-      'Authorization': 'Bearer ' + await service.mcpToken(), 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID(),
-    },
-    body: JSON.stringify(input),
-  });
-  if (!created.ok) throw new Error('构造正式草稿入口返回 HTTP ' + created.status + ' ' + await created.text());
-  const { data: draft }: { data: DraftVO } = await created.json();
-  await service.setClock('2026-11-16T14:36:00Z');
-  await page.goto(service.url + '/day/' + target);
-  await page.getByRole('heading', { name: '17日 星期二' }).waitFor();
-  const moved = await page.evaluate(async ({ draft, changedTime }) => {
-    const csrf = document.cookie.split('; ').find(entry => entry.startsWith('XSRF-TOKEN='))?.slice(11) ?? '';
-    const response = await fetch('/api/drafts/' + draft.draftId + '/items/' + draft.items[1].planItemId, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-XSRF-TOKEN': decodeURIComponent(csrf),
-      },
-      body: JSON.stringify({ baseDraftVersion: draft.draftVersion, timeRange: changedTime }),
-    });
-    if (!response.ok) throw new Error('移动草稿项返回 HTTP ' + response.status + ' ' + await response.text());
-    return response.status;
-  }, { draft, changedTime: range('18:10', '18:30') });
-  await page.reload();
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).waitFor();
-  await page.getByText('存在 1 项排程冲突，解决后才能发布').waitFor();
-  const plan: DayPlanVO = await page.evaluate(async () => (await fetch('/api/days/' + location.pathname.split('/').pop()).then(res => res.json())).data);
-  const viewport = await measure(page);
-  const calendarButton = page.getByRole('button', { name: '打开日期选择器', exact: true });
-  const calendar = page.getByRole('dialog', { name: '选择业务日期', exact: true });
-  await calendarButton.press('Enter');
-  await calendar.waitFor();
-  await page.keyboard.press('Escape');
-  await calendar.waitFor({ state: 'hidden' });
-  const focusReturned = await calendarButton.evaluate(element => element === document.activeElement);
-  async function choosePreviousDay(destination: string) {
-    await calendarButton.press('Enter');
-    await calendar.waitFor();
-    await page.keyboard.press('ArrowLeft');
-    await page.keyboard.press('Enter');
-    await page.waitForURL('**' + destination);
-    await calendarButton.waitFor();
-    return new URL(page.url()).pathname;
-  }
-  const planDate = await choosePreviousDay('/day/2026-11-16');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: '后一天', exact: true }).click();
-  await page.waitForURL('**/day/' + target);
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).click();
-  await page.waitForURL('**/day/' + target + '/draft');
-  await calendarButton.press('Enter');
-  await calendar.getByRole('textbox', { name: '输入业务日期（年-月-日）' }).fill('2026-11-16');
-  await page.waitForURL('**/day/2026-11-16/draft');
-  const draftDate = new URL(page.url()).pathname;
-  await page.evaluate(() => history.back());
-  await page.waitForURL('**/day/' + target + '/draft');
-  const publish = page.getByRole('button', { name: '发布草稿', exact: true });
-  const reason = page.getByRole('button', { name: '1 项排程冲突', exact: true });
-  await reason.waitFor();
-  const blocked = await publish.isDisabled();
-  const inFirstViewport = await reason.evaluate(element => {
-    const box = element.getBoundingClientRect();
-    return box.top >= 0 && box.bottom <= innerHeight;
-  });
-  const conflictId = await page.evaluate(async date => {
-    const response = await fetch('/api/days/' + date + '/draft');
-    return (await response.json()).data.schedulingConflicts[0].planItemIds[0] as string;
-  }, target);
-  await reason.press('Enter');
-  const focusedConflict = await page.evaluate(id => document.activeElement?.closest('article')?.id === 'draft-' + id, conflictId);
-  const conflictRow = page.locator('#draft-' + conflictId);
-  const conflictType = conflictRow.getByRole('button', { name: '计划时段重叠', exact: true });
-  const detailTarget = await conflictType.getAttribute('aria-controls');
-  await conflictType.click();
-  const fullConflict = await page.locator('#' + detailTarget).textContent();
-  await conflictRow.getByRole('button', { name: /^修改/ }).click();
-  const editor = page.getByRole('dialog', { name: '修改草稿计划项' });
-  const start = editor.getByLabel('开始时刻');
-  await start.fill(target + 'T18:01');
-  await page.evaluate(() => window.scrollTo(0, 0));
-  const backgroundDate = await page.locator('.day-plan-date-trigger').boundingBox();
-  if (!backgroundDate) throw new Error('需要可见的日期栏');
-  await page.mouse.click(backgroundDate.x + backgroundDate.width / 2, backgroundDate.y + backgroundDate.height / 2);
-  const dateWhileEditing = new URL(page.url()).pathname;
-  const retainedValue = await start.inputValue();
-  await editor.getByRole('button', { name: '取消', exact: true }).click();
-  const warning = await editor.getByRole('status').textContent();
-  const leave = page.getByRole('alertdialog', { name: '有未保存的修改' });
-  await page.evaluate(() => history.back());
-  await leave.getByRole('button', { name: '继续编辑', exact: true }).click();
-  await leave.waitFor({ state: 'hidden' });
-  await page.waitForURL('**/day/' + target + '/draft');
-  const retainedAfterBack = await start.inputValue();
-  const backDestination = new URL(page.url()).pathname;
-  await page.evaluate(() => history.forward());
-  await leave.getByRole('button', { name: '放弃并离开', exact: true }).click();
-  await page.waitForURL('**/day/2026-11-16/draft');
-  await editor.waitFor({ state: 'hidden' });
-  const forwardDestination = new URL(page.url()).pathname;
-  await page.getByRole('link', { name: '返回日计划', exact: true }).click();
-  await page.waitForURL('**/day/2026-11-16');
-  const returned = new URL(page.url()).pathname;
-  await page.goto(service.url + '/day/2026-11-16/review');
-  const reviewDate = await choosePreviousDay('/day/2026-11-15/review');
-  const result = {
-    writes: [created.status, moved],
-    date: plan.day.businessDate,
-    relation: plan.day.relation,
-    conflicts: plan.draftSummary?.unresolvedConflictCount,
-    aiRevision: plan.draftSummary?.latestAiRevision && {
-      instant: new Date(plan.draftSummary.latestAiRevision.revisionAt).toISOString(),
-      webEditedAfter: plan.draftSummary.latestAiRevision.webEditedAfter,
-    },
-    viewport,
-    datePicker: { focusReturned, planDate, draftDate, returned, reviewDate },
-    conflictShortcut: { blocked, inFirstViewport, focusedConflict, fullConflict },
-    unsavedEditor: { dateWhileEditing, retainedValue, warning, retainedAfterBack, backDestination, forwardDestination },
-  };
-  expect(JSON.stringify(result, null, 2) + '\n').toMatchSnapshot('dayplan-pending-formal.json');
-});
-
 test('生活计划项与同标签的剩余作息分开展示，桌面与窄屏共用卡片', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   const mealTag = await saveFormalSchedule(page);
   const reason = '「用餐」标签已开启纳入计划与记录，按作息安排。';
-  const input: ReplaceDraftDTO = {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  const input = {
     items: [{
       kind: 'LIFE', activityTagId: mealTag, aiReason: reason,
       timeRange: { start: { local: date + 'T12:15' }, end: { local: date + 'T12:25' } },
     }],
   };
-  const created = await fetch(service.url + '/api/days/' + date + '/draft', {
-    method: 'PUT',
+  const created = await fetch(service.url + '/api/days/' + date + '/plan', {
+    method: 'POST',
     headers: {
       'Authorization': 'Bearer ' + await service.mcpToken(), 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID(),
     },
     body: JSON.stringify(input),
   });
-  if (!created.ok) throw new Error('生活计划项草稿返回 HTTP ' + created.status + ' ' + await created.text());
-  const { data: draft }: { data: DraftVO } = await created.json();
-  await page.goto(service.url + '/day/' + date + '/draft');
-  const status = await page.evaluate(async ({ draftId, draftVersion }) => {
-    const csrf = document.cookie.split('; ').find(entry => entry.startsWith('XSRF-TOKEN='))?.slice(11) ?? '';
-    const response = await fetch('/api/drafts/' + draftId + '/publish', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), 'X-XSRF-TOKEN': decodeURIComponent(csrf),
-      },
-      body: JSON.stringify({ baseDraftVersion: draftVersion }),
-    });
-    if (!response.ok) throw new Error('发布生活计划返回 HTTP ' + response.status + ' ' + await response.text());
-    return response.status;
-  }, { draftId: draft.draftId, draftVersion: draft.draftVersion });
+  if (!created.ok) throw new Error('正式生活计划返回 HTTP ' + created.status + ' ' + await created.text());
   await service.setClock('2026-11-16T06:20:00Z');
   await page.goto(service.url + '/day/' + date);
   await page.getByRole('heading', { name: '用餐', exact: true }).waitFor();
@@ -452,7 +289,7 @@ test('生活计划项与同标签的剩余作息分开展示，桌面与窄屏�
     })));
   }
   const sample = {
-    writes: [created.status, status],
+    saveStatus: created.status,
     item: plan.items.map(item => [item.kind, item.title, item.activityTag.name, item.plannedMinutes, item.execution.status, item.aiReason]),
     viewport, layout,
   };
@@ -460,53 +297,42 @@ test('生活计划项与同标签的剩余作息分开展示，桌面与窄屏�
 });
 
 
-test('草稿与正式计划的时间轴可打开预填时段的表单', async ({ page, service }) => {
+test('正式计划的时间轴可打开预填时段的表单', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   await saveFormalSchedule(page, true);
-  const path = service.url + '/api/days/' + date + '/draft';
+  const path = service.url + '/api/days/' + date + '/plan';
   const response = await fetch(path, {
-    method: 'PUT',
+    method: 'POST',
     headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': randomUUID(),
       'Content-Type': 'application/json' },
-    body: JSON.stringify({ draftId: null, baseDraftVersion: null, aiSummary: null, items: [], unscheduledTasks: [] }),
+    body: JSON.stringify({ items: [] }),
   });
   if (!response.ok) throw new Error(path + ' 返回 HTTP ' + response.status + ' ' + await response.text());
-  const { data: draft }: { data: DraftVO } = await response.json();
-  const observations = [];
-  for (const pageKind of ['draft', 'formal']) {
-    const target = service.url + '/day/' + date;
-    if (pageKind === 'formal') {
-      await write(page, service.url + '/api/drafts/' + draft.draftId + '/publish', 'POST',
-        { baseDraftVersion: draft.draftVersion });
-    }
-    await page.goto(target + (pageKind === 'draft' ? '/draft' : ''));
-    const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
-    const slot = timeline.getByRole('button', { name: '空时段 11:00–12:00 · 学习', exact: true });
-    const label = await slot.getAttribute('aria-label');
-    const continuation = await timeline.locator(pageKind === 'draft'
-      ? '.day-track-continuations span' : '.day-timeline-continuation').allTextContents();
-    await slot.click();
-    const dialog = page.getByRole('dialog', { name: '新增计划项' });
-    const observation = {
-      page: pageKind,
-      slot: label,
-      continuation,
-      time: [await dialog.getByLabel('开始时刻').inputValue(), await dialog.getByLabel('结束时刻').inputValue()],
-      tag: await dialog.getByRole('combobox', { name: '活动标签' }).locator('option:checked').textContent(),
-      viewport: await measure(page),
-    };
-    await dialog.getByRole('radio', { name: /活动标签/ }).check();
-    await dialog.getByRole('combobox', { name: '活动标签' }).selectOption({ label: '用餐' });
-    await dialog.getByLabel('开始时刻').fill(date + 'T16:15');
-    await dialog.getByLabel('结束时刻').fill(date + 'T16:45');
-    await dialog.getByRole('button', { name: '新增', exact: true }).click();
-    const rejection = dialog.getByRole('alert');
-    await rejection.waitFor();
-    observations.push({ ...observation, fixedOccupation: await rejection.getByRole('listitem').textContent() });
-    await dialog.getByRole('button', { name: '取消', exact: true }).click();
-    await dialog.getByRole('button', { name: '放弃修改', exact: true }).click();
-  }
-  expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('dayplan-free-slot-prefill.json');
+  await page.goto(service.url + '/day/' + date);
+  const timeline = page.getByRole('complementary', { name: '业务日期时间轴' });
+  const slot = timeline.getByRole('button', { name: '空时段 11:00–12:00 · 学习', exact: true });
+  const label = await slot.getAttribute('aria-label');
+  const continuation = await timeline.locator('.day-timeline-continuation').allTextContents();
+  await slot.click();
+  const dialog = page.getByRole('dialog', { name: '新增计划项' });
+  const observation = {
+    slot: label,
+    continuation,
+    time: [await dialog.getByLabel('开始时刻').inputValue(), await dialog.getByLabel('结束时刻').inputValue()],
+    tag: await dialog.getByRole('combobox', { name: '活动标签' }).locator('option:checked').textContent(),
+    viewport: await measure(page),
+  };
+  await dialog.getByRole('radio', { name: /活动标签/ }).check();
+  await dialog.getByRole('combobox', { name: '活动标签' }).selectOption({ label: '用餐' });
+  await dialog.getByLabel('开始时刻').fill(date + 'T16:15');
+  await dialog.getByLabel('结束时刻').fill(date + 'T16:45');
+  await dialog.getByRole('button', { name: '新增', exact: true }).click();
+  const rejection = dialog.getByRole('alert');
+  await rejection.waitFor();
+  const observed = { ...observation, fixedOccupation: await rejection.getByRole('listitem').textContent() };
+  await dialog.getByRole('button', { name: '取消', exact: true }).click();
+  await dialog.getByRole('button', { name: '放弃修改', exact: true }).click();
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('dayplan-free-slot-prefill.json');
 });
 
 test('正式日计划时间轴和详情随视口切换，保留计划标题、时段分组和键盘焦点', async ({ page, service }, info) => {
@@ -533,15 +359,13 @@ test('正式日计划时间轴和详情随视口切换，保留计划标题、�
       startTime, endTime, activityTagId, fixedOccupied: Boolean(fixedOccupied),
     })), weekdayOverrides: [],
   });
-  const input: ReplaceDraftDTO = {
-    draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [],
+  const input = {
     items: [[taskId, '04:00', '04:30'], [resultId, '06:30', '07:00']].map(([taskId, start, end]) => ({
       kind: 'TASK', taskId, activityTagId: study, aiReason: null,
       timeRange: { start: { local: date + 'T' + start }, end: { local: date + 'T' + end } },
     })),
   };
-  const draft = await data('PUT', '/days/' + date + '/draft', input, mcp) as DraftVO;
-  await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
+  await data('POST', '/days/' + date + '/plan', input, mcp);
   const plan = await data('GET', '/days/' + date) as DayPlanVO;
   const firstPlan = plan.items[0];
   const formalRow = page.locator('#plan-item-' + firstPlan.planItemId);

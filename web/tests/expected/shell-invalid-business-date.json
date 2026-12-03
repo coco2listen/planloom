@@ -7,12 +7,6 @@
       "returned": "/day/2026-11-19"
     },
     {
-      "address": "/day/2026-02-30/draft",
-      "document": 200,
-      "focus": "业务日期无效",
-      "returned": "/day/2026-11-19"
-    },
-    {
       "address": "/day/2026-02-30/review",
       "document": 200,
       "focus": "业务日期无效",

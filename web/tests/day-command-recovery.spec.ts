@@ -6,11 +6,10 @@ import { test } from './isolated-server'
 
 const date = '2026-11-20'
 const target = '/days/' + date
-const draftPage = '/day/' + date + '/draft'
 const dayPage = '/day/' + date
 
-async function seedDraft(session: Awaited<ReturnType<typeof goalTestSession>>) {
-  const { data, mcp } = session
+async function preparePlan(session: Awaited<ReturnType<typeof goalTestSession>>) {
+  const { data } = session
   const meal = (await data('GET', '/activity-tags')).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'MEAL')
   if (!meal) throw new Error('隔离夹具缺少用餐标签')
   await data('PATCH', '/activity-tags/' + meal.activityTagId, { baseVersion: meal.version, includeInPlan: true })
@@ -18,11 +17,15 @@ async function seedDraft(session: Awaited<ReturnType<typeof goalTestSession>>) {
     baseSlots: [{ startTime: '12:00', endTime: '13:00', activityTagId: meal.activityTagId, fixedOccupied: false }],
     weekdayOverrides: [],
   })
-  return data('PUT', target + '/draft', {
-    draftId: null, baseDraftVersion: null, aiSummary: '按有效作息安排用餐。', unscheduledTasks: [],
+  return {
     items: [{ kind: 'LIFE', activityTagId: meal.activityTagId, aiReason: '沿用用餐时段。',
       timeRange: { start: { local: date + 'T12:00' }, end: { local: date + 'T12:10' } } }],
-  }, mcp)
+  }
+}
+
+async function seedPlan(session: Awaited<ReturnType<typeof goalTestSession>>) {
+  await session.data('POST', target + '/plan', await preparePlan(session), session.mcp)
+  return session.data('GET', target)
 }
 
 function focus(page: Page) {
@@ -32,70 +35,9 @@ function focus(page: Page) {
   })
 }
 
-test('发布已生效但浏览器丢回执时凭原请求的读回直接到正式计划', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const path = '/api/drafts/' + draft.draftId + '/publish'
-  const writes: { status: number; key?: string; body: string | null }[] = []
-  const reads: { status: number; key?: string; body: string | null }[] = []
-  let releaseRead: (() => void) | undefined
-  const heldRead = new Promise<void>(resolve => { releaseRead = resolve })
-  await page.route(service.url + path, async route => {
-    const response = await route.fetch()
-    writes.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
-    await route.abort('failed')
-  })
-  await page.route(service.url + path + '/result', async route => {
-    await heldRead
-    const response = await route.fetch()
-    reads.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
-    await route.fulfill({ response })
-  })
-
-  await page.goto(service.url + draftPage)
-  await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-  const initialFocus = await focus(page)
-  const resultRequested = page.waitForRequest(service.url + path + '/result')
-  const dialog = page.getByRole('dialog')
-  const busy = dialog.getByRole('button', { name: '提交中…', exact: true })
-  let recovering
-  try {
-    await page.getByRole('button', { name: '确认发布', exact: true }).click()
-    await resultRequested
-    await busy.waitFor()
-    recovering = {
-      busy: await busy.isVisible(),
-      alert: await dialog.getByRole('alert').isVisible(),
-      manualRead: await dialog.getByRole('button', { name: '读取最新结果', exact: true }).isVisible(),
-    }
-  } finally {
-    releaseRead?.()
-  }
-  await page.waitForURL(service.url + dayPage, { timeout: 5_000 })
-  await page.getByRole('heading', { level: 1 }).waitFor()
-
-  const plan = await session.data('GET', target)
-  const versions = await session.data('GET', target + '/plan-versions')
-  const report = {
-    initialFocus,
-    recovering,
-    route: new URL(page.url()).pathname,
-    focus: await focus(page),
-    writes: writes.map(write => write.status),
-    reads: reads.map(read => read.status),
-    sameKey: Boolean(writes[0]?.key) && writes[0]?.key === reads[0]?.key,
-    sameBody: writes[0]?.body === reads[0]?.body,
-    formalVersion: plan.formalPlan?.versionNo,
-    items: plan.items.length,
-    history: versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin]),
-  }
-  expect(JSON.stringify(report, null, 2) + '\n').toMatchSnapshot('day-publish-recovered.json')
-})
-
 test('开始和停止已提交但浏览器丢回执时凭执行时段身份收敛', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  await session.data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+  await seedPlan(session)
   await service.setClock('2026-11-20T04:00:00Z')
   const item = (await session.data('GET', target)).items[0]
 
@@ -176,8 +118,7 @@ for (const firstReadFails of [false, true]) {
   test(`计时回执丢失后${firstReadFails ? '重试' : '自动'}核实已永久删除的执行时段并解锁原日期`, async ({ page, service }) => {
     const session = await goalTestSession(page, service)
     const { data, request } = session
-    const draft = await seedDraft(session)
-    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+    await seedPlan(session)
     await service.setClock('2026-11-20T04:00:00Z')
     const item = (await data('GET', target)).items[0]
     const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
@@ -237,8 +178,7 @@ for (const originalCommitted of [true, false]) {
   test(`计时重放返回 410 时按原键区分${originalCommitted ? '已提交后删除' : '独立删除'}`, async ({ page, service }) => {
     const session = await goalTestSession(page, service)
     const { data, request, web } = session
-    const draft = await seedDraft(session)
-    await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
+    await seedPlan(session)
     await service.setClock('2026-11-20T04:00:00Z')
     const item = (await data('GET', target)).items[0]
     const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
@@ -354,9 +294,9 @@ async function observeFault(page: Page, url: string, fault: Fault) {
 
 for (const fault of ['before-commit', 'first-read'] as const) {
   const title = fault === 'before-commit' ? '提交前断线才允许重放同键同体' : '第一次读回失败时继续核实，成功后无需重放'
-  test('发布、开始和停止：' + title, async ({ page, service }) => {
+  test('开始和停止：' + title, async ({ page, service }) => {
     const session = await goalTestSession(page, service)
-    const draft = await seedDraft(session)
+    await seedPlan(session)
     const results: Record<string, unknown> = {}
 
     async function recover(name: string, endpoint: string, button: string, next: () => Promise<unknown>) {
@@ -398,13 +338,10 @@ for (const fault of ['before-commit', 'first-read'] as const) {
       return after
     }
 
-    await page.goto(service.url + draftPage)
-    await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-    const published = await recover('发布', '/drafts/' + draft.draftId + '/publish', '确认发布',
-      () => page.waitForURL(service.url + dayPage))
     await service.setClock('2026-11-20T04:00:00Z')
-    await page.reload()
-    const started = await recover('开始', '/plan-items/' + published.items[0].planItemId + '/timer', '开始计时',
+    await page.goto(service.url + dayPage)
+    const plan = await session.data('GET', target)
+    const started = await recover('开始', '/plan-items/' + plan.items[0].planItemId + '/timer', '开始计时',
       () => page.getByRole('button', { name: '暂停计时', exact: true }).waitFor())
     await service.setClock('2026-11-20T04:10:00Z')
     await recover('停止', '/execution-segments/' + started.runningTimer.segmentId + '/stop', '暂停计时',
@@ -415,70 +352,9 @@ for (const fault of ['before-commit', 'first-read'] as const) {
   })
 }
 
-test('发布中主动返回仍留在当前日期，重进原草稿可继续核实', async ({ page, service }) => {
+test('另端开始和停止的相同事实不能冒充浏览器原请求', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const path = '/api/drafts/' + draft.draftId + '/publish'
-  let releaseWrite: (() => void) | undefined
-  const writeHeld = new Promise<void>(resolve => { releaseWrite = resolve })
-  let committed: ((status: number) => void) | undefined
-  const writeCommitted = new Promise<number>(resolve => { committed = resolve })
-  const requests: (string | undefined)[] = []
-  const reads: (number | null)[] = []
-  await page.route(service.url + path, async route => {
-    requests.push(route.request().headers()['idempotency-key'])
-    const response = await route.fetch()
-    committed?.(response.status())
-    await writeHeld
-    await route.abort('failed')
-  })
-  await page.route(service.url + path + '/result', async route => {
-    requests.push(route.request().headers()['idempotency-key'])
-    if (reads.length === 0) {
-      reads.push(null)
-      await route.abort('failed')
-      return
-    }
-    const response = await route.fetch()
-    reads.push(response.status())
-    await route.fulfill({ response })
-  })
-  const prior = '/day/2026-11-19'
-  await page.goto(service.url + '/schedule')
-  await page.getByRole('region', { name: '作息周矩阵', exact: true }).waitFor()
-  await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '日计划', exact: true }).click()
-  await page.waitForURL(service.url + prior)
-  await page.getByRole('button', { name: '后一天', exact: true }).click()
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
-  await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-  await page.getByRole('button', { name: '确认发布', exact: true }).click()
-  const published = await writeCommitted
-  await page.evaluate(() => history.go(-2))
-  await page.waitForURL(service.url + prior)
-  const firstRead = page.waitForEvent('requestfailed', { predicate: request => request.url().endsWith(path + '/result'), timeout: 5_000 })
-  releaseWrite?.()
-  await firstRead
-  const retainedRoute = new URL(page.url()).pathname
-
-  await page.getByRole('button', { name: '后一天', exact: true }).click()
-  await page.getByRole('link', { name: '草稿历史', exact: true }).click()
-  await page.getByRole('button', { name: '核实上次操作', exact: true }).click({ timeout: 5_000 })
-  await page.waitForURL(service.url + dayPage)
-  const versions = await session.data('GET', target + '/plan-versions')
-  expect(JSON.stringify({
-    retainedRoute,
-    returnedRoute: new URL(page.url()).pathname,
-    focus: await focus(page),
-    published,
-    reads,
-    originalKey: Boolean(requests[0]) && requests.every(key => key === requests[0]),
-    versions: versions.items.length,
-  }, null, 2) + '\n').toMatchSnapshot('day-publish-return-to-recovery.json')
-})
-
-test('另端发布、开始和停止的相同事实与更高版本不能冒充浏览器原请求', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
+  await seedPlan(session)
   const results: Record<string, unknown> = {}
 
   async function competitor(name: string, endpoint: string, button: string, inspect: () => Promise<unknown>) {
@@ -492,14 +368,6 @@ test('另端发布、开始和停止的相同事实与更高版本不能冒充�
       if (!originalBody) throw new Error('写请求缺少请求体')
       const other = await session.request('POST', endpoint, JSON.parse(originalBody), session.web, 'competing-' + endpoint)
       competingStatus = other.status
-      if (name === '发布' && other.status === 201) {
-        const item = (await session.data('GET', target)).items[0]
-        await session.data('POST', target + '/plan-items', {
-          basePlanVersion: other.body.data.planVersion,
-          kind: 'LIFE', activityTagId: item.activityTag.activityTagId,
-          timeRange: { start: { local: date + 'T12:20' }, end: { local: date + 'T12:30' } },
-        })
-      }
       await route.abort('failed')
     })
     await page.route(service.url + '/api' + endpoint + '/result', async route => {
@@ -521,13 +389,6 @@ test('另端发布、开始和停止的相同事实与更高版本不能冒充�
     await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
   }
 
-  await page.goto(service.url + draftPage)
-  await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-  await competitor('发布', '/drafts/' + draft.draftId + '/publish', '确认发布', async () => {
-    const versions = await session.data('GET', target + '/plan-versions')
-    return versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin])
-  })
-
   await service.setClock('2026-11-20T04:00:00Z')
   await page.goto(service.url + dayPage)
   const itemId = (await session.data('GET', target)).items[0].planItemId
@@ -547,53 +408,12 @@ test('另端发布、开始和停止的相同事实与更高版本不能冒充�
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('day-commands-competing.json')
 })
 
-test('已归因的原发布请求接续到后来合法编辑的正式计划', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const path = '/api/drafts/' + draft.draftId + '/publish'
-  let originalKey: string | undefined
-  let originalBody: string | null = null
-  const responses: unknown[] = []
-  await page.route(service.url + path, async route => {
-    originalKey = route.request().headers()['idempotency-key']
-    originalBody = route.request().postData()
-    const applied = await route.fetch()
-    const appliedBody = (await applied.json()).data
-    responses.push(['发布写入', applied.status(), appliedBody?.versionNo])
-    const item = (await session.data('GET', target)).items[0]
-    const updated = await session.request('POST', target + '/plan-items', {
-      basePlanVersion: appliedBody.planVersion, kind: 'LIFE', activityTagId: item.activityTag.activityTagId,
-      timeRange: { start: { local: date + 'T12:20' }, end: { local: date + 'T12:30' } },
-    })
-    responses.push(['另端编辑', updated.status])
-    await route.abort('failed')
-  })
-  await page.route(service.url + path + '/result', async route => {
-    const result = await route.fetch()
-    responses.push(['发布核实', result.status(), (await result.json()).data?.versionNo,
-      Boolean(originalKey) && route.request().headers()['idempotency-key'] === originalKey,
-      route.request().postData() === originalBody])
-    await route.fulfill({ response: result })
-  })
-  await page.goto(service.url + draftPage)
-  await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-  await page.getByRole('button', { name: '确认发布', exact: true }).click()
-  await page.waitForURL(service.url + dayPage)
-  await page.getByRole('button', { name: '版本历史', exact: true }).waitFor()
-  const versions = await session.data('GET', target + '/plan-versions')
-  expect(JSON.stringify({
-    responses, focus: await focus(page),
-    history: versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin]),
-  }, null, 2) + '\n').toMatchSnapshot('day-publish-later-version.json')
-})
-
 test('计时切换只写一个新时段，复盘确认保持运行并可跨日结束', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const plan = await session.data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion })
-  const firstItem = (await session.data('GET', target)).items[0]
+  const seeded = await seedPlan(session)
+  const firstItem = seeded.items[0]
   const secondItem = await session.data('POST', target + '/plan-items', {
-    basePlanVersion: plan.planVersion, kind: 'LIFE', activityTagId: firstItem.activityTag.activityTagId,
+    basePlanVersion: seeded.formalPlan.planVersion, kind: 'LIFE', activityTagId: firstItem.activityTag.activityTagId,
     timeRange: { start: { local: date + 'T12:20' }, end: { local: date + 'T12:30' } },
   })
   const secondTimerPath = '/api/plan-items/' + secondItem.planItemId + '/timer'
@@ -680,10 +500,7 @@ test('计时切换只写一个新时段，复盘确认保持运行并可跨日�
 
 test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠道', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const publish = '/drafts/' + draft.draftId + '/publish'
-  const draftBody = { baseDraftVersion: draft.draftVersion }
-  const publishKey = 'publish-receipt-test'
+  await seedPlan(session)
 
   async function send(path: string, body: object, key: string, headers: Record<string, string> = session.web) {
     const response = await page.request.post(service.url + '/api' + path, {
@@ -695,15 +512,6 @@ test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠
   const outcome = (response: Awaited<ReturnType<typeof send>>) => [
     response.status, response.type, response.json.code,
   ]
-  const exactBefore = await send(publish + '/result', draftBody, publishKey)
-  const blockedPublish = await send(publish, draftBody, publishKey, session.mcp)
-  const applied = await send(publish, draftBody, publishKey)
-  const exact = await send(publish + '/result', draftBody, publishKey)
-  const wrongBody = await send(publish + '/result', { baseDraftVersion: draft.draftVersion + 1 }, publishKey)
-  const wrongScope = await send('/drafts/' + (BigInt(draft.draftId) + 1n) + '/publish/result', draftBody, publishKey)
-  const withoutCsrf = await send(publish + '/result', draftBody, publishKey, { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' })
-  const blockedResult = await send(publish + '/result', draftBody, publishKey, session.mcp)
-
   await service.setClock('2026-11-20T04:00:00Z')
   const planned = (await session.data('GET', target)).items[0]
   const start = '/plan-items/' + planned.planItemId + '/timer'
@@ -728,12 +536,6 @@ test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠
   const readFromMcp = await session.data('GET', target, undefined, session.mcp)
 
   expect(JSON.stringify({
-    publish: {
-      before: [outcome(exactBefore), exactBefore.json.data], forbiddenWrite: outcome(blockedPublish),
-      applied: [outcome(applied), applied.json.data?.versionNo], result: [outcome(exact), exact.json.data?.versionNo],
-      wrongBody: outcome(wrongBody), wrongScope: outcome(wrongScope), wrongChannel: outcome(blockedResult),
-      withoutCsrf: outcome(withoutCsrf),
-    },
     start: {
       applied: outcome(started), result: [outcome(startResult), startResult.json.data?.segmentId === segment.segmentId],
       wrongBody: outcome(wrongStart), forbiddenWrite: outcome(blockedStart), wrongChannel: outcome(blockedStartResult),
@@ -744,169 +546,4 @@ test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠
       visibleFact: readFromMcp.items[0].execution.actualSeconds,
     },
   }, null, 2) + '\n').toMatchSnapshot('day-command-http-boundaries.json')
-})
-
-test('拒绝草稿在原规划空间换进程后按原理由核实并返回业务日', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const path = '/api/drafts/' + draft.draftId + '/reject'
-  const before = await service.health()
-  const space = await service.readWorkspace()
-  const observations: { status: number | null; key?: string; body: string | null }[] = []
-  let releaseRead: (() => void) | undefined
-  const readHeld = new Promise<void>(resolve => { releaseRead = resolve })
-  const recoveryReadFailed = Promise.withResolvers<void>()
-  await page.route(service.url + path, async route => {
-    const response = await route.fetch()
-    observations.push({ status: response.status(), key: route.request().headers()['idempotency-key'], body: route.request().postData() })
-    await route.abort('failed')
-  })
-  await page.route(service.url + path + '/result', async route => {
-    const request = route.request()
-    if (observations.length === 1) {
-      observations.push({ status: null, key: request.headers()['idempotency-key'], body: request.postData() })
-      await readHeld
-      await route.abort('failed')
-    } else if (observations.length === 2) {
-      observations.push({ status: null, key: request.headers()['idempotency-key'], body: request.postData() })
-      await route.abort('failed')
-      recoveryReadFailed.resolve()
-    } else {
-      const response = await route.fetch()
-      observations.push({ status: response.status(), key: request.headers()['idempotency-key'], body: request.postData() })
-      await route.fulfill({ response })
-    }
-  })
-  await page.goto(service.url + draftPage)
-  await page.getByRole('button', { name: '拒绝草稿', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '拒绝这份草稿？', exact: true })
-  await dialog.getByLabel('拒绝理由（选填）').fill('需重新安排用餐')
-  const readIssued = page.waitForRequest(request => request.url().endsWith(path + '/result'))
-  await dialog.getByRole('button', { name: '拒绝草稿', exact: true }).click()
-  await readIssued
-  await service.stopProcess()
-  await page.locator('.connection').filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
-  releaseRead?.()
-  await service.restartInitialized()
-  await recoveryReadFailed.promise
-  const failed = await dialog.getByText(/^读取失败：/).textContent()
-  await dialog.getByRole('button', { name: '读取最新结果', exact: true }).click()
-  await page.waitForURL(service.url + dayPage)
-  await page.getByRole('heading', { level: 1 }).waitFor()
-  const active = await session.data('GET', target)
-  const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const history = await session.data('GET', target + '/draft-revisions', undefined, mcp)
-  const after = await service.health()
-  const afterSpace = await service.readWorkspace()
-  expect(JSON.stringify({
-    route: new URL(page.url()).pathname, focus: await focus(page),
-    newProcess: before.pid !== after.pid, sameWorkspace: space.database.path === afterSpace.database.path,
-    responses: observations.map(row => row.status), failureCanBeRetried: Boolean(failed),
-    sameKey: Boolean(observations[0]?.key) && observations.every(row => row.key === observations[0].key),
-    sameBody: observations.every(row => row.body === observations[0].body),
-    formal: Boolean(active.formalPlan),
-    draft: history.items.map((record: { draft: { status: string; rejectedReason: string } }) =>
-      [record.draft.status, record.draft.rejectedReason]),
-  }, null, 2) + '\n').toMatchSnapshot('day-reject-recovery-restart.json')
-})
-
-test('离开草稿后收到明确发布成功时不改动活动路由', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  const draft = await seedDraft(session)
-  const path = '/api/drafts/' + draft.draftId + '/publish'
-  const prior = '/day/2026-11-19'
-  let releaseWrite: (() => void) | undefined
-  const paused = new Promise<void>(resolve => { releaseWrite = resolve })
-  let writeCommitted: (() => void) | undefined
-  const submitted = new Promise<void>(resolve => { writeCommitted = resolve })
-  let writes = 0
-  await page.route(service.url + path, async route => {
-    writes += 1
-    const response = await route.fetch()
-    writeCommitted?.()
-    await paused
-    await route.fulfill({ response })
-  })
-  await page.goto(service.url + prior)
-  await page.getByRole('button', { name: '后一天', exact: true }).click()
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
-  await page.getByRole('button', { name: '发布草稿', exact: true }).click()
-  await page.getByRole('button', { name: '确认发布', exact: true }).click()
-  await submitted
-  await page.evaluate(() => history.go(-2))
-  await page.waitForURL(service.url + prior)
-  const received = page.waitForResponse(response => response.url().endsWith(path))
-  releaseWrite?.()
-  const result = await received
-  const published = (await result.json()).data
-  const versions = await session.data('GET', target + '/plan-versions')
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const retainedRoute = new URL(page.url()).pathname
-  await page.getByRole('button', { name: '前一天', exact: true }).click()
-  await page.waitForURL(service.url + '/day/2026-11-18')
-  expect(JSON.stringify({
-    retainedRoute, nextUserRoute: new URL(page.url()).pathname,
-    writes, status: result.status(), publishedDate: published.businessDate, versions: versions.items.length,
-  }, null, 2) + '\n').toMatchSnapshot('day-publish-keeps-active-route.json')
-})
-
-test('新规划空间同日期可以独立发布，回到原空间才接续原请求', async ({ page, service }) => {
-  const originalSession = await goalTestSession(page, service)
-  const originalDraft = await seedDraft(originalSession)
-  const originalSpace = await service.readWorkspace()
-  const originalEndpoint = '/api/drafts/' + originalDraft.draftId + '/publish'
-  const originalEvidence = await observeFault(page, service.url + originalEndpoint, 'before-commit')
-  const recovery = page.getByRole('button', { name: '核实上次操作', exact: true })
-  const publish = page.getByRole('button', { name: '发布草稿', exact: true })
-  const confirm = page.getByRole('button', { name: '确认发布', exact: true })
-
-  await page.goto(service.url + draftPage)
-  await publish.click()
-  await confirm.click()
-  await page.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor()
-  await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
-  await recovery.waitFor()
-
-  await originalSession.data('POST', '/settings/planning-space/relocation', {
-    mode: 'NEW', directory: join(service.userHome, 'independent-workspace'), deleteOldDirectory: false,
-  })
-  await service.restartInitialized()
-  await page.getByText('此业务日期没有待审核草稿。', { exact: true }).waitFor({ timeout: 25_000 })
-  const setupTab = await page.context().newPage()
-  const secondSession = await goalTestSession(setupTab, service)
-  const secondDraft = await seedDraft(secondSession)
-  await page.getByRole('link', { name: '日计划', exact: true }).click()
-  await page.getByRole('button', { name: '后一天', exact: true }).click()
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
-  await publish.and(page.locator(':enabled')).waitFor({ timeout: 5_000 })
-  const secondSpace = await service.readWorkspace()
-  const separate = {
-    differentWorkspace: secondSpace.database.path !== originalSpace.database.path,
-    differentDraft: secondDraft.draftId !== originalDraft.draftId,
-    oldNotice: await recovery.isVisible(),
-    canPublish: await publish.isEnabled(),
-  }
-  await publish.click({ timeout: 5_000 })
-  await confirm.click()
-  await page.waitForURL(service.url + dayPage)
-  const independent = (await secondSession.data('GET', target)).formalPlan?.versionNo
-  await setupTab.close()
-
-  // 仅在隔离夹具中重新打开保留的原 SQLite。
-  await service.stopProcess()
-  const configPath = join(service.home, 'config.json')
-  const config = JSON.parse(await readFile(configPath, 'utf8'))
-  await writeFile(configPath, JSON.stringify({ ...config, workspace: originalSpace.directory }))
-  await service.restartInitialized()
-  await page.getByRole('link', { name: '审阅草稿', exact: true }).click()
-  await recovery.click()
-  await page.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor()
-  await page.getByRole('button', { name: '按原请求重试', exact: true }).click()
-  await page.waitForURL(service.url + dayPage)
-  const original = await originalSession.data('GET', target)
-  expect(JSON.stringify({
-    separate, independent,
-    original: { sameWorkspace: (await service.readWorkspace()).database.path === originalSpace.database.path,
-      version: original.formalPlan?.versionNo, focus: await focus(page), ...originalEvidence() },
-  }, null, 2) + '\n').toMatchSnapshot('day-commands-space-switch.json')
 })
