@@ -1046,6 +1046,7 @@ class DayPlanContractTest {
             "versions: " + history.path("total").asInt() + " latest=" + removedChange.path("kind").asString()
                 + "/" + removedChange.path("inCurrentPlan").asBoolean()
                 + " initial title=" + first.path(ITEMS).path(0).path("title").asString(),
+            "removed item reason: " + first.path(ITEMS).path(0).path("aiReason").asString(),
             "retained execution: " + retainedNote) + "\n").isEqualTo("""
                 tag rename: 200
                 new title: 201/休息阅读
@@ -1054,6 +1055,7 @@ class DayPlanContractTest {
                 remove with facts: 409/NOTE
                 void then remove: 200/200 items=1
                 versions: 4 latest=REMOVED/false initial title=读书休息
+                removed item reason: 第一项
                 retained execution: 保留原记录/true
                 """);
     }

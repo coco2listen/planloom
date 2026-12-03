@@ -33,7 +33,7 @@
     transition: transform 120ms cubic-bezier(.77, 0, .175, 1);
   }
 }
-.plan-versions-entry li { padding-block: 3px; }
+.plan-versions-entry li { padding-block: 3px; overflow-wrap: anywhere; }
 .plan-versions-change { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
 .plan-versions-loading { display: grid; grid-template-rows: 12px 12px 56px 56px; gap: 12px; }
 @keyframes show-plan-versions-loading { to { visibility: visible; } }

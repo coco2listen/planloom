@@ -12445,6 +12445,7 @@ components:
       type: string
       enum:
       - PUBLISHED_FROM_DRAFT
+      - CREATED_DIRECTLY
       - PLAN_EDIT
     PlanVersionChangeKind:
       type: string
@@ -14414,6 +14415,7 @@ components:
       - title
       - activityTag
       - timeRange
+      - aiReason
       properties:
         planItemId:
           type: string
@@ -14430,6 +14432,11 @@ components:
           $ref: '#/components/schemas/ActivityTagRefVO'
         review:
           $ref: '#/components/schemas/ReviewRefVO'
+        aiReason:
+          type:
+          - string
+          - 'null'
+          description: AI scheduling reason recorded for this item in the plan version.
         timeRange:
           $ref: '#/components/schemas/TimeRange'
     PlanVersionVO:
