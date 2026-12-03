@@ -112,6 +112,7 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
   const body = useRef<HTMLDivElement>(null);
   const daySelector = useRef<HTMLSelectElement>(null);
   const keepGridFocus = useRef(false);
+  const pendingGridFocus = useRef<GridLocation>(undefined);
   const active = disabled ? undefined : selection;
   const visibleColumn = active?.anchor.column ?? singleDay;
   const range = disabled ? undefined : dragRange ?? active
@@ -137,9 +138,19 @@ export function ScheduleWeekMatrix({ restoreAction, grid, boundary, tags, sugges
 
   function restoreGridFocus(location: GridLocation) {
     requestAnimationFrame(() => {
-      if (!editor.current?.closest('[data-state="open"]')) cellButton(location)?.focus({ preventScroll: true });
+      if (editor.current?.closest('[data-state="open"]')) return;
+      const button = cellButton(location);
+      if (button?.disabled) pendingGridFocus.current = location;
+      else button?.focus({ preventScroll: true });
     });
   }
+
+  useEffect(() => {
+    const location = pendingGridFocus.current;
+    if (disabled || !location) return;
+    pendingGridFocus.current = undefined;
+    if (document.activeElement === document.body) restoreGridFocus(location);
+  }, [disabled]);
 
   function closeEditor(refocus = true) {
     keepGridFocus.current = false;

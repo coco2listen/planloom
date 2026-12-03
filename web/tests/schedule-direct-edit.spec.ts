@@ -150,84 +150,79 @@ test('作息滚轮丢捕获回中，键盘和滚动可接管旧指针', async ({
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('schedule-wheel-interruption.json')
 })
 
-test('同一规划空间重连、换进程和重载后保留两层草稿及输入焦点', async ({ page, service }) => {
+test('未完成时间留在编辑器，非法区间和刷新都不创建配置版本', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service)
   const { items } = await data('GET', '/activity-tags')
   const work = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK')
   await data('PUT', '/schedule/template', { baseSlots: [
     { startTime: '09:00', endTime: '10:00', activityTagId: work.activityTagId, fixedOccupied: false },
-    { startTime: '10:00', endTime: '11:00', activityTagId: work.activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] })
+  const version = async () => (await data('GET', '/schedule')).template.version.versionId
+  const initial = await version()
   await page.goto(service.url + '/schedule')
-  const base = page.getByRole('group', { name: '基础模板', exact: true })
-  const cell = base.getByRole('button', { name: /^基础模板 09:00 –/ })
+  const cell = page.getByRole('button', { name: '基础模板 09:00 – 10:00 工作', exact: true })
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
-  const bar = page.getByRole('region', { name: '保存作息' })
   const start = editor.getByRole('textbox', { name: '开始时间' })
-  const split = editor.getByRole('textbox', { name: '拆分时间' })
-  await base.getByRole('button', { name: /^基础模板 10:00 –/ }).click()
-  await editor.getByRole('switch', { name: '固定占用' }).click()
-  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
+  const complete = editor.getByRole('button', { name: '完成编辑', exact: true })
   await cell.click()
-  await editor.getByRole('button', { name: '学习', exact: true }).click()
-  await editor.getByRole('switch', { name: '固定占用' }).press('Space')
-  await start.fill('09:20')
+  await start.fill('09:')
   await start.press('Escape')
-  await editor.getByRole('button', { name: '拆分', exact: true }).click()
-  await split.and(page.locator(':focus')).waitFor()
-  await split.fill('09:37')
-  await split.press('Escape')
-  await split.press('End')
-  await split.press('Shift+ArrowLeft')
-  await split.press('Shift+ArrowLeft')
-  const draft = async () => ({
-    start: await start.inputValue(), split: await split.inputValue(),
-    tag: await editor.getByRole('button', { pressed: true }).allTextContents(),
-    fixed: await editor.getByRole('switch', { name: '固定占用' }).isChecked(),
-    grid: await bar.getByRole('status').ariaSnapshot(),
-    focus: await split.evaluate((input: HTMLInputElement) => ({
-      active: input === document.activeElement, selection: [input.selectionStart, input.selectionEnd],
-    })),
-  })
-  const before = await draft()
-  const pidBeforeNetworkLoss = (await service.health()).pid
-  const settings = page.locator('.topbar-actions').getByRole('link', { name: '设置', exact: true })
-  await page.context().setOffline(true)
-  await page.getByText('连接已断开，页面暂为只读。').waitFor({ timeout: 25000 })
-  await settings.focus()
-  await page.context().setOffline(false)
-  await page.getByText('连接已恢复，已重新读取。').waitFor({ timeout: 25000 })
-  const sameProcess = {
-    samePid: (await service.health()).pid === pidBeforeNetworkLoss,
-    start: await start.inputValue(),
-    focusStayed: await settings.evaluate(link => document.activeElement === link),
-  }
-  await split.focus()
-  await split.press('Escape')
-  await split.press('End')
-  await split.press('Shift+ArrowLeft')
-  await split.press('Shift+ArrowLeft')
-  const interruptions = []
-  for (let round = 0; round < 2; round += 1) {
-    const oldPid = (await service.health()).pid
-    await service.stopProcess()
-    await page.getByText('连接已断开，页面暂为只读。').waitFor({ timeout: 25000 })
-    const offline = { disabled: await cell.isDisabled(), editor: await editor.isVisible() }
-    await service.restartInitialized()
-    await page.getByText('连接已恢复，已重新读取。').waitFor({ timeout: 25000 })
-    await editor.waitFor({ timeout: 2000 }).catch(() => undefined)
-    interruptions.push({ differentPid: (await service.health()).pid !== oldPid, offline,
-      resumed: await editor.isVisible() ? await draft() : null })
-  }
-  await page.reload()
-  await editor.waitFor({ timeout: 2000 }).catch(() => undefined)
-  const reloaded = await editor.isVisible() ? await draft() : null
-  if (reloaded) await bar.getByRole('button', { name: '放弃', exact: true }).click()
+  await complete.click()
+  const partial = { input: await start.inputValue(), sameVersion: await version() === initial }
+  await start.fill('09:00')
+  await start.press('End')
+  await start.press('3')
+  await start.press('Escape')
+  await complete.click()
+  const partialFromKeyboard = { input: await start.inputValue(), sameVersion: await version() === initial }
+
+  await start.fill('10:30')
+  await start.press('Escape')
+  await complete.click()
+  const invalid = { message: await editor.getByRole('alert').textContent(), sameVersion: await version() === initial }
   await page.reload()
   await cell.waitFor()
-  const discarded = { editor: await editor.isVisible(), changes: await bar.getByText(/处未保存/).count() }
-  expect(JSON.stringify({ before, sameProcess, interruptions, reloaded, discarded }, null, 2) + '\n')
-    .toMatchSnapshot('schedule-draft-reconnect.json')
+  const editorRestored = await editor.isVisible()
+  await cell.click()
+  const reloaded = { editorRestored, input: await start.inputValue(), sameVersion: await version() === initial }
+  expect(JSON.stringify({ partial, partialFromKeyboard, invalid, reloaded }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-incomplete-time.json')
+})
+
+test('跨相邻时段的一次编辑从同一保存时刻生效', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service)
+  const tags = (await data('GET', '/activity-tags')).items as { builtinCode: string; activityTagId: string }[]
+  const work = tags.find(tag => tag.builtinCode === 'WORK')!
+  const previous = await data('PUT', '/schedule/template', { baseSlots: [
+    { startTime: '12:00', endTime: '13:00', activityTagId: work.activityTagId, fixedOccupied: false },
+    { startTime: '13:00', endTime: '15:00', activityTagId: work.activityTagId, fixedOccupied: true },
+  ], weekdayOverrides: [] })
+  await service.setClock('2026-11-19T04:30:00Z')
+  await page.goto(service.url + '/schedule')
+  await page.getByRole('button', { name: '基础模板 12:00 – 13:00 工作', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' })
+  await editor.getByRole('button', { name: '学习', exact: true }).click()
+  await editor.getByRole('textbox', { name: '结束时间' }).fill('14:00')
+  const response = page.waitForResponse(reply => reply.request().method() === 'PUT' && reply.url().endsWith('/api/schedule/template'))
+  await editor.getByRole('button', { name: '完成编辑' }).click()
+  const { data: receipt } = await (await response).json()
+  await page.getByText('已保存', { exact: true }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: '基础模板 12:00 – 14:00 学习', exact: true }).waitFor()
+  const { template } = await data('GET', '/schedule')
+  const { days } = await data('GET', '/schedule/effective?from=2026-11-19&to=2026-11-20')
+  const today = days[0].slots.filter((slot: { activityTag: object | null }) => slot.activityTag)
+    .map((slot: { startLocal: string; endLocal: string; activityTag: { name: string }; fixedOccupied: boolean }) =>
+      [slot.startLocal.slice(11, 16), slot.endLocal.slice(11, 16), slot.activityTag.name, slot.fixedOccupied])
+  const slots = template.baseSlots.map((slot: { startTime: string; endTime: string; activityTag: { name: string }; fixedOccupied: boolean }) =>
+    [slot.startTime, slot.endTime, slot.activityTag.name, slot.fixedOccupied])
+  expect(JSON.stringify({
+    previousEffective: previous.effectiveAt,
+    effective: receipt.effectiveAt,
+    newVersion: receipt.versionId !== previous.versionId,
+    sameVersionAfterReload: template.version.versionId === receipt.versionId,
+    slots, today,
+  }, null, 2) + '\n').toMatchSnapshot('schedule-atomic-edit.json')
 })
 
 test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ page, service }) => {
@@ -321,8 +316,7 @@ test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ pa
   page.on('request', request => { if (request.url().endsWith('/api/schedule/template') && request.method() === 'PUT') writes += 1 })
   if (touchOpen) {
     await editor.getByRole('button', { name: '工作', exact: true }).click()
-    await editor.getByRole('button', { name: '应用到 3 格' }).click()
-    await page.getByRole('button', { name: '保存作息', exact: true }).click()
+    await editor.getByRole('button', { name: '完成 3 格编辑' }).click()
     await page.getByText('已保存', { exact: true }).waitFor()
   }
   const persisted = (await data('GET', '/schedule')).template.baseSlots.map(
@@ -331,7 +325,7 @@ test('矩阵范围选择可取消，视口换位保留键盘选区', async ({ pa
     .toMatchSnapshot('schedule-matrix-interruption.json')
 })
 
-test('单日可切换到继承的星期，格子草稿与输入焦点跨视口续接', async ({ page, service }) => {
+test('单日可切换到继承的星期，格子输入与焦点跨视口续接', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service)
   const { items } = await data('GET', '/activity-tags')
   const work = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK')
@@ -360,7 +354,7 @@ test('单日可切换到继承的星期，格子草稿与输入焦点跨视口�
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   const start = editor.getByRole('textbox', { name: '开始时间' })
   const wheel = page.getByRole('dialog', { name: '开始时间滚轮' })
-  const apply = editor.getByRole('button', { name: '应用到草稿', exact: true })
+  const apply = editor.getByRole('button', { name: '完成编辑', exact: true })
   await saturdayCell.press('Enter')
   const editorTitle = await editor.getByRole('heading', { name: '周六', exact: true }).textContent()
   await start.fill('09:15')
@@ -402,12 +396,11 @@ test('单日可切换到继承的星期，格子草稿与输入焦点跨视口�
   const returnedToBase = await visibleDays()
   await day.selectOption({ label: '周六' })
   await saturdayCell.click()
+  const getTemplate = async () => (await data('GET', '/schedule')).template
+  const beforeSave = (await getTemplate()).weekdayOverrides.length
   await editor.getByRole('button', { name: '清空未安排', exact: true }).click()
   await editor.waitFor({ state: 'hidden' })
   const cleared = await page.getByRole('button', { name: '星期六 09:00 – 10:00 未安排' }).getAttribute('aria-label')
-  const getTemplate = async () => (await data('GET', '/schedule')).template
-  const beforeSave = (await getTemplate()).weekdayOverrides.length
-  await page.getByRole('button', { name: '保存作息', exact: true }).click()
   await page.getByText('已保存', { exact: true }).waitFor()
   const { baseSlots, weekdayOverrides } = await getTemplate()
   const times = (slots: { startTime: string, endTime: string }[]) => slots.map(slot => [slot.startTime, slot.endTime])
@@ -438,13 +431,15 @@ test('当前格有并发改动时并列显示值，处理后保留另一格和�
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   await base.getByRole('button', { name: /^基础模板 10:00 –/ }).click()
   await editor.getByRole('switch', { name: '固定占用' }).click()
-  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
   await base.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
   await editor.getByRole('button', { name: '学习', exact: true }).click()
   await editor.getByLabel('开始时间', { exact: true }).fill('09:20')
   await editor.getByLabel('结束时间', { exact: true }).fill('09:50')
   await editor.getByLabel('结束时间', { exact: true }).press('Escape')
-  await data('PUT', '/schedule/template', template('09:10'))
+  const concurrent = template('09:10')
+  concurrent.baseSlots[1].fixedOccupied = true
+  await data('PUT', '/schedule/template', concurrent)
   await page.getByRole('button', { name: '已连接，刷新状态' }).click()
   const recover = page.getByRole('button', { name: '读回作息', exact: true })
   await recover.click()
@@ -452,15 +447,14 @@ test('当前格有并发改动时并列显示值，处理后保留另一格和�
   const conflict = await comparison.innerText({ timeout: 2500 })
     .then(text => text.split('\n').filter(Boolean), () => null)
   const atConflict = conflict && {
-    completeDisabled: await editor.getByRole('button', { name: '应用到草稿', exact: true }).isDisabled(),
+    completeDisabled: await editor.getByRole('button', { name: '完成编辑', exact: true }).isDisabled(),
     otherEnd: await editor.getByLabel('结束时间', { exact: true }).inputValue(),
     otherTag: await editor.getByRole('button', { pressed: true }).allTextContents(),
-    matrix: await page.getByRole('region', { name: '保存作息' }).getByRole('status').ariaSnapshot(),
+    recoveryBarVisible: await page.getByRole('region', { name: '保存作息' }).isVisible(),
   }
   if (conflict) {
     await comparison.getByRole('button', { name: '使用当前值' }).click()
-    await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
-    await page.getByRole('button', { name: '保存作息', exact: true }).click()
+    await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
     await page.getByText('已保存', { exact: true }).waitFor()
   }
   const saved = (await data('GET', '/schedule')).template.baseSlots.map(
@@ -477,7 +471,6 @@ test('保存回执存在但读回失败时保留待核实，随后读回确认�
   await page.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   await editor.getByRole('button', { name: '工作', exact: true }).click()
-  await editor.getByRole('button', { name: '应用到草稿', exact: true }).click()
   let puts = 0
   let readsFailed = 0
   await page.route('**/api/schedule/template', async route => {
@@ -495,7 +488,7 @@ test('保存回执存在但读回失败时保留待核实，随后读回确认�
     return route.continue()
   })
   const saveBar = page.getByRole('region', { name: '保存作息' })
-  await saveBar.getByRole('button', { name: '保存作息', exact: true }).click()
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
   const confirm = saveBar.getByRole('button', { name: '读回作息', exact: true })
   await confirm.waitFor({ timeout: 2500 }).catch(() => undefined)
   const pending = {
@@ -512,13 +505,16 @@ test('保存回执存在但读回失败时保留待核实，随后读回确认�
   expect(JSON.stringify({ pending, puts, saved }, null, 2) + '\n').toMatchSnapshot('schedule-read-back-required.json')
 })
 
-test('实际更换规划空间隔离草稿，回到原空间的同一标签页仍可续作', async ({ page, service }) => {
+test('待核实的原请求只在原规划空间恢复', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service)
   await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] })
   await page.goto(service.url + '/schedule')
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   await page.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
-  await editor.getByLabel('开始时间', { exact: true }).fill('09:20')
+  await editor.getByRole('button', { name: '工作', exact: true }).click()
+  await page.route('**/api/schedule/template', route => route.abort('failed'), { times: 1 })
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
+  await page.getByText('结果待核实', { exact: true }).waitFor()
   const original = await service.readWorkspace()
   const nextDirectory = join(service.userHome, 'second-workspace')
   await data('POST', '/settings/planning-space/relocation', {
@@ -532,7 +528,7 @@ test('实际更换规划空间隔离草稿，回到原空间的同一标签页�
   const newSpace = {
     different: (await service.readWorkspace()).database.path !== original.database.path,
     editor: await editor.isVisible(),
-    draft: await page.getByText('格内有未应用改动', { exact: true }).count(),
+    uncertain: await page.getByText('结果待核实', { exact: true }).isVisible(),
   }
   // 隔离夹具通过配置重新打开保留的旧数据库，测试原标签页往返。
   await service.stopProcess()
@@ -541,15 +537,16 @@ test('实际更换规划空间隔离草稿，回到原空间的同一标签页�
   const config = JSON.parse(await readFile(configPath, 'utf8'))
   await writeFile(configPath, JSON.stringify({ ...config, workspace: original.directory }))
   await service.restartInitialized()
-  await editor.waitFor({ timeout: 10000 }).catch(() => undefined)
+  await page.getByText('结果待核实', { exact: true }).waitFor()
   const originalSpace = {
     same: (await service.readWorkspace()).database.path === original.database.path,
-    restored: await editor.isVisible() ? await editor.getByLabel('开始时间', { exact: true }).inputValue() : null,
+    uncertain: await page.getByText('结果待核实', { exact: true }).isVisible(),
+    editor: await editor.isVisible(),
   }
-  expect(JSON.stringify({ newSpace, originalSpace }, null, 2) + '\n').toMatchSnapshot('schedule-draft-space-switch.json')
+  expect(JSON.stringify({ newSpace, originalSpace }, null, 2) + '\n').toMatchSnapshot('schedule-pending-space-switch.json')
 })
 
-test('手机作息先显示覆盖时段，定位晚间精确格后保存', async ({ page, service }, info) => {
+test('手机作息定位晚间精确格，完成活动标签编辑后自动保存', async ({ page, service }, info) => {
   const { data } = await goalTestSession(page, service)
   const { items } = await data('GET', '/activity-tags')
   const work = items.find((tag: { builtinCode: string }) => tag.builtinCode === 'WORK')
@@ -583,9 +580,11 @@ test('手机作息先显示覆盖时段，定位晚间精确格后保存', async
   const editor = page.getByRole('dialog', { name: '编辑作息格子' })
   const time = await Promise.all(['开始时间', '结束时间'].map(name => editor.getByRole('textbox', { name }).inputValue()))
   await editor.getByRole('button', { name: '工作', exact: true }).click()
-  await editor.getByRole('button', { name: '应用到草稿' }).click()
-  await page.getByRole('button', { name: '保存作息', exact: true }).click()
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
   await page.getByText('已保存', { exact: true }).waitFor()
+  await page.reload()
+  await page.getByRole('button', { name: '周六覆盖', exact: true }).click()
+  await page.getByRole('button', { name: '定位 19:15–21:00 工作', exact: true }).waitFor()
   const latest = await data('GET', '/schedule')
   const slots = latest.template.weekdayOverrides[0].slots.map((slot: {
     startTime: string, endTime: string, activityTag: { builtinCode: string },

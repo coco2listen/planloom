@@ -61,8 +61,8 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
   const phase = template.phase;
   const busy = phase === 'saving' || template.reading;
   const disabled = suspended || busy || phase !== 'draft';
-  const showSaveBar = !!template.changes || template.cellDirty || phase !== 'draft';
-  const shouldGuard = showSaveBar;
+  const showSaveBar = phase !== 'draft';
+  const shouldGuard = template.cellDirty || phase === 'failed' || phase === 'conflict';
   const blocker = useScheduleLeaveConfirmation(shouldGuard);
   const current = template.current;
   const grid = current?.grid;
@@ -108,6 +108,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
               : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
               : phase === 'uncertain' || phase === 'retry' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
+              : phase === 'failed' ? null
               : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
               : showSaveBar ? null
               : !data.configured ? <UiStatusPill kind="missing">未配置</UiStatusPill>
@@ -115,6 +116,8 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           </span>
         </div>
         <div className="schedule-page-actions">
+          {!data.configured && <Button variant="pill-neutral" disabled={disabled || template.cellDirty}
+            onClick={template.enableBlank}>启用空白作息</Button>}
           {suggestions.length > 0 && <Button variant="pill-primary" disabled={disabled || template.cellDirty}
             onClick={() => {
               template.editCell(undefined);
@@ -135,7 +138,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
         focusForCell={template.focusForCell} rememberCellFocus={template.rememberCellFocus}
         onChange={template.change} applyCell={template.applyCell} addOverride={template.addOverride}
         removeOverride={template.removeOverride} undoOverride={template.undoOverride} />
-      {(showSaveBar || !data.configured) && <section className="schedule-save-bar" aria-label="保存作息">
+      {showSaveBar && <section className="schedule-save-bar" aria-label="保存作息">
         <div className="schedule-save-info" role="status">
           {busy && <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}
@@ -143,15 +146,12 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
             : phase === 'uncertain' ? '结果待核实'
             : phase === 'retry' ? '已读回当前数据'
             : phase === 'conflict' ? '作息已在其他位置更新'
-            : <>{template.changes ? `${template.changes} 处未保存` : template.cellDirty ? '格内有未应用改动' : '未配置'}
-              {!!template.changes && template.cellDirty && <small>格内有未应用改动</small>}</>}</strong>
+            : '编辑未保存'}</strong>
         </div>
         {phase !== 'saving' && <div className="schedule-save-actions">
-          {shouldGuard && <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>
-            {phase === 'draft' ? '放弃' : phase === 'conflict' ? '放弃改动' : '取消'}
-          </Button>}
-          {(phase === 'draft' || phase === 'retry' || phase === 'uncertain') && <Button size="sm" disabled={suspended || busy || template.cellDirty || phase === 'uncertain'}
-            onClick={() => void template.save(phase === 'retry')}>{phase === 'draft' ? '保存作息' : '按原请求重试'}</Button>}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>放弃改动</Button>
+          {(phase === 'retry' || phase === 'failed') && <Button size="sm" disabled={suspended || busy}
+            onClick={template.retry}>{phase === 'retry' ? '按原请求重试' : '重试此编辑'}</Button>}
           {(phase === 'uncertain' || phase === 'conflict') && <Button size="sm" disabled={suspended || busy}
             onClick={() => void template.recover()}>读回作息</Button>}
         </div>}
@@ -169,7 +169,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           tagsTrigger.current?.focus({ preventScroll: true });
           return false;
         }}>
-        <p className="schedule-muted">全部格子重新对齐为以日界点为基准的每小时一格。每格取该小时开始时刻的活动，保存后才生效。</p>
+        <p className="schedule-muted">全部格子重新对齐为以日界点为基准的每小时一格。每格取该小时开始时刻的活动，恢复后自动保存。</p>
         <div className="row justify-end"><Button variant="outline" onClick={close}>取消</Button>
           <Button disabled={disabled || template.cellDirty} onClick={() => {
             template.editCell(undefined);

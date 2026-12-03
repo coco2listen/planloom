@@ -6,8 +6,8 @@ import { Input } from '../../../components/ui/input';
 import { Popover, PopoverAnchor } from '../../../components/ui/popover';
 import './ScheduleTimeInput.css';
 
-const hour = { name: '小时', start: 0, max: 23 };
-const minute = { name: '分钟', start: 3, max: 59 };
+const hour = { name: '小时', max: 23 };
+const minute = { name: '分钟', max: 59 };
 const format = (value: number) => String(value).padStart(2, '0');
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, max));
 
@@ -209,10 +209,10 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
 }) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
-  const firstDigit = useRef<{ segment: typeof hour; value: string }>(null);
   const restoreCaret = useRef<number>(null);
   const gesture = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
+  const [hours, minutes = ''] = value.split(':');
 
   useLayoutEffect(() => {
     if (restoreCaret.current === null) return;
@@ -221,8 +221,8 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
   });
 
   function updateSegment(segment: typeof hour, next: string) {
-    const updated = value.slice(0, segment.start) + next + value.slice(segment.start + 2);
-    const caret = segment.start + 2;
+    const updated = segment === hour ? `${next}:${minutes}` : `${hours}:${next}`;
+    const caret = segment === hour ? next.length : updated.length;
     if (updated === value) field.current?.setSelectionRange(caret, caret);
     else {
       restoreCaret.current = caret;
@@ -230,11 +230,13 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
     }
   }
 
+  function segmentAt(position: number) {
+    return position <= hours.length ? hour : minute;
+  }
+
   function writeDigit(segment: typeof hour, digit: string) {
-    const first = firstDigit.current;
-    const secondDigit = first?.segment === segment;
-    updateSegment(segment, secondDigit ? first.value + digit : `0${digit}`);
-    firstDigit.current = secondDigit ? null : { segment, value: digit };
+    const current = segment === hour ? hours : minutes;
+    updateSegment(segment, current.length === 1 ? current + digit : digit);
   }
 
   function changeText(event: ChangeEvent<HTMLInputElement>) {
@@ -242,23 +244,22 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
     const { value: text, selectionStart } = event.currentTarget;
     const inserted = (event.nativeEvent as InputEvent).data;
     if (inserted && /^\d$/.test(inserted)) {
-      writeDigit((selectionStart ?? 1) <= 3 ? hour : minute, inserted);
+      writeDigit(segmentAt((selectionStart ?? 1) - 1), inserted);
     } else if (/^\d{2}:?\d{2}$/.test(text)) {
-      firstDigit.current = null;
       const digits = text.replace(':', '');
       onChange(`${digits.slice(0, 2)}:${digits.slice(2)}`);
+    } else if (/^\d{0,2}(?::\d{0,2})?$/.test(text)) {
+      onChange(text);
     }
     setOpen(true);
   }
 
   function changeWheel(segment: typeof hour, next: number) {
-    firstDigit.current = null;
     updateSegment(segment, format(next));
   }
 
   function closeWheel() {
     gesture.current?.();
-    firstDigit.current = null;
     field.current?.focus();
     setOpen(false);
   }
@@ -266,7 +267,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { currentTarget, key } = event;
-    const segment = (currentTarget.selectionStart ?? 0) <= hour.start + 2 ? hour : minute;
+    const segment = segmentAt(currentTarget.selectionStart ?? 0);
     if (key === 'Enter' && open) {
       event.preventDefault();
       closeWheel();
@@ -276,12 +277,11 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
     if (key === 'ArrowLeft' || key === 'ArrowRight') {
       if (event.shiftKey) return;
       event.preventDefault();
-      firstDigit.current = null;
-      const next = key === 'ArrowLeft' ? hour : minute;
-      currentTarget.setSelectionRange(next.start + 2, next.start + 2);
+      const caret = key === 'ArrowLeft' ? hours.length : value.length;
+      currentTarget.setSelectionRange(caret, caret);
     } else if (key === 'ArrowUp' || key === 'ArrowDown') {
       event.preventDefault();
-      const current = Number(value.slice(segment.start, segment.start + 2));
+      const current = Number(segment === hour ? hours : minutes);
       changeWheel(segment, clamp(current + (key === 'ArrowUp' ? 1 : -1), segment.max));
     } else if (/^\d$/.test(key)) {
       event.preventDefault();
@@ -294,10 +294,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
   }
 
   return <Popover open={open} onOpenChange={next => {
-    if (!next) {
-      gesture.current?.();
-      firstDigit.current = null;
-    }
+    if (!next) gesture.current?.();
     setOpen(next);
   }}>
     <PopoverAnchor asChild>
@@ -305,7 +302,6 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
         aria-label={label} data-editor-focus={focusKey} aria-haspopup="dialog" aria-controls={open ? id : undefined}
         value={value} onChange={changeText} onKeyDown={handleKeyDown} onFocus={() => setOpen(true)}
         onClick={event => {
-          firstDigit.current = null;
           const input = event.currentTarget;
           input.setSelectionRange(input.selectionStart, input.selectionStart);
           setOpen(true);
@@ -321,7 +317,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
           if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
         }}>
         {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
-          gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
+          gesture={gesture} selected={Number(segment === hour ? hours : minutes)}
           onSelect={next => changeWheel(segment, next)} />)}
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>

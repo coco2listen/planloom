@@ -4,38 +4,34 @@
       "学习"
     ],
     "inherited": true,
-    "dirty": []
+    "sameVersion": true
   },
   "afterClose": {
     "inherited": true,
-    "dirty": [],
+    "sameVersion": true,
     "focusedOnCell": true
   },
   "discardedEdit": {
     "inherited": true,
-    "dirty": []
+    "sameVersion": true
   },
   "unchangedApply": {
     "inherited": true,
-    "dirty": []
+    "sameVersion": true
   },
   "explicit": {
     "detached": true,
-    "dirty": [
-      "1 处未保存"
-    ],
+    "versionChanged": true,
     "sameCell": "星期四 14:00 – 15:00 学习"
   },
   "removed": {
     "undo": true,
-    "dirty": [],
+    "versionChanged": true,
     "sameCell": "星期四 14:00 – 15:00 学习"
   },
   "restored": {
     "detached": true,
-    "dirty": [
-      "1 处未保存"
-    ]
+    "versionChanged": true
   },
   "reentry": {
     "activeLabel": [

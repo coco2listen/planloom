@@ -209,7 +209,7 @@ export function ScheduleCellEditor({ selectionLabel, selected, cells, boundary, 
             disabled={unresolved}
             onClick={() => finish(true)}>清空未安排</Button>
           <Button type="button" variant="pill-primary" className="schedule-editor-apply" data-editor-focus="apply" disabled={unresolved} onClick={() => finish()}>
-            {multiple ? `应用到 ${selected.length} 格` : '应用到草稿'}
+            {multiple ? `完成 ${selected.length} 格编辑` : '完成编辑'}
           </Button>
         </> : <>
           <Button type="button" variant="ghost" data-editor-focus="cancel-split" onClick={() => {

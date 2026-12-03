@@ -2,10 +2,11 @@
   "newSpace": {
     "different": true,
     "editor": false,
-    "draft": 0
+    "uncertain": false
   },
   "originalSpace": {
     "same": true,
-    "restored": "09:20"
+    "uncertain": true,
+    "editor": false
   }
 }
