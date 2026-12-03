@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
@@ -20,7 +20,7 @@ type Draft = {
   removed: Partial<Record<number, GridCell[]>>;
 };
 
-type SavePhase = 'draft' | 'saving' | 'uncertain' | 'retry' | 'conflict';
+type SavePhase = 'draft' | 'saving' | 'uncertain' | 'retry' | 'failed' | 'conflict';
 
 function initialDraft(page: SchedulePageVO): Draft {
   const boundary = clockMinute(page.dayBoundary.localTime);
@@ -38,17 +38,17 @@ function sameBaseline(page: SchedulePageVO, draft: Draft) {
 }
 
 type Submission = { payload: SaveScheduleTemplateDTO; key: string; versionId?: string };
-type SessionDraft = { draft?: Draft; cell?: CellDraft; phase?: SavePhase; submission?: Submission };
+type PendingWrite = { draft: Draft; submission: Submission };
 
-function sessionDraft(storageKey: string): SessionDraft {
+function pendingWrite(storageKey: string): PendingWrite | undefined {
   try {
-    return JSON.parse(sessionStorage.getItem(storageKey) ?? '{}') ?? {};
+    return JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') ?? undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
-function storeSessionDraft(storageKey: string, value?: SessionDraft) {
+function storePendingWrite(storageKey: string, value?: PendingWrite) {
   try {
     if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
     else sessionStorage.removeItem(storageKey);
@@ -59,13 +59,12 @@ function storeSessionDraft(storageKey: string, value?: SessionDraft) {
 
 export function useScheduleTemplateDraft(space: string, pid: number | undefined, page: SchedulePageVO | undefined, readLatest: () => Promise<SchedulePageVO>,
   notify: (result: { kind: 'success' | 'error'; message: string; retry?: () => void }) => void) {
-  const storageKey = `planloom.schedule.draft.v1:${space}`;
-  const [saved] = useState(() => sessionDraft(storageKey));
-  const [draft, setDraft] = useState(saved.draft);
-  const [cell, setCell] = useState(saved.cell);
-  const [submission, setSubmission] = useState(saved.submission);
-  const [phase, setPhase] = useState<SavePhase>(() => saved.phase === 'saving'
-    ? (saved.submission ? 'uncertain' : 'draft') : saved.phase ?? 'draft');
+  const storageKey = `planloom.schedule.pending.v1:${space}`;
+  const [pending] = useState(() => pendingWrite(storageKey));
+  const [draft, setDraft] = useState(pending?.draft);
+  const [cell, setCell] = useState<CellDraft>();
+  const [submission, setSubmission] = useState(pending?.submission);
+  const [phase, setPhase] = useState<SavePhase>(pending ? 'uncertain' : 'draft');
   const [reading, setReading] = useState(false);
   const locked = useRef(false);
   const cellFocus = useRef<{ selection: GridSelection; focus: CellFocus }>(undefined);
@@ -82,26 +81,16 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     return remembered?.selection === currentCell.selection ? remembered.focus : currentCell.focus;
   }
 
-  function cellWithFocus(currentCell: CellDraft | undefined) {
-    return currentCell && { ...currentCell, focus: focusForCell(currentCell) };
-  }
-
-  useLayoutEffect(() => {
-    const value = changes || canUndo || cell || phase !== 'draft' ? { draft, cell: cellWithFocus(cell), phase, submission } : undefined;
-    storeSessionDraft(storageKey, value);
-  }, [storageKey, changes, canUndo, draft, cell, phase, submission]);
-
   function rememberCellFocus(selection: GridSelection, focus: CellFocus) {
     if (cell?.selection !== selection) return;
     const previous = focusForCell(cell);
     if (previous?.key === focus.key && previous.selection?.join() === focus.selection?.join()) return;
-    // 光标和选区只供恢复使用，持久化时无需重新渲染矩阵。
+    // 同一页面内切换编辑器布局时恢复光标和选区。
     cellFocus.current = { selection, focus };
-    storeSessionDraft(storageKey, { draft, cell: { ...cell, focus }, phase, submission });
   }
 
   function reset() {
-    storeSessionDraft(storageKey);
+    storePendingWrite(storageKey);
     setDraft(undefined);
     setCell(undefined);
     setPhase('draft');
@@ -117,9 +106,19 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   }
 
   function change(grid: TemplateGrid, removed = current?.removed ?? {}) {
-    if (!current || phase !== 'draft' || locked.current) return;
-    setDraft(cell || Object.keys(removed).length || templateChanges(current.original, grid)
-      ? { ...current, grid, removed } : undefined);
+    if (!current || visiblePhase !== 'draft') return;
+    const before = templatePayload(current.original, current.boundary);
+    const after = templatePayload(grid, current.boundary);
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    void save({ ...current, grid, removed });
+  }
+
+  function enableBlank() {
+    if (current && !page?.configured && visiblePhase === 'draft') void save(current);
+  }
+
+  function retry() {
+    if (current && (phase === 'retry' || phase === 'failed')) void save(current, submission);
   }
 
   function applyCell(column: number, cells: GridCell[]) {
@@ -157,11 +156,9 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     return failure instanceof Error ? failure.message : '作息请求失败。';
   }
 
-  async function save(retry = false) {
-    if (pid === undefined || !current || cellDirty || locked.current || (retry ? phase !== 'retry' : visiblePhase !== 'draft')) return;
-    const snapshot = current;
-    const payload = retry ? submission?.payload : templatePayload(snapshot.grid, snapshot.boundary);
-    if (!payload) return;
+  async function save(snapshot: Draft, original?: Submission) {
+    if (pid === undefined || locked.current) return;
+    const payload = original?.payload ?? templatePayload(snapshot.grid, snapshot.boundary);
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
     if (!parsed.success) {
       notify({ kind: 'error', message: '请检查作息格子的时间和活动标签。' });
@@ -172,20 +169,17 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     setPhase('saving');
     try {
       const latest = await readLatest().catch(failure => {
-        setPhase(retry ? 'retry' : 'draft');
+        setPhase(original && phase === 'retry' ? 'retry' : 'failed');
         notify({ kind: 'error', message: errorMessage(failure) });
       });
       if (!latest) return;
-      if (!sameBaseline(latest, snapshot)
-        && !(retry && submission?.versionId && latest.template?.version.versionId === submission.versionId
-          && sameBoundary(latest, snapshot))) {
-        setDraft(snapshot);
+      if (!sameBaseline(latest, snapshot)) {
         setPhase('conflict');
         return;
       }
-      const sent = retry && submission ? submission : { payload: parsed.data, key: crypto.randomUUID() };
+      const sent = original ?? { payload: parsed.data, key: crypto.randomUUID() };
       // 浏览器可能在收到回执前重载，发出写入前即保留原请求身份。
-      storeSessionDraft(storageKey, { draft: snapshot, cell: cellWithFocus(cell), phase: 'saving', submission: sent });
+      storePendingWrite(storageKey, { draft: snapshot, submission: sent });
       setSubmission(sent);
       let versionId: string;
       try {
@@ -195,10 +189,11 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
           'X-Planloom-Service-Pid': String(pid),
         });
         versionId = response.data.data.versionId;
-        setSubmission({ ...sent, versionId });
+        const receipt = { ...sent, versionId };
+        setSubmission(receipt);
+        storePendingWrite(storageKey, { draft: snapshot, submission: receipt });
       } catch (failure) {
         if (isUncertainWrite(failure)) {
-          setDraft(snapshot);
           setPhase('uncertain');
           return;
         }
@@ -206,23 +201,27 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
       }
       const confirmed = await readLatest().catch(() => undefined);
       if (confirmed?.template?.version.versionId !== versionId) {
-        setDraft(snapshot);
-        setPhase(confirmed ? 'conflict' : 'uncertain');
+        setPhase('uncertain');
         return;
       }
-      reset();
-      void queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') });
+      complete(confirmed, snapshot.removed);
     } catch (failure) {
+      storePendingWrite(storageKey);
       if (failure instanceof ProblemError && failure.problem.code === 'VERSION_CONFLICT') {
         setPhase('conflict');
         return;
       }
-      setPhase('draft');
-      setSubmission(undefined);
+      setPhase('failed');
       notify({ kind: 'error', message: errorMessage(failure) });
     } finally {
       locked.current = false;
     }
+  }
+
+  function complete(latest: SchedulePageVO, removed: Draft['removed'] = {}) {
+    reset();
+    if (Object.keys(removed).length) setDraft({ ...initialDraft(latest), removed });
+    void queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') });
   }
 
   async function recover() {
@@ -231,19 +230,15 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     setReading(true);
     try {
       const latest = await readLatest();
+      const receipt = submission?.versionId
+        ?? (submission && (await readScheduleTemplateResult(submission.payload, submission.key)).data.data?.versionId);
+      if (receipt) {
+        const confirmed = receipt === latest.template?.version.versionId ? latest : await readLatest();
+        complete(confirmed, receipt === confirmed.template?.version.versionId ? current.removed : {});
+        return;
+      }
       if (visiblePhase === 'uncertain') {
-        if (submission?.versionId && submission.versionId === latest.template?.version.versionId) {
-          reset();
-          void queryClient.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('/api/days/') });
-          return;
-        }
-        const original = submission && (await readScheduleTemplateResult(submission.payload, submission.key)).data.data;
-        if (submission && original && original.versionId === latest.template?.version.versionId && sameBoundary(latest, current)) {
-          setSubmission({ ...submission, versionId: original.versionId });
-          setPhase('retry');
-        } else {
-          setPhase(!original && sameBaseline(latest, current) ? 'retry' : 'conflict');
-        }
+        setPhase(sameBaseline(latest, current) ? 'retry' : 'conflict');
         return;
       }
       const refreshed = initialDraft(latest);
@@ -266,8 +261,10 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
       if (cell) setCell(rebaseCellDraft({ ...cell, focus: focusForCell(cell) },
         { grid: current.grid, original: current.original, boundary: current.boundary },
         { grid, original: refreshed.original, boundary: refreshed.boundary }));
-      setDraft(cell || templateChanges(refreshed.original, grid) ? { ...refreshed, grid, removed } : undefined);
-      setPhase('draft');
+      const rebased = templateChanges(refreshed.original, grid);
+      setDraft(cell || rebased ? { ...refreshed, grid, removed } : undefined);
+      setPhase(rebased ? 'failed' : 'draft');
+      storePendingWrite(storageKey);
       setSubmission(undefined);
     } catch (failure) {
       notify({ kind: 'error', message: errorMessage(failure), retry: () => void recover() });
@@ -277,6 +274,6 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     }
   }
 
-  return { current, changes, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
-    reading, save, recover, reset, change, applyCell, addOverride, removeOverride, undoOverride };
+  return { current, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
+    reading, enableBlank, retry, recover, reset, change, applyCell, addOverride, removeOverride, undoOverride };
 }

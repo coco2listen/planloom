@@ -213,6 +213,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
   const restoreCaret = useRef<number>(null);
   const gesture = useRef<(() => void) | null>(null);
   const [open, setOpen] = useState(false);
+  const [hours, minutes = ''] = value.split(':');
 
   useLayoutEffect(() => {
     if (restoreCaret.current === null) return;
@@ -221,7 +222,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
   });
 
   function updateSegment(segment: typeof hour, next: string) {
-    const updated = value.slice(0, segment.start) + next + value.slice(segment.start + 2);
+    const updated = segment === hour ? `${next}:${minutes}` : `${hours}:${next}`;
     const caret = segment.start + 2;
     if (updated === value) field.current?.setSelectionRange(caret, caret);
     else {
@@ -247,6 +248,9 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
       firstDigit.current = null;
       const digits = text.replace(':', '');
       onChange(`${digits.slice(0, 2)}:${digits.slice(2)}`);
+    } else if (/^\d{0,2}(?::\d{0,2})?$/.test(text)) {
+      firstDigit.current = null;
+      onChange(text);
     }
     setOpen(true);
   }
@@ -281,7 +285,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
       currentTarget.setSelectionRange(next.start + 2, next.start + 2);
     } else if (key === 'ArrowUp' || key === 'ArrowDown') {
       event.preventDefault();
-      const current = Number(value.slice(segment.start, segment.start + 2));
+      const current = Number(segment === hour ? hours : minutes);
       changeWheel(segment, clamp(current + (key === 'ArrowUp' ? 1 : -1), segment.max));
     } else if (/^\d$/.test(key)) {
       event.preventDefault();
@@ -321,7 +325,7 @@ export function ScheduleTimeInput({ label, focusKey, value, onChange, overlayCon
           if (event.key === 'Enter') { event.preventDefault(); closeWheel(); }
         }}>
         {[hour, minute].map(segment => <TimeWheel key={segment.name} segment={segment}
-          gesture={gesture} selected={Number(value.slice(segment.start, segment.start + 2))}
+          gesture={gesture} selected={Number(segment === hour ? hours : minutes)}
           onSelect={next => changeWheel(segment, next)} />)}
       </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
