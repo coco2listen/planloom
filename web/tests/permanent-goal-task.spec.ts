@@ -554,6 +554,8 @@ test.describe('正式画板', () => {
   test('任务删除弹窗对照双视口正式画板', { tag: '@formal-task-deletion-visual' }, async ({ page, service }, info) => {
     const { createTask } = await goalTestSession(page, service);
     const taskId = await createTask({ name: '整理电脑文件' });
+    // 既有参考画板对应升级前无归属的任务。
+    clearLegacyTaskAttribution((await service.readWorkspace()).database.path, taskId);
     const visual = [];
 
     async function compare(dialog: Locator) {
