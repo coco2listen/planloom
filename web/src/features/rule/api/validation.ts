@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 import type { RuleMajorAction } from '../types/rule';
 
 const version = { baseVersion: z.number().int().nonnegative() };
@@ -42,3 +43,21 @@ export function ruleMajorSchema(action: RuleMajorAction, apply: boolean) {
     ? z.strictObject({ ...version, ...basis, goalIds: goals.refine(ids => ids.length > 0).optional() })
     : z.strictObject({ ...version, ...basis });
 }
+
+const ruleScopeResponseSchema = z.object({
+  kind: z.enum(['GLOBAL', 'LONG_TERM', 'TEMPORARY', 'GOAL_SCOPE_EMPTIED']),
+  dateFrom: z.iso.date().nullable(),
+  dateTo: z.iso.date().nullable(),
+  goals: z.array(z.object({ goal: z.object({ id: snowflakeIdSchema, name: z.string().nullable() }) })),
+});
+
+export const ruleResponseSchema = ruleTextFormSchema.extend({
+  ruleId: snowflakeIdSchema,
+  version: z.int().nonnegative(),
+  status: z.enum(['ACTIVE', 'DISABLED']),
+  displayStatus: z.enum(['ACTIVE', 'EXPIRED', 'DISABLED']),
+  scope: ruleScopeResponseSchema,
+  allowedActions: z.array(z.enum(['UPDATE_TEXT', 'CHANGE_SCOPE', 'DISABLE', 'ENABLE'])),
+});
+
+export const appliedRuleResponseSchema = z.object({ outcome: z.literal('APPLIED'), rule: ruleResponseSchema });

@@ -1,7 +1,13 @@
 {
-  "pending": "PENDING",
+  "pending": [
+    202,
+    "PENDING"
+  ],
   "denied": 403,
-  "applied": "APPLIED",
+  "applied": [
+    200,
+    "APPLIED"
+  ],
   "fromProposal": true,
   "approvalTarget": true,
   "observed": [

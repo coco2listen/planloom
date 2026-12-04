@@ -17,12 +17,11 @@ async function connect(page: Page, service: { url: string; workspace: string; mc
   }
   const read = async (path: string, headers: Record<string, string> = mcp) => {
     const response = await send('GET', path, 'read', undefined, headers)
-    if (response.status !== 200) throw new Error(JSON.stringify(response))
+    if (!response.data.data) throw new Error('无法读取后续步骤所需的数据：' + JSON.stringify(response))
     return response.data.data
   }
   const goal = async (name: string) => {
     const response = await send('POST', '/goals', 'goal-' + encodeURIComponent(name), { name })
-    if (response.status !== 201) throw new Error(JSON.stringify(response))
     return response.data.data.goal.goal.goalId as string
   }
   const confirm = (id: string, key: string) => send('POST', '/pending-changes/' + id + '/confirm', key, undefined, web)
@@ -56,9 +55,10 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
   const java = await goal('Java 后端')
   const database = await goal('数据库专项')
   const devops = await goal('DevOps')
+  const creationStatuses: number[] = []
   async function create(key: string, body: string, goalIds: string[], from: string, to: string) {
     const result = await send('POST', '/rules', key, { body, goalIds, dateFrom: from, dateTo: to })
-    if (result.status !== 201) throw new Error(JSON.stringify(result))
+    creationStatuses.push(result.status)
     return result.data.data.rule
   }
 
@@ -93,7 +93,6 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
   }, web)
   const edit = await send('PATCH', path, 'edit', { baseVersion: 0, body: '安排项目实践' }, web)
   const later = await send('PATCH', path, 'later', { body: '安排复习实践' })
-  if (later.status !== 200) throw new Error(JSON.stringify(later))
   const newScope = await send('PUT', path + '/scope', 'scope-mcp', { ...scope, baseVersion: 3, goalIds: [database] })
   const pending = newScope.data.data?.pendingChange
   const appliedScope = pending && await confirm(pending.pendingChangeId, 'scope-review')
@@ -110,7 +109,7 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
   const brief = (response?: Awaited<ReturnType<typeof send>>) => response && [response.status, response.data.code,
     response.data.data?.pendingChange?.changeType ?? response.data.data?.status ?? response.data.data?.rule?.status ?? null]
   const observed = {
-    range,
+    creationStatuses, range,
     disabled: brief(disabled),
     scopePreview: [scopePreview.status, scopePreview.data.data?.before.kind, scopePreview.data.data?.after.kind,
       scopePreview.data.data?.removedGoals[0]?.name],
@@ -203,9 +202,10 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
   const { send, read, goal, confirm, web } = await connect(page, service)
   const target = await goal('目标原名')
   const targetPath = '/goals/' + target
+  const proposalStatuses: number[] = []
   const create = async (key: string, body: string, goalIds: string[], supersedesPendingChangeId?: string) => {
     const result = await send('POST', '/rules', key, { body, goalIds, dateFrom: null, dateTo: null, supersedesPendingChangeId })
-    if (result.status !== 202) throw new Error(JSON.stringify(result))
+    proposalStatuses.push(result.status)
     return result.data.data.pendingChange
   }
   const first = await create('first', '旧提议', [target])
@@ -215,7 +215,6 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
   const replaced = await readProposal(first.pendingChangeId)
   const before = await read('/app-shell', web)
   const renamed = await send('PATCH', targetPath, 'rename', { baseVersion: 0, name: '目标新名' }, web)
-  if (renamed.status !== 200) throw new Error(JSON.stringify(renamed))
   const reference = await readProposal(replacement.pendingChangeId)
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
   const persisted = db.prepare("SELECT json_extract(preview, '$.ruleCreate.scope.goals[0].goal.name') AS name FROM pending_change WHERE id=?")
@@ -225,32 +224,30 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
   const cancelled = await send('POST', targetPath + '/cancel', 'cancel', {
     baseVersion: 1, previewBasis: preview.data.data?.previewBasis,
   }, web)
-  if (cancelled.status !== 200) throw new Error(JSON.stringify(cancelled))
   const stale = await readProposal(replacement.pendingChangeId)
   const invalid = await confirm(replacement.pendingChangeId, 'confirm')
   const ignored = await readProposal(independent.pendingChangeId)
   const after = await read('/app-shell', web)
   const plan = await read('/rules?date=2026-11-19')
   expect(JSON.stringify({
+    proposalStatuses, renamedStatus: renamed.status, cancelledStatus: cancelled.status,
     replaced: [replaced.status, replaced.supersededById === replacement.pendingChangeId, before.pendingRuleChangeCount],
     renamed: [reference.possiblyStale, reference.ruleCreate.scope.goals[0].goal.name, persisted?.name],
     stale: stale.possiblyStale,
     confirm: [invalid.status, invalid.data.data?.status, invalid.data.data?.target.id],
     independent: [ignored.status, after.pendingRuleChangeCount, plan.total],
-  }, null, 2)).toMatchSnapshot('rule-proposal-revalidation.json')
+  }, null, 2) + '\n').toMatchSnapshot('rule-proposal-revalidation.json')
 })
 
 test('无键规则提议和审核保留业务历史，旧写入可继续重放', async ({ page, service }) => {
   const { send, read, web } = await connect(page, service)
   const input = { body: '先复习原有内容', goalIds: [], dateFrom: null, dateTo: null }
   const proposed = await send('POST', '/rules', null, input)
-  if (proposed.status !== 202) throw new Error(JSON.stringify(proposed))
   const pending = proposed.data.data.pendingChange
   const pendingPath = '/pending-changes/' + pending.pendingChangeId
   const before = await read(pendingPath)
   const denied = await send('POST', pendingPath + '/confirm', null)
   const applied = await send('POST', pendingPath + '/confirm', null, undefined, web)
-  if (applied.status !== 200) throw new Error(JSON.stringify(applied))
   const rule = (await read('/rules')).items[0]
   const path = '/rules/' + rule.ruleId
   const body = { body: '优先完成当天复习' }
@@ -267,7 +264,7 @@ test('无键规则提议和审核保留业务历史，旧写入可继续重放',
     .all(after.proposedOperationId, after.resolvedOperationId)
   db.close()
   expect(JSON.stringify({
-    pending: before.status, denied: denied.status, applied: after.status,
+    pending: [proposed.status, before.status], denied: denied.status, applied: [applied.status, after.status],
     fromProposal: history.items.some((item: { operationId: string; viaPendingChange?: { pendingChangeId: string } }) =>
       item.operationId === after.resolvedOperationId && item.viaPendingChange?.pendingChangeId === after.pendingChangeId),
     approvalTarget: after.target.id === rule.ruleId,

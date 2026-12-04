@@ -7,6 +7,18 @@
       "status": 200
     },
     {
+      "method": "PATCH",
+      "path": "fixture:later",
+      "legacyKey": true,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/DECISION/:decisionId?limit=10",
+      "legacyKey": false,
+      "status": 200
+    },
+    {
       "method": "GET",
       "path": "/api/decisions",
       "legacyKey": false,
@@ -28,9 +40,25 @@
   "observed": {
     "decision": [
       "RESULT_UNVERIFIED",
-      true,
-      1,
-      "先跑回归检查。"
+      false,
+      2,
+      "改用集成检查。"
+    ],
+    "decisionHistory": [
+      [
+        "MCP",
+        {
+          "type": "TEXT",
+          "text": "改用集成检查。"
+        }
+      ],
+      [
+        "MCP",
+        {
+          "type": "TEXT",
+          "text": "先跑回归检查。"
+        }
+      ]
     ],
     "rule": [
       "RESULT_UNVERIFIED",

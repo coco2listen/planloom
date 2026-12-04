@@ -282,3 +282,113 @@ test('窄屏逐项拒绝与确认规则提议，核对导航数量和实际生�
     filter: await filter.isChecked(), overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }, null, 2) + '\n').toMatchSnapshot('rules-narrow-review-result.json')
 })
+
+test('正文写入后收到无效回执，保留草稿并读取另一渠道的最新正文', async ({ page, service }) => {
+  const { data, mcp } = await goalTestSession(page, service)
+  const original = '按范围安排练习。'
+  const draft = '先安排编程练习。'
+  const external = '先回顾课上笔记。'
+  const { rule } = await data('POST', '/rules', {
+    body: original, dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [],
+  }, mcp)
+  const path = '/rules/' + rule.ruleId
+  const writes: number[] = []
+  await page.route('**/api' + path, async route => {
+    const upstream = await route.fetch()
+    writes.push(upstream.status())
+    await data('PATCH', path, { body: external }, mcp)
+    await route.fulfill({ response: upstream, json: { code: 'SUCCESS', message: '成功', data: {} } })
+  })
+  await page.goto(service.url + '/rules')
+  await page.getByRole('button', { name: original, exact: true }).click()
+  await page.getByRole('button', { name: '编辑正文', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '编辑规则' })
+  await dialog.getByLabel('新正文').fill(draft)
+  await dialog.getByRole('button', { name: '保存新版本' }).click()
+  const status = dialog.getByRole('status').filter({ hasText: '原请求结果仍待核实' })
+  const read = dialog.getByRole('button', { name: /重试|重新读取/ })
+  const recovered = await status.or(read).first().waitFor({ timeout: 3000 }).then(async () => {
+    if (await read.isVisible()) await read.click()
+    return status.innerText()
+  }, () => null)
+  expect(JSON.stringify({
+    recovered, writes, draft: await dialog.getByLabel('新正文').isVisible() ? await dialog.getByLabel('新正文').inputValue() : null,
+    current: (await data('GET', '/rules?includeDisabled=true')).items[0]?.body,
+  }, null, 2) + '\n').toMatchSnapshot('rule-invalid-edit-receipt.json')
+})
+
+test('丢失启停响应后可在原筛选内核实规则当前状态', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { data, mcp } = await goalTestSession(page, service)
+  const body = '用业务日安排练习。'
+  const { rule } = await data('POST', '/rules', {
+    body, dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [],
+  }, mcp)
+  const writes: number[] = []
+  await page.route(new RegExp('/api/rules/' + rule.ruleId + '/(?:disable|enable)$'), async route => {
+    const upstream = await route.fetch()
+    writes.push(upstream.status())
+    await route.abort('failed')
+  })
+  await page.goto(service.url + '/rules')
+  const list = page.getByRole('region', { name: '规则列表' })
+  const card = list.getByRole('button', { name: body, exact: true })
+  const samples = []
+  for (const [filter, label] of [[activeFilter, '停用'], [disabledFilter, '恢复']]) {
+    const selected = page.getByRole('radio', { name: filter, exact: true })
+    if (!await selected.isChecked()) await selected.press('Space')
+    await card.click()
+    await page.getByRole('button', { name: label, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: label + '规则' })
+    await dialog.getByRole('button', { name: label + '规则', exact: true }).click()
+    const read = dialog.getByRole('button', { name: /重试|重新读取/ })
+    await read.click()
+    const status = dialog.getByRole('status').filter({ hasText: '原请求结果仍待核实' })
+    const message = await status.innerText({ timeout: 2500 }).catch(() => null)
+    if (message) await card.waitFor({ state: 'hidden' })
+    samples.push({ message, filter: await selected.isChecked(), card: await card.isVisible(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) })
+    if (message) await page.keyboard.press('Escape')
+  }
+  expect(JSON.stringify({ samples, writes }, null, 2) + '\n').toMatchSnapshot('rule-action-filter-readback.json')
+})
+
+test('审批响应丢失后分别显示批准历史和另行修改的当前规则', async ({ page, service }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { data, mcp } = await goalTestSession(page, service)
+  const proposedBody = '先练习数据库。'
+  const currentBody = '先练习版本控制。'
+  const { pendingChange } = await data('POST', '/rules', {
+    body: proposedBody, dateFrom: null, dateTo: null, goalIds: [],
+  }, mcp)
+  const path = '/api/pending-changes/' + pendingChange.pendingChangeId + '/confirm'
+  const writes: number[] = []
+  await page.route('**' + path, async route => {
+    const upstream = await route.fetch()
+    writes.push(upstream.status())
+    const { data: accepted } = await upstream.json()
+    await data('PATCH', '/rules/' + accepted.target.id, { body: currentBody }, mcp)
+    await route.abort('failed')
+  })
+  await page.goto(service.url + '/rules')
+  await page.getByRole('button', { name: '确认创建', exact: true }).click()
+  const read = page.getByRole('button', { name: '重新读取', exact: true })
+  await read.waitFor()
+  await page.getByRole('button', { name: '已连接，刷新状态' }).click()
+  const currentCard = page.getByRole('button', { name: currentBody, exact: true })
+  await currentCard.waitFor()
+  const retained = await read.isVisible()
+  if (retained) await read.click()
+  const recovery = page.getByRole('status').filter({ hasText: '审批历史' })
+  const text = await recovery.innerText({ timeout: 2500 }).catch(() => null)
+  const current = await currentCard.isVisible()
+  if (text) await page.getByRole('button', { name: '变更历史', exact: true }).click()
+  const history = page.getByRole('dialog', { name: '变更历史' })
+  const later = history.getByText(proposedBody + ' → ' + currentBody, { exact: true })
+  if (text) await later.waitFor()
+  expect(JSON.stringify({
+    text, writes, current, retained, history: [await history.getByText(proposedBody, { exact: true }).first().isVisible(), await later.isVisible()],
+    successToast: await page.getByText('新规则已生效', { exact: true }).isVisible(),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('rule-approval-current-and-history.json')
+})

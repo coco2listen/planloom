@@ -18,7 +18,10 @@ export type UpdateRepetitionSettingsDTO = Pick<z.infer<typeof repetitionSettings
   & Partial<Omit<z.infer<typeof repetitionSettingsSchema>, 'baseVersion'>>;
 
 export function updateRepetitionSettings(json: UpdateRepetitionSettingsDTO) {
-  return request<RepetitionSettingsVO>('/api/repetition/settings', { method: 'PATCH', json });
+  const response = repetitionSettingsSchema.omit({ baseVersion: true }).extend({ version: z.int().nonnegative() });
+  return request<RepetitionSettingsVO>('/api/repetition/settings', {
+    method: 'PATCH', json, validateData: value => response.safeParse(value).success,
+  });
 }
 
 export function useDueReviewRounds(date: string, enabled = true) {

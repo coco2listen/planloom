@@ -8,11 +8,13 @@ import type { PendingChange, PendingChangeAction } from '../types/pending-change
 type Operation = PendingChangeAction | 'READ';
 
 export function usePendingReviewSession<T extends PendingChange>(id: string, {
-  readOnly, onResult, beforeSubmit, captureFocus, readResolvedConflict,
+  readOnly, onResult, beforeSubmit, captureFocus, readResolvedConflict, beforeAcceptRead, onRejected,
 }: {
   readOnly?: boolean;
   onResult: (result: T, operation: Operation, hadFocus: boolean) => void;
   beforeSubmit?: () => void;
+  onRejected?: () => void;
+  beforeAcceptRead?: (result: T, workspace: string) => Promise<void>;
   captureFocus?: () => boolean;
   readResolvedConflict?: boolean;
 }) {
@@ -38,7 +40,10 @@ export function usePendingReviewSession<T extends PendingChange>(id: string, {
       if (!workspace.current || getWorkspaceAdmission().workspace?.path !== workspace.current) {
         throw new Error('请切回原规划空间后重新读取。');
       }
+      const expectedWorkspace = workspace.current;
       const result = await api.read();
+      if (getWorkspaceAdmission().workspace?.path !== expectedWorkspace) throw new Error('请切回原规划空间后重新读取。');
+      await beforeAcceptRead?.(result, expectedWorkspace);
       if (getWorkspaceAdmission().workspace?.path !== workspace.current) throw new Error('请切回原规划空间后重新读取。');
       accept(result, 'READ', hadFocus);
     } catch (failure) {
@@ -62,6 +67,7 @@ export function usePendingReviewSession<T extends PendingChange>(id: string, {
         await readResult(hadFocus);
       } else {
         setError(failure);
+        if (!(failure instanceof TransportError && failure.uncertain)) onRejected?.();
         if (!readResolvedConflict && failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
       }
     } finally {

@@ -5,6 +5,7 @@ import { ProblemError } from '../../../lib/http';
 import { usePendingReviewSession } from '../../pendingchange/hooks/usePendingReviewSession';
 import type { PendingChangeAction } from '../../pendingchange/types/pending-change';
 import { useOnServiceRecovery } from '../../../app/service-health';
+import { readRuleApproval, type RuleApprovalEvidence } from '../api/rules';
 import type { Rule, RuleProposal, RuleScope, RuleScopePreview } from '../types/rule';
 import { scopeSummary, shortDate } from './RuleScope';
 
@@ -60,25 +61,35 @@ function inScope(scope: RuleScope, body: string) {
   return context ? context + '，' + body : body;
 }
 
-export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }: {
+export function RuleProposalCard({ change, rule, onResult, onDismiss, onReviewing, readOnly }: {
   change: RuleProposal;
   rule?: Rule;
   readOnly: boolean;
-  onResult: (result: RuleProposal, restoreFocus: boolean) => void;
+  onResult: (result: RuleProposal, restoreFocus: boolean, evidence?: RuleApprovalEvidence) => void;
+  onReviewing: (reviewing: boolean) => void;
   onDismiss: () => void;
 }) {
   const [dialog, setDialog] = useState<'details' | 'reject' | 'confirm'>();
   const [reason, setReason] = useState('');
   const [feedback, setFeedback] = useState('');
   const card = useRef<HTMLElement>(null);
+  const evidence = useRef<RuleApprovalEvidence>(undefined);
   const heading = useId();
   const rejection = useId();
   const consequence = useId();
   const restoreFocus = () => Boolean(card.current?.contains(document.activeElement));
   const review = usePendingReviewSession<RuleProposal>(change.pendingChangeId, {
-    readOnly, captureFocus: restoreFocus, beforeSubmit: () => setFeedback(''),
+    readOnly, captureFocus: restoreFocus, beforeSubmit: () => {
+      setFeedback('');
+      evidence.current = undefined;
+      onReviewing(true);
+    },
+    onRejected: () => onReviewing(false),
+    beforeAcceptRead: async (result, workspace) => {
+      if (result.status === 'APPLIED') evidence.current = await readRuleApproval(result, workspace);
+    },
     onResult: (result, operation, hadFocus) => {
-      onResult(result, restoreFocus() || (hadFocus && document.activeElement === document.body));
+      onResult(result, restoreFocus() || (hadFocus && document.activeElement === document.body), evidence.current);
       if (operation === 'REVALIDATE' && result.status === 'PENDING') setFeedback('校验通过');
       if (result.status !== 'PENDING') setDialog(undefined);
     },
@@ -98,6 +109,7 @@ export function RuleProposalCard({ change, rule, onResult, onDismiss, readOnly }
   const failure = !!error && <div className="pending-change-alert" role="alert">
     <p>{uncertain ? '结果待核实：请求可能已被处理，但没有收到结果。'
       : '保存失败：' + (error instanceof ProblemError ? error.message : '服务暂时不可用。')}</p>
+    {review.readFailed && <p>暂时无法读取审批与规则结果。</p>}
     {uncertain && <button type="button" className="quiet" disabled={readOnly || !!busy} onClick={() => void read()}>重新读取</button>}
   </div>;
   return <article className="row" ref={card} aria-labelledby={heading} aria-busy={!!busy}

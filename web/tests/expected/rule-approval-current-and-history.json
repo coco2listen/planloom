@@ -1,0 +1,14 @@
+{
+  "text": "审批历史：已批准并执行。\n\n当前规则：先练习版本控制。 · 生效中 · 全局规则 · 所有目标 · 不限日期。\n\n当前规则与当时批准的变更有差异。",
+  "writes": [
+    200
+  ],
+  "current": true,
+  "retained": true,
+  "history": [
+    true,
+    true
+  ],
+  "successToast": false,
+  "overflow": 0
+}

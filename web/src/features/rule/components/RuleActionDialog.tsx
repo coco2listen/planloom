@@ -31,7 +31,8 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   close: (draft?: RuleActionDraft) => void;
   onBack: () => void;
 }) {
-  const reselect = action === 'enable' && rule.disabledReason === 'GOAL_SCOPE_EMPTIED';
+  const [originalRule] = useState(rule);
+  const reselect = action === 'enable' && originalRule.disabledReason === 'GOAL_SCOPE_EMPTIED';
   const selects = action === 'scope' || reselect;
   const [version, setVersion] = useState(rule.version);
   const form = useForm<RuleActionForm>({
@@ -67,7 +68,7 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   const initial = useQuery({
     queryKey: ['rule-preview', rule.ruleId, version, action],
     queryFn: () => api.preview(action, { baseVersion: version }),
-    enabled: !selects,
+    enabled: !selects && !recheck && !recovery.required,
     staleTime: 0,
     retry: false,
   });
@@ -128,7 +129,7 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
     }
   }
 
-  return <RulesDialog title={labels[action].title} onClose={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
+  return <RulesDialog title={labels[action].title} onClose={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy) || recovery.reading}>
     <form className="stack rule-form" onSubmit={event => {
       void form.handleSubmit(data => submit(data, Boolean(impact)))(event);
     }}>
@@ -168,7 +169,7 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
       {observed && <p role="status">规则{observed.status === 'DISABLED' ? '当前已停用' : '当前开启'} · {scopeSummary(observed.scope)}。原请求结果仍待核实。</p>}
       {!selects && initial.isError && !impact && <Feedback error={initial.error} />}
       <footer className="rule-dialog-footer">
-        <button type="button" className="quiet" disabled={Boolean(busy)} onClick={onBack}>返回规则详情</button>
+        <button type="button" className="quiet" disabled={Boolean(busy) || recovery.reading} onClick={onBack}>返回规则详情</button>
         <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
           disabled={readOnly || recovery.required || Boolean(busy) || !actionAvailable
             || !form.formState.isValid || (!selects && initial.isFetching) || (selects && (!options || goals.isError))}>

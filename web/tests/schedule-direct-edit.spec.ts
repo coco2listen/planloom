@@ -464,6 +464,51 @@ test('当前格有并发改动时并列显示值，处理后保留另一格和�
     .toMatchSnapshot('schedule-cell-conflict.json')
 })
 
+test('作息实际提交后收到空回执，读回失败保留草稿且不再写入', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service)
+  await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] })
+  await page.goto(service.url + '/schedule')
+  await page.getByRole('button', { name: /^基础模板 09:00 –/ }).click()
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' })
+  await editor.getByRole('button', { name: '工作', exact: true }).click()
+  const writes: number[] = []
+  let readsFailed = 0
+  await page.route('**/api/schedule/template', async route => {
+    const upstream = await route.fetch()
+    writes.push(upstream.status())
+    await route.fulfill({ response: upstream, json: { code: 'SUCCESS', message: '成功', data: null } })
+  })
+  await page.route('**/api/schedule', route => {
+    if (writes.length) {
+      readsFailed += 1
+      return route.fulfill({ status: 500, contentType: 'application/problem+json', json: {
+        type: 'urn:planloom:problem:internal-error', status: 500, title: '内部错误', detail: '测试中的读回失败。', code: 'INTERNAL_ERROR',
+      } })
+    }
+    return route.continue()
+  })
+  const saveBar = page.getByRole('region', { name: '保存作息' })
+  await editor.getByRole('button', { name: '完成编辑', exact: true }).click()
+  const confirm = saveBar.getByRole('button', { name: '读回作息', exact: true })
+  const canRead = await confirm.waitFor({ timeout: 2500 }).then(() => true, () => false)
+  if (canRead) {
+    await confirm.click()
+    await page.getByText('测试中的读回失败。', { exact: true }).waitFor()
+  }
+  const pending = {
+    status: await page.locator('main > header .ui-status-pill').allTextContents(),
+    bar: await saveBar.getByText('结果待核实', { exact: true }).isVisible(),
+    draft: await page.getByRole('button', { name: /^基础模板 09:00 – 10:00 工作/ }).isVisible(),
+    readFailed: readsFailed > 0,
+  }
+  await page.unroute('**/api/schedule')
+  if (canRead) await confirm.click()
+  const candidate = canRead ? await page.getByText('当前模板与草稿一致，原请求结果仍待核实。', { exact: true }).innerText() : null
+  const saved = (await data('GET', '/schedule')).template.baseSlots.map(
+    (slot: { startTime: string, endTime: string }) => [slot.startTime, slot.endTime])
+  expect(JSON.stringify({ pending, writes, saved, candidate }, null, 2) + '\n').toMatchSnapshot('schedule-null-receipt.json')
+})
+
 test('保存回执存在但读回失败时保留待核实，随后读回确认只写一次', async ({ page, service }) => {
   const { data } = await goalTestSession(page, service)
   await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] })

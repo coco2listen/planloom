@@ -1,4 +1,11 @@
 {
+  "proposalStatuses": [
+    202,
+    202,
+    202
+  ],
+  "renamedStatus": 200,
+  "cancelledStatus": 200,
   "replaced": [
     "SUPERSEDED",
     true,

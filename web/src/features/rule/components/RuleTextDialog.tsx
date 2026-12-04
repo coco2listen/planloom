@@ -33,7 +33,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
     const latest = await api.readLatest(workspace.current);
     setError(undefined);
     setObserved(latest.body);
-  });
+  }, { autoRead: true });
   const uncertain = isUncertainWrite(error);
 
   function reset(updated = rule) {
@@ -63,7 +63,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
   }
 
   const { dirtyFields } = form.formState;
-  const invalidSave = disabled || recovery.required || (!uncertain && (!form.formState.isValid || body.trim() === (observed ?? original)));
+  const invalidSave = disabled || recovery.required || (!uncertain && (!form.formState.isValid || body === (observed ?? original)));
   useLayoutEffect(() => {
     form.reset({ body: original }, { keepDirtyValues: true });
   }, [form, original]);
@@ -88,7 +88,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
         </Feedback>}
         <Feedback error={recovery.error} />
         {observed !== undefined && <div role="status" className="rule-form-value">
-          {observed === body.trim() ? '当前正文已符合修改，原请求结果仍待核实。'
+          {observed === body ? '当前正文已符合修改，原请求结果仍待核实。'
             : `当前正文为「${observed}」。原请求结果仍待核实，修改仍保留。`}
         </div>}
         <footer className="rule-dialog-footer">

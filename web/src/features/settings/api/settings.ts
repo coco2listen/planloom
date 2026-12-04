@@ -59,9 +59,16 @@ export function listTimeZones(signal?: AbortSignal) {
   return request<TimeZoneListVO>(timeZonesQueryKey[0], { signal });
 }
 
+const businessDaySettingsOutcome = z.object({
+  outcome: z.enum(['IMMEDIATE', 'SCHEDULED', 'CANCELLED']),
+  effectiveFromDate: z.iso.date(),
+});
+
 export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO) {
   const json = updateBusinessDaySettingsSchema.parse(payload);
-  return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], { method: 'PUT', json });
+  return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], {
+    method: 'PUT', json, validateData: value => businessDaySettingsOutcome.safeParse(value).success,
+  });
 }
 
 export function useGetBusinessDaySettings<TData = ApiResponse<BusinessDaySettingsVO>>(

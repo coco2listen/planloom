@@ -363,6 +363,12 @@ test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的�
       const body = await upstream.text()
       requests.push({ method: request.method, path: request.url?.replace(original.decisionId, ':decisionId'),
         legacyKey: headers.has('idempotency-key'), status: upstream.status })
+      if (request.method === 'PATCH' && upstream.ok) {
+        const later = await send('PATCH', '/decisions/' + original.decisionId, 'later', {
+          baseVersion: 1, conclusion: '改用集成检查。',
+        })
+        requests.push({ method: 'PATCH', path: 'fixture:later', legacyKey: true, status: later.status })
+      }
       if (writing && upstream.ok) return request.socket.destroy()
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
       response.end(body)
@@ -384,7 +390,7 @@ test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的�
         body: '每次改动后运行回归检查。', dateFrom: null, dateTo: null, goalIds: [],
       } })
       const updateResult = update.structuredContent as {
-        code: string; readBack?: { goalReached: boolean; fields: { conclusion: string }; version: number },
+        code: string; readBack?: { goalReached: boolean; fields: { conclusion: string; history?: { items: Array<{ channel: string; changes: Array<{ field: string; newValue: unknown }> }> } }; version: number },
       }
       const ruleResult = createRule.structuredContent as {
         code: string; readBack?: { goalReached: boolean; fields: { candidates: unknown[]; proposals: Array<{ status: string; pendingChangeId: string }> } },
@@ -394,6 +400,8 @@ test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的�
       return {
         decision: [updateResult?.code, updateResult?.readBack?.goalReached, updateResult?.readBack?.version,
           updateResult?.readBack?.fields.conclusion],
+        decisionHistory: updateResult?.readBack?.fields.history?.items.flatMap(item =>
+          item.changes.filter(change => change.field === 'CONCLUSION').map(change => [item.channel, change.newValue])),
         rule: [ruleResult?.code, ruleResult?.readBack?.goalReached, ruleResult?.readBack?.fields.candidates.length,
           detail?.status, detail?.proposedBy.channel],
       }

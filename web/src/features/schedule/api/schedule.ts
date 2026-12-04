@@ -1,4 +1,5 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { activityTagSchema, scheduleExceptionSchema, scheduleSettingsSchema, scheduleTemplateVersionSchema } from './validation';
 import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
@@ -75,6 +76,7 @@ export function useListActivityTags<TData = ApiResponse<ActivityTagListVO>>(
 export function saveScheduleTemplate(payload: SaveScheduleTemplateDTO, headers: HeadersInit) {
   return request<ScheduleTemplateVersionVO>('/api/schedule/template', {
     method: 'PUT', json: payload, headers,
+    validateData: value => scheduleTemplateVersionSchema.safeParse(value).success,
   });
 }
 
@@ -83,35 +85,55 @@ export function listScheduleTemplateVersions(versionId?: string) {
 }
 
 export function createScheduleException(payload: CreateScheduleExceptionDTO) {
-  return request<ScheduleExceptionVO>(exceptionPath, { method: 'POST', json: payload });
+  return request<ScheduleExceptionVO>(exceptionPath, {
+    method: 'POST', json: payload,
+    validateData: value => scheduleExceptionSchema.safeParse(value).success && value.businessDate === payload.businessDate,
+  });
 }
 
 export function updateScheduleException(id: string, payload: UpdateScheduleExceptionDTO) {
-  return request<ScheduleExceptionVO>(`${exceptionPath}/${id}`, { method: 'PUT', json: payload });
+  return request<ScheduleExceptionVO>(`${exceptionPath}/${id}`, {
+    method: 'PUT', json: payload,
+    validateData: value => scheduleExceptionSchema.safeParse(value).success && value.exceptionId === id,
+  });
 }
 
 export function deleteScheduleException(id: string, params: DeleteScheduleExceptionParams) {
   return request<null>(withQuery(`${exceptionPath}/${id}`, { baseVersion: params.baseVersion }), {
-    method: 'DELETE',
+    method: 'DELETE', validateData: value => value === null,
   });
 }
 
 export function createActivityTag(payload: CreateActivityTagDTO) {
-  return request<ActivityTagVO>(activityTagsPath, { method: 'POST', json: payload });
+  return request<ActivityTagVO>(activityTagsPath, {
+    method: 'POST', json: payload,
+    validateData: value => activityTagSchema.safeParse(value).success && value.category === payload.category,
+  });
 }
 
 export function updateActivityTag(id: string, payload: UpdateActivityTagDTO) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}`, { method: 'PATCH', json: payload });
+  return request<ActivityTagVO>(`${activityTagsPath}/${id}`, {
+    method: 'PATCH', json: payload,
+    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id,
+  });
 }
 
 export function disableActivityTag(id: string, payload: { baseVersion: number }) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}/disable`, { method: 'POST', json: payload });
+  return request<ActivityTagVO>(`${activityTagsPath}/${id}/disable`, {
+    method: 'POST', json: payload,
+    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt !== null,
+  });
 }
 
 export function enableActivityTag(id: string, payload: { baseVersion: number }) {
-  return request<ActivityTagVO>(`${activityTagsPath}/${id}/enable`, { method: 'POST', json: payload });
+  return request<ActivityTagVO>(`${activityTagsPath}/${id}/enable`, {
+    method: 'POST', json: payload,
+    validateData: value => activityTagSchema.safeParse(value).success && value.activityTagId === id && value.disabledAt === null,
+  });
 }
 
 export function updateScheduleSettings(json: UpdateScheduleSettingsDTO) {
-  return request<ScheduleSettingsVO>(`${schedulePath}/settings`, { method: 'PATCH', json });
+  return request<ScheduleSettingsVO>(`${schedulePath}/settings`, {
+    method: 'PATCH', json, validateData: value => scheduleSettingsSchema.safeParse(value).success,
+  });
 }
