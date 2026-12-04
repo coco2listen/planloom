@@ -20,7 +20,7 @@ Planloom 是在 macOS 上运行的个人规划工具。此版本提供目标与�
 
 首次引导已退役。旧客户端应移除对 `GET /api/welcome` 和 `POST /api/welcome/complete` 的调用。客户端处理 HTTP 错误时也应识别 `METHOD_NOT_ALLOWED` 和 `UNSUPPORTED_MEDIA_TYPE`。
 
-客户端应移除 `Idempotency-Key` 和对旧写入回执接口（如 `/api/days/{businessDate}/plan-items/result`）的调用。超时或断连后，MCP 报告 `RESULT_UNVERIFIED`，Web 保留输入。先用当前状态、正式计划版本或操作历史核实业务事实。若仍无法确认且用户选择继续，按最新状态和既有保护条件发起独立写入。成功响应中的 `Operation-Id` 仍可关联审计记录。
+客户端应移除 `Idempotency-Key` 和对旧写入回执接口（如 `/api/days/{businessDate}/plan-items/result`）的调用。MCP 工具的严格输入校验会拒绝旧 `requestId`。原计划回执工具 `get_create_day_plan_result`、`read_plan_item_change_result` 和 `read_day_plan_replan_result` 已退役。MCP 用 `NOT_EXECUTED` 标记明确未进入业务执行的写入，用 `RESULT_UNVERIFIED` 报告可能已执行的未明结果，例如请求发出后断连。Web 在结果待核实时保留输入。先用当前状态、正式计划版本或操作历史核实业务事实。若仍无法确认且用户选择继续，按最新状态和既有保护条件发起独立写入。成功响应中的 `Operation-Id` 仍可关联审计记录。
 
 Web 客户端用 `POST /api/tasks/root` 创建根任务，请求包含至少一个目标的 `attributions`。原 `POST /api/tasks/independent` 已退役。MCP 创建根任务和替换根任务归属也须保留至少一个目标。批量创建时，根任务须明确提交 `attribution`，子任务沿用根任务的归属。
 
