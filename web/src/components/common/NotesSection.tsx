@@ -18,6 +18,7 @@ type NotesSectionProps = {
   label: string;
   scopeLabel: string;
   stages?: boolean;
+  keepUnverified?: boolean;
   kinds: NoteKind[];
   read: (signal?: AbortSignal) => Promise<Note[]>;
   save: (target: NoteTarget, content: string) => Promise<void>;
@@ -29,7 +30,7 @@ export function NotesSection(props: NotesSectionProps) {
   return <ResourceNotes key={props.path} {...props} />;
 }
 
-function ResourceNotes({ path, label, scopeLabel, stages, kinds, read, save, relatedQuery, renderHeader }: NotesSectionProps) {
+function ResourceNotes({ path, label, scopeLabel, stages, keepUnverified, kinds, read, save, relatedQuery, renderHeader }: NotesSectionProps) {
   const titleId = useId();
   const client = useQueryClient();
   const unavailable = useServiceUnavailable();
@@ -81,7 +82,7 @@ function ResourceNotes({ path, label, scopeLabel, stages, kinds, read, save, rel
         })}
       </ul>}
     </section>}
-    {editor && <NoteEditor stages={stages} kinds={kinds} label={label} save={save} items={items} {...editor}
+    {editor && <NoteEditor stages={stages} keepUnverified={keepUnverified} kinds={kinds} label={label} save={save} items={items} {...editor}
       refresh={refresh} invalidate={() => {
         void client.invalidateQueries({ queryKey: [path] });
         if (relatedQuery) void client.invalidateQueries({ queryKey: relatedQuery });
@@ -92,8 +93,9 @@ function ResourceNotes({ path, label, scopeLabel, stages, kinds, read, save, rel
   </>;
 }
 
-function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, invalidate, close, restoreFocus }: {
+function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, space, refresh, invalidate, close, restoreFocus }: {
   stages?: boolean;
+  keepUnverified?: boolean;
   kinds: NoteKind[];
   label: string;
   save: NotesSectionProps['save'];
@@ -111,8 +113,8 @@ function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, i
   const [draft, setDraft] = useState(note?.content ?? '');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>();
-  const [observed, setObserved] = useState<string>();
-  const unmatched = observed !== undefined;
+  const [observation, setObservation] = useState<{ current: string; matches: boolean }>();
+  const unmatched = observation !== undefined;
   const unavailable = useServiceUnavailable();
   const active = useRef(false);
   const selection = { kind, stageName: note ? note.stageName : stripNoteWhitespace(stage) || null };
@@ -126,8 +128,9 @@ function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, i
     const pending = attempted.current;
     if (!pending) return;
     const current = latest.find(item => sameNote(item, pending.selection))?.content ?? '';
-    if (current === pending.content) close();
-    else setObserved(current);
+    await checkEditorPlanningSpace(space);
+    if (current === pending.content && !keepUnverified) close();
+    else setObservation({ current, matches: current === pending.content });
   });
 
   async function submit() {
@@ -138,7 +141,7 @@ function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, i
     }
     active.current = true;
     setBusy(true);
-    setObserved(undefined);
+    setObservation(undefined);
     setFailure(undefined);
     try {
       await checkEditorPlanningSpace(space);
@@ -158,7 +161,7 @@ function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, i
   }
 
   const disabled = busy || recovery.reading || recovery.required;
-  const preventClose = disabled || unmatched;
+  const preventClose = disabled || (!keepUnverified && unmatched);
   function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void submit();
@@ -195,16 +198,17 @@ function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, i
             {note && <FieldDescription>离开正文时自动保存。清空正文可移除这条备注。</FieldDescription>}
           </Field>
         </FieldGroup>
-        {unmatched && <Feedback error={new Error('当前备注与本次输入不同。')}>
-          <p>已保留输入。确认后可以再次保存。</p>
-          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">当前正文 · {observed || '无'}</p>
+        {observation && <Feedback error={new Error(observation.matches ? '当前备注与本次输入一致。' : '当前备注与本次输入不同。')}>
+          <p>{keepUnverified ? '原请求仍待核实。输入已保留，请核对当前正文。' : '已保留输入。确认后可以再次保存。'}</p>
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">当前正文 · {observation.current || '无'}</p>
         </Feedback>}
         {recovery.required && <Feedback error={new Error(recovery.error ? '暂时无法核实当前备注。' : '正在核实当前备注。')}
           retry={recovery.reading || unavailable ? undefined : () => void recovery.read()} />}
         {failure instanceof Error && <Feedback error={failure} />}
         <DialogFooter>
           <Button type="button" variant="outline" onPointerDown={event => event.preventDefault()} onClick={close} disabled={preventClose}>取消</Button>
-          <Button type="submit" disabled={disabled || unavailable || duplicate || !changed || (!note && !content)}>
+          <Button type="submit" disabled={disabled || unavailable || duplicate || !changed || (!note && !content)
+            || (keepUnverified && observation?.matches && content === observation.current)}>
             {busy ? '保存中…' : unmatched || failure ? '再次保存备注' : '保存备注'}
           </Button>
         </DialogFooter>
