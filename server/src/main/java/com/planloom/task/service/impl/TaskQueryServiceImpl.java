@@ -75,6 +75,7 @@ import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.vo.TaskListAttributionVO;
 import com.planloom.task.model.vo.TaskListItemVO;
+import com.planloom.task.model.vo.TaskPlanningScopeVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactVO;
@@ -632,6 +633,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             List<TaskUnmetPredecessorVO> unmet = filters.includeUnmetPredecessors()
                 ? unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())) : null;
             TaskCatalogRow parent = records.get(task.parentId());
+            TaskPlanningScopeVO scope = filters.includeScope()
+                ? new TaskPlanningScopeVO(task.description(), task.executionScope(), task.completionCriteria()) : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 parent == null ? null : ref(RefTargetType.TASK, parent.id(), parent.name()),
                 task.status(), task.archivedAt() != null, row.started(),
@@ -641,7 +644,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 task.estimatedMinutes(), row.reasons(),
                 pending.contains(task.id()), fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
                 Instant.ofEpochMilli(task.updatedAt()), unmet, liveActualSeconds(fact, now),
-                paused.contains(task.id()) ? Boolean.TRUE : null));
+                paused.contains(task.id()) ? Boolean.TRUE : null, scope));
         }
         rows.sort(order(filters.sort()).thenComparingLong(row -> Long.parseLong(row.taskId())));
         return new TaskListVO(rows, rows.size());

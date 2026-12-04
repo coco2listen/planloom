@@ -194,3 +194,9 @@ button.comparison-completion:focus-visible { outline: 2px solid var(--color-ring
   .comparison-time-axis { border-block-end: 1px solid CanvasText; }
   .comparison-time-axis i, .comparison-time-heading i::before, .comparison-time-values > span::before { border: 1px solid CanvasText; }
 }
+
+.comparison-related-goals { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.comparison-related-goals button { overflow-wrap: anywhere; text-align: start; }
+.comparison-task-scope { display: grid; gap: 4px; margin: 4px 0 0 29px; font-size: 12px; color: var(--comparison-muted); }
+.comparison-task-scope > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+.comparison-task-scope dd { white-space: pre-wrap; }

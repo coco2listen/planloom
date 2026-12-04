@@ -7376,6 +7376,13 @@ paths:
         schema:
           $ref: '#/components/schemas/TaskSort'
         description: Default DUE_DATE (then priority).
+      - name: includeScope
+        in: query
+        required: false
+        description: Include task description, work scope and intended result when comparing candidate tasks.
+        schema:
+          type: boolean
+          default: false
       responses:
         '200':
           description: Success.
@@ -7816,7 +7823,7 @@ paths:
       - task
       operationId: updateTaskAttributions
       summary: 修改任务当前归属
-      description: MCP only. Replaces the full set of current root task attributions. Retain at least one goal. Closes and opens attribution periods and preserves historical investment.
+      description: MCP only. Read the task detail for the current paths and baseVersion before replacing the full set of root task attributions. Retain at least one goal. Updates effective goal periods for additions and removals and preserves historical investment.
       x-mcp-tool: update_task_attributions
       security:
       - mcpBearer: []
@@ -17838,6 +17845,19 @@ components:
         status:
           type: string
           enum: [TODO, PAUSED, CANCELLED]
+    TaskPlanningScopeVO:
+      type: object
+      required:
+      - description
+      - executionScope
+      - completionCriteria
+      properties:
+        description:
+          type: [string, 'null']
+        executionScope:
+          type: [string, 'null']
+        completionCriteria:
+          type: [string, 'null']
     TaskListItemVO:
       type: object
       required:
@@ -17878,6 +17898,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskListAttributionVO'
+        scope:
+          $ref: '#/components/schemas/TaskPlanningScopeVO'
+          description: Present only when includeScope is true.
         activityTag:
           anyOf:
           - $ref: '#/components/schemas/ActivityTagRefVO'

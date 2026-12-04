@@ -3419,6 +3419,7 @@
           "maxLength": 200
         },
         "goalIds": {
+          "description": "Match any selected owning or related goal.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -3427,6 +3428,10 @@
             "description": "Object ID as a decimal string."
           },
           "uniqueItems": true
+        },
+        "includeScope": {
+          "description": "Include each task’s description, work scope and intended result.",
+          "type": "boolean"
         },
         "includeIndependent": {
           "description": "Include tasks without goals alongside the selected goals.",

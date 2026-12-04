@@ -19,6 +19,18 @@ export const sorts = {
   DEADLINE: '截止日期', PRIORITY: '优先级', CREATED_AT: '创建时间', INVESTMENT: '累计投入', NAME: '名称',
 } as const;
 
+export function distinctGoalLabels(names: Map<string, string>, reserved: readonly string[] = []) {
+  const counts = new Map(reserved.map(name => [name, 1]));
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(Array.from(names, ([id, name]) => {
+    if (counts.get(name) === 1) return [id, name];
+    const index = (seen.get(name) ?? 0) + 1;
+    seen.set(name, index);
+    return [id, `${name}（目标 ${index}）`];
+  }));
+}
+
 export type GoalStatus = SharedGoalStatus;
 export type Priority = GoalPriority;
 export type Deadline = keyof typeof deadlines;

@@ -1,4 +1,4 @@
-import type { TaskBase, TaskDetailBase, TaskListBase, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
+import type { TaskBase, TaskDetailBase, TaskListBase, TaskPlanningScope, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
 import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
@@ -38,6 +38,7 @@ export interface TaskSearch {
 export interface TaskListSearch extends TaskSearch {
   direction?: 'desc';
   includeUntagged?: true;
+  includeScope?: true;
 }
 
 type Ref = { id: string; name: string };
@@ -66,6 +67,7 @@ export interface TaskListItem extends TaskSummary {
   archived: boolean;
   started: boolean;
   attributions: Attribution[];
+  scope?: TaskPlanningScope;
   activityTag: ActivityTagRefVO | null;
   dueDate: string | null;
   dueHint?: DueHint;

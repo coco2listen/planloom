@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { ChevronDown, Pencil, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
@@ -8,7 +9,7 @@ import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/servic
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { editField, startFieldDraft, type FieldDraft } from '../../../lib/versioned-field-draft';
-import { priorities, type Priority } from '../../goal/types/goal';
+import { distinctGoalLabels, priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
 import type { TaskDetail, TaskField, TaskView } from '../types/task';
@@ -54,7 +55,10 @@ const attributeFields = [
 type Field = keyof TaskDetailsInput;
 type Observation = { matches: boolean; facts: { label: string; value: string }[] };
 type UnknownWrite = { input: TaskDetailsInput; observation?: Observation };
-type SavedEditor = { open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection; unknownWrite?: UnknownWrite };
+type Impact = { attributions: TaskDetail['attributions']; needsConfirmation: boolean };
+type SavedEditor = {
+  open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection; unknownWrite?: UnknownWrite; impact?: Impact;
+};
 const drafts = new Map<string, SavedEditor>();
 
 function taskValue(task: TaskView, name: Field) {
@@ -70,6 +74,18 @@ function displayValue(task: TaskView, name: Field) {
   if (name === 'priority') return priorities[task.priority];
   if (name === 'needsReview') return task.needsReview ? '是' : '否';
   return fieldValue(task, name) || '未设置';
+}
+
+function impactKey(attributions: TaskDetail['attributions']) {
+  return attributions.map(({ goal, phase, milestone }) =>
+    JSON.stringify([goal.id, goal.name, phase?.id, phase?.name, milestone?.id, milestone?.name])).sort().join('\n');
+}
+
+function currentAttributions(latest: TaskDetail, taskId: string) {
+  if (latest.task?.taskId !== taskId || !Array.isArray(latest.attributions)) {
+    throw new Error('服务未返回当前任务归属。');
+  }
+  return latest.attributions;
 }
 
 type Props = {
@@ -101,6 +117,12 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   const [error, setError] = useState<unknown>();
   const disconnected = useServiceUnavailable();
   const [unknownWrite, setUnknownWrite] = useState(saved?.unknownWrite);
+  const [impact, setImpact] = useState(saved?.impact);
+  const [impactReadAttempt, setImpactReadAttempt] = useState(0);
+  const [readingImpact, setReadingImpact] = useState(false);
+  const impactNotice = useRef<HTMLParagraphElement>(null);
+  const attributions = impact?.attributions ?? [];
+  const goalLabels = distinctGoalLabels(new Map(attributions.map(({ goal }) => [goal.id, goal.name])));
   const [reading, setReading] = useState(false);
   const readInFlight = useRef(false);
   const observation = unknownWrite?.observation;
@@ -111,19 +133,54 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   const tagItems = tags.data?.data.data.items ?? [];
   const locked = (field: TaskField) => task.lockedFields.includes(field);
   const dirty = !observation?.matches && Object.keys(draft?.changes ?? {}).length > 0;
+  const saveLabel = unknownWrite ? '保存为新请求' : '保存';
+
+  function retryImpact() {
+    setImpactReadAttempt(attempt => attempt + 1);
+  }
 
   const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
   useLayoutEffect(() => {
-    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current, unknownWrite });
+    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current, unknownWrite, impact });
     else drafts.delete(draftKey);
-  }, [dirty, draft, draftKey, open, unknownWrite]);
+  }, [dirty, draft, draftKey, impact, open, unknownWrite]);
+
+  useLayoutEffect(() => {
+    if (open && impact?.needsConfirmation) impactNotice.current?.focus();
+  }, [impact, open]);
+
+  const readImpact = useEffectEvent(async (active: () => boolean) => {
+    if (unknownWrite || inFlight.current) return;
+    setReadingImpact(true);
+    setError(undefined);
+    try {
+      const latest = currentAttributions(await readLatest(true), task.taskId);
+      if (active()) setImpact(previous => {
+        if (!previous) return { attributions: latest, needsConfirmation: false };
+        if (impactKey(previous.attributions) === impactKey(latest)) return previous;
+        return { attributions: latest, needsConfirmation: true };
+      });
+    } catch (failure) {
+      if (active()) setError(new Error('暂时无法读取当前任务归属。', { cause: failure }));
+    } finally {
+      if (active()) setReadingImpact(false);
+    }
+  });
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void readImpact(() => active);
+    return () => { active = false; };
+  }, [open, impactReadAttempt]);
 
   const resumeRead = useEffectEvent(() => {
     if (open && unknownWrite && !observation) void readBack(unknownWrite);
   });
   useEffect(() => { resumeRead(); }, [open]);
   useOnServiceRecovery(() => {
-    if (open && unknownWrite && !observation) void readBack(unknownWrite);
+    if (!open) return;
+    if (!unknownWrite) retryImpact();
+    else if (!observation) void readBack(unknownWrite);
   });
 
   if (!canEdit && !open && !dirty) return null;
@@ -167,6 +224,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     if (next && !dirty) {
       const baseline = Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)]));
       setDraft(startFieldDraft<Field>(task.version, baseline));
+      setImpact(undefined);
       setError(undefined);
       setUnknownWrite(undefined);
     }
@@ -179,7 +237,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   async function readCurrent(input: TaskDetailsInput) {
     await checkEditorPlanningSpace(space);
-    const { task: current } = await readLatest(true);
+    const latest = await readLatest(true);
+    const { task: current } = latest;
     const submitted = fields.filter(([name]) => input[name] !== undefined);
     if (current?.taskId !== task.taskId || submitted.some(([name]) =>
       !Object.hasOwn(current, name === 'activityTagId' ? 'activityTag' : name))) {
@@ -187,7 +246,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     }
     const matches = submitted.every(([name]) => taskValue(current, name) === input[name]);
     const facts = submitted.map(([name, , label]) => ({ label, value: displayValue(current, name) }));
-    return { current, observation: { matches, facts } };
+    return { latest, current, observation: { matches, facts } };
   }
 
   async function readBack(write: UnknownWrite) {
@@ -211,7 +270,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (disconnected || (unknownWrite && !observation) || !draft || !dirty || !canEdit || inFlight.current) return;
+    if (disconnected || (unknownWrite && !observation) || !draft || !dirty || !canEdit || !impact
+      || inFlight.current || readInFlight.current || readingImpact) return;
     const input: Record<string, unknown> = {};
     for (const [name] of fields) {
       const value = draft.changes[name];
@@ -232,22 +292,32 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     setError(undefined);
     let sent = false;
     try {
+      let latest: TaskDetail;
       if (unknownWrite) {
-        const latest = await readCurrent(checked.data);
-        setUnknownWrite({ input: checked.data, observation: latest.observation });
-        if (latest.observation.matches) return;
-        if (!latest.current.allowedActions.includes('UPDATE_DETAILS') || fields.some(([name, field]) =>
-          checked.data[name] !== undefined && latest.current.lockedFields.includes(field)
-          && taskValue(latest.current, name) !== checked.data[name])) {
+        const read = await readCurrent(checked.data);
+        latest = read.latest;
+        setUnknownWrite({ input: checked.data, observation: read.observation });
+        if (read.observation.matches) return;
+        if (!read.current.allowedActions.includes('UPDATE_DETAILS') || fields.some(([name, field]) =>
+          checked.data[name] !== undefined && read.current.lockedFields.includes(field)
+          && taskValue(read.current, name) !== checked.data[name])) {
           setError(new Error('当前任务已不允许保存这些字段。修改已保留。'));
           return;
         }
       } else {
         await checkEditorPlanningSpace(space);
+        latest = await readLatest(true);
       }
+      const latestAttributions = currentAttributions(latest, task.taskId);
+      if (impactKey(impact.attributions) !== impactKey(latestAttributions)) {
+        setImpact({ attributions: latestAttributions, needsConfirmation: true });
+        return;
+      }
+      const reviewedImpact = { attributions: latestAttributions, needsConfirmation: false };
+      if (impact.needsConfirmation) setImpact(reviewedImpact);
       // 路由退出时仍保留可能已经发出的请求及其输入。
       const writing = { input: checked.data };
-      const savedEditor = { open, draft, focus: selection.current };
+      const savedEditor = { open, draft, focus: selection.current, impact: reviewedImpact };
       drafts.set(draftKey, { ...savedEditor, unknownWrite: writing });
       sent = true;
       try {
@@ -339,7 +409,20 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       {draft && <form ref={form} onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
         onSelect={event => rememberSelection(event.target)}>
         <div className="task-edit-scroll">
-          <fieldset disabled={saving}>
+          {!impact && !error && <p role="status">正在读取当前任务归属…</p>}
+          {(attributions.length > 1 || impact?.needsConfirmation) && <section
+            aria-labelledby={formId + 'shared-impact'} className="task-edit-shared-impact">
+            {impact?.needsConfirmation && <p ref={impactNotice} tabIndex={-1} role="status">任务归属已变化，请核对当前影响。</p>}
+            <p id={formId + 'shared-impact'}>{attributions.length > 1 ? '修改此共享任务会反映到以下目标'
+              : attributions.length === 1 ? '修改此任务会反映到以下目标' : '此任务当前没有目标归属'}</p>
+            {attributions.length > 0 && <ul aria-labelledby={formId + 'shared-impact'}>
+              {attributions.map(({ goal, phase, milestone }) => <li key={goal.id}>
+                <Link to="/goals/$goalId" params={{ goalId: goal.id }}>{goalLabels.get(goal.id)}</Link>
+                {phase?.name && ' / ' + phase.name}{milestone?.name && ' / ' + milestone.name}
+              </li>)}
+            </ul>}
+          </section>}
+          <fieldset disabled={saving || (!impact && !error)}>
             {section === 'execution' ? detailsGroups.map(({ title, initiallyOpen, fields }) => (
               <details key={title} open={initiallyOpen}>
                 <summary>{title} <ChevronDown size={16} aria-hidden="true" /></summary>
@@ -347,7 +430,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
               </details>
             )) : attributeFields.map(renderField)}
           </fieldset>
-          {error != null && <Feedback error={error} />}
+          {error != null && <Feedback error={error}
+            retry={!impact && !unknownWrite && !disconnected ? retryImpact : undefined} />}
           {unknownWrite && <Feedback>
             {observation?.matches ? <p>当前字段已符合本次修改。仅凭当前值无法确认原请求。</p>
               : <p>写入结果待核实。原请求可能已执行，再次保存可能覆盖后续修改。</p>}
@@ -364,8 +448,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
               else closeEditor();
             }}>{observation?.matches ? '关闭' : '取消'}</button>
           {!observation?.matches && <button type="submit" className="button-primary"
-            disabled={disconnected || (!!unknownWrite && !observation) || !dirty || !canEdit || saving || reading}>
-            {saving ? '保存中…' : unknownWrite ? '保存为新请求' : '保存'}
+            disabled={disconnected || (!!unknownWrite && !observation) || !impact || !dirty || !canEdit || saving || reading || readingImpact}>
+            {saving ? '保存中…' : impact?.needsConfirmation ? '确认影响并' + saveLabel : saveLabel}
           </button>}
         </footer>
       </form>}

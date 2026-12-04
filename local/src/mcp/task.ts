@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
-import { attributionCorrection, minutes, reviewSequence, status, task, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
+import { attributionCorrection, minutes, reviewSequence, status, task, taskCandidateList, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
 import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
@@ -40,6 +40,8 @@ const attribution = z.strictObject({
   milestoneId: id.optional(),
 });
 
+const canonicalOptionalId = (value: string | undefined) => value === undefined ? null : BigInt(value).toString();
+
 const taskDetail = z.looseObject({ ...taskDetailCore, pendingChanges: z.array(pendingChangeResponse) });
 const taskFieldReadBack = task.extend({
   activityTag: z.object({ activityTagId: id }).nullable(),
@@ -55,10 +57,11 @@ const correctionProposal = pendingOutcome(pendingChangeResponse.extend({
 
 export function registerTaskTools(server: McpServer) {
   registerReadTool(server, "list_tasks", {
-    description: "List matching tasks once each. Filters are combined across dimensions. Status defaults to TODO and PAUSED.",
+    description: "List matching tasks once each. Supply the owning and related goal IDs and includeScope to compare attributions, scope and intended results before creating tasks. Filters are combined across dimensions. Status defaults to TODO and PAUSED; use ALL to include completed and cancelled candidates.",
     inputSchema: z.strictObject({
       q: text.min(1).max(200).optional(),
-      goalIds: uniqueFilter(id),
+      goalIds: uniqueFilter(id).describe("Match any selected owning or related goal."),
+      includeScope: z.boolean().optional().describe("Include each task’s description, work scope and intended result."),
       includeIndependent: z.boolean().optional().describe("Include tasks without goals alongside the selected goals."),
       activityTagIds: uniqueFilter(id),
       priority: uniqueFilter(priority),
@@ -74,12 +77,12 @@ export function registerTaskTools(server: McpServer) {
     }),
     request: args => ({
       path: queryPath("/api/tasks", args),
-      responses: { 200: taskList },
+      responses: { 200: args.includeScope ? taskCandidateList : taskList },
     }),
   });
 
   registerReadTool(server, "get_task_detail", {
-    description: "Read a task with its version, relationships, current goal attributions, recent execution days, recorded learning and review sequences, and pending changes.",
+    description: "Read the task scope, version, root, relationships and each current goal attribution with its phase and milestone. Use these facts to review which goals a shared task edit affects. Also includes recent execution days, recorded learning and review sequences, and pending changes.",
     inputSchema: z.strictObject({ taskId: id }),
     request: ({ taskId }) => ({ path: `/api/tasks/${taskId}`, responses: { 200: taskDetail } }),
   });
@@ -109,7 +112,7 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_task", {
-    description: "Create a task for work with a clear scope or intended result. Add hard predecessors only when they block the work. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task.",
+    description: "Create a task for work with a clear scope or intended result. Add hard predecessors only when they block the work. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task. Compare the owning and related goals and other drafts in this batch; reuse an existing task for the same deliverable. Similar names and shared materials can describe separate deliverables.",
     inputSchema: z.strictObject({
       name: taskName,
       ...taskFields,
@@ -121,7 +124,7 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_task", {
-    description: "Update only the supplied task fields. Null clears nullable fields. A parent change or dependency-list replacement requires baseVersion. Success includes the original operationId and the current task.",
+    description: "Update only the supplied task fields. Null clears nullable fields. Before adjusting shared work, read its current attributions and consider the impact on those goals. A parent change or dependency-list replacement requires baseVersion. Success includes the original operationId and the current task.",
     inputSchema: z.strictObject({
       taskId: id,
       requestId: requestId.optional(),
@@ -189,8 +192,27 @@ export function registerTaskTools(server: McpServer) {
   }
 
   registerWriteTool(server, "update_task_attributions", {
-    description: "Replace the current goal attributions of a root task, retaining at least one goal. Historical investment stays unchanged.",
+    description: "Replace the full set of current goal attributions of a root task, retaining at least one goal. First read get_task_detail and review all affected goals, phases and milestones. Submit its version as baseVersion. Historical attributions and execution stay unchanged.",
     inputSchema: z.strictObject({ taskId: id, baseVersion: version, attributions: z.array(attribution) }),
+    readBack: async ({ taskId, attributions }, read) => {
+      const { data: current } = await read({
+        path: `/api/tasks/${taskId}`,
+        responses: { 200: z.object({ task: taskDetailCore.task, attributions: taskDetailCore.attributions,
+          inheritedFromRoot: taskDetailCore.inheritedFromRoot }) },
+      });
+      if (BigInt(current.task.taskId) !== BigInt(taskId)) return;
+      const proposed = new Map(attributions.map(row => [BigInt(row.goalId).toString(), row]));
+      return {
+        goalReached: !current.inheritedFromRoot && proposed.size === attributions.length
+          && attributions.length === current.attributions.length && current.attributions.every(({ goal, phase, milestone }) => {
+            const row = proposed.get(goal.id);
+            return row !== undefined && (phase?.id ?? null) === canonicalOptionalId(row.phaseId)
+              && (milestone?.id ?? null) === canonicalOptionalId(row.milestoneId);
+          }),
+        fields: { attributions: current.attributions, inheritedFromRoot: current.inheritedFromRoot },
+        version: current.task.version,
+      };
+    },
     request: ({ taskId, ...body }) => ({
       path: `/api/tasks/${taskId}/attributions`, method: "PUT", body, responses: { 200: task },
     }),

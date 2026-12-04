@@ -1,7 +1,7 @@
 import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { taskWriteResult } from '../../../../../local/src/protocol/task.js';
+import { taskPlanningScope, taskWriteResult } from '../../../../../local/src/protocol/task.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request, TransportError } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
@@ -37,6 +37,7 @@ export function taskSearch(search: Record<string, unknown>): TaskListSearch {
     sort: option(search.sort, taskSorts),
     direction: search.direction === 'desc' ? 'desc' : undefined,
     includeUntagged: search.includeUntagged === true || undefined,
+    includeScope: search.includeScope === true || undefined,
   };
 }
 
@@ -47,7 +48,7 @@ export const taskUnmetPredecessorSchema = z.object({
 });
 const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 
-export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, {
+export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true; includeScope?: true }, {
   enabled = true, retainPrevious = !search.includeUnmetPredecessors, live = false,
 }: { enabled?: boolean; retainPrevious?: boolean; live?: boolean } = {}) {
   const query = new URLSearchParams();
@@ -62,6 +63,9 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
       const { data: { data } } = await request<TaskList>('/api/tasks?' + query, { signal });
       if (search.includeUnmetPredecessors && data.items.some(item => !unmetPredecessors.safeParse(item.unmetPredecessors).success)) {
         throw new Error('服务未返回完整的前置任务信息。');
+      }
+      if (search.includeScope && data.items.some(item => !taskPlanningScope.safeParse(item.scope).success)) {
+        throw new Error('服务未返回完整的任务范围。');
       }
       return data;
     },
