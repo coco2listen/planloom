@@ -30,6 +30,7 @@ F074 contract-checks.py: exits 0/0
 F074 contract-checks-mutations.py: exits 0/0
 == body_not_dto (exit 1)
 == write_without_idempotency (exit 1)
+== legacy_receipt_with_optional_idempotency (exit 1)
 == code_status_mismatch (exit 1)
 == untyped_schema (exit 1)
 == object_without_properties (exit 1)
