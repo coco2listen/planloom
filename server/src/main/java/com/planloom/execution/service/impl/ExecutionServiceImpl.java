@@ -1242,7 +1242,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                 long updatedStart = range.start().toEpochMilli();
                 long updatedEnd = range.end().toEpochMilli();
                 if (updatedEnd != record.getEndedAt()) {
-                    requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id, updatedEnd);
+                    requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id,
+                        updatedEnd);
                 }
                 boolean startChanged = updatedStart != record.getStartedAt();
                 record.setStartedAt(updatedStart);
@@ -1313,7 +1314,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                 throw timerConflict(TIMER_RUNNING, segment);
             }
             if (segment.getVoidedAt() == null) {
-                requireReviewCompletionDateUnchanged(segment.getPlanItemId(), segment.getUnplannedActivityId(), id, null);
+                requireReviewCompletionDateUnchanged(segment.getPlanItemId(), segment.getUnplannedActivityId(), id,
+                    null);
             }
             LocalDate ownerDate = segment.getPlanItemId() == null
                 ? LocalDate.parse(activities.selectById(segment.getUnplannedActivityId()).getBusinessDate())

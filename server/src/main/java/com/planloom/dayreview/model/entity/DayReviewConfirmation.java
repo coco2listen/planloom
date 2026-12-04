@@ -9,5 +9,6 @@ import com.baomidou.mybatisplus.annotation.TableId;
  * @author silas
  * @since 2026-12-04
  */
-public record DayReviewConfirmation(@TableId(type = IdType.INPUT) String businessDate, long confirmedAt, long operationId) {
+public record DayReviewConfirmation(@TableId(type = IdType.INPUT) String businessDate, long confirmedAt,
+    long operationId) {
 }

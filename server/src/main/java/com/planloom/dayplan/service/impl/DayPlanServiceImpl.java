@@ -216,7 +216,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, PlanTaskFacts> taskFacts = historicalTaskFacts(items);
         Map<ReviewRoundKey, PlanningRoundFacts> planning = planningFacts(items, date);
         List<SchedulingConflictVO> conflicts =
-            effective == null ? List.of() : formalConflicts(items, adjacent, effective, activityTags, taskFacts, planning, day);
+            effective == null ? List.of()
+                : formalConflicts(items, adjacent, effective, activityTags, taskFacts, planning, day);
         Map<ReviewRoundKey, ReviewRoundVO> reviews = formalReviews(items, planning);
         Map<Long, CarrierPass> carried = mcp ? Map.of() : reviewPasses.planItems(items.stream()
             .filter(item -> item.review() != null).map(Item::planItemId).collect(Collectors.toSet()));
@@ -478,10 +479,11 @@ public class DayPlanServiceImpl implements DayPlanService {
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         rejectFixedOverlaps(placed, effective);
         Set<String> affected = placed.stream().map(item -> text(item.planItemId())).collect(Collectors.toSet());
-        List<SchedulingConflictVO> violations = conflicts(finalItems, adjacentItems(effective, finalItems), effective, lookupTags(finalItems),
-            historicalTaskFacts(finalItems), planningFacts(finalItems, date), true, true).stream()
-            .filter(conflict -> conflict.planItemIds().stream().anyMatch(affected::contains))
-            .toList();
+        List<SchedulingConflictVO> violations =
+            conflicts(finalItems, adjacentItems(effective, finalItems), effective, lookupTags(finalItems),
+                historicalTaskFacts(finalItems), planningFacts(finalItems, date), true, true).stream()
+                .filter(conflict -> conflict.planItemIds().stream().anyMatch(affected::contains))
+                .toList();
         if (!violations.isEmpty()) {
             throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, violations);
         }
@@ -809,7 +811,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             now.toEpochMilli() >= range.startAt().toInstant().toEpochMilli());
     }
 
-    private List<SchedulingConflictVO> formalConflicts(List<Item> items, List<Item> adjacent, EffectiveScheduleDayVO effective,
+    private List<SchedulingConflictVO> formalConflicts(List<Item> items, List<Item> adjacent,
+        EffectiveScheduleDayVO effective,
         Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> tasks, Map<ReviewRoundKey, PlanningRoundFacts> reviews,
         BusinessDayVO day) {
         List<SchedulingConflictVO> warnings = conflicts(items, adjacent, effective, tags, tasks, reviews, false, false);
@@ -951,7 +954,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
     }
 
-    private List<SchedulingConflictVO> conflicts(List<Item> items, List<Item> adjacent, EffectiveScheduleDayVO scheduleDay,
+    private List<SchedulingConflictVO> conflicts(List<Item> items, List<Item> adjacent,
+        EffectiveScheduleDayVO scheduleDay,
         Map<Long, ActivityTagVO> tags, Map<Long, PlanTaskFacts> taskFacts,
         Map<ReviewRoundKey, PlanningRoundFacts> reviews, boolean automatic, boolean strictCapacity) {
         ArrayList<SchedulingConflictVO> result = new ArrayList<>();
@@ -1033,7 +1037,8 @@ public class DayPlanServiceImpl implements DayPlanService {
     private List<Item> adjacentItems(EffectiveScheduleDayVO day, List<Item> items) {
         long dayEnd = millis(day.endAt());
         long end = items.stream().mapToLong(DayPlanServiceImpl::occupiedEnd).reduce(dayEnd, Math::max);
-        List<ItemSnapshot> candidates = mapper.overlappingSnapshots(day.businessDate().toString(), millis(day.startAt()), end);
+        List<ItemSnapshot> candidates =
+            mapper.overlappingSnapshots(day.businessDate().toString(), millis(day.startAt()), end);
         if (candidates.isEmpty()) {
             return List.of();
         }
@@ -1043,7 +1048,8 @@ public class DayPlanServiceImpl implements DayPlanService {
             int limit = Math.min(start + VERSION_LOOKUP_BATCH_SIZE, candidatesByVersion.size());
             currentVersions.addAll(mapper.currentVersionIds(candidatesByVersion.subList(start, limit)));
         }
-        return candidates.stream().filter(row -> currentVersions.contains(row.versionId())).map(ItemSnapshot::item).toList();
+        return candidates.stream().filter(row -> currentVersions.contains(row.versionId())).map(ItemSnapshot::item)
+            .toList();
     }
 
     private static List<FreeSlotVO> freeSlots(List<Item> items, EffectiveScheduleDayVO effective) {
@@ -1277,7 +1283,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
     }
 
-    private List<SchedulingConflictVO> delayedRestConflicts(List<Item> items, List<Item> adjacent, EffectiveScheduleDayVO day,
+    private List<SchedulingConflictVO> delayedRestConflicts(List<Item> items, List<Item> adjacent,
+        EffectiveScheduleDayVO day,
         Map<Long, ActivityTagVO> tags) {
         Map<Long, ActivityTagVO> adjacentTags = adjacent.isEmpty() ? Map.of() : lookupTags(adjacent);
         List<SchedulingConflictVO> result = new ArrayList<>();
@@ -1300,7 +1307,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         for (Item item : adjacent) {
             if (item.delayedRest() != null) {
                 long restEnd = delayedRestEnd(item);
-                addDelayedRestConflict(result, item, restBlockingItems(items, item.endAt(), restEnd, tags).toList(), restEnd);
+                addDelayedRestConflict(result, item, restBlockingItems(items, item.endAt(), restEnd, tags).toList(),
+                    restEnd);
             }
         }
         return result;
