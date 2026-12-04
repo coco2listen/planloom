@@ -68,14 +68,14 @@ Planloom 是一个在 macOS 上运行的个人规划工具。你可以记录目�
 
 ## 从源码打包
 
-在 macOS 上安装 Git、JDK 25、Node.js 24（最低 `24.22.1`）、Maven 和 Xcode 命令行工具，然后在仓库根目录运行以下命令。
+在 macOS 上安装 Git、JDK 25、Node.js 24（最低 `24.22.1`）、Maven 和 Xcode 命令行工具，然后在仓库根目录运行以下命令。发行脚本会调用 `local/release/build.sh`，并在 `dist/release/Planloom-<版本>/` 写入压缩包、`SHA256SUMS` 和 `source.txt`。
 
 ```sh
 npm ci --engine-strict
-./local/release/build.sh 0.1.0-local
+./local/release/release.sh 0.1.0-local
 cd dist/Planloom-0.1.0-local
 ```
 
-打包完成后，从当前目录按[安装并打开](#安装并打开)操作。如果同版本的发行目录已存在，给打包脚本传入一个新版本号，并进入相应的输出目录。
+打包完成后，从当前目录按[安装并打开](#安装并打开)操作。如果同版本的发行目录已存在，给发行脚本传入一个新版本号，并进入相应的输出目录。
 
 业务范围与规则见 [Planloom 产品需求](https://github.com/coco2listen/planloom/blob/main/docs/product/requirements.md)。

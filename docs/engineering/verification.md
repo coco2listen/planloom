@@ -18,45 +18,92 @@ PLANLOOM_HOME="$dev_space/app" "$(/usr/libexec/java_home -v 25)/bin/java" \
 
 ## 在开发环境验证
 
-准备 JDK 25、Node 24、Maven、Python 3 和 Chromium。macOS 账户应有可用的 `launchd` GUI 会话。Node 由 NVM 管理时，先在当前 shell 加载对应版本。
+准备 JDK 25、Node 24、Maven、Python 3.12 和 Chromium。macOS 账户应有可用的 `launchd` GUI 会话。Node 由 NVM 管理时，先在当前 shell 加载对应版本。
+
+首次准备：
 
 ```bash
-swift .github/scripts/ci-visual-font.swift --download
+swift scripts/verify-visual-font.swift --download
 bash scripts/verify.sh --preflight
 npm ci --engine-strict
 npm exec -w web -- playwright install chromium
+```
+
+完整验证：
+
+```bash
 npm run verify
 ```
 
 预检打印实际的 Node、npm、JDK 和 Maven 版本与路径，并检查视觉基线使用的 PingFang SC。Node 补丁版本以根 `package.json` 的 `engines` 为准。需要指定 JDK 时使用 `PLANLOOM_VERIFY_JAVA_HOME`。`npm run verify` 运行后端、Web、MCP、Chromium 和工作区升级恢复验证。其中正式视觉用例使用该轮构建的 JAR。 [验证脚本](../../scripts/verify.sh)
 
-API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requirements.txt`，再执行 `npm --prefix docs/contracts ci` 与 `npm --prefix docs/contracts run verify`。 [契约工具](../contracts/package.json)
+在 #55 规划机制改造中，产品 Skill 按规格直接交付。默认验证覆盖 MCP 协议、安装与业务入口。记录候选提交、实际命令、退出结果和证据。写入结果待核实的调用方和业务证据见 [写入结果的业务读回](write-recovery.md)。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
 
-在 #55 规划机制改造中，产品 Skill 按规格直接交付。默认验证覆盖 MCP 协议、安装与业务入口。记录候选提交、实际命令、退出结果和证据。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
+仓库不运行 GitHub Actions，也没有远端检查。每个 PR 不要求运行完整套件；按实际变更范围选择下列检查，发布前再运行完整验证。
 
-写入结果待核实的调用方和业务证据见 [写入结果的业务读回](write-recovery.md)。
+| 变更范围 | 检查 |
+| --- | --- |
+| 后端 | `source scripts/toolchain.sh`、`planloom_prepare_toolchain`，再运行 `"$PLANLOOM_MAVEN" -f server/pom.xml test` |
+| Web 单元测试 | `npm test -w web` |
+| Web 浏览器用例 | `npm run test:e2e -w web -- <spec> --update-snapshots=none` |
+| 本地 MCP、CLI 与安装器 | `npm run build -w local`，再运行 `npm exec -w local -- vitest run <test>` |
+| 全部本地检查 | `npm run verify` |
 
-直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。托管模式运行后端、Web/MCP 单元测试、打包路由、HTTP、请求保护、核心业务流程和真实启动恢复。在参考字体环境中，第二项检查用默认模式运行整个 Chromium 套件，包括可访问性、布局快照和正式任务删除严格视觉。两项检查均是发布条件。
+## 独立验证 API 契约
+
+API 契约与构建、运行时保持独立。安装 Python 3.12 后执行：
+
+```bash
+npm run verify:contracts
+```
+
+脚本安装 `docs/contracts` 的 Node 和 Python 依赖，运行 lint、负例、结构、变更和属性检查。Python 依赖安装在临时虚拟环境，结束后删除；默认使用官方 PyPI，可通过 `PIP_INDEX_URL` 指定镜像。检查脚本和依赖版本见 [契约工具](../contracts/package.json)。需要核对与已发布版本的兼容性时，安装 `oasdiff 1.38.0` 后运行 `bash docs/contracts/check-breaking.sh v<版本>`，差异写入发行说明。
 
 ## 从 `dev` 发布到 `main`
 
-日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，再从同仓 `dev` 向 `main` 创建 PR。合并前确认同一合并候选的「macOS 托管工程与安装验证」和「macOS 完整视觉与仓库验证」均明确成功，再使用保留祖先关系的 merge commit。私有仓库计划支持分支保护时，在 `main` 启用 PR 合并、要求两项检查并禁止绕过。分支保护不可用时，由合并者核对两项结果。 [工作流](../../.github/workflows/verify.yml) · [发行说明](../../local/release/RELEASE-NOTES.md)
+日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，按实际变更范围完成本地检查；发布提交合并前运行 `npm run verify` 和 `npm run verify:contracts`。合并到 `main` 时使用保留祖先关系的 merge commit。
 
-面向 `main` 的候选包从归档重新解压，在专用标准用户 `planloomci` 内执行正式安装、自动建库、真实 `launchd` 启停以及浏览器新建任务。重启服务后验证新进程仍能读到该任务，并检查 SQLite 完整性。该用户没有个人 Planloom 数据；发布验证前由工作流清理其测试产物，并使用 18089 端口避开个人实例的 18080。 [安装验证脚本](../../.github/scripts/verify-release.mjs)
+## 构建并校验发行制品
 
-### 启动自托管发布 Runner
+在 `main` 的发布提交上运行：
 
-`main` 候选的正式安装冒烟和完整视觉都在 `planloomci` 的按需 Runner 上执行。该 Runner 同时带 `planloom-release`、`planloom-visual-macos` 和从排队作业读取的精确 `planloom-candidate-<sha>` 标签，按需启动，处理 `verify` 与 `verify-visual` 后停止并注销。不得使用 `silas` 的个人用户执行正式安装冒烟，不得把发布冒烟端口改回 18080，也不得修改视觉验证触发条件。
+```bash
+./local/release/release.sh <revision>
+```
 
-完整步骤、工具链路径、GUI 会话、候选标签读取、环境清理和注销命令见 [自托管 CI 与发布 Runner](ci-runner.md)。
+脚本调用 `local/release/build.sh`，在 `dist/Planloom-<revision>/` 生成发行目录，并在 `dist/release/Planloom-<revision>/` 写入：
 
-发布 Runner 使用 `planloomci` 的用户目录；每次 `main` 验证前由工作流执行 `.github/scripts/reset-release-user.sh`，仅清理该用户的 Planloom 测试产物，并检查 18089 未被监听。
+- `Planloom-<revision>.tar.gz`
+- `SHA256SUMS`
+- `source.txt`，记录 `version`、`commit`、`tree` 和 `dirty`
 
-### 发布制品
+脚本已执行一次 `shasum -a 256 -c SHA256SUMS`。发布前独立核对：
 
-从通过的 PR 运行下载 `planloom-release-<候选提交>`，将 `source.txt` 中的 `tree` 与 `git rev-parse '<main 合并提交>^{tree}'` 对照，并在归档所在目录执行 `shasum -a 256 -c SHA256SUMS`。两项一致后，在合并提交创建 `v<revision>` 的 GitHub Release，附上经过验证的 `Planloom-<revision>.tar.gz`、`SHA256SUMS` 和对应版本的发行说明。发布后把 `main` 合入 `dev`，使两条分支保留相同的发布历史。
+```bash
+cat dist/release/Planloom-<revision>/source.txt
+git rev-parse 'HEAD^{tree}'
+(cd dist/release/Planloom-<revision> && shasum -a 256 -c SHA256SUMS)
+```
 
-本机可用 `./local/release/build.sh` 构建当前 POM 版本，也可显式传入本地打包版本。打包在 `dist/` 创建全新的发行目录，运行与验证使用的 JDK 和 Maven 版本由同一预检选择。 [打包入口](../../local/release/build.sh)
+`source.txt` 的 `tree` 应与发布提交的 tree 一致，`dirty` 应为 `false`。`dirty=true` 表示工作树有未提交的跟踪文件改动，不能作为正式发行。 [发行脚本](../../local/release/release.sh) · [打包入口](../../local/release/build.sh)
+
+## 正式安装冒烟
+
+正式安装测试把发行包安装到当前用户，验证自动建库、真实 `launchd` 启停、MCP、浏览器新建任务、重启后读回和 SQLite 完整性。它必须在没有 Planloom 数据和配置的干净 macOS 账户或 VM 中运行；脚本会拒绝已有 Planloom 目录、配置或 launchd 作业的账户。不要使用个人账户 `silas`，也不要停止或清理个人实例。
+
+```bash
+npm ci --engine-strict
+npm exec -w web -- playwright install chromium
+extracted=$(mktemp -d)
+tar -xzf dist/release/Planloom-<revision>.tar.gz -C "$extracted"
+PLANLOOM_RELEASE_PORT=18089 node scripts/verify-release.mjs "$extracted/Planloom-<revision>"
+```
+
+`PLANLOOM_RELEASE_PORT` 默认 18080；正式冒烟使用 18089，避免与个人实例的 18080 冲突。安装器和验证脚本读取同一变量。也可以在干净账户中运行 `./local/release/release.sh <revision> --install-smoke`，打包后直接使用 18089 执行冒烟。脚本结束后只停止服务，不删除安装产物；重复使用同一专用账户前，先确认其中没有需要保留的数据，再清理该账户的 Planloom 安装、规划空间、日志、命令行入口和 launchd plist，不要在其他账户执行清理。 [安装验证脚本](../../scripts/verify-release.mjs)
+
+## 发布
+
+在发布提交创建 `v<revision>` 的 GitHub Release，附上经过校验的 `Planloom-<revision>.tar.gz`、`SHA256SUMS` 和对应版本的发行说明。发布后把 `main` 合入 `dev`，使两条分支保留相同的发布历史。 [发行说明](../../local/release/RELEASE-NOTES.md)
 
 ## 数据结构升级与版本回退
 

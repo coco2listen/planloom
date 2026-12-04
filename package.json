@@ -3,7 +3,8 @@
   "private": true,
   "engines": { "node": ">=24.22.1 <25" },
   "scripts": {
-    "verify": "bash scripts/verify.sh"
+    "verify": "bash scripts/verify.sh",
+    "verify:contracts": "bash scripts/verify-contracts.sh"
   },
   "workspaces": ["web", "local"]
 }
