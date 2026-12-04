@@ -95,6 +95,24 @@
     ]
   },
   "webValueAfterBusy": 95,
+  "beforeWaitClear": "等待供应商回复",
+  "lostWaitClear": {
+    "error": true,
+    "code": "RESULT_UNVERIFIED",
+    "causeCode": "SERVICE_UNAVAILABLE",
+    "readBack": {
+      "goalReached": true,
+      "fields": {
+        "waitingFor": null
+      },
+      "version": 6
+    },
+    "sent": [
+      "PATCH",
+      "GET"
+    ]
+  },
+  "afterWaitClear": null,
   "readOnly": {
     "error": false,
     "data": null,

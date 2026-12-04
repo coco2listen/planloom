@@ -122,7 +122,11 @@ export function registerTaskTools(server: McpServer) {
       const requested = { ...fields,
         activityTagId: fields.activityTagId === undefined ? undefined : BigInt(fields.activityTagId).toString(),
       };
-      const values: Record<string, unknown> = { ...current, activityTagId: current.activityTag?.activityTagId ?? null };
+      const values: Record<string, unknown> = {
+        ...current,
+        activityTagId: current.activityTag?.activityTagId ?? null,
+        waitingFor: current.waitingFor ?? null,
+      };
       const selected = Object.entries(requested).filter(([, value]) => value !== undefined);
       return {
         goalReached: selected.every(([field, value]) => values[field] === value),

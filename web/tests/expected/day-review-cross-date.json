@@ -37,7 +37,9 @@
       "2026-11-16T15:05:00Z"
     ]
   ],
-  "visibleCrossDate": 1,
+  "sameDateTime": "22:25–23:05",
+  "overnightTime": "2026-11-18 23:40–2026-11-20 00:20",
+  "overflow": 0,
   "task": [
     "TODO",
     true,

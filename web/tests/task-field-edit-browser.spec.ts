@@ -335,6 +335,13 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
     }
     const webValueAfterBusy = (await data('GET', path) as TaskDetail).task.estimatedMinutes
 
+    await call({ waitingFor: '等待供应商回复' })
+    const beforeWaitClear = (await data('GET', path) as TaskDetail).task.waitingFor
+    fault = 'lost'
+    const lostWaitClear = await call({ waitingFor: null })
+    const afterWaitClear = (await data('GET', path) as TaskDetail).task.waitingFor ?? null
+    fault = undefined
+
     const beforeReceipt = requests.length
     dropFirstReceipt = true
     const receipt = await client.callTool({
@@ -343,7 +350,8 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
     })
     const readOnly = { error: receipt.isError ?? false, data: receipt.structuredContent?.data, sent: requests.slice(beforeReceipt) }
     expect(JSON.stringify({
-      mcpApplied, rejected, notExecuted, authentication, lost, webValueAfterLost, malformed, incomplete, busy, webValueAfterBusy, readOnly,
+      mcpApplied, rejected, notExecuted, authentication, lost, webValueAfterLost, malformed, incomplete, busy, webValueAfterBusy,
+      beforeWaitClear, lostWaitClear, afterWaitClear, readOnly,
     }, null, 2) + '\n').toMatchSnapshot('task-field-mcp-write-outcomes.json')
   } finally {
     await client.close()

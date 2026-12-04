@@ -130,8 +130,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
               <Link to="/day/$date" params={{ date: origin }} className="day-link">
                 {segment.ownerName} · {origin}
               </Link>
-              <span>{segment.endedAt ? displayRange({ startAt: segment.startedAt, endAt: segment.endedAt }, zone)
-                : displayTime(segment.startedAt, zone) + '—计时中'}
+              <span>{actualTimeLabel(segment, date, zone)}
                 {segment.voided && ' · 已作废'}</span>
             </li>)}
           </ul>
@@ -197,6 +196,14 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
       {displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</small>}
     {historicalConfirmedAt && <small>旧版确认记录 · {displayBusinessTime(historicalConfirmedAt, day.zoneId)}</small>}
   </section>;
+}
+
+function actualTimeLabel(segment: ExecutionSegmentVO, date: string, zone: string) {
+  const [startDate, startTime] = formatLocal(segment.startedAt, zone).split('T');
+  const start = startDate === date ? startTime : `${startDate} ${startTime}`;
+  if (!segment.endedAt) return `${start}—计时中`;
+  const [endDate, endTime] = formatLocal(segment.endedAt, zone).split('T');
+  return startDate === endDate ? `${start}–${endTime}` : `${startDate} ${startTime}–${endDate} ${endTime}`;
 }
 
 function endDate(instant: string, zone: string) {

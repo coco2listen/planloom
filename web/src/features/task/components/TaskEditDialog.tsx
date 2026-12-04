@@ -14,13 +14,32 @@ import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../
 import type { TaskDetail, TaskField, TaskView } from '../types/task';
 import './task-edit-overrides.css';
 
-const detailsFields = [
-  ['completionCriteria', 'COMPLETION_CRITERIA', '完成标准'],
-  ['executionScope', 'EXECUTION_SCOPE', '范围'],
-  ['waitingFor', 'WAITING_FOR', '外部等待'],
-  ['materials', 'MATERIALS', '资料与出处'],
-  ['steps', 'STEPS', '步骤'],
+const detailsGroups = [
+  {
+    title: '完成标准与范围',
+    initiallyOpen: true,
+    fields: [
+      ['completionCriteria', 'COMPLETION_CRITERIA', '完成标准'],
+      ['executionScope', 'EXECUTION_SCOPE', '范围'],
+    ],
+  },
+  {
+    title: '外部等待',
+    initiallyOpen: false,
+    fields: [['waitingFor', 'WAITING_FOR', '外部等待']],
+  },
+  {
+    title: '资料与步骤',
+    initiallyOpen: false,
+    fields: [
+      ['materials', 'MATERIALS', '资料与出处'],
+      ['steps', 'STEPS', '步骤'],
+    ],
+  },
 ] as const;
+
+type DetailField = (typeof detailsGroups)[number]['fields'][number];
+const detailsFields = detailsGroups.flatMap<DetailField>(({ fields }) => fields);
 
 const attributeFields = [
   ['name', 'NAME', '名称'],
@@ -321,20 +340,12 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
         onSelect={event => rememberSelection(event.target)}>
         <div className="task-edit-scroll">
           <fieldset disabled={saving}>
-            {section === 'execution' ? <>
-              <details open>
-                <summary>完成标准与范围 <ChevronDown size={16} aria-hidden="true" /></summary>
-                <div className="task-edit-fields">{detailsFields.slice(0, 2).map(renderField)}</div>
+            {section === 'execution' ? detailsGroups.map(({ title, initiallyOpen, fields }) => (
+              <details key={title} open={initiallyOpen}>
+                <summary>{title} <ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-edit-fields">{fields.map(renderField)}</div>
               </details>
-              <details>
-                <summary>外部等待 <ChevronDown size={16} aria-hidden="true" /></summary>
-                <div className="task-edit-fields">{renderField(detailsFields[2])}</div>
-              </details>
-              <details>
-                <summary>资料与步骤 <ChevronDown size={16} aria-hidden="true" /></summary>
-                <div className="task-edit-fields">{detailsFields.slice(3).map(renderField)}</div>
-              </details>
-            </> : attributeFields.map(renderField)}
+            )) : attributeFields.map(renderField)}
           </fieldset>
           {error != null && <Feedback error={error} />}
           {unknownWrite && <Feedback>

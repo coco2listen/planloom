@@ -91,7 +91,8 @@ test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期'
   const actualOverview = await summary.locator('dl > div').evaluateAll(rows => rows.map(row =>
     [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]));
 
-  const visibleCrossDate = await page.getByRole('link', { name: '提前核对计划任务 · ' + ownerDate, exact: true }).count();
+  const crossDateLink = () => page.getByRole('link', { name: '提前核对计划任务 · ' + ownerDate, exact: true });
+  const sameDateTime = await page.locator('.review-cross-date', { has: crossDateLink() }).locator('span').innerText();
   await service.setClock('2026-11-16T21:00:00Z');
   const ownerBefore = await read(ownerDate);
   const task = await api('GET', '/tasks/' + taskId);
@@ -102,6 +103,18 @@ test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期'
   await page.goto(`${service.url}/day/${ownerDate}/review`);
   await page.getByRole('button', { name: '提前核对计划任务', exact: true }).waitFor();
   const ownerTimeline = await page.getByRole('button', { name: '实际：提前核对计划任务', exact: true }).count();
+
+  const laterDate = '2026-11-18';
+  await service.setClock('2026-11-18T15:40:00Z');
+  const overnightTimer: ExecutionSegmentVO = await api('POST', itemPath + '/timer', {
+    baseVersion: owner.items[0].item.execution.version, resumeExecution: true,
+  });
+  await service.setClock('2026-11-19T16:20:00Z');
+  await api('POST', `/execution-segments/${overnightTimer.segmentId}/stop`, { baseVersion: overnightTimer.version });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${service.url}/day/${laterDate}/review`);
+  const overnightTime = await page.locator('.review-cross-date', { has: crossDateLink() }).locator('span').innerText();
+  const overflow = await page.locator('html').evaluate(element => element.scrollWidth - element.clientWidth);
 
   const project = (value: DayReviewVO) => ({
     version: value.formalPlan?.versionNo ?? null,
@@ -115,7 +128,7 @@ test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期'
     actual: project(actual), actualOverview,
     actualSegments: actual.actualSegments.map(segment =>
       [segment.ownerName, segment.ownerBusinessDate, segment.startedAt, segment.endedAt]),
-    visibleCrossDate, task: [task.task.status, task.started.started, task.investment.ownActualSeconds],
+    sameDateTime, overnightTime, overflow, task: [task.task.status, task.started.started, task.investment.ownActualSeconds],
     protocol: [protocol.summary.plannedActualSeconds, protocol.actualSegments.length,
       protocol.actualSegments[0].ownerBusinessDate],
     owner: project(owner), ownerTimeline,
