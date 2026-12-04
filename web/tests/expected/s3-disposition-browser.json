@@ -3,9 +3,9 @@
     "outcome": "APPLIED",
     "receipt": true
   },
-  "planReplay": {
-    "outcome": "APPLIED",
-    "sameReceipt": true
+  "planAfterWeb": {
+    "kind": "PAUSE",
+    "notBeforeDate": null
   },
   "planWeb": {
     "status": 200,

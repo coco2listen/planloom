@@ -1,20 +1,17 @@
 {
   "开始": {
-    "focus": {
-      "tag": "BUTTON",
-      "text": "暂停计时"
-    },
     "route": "/day/2026-11-20",
     "writes": [
-      201
+      [
+        201,
+        false
+      ]
     ],
+    "legacyRequests": [],
     "reads": [
-      200
+      "GET"
     ],
-    "key": true,
-    "body": true,
-    "segment": true,
-    "owner": true,
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
     "date": "2026-11-20",
     "state": "RUNNING",
     "running": true,
@@ -44,21 +41,18 @@
     }
   ],
   "停止": {
-    "focus": {
-      "tag": "BUTTON",
-      "text": "继续计时"
-    },
     "route": "/day/2026-11-20",
     "writes": [
-      200
+      [
+        200,
+        false
+      ]
     ],
+    "legacyRequests": [],
     "reads": [
-      200
+      "GET"
     ],
-    "key": true,
-    "body": true,
-    "segment": true,
-    "owner": true,
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
     "date": "2026-11-20",
     "state": "ENDED",
     "running": false,

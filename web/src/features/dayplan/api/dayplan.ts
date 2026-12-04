@@ -1,24 +1,23 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { request } from '../../../lib/http';
-import { writeWithReceipt } from '../../../lib/write-with-receipt';
 import type {
   CreatePlanItemDTO, DayPlanItemVO, DayPlanVO,
-  FormalPlanSummaryVO, PlanItemWriteResultVO, PlanVersionPageVO,
+  FormalPlanSummaryVO, PlanVersionPageVO,
   UpdatePlanItemDTO,
 } from '../types/dayplan';
 
 export const dayPlanQueryKey = (date: string) => [`/api/days/${date}`] as const;
 export const planVersionsQueryKey = (date: string) => [`/api/days/${date}/plan-versions`] as const;
 
-export function playBreakTimerChime(key: string) {
-  return request<null>('/api/break-timers/chime', { method: 'POST', keepalive: true, headers: { 'Idempotency-Key': key } });
+export function playBreakTimerChime() {
+  return request<null>('/api/break-timers/chime', { method: 'POST', keepalive: true, validateData: value => value === null });
 }
 
 export function getDayPlan(date: string, signal?: AbortSignal) {
   return request<DayPlanVO>(dayPlanQueryKey(date)[0], { signal });
 }
 
-function listPlanVersions(date: string, before: string | null, signal?: AbortSignal) {
+export function listPlanVersions(date: string, before: string | null = null, signal?: AbortSignal) {
   const path = planVersionsQueryKey(date)[0];
   const url = before ? `${path}?${new URLSearchParams({ before })}` : path;
   return request<PlanVersionPageVO>(url, { signal });
@@ -43,24 +42,21 @@ export function usePlanVersions(date: string) {
   });
 }
 
-export const createPlanItem = (date: string) =>
-  writeWithReceipt<CreatePlanItemDTO, DayPlanItemVO, PlanItemWriteResultVO | null>(`/api/days/${date}/plan-items`, 'POST');
-
-export function updatePlanItem(planItemId: string) {
-  const path = `/api/plan-items/${planItemId}`;
-  return writeWithReceipt<UpdatePlanItemDTO, DayPlanItemVO, PlanItemWriteResultVO | null>(path, 'PATCH', path + '/update/result');
+export function isWrittenPlanItem(value: DayPlanItemVO, planItemId?: string) {
+  return typeof value?.planItemId === 'string' && (planItemId === undefined || value.planItemId === planItemId)
+    && Number.isInteger(value?.planVersion) && Number.isInteger(value?.execution?.version);
 }
 
-export function deletePlanItem(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
+export function createPlanItem(date: string, json: CreatePlanItemDTO) {
+  return request<DayPlanItemVO>(`/api/days/${date}/plan-items`, { method: 'POST', json, validateData: isWrittenPlanItem });
+}
+
+export function updatePlanItem(planItemId: string, json: UpdatePlanItemDTO) {
+  return request<DayPlanItemVO>(`/api/plan-items/${planItemId}`, { method: 'PATCH', json, validateData: value => isWrittenPlanItem(value, planItemId) });
+}
+
+export function deletePlanItem(planItemId: string, basePlanVersion: number) {
   return request<FormalPlanSummaryVO>(`/api/plan-items/${planItemId}?basePlanVersion=${basePlanVersion}`, {
-    method: 'DELETE',
-    headers,
-  });
-}
-
-export function readDeletePlanItemResult(planItemId: string, basePlanVersion: number, headers: HeadersInit) {
-  return request<PlanItemWriteResultVO | null>(`/api/plan-items/${planItemId}/delete/result?basePlanVersion=${basePlanVersion}`, {
-    method: 'POST', readOnly: true,
-    headers,
+    method: 'DELETE', validateData: value => typeof value?.businessDate === 'string' && Number.isInteger(value?.versionNo),
   });
 }

@@ -1,74 +1,10 @@
 {
-  "开始": {
-    "waiting": {
-      "route": "/day/2026-11-20",
-      "uncertain": true,
-      "replayAllowed": true,
-      "formal": true,
-      "segments": 0,
-      "state": null
-    },
-    "after": {
-      "route": "/day/2026-11-20",
-      "focus": {
-        "tag": "BUTTON",
-        "text": "暂停计时"
-      },
-      "formal": true,
-      "segments": 1,
-      "state": "RUNNING",
-      "seconds": null
-    },
-    "writes": [
-      null,
-      201
-    ],
-    "reads": [
-      [
-        200,
-        false
-      ]
-    ],
-    "originalKey": true,
-    "originalBody": true
-  },
-  "停止": {
-    "waiting": {
-      "route": "/day/2026-11-20",
-      "uncertain": true,
-      "replayAllowed": true,
-      "formal": true,
-      "segments": 1,
-      "state": "RUNNING"
-    },
-    "after": {
-      "route": "/day/2026-11-20",
-      "focus": {
-        "tag": "BUTTON",
-        "text": "继续计时"
-      },
-      "formal": true,
-      "segments": 1,
-      "state": "ENDED",
-      "seconds": 600
-    },
-    "writes": [
-      null,
-      200
-    ],
-    "reads": [
-      [
-        200,
-        false
-      ]
-    ],
-    "originalKey": true,
-    "originalBody": true
-  },
-  "版本历史": [
-    [
-      1,
-      "CREATED_DIRECTLY"
-    ]
-  ]
+  "feedback": "结果待核实。请先读取最新数据。当前未读到该承载对象的新计时。 再次操作可能产生重复记录或覆盖后续修改。",
+  "before": 0,
+  "requests": [
+    false,
+    false
+  ],
+  "segments": 1,
+  "sameOwner": true
 }

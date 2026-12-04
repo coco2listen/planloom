@@ -3,15 +3,12 @@
     200,
     200
   ],
-  "verified": [
-    200,
-    true
-  ],
-  "selected": "true",
+  "observed": "正式计划第 4 版包含所填时段，当前计划已有其他变更。 再次操作可能产生重复记录或覆盖后续修改。",
+  "selected": "false",
   "currentVersion": 5,
   "absent": true,
   "settled": {
-    "focus": "算法练习：二叉树遍历",
+    "focus": "计划项",
     "overflow": 0
   }
 }

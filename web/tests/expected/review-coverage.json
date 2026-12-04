@@ -24,16 +24,20 @@
       null
     ]
   ],
-  "confirmed": [
-    201,
-    "SUCCESS"
-  ],
+  "confirmed": {
+    "writes": [
+      [
+        201,
+        false
+      ]
+    ],
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。"
+  },
   "browser": {
     "defaultChecked": false,
     "futureOptions": 0,
     "overflow": 0
   },
-  "receipt": true,
   "afterConfirmation": [
     [
       "尚未到期的集群",
@@ -107,10 +111,15 @@
     "continuedPass": "2026-11-20",
     "relatedSurvives": true
   },
-  "undone": [
-    200,
-    "SUCCESS"
-  ],
+  "undone": {
+    "writes": [
+      [
+        200,
+        false
+      ]
+    ],
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。"
+  },
   "afterUndo": [
     [
       "尚未到期的集群",

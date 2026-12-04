@@ -11,7 +11,6 @@ import type {
 export type CreatePlanItemDTO = z.output<typeof createPlanItemSchema>;
 export type TimeRangeDTO = z.output<typeof timeRangeSchema>;
 export type UpdatePlanItemDTO = z.output<typeof updatePlanItemSchema>;
-export type PlanItemWriteResultVO = { planItemId: string };
 type PlanItemKind = z.output<typeof planItemKindSchema>;
 
 type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'ADJUST_SCHEDULE';

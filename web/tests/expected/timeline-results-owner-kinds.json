@@ -20,11 +20,11 @@
     "execution": "IN_PROGRESS",
     "seconds": 120,
     "passed": false,
-    "committed": false
+    "legacyHeader": false
   },
   "retriedPassResult": {
     "status": 201,
-    "committed": true,
+    "legacyHeader": false,
     "execution": "COMPLETED",
     "passed": true,
     "running": null,
@@ -65,7 +65,7 @@
     "actualSeconds": null,
     "taskStatus": "TODO"
   },
-  "receiptConfirmed": true,
+  "completionObservation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
   "taskStatus": "COMPLETED",
   "overflow": 0,
   "plan": [

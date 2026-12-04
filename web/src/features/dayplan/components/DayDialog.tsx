@@ -22,17 +22,9 @@ import {
   type DayCommandRecovery, type DayRequest,
 } from '../hooks/useDayCommandRecovery';
 
-export function idempotencyHeaders(key: string): HeadersInit {
-  return { 'Idempotency-Key': key };
-}
-
 export function errorMessage(error: unknown) {
   return error instanceof TransportError ? '连接已中断，请检查本地服务。'
     : error instanceof Error ? error.message : '操作失败，请重试。';
-}
-
-export function isDeletedResource(error: unknown): error is ProblemError {
-  return error instanceof ProblemError && error.status === 410 && error.problem.code === 'RESOURCE_DELETED';
 }
 
 export type DayFields = Partial<Record<'activityTagId' | 'end' | 'name' | 'note' | 'reason' | 'start' | 'kind' | 'taskId'
@@ -53,6 +45,8 @@ function inputName(path: PropertyKey[]): DayFieldName | undefined {
   return undefined;
 }
 
+export type DayObservation = boolean | string;
+
 export type DayForm = {
   title: string;
   submitLabel: string;
@@ -66,10 +60,9 @@ export type DayForm = {
   editorDraft?: { id: string; data?: DayFields; selection?: EditorSelection; error?: unknown; request?: DayRequest };
   variant?: 'activity-create' | 'timer-correction';
   invalidRangeMessage?: (input: DayFields) => string;
-  prepare?: (data: DayFields, key: string) => void | Promise<void>;
-  submit: (data: DayFields, key: string) => Promise<unknown>;
-  readResult?: (data: DayFields, key: string) => Promise<boolean | 'segment-deleted'>;
-  timerReceipt?: true;
+  prepare?: (data: DayFields, attempt: symbol) => void | Promise<void>;
+  submit: (data: DayFields, attempt: symbol) => Promise<unknown>;
+  readResult?: (data: DayFields, attempt: symbol) => Promise<DayObservation>;
   onTimerSegmentDeleted?: () => void;
   handleProblem?: (problem: Problem) => boolean;
   resolveConflict?: (problem: Problem) => Promise<boolean>;
@@ -85,6 +78,7 @@ export type DayForm = {
   initialRequest?: DayRequest;
   initialReadBack?: boolean;
   initialReadError?: string;
+  initialObservation?: DayObservation;
   resumeRead?: boolean;
   restoreFocus?: () => void;
 };
@@ -136,7 +130,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   });
   const [readBack, setReadBack] = useState(action.initialReadBack ?? false);
   const [readError, setReadError] = useState(action.initialReadError ?? '');
-  const [timerReplayRejected, setTimerReplayRejected] = useState(false);
+  const [observation, setObservation] = useState(action.initialObservation);
   const [timerReadMessage, setTimerReadMessage] = useState('');
   const [error, setError] = useState<unknown>(action.initialError ?? action.editorDraft?.error ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
@@ -189,24 +183,14 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
     setReadError('');
     const request = retry.current;
     try {
-      if (request && action.readResult) {
+      if (request) {
         trackDayRequest(scope, action, request, true);
         await checkDayRequestWorkspace(request);
-        const result = await action.readResult(request.data, request.key);
-        if (result) {
-          await finish(request, result === 'segment-deleted');
-          return true;
-        }
-        if (request.failedTimerReplay) {
-          await refresh(false, true);
-          clearDayRequest(scope, request);
-          retry.current = null;
-          setTimerReplayRejected(true);
-          setError(new Error('原计时请求未提交。' + request.failedTimerReplay.message));
-          return false;
-        }
+        const result = await action.readResult?.(request.data, request.attempt);
+        await checkDayRequestWorkspace(request);
+        setObservation(result);
       }
-      await refresh(!request || !action.readResult, Boolean(action.readResult));
+      await refresh(true, true);
       setReadBack(true);
       return true;
     } catch (cause) {
@@ -222,46 +206,25 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   }
 
   async function submit(input: DayFields) {
-    if (leaving || blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
-    let request = retry.current;
-    if (!request && action.planItemContent && input.kind === 'TASK' && (!taskScopeReady || input.taskId !== taskId)) return;
+    if (leaving || blocked || busy.current || retry.current) return;
+    if (action.planItemContent && input.kind === 'TASK' && (!taskScopeReady || input.taskId !== taskId)) return;
     busy.current = true;
     setSaving(true);
     setTimerReadMessage('');
+    let request: DayRequest | undefined;
     try {
-      if (request && action.readResult) {
-        try {
-          await checkDayRequestWorkspace(request);
-        } catch (cause) {
-          setReadBack(false);
-          setReadError(errorMessage(cause));
-          return;
-        }
-      }
       setError(null);
-      request ??= await prepareDayRequest(action, input, crypto.randomUUID());
+      request = await prepareDayRequest(action, input);
       trackDayRequest(scope, action, request, true);
-      await action.submit(request.data, request.key);
+      await action.submit(request.data, request.attempt);
       await finish(request);
     } catch (cause) {
-      if (request && request === retry.current && action.timerReceipt && isDeletedResource(cause)) {
-        // 写端点也会因独立删除返回 410，先以原键回执判断是否提交。
-        const replay = { ...request, failedTimerReplay: cause };
-        retry.current = replay;
-        setReadBack(false);
-        await checkLatest();
-        if (retry.current === replay) setError(new TransportError(true, cause));
-        return;
-      }
-      const uncertain = request && cause instanceof TransportError && (cause.uncertain || retry.current);
-      if (uncertain) {
+      const uncertain = request && cause instanceof TransportError && cause.uncertain;
+      if (uncertain && request) {
         retry.current = request;
         setReadBack(false);
         // 自动核实时延续提交忙态，到需要用户介入时再显示核实入口。
-        if (action.readResult) {
-          await checkLatest();
-          if (retry.current !== request) return;
-        }
+        await checkLatest();
       } else {
         if (request) clearDayRequest(scope, request);
         retry.current = null;
@@ -278,7 +241,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         }
         setError(new Error('请检查输入格式与长度。'));
       } else {
-        setError(uncertain && cause instanceof TransportError && !cause.uncertain ? new TransportError(true, cause) : cause);
+        setError(cause);
       }
     } finally {
       busy.current = false;
@@ -448,9 +411,12 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {((action.refreshAfterConflict && problem?.status === 409) || problem?.code === 'EXECUTION_DEPENDENCY_UNMET') && <button type="button" className="day-link"
           disabled={saving} onClick={() => { void readLatest().then(success => { if (success) close(); }); }}>读取最新反馈</button>}
         {uncertain && readError && <p>读取失败：{readError}</p>}
-        {uncertain && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
-          {readBack ? '已读取，可手动重试' : '读取最新结果'}
+        {uncertain && !readBack && <button type="button" className="day-link" disabled={saving} onClick={() => void readLatest()}>
+          读取最新结果
         </button>}
+        {uncertain && readBack && <p>{observation === true ? '当前业务状态已达到本次操作的目的。原请求结果仍待核实。'
+          : observation === 'segment-deleted' ? '原执行时段已永久删除。'
+          : (observation || '已刷新当前业务状态，仍无法核实原请求。') + ' 再次操作可能产生重复记录或覆盖后续修改。'}</p>}
       </section>}
       {segmentOverlap && action.variant === 'activity-create' &&
         <small className="muted">修正结束时刻或停止计时后，再次保存时会重新校验本次时段。停止计时不会让重叠自动消除。</small>}
@@ -462,11 +428,28 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         {action.editorDraft && blocked && <span className="muted" role="status">连接并核对规划空间后可继续保存。</span>}
         {action.confirmationNote && <span className="muted">{action.confirmationNote}</span>}
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
-        <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
-          aria-disabled={saving || undefined}
-          disabled={!saving && (blocked || timerReplayRejected || (retry.current ? !readBack : readTaskScope && !taskScopeReady) || !!problem?.versionConflict)}>
-          {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
-        </button>
+        {uncertain ? readBack && <button type="button" className="button-primary" disabled={saving || blocked} onClick={event => {
+          event.preventDefault();
+          const request = retry.current;
+          if (!request) return;
+          if (observation === true || observation === 'segment-deleted') {
+            void finish(request, observation === 'segment-deleted');
+            return;
+          }
+          clearDayRequest(scope, request);
+          retry.current = null;
+          if (action.editorDraft) {
+            action.editorDraft.request = undefined;
+            setError(null);
+          } else close();
+        }}>{observation === true || observation === 'segment-deleted' ? '完成核实'
+          : action.editorDraft ? '保留输入，继续编辑' : '关闭核实'}</button> :
+          <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
+            aria-disabled={saving || undefined}
+            disabled={!saving && (blocked || (readTaskScope && !taskScopeReady) || !!problem?.versionConflict)}>
+            {saving ? '提交中…' : action.submitLabel}
+          </button>}
+
       </footer>
       {(action.confirmationNote || temporalEditor) && <button type="button" className={temporalEditor ? 'day-temporal-close' : 'draft-decision-close'}
         aria-label={temporalEditor ? '关闭' : '关闭确认'} onClick={cancel}

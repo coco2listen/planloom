@@ -225,10 +225,9 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
       if (result.isError) throw new Error(JSON.stringify(result.content))
       return result.structuredContent as DayPlanVO
     }
-    const planArgs = { planItemId: planItem.planItemId, disposition: defer, requestId: randomUUID() }
+    const planArgs = { businessDate: date, planItemId: planItem.planItemId, disposition: defer }
     const activityArgs = {
-      unplannedActivityId: activity.unplannedActivityId, baseVersion: activity.version, disposition: cancel,
-      requestId: randomUUID(),
+      businessDate: date, unplannedActivityId: activity.unplannedActivityId, disposition: cancel,
     }
     const mcpWrite = async (name: string, args: typeof planArgs | typeof activityArgs) => {
       const result = await client.callTool({ name, arguments: args })
@@ -240,7 +239,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
     await control.selectOption('PAUSE')
     const planMcp = await mcpWrite('update_plan_item_disposition', planArgs)
     const planWeb = await webSave('/plan-items/' + planItem.planItemId + '/execution')
-    const planReplay = await mcpWrite('update_plan_item_disposition', planArgs)
+    const latestPlan = await mcpDay()
 
     await page.getByRole('button', { name: '关联任务的活动', exact: true }).click()
     await openDisposition()
@@ -278,7 +277,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
     }
     expect(JSON.stringify({
       planMcp: { outcome: planMcp.outcome, receipt: Boolean(planMcp.operationId) },
-      planReplay: { outcome: planReplay.outcome, sameReceipt: Boolean(planReplay.operationId) && planReplay.operationId === planMcp.operationId },
+      planAfterWeb: latestPlan.items[0].execution.disposition,
       planWeb, activityWeb, activityMcp: { outcome: activityMcp.outcome, receipt: Boolean(activityMcp.operationId) },
       web: readDisposition(webDay), mcp: readDisposition(agentDay),
       renderedPlan, renderedActivity, hint, layout,

@@ -5,9 +5,10 @@ import { X } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
-import { completePlanItemWithTask, updatePlanItemExecutionStatus } from '../../execution/api/execution';
+import { completePlanItemWithTask, observePlanCompletion, updatePlanItemExecutionStatus } from '../../execution/api/execution';
 import {
   completeTask, previewTaskCompletion, previewTaskCompletionUndo, readTaskDetail, undoTaskCompletion,
 } from '../api/tasks';
@@ -22,7 +23,7 @@ export type TaskCompletionAction = {
   taskName: string;
   taskVersion?: number;
   undo?: boolean;
-  plan?: { itemId: string; version: number; stopRunningSegmentId?: string };
+  plan?: { itemId: string; version: number; businessDate: string; stopRunningSegmentId?: string; stopBusinessDate?: string };
 };
 
 function dateLabel(date: string) {
@@ -106,7 +107,19 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   const [readBackPending, setReadBackPending] = useState(false);
   const key = useIdempotencyKey();
   const original = useRef<() => Promise<unknown>>(undefined);
-  const recovery = useWriteReadBack(() => refresh(true));
+  const planWorkspace = useRef<string>(undefined);
+  const [planObserved, setPlanObserved] = useState<Awaited<ReturnType<typeof observePlanCompletion>>>();
+  const recovery = useWriteReadBack(async () => {
+    if (plan && (!planWorkspace.current || getWorkspaceAdmission().workspace?.path !== planWorkspace.current)) {
+      throw new Error('请回到原规划空间核实执行状态。');
+    }
+    await refresh(true);
+    if (plan) {
+      const observed = await observePlanCompletion(plan, alsoTask ? taskId : undefined);
+      if (getWorkspaceAdmission().workspace?.path !== planWorkspace.current) throw new Error('规划空间已切换。');
+      setPlanObserved(observed);
+    }
+  });
   const preview = useQuery({
     queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
     queryFn: async ({ signal }) => {
@@ -137,14 +150,14 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     if (plan && !alsoTask) {
       const body = { baseVersion: plan.version, status: 'COMPLETED' as const,
         stopRunningSegmentId: plan.stopRunningSegmentId };
-      return () => updatePlanItemExecutionStatus(plan.itemId, body, key.headers(body).headers);
+      return () => updatePlanItemExecutionStatus(plan.itemId, body);
     }
     if (!preview.data) return;
     const { version, completion, undo: reversal } = preview.data;
     if (plan && completion) {
       const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
         stopRunningSegmentId: plan.stopRunningSegmentId };
-      return () => completePlanItemWithTask(plan.itemId, body, key.headers(body).headers);
+      return () => completePlanItemWithTask(plan.itemId, body);
     }
     if (reversal) {
       const body = { baseVersion: version, previewBasis: reversal.previewBasis };
@@ -157,18 +170,20 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   }
 
   async function submit() {
-    if (disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
+    if (disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict || (plan && uncertain)) return;
     const send = original.current ?? prepareWrite();
     if (!send) return;
     pending.current = true;
     setBusy(true);
     setError(undefined);
     try {
+      if (plan) planWorkspace.current = getWorkspaceAdmission().workspace?.path;
       await send();
     } catch (cause) {
-      original.current = cause instanceof TransportError && cause.uncertain ? send : undefined;
+      original.current = !plan && cause instanceof TransportError && cause.uncertain ? send : undefined;
       recovery.requireFor(cause);
       setError(cause);
+      if (plan && cause instanceof TransportError && cause.uncertain) await recovery.read();
       pending.current = false;
       setBusy(false);
       return;
@@ -261,6 +276,8 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     {error != null && <Feedback error={error}
       retry={readBackPending ? retryReadBack : recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
     <Feedback error={recovery.error} />
+    {planObserved && <p role="status">{planObserved.observation}
+      {!planObserved.reached && ' 如仍要修改，请核对当前记录后重新打开确认。'}</p>}
     <footer>
       {!isFirstStep && preview.data?.completion && <p className="muted task-completion-footer-note">
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
@@ -270,8 +287,8 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
         onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button>}
       {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
         onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || readBackPending || uncertain || recovery.required}>上一步</button>}
-      <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+      {!(plan && uncertain) && <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
+        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
     </footer>
   </Dialog>;
 }

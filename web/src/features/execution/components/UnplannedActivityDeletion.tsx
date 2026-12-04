@@ -5,10 +5,10 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { getDayPlan } from '../../dayplan/api/dayplan';
 import { residueLabel } from '../../goal/components/deletion-copy';
-import { deleteUnplannedActivity, previewUnplannedActivityDeletion } from '../api/execution';
+import { deleteUnplannedActivity, previewUnplannedActivityDeletion, readExecutionDeletion } from '../api/execution';
 import type { UnplannedActivityDeletionPreviewVO, UnplannedActivityVO } from '../types/execution';
 import './UnplannedActivityDeletion.css';
 
@@ -26,17 +26,21 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
   refresh: () => Promise<unknown>;
 }) {
   const { unplannedActivityId: id, businessDate } = activity;
-  const idempotency = useIdempotencyKey();
+  const previewWorkspace = useRef<string>(undefined);
   const cancel = useRef<HTMLButtonElement>(null);
   const removed = useRef(false);
   const [open, setOpen] = useState(false);
   const [outdated, setOutdated] = useState(false);
   const [readBack, setReadBack] = useState(false);
+  const [readError, setReadError] = useState('');
   const [error, setError] = useState<unknown>();
   const { abortPreview, prepare, preparing, preview, send, sending, sent, setPreparing } =
     useDeletionDialog(async signal => {
+      const workspace = getWorkspaceAdmission().workspace?.path;
       const current = await readCurrent(signal);
       const { data } = await previewUnplannedActivityDeletion(id, signal);
+      if (!workspace || getWorkspaceAdmission().workspace?.path !== workspace) throw new Error('规划空间已切换，请重新预览。');
+      previewWorkspace.current = workspace;
       if (!current) throw new Error('找不到计划外活动');
       return { result: data.data, activity: current };
     }, {
@@ -61,42 +65,53 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
       void prepare();
     } else {
       abortPreview();
-      idempotency.clear();
     }
   }
 
   async function confirm() {
-    if (!preview?.result.deletable || disabled || sent.current || (uncertain && !readBack)) return;
+    if (!preview?.result.deletable || disabled || sent.current || uncertain) return;
+    if (!previewWorkspace.current || getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) return;
     const { previewBasis } = preview.result;
     const { version } = preview.activity;
     await send(async () => {
       setError(undefined);
       setReadBack(false);
       try {
-        await deleteUnplannedActivity(id, version, previewBasis, idempotency.headers({ version, previewBasis }).headers);
-        removed.current = true;
-        setOpen(false);
-        onDeleted(target.name);
-        void refresh();
+        await deleteUnplannedActivity(id, version, previewBasis);
+        finish();
       } catch (failure) {
         if (deletionNeedsPreview(failure, ['VERSION_CONFLICT', 'PREVIEW_OUTDATED', 'ACTIVITY_HAS_REVIEW_PASS', 'RECORD_NOT_VOIDED'])) {
-          idempotency.clear();
-          setOutdated(true);
+              setOutdated(true);
           await prepare();
         } else {
           setError(failure);
+          if (failure instanceof TransportError && failure.uncertain) await readAfterUncertain();
         }
       }
     });
   }
 
+  function finish() {
+    removed.current = true;
+    setOpen(false);
+    onDeleted(target.name);
+    void refresh();
+  }
+
   async function readAfterUncertain() {
     setPreparing(true);
+    setReadError('');
     try {
-      await readCurrent();
-      setReadBack(true);
-    } catch {
+      if (!previewWorkspace.current || getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) {
+        throw new Error('请回到原规划空间核实删除事实。');
+      }
+      const record = await readExecutionDeletion(businessDate, 'UNPLANNED_ACTIVITY', id);
+      if (getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) throw new Error('规划空间已切换。');
+      if (record) finish();
+      else setReadBack(true);
+    } catch (failure) {
       setReadBack(false);
+      setReadError(failure instanceof Error ? failure.message : '暂时无法核实删除结果。');
     } finally {
       setPreparing(false);
     }
@@ -128,6 +143,8 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
       {outdated && <p role="alert" className="day-alert">预览已过期，请核对更新后的结果。</p>}
       {preparing && <p role="status">正在读取最新数据…</p>}
       {error != null && <Feedback error={error} />}
+      {uncertain && readError && <p role="status">{readError}</p>}
+      {uncertain && readBack && <p role="status">未读到该活动的删除记录。原请求结果待核实，继续删除须重新预览并确认。</p>}
       {preview && (blocked
         ? <section className="activity-deletion-group">
           <h3>原因</h3>
@@ -143,8 +160,10 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
         {!preview && error != null && <Button type="button" disabled={disabled} onClick={() => void prepare()}>重新预览</Button>}
         {uncertain && !readBack && <Button type="button" variant="outline" disabled={disabled || preparing}
           onClick={() => void readAfterUncertain()}>读取最新结果</Button>}
-        {preview?.result.deletable && <Button type="button" variant="destructive"
-          disabled={disabled || sending || (uncertain && !readBack)} onClick={() => void confirm()}>
+        {uncertain && readBack && <Button type="button" variant="outline" disabled={disabled || preparing}
+          onClick={() => { setReadBack(false); void prepare(); }}>重新预览</Button>}
+        {preview?.result.deletable && !uncertain && <Button type="button" variant="destructive"
+          disabled={disabled || sending} onClick={() => void confirm()}>
           {sending ? '正在删除…' : '永久删除'}
         </Button>}
       </footer>

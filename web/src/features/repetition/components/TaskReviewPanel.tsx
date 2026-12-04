@@ -10,7 +10,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/
 import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { getWorkspaceAdmission, WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { EntityHistory } from '../../audit/components/EntityHistory';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
 import { appendReviewRound, endReviewSequence, transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
@@ -27,6 +26,7 @@ function shortDate(date: string) {
 
 type ReviewCommand = { baseVersion: number } & (
   { action: 'append'; round: number; days: number } | { action: 'end' }
+  | { action: 'pause' | 'resume' } | { action: 'intervals'; intervals: ReviewInterval[] }
 );
 const pendingCommands = new Map<string, ReviewCommand>();
 type ReadSequences = () => Promise<ReviewSequence[]>;
@@ -110,30 +110,7 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   const readingRef = useRef(false);
   const active = useRef(false);
   const intervalTrigger = useRef<HTMLButtonElement>(null);
-  const key = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
-
-  async function write(save: () => Promise<unknown>) {
-    if (disconnected || active.current || pendingCommands.has(scope)) return;
-    active.current = true;
-    setSubmitting(true);
-    setError(undefined);
-    setMessage(undefined);
-    try {
-      await save();
-      key.clear();
-      setEdit(undefined);
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      try {
-        await refreshAfterWrite();
-      } finally {
-        active.current = false;
-        setSubmitting(false);
-      }
-    }
-  }
 
   async function refreshAfterWrite() {
     await Promise.all([
@@ -162,13 +139,22 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
       if (!latest) throw new Error('找不到原复习序列。');
       const round = command.action === 'append' ? latest.rounds.find(row => row.round === command.round) : undefined;
       const manuallyEnded = latest.status === 'ENDED' && !latest.allowedActions.includes('APPEND_ROUND');
-      const matches = latest.version > command.baseVersion
-        && (command.action === 'append' ? round?.intervalDays === command.days : manuallyEnded);
+      const matches = latest.version > command.baseVersion && (() => {
+        switch (command.action) {
+          case 'append': return round?.intervalDays === command.days;
+          case 'end': return manuallyEnded;
+          case 'pause': return latest.status === 'PAUSED';
+          case 'resume': return latest.status === 'ACTIVE';
+          case 'intervals': return command.intervals.every(interval =>
+            latest.rounds.some(row => row.round === interval.round && row.intervalDays === interval.days));
+        }
+      })();
       if (matches) {
-        setMessage(command.action === 'append'
-          ? `已读回第 ${command.round} 轮，间隔 ${command.days} 天。原请求的回执仍未收到。`
-          : '已读回复习已结束，原轮次和达标记录可查。原请求的回执仍未收到。');
-        if (command.action === 'append') setEdit(undefined);
+        const fact = command.action === 'append' ? `已读回第 ${command.round} 轮，间隔 ${command.days} 天。`
+          : command.action === 'end' ? '已读回复习已结束，原轮次和达标记录可查。'
+            : command.action === 'intervals' ? '已读回所填的复习间隔。' : `当前复习状态为「${statuses[latest.status]}」。`;
+        setMessage(fact + '原请求结果仍待核实。');
+        if (command.action === 'append' || command.action === 'intervals') setEdit(undefined);
         resolveCommand();
       } else {
         setObserved(latest);
@@ -190,8 +176,7 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   async function submitCommand(command: ReviewCommand) {
     if (disconnected || active.current || readingRef.current || !workspace
       || getWorkspaceAdmission().workspace?.path !== workspace) return;
-    const original = pendingCommands.get(scope);
-    if (original && (command !== original || observed?.version !== command.baseVersion)) return;
+    if (pendingCommands.has(scope)) return;
     pendingCommands.set(scope, command);
     active.current = true;
     setSubmitting(true);
@@ -199,8 +184,12 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
     setMessage(undefined);
     setObserved(undefined);
     try {
-      if (command.action === 'append') await appendReviewRound(sequenceId, command.baseVersion, command.days);
-      else await endReviewSequence(sequenceId, command.baseVersion);
+      switch (command.action) {
+        case 'append': await appendReviewRound(sequenceId, command.baseVersion, command.days); break;
+        case 'end': await endReviewSequence(sequenceId, command.baseVersion); break;
+        case 'intervals': await updateReviewIntervals(sequenceId, command.baseVersion, command.intervals); break;
+        default: await transitionReviewSequence(sequenceId, command.action, command.baseVersion);
+      }
       resolveCommand();
       setEdit(undefined);
     } catch (failure) {
@@ -228,14 +217,11 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   const editingBlocked = disconnected || submitting || commandPending;
 
   function transition(action: 'pause' | 'resume') {
-    const baseVersion = sequence.version;
-    return write(() => transitionReviewSequence(sequenceId, action, baseVersion,
-      key.headers({ action, baseVersion }).headers));
+    return submitCommand({ action, baseVersion: sequence.version });
   }
 
   function saveIntervals(baseVersion: number, intervals: ReviewInterval[]) {
-    return write(() => updateReviewIntervals(sequenceId, baseVersion, intervals,
-      key.headers({ action: 'intervals', baseVersion, intervals }).headers));
+    return submitCommand({ action: 'intervals', baseVersion, intervals });
   }
 
   return <section className="task-review-sequence">
@@ -263,15 +249,16 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
       <Feedback error={error} retry={reading || disconnected ? undefined : () => void readBack(pending)}>
         <p>{pending.action === 'append'
           ? `追加第 ${pending.round} 轮（${pending.days} 天）的结果待核实。`
-          : '结束复习的结果待核实。'}</p>
+          : '复习变更结果待核实。'}</p>
         {observed && <p>{observed.version === pending.baseVersion
           ? '当前序列仍为提交时的版本。'
           : '当前序列已变更。请核对页面中的复习轮次和状态。'}</p>}
       </Feedback>
-      {observed?.version === pending.baseVersion && <Button type="button" variant="outline"
-        disabled={disconnected || reading || submitting} onClick={() => void submitCommand(pending)}>重试原请求</Button>}
-      {observed && observed.version !== pending.baseVersion && <Button type="button" variant="outline"
-        disabled={reading || submitting} onClick={() => { resolveCommand(); setEdit(undefined); }}>关闭核实</Button>}
+      {observed && <p role="status">再次提交可能覆盖更新后的间隔或追加一轮，请先核对当前复习序列。</p>}
+      {observed && <Button type="button" variant="outline" disabled={reading || submitting} onClick={() => {
+        if (edit) setEdit(observed);
+        resolveCommand();
+      }}>{edit ? '保留输入，继续编辑' : '关闭核实'}</Button>}
     </div>}
     {(actions.length > 0 || edit) && <div className="task-review-actions">
       {(adjusting || canAppend || edit) && <Popover open={Boolean(edit)} onOpenChange={next => {
@@ -286,6 +273,11 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
         </button></PopoverTrigger>
         {edit && <PopoverContent align="end" className="task-review-editor"
           aria-label={appending ? '追加复习轮次' : '调整剩余复习间隔'}
+          onInteractOutside={event => {
+            if (commandPending || (event.target instanceof Element && event.target.closest('.task-review-recovery'))) {
+              event.preventDefault();
+            }
+          }}
           onCloseAutoFocus={event => {
             if (document.activeElement === document.body) {
               event.preventDefault();

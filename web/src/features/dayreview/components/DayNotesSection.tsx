@@ -8,7 +8,7 @@ export function DayNotesSection({ businessDate, future, renderHeader }: {
   future?: boolean;
   renderHeader?: (addButton: ReactNode) => ReactNode;
 }) {
-  return <NotesSection path={dayNotesPath(businessDate)} label="每日备注" scopeLabel="当日"
+  return <NotesSection keepUnverified path={dayNotesPath(businessDate)} label="每日备注" scopeLabel="当日"
     kinds={future ? ['DATE_REQUIREMENT'] : ['FACT', 'DATE_REQUIREMENT', 'EXPERIENCE']}
     read={signal => getDayNotes(businessDate, signal)}
     save={(target, content) => saveDayNote(businessDate, target, content)}

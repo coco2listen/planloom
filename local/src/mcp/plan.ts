@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { lastChange } from "../protocol/pending-change.js";
-import { PlanloomError, requestPlanloom } from "./http.js";
+import { PlanloomError, requestPlanloom, type WriteReadBack } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
-import { registerWriteTool, requestId, writePlanloom } from "./write.js";
+import { registerWriteTool } from "./write.js";
 
 const actions = z.array(text);
 const timestampRange = { startAt: timestamp, endAt: timestamp };
@@ -45,9 +45,9 @@ const planItemChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime, confirmedDelayedRest }),
   z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
 ]);
-const planItemChangeInput = z.strictObject({ businessDate: date, requestId, change: planItemChange });
+const planItemChangeInput = z.strictObject({ businessDate: date, change: planItemChange });
 const dayPlanReplanInput = z.strictObject({
-  businessDate: date, requestId, changes: z.array(planItemChange).min(1),
+  businessDate: date, changes: z.array(planItemChange).min(1),
 });
 const dayPlanReplanReceipt = z.strictObject({
   planId: id, affectedPlanItemIds: z.array(id), versionNo: z.int().positive().nullable(),
@@ -55,6 +55,7 @@ const dayPlanReplanReceipt = z.strictObject({
 const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
+  task: z.looseObject({ taskId: id }).nullish(), review: z.looseObject({ reviewSequenceId: id, round: z.int32().positive() }).nullish(),
   workIntent: workIntent.optional(),
   delayedRest: z.looseObject({ delayMinutes: z.int().positive(), restMinutes: z.int().positive() }).optional(),
 });
@@ -78,6 +79,7 @@ export const businessDay = z.looseObject({
 });
 const dayPlan = z.looseObject({
   day: businessDay,
+  formalPlan: z.looseObject({ versionNo: version }).nullish(),
   items: z.array(planItem), unplannedActivities: z.array(unplannedActivity),
   scheduleTrack: z.array(z.looseObject({ timeRange })), freeSlots: z.array(freeSlot),
   statusCounts: z.looseObject({ notStarted: version, inProgress: version, completed: version }),
@@ -161,10 +163,68 @@ const tags = z.looseObject({
 const forDate = z.strictObject({ businessDate: date });
 
 const createDayPlanInput = forDate.extend({
-  requestId,
   items: z.array(z.strictObject(scheduledItemInput)),
 });
 const createDayPlanReceipt = z.strictObject({ planId: id, versionNo: z.literal(1) });
+
+function sameDisposition(actual: z.output<typeof savedDisposition> | undefined, wanted: z.output<typeof disposition> | null) {
+  return actual?.kind === wanted?.kind && (actual?.notBeforeDate ?? null) === (wanted?.notBeforeDate ?? null);
+}
+
+function matchesTime(instant: string, submitted: z.output<typeof localTime>, zone: string) {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: zone, dateStyle: "short", timeStyle: "short",
+  }).format(new Date(instant)).replace(" ", "T");
+  return parts === submitted.local && (submitted.offsetMinutes == null ||
+    Date.parse(parts + "Z") - Date.parse(instant) === submitted.offsetMinutes * 60_000);
+}
+
+async function readPlanChanges(businessDate: string, changes: z.output<typeof planItemChange>[],
+  read: Parameters<WriteReadBack>[0], firstVersion = false) {
+  const path = `/api/days/${businessDate}`;
+  const { data: current } = await read({ path, responses: { 200: dayPlan } });
+  const readVersions = async (before?: string) => (await read({
+    path: queryPath(path + "/plan-versions", { before }), responses: { 200: planVersionHistory },
+  })).data;
+  let history = await readVersions();
+  while (firstVersion && history.nextCursor && !history.items.some(row => row.versionNo === 1)) {
+    history = await readVersions(history.nextCursor);
+  }
+  const zone = current.day.zoneId;
+  type Item = z.output<typeof scheduledItem> & { aiReason?: string | null };
+  const atTime = (row: Item, proposed: z.output<typeof plannedTime>) =>
+    matchesTime(row.timeRange.startAt, proposed.start, zone) && matchesTime(row.timeRange.endAt, proposed.end, zone);
+  const matches = (items: Item[], change: z.output<typeof planItemChange>) => {
+    if (change.kind === "REMOVE") return !items.some(row => row.planItemId === change.planItemId);
+    if (change.kind === "MOVE") return items.some(row => row.planItemId === change.planItemId && atTime(row, change.timeRange)
+      && (row.delayedRest?.delayMinutes ?? null) === (change.confirmedDelayedRest?.delayMinutes ?? null)
+      && (row.delayedRest?.restMinutes ?? null) === (change.confirmedDelayedRest?.restMinutes ?? null));
+    const item = change.item;
+    return items.some(row => row.kind === item.kind && row.activityTag.activityTagId === item.activityTagId
+      && (item.kind !== "TASK" || row.task?.taskId === item.taskId)
+      && row.review?.reviewSequenceId === item.review?.reviewSequenceId && row.review?.round === item.review?.round
+      && (row.aiReason ?? null) === item.aiReason && row.workIntent === item.workIntent
+      && (row.delayedRest?.delayMinutes ?? null) === (item.confirmedDelayedRest?.delayMinutes ?? null)
+      && (row.delayedRest?.restMinutes ?? null) === (item.confirmedDelayedRest?.restMinutes ?? null)
+      && atTime(row, item.timeRange));
+  };
+  const matchingHistory = history.items.filter(entry => (!firstVersion || (entry.versionNo === 1 && entry.items.length === changes.length))
+    && changes.every(change => matches(entry.items, change) && (firstVersion || entry.changes.some(diff => {
+      if (change.kind === "ADD") return diff.kind === "ADDED"
+        && entry.items.some(row => row.planItemId === diff.planItemId && matches([row], change));
+      return diff.planItemId === change.planItemId && diff.kind === (change.kind === "MOVE" ? "MOVED" : "REMOVED");
+    }))));
+  return {
+    goalReached: !!current.formalPlan && changes.every(change => matches(current.items, change))
+      && (!firstVersion || current.items.length === changes.length) && matchingHistory.length > 0,
+    fields: { businessDate, currentPlan: current.formalPlan ?? null,
+      currentItems: current.items.filter(row => firstVersion || changes.some(change => change.kind === "ADD"
+        ? matches([row], change) : row.planItemId === change.planItemId)),
+      matchingVersions: matchingHistory.map(({ versionNo, operationId, change }) => ({ versionNo, operationId, change })),
+      olderVersionsAvailable: !!history.nextCursor },
+    version: current.formalPlan?.versionNo,
+  };
+}
 
 export function registerPlanTools(server: McpServer) {
   registerReadTool(server, "get_business_day_settings", {
@@ -184,54 +244,39 @@ export function registerPlanTools(server: McpServer) {
       limit: z.int().min(1).max(200).optional(),
     }),
     request: ({ businessDate, ...query }) => ({
-      path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
+      readOnly: true, path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
     }),
   });
   registerWriteTool(server, "create_day_plan", {
-    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Use a fresh requestId for a newly authorized write. Use the receipt lookup to investigate an unknown result.",
+    legacyIdempotency: false,
+    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. If the result is unknown, consult the first saved version and the current plan before asking for authorization for any independent change.",
     inputSchema: createDayPlanInput,
-    request: ({ businessDate, requestId, ...body }) => ({
-      method: "POST", path: `/api/days/${businessDate}/plan`, body,
-      headers: { "Idempotency-Key": requestId }, responses: { 201: createDayPlanReceipt },
+    request: ({ businessDate, ...body }) => ({
+      method: "POST", path: `/api/days/${businessDate}/plan`, body, responses: { 201: createDayPlanReceipt },
     }),
+    readBack: ({ businessDate, items }, read) => readPlanChanges(businessDate,
+      items.map(item => ({ kind: "ADD", item })), read, true),
   });
-  registerPlanloomTool(server, "get_create_day_plan_result", {
-    description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. A missing receipt leaves the result unverified.",
-    inputSchema: createDayPlanInput,
-  }, true, ({ businessDate, requestId, ...body }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan/result`, readOnly: true, body, signal,
-    headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
-  }));
   registerWriteTool(server, "apply_plan_item_change", {
-    description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. Use a fresh requestId for a newly authorized write. Use the receipt lookup to investigate an unknown result.",
+    legacyIdempotency: false,
+    description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. If the result is unknown, consult the current plan and saved versions.",
     inputSchema: planItemChangeInput,
-    request: ({ businessDate, requestId, change }) => ({
+    request: ({ businessDate, change }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan-item-changes`, body: change,
-      headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt },
+      responses: { 200: planItemChangeReceipt },
     }),
+    readBack: ({ businessDate, change }, read) => readPlanChanges(businessDate, [change], read),
   });
-  registerPlanloomTool(server, "read_plan_item_change_result", {
-    description: "Look up a single-item change without writing. Send the original businessDate, change and requestId. A missing receipt leaves the result unverified.",
-    inputSchema: planItemChangeInput,
-  }, true, ({ businessDate, requestId, change }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, readOnly: true, body: change, signal,
-    headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() },
-  }));
   registerWriteTool(server, "apply_day_plan_replan", {
-    description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. Use a fresh requestId for a newly authorized batch. Use the receipt lookup to investigate an unknown result.",
+    legacyIdempotency: false,
+    description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. If the result is unknown, compare the entire batch with one saved version and consult the current plan.",
     inputSchema: dayPlanReplanInput,
-    request: ({ businessDate, requestId, changes }) => ({
+    request: ({ businessDate, changes }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan-replans`, body: { changes },
-      headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt },
+      responses: { 200: dayPlanReplanReceipt },
     }),
+    readBack: ({ businessDate, changes }, read) => readPlanChanges(businessDate, changes, read),
   });
-  registerPlanloomTool(server, "read_day_plan_replan_result", {
-    description: "Look up the original replan receipt without writing. Send the original businessDate, changes and requestId. A missing receipt leaves the result unverified.",
-    inputSchema: dayPlanReplanInput,
-  }, true, ({ businessDate, requestId, changes }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan-replans/result`, readOnly: true, body: { changes }, signal,
-    headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt.nullable() },
-  }));
   registerReadTool(server, "list_schedule_template_versions", {
     description: "Read complete saved routine template versions in the current planning space, newest first, with their operation source. Matching content or an empty result cannot establish what happened to an individual request.",
     inputSchema: z.strictObject({
@@ -256,23 +301,41 @@ export function registerPlanTools(server: McpServer) {
     request: query => ({ path: queryPath("/api/activity-tags", query), responses: { 200: tags } }),
   });
   registerWriteTool(server, "update_plan_item_disposition", {
-    description: "Save or clear the user's disposition for a formal plan item. Reuse requestId and the same input to check a missing receipt. Replay returns the original operationId and null data if the item was subsequently removed.",
-    inputSchema: z.strictObject({ planItemId: id, disposition: disposition.nullable(), requestId: requestId.optional(),
-      baseVersion: version.optional().describe("Legacy request field. Omit for new writes.") }),
-    request: ({ planItemId, requestId, ...body }) => ({
+    legacyIdempotency: false,
+    description: "Save or clear the user's disposition for a formal plan item on the specified business date. If the result is unknown, read the current item's disposition and its last change.",
+    inputSchema: z.strictObject({ businessDate: date, planItemId: id, disposition: disposition.nullable() }),
+    request: ({ planItemId, disposition }) => ({
       method: "PATCH", path: `/api/plan-items/${planItemId}/disposition`,
-      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
-      body, responses: { 200: planItem.nullable() },
+      body: { disposition }, responses: { 200: planItem },
     }),
+    readBack: async ({ businessDate, planItemId, disposition }, read) => {
+      const { data } = await read({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } });
+      const actual = data.items.find(item => item.planItemId === planItemId);
+      return {
+        goalReached: !!actual && sameDisposition(actual.execution.disposition, disposition),
+        fields: { businessDate, planItemId, present: !!actual, disposition: actual?.execution.disposition ?? null,
+          change: actual?.execution.dispositionChange ?? null },
+        version: actual?.execution.version,
+      };
+    },
   });
   registerWriteTool(server, "update_unplanned_activity_disposition", {
-    description: "Save or clear the user's disposition for an unplanned activity linked to a task. Reuse requestId and the same input to check a missing receipt.",
-    inputSchema: z.strictObject({ unplannedActivityId: id, disposition: disposition.nullable(), requestId: requestId.optional(),
-      baseVersion: version.optional().describe("Legacy request field. Omit for new writes.") }),
-    request: ({ unplannedActivityId, requestId, ...body }) => ({
+    legacyIdempotency: false,
+    description: "Save or clear the user's disposition for a task-linked unplanned activity on the specified business date. If the result is unknown, read the current activity's disposition and its last change.",
+    inputSchema: z.strictObject({ businessDate: date, unplannedActivityId: id, disposition: disposition.nullable() }),
+    request: ({ unplannedActivityId, disposition }) => ({
       method: "PATCH", path: `/api/unplanned-activities/${unplannedActivityId}/disposition`,
-      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
-      body, responses: { 200: unplannedActivity },
+      body: { disposition }, responses: { 200: unplannedActivity },
     }),
+    readBack: async ({ businessDate, unplannedActivityId, disposition }, read) => {
+      const { data } = await read({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } });
+      const actual = data.unplannedActivities.find(activity => activity.unplannedActivityId === unplannedActivityId);
+      return {
+        goalReached: !!actual && sameDisposition(actual.disposition, disposition),
+        fields: { businessDate, unplannedActivityId, present: !!actual, disposition: actual?.disposition ?? null,
+          change: actual?.dispositionChange ?? null },
+        version: actual?.version,
+      };
+    },
   });
 }

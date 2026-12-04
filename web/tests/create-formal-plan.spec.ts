@@ -5,6 +5,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, EffectiveScheduleVO, SchedulePageVO } from '../src/features/schedule/types/schedule'
 import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
@@ -78,7 +79,7 @@ test('下一业务日使用当日例外，并按拟排起点报告连续容量',
     const create = async (date: string, end: string) => {
       const result = await client.callTool({
         name: 'create_day_plan',
-        arguments: { businessDate: date, requestId: randomUUID(), items: [{
+        arguments: { businessDate: date, items: [{
           kind: 'TASK', taskId, activityTagId: study, aiReason: null,
           timeRange: { start: endpoint('09:30'), end: endpoint(end) },
         }] },
@@ -104,8 +105,8 @@ test('下一业务日使用当日例外，并按拟排起点报告连续容量',
   })
 })
 
-test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可重放', async ({ page, service }) => {
-  const { createTask, data, mcp, request } = await goalTestSession(page, service)
+test('MCP 首版入口无请求键，旧 HTTP 首版及其配套回执仍兼容', async ({ page, service }) => {
+  const { createTask, data, mcp, web, request } = await goalTestSession(page, service)
   const tags: ActivityTagListVO = await data('GET', '/activity-tags')
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
   await data('PUT', '/schedule/template', {
@@ -120,7 +121,7 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
     kind: 'TASK', taskId, activityTagId: study, aiReason: '早上集中阅读',
     timeRange: { start: { local: businessDate + 'T09:30' }, end: { local: businessDate + 'T10:20' } },
   }
-  const payload = { businessDate, requestId, items: [item] }
+  const payload = { businessDate, items: [item] }
   await withGoalMcpClient(service.home, async client => {
     const call = async (name: string, args = payload) => {
       const result = await client.callTool({ name, arguments: args })
@@ -130,26 +131,37 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
         schedulingConflicts?: { type: string }[]
       } | undefined
     }
-    const webWrite = await request('POST', path + '/plan', { items: [item] })
-    const unchecked = await call('get_create_day_plan_result')
-    const invalid = await call('create_day_plan', { ...payload, requestId: randomUUID(), items: [item, item] })
-    const wrongDate = await call('create_day_plan', { ...payload, requestId: randomUUID(), businessDate: '2026-11-16' })
+    const webWrite = await request('POST', path + '/plan', { items: [item] }, web, '')
+    const otherBatch = await request('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] }, web, '')
+    const legacyBody = { items: [item] };
+    const tools = await client.listTools();
+    const unchecked = await request('POST', path + '/plan/result', legacyBody, mcp, requestId);
+    const invalid = await call('create_day_plan', { ...payload, items: [item, item] })
+    const wrongDate = await call('create_day_plan', { ...payload, businessDate: '2026-11-16' })
     const before: DayPlanVO = await data('GET', path)
-    const created = await call('create_day_plan')
+    const legacy = await page.request.post(service.url + '/api' + path + '/plan', {
+      headers: { ...mcp, 'Idempotency-Key': requestId }, data: legacyBody,
+    });
+    const created = { outcome: legacy.ok() ? 'APPLIED' : 'REJECTED', data: (await legacy.json()).data as { planId: string; versionNo: number },
+      operationId: legacy.headers()['operation-id'] };
     expect(JSON.stringify({
       webWrite: [webWrite.status, webWrite.body.code],
-      unchecked: unchecked?.data,
+      otherBatch: [otherBatch.status, otherBatch.body.code],
+      unchecked: unchecked.body.data,
+      retiredTools: tools.tools.filter(tool => /^(get_create_day_plan_result|read_(plan_item_change|day_plan_replan)_result)$/.test(tool.name)).map(tool => tool.name),
       invalid: [invalid?.status, invalid?.code, invalid?.schedulingConflicts?.map(conflict => conflict.type)],
       wrongDate: [wrongDate?.status, wrongDate?.code],
       before: before.formalPlan ?? null,
       created: [created?.outcome, created?.data?.versionNo, Boolean(created?.operationId)],
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-mcp.json')
     if (!created?.data) throw new Error('MCP 未返回正式计划回执')
-    const duplicate = await call('create_day_plan', { ...payload, requestId: randomUUID() })
-    const changed = await call('create_day_plan', { ...payload, items: [] })
+    const duplicate = await call('create_day_plan', payload)
+    const changed = await request('POST', path + '/plan', { items: [] }, mcp, requestId)
     await service.setClock('2026-11-17T13:10:00Z')
-    const replayed = await call('create_day_plan')
-    const queried = await call('get_create_day_plan_result')
+    const replayed = await page.request.post(service.url + '/api' + path + '/plan', {
+      headers: { ...mcp, 'Idempotency-Key': requestId }, data: legacyBody,
+    });
+    const queried = await request('POST', path + '/plan/result', legacyBody, mcp, '');
     const http = await page.request.post(service.url + '/api' + path + '/plan/result', {
       headers: { ...mcp, 'Idempotency-Key': requestId }, data: { items: [item] },
     })
@@ -169,13 +181,13 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
       basePlanVersion: originalItem.planVersion,
       timeRange: { start: { local: businessDate + 'T11:00' }, end: { local: businessDate + 'T11:50' } },
     })
-    const retained = await call('create_day_plan')
+    const retained = await request('POST', path + '/plan/result', legacyBody, mcp, requestId)
     const edited: DayPlanVO = await data('GET', path)
     const editedHistory: PlanVersionPageVO = await data('GET', path + '/plan-versions')
     expect(JSON.stringify({
       duplicate: [duplicate?.status, duplicate?.code],
-      changed: [changed?.status, changed?.code],
-      receipt: [JSON.stringify(replayed) === JSON.stringify(created), JSON.stringify(queried) === JSON.stringify(created),
+      changed: [changed.status, changed.body.code],
+      receipt: [replayed.headers()['operation-id'] === created.operationId, queried.status,
         http.status(), http.headers()['operation-id'] === created.operationId, check.data?.planId === created.data.planId],
       plan: [formal.day.businessDate, formal.formalPlan?.versionNo],
       item: formal.items.map(row => [row.title, row.plannedMinutes, row.execution.status, row.execution.version]),
@@ -185,7 +197,7 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
       ]),
       rendered: { visibleTask, visibleVersion, visibleReason, horizontalOverflow },
       afterWebEdit: {
-        originalReceipt: JSON.stringify(retained) === JSON.stringify(created),
+        originalReceipt: retained.body.data?.planId === created.data.planId,
         current: edited.formalPlan?.versionNo,
         versions: editedHistory.items.map(version => [version.versionNo, version.items[0].aiReason]),
       },
@@ -211,7 +223,7 @@ test('三十和二十分钟的工作共用一次专注周期', async ({ page, se
   await withGoalMcpClient(service.home, async client => {
     const create = async (scheduled: typeof items) => {
       const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate, requestId: randomUUID(), items: scheduled } })
+        arguments: { businessDate, items: scheduled } })
       return { outcome: result?.outcome, code: result?.code,
         conflicts: (result?.schedulingConflicts as { type: string }[] | undefined)?.map(row => row.type) }
     }
@@ -247,7 +259,7 @@ test('工作做满周期后不能把固定活动算作休息', async ({ page, se
   await withGoalMcpClient(service.home, async client => {
     const submit = async (date: string, items: ReturnType<typeof place>[]) => {
       const result = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate: date, requestId: randomUUID(), items } })
+        arguments: { businessDate: date, items } })
       const conflicts = result.structuredContent?.schedulingConflicts as DayPlanVO['items'][number]['schedulingConflicts']
       return { outcome: result.structuredContent?.outcome, code: result.structuredContent?.code,
         conflicts: conflicts?.map(({ anchorAt, type, missingBreak }) => [anchorAt, type, missingBreak]) }
@@ -286,7 +298,7 @@ test('一次延后的休息占用确定的时段，受准点休息与固定安�
     const write = async (confirmed: boolean, timeRange = item.timeRange) => {
       const confirmedDelayedRest = { delayMinutes: 20, restMinutes: 10 }
       const { structuredContent: response } = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate, requestId: randomUUID(), items: [{ ...item, ...(confirmed ? { confirmedDelayedRest } : {}), timeRange }] } })
+        arguments: { businessDate, items: [{ ...item, ...(confirmed ? { confirmedDelayedRest } : {}), timeRange }] } })
       const result = response as { code?: string; outcome?: string; schedulingConflicts?: DayPlanVO['items'][number]['schedulingConflicts'] }
       return { outcome: result?.outcome, code: result?.code,
         conflicts: result?.schedulingConflicts?.map(row => [row.type, row.missingBreak]) }
@@ -332,7 +344,7 @@ test('一次延后的休息占用确定的时段，受准点休息与固定安�
     const planItemId = current.items[0].planItemId
     const move = async (timeRange: ReturnType<typeof range>) => {
       const { structuredContent: result } = await client.callTool({ name: 'apply_plan_item_change', arguments: {
-        businessDate, requestId: randomUUID(), change: { kind: 'MOVE', planItemId, timeRange },
+        businessDate, change: { kind: 'MOVE', planItemId, timeRange },
       } })
       return [result?.outcome ?? result?.code, (result?.data as { versionNo?: number })?.versionNo ?? null]
     }
@@ -370,7 +382,7 @@ test('MCP 省略投入方式仍需明确确认长安排的休息', async ({ page
   await withGoalMcpClient(service.home, async client => {
     const create = async (items: typeof item[]) => {
       const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate, requestId: randomUUID(), items } })
+        arguments: { businessDate, items } })
       return result?.outcome ?? result?.code
     }
     const omittedOnCreate = await create([item])
@@ -378,7 +390,7 @@ test('MCP 省略投入方式仍需明确确认长安排的休息', async ({ page
     const day: DayPlanVO = await data('GET', dayPath)
     const apply = async (change: object) => {
       const { structuredContent: result } = await client.callTool({ name: 'apply_plan_item_change',
-        arguments: { businessDate, requestId: randomUUID(), change } })
+        arguments: { businessDate, change } })
       return result?.outcome ?? result?.code
     }
     const omittedOnMove = await apply({ kind: 'MOVE', planItemId: day.items[0]?.planItemId,
@@ -417,7 +429,7 @@ test('跨业务日的确认休息按实际覆盖的下一日作息核对', async
   await withGoalMcpClient(service.home, async client => {
     const write = async () => {
       const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate: workDate, requestId: randomUUID(), items: [item] } })
+        arguments: { businessDate: workDate, items: [item] } })
       const conflicts = result?.schedulingConflicts as DayPlanVO['items'][number]['schedulingConflicts']
       return { result: result?.outcome ?? result?.code, rest: conflicts?.map(({ anchorAt, missingBreak }) =>
         [anchorAt, missingBreak?.gapMinutes, missingBreak?.requiredMinutes, missingBreak?.delayedRestUnavailable]) }
@@ -450,7 +462,7 @@ test('Web 新增和移动保护已确认的休息窗口', async ({ page, service
   const task = { kind: 'TASK', activityTagId, taskId }
   const saved = await withGoalMcpClient(service.home, async client => {
     const { structuredContent } = await client.callTool({ name: 'create_day_plan',
-      arguments: { businessDate, requestId: randomUUID(), items: [
+      arguments: { businessDate, items: [
         { ...task, taskId: interview, aiReason: null, timeRange: range('09:00', '10:10'),
           confirmedDelayedRest: { delayMinutes: 20, restMinutes: 10 } },
         { ...task, aiReason: null, timeRange: range('10:30', '11:00') },
@@ -504,7 +516,7 @@ test('跨周期推进保留任务、实绩及历史，今天的偏差由 Web 局
     timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } } }))
   const saved = await withGoalMcpClient(service.home, async client => {
     const { structuredContent } = await client.callTool({ name: 'create_day_plan',
-      arguments: { businessDate, requestId: randomUUID(), items } })
+      arguments: { businessDate, items } })
     return structuredContent?.outcome ?? structuredContent?.code
   })
   const initial: DayPlanVO = await data('GET', dayPath)
@@ -629,7 +641,7 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
     start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
   })
   const item = { kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range('09:00', '09:20') }
-  const writes: [string, number][] = []
+  const writes: [string, number, boolean][] = []
   const proxy = createServer(async (incoming, outgoing) => {
     try {
       const method = incoming.method!
@@ -645,8 +657,8 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       })
       const body = await upstream.text()
       if (method === 'POST') {
-        writes.push([incoming.url!, upstream.status])
-        if (writes.length === 1) {
+        writes.push([incoming.url!, upstream.status, 'idempotency-key' in incoming.headers])
+        if (writes.length === 1 || (upstream.ok && incoming.url!.endsWith('/plan-replans'))) {
           outgoing.destroy()
           return
         }
@@ -674,20 +686,43 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       }
       const initiallyEmpty = await read({ businessDate })
       const payload = { businessDate, items: [item] }
-      const lost = await call('create_day_plan', { ...payload, requestId: randomUUID() })
-      const confirmed = await read({ businessDate })
-      const duplicate = await call('create_day_plan', { ...payload, requestId: randomUUID() })
+      const response = await client.callTool({ name: 'create_day_plan', arguments: payload });
+      const lost = response.structuredContent?.code;
+      const readBack = response.structuredContent?.readBack as { goalReached: boolean; fields: { matchingVersions: { versionNo: number }[] } };
+      const automatic = [readBack?.goalReached, readBack?.fields.matchingVersions.map(version => version.versionNo)];
+      const confirmed = await read({ businessDate });
+      const { database } = await service.readWorkspace();
+      const db = new DatabaseSync(database.path, { readOnly: true });
+      const storedLegacyRequests = db.prepare('SELECT count(*) AS count FROM idempotency_record WHERE operation_id = ?')
+        .get(BigInt(confirmed.items[0].operationId))!.count;
+      db.close();
+      const duplicate = await call('create_day_plan', payload)
       const initial: DayPlanVO = await data('GET', path)
       const [planned] = initial.items
-      const failedBatch = await call('apply_day_plan_replan', { businessDate, requestId: randomUUID(), changes: [
+      const failedBatch = await call('apply_day_plan_replan', { businessDate, changes: [
         { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:30', '09:50') },
         { kind: 'REMOVE', planItemId: '99999999', basePlanVersion: 0 },
       ] })
       const afterFailure = await read({ businessDate })
+      const extraId = await createTask({ name: '补充发布校验', activityTagId })
+      const batchArgs = { businessDate, changes: [
+        { kind: 'ADD', item: { ...item, taskId: extraId, timeRange: range('10:30', '10:50') } },
+        { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:40', '10:00') },
+      ] };
+      const lostBatchReply = await client.callTool({ name: 'apply_day_plan_replan', arguments: batchArgs });
+      const observedBatch = lostBatchReply.structuredContent?.readBack as typeof readBack;
+      const lostBatch = [lostBatchReply.structuredContent?.code, observedBatch?.goalReached,
+        observedBatch?.fields.matchingVersions.map(version => version.versionNo)];
+      const committedBatch = await read({ businessDate });
+      const readAudit = new DatabaseSync(database.path, { readOnly: true });
+      const batchLegacyRequests = readAudit.prepare('SELECT count(*) AS count FROM idempotency_record WHERE operation_id = ?')
+        .get(BigInt(committedBatch.items[0].operationId))!.count;
+      readAudit.close();
       await service.setClock('2026-11-17T01:00:00Z')
       const moved = await request('PATCH', '/plan-items/' + planned.planItemId, {
         basePlanVersion: planned.planVersion, timeRange: range('09:30', '09:50'),
       })
+      await service.setClock('2026-11-17T02:00:00Z')
       const latest = await read({ businessDate, limit: 1 })
       const prior = await read({ businessDate, before: latest.nextCursor ?? undefined })
       const other = await read({ businessDate: '2026-11-18' })
@@ -698,10 +733,11 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
         changes: row.changes.map(entry => [entry.kind, entry.before?.startAt, entry.after?.startAt]),
       }))
       expect(JSON.stringify({
-        initiallyEmpty, lost, confirmed: snapshot(confirmed), duplicate, failedBatch,
-        afterFailure: snapshot(afterFailure), webMove: moved.status, latest: snapshot(latest), older: snapshot(prior),
+        initiallyEmpty, lost, automatic, storedLegacyRequests, confirmed: snapshot(confirmed), duplicate, failedBatch,
+        afterFailure: snapshot(afterFailure), lostBatch, batchLegacyRequests, committedBatch: snapshot(committedBatch),
+        webMove: moved.status, latest: snapshot(latest), older: snapshot(prior),
         linkedOperations: [Boolean(confirmed.items[0]?.operationId),
-          confirmed.items[0]?.operationId === prior.items[0]?.operationId,
+          confirmed.items[0]?.operationId === prior.items.at(-1)?.operationId,
           latest.items[0]?.operationId === webHistory.items[0]?.operationId,
           latest.items[0]?.operationId !== prior.items[0]?.operationId],
         other, writes,

@@ -2,7 +2,6 @@
   "shownBefore": [
     "第 1 版"
   ],
-  "pending": null,
   "receipt": {
     "versionNo": 3,
     "affected": [
@@ -12,8 +11,6 @@
     ],
     "operationId": true
   },
-  "replayed": true,
-  "verified": true,
   "items": [
     [
       "整理笔记",

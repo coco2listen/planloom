@@ -23,9 +23,11 @@ self.addEventListener('connect', event => {
         current ??= data.round;
         break;
       case 'expire':
-        // 收到页面已提交请求的回执后再清除，允许其他标签页在该页刷新时接手。
-        if (current?.key === data.key) port.postMessage(data.key);
-        return;
+        if (current?.key !== data.key) return;
+        // 只分派一次提示音。页面刷新或丢响应时不会重新播放同一轮。
+        current = null;
+        port.postMessage(data.key);
+        break;
       case 'finish':
         if (current?.key !== data.key) return;
         current = null;

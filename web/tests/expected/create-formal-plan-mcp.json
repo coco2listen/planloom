@@ -3,7 +3,12 @@
     403,
     "CHANNEL_FORBIDDEN"
   ],
+  "otherBatch": [
+    400,
+    "VALIDATION_FAILED"
+  ],
   "unchecked": null,
+  "retiredTools": [],
   "invalid": [
     422,
     "SCHEDULING_CONFLICTS",

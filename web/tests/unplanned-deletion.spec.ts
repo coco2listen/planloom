@@ -144,13 +144,24 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
   await confirm.click();
   await confirmation.getByText('新提及' + name, { exact: false }).waitFor();
   const stale = await confirmation.getByRole('alert').innerText();
+  const finalWrites: [number, boolean][] = [];
+  await page.route(requestUrl => requestUrl.pathname === '/api' + url && requestUrl.searchParams.has('previewBasis'), async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const response = await route.fetch();
+    finalWrites.push([response.status(), !!route.request().headers()['idempotency-key']]);
+    await route.abort('connectionreset');
+  });
+  const deletionRead = page.waitForResponse(response => response.url().includes('/execution-deletions?')
+    && response.request().method() === 'GET');
   await confirm.click();
+  const proof = (await (await deletionRead).json()).data;
   const result = page.getByRole('status').filter({ hasText: '已永久删除计划外活动「' + name + '」' });
   await result.waitFor();
   await page.getByRole('button', { name, exact: true, includeHidden: true }).waitFor({ state: 'detached' });
   statistics.push(await measuredTime());
   observations.push({ state: 'outdated', message: stale }, { state: 'deleted', notice: await result.textContent(),
     focus: await page.evaluate(() => document.activeElement === document.body ? 'BODY' : document.activeElement?.textContent),
+    finalWrites, deletionEvidence: [proof.targetType, proof.targetId === record.unplannedActivityId, proof.operationAffectedBusinessDate],
     statistics });
   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('unplanned-deletion-dialogs.json');
 });

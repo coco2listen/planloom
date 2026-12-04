@@ -5,6 +5,13 @@
     "nextCursor": null
   },
   "lost": "RESULT_UNVERIFIED",
+  "automatic": [
+    true,
+    [
+      1
+    ]
+  ],
+  "storedLegacyRequests": 0,
   "confirmed": [
     {
       "version": 1,
@@ -35,28 +42,108 @@
       "changes": []
     }
   ],
-  "webMove": 200,
-  "latest": [
+  "lostBatch": [
+    "RESULT_UNVERIFIED",
+    true,
+    [
+      2
+    ]
+  ],
+  "batchLegacyRequests": 0,
+  "committedBatch": [
     {
       "version": 2,
       "current": true,
-      "source": "WEB",
+      "source": "MCP",
       "contents": [
         [
           "编写发布说明",
-          "2026-11-17T01:30:00Z"
+          "2026-11-17T01:40:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T02:30:00Z"
         ]
       ],
       "changes": [
         [
           "MOVED",
           "2026-11-17T01:00:00Z",
+          "2026-11-17T01:40:00Z"
+        ],
+        [
+          "ADDED",
+          null,
+          "2026-11-17T02:30:00Z"
+        ]
+      ]
+    },
+    {
+      "version": 1,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:00:00Z"
+        ]
+      ],
+      "changes": []
+    }
+  ],
+  "webMove": 200,
+  "latest": [
+    {
+      "version": 3,
+      "current": true,
+      "source": "WEB",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:30:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T02:30:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T01:40:00Z",
           "2026-11-17T01:30:00Z"
         ]
       ]
     }
   ],
   "older": [
+    {
+      "version": 2,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:40:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T02:30:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T01:00:00Z",
+          "2026-11-17T01:40:00Z"
+        ],
+        [
+          "ADDED",
+          null,
+          "2026-11-17T02:30:00Z"
+        ]
+      ]
+    },
     {
       "version": 1,
       "current": false,
@@ -84,15 +171,23 @@
   "writes": [
     [
       "/api/days/2026-11-17/plan",
-      201
+      201,
+      false
     ],
     [
       "/api/days/2026-11-17/plan",
-      409
+      409,
+      false
     ],
     [
       "/api/days/2026-11-17/plan-replans",
-      409
+      409,
+      false
+    ],
+    [
+      "/api/days/2026-11-17/plan-replans",
+      200,
+      false
     ]
   ]
 }

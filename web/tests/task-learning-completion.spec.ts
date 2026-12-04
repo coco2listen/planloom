@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -165,7 +164,7 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   await service.setClock('2026-11-22T05:00:00Z')
   const formalMcp = await withGoalMcp(service.home, async call => {
     const due = await call('list_due_review_rounds', { date: businessDate })
-    const response = await call('create_day_plan', { businessDate, requestId: randomUUID(), items: [{
+    const response = await call('create_day_plan', { businessDate, items: [{
       kind: 'REVIEW', taskId, activityTagId: reviewTag, aiReason: null, review: { reviewSequenceId, round: 6 },
       timeRange: { start: { local: businessDate + 'T09:00' }, end: { local: businessDate + 'T09:20' } },
     }] })
@@ -212,7 +211,7 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   }, null, 2) + '\n').toMatchSnapshot('task-learning-rounds.json')
 })
 
-test('读取未变的版本后才允许手动重试原追加请求', async ({ page, service }) => {
+test('核对当前复习轮次后保留输入，由用户另行保存', async ({ page, service }) => {
   const { createTask, data } = await goalTestSession(page, service, '2026-11-16')
   const taskId = await createTask({ name: 'Redis 学习' })
   const taskPath = '/tasks/' + taskId
@@ -235,7 +234,8 @@ test('读取未变的版本后才允许手动重试原追加请求', async ({ pa
   const observed = await topic.getByText('当前序列仍为提交时的版本。').textContent()
   const retained = await input.inputValue()
   const beforeRetry = attempts.length
-  await topic.getByRole('button', { name: '重试原请求', exact: true }).click()
+  await topic.getByRole('button', { name: '保留输入，继续编辑', exact: true }).click()
+  await page.getByRole('button', { name: '保存轮次', exact: true }).click()
   await topic.getByText('第 6 轮', { exact: true }).waitFor()
   const { review } = await data('GET', taskPath)
   const sequence = review.sequences[0]

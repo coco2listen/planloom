@@ -90,7 +90,7 @@ test('共享的 120 分钟计一次，正式完成、历史归属和零值各自
     weekdayOverrides: [],
   });
   await data('PATCH', '/schedule/settings', { baseVersion: (await data('GET', '/schedule')).settings.version, focusMinutes: 90 });
-  await withGoalMcp(service.home, call => call('create_day_plan', { businessDate: date, requestId: '3db9a9e2-2179-4db2-9347-9308f5842862', items: [{
+  await withGoalMcp(service.home, call => call('create_day_plan', { businessDate: date, items: [{
     kind: 'TASK', taskId, activityTagId: study, aiReason: '编写部署手册', timeRange: time('08:30', '09:55'),
   }] }));
 

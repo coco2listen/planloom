@@ -86,7 +86,7 @@ public class DayPlanController {
             + "Available when the planning space is unavailable.")
     @PostMapping("/break-timers/chime")
     public Result<Void> playBreakTimerChime(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         breakTimer.playChime(key);
         return Result.success(null);
@@ -154,7 +154,7 @@ public class DayPlanController {
     @PostMapping("/days/{businessDate}/plan")
     public Result<CreateDayPlanReceiptVO> createDayPlan(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateDayPlanDTO input) {
 
         require(true);
@@ -210,7 +210,7 @@ public class DayPlanController {
     @PostMapping("/days/{businessDate}/plan-item-changes")
     public Result<PlanItemChangeReceiptVO> applyPlanItemChange(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody PlanItemChangeDTO input) {
 
         require(true);
@@ -258,7 +258,7 @@ public class DayPlanController {
     @PostMapping("/days/{businessDate}/plan-replans")
     public Result<DayPlanReplanReceiptVO> applyDayPlanReplan(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody DayPlanReplanDTO input) {
 
         require(true);
@@ -313,7 +313,7 @@ public class DayPlanController {
     @PostMapping("/days/{businessDate}/plan-items")
     public Result<DayPlanItemVO> createPlanItem(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreatePlanItemDTO input) {
 
         require(false);
@@ -338,7 +338,7 @@ public class DayPlanController {
     @PatchMapping("/plan-items/{planItemId}")
     public Result<DayPlanItemVO> updatePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdatePlanItemDTO input) {
 
         require(false);
@@ -362,7 +362,7 @@ public class DayPlanController {
     public Result<FormalPlanSummaryVO> deletePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,
         @NotNull @Min(value = 0L) @Valid @RequestParam(value = "basePlanVersion", required = true) Long base,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         require(false);
         return reply(service.deletePlanItem(id(item), base, key));

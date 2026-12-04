@@ -44,6 +44,12 @@ export function formatLocal(instant: string, zone: string) {
   return formatter.format(new Date(instant)).replace(' ', 'T');
 }
 
+export function matchesLocalPoint(instant: string, point: LocalDateTimeDTO, zone: string) {
+  const local = formatLocal(instant, zone);
+  return Date.parse(instant) % minute === 0 && point.local === local && (point.offsetMinutes == null
+    || point.offsetMinutes === localPointForInstant(local, instant).offsetMinutes);
+}
+
 const businessFormatters = new Map<string, Intl.DateTimeFormat>();
 const monthDayFormatter = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', timeZone: 'UTC' });
 const weekdayFormatter = new Intl.DateTimeFormat('zh-CN', { weekday: 'long', timeZone: 'UTC' });

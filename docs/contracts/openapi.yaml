@@ -175,7 +175,7 @@ paths:
       security:
         - csrfHeader: []
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: The sound finished playing.
@@ -254,7 +254,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -315,6 +315,7 @@ paths:
       tags:
       - dayplan
       operationId: getCreateDayPlanResult
+      deprecated: true
       summary: 核实正式计划首版创建结果
       description: MCP only. Looks up the original request by date, key and body without writing. Returns null data when no matching write has committed.
       x-mcp-tool: get_create_day_plan_result
@@ -381,7 +382,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -428,6 +429,7 @@ paths:
       tags:
       - dayplan
       operationId: readPlanItemChangeResult
+      deprecated: true
       summary: 核实正式计划单项变更结果
       description: MCP only. Read the original receipt using the same date, change and key. Returns null when no matching request has committed; never applies the change.
       x-mcp-tool: read_plan_item_change_result
@@ -485,7 +487,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -532,6 +534,7 @@ paths:
       tags:
       - dayplan
       operationId: readDayPlanReplanResult
+      deprecated: true
       summary: 核实明天整天重排结果
       description: MCP only. Read the original receipt using the same date, changes and key. Returns null when no matching request has committed; never applies the change.
       x-mcp-tool: read_day_plan_replan_result
@@ -588,7 +591,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -651,7 +654,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -718,7 +721,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
       - $ref: '#/components/parameters/BasePlanVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -817,6 +820,7 @@ paths:
       tags:
       - dayplan
       operationId: readCreatePlanItemResult
+      deprecated: true
       summary: 核实新增正式计划项结果
       description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
       security:
@@ -869,6 +873,7 @@ paths:
       tags:
       - dayplan
       operationId: readUpdatePlanItemResult
+      deprecated: true
       summary: 核实修改正式计划项结果
       description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
       security:
@@ -921,6 +926,7 @@ paths:
       tags:
       - dayplan
       operationId: readDeletePlanItemResult
+      deprecated: true
       summary: 核实移除正式计划项结果
       description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
       security:
@@ -974,7 +980,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1032,6 +1038,7 @@ paths:
       tags:
       - execution
       operationId: readUpdatePlanItemExecutionResult
+      deprecated: true
       summary: 核实编辑计划项执行反馈结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -1079,7 +1086,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1145,7 +1152,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1205,6 +1212,7 @@ paths:
       tags:
       - execution
       operationId: readUpdatePlanItemExecutionStatusResult
+      deprecated: true
       summary: 核实更新执行状态结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -1251,7 +1259,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1318,7 +1326,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1383,6 +1391,7 @@ paths:
       tags:
       - execution
       operationId: readStartPlanItemTimerResult
+      deprecated: true
       summary: 核实计划项计时开始结果
       description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
@@ -1447,7 +1456,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1494,6 +1503,7 @@ paths:
       tags:
       - execution
       operationId: readRecordActivityResult
+      deprecated: true
       summary: 核实计划外活动本次结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -1540,7 +1550,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1605,6 +1615,7 @@ paths:
       tags:
       - execution
       operationId: readStartUnplannedActivityTimerResult
+      deprecated: true
       summary: 核实计划外活动计时开始结果
       description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
@@ -1669,7 +1680,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1731,6 +1742,7 @@ paths:
       tags:
       - execution
       operationId: readStopTimerResult
+      deprecated: true
       summary: 核实计时停止结果
       description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
       security:
@@ -1795,7 +1807,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1858,6 +1870,7 @@ paths:
       tags:
       - execution
       operationId: readCreatePlanItemExecutionSegmentResult
+      deprecated: true
       summary: 核实补录计划项时段结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -1904,7 +1917,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1966,6 +1979,7 @@ paths:
       tags:
       - execution
       operationId: readCreateUnplannedActivityExecutionSegmentResult
+      deprecated: true
       summary: 核实补录计划外活动时段结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -2012,7 +2026,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2082,7 +2096,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/SegmentId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -2131,6 +2145,7 @@ paths:
       tags:
       - execution
       operationId: readUpdateExecutionSegmentResult
+      deprecated: true
       summary: 核实修改执行时段结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -2177,7 +2192,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2243,7 +2258,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2372,7 +2387,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2429,7 +2444,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2490,6 +2505,7 @@ paths:
       tags:
       - execution
       operationId: readCreateUnplannedActivityResult
+      deprecated: true
       summary: 核实记录计划外活动结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -2536,7 +2552,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2609,7 +2625,7 @@ paths:
       - $ref: '#/components/parameters/UnplannedActivityId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -2660,6 +2676,7 @@ paths:
       tags:
       - execution
       operationId: readUpdateUnplannedActivityResult
+      deprecated: true
       summary: 核实编辑计划外活动结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -2752,7 +2769,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2821,7 +2838,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2888,7 +2905,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2954,7 +2971,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3019,6 +3036,7 @@ paths:
       tags:
       - execution
       operationId: readCreateQuickFeedbackResult
+      deprecated: true
       summary: 核实添加快捷反馈结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -3065,7 +3083,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3131,7 +3149,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -3179,6 +3197,7 @@ paths:
       tags:
       - execution
       operationId: readUpdateQuickFeedbackResult
+      deprecated: true
       summary: 核实修改快捷反馈结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -3225,7 +3244,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3284,6 +3303,7 @@ paths:
       tags:
       - execution
       operationId: readVoidQuickFeedbackResult
+      deprecated: true
       summary: 核实作废快捷反馈结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -3330,7 +3350,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3391,6 +3411,7 @@ paths:
       tags:
       - execution
       operationId: readRestoreQuickFeedbackResult
+      deprecated: true
       summary: 核实恢复快捷反馈结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -3431,6 +3452,7 @@ paths:
       tags:
       - execution
       operationId: readCompletePlanItemWithTaskResult
+      deprecated: true
       summary: 核实计划项与任务组合完成结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -3477,7 +3499,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3538,7 +3560,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3600,7 +3622,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -3654,7 +3676,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3719,7 +3741,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3785,7 +3807,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -10896,7 +10918,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/SequenceId'
       - $ref: '#/components/parameters/Round'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11023,6 +11045,7 @@ paths:
       tags:
       - repetition
       operationId: readConfirmReviewPassResult
+      deprecated: true
       summary: 核实复习达标确认结果
       description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
       security:
@@ -11071,7 +11094,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/SequenceId'
       - $ref: '#/components/parameters/Round'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11138,7 +11161,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11203,7 +11226,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11390,7 +11413,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:

@@ -1,32 +1,10 @@
 {
-  "开始": {
-    "route": "/day/2026-11-20",
-    "competingStatus": 201,
-    "read": {
-      "status": 200,
-      "attributed": false,
-      "sameKey": true,
-      "sameBody": true
-    },
-    "facts": {
-      "sameOwner": true,
-      "count": 1
-    },
-    "pending": true
-  },
-  "停止": {
-    "route": "/day/2026-11-20",
-    "competingStatus": 200,
-    "read": {
-      "status": 200,
-      "attributed": false,
-      "sameKey": true,
-      "sameBody": true
-    },
-    "facts": {
-      "sameSegment": true,
-      "seconds": 600
-    },
-    "pending": true
-  }
+  "otherStatus": 201,
+  "feedback": "结果待核实。请先读取最新数据。当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
+  "before": 1,
+  "requests": [
+    false
+  ],
+  "segments": 1,
+  "sameOwner": true
 }

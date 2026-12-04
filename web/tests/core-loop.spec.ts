@@ -95,7 +95,7 @@ test('在同一服务进程自动建库、保存正式生活计划并读回十�
     }],
   }
   const created = await withGoalMcp(service.home, call => call('create_day_plan', {
-    businessDate: nextDate, requestId: randomUUID(), ...input,
+    businessDate: nextDate, ...input,
   }))
 
   const target = service.url + '/day/' + nextDate

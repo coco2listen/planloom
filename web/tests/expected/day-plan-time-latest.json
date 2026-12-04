@@ -1,5 +1,4 @@
 {
-  "uncommitted": null,
   "agent": [
     "APPLIED",
     2,
@@ -10,10 +9,9 @@
     200,
     [
       "timeRange"
-    ]
+    ],
+    false
   ],
-  "replay": true,
-  "receipt": true,
   "placement": [
     "APPLIED",
     5

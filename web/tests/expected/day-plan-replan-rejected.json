@@ -18,7 +18,6 @@
     400,
     "VALIDATION_FAILED"
   ],
-  "rejectedReceipt": null,
   "unchanged": {
     "current": true,
     "versions": true
