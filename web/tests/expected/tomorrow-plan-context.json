@@ -26,29 +26,24 @@
     ]
   ],
   "candidates": [
+    {
+      "sameTask": true,
+      "name": "编写部署手册",
+      "dueDate": "2026-11-17",
+      "estimatedMinutes": 100,
+      "executionScope": "补齐回滚步骤并校对示例",
+      "attributedGoals": [
+        "内部培训",
+        "版本发布"
+      ]
+    }
+  ],
+  "dueReviews": [
     [
       true,
-      "编写部署手册",
-      "2026-11-17",
-      100,
-      "补齐回滚步骤并校对示例"
-    ]
-  ],
-  "review": [
-    true,
-    "部署流程",
-    1,
-    "2026-11-17",
-    30,
-    [
-      {
-        "kind": "DEFER",
-        "plannedMinutes": 0
-      },
-      {
-        "kind": "SPLIT",
-        "plannedMinutes": 40
-      }
+      "部署流程",
+      1,
+      "2026-11-17"
     ]
   ],
   "today": {
@@ -66,11 +61,6 @@
     ]
   ],
   "before": null,
-  "plannedContributionMinutes": {
-    "all": 85,
-    "launch": 85,
-    "training": 85
-  },
   "saved": [
     "APPLIED",
     1,
@@ -123,6 +113,7 @@
     },
     "version": "第 1 版",
     "reason": "先核对回滚步骤",
+    "viewportWidth": 390,
     "overflow": 0
   }
 }

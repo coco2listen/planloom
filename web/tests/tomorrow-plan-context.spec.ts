@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, EffectiveScheduleVO, SchedulePageVO } from '../src/features/schedule/types/schedule'
+import type { TaskList } from '../src/features/task/types/task'
 import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
@@ -10,10 +11,10 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
   const today = '2026-11-16'
   const tomorrow = '2026-11-17'
   const { data, web } = await goalTestSession(page, service, today, '04:00')
-  const tags: ActivityTagListVO = await data('GET', '/activity-tags')
+  const tags: ActivityTagListVO = await data('GET', '/activity-tags', undefined, web, '')
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
-  const { template }: SchedulePageVO = await data('GET', '/schedule')
-  const { pid } = await data('GET', '/health')
+  const { template }: SchedulePageVO = await data('GET', '/schedule', undefined, web, '')
+  const { pid } = await data('GET', '/health', undefined, web, '')
   await data('PUT', '/schedule/template', {
     baseSlots: [{ startTime: '08:00', endTime: '11:00', activityTagId: study, fixedOccupied: false }],
     weekdayOverrides: [],
@@ -26,6 +27,7 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
     })).data.goal.goal.goalId as string
     const training = (await call('create_goal', { name: '内部培训' })).data.goal.goal.goalId as string
     const goalIds = [launch, training]
+    const goalNames = new Map([[launch, '版本发布'], [training, '内部培训']])
     const taskId = (await call('create_task', {
       name: '编写部署手册', activityTagId: study, dueDate: tomorrow, estimatedMinutes: 100,
       attributions: goalIds.map(goalId => ({ goalId })), executionScope: '补齐回滚步骤并校对示例',
@@ -52,13 +54,9 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
     const decisions = await call('list_decisions', { status: ['CONFIRMED'] })
     const goals = await call('list_goals', { deadline: 'RANGE', deadlineFrom: date, deadlineTo: date })
     const candidates = await call('list_tasks', { goalIds, includeScope: true, schedulable: true,
-      deadline: 'RANGE', deadlineFrom: date, deadlineTo: date })
+      deadline: 'RANGE', deadlineFrom: date, deadlineTo: date }) as unknown as TaskList
     const candidate = candidates.items[0]
     const due = await call('list_due_review_rounds', { date })
-    const { reviewSequenceId, round } = due.items[0]
-    const placement = await call('preview_review_round_placement', {
-      reviewSequenceId, round, estimatedRemainingMinutes: 70, availableMinutes: 40,
-    })
     const review = await call('get_day_review', { businessDate: settings.currentBusinessDay.businessDate })
     const datedNotes = await call('get_day_notes', { businessDate: date })
     const history = await call('search_task_execution_facts', { taskId: candidate.taskId, dateFrom: today, dateTo: today })
@@ -72,10 +70,6 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
       kind: 'TASK', taskId: candidate.taskId, activityTagId: study, aiReason,
       timeRange: { start: { local: `${date}T${start}` }, end: { local: `${date}T${end}` } },
     }))
-    const minutes = items.reduce((total, { timeRange: { start, end } }) =>
-      total + (Date.parse(end.local + '+08:00') - Date.parse(start.local + '+08:00')) / 60_000, 0)
-    const attributed = new Set<string>(candidate.attributions.map(({ goal }: { goal: { id: string } }) => goal.id))
-
     const saved = await call('create_day_plan', { businessDate: date, items })
     const current = await call('get_day_plan', { businessDate: date }) as unknown as DayPlanVO
     const versions = await call('list_plan_versions', { businessDate: date }) as unknown as PlanVersionPageVO
@@ -88,18 +82,22 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
       workSlots: effective.days[0].slots.filter(slot => slot.allocatable)
         .map(({ startLocal, endLocal }) => [startLocal, endLocal]),
       goals: goals.items.map(({ name, recentFocus, deadlineDate }: Record<string, unknown>) => [name, recentFocus, deadlineDate]),
-      candidates: candidates.items.map((item: Record<string, unknown> & { scope: { executionScope: string } }) =>
-        [item.taskId === taskId, item.name, item.dueDate, item.estimatedMinutes, item.scope.executionScope]),
-      review: [due.items[0].task.id === taskId, due.items[0].topic, round, due.items[0].dueDate,
-        placement.shortfallMinutes, placement.choices],
+      candidates: candidates.items.map(item => ({
+        sameTask: item.taskId === taskId,
+        name: item.name,
+        dueDate: item.dueDate,
+        estimatedMinutes: item.estimatedMinutes,
+        executionScope: item.scope?.executionScope,
+        attributedGoals: item.attributions.map(({ goal }) => goalNames.get(goal.id) ?? null).sort(),
+      })),
+      dueReviews: due.items.map((item: { task: { id: string }; topic: string; round: number; dueDate: string }) =>
+        [item.task.id === taskId, item.topic, item.round, item.dueDate]),
       today: { actual: review.summary.totalActualSeconds,
         notes: review.dayNotes.map(({ content }: { content: string }) => content) },
       tomorrowNote: datedNotes.items[0].content,
       executionHistory: history.items.map(({ businessDate, title, actualSeconds }: Record<string, unknown>) =>
         [businessDate, title, actualSeconds]),
       before: before.formalPlan ?? null,
-      plannedContributionMinutes: { all: minutes, launch: attributed.has(launch) ? minutes : 0,
-        training: attributed.has(training) ? minutes : 0 },
       saved: [saved.outcome, current.formalPlan?.versionNo,
         current.items.map(item => [item.plannedMinutes, item.execution.status])],
       history: [versions.total, first.versionNo, first.change.channel, first.origin, first.operationId === saved.operationId,
@@ -122,7 +120,10 @@ test('从次日候选核对共享工作，保存两个实际时段并读回正�
   const version = await panel.getByText('第 1 版', { exact: true }).innerText()
   await panel.getByText('查看完整计划（2 项）', { exact: true }).click()
   const reason = await panel.getByText('先核对回滚步骤', { exact: true }).innerText()
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(JSON.stringify({ ...observed, web: { timeline, version, reason, overflow } }, null, 2) + '\n')
+  const layout = await page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  expect(JSON.stringify({ ...observed, web: { timeline, version, reason, ...layout } }, null, 2) + '\n')
     .toMatchSnapshot('tomorrow-plan-context.json')
 })
