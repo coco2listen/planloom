@@ -1287,7 +1287,8 @@ public class DayPlanServiceImpl implements DayPlanService {
     }
 
     private Item withWorkArrangement(Item item, PlanWorkIntent intent, DelayedRestDTO confirmed) {
-        if (!taskCategory(item) && (intent != null || confirmed != null)) {
+        boolean hasWorkArrangement = intent != null || confirmed != null;
+        if (!taskCategory(item) && hasWorkArrangement) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "只有任务或复习计划项可设置工作安排");
         }
         if (confirmed == null) {
@@ -1295,8 +1296,9 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         ScheduleSettingsVO settings = schedule.focusSettings();
         int delayedMinutes = minutes(item) - settings.focusMinutes();
-        if (settings.requireOnTimeRest() || confirmed.delayMinutes() != delayedMinutes
-            || !confirmed.restMinutes().equals(settings.restMinutes())) {
+        boolean matchesSettings = confirmed.delayMinutes() == delayedMinutes
+            && confirmed.restMinutes().equals(settings.restMinutes());
+        if (settings.requireOnTimeRest() || !matchesSettings) {
             SchedulingConflictVO conflict = breakConflict(item.startAt(), List.of(text(item.planItemId())), 0,
                 settings.restMinutes(), settings.focusMinutes(), false);
             throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, List.of(conflict));
@@ -1315,8 +1317,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             long restEnd = delayedRestEnd(item);
             long availableEnd = Math.min(restEnd, millis(day.endAt()));
             for (EffectiveSlotVO slot : day.slots()) {
-                if (slot.fixedOccupied() && millis(slot.timeRange().endAt()) > restStart
-                    && (slot.activityTag() == null || !"REST".equals(slot.activityTag().builtinCode()))) {
+                boolean isRest = slot.activityTag() != null && "REST".equals(slot.activityTag().builtinCode());
+                boolean unavailable = slot.fixedOccupied() && !isRest;
+                if (unavailable && millis(slot.timeRange().endAt()) > restStart) {
                     availableEnd = Math.min(availableEnd, millis(slot.timeRange().startAt()));
                 }
             }
@@ -1324,8 +1327,9 @@ public class DayPlanServiceImpl implements DayPlanService {
             affected.add(text(item.planItemId()));
             for (Item other : sorted) {
                 ActivityTagVO tag = tags.get(other.activityTagId());
-                if (other.startAt() < restEnd && other.endAt() > restStart
-                    && (tag == null || !"REST".equals(tag.builtinCode()))) {
+                boolean overlapsRest = other.startAt() < restEnd && other.endAt() > restStart;
+                boolean isRest = tag != null && "REST".equals(tag.builtinCode());
+                if (overlapsRest && !isRest) {
                     affected.add(text(other.planItemId()));
                     availableEnd = Math.min(availableEnd, other.startAt());
                 }
