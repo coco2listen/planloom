@@ -1,11 +1,11 @@
 # 测试基线：真实 SQLite、仅 Chromium、验证外部行为
 
-测试要验证业务约束、事务一致性、状态转换、幂等与用户可见行为，不为覆盖率写没有业务价值的测试。决定见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) Q13、Q28、Q30、Q31 与 [测试与本地运行检索](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/12-research-testing-local-runtime.md)。
+测试要验证业务约束、事务一致性、状态转换、写入结果核实与用户可见行为，不为覆盖率写没有业务价值的测试。决定见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) Q13、Q28、Q30、Q31 与 [测试与本地运行检索](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/12-research-testing-local-runtime.md)。
 
 - **后端**：JUnit（Boot BOM），`@TempDir` 下真实 SQLite 文件库加同一套 Flyway 迁移，不需要 Docker；使用真实 Spring 容器中的 MockMvc 发起请求，以 Expect Test 比对可观察的 HTTP 状态码、响应头和响应体。
 - **前端单元与组件**：Vitest + Testing Library + MSW（优先 `3.0.6`），测试文件放在被测源码旁（`*.test.ts(x)`，收集范围限定为 `src/**/*.test.{ts,tsx}`）。
 - **浏览器**：`@playwright/test` 精确锁版本，仅 Chromium，放在 `web/tests/`。视觉回归用 `pixelmatch` 对照仓库中的 PNG 基线，容差经实测标定。同一测试将 `scrollWidth - clientWidth` 记录为预期值为 `0` 的快照。E2E 启动打包后的 JAR，规划空间用临时目录。
-- **MCP**：Vitest + MCP Inspector `--cli` 冒烟；Skill 与 MCP 的真实评估见 [ADR 0009](0009-skill-and-mcp-distribution.md)。
+- **MCP**：Vitest + MCP Inspector `--cli` 冒烟；在 #55 中核对安装文件、运行时配置及真实 stdio 的 MCP 协议与业务行为。三项 Skill 按规格直接交付。早期 Skill 评估流程见 [ADR 0009](0009-skill-and-mcp-distribution.md)，保留为历史。
 
 ## Consequences
 
