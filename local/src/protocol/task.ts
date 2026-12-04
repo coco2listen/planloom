@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
-import { priority } from "./goal.js";
-import { date, id, text, version, type KnownFields } from "./primitives.js";
+import { dueHint, priority } from "./goal.js";
+import { date, id, reference, text, timestamp, version, type KnownFields } from "./primitives.js";
 
 export const status = z.enum(["TODO", "PAUSED", "COMPLETED", "CANCELLED"]);
 export const minutes = z.int32().positive();
@@ -12,6 +12,29 @@ export const task = taskSummary.extend({
   dueDate: date.nullable(),
   estimatedMinutes: minutes.nullable(),
   needsReview: z.boolean(),
+});
+export const taskWriteResult = task.extend({
+  activityTag: z.looseObject({
+    activityTagId: id,
+    name: text,
+    category: z.enum(["TASK", "LIFE"]),
+    builtinCode: text.nullable(),
+    colorKey: text.nullable(),
+  }).nullable(),
+  completionCriteria: text.nullable(),
+  executionScope: text.nullable(),
+  materials: text.nullable(),
+  steps: text.nullable(),
+  archivedAt: timestamp.nullable(),
+  completedAt: timestamp.nullable(),
+  completedBusinessDate: date.nullable(),
+  statusChangedAt: timestamp.nullable(),
+  parent: reference.nullable(),
+  root: reference.nullable(),
+  dueHint: dueHint.optional(),
+  lockedFields: z.array(text),
+  allowedActions: z.array(text),
+  blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL"), deleted: z.boolean() });
 export const taskDetailCore = {

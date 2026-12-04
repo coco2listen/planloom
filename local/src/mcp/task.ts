@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
-import { attributionCorrection, minutes, status, task, taskDetailCore, taskList } from "../protocol/task.js";
+import { attributionCorrection, minutes, status, task, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
 import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
@@ -132,7 +132,7 @@ export function registerTaskTools(server: McpServer) {
     request: ({ taskId, requestId, ...body }) => ({
       path: `/api/tasks/${taskId}`, method: "PATCH", body,
       headers: requestId ? { "Idempotency-Key": requestId } : undefined,
-      responses: { 200: task },
+      responses: { 200: taskWriteResult },
     }),
   });
 

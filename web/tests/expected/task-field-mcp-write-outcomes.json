@@ -62,6 +62,22 @@
       "GET"
     ]
   },
+  "incomplete": {
+    "error": true,
+    "code": "RESULT_UNVERIFIED",
+    "causeCode": "INVALID_SERVICE_RESPONSE",
+    "readBack": {
+      "goalReached": true,
+      "fields": {
+        "estimatedMinutes": 95
+      },
+      "version": 4
+    },
+    "sent": [
+      "PATCH",
+      "GET"
+    ]
+  },
   "busy": {
     "error": true,
     "code": "RESULT_UNVERIFIED",
@@ -69,16 +85,16 @@
     "readBack": {
       "goalReached": false,
       "fields": {
-        "estimatedMinutes": 90
+        "estimatedMinutes": 95
       },
-      "version": 3
+      "version": 4
     },
     "sent": [
       "PATCH",
       "GET"
     ]
   },
-  "webValueAfterBusy": 90,
+  "webValueAfterBusy": 95,
   "readOnly": {
     "error": false,
     "data": null,

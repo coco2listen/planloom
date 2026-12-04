@@ -162,7 +162,7 @@ test('实时读回更新未编辑字段并保留输入，只保存本次编辑',
   }
 })
 
-test('任务属性写入丢失响应后读回事实，用户仍可授权一次独立保存', async ({ page, service }) => {
+test('任务属性写入响应丢失或缺字段后读回事实，用户仍可授权独立保存', async ({ page, service }) => {
   const { createTask, data } = await goalTestSession(page, service)
   const taskId = await createTask({ name: '阅读规格', estimatedMinutes: 50 })
   const path = '/tasks/' + taskId
@@ -193,15 +193,20 @@ test('任务属性写入丢失响应后读回事实，用户仍可授权一次�
         await route.continue()
         return
       }
-      if (fault === 'changed') {
-        const response = await route.fetch()
-        if (!response.ok()) throw new Error(await response.text())
-      }
+      const response = fault === 'changed' ? await route.fetch() : undefined
+      if (response && !response.ok()) throw new Error(await response.text())
       const change = await client.callTool({
         name: 'update_task', arguments: { taskId, estimatedMinutes: fault === 'matched' ? 80 : 65 },
       })
       if (change.isError) throw new Error(JSON.stringify(change.structuredContent))
-      await route.abort('failed')
+      if (response) {
+        // 服务已真实提交，代理仅移除一项必备字段，保留成功包装与任务标识。
+        const result = await response.json()
+        delete result.data.allowedActions
+        await route.fulfill({ response, json: result })
+      } else {
+        await route.abort('failed')
+      }
     })
 
     await field.fill('80')
@@ -214,7 +219,7 @@ test('任务属性写入丢失响应后读回事实，用户仍可授权一次�
     await edit.click()
     await field.fill('70')
     await save()
-    await recovery.getByText('最新任务中的预计耗时（分钟）为「65」。', { exact: true }).waitFor()
+    await recovery.getByText('最新任务中的预计耗时（分钟）为「65」。', { exact: true }).waitFor({ timeout: 8_000 })
     const other = { message: await recovery.innerText(), draft: await field.inputValue(), minutes: await read(), sends: writes.length }
 
     fault = 'dropped'
@@ -247,7 +252,7 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
   const taskId = await createTask({ name: '读取事务结果', estimatedMinutes: 40 })
   const path = '/tasks/' + taskId
   const requests: string[] = []
-  let fault: 'lost' | 'malformed' | undefined
+  let fault: 'lost' | 'malformed' | 'incomplete' | undefined
   let dropFirstReceipt = false
   const proxy = createServer(async (request, response) => {
     try {
@@ -272,7 +277,13 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
         return
       }
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
-      response.end(method === 'PATCH' && fault === 'malformed' ? '{' : text)
+      if (method === 'PATCH' && fault === 'incomplete') {
+        const result = JSON.parse(text)
+        delete result.data.allowedActions
+        response.end(JSON.stringify(result))
+      } else {
+        response.end(method === 'PATCH' && fault === 'malformed' ? '{' : text)
+      }
     } catch {
       response.destroy()
     }
@@ -309,6 +320,8 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
     const webValueAfterLost = (await data('GET', path) as TaskDetail).task.estimatedMinutes
     fault = 'malformed'
     const malformed = await call({ estimatedMinutes: 90 })
+    fault = 'incomplete'
+    const incomplete = await call({ estimatedMinutes: 95 })
     fault = undefined
 
     const { database } = await service.readWorkspace()
@@ -330,7 +343,7 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
     })
     const readOnly = { error: receipt.isError ?? false, data: receipt.structuredContent?.data, sent: requests.slice(beforeReceipt) }
     expect(JSON.stringify({
-      mcpApplied, rejected, notExecuted, authentication, lost, webValueAfterLost, malformed, busy, webValueAfterBusy, readOnly,
+      mcpApplied, rejected, notExecuted, authentication, lost, webValueAfterLost, malformed, incomplete, busy, webValueAfterBusy, readOnly,
     }, null, 2) + '\n').toMatchSnapshot('task-field-mcp-write-outcomes.json')
   } finally {
     await client.close()

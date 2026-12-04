@@ -1,6 +1,7 @@
 import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import { taskWriteResult } from '../../../../../local/src/protocol/task.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request, TransportError } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
@@ -126,7 +127,7 @@ export async function updateTaskDetails(taskId: string, input: TaskDetailsInput,
     method: 'PATCH', json: taskDetailsSchema.parse(input), headers,
   });
   const { data: { code, data }, status } = response;
-  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !Number.isSafeInteger(data.version)) {
+  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !taskWriteResult.safeParse(data).success) {
     throw new TransportError(true, undefined, true, status);
   }
   return data;
