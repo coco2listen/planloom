@@ -41,7 +41,7 @@ import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
-import com.planloom.task.model.dto.TaskDependencyDTO;
+import com.planloom.task.model.dto.CreateTaskDependencyDTO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.GoalDependencyTask;
 import com.planloom.task.service.TaskService;
@@ -405,13 +405,13 @@ public class GoalServiceImpl implements GoalService {
         }
         String parentId = task.parentRef() == null ? task.parentTaskId()
             : Long.toString(resolve(refs, task.parentRef(), Type.TASK));
-        List<TaskDependencyDTO> dependencies = task.dependencies().stream().map(dependency -> {
+        List<CreateTaskDependencyDTO> dependencies = task.dependencies().stream().map(dependency -> {
             if ((dependency.taskRef() == null) == (dependency.taskId() == null)) {
                 throw invalidReference("依赖需指定一个 taskRef 或 taskId");
             }
             String targetId = dependency.taskRef() == null ? dependency.taskId()
                 : Long.toString(resolve(refs, dependency.taskRef(), Type.TASK));
-            return new TaskDependencyDTO(targetId, dependency.unmetReason());
+            return new CreateTaskDependencyDTO(targetId, dependency.unmetReason());
         }).toList();
         CreateGoalTaskDTO.AttributionDTO attribution = task.attribution();
         List<TaskAttributionDTO> attributions = attribution == null ? List.of() : List.of(new TaskAttributionDTO(

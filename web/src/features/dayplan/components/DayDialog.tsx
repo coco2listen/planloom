@@ -14,6 +14,7 @@ import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/servic
 import { ProblemError, TransportError } from '../../../lib/http';
 import { readEditorSelection, restoreEditorSelection, type EditorSelection } from '../../../lib/editorDraft';
 import type { Problem } from '../../../types/api';
+import { useTaskDetail } from '../../task/api/tasks';
 import { taskStatuses } from '../../task/types/task';
 import { displayBusinessTime, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import {
@@ -58,6 +59,7 @@ export type DayForm = {
   danger?: boolean;
   discardChangesOnCancel?: boolean;
   content?: ReactNode;
+  planItemContent?: (taskDetail: ReturnType<typeof useTaskDetail>) => ReactNode;
   contentAfterFeedback?: ReactNode;
   defaultValues?: DayFields;
   editorWorkspace?: string;
@@ -111,6 +113,10 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const dialogId = useId();
   const initialRequest = action.initialRequest ?? action.editorDraft?.request;
   const form = useForm<DayFields>({ defaultValues: initialRequest?.data ?? action.editorDraft?.data ?? action.defaultValues });
+  const [kind, taskId] = useWatch({ control: form.control, name: ['kind', 'taskId'], disabled: !action.planItemContent });
+  const readTaskScope = Boolean(action.planItemContent && kind === 'TASK' && taskId);
+  const taskDetail = useTaskDetail(taskId ?? '', readTaskScope);
+  const taskScopeReady = readTaskScope && taskDetail.isSuccess && !taskDetail.isFetching;
   const formElement = useRef<HTMLFormElement>(null);
   const savedSelection = useRef(action.editorDraft?.selection);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -218,6 +224,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   async function submit(input: DayFields) {
     if (leaving || blocked || busy.current || timerReplayRejected || (retry.current && !readBack)) return;
     let request = retry.current;
+    if (!request && action.planItemContent && input.kind === 'TASK' && (!taskScopeReady || input.taskId !== taskId)) return;
     busy.current = true;
     setSaving(true);
     setTimerReadMessage('');
@@ -378,7 +385,9 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         rememberSelection(event.target);
         if (action.editorDraft) action.editorDraft.data = form.getValues();
       }}>
-      <fieldset className="contents" disabled={uncertain || (saving && !!action.readResult)}>{action.content}</fieldset>
+      <fieldset className="contents" disabled={uncertain || (saving && !!action.readResult)}>
+        {action.planItemContent ? action.planItemContent(taskDetail) : action.content}
+      </fieldset>
       {discard && <div role="status" className="day-alert">有尚未保存的修改。再次取消将丢弃本次输入。</div>}
       {error != null && <section role="alert" className={segmentOverlap || rangeError ? 'day-alert day-conflict' : 'day-alert'}>
         {rangeError
@@ -455,7 +464,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
         <button type="button" ref={cancelButton} className="button-secondary" onClick={cancel} disabled={saving}>{discard ? '放弃修改' : '取消'}</button>
         <button type="submit" className={action.danger ? 'button-danger' : 'button-primary'}
           aria-disabled={saving || undefined}
-          disabled={!saving && (blocked || timerReplayRejected || (!!retry.current && !readBack) || !!problem?.versionConflict)}>
+          disabled={!saving && (blocked || timerReplayRejected || (retry.current ? !readBack : readTaskScope && !taskScopeReady) || !!problem?.versionConflict)}>
           {saving ? '提交中…' : uncertain ? '按原请求重试' : action.submitLabel}
         </button>
       </footer>

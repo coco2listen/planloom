@@ -45,6 +45,7 @@ import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
+import com.planloom.task.model.dto.CreateTaskDependencyDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.dto.TaskDependencyDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
@@ -69,6 +70,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -89,6 +91,9 @@ public class TaskServiceImpl implements TaskService {
     private static final String TASK = "TASK";
     /** 审计和版本合并使用的整组归属字段。 */
     private static final String ATTRIBUTIONS = "attributions";
+    /** 与 OpenAPI、MCP 一致，排除 Unicode 空白、C0/C1 控制符和 BOM。 */
+    private static final Pattern DEPENDENCY_REASON_TEXT = Pattern.compile(
+        "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]");
 
     private final TaskMapper tasks;
     private final TaskGoalLinkMapper links;
@@ -147,7 +152,7 @@ public class TaskServiceImpl implements TaskService {
                 activityTagIds.add(id(task.activityTagId(), ProblemCode.ACTIVITY_TAG_UNAVAILABLE));
             }
             Set<Long> targets = new HashSet<>();
-            for (TaskDependencyDTO dependency : task.dependencies()) {
+            for (CreateTaskDependencyDTO dependency : task.dependencies()) {
                 long target = id(dependency.dependsOnTaskId(), ProblemCode.REFERENCE_INVALID);
                 if (!targets.add(target)) {
                     throw invalid(ProblemCode.REFERENCE_INVALID, "同一任务不可重复指定依赖目标");
@@ -441,7 +446,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     private static void requireDependencyReason(String reason) {
-        if (reason == null || reason.isBlank()) {
+        if (reason == null || !DEPENDENCY_REASON_TEXT.matcher(reason).find()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
                 "请说明该前置任务为什么阻塞开工");
         }

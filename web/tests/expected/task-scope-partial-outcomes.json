@@ -31,6 +31,16 @@
     "SCHEDULABLE",
     0
   ],
+  "taskScopeRead": {
+    "loading": [
+      true,
+      true
+    ],
+    "failed": [
+      true,
+      true
+    ]
+  },
   "dialog": [
     "开工前核对报告目录是否已有最新章名。",
     0,

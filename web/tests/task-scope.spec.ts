@@ -32,6 +32,19 @@ test('强制前置写入须有业务原因，保留已有边的原因', async ({
     baseVersion: afterRejected.task.version, dependencies: [{ dependsOnTaskId: required }],
   }, mcp)
   const afterRetained = await data('GET', '/tasks/' + current)
+  const blankReasons = await withGoalMcpClient(service.home, async client => {
+    const results = []
+    for (const [label, unmetReason] of [
+      ['NBSP / 窄 NBSP / BOM', '\u00a0\u202f\ufeff'],
+      ['C0 / C1 控制符', '\u001e\u0085'],
+    ]) {
+      const input = { name: '只有空白的原因', attributions, dependencies: [{ dependsOnTaskId: required, unmetReason }] }
+      const rejected = await request('POST', '/tasks', input, mcp)
+      const tool = await client.callTool({ name: 'create_task', arguments: input })
+      results.push([label, rejected.status, rejected.body.code, tool.isError ?? false])
+    }
+    return results
+  })
   const toolRequiresReason = await withGoalMcpClient(service.home, async client => {
     const result = await client.listTools()
     const dependencies = result.tools.find(tool => tool.name === 'create_task')?.inputSchema.properties?.dependencies
@@ -43,6 +56,7 @@ test('强制前置写入须有业务原因，保留已有边的原因', async ({
     update: [missingReason.status, missingReason.body.code, afterRejected.task.name],
     retain: [retained.status, afterRetained.predecessors.map(({ unmetReason }: { unmetReason?: { text: string } }) =>
       unmetReason?.text ?? null)],
+    blankReasons,
     toolRequiresReason,
   }, null, 2) + '\n').toMatchSnapshot('task-scope-required-reason.json')
 })
@@ -98,7 +112,28 @@ test('前置子任务完成即可安排绘图，普通开工条件从计划入�
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '新增计划项' })
   const select = dialog.getByRole('combobox', { name: '任务', exact: true })
+  const detailPath = '/api/tasks/' + outputs.advisory
+  const permitFailure = Promise.withResolvers<void>()
+  await page.route(service.url + detailPath, async route => {
+    await permitFailure.promise
+    await route.fulfill({ status: 503 })
+  }, { times: 1 })
+  const detailRequested = page.waitForRequest(request => new URL(request.url()).pathname === detailPath)
   await select.selectOption(outputs.advisory)
+  await detailRequested
+  const submit = dialog.getByRole('button', { name: '新增', exact: true })
+  const loading = [
+    await dialog.getByRole('status').filter({ hasText: '正在读取任务范围和开工条件' }).isVisible(),
+    await submit.isDisabled(),
+  ]
+  permitFailure.resolve()
+  const retry = dialog.getByRole('button', { name: '重新读取范围' })
+  await retry.waitFor()
+  const failed = [
+    await dialog.getByRole('alert').filter({ hasText: '无法读取任务范围' }).isVisible(),
+    await submit.isDisabled(),
+  ]
+  await retry.click()
   await dialog.getByText(scope, { exact: true }).waitFor({ timeout: 5000 })
   const dialogOverflow = await dialog.evaluate(node => node.scrollWidth - node.clientWidth)
   const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -108,7 +143,7 @@ test('前置子任务完成即可安排绘图，普通开工条件从计划入�
   await dialog.getByLabel('结束时刻').fill(date + 'T08:30')
   const added = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/plan-items')
     && response.request().method() === 'POST')
-  await dialog.getByRole('button', { name: '新增', exact: true }).click()
+  await submit.click()
   const addedStatus = (await added).status()
   const updatedPlan: DayPlanVO = await data('GET', '/days/' + date)
   expect(JSON.stringify({
@@ -119,6 +154,7 @@ test('前置子任务完成即可安排绘图，普通开工条件从计划入�
       [conflict.type, conflict.dependency?.taskName])],
     planned: [planned.status, savedPlan.items.map(item => item.title)],
     advisory: [advisory.task.priority, advisory.schedulability.result, advisory.predecessors.length],
+    taskScopeRead: { loading, failed },
     dialog: [scopeReadBack, dialogOverflow, pageOverflow],
     earlierAdvisory: [addedStatus, updatedPlan.items.map(item => item.title)],
   }, null, 2) + '\n').toMatchSnapshot('task-scope-partial-outcomes.json')

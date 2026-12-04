@@ -21,7 +21,9 @@ export const taskFields = {
   steps: taskText,
   needsReview: z.boolean().optional(),
 };
-const unmetReason = text.min(1).max(2000).regex(/\S/)
+// 与 OpenAPI、HTTP 一致，排除 Unicode 空白、C0/C1 控制符和 BOM。
+const unmetReason = text.min(1).max(2000)
+  .regex(/[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]/)
   .describe("Concrete reason why the predecessor blocks work.");
 const newDependency = z.strictObject({ dependsOnTaskId: id, unmetReason });
 const dependency = z.strictObject({

@@ -1724,9 +1724,11 @@
               "name": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 200
+                "maxLength": 200,
+                "description": "Name the work. Add its scope or intended result if the name alone is too broad."
               },
               "description": {
+                "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1743,6 +1745,7 @@
                 "description": "Object ID as a decimal string."
               },
               "priority": {
+                "description": "Current priority, independent of recommended order and hard predecessors.",
                 "type": "string",
                 "enum": [
                   "HIGH",
@@ -1764,6 +1767,7 @@
                 ]
               },
               "estimatedMinutes": {
+                "description": "Estimated work time in minutes, if known.",
                 "anyOf": [
                   {
                     "type": "integer",
@@ -1776,6 +1780,7 @@
                 ]
               },
               "completionCriteria": {
+                "description": "Intended result or requirements explicitly set by the user.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1787,6 +1792,7 @@
                 ]
               },
               "executionScope": {
+                "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1849,11 +1855,14 @@
                         "unmetReason": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 2000
+                          "maxLength": 2000,
+                          "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                          "description": "Concrete reason why the predecessor blocks work."
                         }
                       },
                       "required": [
-                        "taskRef"
+                        "taskRef",
+                        "unmetReason"
                       ],
                       "additionalProperties": false
                     },
@@ -1868,11 +1877,14 @@
                         "unmetReason": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 2000
+                          "maxLength": 2000,
+                          "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                          "description": "Concrete reason why the predecessor blocks work."
                         }
                       },
                       "required": [
-                        "taskId"
+                        "taskId",
+                        "unmetReason"
                       ],
                       "additionalProperties": false
                     }
@@ -2123,9 +2135,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "description": "Name the work. Add its scope or intended result if the name alone is too broad."
         },
         "description": {
+          "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
           "anyOf": [
             {
               "type": "string",
@@ -2142,6 +2156,7 @@
           "description": "Object ID as a decimal string."
         },
         "priority": {
+          "description": "Current priority, independent of recommended order and hard predecessors.",
           "type": "string",
           "enum": [
             "HIGH",
@@ -2163,6 +2178,7 @@
           ]
         },
         "estimatedMinutes": {
+          "description": "Estimated work time in minutes, if known.",
           "anyOf": [
             {
               "type": "integer",
@@ -2175,6 +2191,7 @@
           ]
         },
         "completionCriteria": {
+          "description": "Intended result or requirements explicitly set by the user.",
           "anyOf": [
             {
               "type": "string",
@@ -2186,6 +2203,7 @@
           ]
         },
         "executionScope": {
+          "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
           "anyOf": [
             {
               "type": "string",
@@ -2239,11 +2257,14 @@
               "unmetReason": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 2000
+                "maxLength": 2000,
+                "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                "description": "Concrete reason why the predecessor blocks work."
               }
             },
             "required": [
-              "dependsOnTaskId"
+              "dependsOnTaskId",
+              "unmetReason"
             ],
             "additionalProperties": false
           }
@@ -4492,9 +4513,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "description": "Name the work. Add its scope or intended result if the name alone is too broad."
         },
         "description": {
+          "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
           "anyOf": [
             {
               "type": "string",
@@ -4511,6 +4534,7 @@
           "description": "Object ID as a decimal string."
         },
         "priority": {
+          "description": "Current priority, independent of recommended order and hard predecessors.",
           "type": "string",
           "enum": [
             "HIGH",
@@ -4532,6 +4556,7 @@
           ]
         },
         "estimatedMinutes": {
+          "description": "Estimated work time in minutes, if known.",
           "anyOf": [
             {
               "type": "integer",
@@ -4544,6 +4569,7 @@
           ]
         },
         "completionCriteria": {
+          "description": "Intended result or requirements explicitly set by the user.",
           "anyOf": [
             {
               "type": "string",
@@ -4555,6 +4581,7 @@
           ]
         },
         "executionScope": {
+          "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
           "anyOf": [
             {
               "type": "string",
@@ -4622,6 +4649,7 @@
           "const": true
         },
         "dependencies": {
+          "description": "Replace hard predecessors. An empty list removes all of them.",
           "type": "array",
           "items": {
             "type": "object",
@@ -4632,9 +4660,11 @@
                 "description": "Object ID as a decimal string."
               },
               "unmetReason": {
+                "description": "Required for a new predecessor. Omit for an existing predecessor to retain its recorded reason.",
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 2000
+                "maxLength": 2000,
+                "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
               }
             },
             "required": [

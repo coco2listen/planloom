@@ -17034,8 +17034,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConditionDTO'
+    TaskDependencyReason:
+      type: string
+      pattern: '[^\u0000-\u0020\u007f-\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]'
+      minLength: 1
+      maxLength: 2000
+      description: Concrete reason why this predecessor blocks work. Must contain at least one character other than Unicode whitespace, a C0 or C1 control, or a BOM.
     TaskDependencyDTO:
       type: object
+      description: A replacement entry. A new predecessor requires a reason. Omitting the reason for an existing predecessor preserves its stored reason. The server records the time when the reason changes.
       required:
       - dependsOnTaskId
       additionalProperties: false
@@ -17045,11 +17052,20 @@ components:
           pattern: ^[0-9]{1,19}$
           description: Snowflake id as a decimal string.
         unmetReason:
+          $ref: '#/components/schemas/TaskDependencyReason'
+    CreateTaskDependencyDTO:
+      type: object
+      required:
+      - dependsOnTaskId
+      - unmetReason
+      additionalProperties: false
+      properties:
+        dependsOnTaskId:
           type: string
-          pattern: \S
-          minLength: 1
-          maxLength: 2000
-          description: Concrete reason why this predecessor blocks work. Required for a new dependency and nonblank whenever supplied. Omitting it for an existing predecessor preserves the stored reason. The time is set by the server.
+          pattern: ^[0-9]{1,19}$
+          description: Snowflake id as a decimal string.
+        unmetReason:
+          $ref: '#/components/schemas/TaskDependencyReason'
     CreateGoalTaskDependencyDTO:
       type: object
       description: Exactly one of taskRef and taskId; an existing task can only be depended on, never modified.
@@ -17065,11 +17081,7 @@ components:
           pattern: ^[0-9]{1,19}$
           description: Snowflake id as a decimal string.
         unmetReason:
-          type: string
-          pattern: \S
-          minLength: 1
-          maxLength: 2000
-          description: Concrete, nonblank reason why this predecessor blocks work.
+          $ref: '#/components/schemas/TaskDependencyReason'
     CreateGoalTaskDTO:
       type: object
       description: At most one of parentRef and parentTaskId; only root tasks may carry an attribution (attributed to the new goal). Use executionScope or completionCriteria when the name alone does not convey the work or intended result.
@@ -17618,7 +17630,7 @@ components:
         dependencies:
           type: array
           items:
-            $ref: '#/components/schemas/TaskDependencyDTO'
+            $ref: '#/components/schemas/CreateTaskDependencyDTO'
           description: Hard predecessors. Each entry must supply a concrete, nonblank unmetReason.
         attributions:
           type: array

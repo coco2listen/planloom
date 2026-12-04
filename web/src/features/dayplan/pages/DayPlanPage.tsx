@@ -332,8 +332,11 @@ export function DayPlanPage({ date }: { date: string }) {
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
-        : <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
-          dueRounds={schedulableRounds} />,
+        : undefined,
+      defaultValues: item ? undefined : { kind: planTags.some(tag => tag.category === 'TASK') ? 'TASK' : 'LIFE' },
+      planItemContent: item ? undefined : taskDetail =>
+        <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
+          taskDetail={taskDetail} dueRounds={schedulableRounds} />,
       prepare,
       submit: (_, key) => send(key, false),
       readResult: async (_, key) => (await send(key, true)) !== null,
