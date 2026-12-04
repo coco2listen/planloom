@@ -1093,7 +1093,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             String tagId = text(item.activityTagId());
             // 单独核对跨日部分，开始日允许提示的生活时段不能掩盖次日容量不足。
             if (crossesDay && !fitsSchedule(slots, tagId, endOfDay, item.endAt(), automatic)) {
-                result.add(capacityConflict(item, scheduleDay.configured()));
+                result.add(capacityConflict(item, slots, tagEligible, scheduleDay.configured()));
                 continue;
             }
             long firstDayEnd = crossesDay ? endOfDay : item.endAt();
@@ -1111,7 +1111,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             if (conflictingSlot != null) {
                 result.add(occupationConflict(item, conflictingSlot, SchedulingConflictType.SLEEP_OR_FREE_TIME));
             } else {
-                result.add(capacityConflict(item, scheduleDay.configured()));
+                result.add(capacityConflict(item, slots, tagEligible, scheduleDay.configured()));
             }
         }
         if (!unconfiguredTasks.isEmpty()) {
@@ -1156,6 +1156,11 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private static boolean fitsSchedule(List<EffectiveSlotVO> slots, String tagId, long cursor, long endAt,
         boolean requiresAssignedSlot) {
+        return matchingScheduleEnd(slots, tagId, cursor, endAt, requiresAssignedSlot) == endAt;
+    }
+
+    private static long matchingScheduleEnd(List<EffectiveSlotVO> slots, String tagId, long cursor, long endAt,
+        boolean requiresAssignedSlot) {
         for (EffectiveSlotVO slot : slots) {
             long start = millis(slot.timeRange().startAt());
             long end = millis(slot.timeRange().endAt());
@@ -1165,14 +1170,14 @@ public class DayPlanServiceImpl implements DayPlanService {
             boolean matches = slot.activityTag() == null ? !requiresAssignedSlot
                 : tagId.equals(slot.activityTag().activityTagId());
             if (start > cursor || !matches) {
-                return false;
+                break;
             }
             cursor = end;
             if (cursor >= endAt) {
-                return true;
+                return endAt;
             }
         }
-        return false;
+        return cursor;
     }
 
     private static boolean overlaps(Item item, EffectiveSlotVO slot) {
@@ -1214,9 +1219,14 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new SchedulingConflictVO(at(item.startAt()), null, occupation, List.of(text(item.planItemId())), type);
     }
 
-    private static SchedulingConflictVO capacityConflict(Item item, boolean configured) {
+    private static SchedulingConflictVO capacityConflict(Item item, List<EffectiveSlotVO> slots, boolean tagEligible,
+        boolean configured) {
+        long availableEnd = tagEligible
+            ? matchingScheduleEnd(slots, text(item.activityTagId()), item.startAt(), item.endAt(), true)
+            : item.startAt();
+        int availableMinutes = Math.toIntExact((availableEnd - item.startAt()) / 60_000);
         CapacityConflictDetailVO capacity =
-            new CapacityConflictDetailVO(configured ? 0 : null, !configured, minutes(item));
+            new CapacityConflictDetailVO(configured ? availableMinutes : null, !configured, minutes(item));
         return new SchedulingConflictVO(at(item.startAt()), capacity, null, List.of(text(item.planItemId())),
             SchedulingConflictType.CAPACITY_EXCEEDED);
     }
