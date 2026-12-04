@@ -160,6 +160,15 @@
             ],
             [
               "GOAL",
+              "RECENT_FOCUS",
+              null,
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              }
+            ],
+            [
+              "GOAL",
               "STATUS",
               null,
               {

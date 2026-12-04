@@ -1,6 +1,16 @@
 import { expect } from '@playwright/test'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
+
+test('MCP 创建目标可显式将目标性质和实际进展留空', async ({ page, service }) => {
+  await goalTestSession(page, service)
+  const created = await withGoalMcp(service.home, call => call('create_goal', {
+    name: '待细化目标', nature: null, progressNote: null,
+  }))
+  const { nature, progressNote, recentFocus } = created.data.goal.goal
+  expect(JSON.stringify({ outcome: created.outcome, nature, progressNote, recentFocus }) + '\n')
+    .toMatchSnapshot('goal-create-nullable-mcp.json')
+})
 
 test('目标普通修改按提交顺序写入并重放旧请求', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')

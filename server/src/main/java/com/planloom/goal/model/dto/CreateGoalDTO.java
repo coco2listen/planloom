@@ -3,8 +3,8 @@ package com.planloom.goal.model.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import com.planloom.goal.model.entity.Goal.Nature;
 import com.planloom.goal.model.entity.Goal.Priority;
+import com.planloom.goal.model.enums.GoalNature;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -30,8 +30,8 @@ public record CreateGoalDTO(
     @JsonSetter(nulls = Nulls.SET) LocalDate deadlineDate,
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String resourceLimits,
     @JsonSetter(nulls = Nulls.FAIL) Priority priority,
-    @JsonInclude(JsonInclude.Include.NON_NULL) Nature nature,
-    @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max = 4000) String progressNote,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.SET) GoalNature nature,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String progressNote,
     @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) Boolean recentFocus,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalPhaseDTO> phases,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalMilestoneDTO> milestones,

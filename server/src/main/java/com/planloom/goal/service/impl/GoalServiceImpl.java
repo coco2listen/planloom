@@ -134,7 +134,6 @@ public class GoalServiceImpl implements GoalService {
         mapper.insert(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
-        audit.initialRevision(operation, "GOAL", goalId, "recentFocus", input.recentFocus());
 
         insertPhases(input.phases(), refs, goalId, operation, time);
         insertMilestonesAndConditions(input, refs, goalId, operation, time);
@@ -399,6 +398,7 @@ public class GoalServiceImpl implements GoalService {
         audit.initialRevision(operation, "GOAL", goal.id(), "status", goal.status());
         audit.initialRevision(operation, "GOAL", goal.id(), "nature", goal.nature());
         audit.initialRevision(operation, "GOAL", goal.id(), "progressNote", goal.progressNote());
+        audit.initialRevision(operation, "GOAL", goal.id(), "recentFocus", goal.recentFocus());
     }
 
     private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {
