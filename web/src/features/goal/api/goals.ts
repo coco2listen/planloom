@@ -143,12 +143,12 @@ export function useSaveGoalEdit(goalId: string) {
   const query = useQueryClient();
   const detailKey = goalDetailKey(goalId);
   const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
-  async function save(target: GoalEditTarget, values: Record<string, unknown>, headers: HeadersInit) {
+  async function save(target: GoalEditTarget, values: Record<string, unknown>) {
     const proposals = target.kind === 'milestone' ? query.getQueryData<GoalDetail>(detailKey)?.pendingChanges
       .filter(item => item.target.type === 'MILESTONE' && item.target.id === target.id
         && item.status === 'PENDING' && !item.possiblyStale) ?? [] : [];
     let updated: GoalUpdateResult | Phase | Milestone;
-    const options = { method: 'PATCH', headers };
+    const options = { method: 'PATCH' };
     const id = encodeURIComponent(target.id);
     switch (target.kind) {
       case 'goal':

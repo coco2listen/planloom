@@ -1,14 +1,13 @@
 {
-  "absent": {
-    "receipt": null,
+  "observation": {
+    "message": "归档结果待核实\n\n「完成的方案」当前未归档。若仍需调整，请按最新状态重新操作。原请求结果仍待核实。",
     "version": 1,
-    "success": 0,
-    "sameKey": true
+    "keyless": true
   },
-  "replay": {
-    "sameKey": true,
-    "sameBody": true
-  },
+  "receipt": [
+    200,
+    2
+  ],
   "deniedReads": [
     [
       422,

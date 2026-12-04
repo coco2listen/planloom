@@ -263,7 +263,7 @@ test('MCP 丢失修改归属回执时读回完整路径，阶段冲突不会被�
   const teach = { goalId, phaseId: phase('teach') }
   const taskId = await createTask({ name: '编写操作手册', attributions: [release] })
   const attributionsPath = '/tasks/' + taskId + '/attributions'
-  const observed: [string, number][] = []
+  const observed: [string, string, number][] = []
   const proxy = createServer(async (request, response) => {
     try {
       const method = request.method!
@@ -277,7 +277,9 @@ test('MCP 丢失修改归属回执时读回完整路径，阶段冲突不会被�
       const upstream = await fetch(service.url + request.url, { method, headers,
         body: method === 'PUT' ? Buffer.concat(chunks) : undefined })
       const payload = await upstream.text()
-      observed.push([method, upstream.status])
+      const path = new URL(request.url!, service.url).pathname
+        .replace(new RegExp(`/${taskId}(?=/|$)`), '/{taskId}')
+      observed.push([method, path, upstream.status])
       if (method === 'PUT' && upstream.ok) {
         // 第 2 次请求的实际变更刚提交，另一个编辑者在客户端读回前改回培训准备。
         if (observed.filter(([verb]) => verb === 'PUT').length === 2) {

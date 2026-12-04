@@ -64,7 +64,7 @@ public class GoalDeletionController {
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,
         @RequestParam("baseVersion") @Min(0) long baseVersion,
         @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
 
         service.delete(recordId(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
         return Result.success(null);

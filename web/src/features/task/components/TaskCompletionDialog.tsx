@@ -7,6 +7,8 @@ import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError, TransportError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
+import { readEntityHistory } from '../../audit/api/history';
 import { completePlanItemWithTask, updatePlanItemExecutionStatus } from '../../execution/api/execution';
 import {
   completeTask, previewTaskCompletion, previewTaskCompletionUndo, readTaskDetail, undoTaskCompletion,
@@ -105,8 +107,20 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   const [error, setError] = useState<unknown>();
   const [readBackPending, setReadBackPending] = useState(false);
   const key = useIdempotencyKey();
-  const original = useRef<() => Promise<unknown>>(undefined);
-  const recovery = useWriteReadBack(() => refresh(true));
+  const space = useEditorPlanningSpace();
+  const originalSpace = useRef<string>(undefined);
+  const [observed, setObserved] = useState<string>();
+  const recovery = useWriteReadBack(async () => {
+    if (!originalSpace.current) throw new Error('无法核实原规划空间。');
+    await checkEditorPlanningSpace(originalSpace.current);
+    await refresh(true);
+    if (!plan) {
+      const [detail] = await Promise.all([readTaskDetail(taskId), readEntityHistory('TASK', taskId)]);
+      await checkEditorPlanningSpace(originalSpace.current);
+      setObserved('任务当前为' + taskStatuses[detail.task.status] + '，版本 ' + detail.task.version
+        + '。现有复习序列 ' + (detail.review?.sequences.length ?? 0) + ' 条。原请求结果仍待核实。');
+    }
+  }, { autoRead: true });
   const preview = useQuery({
     queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
     queryFn: async ({ signal }) => {
@@ -148,25 +162,25 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     }
     if (reversal) {
       const body = { baseVersion: version, previewBasis: reversal.previewBasis };
-      return () => undoTaskCompletion(taskId, body, key.headers(body).headers);
+      return () => undoTaskCompletion(taskId, body);
     }
     if (completion) {
       const body = { baseVersion: version, previewBasis: completion.previewBasis };
-      return () => completeTask(taskId, body, key.headers(body).headers);
+      return () => completeTask(taskId, body);
     }
   }
 
   async function submit() {
-    if (disconnected || readBackPending || recovery.required || pending.current || (!original.current && !ready) || conflict) return;
-    const send = original.current ?? prepareWrite();
+    if (disconnected || !space || uncertain || readBackPending || recovery.required || pending.current || !ready || conflict) return;
+    const send = prepareWrite();
     if (!send) return;
     pending.current = true;
     setBusy(true);
     setError(undefined);
     try {
+      originalSpace.current = space;
       await send();
     } catch (cause) {
-      original.current = cause instanceof TransportError && cause.uncertain ? send : undefined;
       recovery.requireFor(cause);
       setError(cause);
       pending.current = false;
@@ -261,6 +275,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     {error != null && <Feedback error={error}
       retry={readBackPending ? retryReadBack : recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
     <Feedback error={recovery.error} />
+    {observed && <p role="status">{observed}</p>}
     <footer>
       {!isFirstStep && preview.data?.completion && <p className="muted task-completion-footer-note">
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
@@ -271,7 +286,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
       {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
         onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || readBackPending || uncertain || recovery.required}>上一步</button>}
       <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || readBackPending || recovery.required || busy || (!uncertain && !ready) || conflict}>{busy ? '提交中…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+        disabled={disconnected || readBackPending || recovery.required || busy || uncertain || !ready || conflict}>{busy ? '提交中…' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
     </footer>
   </Dialog>;
 }

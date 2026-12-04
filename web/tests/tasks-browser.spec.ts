@@ -436,3 +436,109 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
     focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
 })
+
+test('新建根任务丢响应后核对同名与归属，保留输入并停止原提交', async ({ page, service }) => {
+  const { createGoal, data, mcp } = await goalTestSession(page, service)
+  const { goal: { goal } } = await createGoal({ name: '需求文档交付' })
+  let posted = 0
+  let keyless = false
+  await page.route(service.url + '/api/tasks/root', async route => {
+    posted++
+    keyless = !route.request().headers()['idempotency-key']
+    const response = await route.fetch()
+    if (!response.ok()) throw new Error(await response.text())
+    await route.abort('connectionreset')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '新建任务' })
+  const name = dialog.getByRole('textbox', { name: '名称（必填）' })
+  await name.fill('完成接口清单')
+  const goalOption = dialog.getByRole('checkbox', { name: '需求文档交付', exact: true })
+  await goalOption.check()
+  const scope = dialog.getByRole('textbox', { name: '工作范围与开工条件' })
+  await scope.fill('核对全部接口')
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  const observation = dialog.getByRole('status').filter({ hasText: '找到同名任务' })
+  await observation.waitFor()
+  const current = await data('GET', '/tasks?includeScope=true&goalIds=' + goal.goalId, undefined, mcp, '')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  const afterEscape = {
+    draft: await name.inputValue(), scope: await scope.inputValue(), goal: await goalOption.isChecked(),
+    observed: await observation.isVisible(),
+    mayResubmit: await dialog.getByRole('button', { name: '新建', exact: true }).isEnabled(),
+  }
+  expect(JSON.stringify(afterEscape, null, 2) + '\n').toMatchSnapshot('root-task-kept-on-reopen.json')
+  const popupEvent = page.waitForEvent('popup', { timeout: 5_000 })
+  await observation.getByRole('link').click()
+  const candidatePage = await popupEvent
+  await candidatePage.getByRole('heading', { name: '完成接口清单', exact: true }).waitFor()
+  await candidatePage.close()
+  const observed = {
+    keyless,
+    posted,
+    userMessage: await observation.getByText(/找到同名任务/).textContent(),
+    candidate: await observation.getByRole('link').textContent(),
+    retained: await name.inputValue(),
+    mayResubmit: await dialog.getByRole('button', { name: '新建', exact: true }).isEnabled(),
+    mcpRead: current.items.map((row: { name: string }) => row.name),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }
+  await dialog.getByRole('button', { name: '放弃草稿', exact: true }).click()
+  const discard = page.getByRole('alertdialog')
+  await discard.getByRole('button', { name: '保留草稿', exact: true }).click()
+  const kept = { draft: await name.inputValue(), observed: await observation.isVisible() }
+  await dialog.getByRole('button', { name: '放弃草稿', exact: true }).click()
+  await discard.getByRole('button', { name: '放弃草稿', exact: true }).click()
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  expect(JSON.stringify({ ...observed, kept, discarded: {
+    draft: await name.inputValue(), observed: await observation.isVisible(),
+  } }, null, 2) + '\n').toMatchSnapshot('root-task-keyless-read-back.json')
+})
+
+test('真实创建的 201 缺少任务数据时保留草稿并只读核实', async ({ page, service }) => {
+  const { createGoal, data, mcp } = await goalTestSession(page, service)
+  const { goal: { goal } } = await createGoal({ name: '核实任务回执' })
+  const responses: number[] = []
+  let dispatched = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url() === service.url + '/api/tasks/root') dispatched++
+  })
+  await page.route(service.url + '/api/tasks/root', async route => {
+    const response = await route.fetch()
+    responses.push(response.status())
+    if (!response.ok()) throw new Error(await response.text())
+    await route.fulfill({ response, json: { ...(await response.json()), data: { name: '检查数据' } } })
+  }, { times: 1 })
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '新建任务' })
+  const name = dialog.getByRole('textbox', { name: '名称（必填）' })
+  await name.fill('检查数据')
+  await dialog.getByRole('checkbox', { name: '核实任务回执', exact: true }).check()
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  await Promise.race([
+    dialog.getByRole('status').filter({ hasText: '找到同名任务' }).waitFor(),
+    dialog.waitFor({ state: 'hidden' }),
+  ])
+  const current = await data('GET', '/tasks?goalIds=' + goal.goalId, undefined, mcp, '')
+  const open = await dialog.isVisible()
+  const observed = {
+    responses, open, rows: current.items.map((row: { name: string }) => row.name),
+    observation: await dialog.getByRole('status').filter({ hasText: '找到同名任务' }).count(),
+    input: open ? await name.inputValue() : null,
+    submit: open ? await dialog.getByRole('button', { name: '新建', exact: true }).isEnabled() : null,
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('root-task-malformed-success.json')
+  await dialog.getByRole('button', { name: '用草稿另建', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: '确认另建', exact: true }).click()
+  const review = { input: await name.inputValue(),
+    goal: await dialog.getByRole('checkbox', { name: '核实任务回执', exact: true }).isChecked(), dispatched }
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const after = await data('GET', '/tasks?goalIds=' + goal.goalId, undefined, mcp, '')
+  expect(JSON.stringify({ review, dispatched, rows: after.items.map((row: { name: string }) => row.name) },
+    null, 2) + '\n').toMatchSnapshot('root-task-authorized-separate-create.json')
+})

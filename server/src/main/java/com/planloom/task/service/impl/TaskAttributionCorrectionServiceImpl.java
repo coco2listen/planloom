@@ -15,6 +15,7 @@ import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
 import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO.Outcome;
 import com.planloom.task.service.AttributionCorrectionExecutor;
@@ -55,6 +56,12 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
         List<Task> path = executor.requirePath(id);
         requireVersion(path.getFirst(), request.baseVersion(), false);
         return executor.plan(path, scope, clock.instant()).preview();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TaskAttributionCorrectionSegmentsVO current(long id, LocalDate from, LocalDate to) {
+        return executor.current(id, from, to);
     }
 
     @Override

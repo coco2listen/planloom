@@ -30,11 +30,11 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
   const { data: pending } = useQuery<PendingDeletion | null>({ queryKey: pendingKey(space), enabled: false, meta: { retainOnWorkspaceChange: true } });
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useRef<HTMLButtonElement>(null);
-  const { blocked, busy, confirm, confirmable, deleted, disconnected, error, exists, missing, name, open, outdated,
+  const { blocked, busy, confirm, confirmable, deleted, disconnected, error, observed, missing, name, open, outdated,
     prepare, preparing, preview, readBack, recovery, retryPreview, toggle, uncertain, writing } =
     useRouteDeletionSession({
       target, menu, onDeleted,
-      receipt: {
+      retained: {
         pending,
         read: space => cache.getQueryData<PendingDeletion | null>(pendingKey(space)),
         update: (space, value) => cache.setQueryData(pendingKey(space), value),
@@ -73,9 +73,7 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
       {preparing && <p role="status">正在预览…</p>}
       {error !== undefined && <Feedback error={error} />}
       <Feedback error={recovery.error} />
-      {uncertain && exists !== undefined && <p role="status">{exists
-        ? '当前仍可读取任务。请按原请求重试。'
-        : '当前已找不到任务。请按原请求重试以核实删除结果。'}</p>}
+      {uncertain && observed && <p role="status">{observed.message}</p>}
       {preview && !uncertain && !missing && <DeletionImpact preview={preview.result} name={name} />}
       <footer className="goal-lifecycle-footer goal-deletion-footer">
         {preview?.result.deletable && !error && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
@@ -92,7 +90,7 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
             else void confirm();
           }}>
           {preparing ? '正在预览…' : retryPreview ? '重新预览' : recovery.reading ? '正在读取…' : readBack ? '重新读取'
-            : writing ? '正在删除…' : uncertain ? '按原请求重试' : error ? '重试' : '永久删除'}
+            : writing ? '正在删除…' : error ? '重试' : '永久删除'}
         </Button>}
       </footer>
     </DialogContent>

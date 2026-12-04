@@ -47,6 +47,7 @@ export function registerNoteTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_task_note", {
+    legacyIdempotency: false,
     description: "Save only the user's authorized fact or experience for a task, subtask, or named internal stage. Read the existing note before continuing it, and include text the user wants to retain. The note has no effect on task scope, completion, schedules or long-term rules.",
     inputSchema: z.strictObject({ taskId: id, stageName, kind: taskKind, content }),
     request: ({ taskId, ...body }) => ({

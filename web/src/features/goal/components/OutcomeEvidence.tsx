@@ -130,7 +130,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
   const [draft, setDraft] = useState(() => draftRef?.current ?? draftFrom(condition));
   const [withdrawn, setWithdrawn] = useState<OutcomeCondition>();
   const [attachments, setAttachments] = useState(Boolean(draft.base.evidence || draft.linkUrl || draft.localPath || draft.taskId));
-  const write = useOutcomeEvidenceWrite();
+  const write = useOutcomeEvidenceWrite({ conditionId: condition.conditionId });
   const main = useRef<HTMLTextAreaElement | HTMLHeadingElement>(null);
   const withdrawTrigger = useRef<HTMLButtonElement>(null);
   const editing = mode === 'record';
@@ -165,7 +165,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
       baseVersion: draft.base.version, content: draft.content.trim(), linkUrl: draft.linkUrl.trim() || undefined,
       localPath: draft.localPath.trim() || undefined, taskId: draft.taskId || undefined,
     };
-    if (await write.run(input, headers => write.api.record(condition.conditionId, input, headers))) {
+    if (await write.run(() => write.api.record(condition.conditionId, input), input)) {
       if (draftRef) draftRef.current = undefined;
       onReturn();
       onApplied?.('已记录「' + condition.content + '」的证明');
@@ -174,7 +174,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
 
   async function withdraw() {
     if (!withdrawn?.evidence) return;
-    if (await write.run({ baseVersion: withdrawn.version }, headers => write.api.withdraw(condition.conditionId, withdrawn.version, headers))) {
+    if (await write.run(() => write.api.withdraw(condition.conditionId, withdrawn.version))) {
       if (draftRef) draftRef.current = undefined;
       onReturn();
       onApplied?.('已撤回「' + condition.content + '」的证明');
@@ -188,12 +188,12 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
     write.resetError();
   }
 
-  const blocked = write.pending || write.disconnected || write.readRequired;
+  const blocked = write.pending || write.disconnected || write.frozen || write.readRequired;
   const error = <OutcomeEvidenceWriteFeedback write={write} />;
   const withdrawDetails = withdrawn?.evidence && <EvidenceWithdrawalDetails condition={withdrawn} evidence={withdrawn.evidence}
     phase={phase} milestone={milestone} />;
   const withdrawButton = <Button variant="destructive" size="sm" disabled={blocked || write.versionConflict}
-    type="button" onClick={() => void withdraw()}>{write.pending ? '正在撤回…' : write.retry ? '按原请求重试' : '撤回证明'}</Button>;
+    type="button" onClick={() => void withdraw()}>{write.pending ? '正在撤回…' : '撤回证明'}</Button>;
 
   return <>
     <header className="goal-evidence-title">
@@ -222,8 +222,9 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
       </div> : error}
       <footer className="goal-evidence-footer">
         <Button variant="outline" size="sm" disabled={write.pending} type="button" onClick={leave}>{phase ? '返回' : '取消'}</Button>
+        {write.observed && <Button variant="outline" size="sm" type="button" onClick={() => resolveConflict(true)}>继续编辑</Button>}
         <Button size="sm" type="submit" disabled={blocked || write.versionConflict || !draft.content.trim()}>
-          {write.pending ? '正在保存…' : write.retry ? '按原请求重试' : '保存证明'}
+          {write.pending ? '正在保存…' : '保存证明'}
         </Button>
       </footer>
     </form> : withdrawingInPhase ? <>
@@ -363,6 +364,7 @@ export function OutcomeEvidenceWriteFeedback({ write }: { write: ReturnType<type
   return <>
     <Feedback error={write.failure} />
     <Feedback error={write.recovery.error} />
+    {write.observed && <p role="status">{write.observed}</p>}
     {write.disconnected && <Feedback>连接并核对规划空间后可继续保存。</Feedback>}
     {write.readRequired && <Button variant="outline" size="sm" type="button" disabled={write.recovery.reading}
       onClick={() => void write.recovery.read()}>{write.recovery.reading ? '正在读回…' : '读取最新结果'}</Button>}

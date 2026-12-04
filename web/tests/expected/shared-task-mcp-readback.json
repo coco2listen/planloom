@@ -19,10 +19,17 @@
     "requests": [
       [
         "PUT",
+        "/api/tasks/{taskId}/attributions",
         200
       ],
       [
         "GET",
+        "/api/tasks/{taskId}",
+        200
+      ],
+      [
+        "GET",
+        "/api/history/TASK/{taskId}",
         200
       ]
     ]
@@ -47,10 +54,17 @@
     "requests": [
       [
         "PUT",
+        "/api/tasks/{taskId}/attributions",
         200
       ],
       [
         "GET",
+        "/api/tasks/{taskId}",
+        200
+      ],
+      [
+        "GET",
+        "/api/history/TASK/{taskId}",
         200
       ]
     ]

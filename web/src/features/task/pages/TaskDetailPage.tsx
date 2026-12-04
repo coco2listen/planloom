@@ -11,7 +11,8 @@ import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type Re
 import { Feedback } from '../../../components/common/Feedback';
 import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace } from '../../../lib/editorDraft';
+import { readEntityHistory } from '../../audit/api/history';
 import { goalStatuses, milestoneStatuses, phaseStatuses, priorities } from '../../goal/types/goal';
 import { quickFeedbackLabels, statusLabels } from '../../execution/types/execution';
 import { displayDuration, displayWeekday } from '../../../lib/business-time';
@@ -128,12 +129,21 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
   const [moreOpen, setMoreOpen] = useState(false);
   const [deletionOpen, setDeletionOpen] = useState(false);
   const moreTrigger = useRef<HTMLButtonElement>(null);
-  const actionKey = useIdempotencyKey();
+  const { workspace } = useContext(WorkspaceAdmissionContext);
+  const originalSpace = useRef<string>(undefined);
   const executionHeading = useRef<HTMLHeadingElement>(null);
   const completionTrigger = useRef<HTMLButtonElement>(null);
-  const recovery = useWriteReadBack(readLatest);
+  const [observed, setObserved] = useState<string>();
+  const recovery = useWriteReadBack(async () => {
+    if (!originalSpace.current) throw new Error('无法核实原规划空间。');
+    await checkEditorPlanningSpace(originalSpace.current);
+    const latest = await readLatest();
+    await readEntityHistory('TASK', task.taskId);
+    await checkEditorPlanningSpace(originalSpace.current);
+    setObserved('当前状态为' + (latest.task.archivedAt ? '已归档' : taskStatuses[latest.task.status])
+      + '，版本 ' + latest.task.version + '。原请求结果仍待核实。');
+  }, { autoRead: true });
   const uncertain = isUncertainWrite(message);
-  const original = useRef<{ action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE'; baseVersion: number }>(undefined);
   const showDeletion = task.allowedActions.includes('DELETE') || task.blockedActions.some(item => item.action === 'DELETE');
   const transitionBlocked = disconnected || submitting !== undefined || uncertain;
 
@@ -142,19 +152,15 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
     (action === 'DELETE' ? showDeletion : task.allowedActions.includes(action)));
 
   async function transition(action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE') {
-    if (disconnected || recovery.required || active.current) return;
-    const payload = original.current ?? { action, baseVersion: task.version };
+    if (disconnected || !workspace || uncertain || recovery.required || active.current) return;
     active.current = true;
     setSubmitting(action);
     setMessage(undefined);
     try {
-      await transitionTask(task.taskId, payload.action, payload.baseVersion, actionKey.headers(payload).headers);
-      original.current = undefined;
-      actionKey.clear();
+      originalSpace.current = workspace.path;
+      await transitionTask(task.taskId, action, task.version);
     } catch (error) {
-      original.current = isUncertainWrite(error) ? payload : undefined;
       recovery.requireFor(error);
-      if (!original.current) actionKey.clear();
       setMessage(error);
     } finally {
       await refresh();
@@ -231,9 +237,11 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
     {message != null && <Feedback error={message}
       retry={recovery.required ? () => void recovery.read() : undefined} />}
     <Feedback error={recovery.error} />
-    {uncertain && original.current && <button type="button" className="button-secondary"
-      disabled={disconnected || recovery.required || submitting !== undefined}
-      onClick={() => { if (original.current) void transition(original.current.action); }}>按原请求重试</button>}
+    {uncertain && observed && <div role="status">
+      <p>{observed} 若仍需修改，请按当前可用操作继续。</p>
+      <button type="button" className="button-secondary"
+        onClick={() => { setObserved(undefined); setMessage(undefined); recovery.clear(); }}>返回当前任务</button>
+    </div>}
     <div className="task-detail-grid">
       <div className="task-detail-main">
         <TaskAttributionProposals changes={data.pendingChanges} refresh={refresh} fallbackFocus={() => executionHeading.current?.focus()} />
@@ -257,7 +265,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             </dl>
           </details> : null}
         </section>
-        <NotesSection path={taskNotesPath(task.taskId)} label="任务备注" scopeLabel="任务" stages
+        <NotesSection path={taskNotesPath(task.taskId)} label="任务备注" scopeLabel="任务" stages keepUnverified
           kinds={['FACT', 'EXPERIENCE']} read={signal => getTaskNotes(task.taskId, signal)}
           save={(target, content) => saveTaskNote(task.taskId, target, content)} />
         <TaskRelations data={data} />

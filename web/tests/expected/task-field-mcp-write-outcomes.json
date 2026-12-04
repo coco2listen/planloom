@@ -4,7 +4,10 @@
     "outcome": "APPLIED",
     "value": 45,
     "sent": [
-      "PATCH"
+      {
+        "method": "PATCH",
+        "key": false
+      }
     ]
   },
   "rejected": {
@@ -12,7 +15,10 @@
     "code": "ACTIVITY_TAG_UNAVAILABLE",
     "writeOutcome": "REJECTED",
     "sent": [
-      "PATCH"
+      {
+        "method": "PATCH",
+        "key": false
+      }
     ]
   },
   "notExecuted": {
@@ -26,7 +32,10 @@
     "code": "MCP_TOKEN_INVALID",
     "writeOutcome": "NOT_EXECUTED",
     "sent": [
-      "PATCH"
+      {
+        "method": "PATCH",
+        "key": false
+      }
     ]
   },
   "lost": {
@@ -38,11 +47,25 @@
       "fields": {
         "estimatedMinutes": 80
       },
-      "version": 2
+      "version": 2,
+      "channels": [
+        "MCP",
+        "MCP"
+      ]
     },
     "sent": [
-      "PATCH",
-      "GET"
+      {
+        "method": "PATCH",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   },
   "webValueAfterLost": 80,
@@ -55,11 +78,25 @@
       "fields": {
         "estimatedMinutes": 90
       },
-      "version": 3
+      "version": 3,
+      "channels": [
+        "MCP",
+        "MCP"
+      ]
     },
     "sent": [
-      "PATCH",
-      "GET"
+      {
+        "method": "PATCH",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   },
   "incomplete": {
@@ -71,11 +108,25 @@
       "fields": {
         "estimatedMinutes": 95
       },
-      "version": 4
+      "version": 4,
+      "channels": [
+        "MCP",
+        "MCP"
+      ]
     },
     "sent": [
-      "PATCH",
-      "GET"
+      {
+        "method": "PATCH",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   },
   "busy": {
@@ -87,11 +138,25 @@
       "fields": {
         "estimatedMinutes": 95
       },
-      "version": 4
+      "version": 4,
+      "channels": [
+        "MCP",
+        "MCP"
+      ]
     },
     "sent": [
-      "PATCH",
-      "GET"
+      {
+        "method": "PATCH",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   },
   "webValueAfterBusy": 95,
@@ -105,20 +170,40 @@
       "fields": {
         "waitingFor": null
       },
-      "version": 6
+      "version": 6,
+      "channels": [
+        "MCP",
+        "MCP"
+      ]
     },
     "sent": [
-      "PATCH",
-      "GET"
+      {
+        "method": "PATCH",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   },
   "afterWaitClear": null,
   "readOnly": {
     "error": false,
-    "data": null,
+    "items": [],
     "sent": [
-      "POST",
-      "POST"
+      {
+        "method": "GET",
+        "key": false
+      },
+      {
+        "method": "GET",
+        "key": false
+      }
     ]
   }
 }

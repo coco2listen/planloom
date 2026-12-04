@@ -1,3 +1,6 @@
+import { readEntityHistory } from '../../audit/api/history';
+import type { DecisionList } from '../../decision/types/decision';
+import type { RuleList } from '../../rule/types/rule';
 import { ProblemError, request } from '../../../lib/http';
 import { getPlanningSpace } from '../../setup/api/setup';
 import type { TaskDetail } from '../../task/types/task';
@@ -69,21 +72,63 @@ export function routeDeletion(goalId?: string) {
       : detail.milestones.find(milestone => milestone.milestoneId === target.id);
   }
 
-  async function targetExists(target: DeletionTarget, space: string) {
-    await requireSameSpace(space);
-    try {
-      return Boolean(await readTarget(target));
-    } catch (error) {
-      if (error instanceof ProblemError && (error.status === 404 || error.status === 410)) return false;
-      throw error;
+  async function observe(target: DeletionTarget, prepared: Awaited<ReturnType<typeof preview>>) {
+    await requireSameSpace(prepared.space);
+    const readMissing = async <T>(read: () => Promise<T>) => {
+      try {
+        return { value: await read(), deleted: false };
+      } catch (error) {
+        if (error instanceof ProblemError && (error.status === 404 || error.status === 410)) {
+          return { value: undefined, deleted: error.status === 410 };
+        }
+        throw error;
+      }
+    };
+    const historyType = target.kind === 'task' ? 'TASK' : 'GOAL';
+    const historyId = goalId ?? target.id;
+    const [detail, history] = await Promise.all([
+      readMissing(() => readTarget(target)),
+      readMissing(() => readEntityHistory(historyType, historyId)),
+    ]);
+    const recorded = detail.deleted || (history.deleted && historyId === target.id)
+      || history.value?.items.some(item => item.deletion === 'PERMANENT' && item.subject.id === target.id);
+    const status = detail.value ? '当前仍可读取对象（版本 ' + detail.value.version + '）。'
+      : recorded ? '该对象已有删除记录。' : '当前查询未找到对象或其删除记录。';
+
+    let related = '';
+    if (target.kind === 'goal' && !detail.value) {
+      const shared = prepared.result.sharedTaskAttributions ?? [];
+      const ruleIds = new Set([...prepared.result.rulesToDisable ?? [], ...prepared.result.rulesWithReducedScope ?? []]
+        .map(row => row.id));
+      const removed = new Set([target.id, ...[prepared.result.phases, prepared.result.milestones,
+        prepared.result.exclusiveTasksToDelete].flatMap(items => items?.map(row => row.id) ?? [])]);
+      const [tasks, rules, decisions] = await Promise.all([
+        Promise.all(shared.map(row => readMissing(() => request<TaskDetail>('/api/tasks/' + row.task.id)))),
+        request<RuleList>('/api/rules?includeDisabled=true'),
+        request<DecisionList>('/api/decisions'),
+      ]);
+      const verifiedTasks = tasks.filter((row, index) => {
+        const detail = row.value?.data.data;
+        if (!detail) return false;
+        const expected = new Set(shared[index]!.remainingGoals.map(goal => goal.id));
+        return detail.attributions.length === expected.size && detail.attributions.every(path => expected.has(path.goal.id));
+      }).length;
+      const remainingRules = rules.data.data.items.filter(rule => ruleIds.has(rule.ruleId)
+        && rule.scope.goals.some(row => row.goal.id === target.id)).length;
+      const remainingDecisions = decisions.data.data.items.filter(decision =>
+        decision.links.some(link => removed.has(link.id))).length;
+      related = '共享任务当前归属与预览匹配 ' + verifiedTasks + '/' + shared.length
+        + ' 项，仍引用此目标的受影响规则 ' + remainingRules + ' 项，仍引用预览删除对象的决策 ' + remainingDecisions + ' 项。';
     }
+    await requireSameSpace(prepared.space);
+    return { present: Boolean(detail.value), message: status + related + '原请求结果仍待核实。' };
   }
 
-  async function remove(target: DeletionTarget, version: number, basis: string, space: string, headers: HeadersInit) {
+  async function remove(target: DeletionTarget, version: number, basis: string, space: string) {
     await requireSameSpace(space);
     const parameters = new URLSearchParams({ baseVersion: String(version), previewBasis: basis });
-    await request<null>(path(target) + '?' + parameters, { method: 'DELETE', headers });
+    await request<null>(path(target) + '?' + parameters, { method: 'DELETE' });
   }
 
-  return { preview, remove, targetExists };
+  return { preview, remove, observe };
 }

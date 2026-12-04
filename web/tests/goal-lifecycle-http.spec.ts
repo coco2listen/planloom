@@ -167,10 +167,10 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
     const data = { baseVersion: index + 3 }
     const checks = await Promise.all([
       send('POST', path, data, invalidToken), send('POST', path, data, missingCsrf),
-      send('POST', path, data, mcp), send('POST', path, data, {}), send('POST', path, data, web, ''),
+      send('POST', path, data, mcp), send('POST', path, data, {}), send('POST', path, { baseVersion: 0 }, web, ''),
       send('POST', path, { ...data, previewBasis }, web),
     ])
-    const response = await send('POST', path, data)
+    const response = await send('POST', path, data, web, '')
     archives.push([checks.map(summary), state(response)])
   }
   const completeFixture = (await send('POST', '/goals', { name: '已完成的目标' }, mcp)).body.data.goal.goal

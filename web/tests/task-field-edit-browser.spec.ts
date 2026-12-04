@@ -30,7 +30,7 @@ test('Web 与 stdio MCP 显式修改同一任务字段并记录两个来源', as
     const response = await sent
     await dialog.waitFor({ state: 'hidden' })
 
-    const args = { taskId, requestId: 'f7429c02-bcf0-4e74-8eb9-d0d87b97ee51', estimatedMinutes: 60 }
+    const args = { taskId, estimatedMinutes: 60 }
     const edited = await client.callTool({ name: 'update_task', arguments: args })
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
     const estimate = page.locator('.task-detail-investment').getByText('1 小时', { exact: true })
@@ -39,7 +39,7 @@ test('Web 与 stdio MCP 显式修改同一任务字段并记录两个来源', as
     const history = await data('GET', '/history/TASK/' + taskId)
     expect(JSON.stringify({
       initial: (initial.structuredContent as TaskDetail).task.estimatedMinutes,
-      web: { status: response.status(), payload: response.request().postDataJSON() },
+      web: { status: response.status(), payload: response.request().postDataJSON(), keyless: !response.request().headers()['idempotency-key'] },
       mcp: { outcome: edited.structuredContent?.outcome, minutes: (edited.structuredContent?.data as TaskView)?.estimatedMinutes },
       readBack: (current.structuredContent as TaskDetail).task.estimatedMinutes,
       webReadBack: await estimate.innerText(),
@@ -52,18 +52,19 @@ test('Web 与 stdio MCP 显式修改同一任务字段并记录两个来源', as
     await afterAgent.getByLabel('预计耗时（分钟）').fill('80')
     await afterAgent.getByRole('button', { name: '保存', exact: true }).click()
     await afterAgent.waitFor({ state: 'hidden' })
-    const replay = await client.callTool({ name: 'update_task', arguments: args })
+    const independent = await client.callTool({ name: 'update_task', arguments: args })
     const latest = await client.callTool({ name: 'get_task_detail', arguments: { taskId } })
     const following = await data('GET', '/history/TASK/' + taskId)
     expect(JSON.stringify({
-      receipt: replay.structuredContent?.operationId === history.items[0].operationId,
-      status: replay.structuredContent?.outcome,
-      replayTaskMinutes: (replay.structuredContent?.data as TaskView)?.estimatedMinutes,
+      newOperation: independent.structuredContent?.operationId === following.items[0].operationId
+        && independent.structuredContent?.operationId !== history.items[0].operationId,
+      status: independent.structuredContent?.outcome,
+      independentTaskMinutes: (independent.structuredContent?.data as TaskView)?.estimatedMinutes,
       latest: (latest.structuredContent as TaskDetail).task.estimatedMinutes,
       history: following.items.slice(0, 3).map((entry: EstimateHistory) => [
         entry.channel, ...entry.changes.map(change => [change.oldValue?.integer, change.newValue?.integer]),
       ]),
-    }, null, 2) + '\n').toMatchSnapshot('task-field-edit-mcp-replay.json')
+    }, null, 2) + '\n').toMatchSnapshot('task-field-edit-mcp-independent.json')
   } finally {
     await client.close()
   }
@@ -238,7 +239,7 @@ test('任务属性写入响应丢失或缺字段后读回事实，用户仍可�
       reached, other, dropped, overflow,
       final: await read(),
       sends: writes.map(write => write.body),
-      distinctKeys: new Set(writes.map(write => write.key)).size,
+      keyless: writes.every(write => write.key === undefined),
       history: history.items.slice(0, 4).map((entry: EstimateHistory) =>
         [entry.channel, entry.changes.find(change => change.field === 'ESTIMATED_MINUTES')?.newValue?.integer ?? null]),
     }, null, 2) + '\n').toMatchSnapshot('task-field-unknown-write.json')
@@ -251,13 +252,13 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
   const { createTask, data } = await goalTestSession(page, service)
   const taskId = await createTask({ name: '读取事务结果', estimatedMinutes: 40 })
   const path = '/tasks/' + taskId
-  const requests: string[] = []
+  const requests: { method: string; key: boolean }[] = []
   let fault: 'lost' | 'malformed' | 'incomplete' | undefined
-  let dropFirstReceipt = false
+  let dropFirstPlanRead = false
   const proxy = createServer(async (request, response) => {
     try {
       const method = request.method!
-      requests.push(method)
+      requests.push({ method, key: Boolean(request.headers['idempotency-key']) })
       const body = []
       for await (const chunk of request) body.push(chunk)
       const headers = new Headers()
@@ -271,8 +272,8 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
         body: method === 'GET' ? undefined : Buffer.concat(body),
       })
       const text = await upstream.text()
-      if ((method === 'PATCH' && fault === 'lost') || (method === 'POST' && dropFirstReceipt)) {
-        dropFirstReceipt = false
+      if ((method === 'PATCH' && fault === 'lost') || (method === 'GET' && request.url?.includes('/plan-versions') && dropFirstPlanRead)) {
+        dropFirstPlanRead = false
         request.socket.destroy()
         return
       }
@@ -303,7 +304,13 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
       const before = requests.length
       const result = await client.callTool({ name: 'update_task', arguments: { taskId, ...fields } })
       const { code, data, outcome, readBack, writeOutcome, causeCode } = result.structuredContent ?? {}
-      return { error: result.isError ?? false, code, outcome, writeOutcome, causeCode, readBack,
+      return { error: result.isError ?? false, code, outcome, writeOutcome, causeCode, readBack: readBack ? {
+        ...(readBack as { goalReached: boolean; version?: number }),
+        fields: Object.fromEntries(Object.entries((readBack as { fields: Record<string, unknown> }).fields)
+          .filter(([field]) => field !== 'history')),
+        channels: (readBack as { fields: { history?: { items: { channel: string }[] } } }).fields.history?.items.slice(0, 2)
+          .map(row => row.channel),
+      } : undefined,
         value: (data as TaskView | undefined)?.estimatedMinutes, sent: requests.slice(before) }
     }
     const mcpApplied = await call({ estimatedMinutes: 45 })
@@ -342,13 +349,11 @@ test('stdio MCP 用业务读回区分四种写入结果，未知写入仅发一�
     const afterWaitClear = (await data('GET', path) as TaskDetail).task.waitingFor ?? null
     fault = undefined
 
-    const beforeReceipt = requests.length
-    dropFirstReceipt = true
-    const receipt = await client.callTool({
-      name: 'get_create_day_plan_result',
-      arguments: { businessDate: '2026-11-20', requestId: '2cc88ad0-9140-48ae-95ce-198eaa0e0783', items: [] },
-    })
-    const readOnly = { error: receipt.isError ?? false, data: receipt.structuredContent?.data, sent: requests.slice(beforeReceipt) }
+    const beforeRead = requests.length
+    dropFirstPlanRead = true
+    const planHistory = await client.callTool({ name: 'list_plan_versions', arguments: { businessDate: '2026-11-20' } })
+    const readOnly = { error: planHistory.isError ?? false, items: planHistory.structuredContent?.items,
+      sent: requests.slice(beforeRead) }
     expect(JSON.stringify({
       mcpApplied, rejected, notExecuted, authentication, lost, webValueAfterLost, malformed, incomplete, busy, webValueAfterBusy,
       beforeWaitClear, lostWaitClear, afterWaitClear, readOnly,

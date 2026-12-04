@@ -54,7 +54,7 @@ public class GoalLifecycleController {
     @PostMapping("/goals/{goalId}/pause")
     public ResponseEntity<Result<GoalWriteOutcomeVO>> pauseGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -74,7 +74,7 @@ public class GoalLifecycleController {
     @PostMapping("/goals/{goalId}/resume")
     public ResponseEntity<Result<GoalWriteOutcomeVO>> resumeGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -94,7 +94,7 @@ public class GoalLifecycleController {
     @PostMapping("/goals/{goalId}/cancel")
     public ResponseEntity<Result<GoalWriteOutcomeVO>> cancelGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -114,7 +114,7 @@ public class GoalLifecycleController {
     @PostMapping("/milestones/{milestoneId}/pause")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> pauseMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -134,7 +134,7 @@ public class GoalLifecycleController {
     @PostMapping("/milestones/{milestoneId}/resume")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> resumeMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -154,7 +154,7 @@ public class GoalLifecycleController {
     @PostMapping("/milestones/{milestoneId}/cancel")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> cancelMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody MajorActionDTO input,
         HttpServletRequest request) {
         boolean mcp = SecurityConfig.isMcp(request);
@@ -165,7 +165,7 @@ public class GoalLifecycleController {
     @PostMapping("/goals/{goalId}/archive")
     public Result<GoalHeaderVO> archiveGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
         return Result.success(lifecycle.archive(GoalChangeSupport.id(goalId), true, input, key));
     }
@@ -174,7 +174,7 @@ public class GoalLifecycleController {
     @PostMapping("/goals/{goalId}/unarchive")
     public Result<GoalHeaderVO> unarchiveGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
         return Result.success(lifecycle.archive(GoalChangeSupport.id(goalId), false, input, key));
     }

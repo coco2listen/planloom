@@ -24,6 +24,7 @@ import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.enums.TaskStatusFilter;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
@@ -108,7 +109,7 @@ public class TaskController {
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateTaskDTO request) {
 
         return Result.success(tasks.create(request, key));
@@ -127,7 +128,7 @@ public class TaskController {
     @PostMapping("/tasks/root")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createRootTask(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateRootTaskDTO request) {
 
         return Result.success(tasks.createRoot(request, key));
@@ -240,7 +241,7 @@ public class TaskController {
     @PatchMapping("/tasks/{taskId}")
     public ResponseEntity<Result<TaskVO>> updateTask(
         @PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDTO request) {
 
         Receipt<TaskVO> receipt = tasks.update(taskId(taskId), request, key);
@@ -258,11 +259,11 @@ public class TaskController {
      * @throws BusinessException 字段锁定或写入请求不合法
      */
     @Operation(summary = "修改任务属性与执行详情",
-        description = "Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled. After an inconclusive response, Web reads the task and retains outstanding changes. A further save requires user action and a fresh key.")
+        description = "Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled. After an inconclusive response, Web reads the task and retains outstanding changes. A further save is an independent operation authorized by the user after reading the current task.")
     @PatchMapping("/tasks/{taskId}/details")
     public ResponseEntity<Result<TaskVO>> updateTaskDetails(
         @PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDetailsDTO request) {
 
         Receipt<TaskVO> receipt = tasks.updateDetails(taskId(taskId), request, key);
@@ -284,7 +285,7 @@ public class TaskController {
         description = "MCP only. Read the task detail for the current paths and baseVersion before replacing the full set of root task attributions. Retain at least one goal. Updates effective goal periods for additions and removals and preserves historical investment.")
     @PutMapping("/tasks/{taskId}/attributions")
     public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskAttributionsDTO request) {
 
         return Result.success(tasks.updateAttributions(taskId(taskId), request, key));
@@ -304,7 +305,7 @@ public class TaskController {
     @Operation(summary = "暂停任务")
     @PostMapping("/tasks/{taskId}/pause")
     public Result<TaskVO> pauseTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input, key,
             SecurityConfig.isMcp(request)));
@@ -324,7 +325,7 @@ public class TaskController {
     @Operation(summary = "恢复任务")
     @PostMapping("/tasks/{taskId}/resume")
     public Result<TaskVO> resumeTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.RESUME, input, key,
             SecurityConfig.isMcp(request)));
@@ -344,7 +345,7 @@ public class TaskController {
     @Operation(summary = "取消任务")
     @PostMapping("/tasks/{taskId}/cancel")
     public Result<TaskVO> cancelTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input, key,
             SecurityConfig.isMcp(request)));
@@ -364,7 +365,7 @@ public class TaskController {
     @Operation(summary = "从已取消恢复任务")
     @PostMapping("/tasks/{taskId}/restore")
     public Result<TaskVO> restoreTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
         return Result.success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input, key,
             SecurityConfig.isMcp(request)));
@@ -387,6 +388,23 @@ public class TaskController {
     }
 
     /**
+     * @param taskId 任务标识
+     * @param dateFrom 首个业务日期
+     * @param dateTo 最后一个业务日期
+     * @return 更正范围内时段的现有物化目标
+     */
+    @Operation(summary = "读取更正范围内时段的当前统计归属",
+        description = "Web only. Reads the current materialized goal membership of this task's execution segments in the inclusive correction range. Running and voided segments are included with their state but are not counted as investment. History must be read separately.")
+    @GetMapping("/tasks/{taskId}/attribution-corrections")
+    public Result<TaskAttributionCorrectionSegmentsVO> listTaskAttributionCorrectionSegments(
+        @PathVariable String taskId,
+        @RequestParam LocalDate dateFrom,
+        @RequestParam LocalDate dateTo) {
+
+        return Result.success(attributionCorrections.current(taskId(taskId), dateFrom, dateTo));
+    }
+
+    /**
      * 确认历史归属更正或提交待确认变更。
      *
      * @param taskId 任务标识
@@ -401,7 +419,7 @@ public class TaskController {
     @PostMapping("/tasks/{taskId}/attribution-corrections")
     public ResponseEntity<Result<TaskAttributionWriteOutcomeVO>> correctTaskAttributionHistory(
         @PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CorrectTaskAttributionDTO input,
         HttpServletRequest request) {
 
@@ -432,7 +450,7 @@ public class TaskController {
     @Operation(summary = "确认任务完成")
     @PostMapping("/tasks/{taskId}/complete")
     public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO request) {
         return Result.success(completion.complete(taskId(taskId), request, key));
     }
@@ -458,7 +476,7 @@ public class TaskController {
     @Operation(summary = "撤销任务完成")
     @PostMapping("/tasks/{taskId}/undo-completion")
     public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO request) {
         return Result.success(completion.undo(taskId(taskId), request, key));
     }
@@ -472,7 +490,7 @@ public class TaskController {
     @Operation(summary = "归档任务")
     @PostMapping("/tasks/{taskId}/archive")
     public Result<TaskVO> archiveTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(completion.setArchived(taskId(taskId), request, key, true));
     }
@@ -486,7 +504,7 @@ public class TaskController {
     @Operation(summary = "取消归档任务")
     @PostMapping("/tasks/{taskId}/unarchive")
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(completion.setArchived(taskId(taskId), request, key, false));
     }

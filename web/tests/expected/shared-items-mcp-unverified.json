@@ -97,32 +97,38 @@
     [
       "POST",
       "/api/item-collections",
-      201
+      201,
+      false
     ],
     [
       "GET",
       "/api/item-collections?taskId=<来源任务>",
-      200
+      200,
+      false
     ],
     [
       "POST",
       "/api/item-collections/<集合>/items",
-      201
+      201,
+      false
     ],
     [
       "GET",
       "/api/item-collections/<集合>",
-      200
+      200,
+      false
     ],
     [
       "POST",
       "/api/item-collections/<集合>/items/<条目>/processing-records",
-      201
+      201,
+      false
     ],
     [
       "GET",
       "/api/item-collections/<集合>/items/<条目>/processing-records?taskId=<来源任务>",
-      200
+      200,
+      false
     ]
   ]
 }

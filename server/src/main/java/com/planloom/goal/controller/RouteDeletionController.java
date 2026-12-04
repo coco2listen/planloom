@@ -69,7 +69,7 @@ public class RouteDeletionController {
     public Result<Void> deletePhase(
         @PathVariable @Pattern(regexp = ID_PATTERN) String phaseId,
         @Valid @ModelAttribute PreviewedActionDTO input,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
 
         deletion.deletePhase(GoalChangeSupport.id(phaseId), input, key);
         return Result.success(null);
@@ -86,7 +86,7 @@ public class RouteDeletionController {
     public Result<Void> deleteMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
         @Valid @ModelAttribute PreviewedActionDTO input,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key) {
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
 
         deletion.deleteMilestone(GoalChangeSupport.id(milestoneId), input, key);
         return Result.success(null);

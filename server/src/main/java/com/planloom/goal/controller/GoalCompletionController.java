@@ -60,7 +60,7 @@ public class GoalCompletionController {
     @PostMapping("/goals/{goalId}/complete")
     public Result<GoalHeaderVO> completeGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO input) {
 
         return Result.success(completion.complete(GoalChangeSupport.id(goalId), input, key));
@@ -77,7 +77,7 @@ public class GoalCompletionController {
     @PostMapping("/goals/{goalId}/undo-completion")
     public Result<GoalHeaderVO> undoGoalCompletion(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
         return Result.success(completion.undo(GoalChangeSupport.id(goalId), input, key));

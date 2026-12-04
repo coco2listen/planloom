@@ -121,13 +121,12 @@ test('里程碑按最新日期生成延期审批，历史保留提前与批准�
     const advance = await call('update_milestone', { milestoneId, baseVersion: first.version, expectedDate: '2026-12-10' })
     const args = {
       milestoneId, baseVersion: first.version, expectedDate: '2026-12-15',
-      requestId: 'dfb19744-d07e-4d63-a540-fc84422b9625',
     }
     const proposed = await call('update_milestone', args)
     const pending = proposed.pendingChange
     const before = await data('GET', '/goals/' + goalId)
     const confirmed = await request('POST', '/pending-changes/' + pending.pendingChangeId + '/confirm')
-    const replay = await call('update_milestone', args)
+    const final = await call('get_pending_change', { pendingChangeId: pending.pendingChangeId })
     const after = await data('GET', '/goals/' + goalId)
     const history = await data('GET', '/history/GOAL/' + goalId)
     return {
@@ -135,8 +134,7 @@ test('里程碑按最新日期生成延期审批，历史保留提前与批准�
       proposed: [proposed.outcome, pending.changeType, pending.milestonePostpone.fromDate, pending.milestonePostpone.toDate],
       before: before.milestones[0].expectedDate,
       confirmed: [confirmed.status, confirmed.body.data?.status], after: after.milestones[0].expectedDate,
-      replay: [Boolean(proposed.operationId) && proposed.operationId === replay.operationId,
-        pending.pendingChangeId === replay.pendingChange.pendingChangeId],
+      final: [final.status, final.pendingChangeId === pending.pendingChangeId],
       history: history.items.map((entry: { channel: string; changes: { field: string; oldValue: unknown; newValue: unknown }[] }) =>
         [entry.channel, ...entry.changes.filter(field => field.field === 'EXPECTED_DATE').map(field => [field.oldValue, field.newValue])]),
     }

@@ -22,11 +22,11 @@
 
 ## 任务详情
 
-`/tasks/$taskId` 的任务备注可按任务本身或具名内部阶段填写，子任务打开自己的详情页。已存备注在离开正文输入时自动保存。单次执行备注仍在对应的执行详情中修改。
+`/tasks/$taskId` 的任务备注可按任务本身或具名内部阶段填写，子任务打开自己的详情页。已存备注在离开正文输入时自动保存。写入响应丢失后，核对所选对象、阶段和用途的当前正文，保留原输入。单次执行备注在对应的执行详情中修改。
 
 ## Goals
 
-`/goals` 与 `/goals/$goalId` 由 [`goal`](../../../web/src/features/goal/pages) 提供。详情依赖 `pendingchange` 审核提议、`audit` 查看变更历史和 `task` 展示关联任务。首次空列表可打开 `/settings?category=ai` 安装 AI 集成。见[目标规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-redesign/spec.md)与[关联任务规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-planning-and-goal-detail/spec.md)。
+`/goals` 与 `/goals/$goalId` 由 [`goal`](../../../web/src/features/goal/pages) 提供。详情依赖 `pendingchange` 审核提议、`audit` 查看变更历史和 `task` 展示关联任务。写入待核实时读取原规划空间的状态、事件和版本。新操作从当前状态重新进入，重大操作沿用原有影响预览和确认。首次空列表可打开 `/settings?category=ai` 安装 AI 集成。见[目标规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-redesign/spec.md)与[关联任务规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-planning-and-goal-detail/spec.md)。
 
 ## Tasks
 

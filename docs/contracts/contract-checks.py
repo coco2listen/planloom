@@ -31,7 +31,22 @@ WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceR
                         'recordTaskLearningCompletion', 'appendReviewRound', 'endReviewSequence'}
 
 # 已迁移写入保留可选旧键。分批更新各自的名单。
-OPTIONAL_IDEMPOTENCY_GOAL_TASK = set()
+OPTIONAL_IDEMPOTENCY_GOAL_TASK = {
+    'updateGoal', 'deleteGoal', 'createGoal',
+    'pauseGoal', 'resumeGoal', 'cancelGoal',
+    'completeGoal', 'undoGoalCompletion', 'archiveGoal',
+    'unarchiveGoal', 'createPhase', 'updatePhase',
+    'deletePhase', 'updatePhaseInfo', 'switchPhase',
+    'changeGoalRoute', 'createMilestone', 'updateMilestone',
+    'deleteMilestone', 'updateMilestoneInfo', 'pauseMilestone',
+    'resumeMilestone', 'cancelMilestone', 'achieveMilestone',
+    'undoMilestoneAchievement', 'recordOutcomeEvidence', 'withdrawOutcomeEvidence',
+    'updateTask', 'deleteTask', 'createTask',
+    'createRootTask', 'updateTaskDetails', 'updateTaskAttributions',
+    'pauseTask', 'resumeTask', 'cancelTask',
+    'restoreTask', 'completeTask', 'undoTaskCompletion',
+    'archiveTask', 'unarchiveTask', 'correctTaskAttributionHistory',
+}
 
 # 日计划、执行与复习（#76）。
 OPTIONAL_IDEMPOTENCY_DAY_EXECUTION_REVIEW = set()

@@ -767,6 +767,74 @@ test('历史归属更正重校验时段，顺序重放并保留未选归属与�
   expect(JSON.stringify(observation, null, 2) + '\n').toMatchSnapshot('task-attribution-correction.json')
 })
 
+test('更正写入丢响应后显示指定时段后来归属，保留原范围且不重发', async ({ page, service }, info) => {
+  const { read, send, task, publish } = await session(page, service)
+  const goals = []
+  for (const name of ['核对更正前', '核对更正后', '后来更正到']) {
+    const result = await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name }, true)
+    goals.push({ goalId: result.goal.goal.goalId })
+  }
+  const [a, b, c] = goals.map(goal => goal.goalId)
+  const taskId = await task('核对时段后来归属', { attributions: goals })
+  const taskPath = '/tasks/' + taskId
+  const planId = await publish(taskId)
+  const segment = await read<ExecutionSegmentVO>('POST', '/plan-items/' + planId + '/execution-segments', {
+    baseVersion: 0, timeRange: range(date, '09:00', '09:20'),
+  })
+  await service.setClock('2026-11-20T03:00:00Z')
+  const path = taskPath + '/attribution-corrections'
+  const scope = { baseVersion: 0, dateFrom: date, dateTo: date, fromGoalId: a, toGoalId: b }
+  const frozen = await read<DayPlanVO>('GET', '/days/' + date)
+  const calls: number[] = []
+  let appliedByAnotherChannel = ''
+  await page.route(service.url + '/api' + path, async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const response = await route.fetch()
+    calls.push(response.status())
+    if (!response.ok()) throw new Error(await response.text())
+    await service.setClock('2026-11-20T03:01:00Z')
+    const later = await withGoalMcp(service.home, call =>
+      call('correct_task_attribution_history', { taskId, ...scope, fromGoalId: b, toGoalId: c }))
+    const applied = await read<{ status: string }>('POST', '/pending-changes/' + later.pendingChange.pendingChangeId + '/confirm')
+    appliedByAnotherChannel = applied.status
+    await route.abort('connectionreset')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + taskPath)
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
+  await page.getByRole('button', { name: '更正历史归属', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '更正历史归属' })
+  const from = dialog.getByRole('combobox', { name: '原目标', exact: true })
+  const to = dialog.getByRole('combobox', { name: '新目标', exact: true })
+  await from.selectOption(a)
+  await to.selectOption(b)
+  await dialog.getByText('影响预览', { exact: true }).waitFor()
+  const confirm = dialog.getByRole('button', { name: '确认更正', exact: true })
+  await confirm.click()
+  const evidence = dialog.getByRole('status').filter({ hasText: '原请求仍待核实' })
+  await evidence.waitFor()
+  await page.screenshot({ path: info.outputPath('更正结果待核实.png') })
+  const scopedPath = path + '?dateFrom=' + date + '&dateTo=' + date
+  const projected = await send('GET', scopedPath)
+  const mcpAccess = await send('GET', scopedPath, undefined, true)
+  const statistics = await read<import('../../local/src/protocol/stats').StatsResponse>('GET', '/stats?period=DAY&anchor=' + date)
+  const final = await read<DayPlanVO>('GET', '/days/' + date)
+  expect(JSON.stringify({
+    writes: calls, appliedByAnotherChannel, current: await evidence.innerText(),
+    preserved: [await from.inputValue() === a, await to.inputValue() === b],
+    blocked: !(await confirm.isEnabled()),
+    overflow: await dialog.evaluate(node => node.scrollWidth - node.clientWidth),
+    scope: [projected.status, mcpAccess.status, mcpAccess.body.code], segments: projected.body.data?.items.map((row: {
+      segmentId: string; businessDate: string; goals: { name: string }[];
+    }) => ({
+      approvedSegment: row.segmentId === segment.segmentId, date: row.businessDate, goals: row.goals.map(goal => goal.name),
+    })),
+    currentStatistics: statistics.breakdown.items.map(row => [row.category.ref?.name, row.actualSeconds]),
+    frozenUnchanged: JSON.stringify(frozen.formalPlan) === JSON.stringify(final.formalPlan),
+  }, null, 2) + '\n').toMatchSnapshot('task-attribution-uncertain-current-effect.json')
+})
+
 test('任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围', async ({ page, service }, info) => {
   await service.setClock('2026-11-16T14:00:00Z')
   const { taskId, study: activityTagId, fromGoalId, toGoalId } = await taskDetailFixture(page, service)

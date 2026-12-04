@@ -2,7 +2,7 @@ import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { appliedRuleResponseSchema, ruleMajorSchema, ruleResponseSchema, ruleTextSchema } from './validation';
 import { ProblemError, request } from '../../../lib/http';
-import { getEntityHistory } from '../../audit/api/history';
+import { readEntityHistory } from '../../audit/api/history';
 import type { Rule, RuleDraft, RuleList, RuleMajorAction, RuleMajorPreview, RuleProposal, RuleScope } from '../types/rule';
 
 export function useRules(includeDisabled: boolean) {
@@ -77,7 +77,7 @@ async function hasApprovalHistory(ruleId: string, operationId: string, pendingId
   let cursor: string | null = null;
   do {
     checkWorkspace();
-    const history = await getEntityHistory('RULE', ruleId, cursor);
+    const history = await readEntityHistory('RULE', ruleId, { before: cursor });
     if (history.items.some(entry => entry.operationId === operationId && entry.viaPendingChange?.pendingChangeId === pendingId)) {
       return true;
     }

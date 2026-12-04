@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, ty
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { readEntityHistory } from '../../audit/api/history';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
@@ -239,6 +240,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     await checkEditorPlanningSpace(space);
     const latest = await readLatest(true);
     const { task: current } = latest;
+    await readEntityHistory('TASK', task.taskId);
+    await checkEditorPlanningSpace(space);
     const submitted = fields.filter(([name]) => input[name] !== undefined);
     if (current?.taskId !== task.taskId || submitted.some(([name]) =>
       !Object.hasOwn(current, name === 'activityTagId' ? 'activityTag' : name))) {
@@ -321,7 +324,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       drafts.set(draftKey, { ...savedEditor, unknownWrite: writing });
       sent = true;
       try {
-        await updateTaskDetails(task.taskId, checked.data, { 'Idempotency-Key': crypto.randomUUID() });
+        await updateTaskDetails(task.taskId, checked.data);
       } catch (failure) {
         if (!isUncertainWrite(failure)) drafts.set(draftKey, { ...savedEditor, unknownWrite });
         throw failure;

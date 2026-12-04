@@ -51,8 +51,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -145,8 +145,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -239,8 +239,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -333,8 +333,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -427,8 +427,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -521,8 +521,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -599,8 +599,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "VERSION_CONFLICT"
         ],
         [
           400,
@@ -632,8 +632,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "VERSION_CONFLICT"
         ],
         [
           400,

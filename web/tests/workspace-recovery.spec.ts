@@ -124,10 +124,16 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
   const draft = '原规划空间的未提交任务'
   await dialog.getByRole('textbox', { name: '名称（必填）' }).fill(draft)
   await dialog.getByRole('checkbox', { name: '原规划空间的目标', exact: true }).check()
+  const planningSpaceUrl = service.url + '/api/settings/planning-space'
+  const rootTaskUrl = service.url + '/api/tasks/root'
+  const writes: string[] = []
   const release = Promise.withResolvers<void>()
   await page.route(service.url + '/api/**', async route => {
-    if (!['GET', 'HEAD'].includes(route.request().method())) return route.fallback()
-    await release.promise
+    const intercepted = route.request()
+    const method = intercepted.method()
+    if (method === 'POST' && intercepted.url() === rootTaskUrl) writes.push(method)
+    if (!['GET', 'HEAD'].includes(method)) return route.fallback()
+    if (intercepted.url() !== planningSpaceUrl) await release.promise
     await route.continue().catch(() => {})
   })
   try {
@@ -143,26 +149,23 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
       if (!response.ok()) throw new Error('新规划空间任务读取失败，HTTP ' + response.status())
       return (await response.json()).data.items.map((item: { name: string }) => item.name)
     }
+    const newSpace = (await service.readWorkspace()).database.path
     const before = { sameOrigin: new URL(page.url()).origin === service.url,
-      newPid: (await service.health()).pid !== service.pid,
-      differentDatabase: (await service.readWorkspace()).database.path !== oldSpace,
+      newPid: (await service.health()).pid !== service.pid, differentDatabase: newSpace !== oldSpace,
       presentedConnection: await connection.innerText(), tasks: await list() }
-    const result = page.waitForResponse(response => response.url() === service.url + '/api/tasks/root'
-      && response.request().method() === 'POST', { timeout: 8000 })
+    const preflight = page.waitForResponse(response => response.url() === planningSpaceUrl
+      && response.request().method() === 'GET', { timeout: 8000 })
     await dialog.getByRole('button', { name: '新建', exact: true }).press('Enter')
-    const response = await result
-    const error = response.status() === 409 ? await dialog.getByRole('alert').textContent() : null
-    const retainedUntilAdmission = await dialog.isVisible()
-      ? await dialog.getByRole('textbox', { name: '名称（必填）' }).inputValue() : null
+    const response = await preflight
+    const error = await dialog.getByRole('alert').textContent()
+    const retainedUntilAdmission = await dialog.getByRole('textbox', { name: '名称（必填）' }).inputValue()
     release.resolve()
     await dialog.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: '新建任务' }).click()
     const newDraft = await dialog.getByRole('textbox', { name: '名称（必填）' }).inputValue()
-    expect(JSON.stringify({ before, status: response.status(),
-      code: (await response.json()).code,
-      matchedOriginalPid: response.request().headers()['x-planloom-service-pid'] === String(service.pid),
-      error, retainedUntilAdmission, newDraft,
-      tasks: await list() }, null, 2) + '\n')
+    expect(JSON.stringify({ before,
+      preflight: { status: response.status(), readNewDatabase: (await response.json()).data.database.path === newSpace },
+      error, retainedUntilAdmission, newDraft, writes, tasks: await list() }, null, 2) + '\n')
       .toMatchSnapshot('new-workspace-stale-health.json')
   } finally {
     release.resolve()

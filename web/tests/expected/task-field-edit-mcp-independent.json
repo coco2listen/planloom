@@ -1,9 +1,16 @@
 {
-  "receipt": true,
+  "newOperation": true,
   "status": "APPLIED",
-  "replayTaskMinutes": 80,
-  "latest": 80,
+  "independentTaskMinutes": 60,
+  "latest": 60,
   "history": [
+    [
+      "MCP",
+      [
+        80,
+        60
+      ]
+    ],
     [
       "WEB",
       [
@@ -16,13 +23,6 @@
       [
         80,
         60
-      ]
-    ],
-    [
-      "WEB",
-      [
-        50,
-        80
       ]
     ]
   ]

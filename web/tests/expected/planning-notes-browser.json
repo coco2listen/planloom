@@ -7,6 +7,7 @@
   ],
   "sent": 2,
   "retained": "数据源已经核对。",
+  "sameBodyDraft": "数据源已经核对。",
   "original": "数据源已经核对。",
   "automaticAttempts": 2,
   "invalidRead": true,

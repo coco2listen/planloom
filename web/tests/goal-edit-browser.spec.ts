@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
 import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
@@ -300,3 +301,60 @@ test('轻量目标在详情记录成果，近期重点与长期优先级分别�
   const initial = [report.nature, report.deadlineDate, report.completionCriteria, learning.nature, learning.recentFocus]
   expect(JSON.stringify({ initial, note, details, listText, overflow: { editor: editorOverflow, detail: detailOverflow, list: listOverflow }, ...result }, null, 2) + '\n').toMatchSnapshot('goal-lightweight-browser.json')
 })
+
+
+for (const entity of ['GOAL', 'TASK'] as const) {
+  test(`${entity === 'GOAL' ? '目标' : '任务'}字段读回完成前切换规划空间时保留待核实输入`, async ({ page, service }) => {
+    const { createGoal, createTask, data, web } = await goalTestSession(page, service)
+    const isGoal = entity === 'GOAL'
+    const id = isGoal ? (await createGoal({ name: '原空间目标' })).goal.goal.goalId
+      : await createTask({ name: '原空间任务' })
+    const path = (isGoal ? '/goals/' : '/tasks/') + id
+    const draft = isGoal ? '目标改稿' : '任务改稿'
+    const editTitle = isGoal ? '编辑目标属性' : '编辑任务属性'
+    await page.goto(service.url + path)
+    if (!isGoal) await page.getByLabel('更多任务信息', { exact: true }).click()
+    await page.getByRole('button', { name: editTitle, exact: true }).click()
+    const editor = page.getByRole('dialog', { name: editTitle, exact: true })
+    const name = editor.getByLabel('名称', { exact: true })
+    await name.fill(draft)
+    // 固定正常返回的旧进程健康响应，单独控制两次规划空间核对之间的实际换库。
+    const health = await (await page.request.get(service.url + '/api/health')).json()
+    await page.route(service.url + '/api/health', route => route.fulfill({ json: health }))
+    const original = await service.readWorkspace()
+    const writes: number[] = []
+    let historyFromOriginal = false
+    await page.route(service.url + '/api' + path + (isGoal ? '' : '/details'), async route => {
+      if (route.request().method() !== 'PATCH') return route.continue()
+      const response = await route.fetch()
+      writes.push(response.status())
+      if (!response.ok()) throw new Error(await response.text())
+      await route.abort('connectionreset')
+    })
+    await page.route(service.url + '/api/history/' + entity + '/' + id, async route => {
+      const history = await data('GET', '/history/' + entity + '/' + id)
+      await data('POST', '/settings/planning-space/relocation', {
+        mode: 'NEW', directory: join(service.userHome, 'space-after-history'), deleteOldDirectory: false,
+      })
+      await service.restartInitialized()
+      historyFromOriginal = true
+      await route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: history } })
+    }, { times: 1 })
+    await editor.getByRole('button', { name: '保存', exact: true }).click()
+    const recovery = isGoal ? page.getByRole('dialog', { name: '保存结果待核实', exact: true }) : editor
+    const block = recovery.getByText(isGoal ? '读回失败。请恢复连接后重新读取。' : '暂时无法读取当前任务。', { exact: true })
+    const accepted = isGoal ? recovery.getByRole('button', { name: '继续编辑', exact: true })
+      : editor.getByText('当前字段已符合本次修改。仅凭当前值无法确认原请求。', { exact: true })
+    await Promise.race([block.waitFor(), accepted.waitFor()])
+    const nextSpace = await service.readWorkspace()
+    const newDetail = await page.request.get(service.url + '/api' + path, { headers: web })
+    const nameVisible = await name.isVisible()
+    expect(JSON.stringify({
+      writes, originalHistory: historyFromOriginal, actualSwitch: nextSpace.database.path !== original.database.path,
+      visibleDraft: nameVisible ? await name.inputValue() : null,
+      blocked: await block.isVisible(), offeredLatestRead: await recovery.getByRole('button', {
+        name: '读取最新结果', exact: true,
+      }).isVisible(), acceptedNewEvidence: await accepted.isVisible(), newSpaceDetail: newDetail.status(),
+    }, null, 2) + '\n').toMatchSnapshot(entity.toLowerCase() + '-edit-cross-space-read-back.json')
+  })
+}

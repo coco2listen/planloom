@@ -26,8 +26,8 @@ type Props<Kind extends GoalDeletionKind> = {
 export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   goalId, target, onDeleted, blockedSuggestion, menu,
 }: Props<Kind>) {
-  const { blocked, busy, confirm, deleted, disconnected, error, exists, failed, hasFailure, missing, name, open,
-    outdated, prepare, preparing, preview, previewFailed, recovery, sending, toggle, uncertain } =
+  const { blocked, busy, confirm, deleted, disconnected, error, observed, failed, hasFailure, missing, name, open,
+    outdated, prepare, preparing, preview, previewFailed, recovery, retryPreview, sending, toggle, uncertain } =
     useRouteDeletionSession({ goalId, target, menu, onDeleted: name => onDeleted({ kind: target.kind, name }) });
   const label = labels[target.kind];
   const deletingGoal = target.kind === 'goal';
@@ -73,9 +73,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
         {(failed || uncertain) && <p>{object}</p>}
         <Feedback error={error} />
         <Feedback error={recovery.error} />
-        {uncertain && exists !== undefined && <p role="status">{exists
-          ? '当前仍可读取对象。请按原请求重试。'
-          : '当前已找不到对象。请按原请求重试以核实删除结果。'}</p>}
+        {uncertain && observed && <p role="status">{observed.message}</p>}
         {preview && !failed && !uncertain &&
           <DeletionImpact preview={preview.result} kind={target.kind} targetId={target.id} object={object} />}
         {showBlockedSuggestion && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
@@ -83,13 +81,13 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
       <footer className="flex flex-wrap items-center justify-end gap-2">
         {preview?.result.deletable && !error && <p className="me-auto text-destructive">删除后无法撤销</p>}
         <AlertDialogCancel type="button" size="sm" disabled={busy}>{blocked || missing ? '关闭' : '返回'}</AlertDialogCancel>
-        {!missing && (outdated || previewFailed || hasActiveReferences) && <Button type="button" size="sm" disabled={disconnected}
+        {!missing && (retryPreview || hasActiveReferences) && <Button type="button" size="sm" disabled={disconnected}
           onClick={() => void prepare()}>{previewFailed ? '重试预览' : '刷新预览'}</Button>}
         {uncertain && recovery.required && <Button type="button" size="sm" disabled={disconnected || busy}
           onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '重新读取'}</Button>}
-        {preview?.result.deletable && !missing && !recovery.required && <Button type="button" size="sm" variant="destructive"
+        {preview?.result.deletable && !missing && !uncertain && !recovery.required && <Button type="button" size="sm" variant="destructive"
           disabled={disconnected || busy} onClick={() => void confirm()}>
-          {sending ? '正在删除…' : uncertain ? '按原请求重试' : failed ? '重试' : deletingGoal ? '确认删除' : action}
+          {sending ? '正在删除…' : failed ? '重试' : deletingGoal ? '确认删除' : action}
         </Button>}
       </footer>
     </AlertDialogContent>
