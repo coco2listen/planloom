@@ -42,21 +42,15 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 
 日常开发集成到 `dev`。发布前在 `dev` 更新 `server/pom.xml` 的 `revision` 和发行说明，再从同仓 `dev` 向 `main` 创建 PR。合并前确认同一合并候选的「macOS 托管工程与安装验证」和「macOS 完整视觉与仓库验证」均明确成功，再使用保留祖先关系的 merge commit。私有仓库计划支持分支保护时，在 `main` 启用 PR 合并、要求两项检查并禁止绕过。分支保护不可用时，由合并者核对两项结果。 [工作流](../../.github/workflows/verify.yml) · [发行说明](../../local/release/RELEASE-NOTES.md)
 
-面向 `main` 的候选包从归档重新解压，在独立 macOS 用户内执行正式安装、自动建库、真实 `launchd` 启停以及浏览器新建任务。重启服务后验证新进程仍能读到该任务，并检查 SQLite 完整性。为避免接触已有数据，请在无 Planloom 安装的专用用户或 VM 运行安装冒烟。 [安装验证脚本](../../.github/scripts/verify-release.mjs)
+面向 `main` 的候选包从归档重新解压，在专用标准用户 `planloomci` 内执行正式安装、自动建库、真实 `launchd` 启停以及浏览器新建任务。重启服务后验证新进程仍能读到该任务，并检查 SQLite 完整性。该用户没有个人 Planloom 数据；发布验证前由工作流清理其测试产物，并使用 18089 端口避开个人实例的 18080。 [安装验证脚本](../../.github/scripts/verify-release.mjs)
 
-### 准备一次性视觉运行器
+### 启动自托管发布 Runner
 
-1. 在有 GUI 会话的受信 macOS 用户或 VM 准备 JDK 25、Node 24、Maven、Python 3、Swift 和下载版 PingFang SC。先运行 `bash scripts/verify.sh --preflight`。从 GitHub 的官方发布下载对应架构的运行器并校验摘要，在仓库外的临时目录解包。 [GitHub Actions runner 发布](https://github.com/actions/runner/releases)
-2. 确认已审阅同仓 `dev` PR 和确切的合并候选 SHA，且「macOS 完整视觉与仓库验证」已排队。查看该作业的 `planloom-candidate-<SHA>` 标签。只有要执行该候选时，才获取该仓库的一次性注册令牌并注册两个标签。将 `<SHA>` 替换为合并候选 SHA。
+`main` 候选的正式安装冒烟和完整视觉都在 `planloomci` 的按需 Runner 上执行。该 Runner 同时带 `planloom-release`、`planloom-visual-macos` 和从排队作业读取的精确 `planloom-candidate-<sha>` 标签，按需启动，处理 `verify` 与 `verify-visual` 后停止并注销。不得使用 `silas` 的个人用户执行正式安装冒烟，不得把发布冒烟端口改回 18080，也不得修改视觉验证触发条件。
 
-   ```bash
-   ./config.sh --url https://github.com/coco2listen/planloom \
-     --ephemeral --no-default-labels \
-     --labels "planloom-visual-macos,planloom-candidate-<SHA>"
-   ./run.sh
-   ```
+完整步骤、工具链路径、GUI 会话、候选标签读取、环境清理和注销命令见 [自托管 CI 与发布 Runner](ci-runner.md)。
 
-3. 前台运行器处理一次任务后退出并解除注册。完整验证使用隔离的工作区、数据库和 `launchd` 作业标签。该运行器专用于已核实候选，注册窗口内保持候选不变，禁止接收 fork 和未经审阅的分支。正式安装由托管运行器完成。
+发布 Runner 使用 `planloomci` 的用户目录；每次 `main` 验证前由工作流执行 `.github/scripts/reset-release-user.sh`，仅清理该用户的 Planloom 测试产物，并检查 18089 未被监听。
 
 ### 发布制品
 

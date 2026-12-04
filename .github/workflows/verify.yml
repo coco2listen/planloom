@@ -19,7 +19,7 @@ jobs:
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, ARM64, planloom-macos]
+    runs-on: ${{ fromJSON(github.base_ref == 'main' && '["self-hosted","macOS","ARM64","planloom-release"]' || '["self-hosted","macOS","ARM64","planloom-macos"]') }}
     timeout-minutes: 60
     steps:
       - name: 核对触发分支
@@ -57,8 +57,16 @@ jobs:
           launchctl print "gui/$(id -u)" > /dev/null
       - run: npm ci --engine-strict
       - run: npm exec -w web -- playwright install chromium
+      - name: 清理专用发布用户的测试环境
+        if: github.base_ref == 'main'
+        env:
+          PLANLOOM_RELEASE_USER: planloomci
+          PLANLOOM_RELEASE_PORT: '18089'
+        run: bash .github/scripts/reset-release-user.sh
       - name: 打包并验证正式安装
         if: github.base_ref == 'main'
+        env:
+          PLANLOOM_RELEASE_PORT: '18089'
         run: |
           source scripts/toolchain.sh
           version=$(planloom_project_version)

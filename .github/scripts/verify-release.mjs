@@ -40,7 +40,11 @@ if (migrationVersions.length === 0) throw new Error('发行包缺少 Flyway 迁�
 const schemaVersion = Math.max(...migrationVersions);
 const taskName = '发行验收任务';
 const goalName = '发行验收目标';
-const address = 'http://127.0.0.1:18080';
+const releasePort = Number(process.env.PLANLOOM_RELEASE_PORT ?? 18080);
+if (!Number.isInteger(releasePort) || releasePort < 1 || releasePort > 65535) {
+  throw new Error('PLANLOOM_RELEASE_PORT 必须是 1–65535 的整数。');
+}
+const address = `http://127.0.0.1:${releasePort}`;
 
 async function service() {
   const status = run(cli, ['status']);
