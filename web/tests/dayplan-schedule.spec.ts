@@ -16,7 +16,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   if (!csrf) throw new Error('缺少隔离浏览器 CSRF Cookie');
   const webHeaders = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url, 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
   const mcpHeaders = { Authorization: 'Bearer ' + await service.mcpToken() };
-  async function write<T>(path: string, method: 'POST' | 'PUT', data: object, mcp = false): Promise<T> {
+  async function write<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', data: object, mcp = false): Promise<T> {
     const response = await page.request.fetch(service.url + path, {
       method, data, headers: { ...(mcp ? mcpHeaders : webHeaders), 'Idempotency-Key': randomUUID() },
     });
@@ -69,6 +69,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const ownedTask = withFixtureGoal(page, service);
   const task = await write<{ taskId: string }>('/api/tasks', 'POST',
     await ownedTask({ name: '阅读材料', activityTagId: tag.activityTagId }), true);
+  await write('/api/schedule/settings', 'PATCH', { baseVersion: 0, focusMinutes: 60 });
   await write(planPath, 'POST', {
     items: [{
       kind: 'TASK', taskId: task.taskId, activityTagId: tag.activityTagId, aiReason: null,

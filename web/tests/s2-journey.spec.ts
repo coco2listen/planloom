@@ -104,6 +104,11 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
   const afterBadge = await badge.allTextContents()
   const inProgress = await webGet<GoalDetail>(goalPath)
 
+  await read(await page.request.patch(service.url + '/api/schedule/settings', {
+    headers: { ...web, 'Idempotency-Key': 'focus-settings' },
+    data: { baseVersion: 0, focusMinutes: 60 },
+  }))
+
   const planPath = '/day/' + nextDay
   const saved = await withGoalMcp(service.home, call => call('create_day_plan', {
     businessDate: nextDay, requestId: randomUUID(),

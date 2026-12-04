@@ -68,6 +68,7 @@ test('任务继续计时直到确认暂停，结束休息后由用户手动继�
   await data('PUT', '/schedule/template', {
     baseSlots: [{ startTime: '11:00', endTime: '13:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
   });
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
   await data('POST', day + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T12:00' }, end: { local: date + 'T13:00' } } }],
