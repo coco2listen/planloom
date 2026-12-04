@@ -138,7 +138,11 @@ public interface PendingChangeMapper extends BaseMapper<PendingChange> {
      */
     void deleteTerminal(long id);
 
-    /** 在任务永久删除时清理终态路线提议保存的该任务内容。 */
+    /**
+     * 在任务永久删除时清理终态路线提议保存的该任务内容。
+     *
+     * @param taskId 待删除任务标识
+     */
     public void redactRouteTask(@Param("taskId") long taskId);
 
     /**

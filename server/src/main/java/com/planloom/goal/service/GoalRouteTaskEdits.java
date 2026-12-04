@@ -40,12 +40,17 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/** 校验同一条路线提议中的任务改动，现有任务的执行、归属和未提交字段继续留在原对象。 */
+/**
+ * 校验同一条路线提议中的任务改动，现有任务的执行、归属和未提交字段继续留在原对象。
+ *
+ * @author silas
+ * @since 2026-12-03
+ */
 @Service
 @RequiredArgsConstructor
 public class GoalRouteTaskEdits {
     private final TaskQueryService queries;
-    // TaskService 也提供待确认变更读回，延迟获取以复用写入规则。
+    /** TaskService 也提供待确认变更读回，延迟获取以复用写入规则。 */
     private final ObjectProvider<TaskService> taskServices;
 
     public Prepared prepare(Goal goal, List<RouteEditDTO> edits, Map<String, Long> newIds,
@@ -58,7 +63,7 @@ public class GoalRouteTaskEdits {
             .map(edit -> GoalChangeSupport.id(edit.cancelTask().taskId())).collect(Collectors.toSet());
         for (RouteEditDTO edit : edits) {
             switch (edit) {
-                case AddTaskDTO add -> {
+                case AddTaskDTO add: {
                     NewTaskDTO input = add.addTask();
                     long id = newIds.get(input.clientRef());
                     TaskDetailVO parent = null;
@@ -84,8 +89,9 @@ public class GoalRouteTaskEdits {
                         GoalChangeSupport.ref(RefTargetType.TASK, id, input.name()),
                         parent == null ? null : ref(parent.task()), goals, List.of(), null, input.executionScope(),
                         null, input.completionCriteria()));
+                    break;
                 }
-                case UpdateTaskScopeDTO update -> {
+                case UpdateTaskScopeDTO update: {
                     TaskScopeDTO input = update.updateTaskScope();
                     TaskDetailVO detail =
                         edited(goal, input.taskId(), input.baseVersion(), changed, versions, reviewing);
@@ -103,8 +109,9 @@ public class GoalRouteTaskEdits {
                         task.completionCriteria(),
                         present(input.completionCriteria()) ? input.completionCriteria().get()
                             : task.completionCriteria()));
+                    break;
                 }
-                case CancelTaskDTO cancel -> {
+                case CancelTaskDTO cancel: {
                     long id = GoalChangeSupport.id(cancel.cancelTask().taskId());
                     TaskDetailVO detail = edited(goal, cancel.cancelTask().taskId(), cancel.cancelTask().baseVersion(),
                         changed, versions, reviewing);
@@ -112,9 +119,10 @@ public class GoalRouteTaskEdits {
                     previews.add(new RouteTaskEditVO(Kind.CANCEL_TASK, ref(detail.task()), detail.task().parent(),
                         affectedGoals(detail), detail.successors().stream().map(SuccessorVO::task).toList(),
                         null, null, null, null));
+                    break;
                 }
-                default -> {
-                }
+                default:
+                    break;
             }
         }
         return new Prepared(List.copyOf(previews), operation -> {

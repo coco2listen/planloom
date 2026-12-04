@@ -133,10 +133,23 @@ public interface TaskService {
      */
     public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp);
 
-    /** 验证任务范围修改，并返回在当前审批事务中以该操作记录执行的写入。 */
+    /**
+     * 验证任务范围修改。
+     *
+     * @param taskId 任务标识
+     * @param request 需要应用的字段
+     * @param now 确认时刻
+     * @return 在当前审批事务中以确认操作标识执行的写入
+     */
     public LongConsumer prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now);
 
-    /** 验证任务取消，并返回在当前审批事务中以该操作记录执行的写入。 */
+    /**
+     * 验证任务取消。
+     *
+     * @param taskId 任务标识
+     * @param now 确认时刻
+     * @return 在当前审批事务中以确认操作标识执行的写入
+     */
     public LongConsumer prepareRouteCancellation(long taskId, Instant now);
 
     /**
