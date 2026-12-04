@@ -152,7 +152,7 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
   const finalGoal = (await read<GoalDetail>(goalRead)).data
   await nav.getByRole('link', { name: '目标', exact: true }).click()
   const goalCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: goalName, exact: true }) })
-  const progress = await goalCard.getByRole('button', { name: /^进度：/ }).getAttribute('aria-label')
+  const progress = await goalCard.getByRole('button', { name: /^完成计数：/ }).getAttribute('aria-label')
 
   await nav.getByRole('link', { name: '规则与决策' }).click()
   const visibleRule = await page.getByRole('button', { name: ruleText, exact: true }).innerText()
