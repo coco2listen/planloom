@@ -436,7 +436,7 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
-    void restoresACompatibleBackupAfterCandidatePreparationFails() throws Exception {
+    void restoresBackupAfterCandidatePreparationFails() throws Exception {
         Path home = home();
         Path workspace = Files.createDirectory(home.resolve("restore-upgrade"));
         int port = config(home, workspace);
