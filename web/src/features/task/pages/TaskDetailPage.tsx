@@ -240,7 +240,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             <h2 className={hasExecution ? undefined : 'sr-only'} ref={executionHeading} tabIndex={-1}>
               {task.completionCriteria ? '完成标准' : '执行详情'}
             </h2>
-            <TaskEditDialog task={task} attributions={data.attributions} section="execution" refresh={refresh} readLatest={readLatest} standalone={!hasExecution} />
+            <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} standalone={!hasExecution} />
           </div>
           {task.completionCriteria && <p className="task-completion-criteria">{task.completionCriteria}</p>}
           {(task.executionScope || task.waitingFor) && <dl className="task-detail-facts">
@@ -273,7 +273,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
         <details className="panel task-sidebar-more">
           <summary aria-label="更多任务信息" title="更多任务信息"><Ellipsis size={18} aria-hidden="true" /></summary>
           <TaskScheduleDetails data={data} refresh={refresh} />
-          <TaskEditDialog task={task} attributions={data.attributions} section="attributes" refresh={refresh} readLatest={readLatest} standalone />
+          <TaskEditDialog task={task} section="attributes" refresh={refresh} readLatest={readLatest} standalone />
           {hasAttributes && <details className="task-detail-section task-detail-collapse task-attributes-panel">
             <summary>任务属性 <ChevronRight size={16} aria-hidden="true" /></summary>
             <dl className="task-detail-facts">

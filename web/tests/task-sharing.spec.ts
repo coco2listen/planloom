@@ -155,7 +155,9 @@ test('窄屏可跨目标查看候选范围并在编辑前看到共享影响', as
   await table.locator('#task-' + shared).click()
   await page.getByRole('button', { name: '编辑执行详情', exact: true }).click()
   const editor = page.getByRole('dialog', { name: '编辑执行详情' })
-  const impact = await editor.getByRole('list', { name: '修改此共享任务会反映到以下目标' }).getByRole('listitem').allTextContents()
+  const impactList = editor.getByRole('list', { name: '修改此共享任务会反映到以下目标' })
+  await impactList.waitFor()
+  const impact = await impactList.getByRole('listitem').allTextContents()
   const overflowEditor = await overflow()
   await page.screenshot({ path: info.outputPath('shared-task-impact.png'), animations: 'disabled' })
   await editor.getByLabel('范围', { exact: true }).fill('安装、升级与回滚')
@@ -165,6 +167,88 @@ test('窄屏可跨目标查看候选范围并在编辑前看到共享影响', as
   expect(snapshot({ goalLinks, candidates, overflowFilter, overflowList, impact, overflowEditor,
     saved: [saved.task.taskId === shared, saved.task.executionScope, saved.attributions.length],
   })).toMatchSnapshot('shared-task-browser.json')
+})
+
+test('键盘加入最后一个相关目标并移除时保留筛选焦点', async ({ page, service }) => {
+  const { createGoal, createTask } = await goalTestSession(page, service)
+  const release = { goalId: (await createGoal({ name: '产品发布' })).goal.goal.goalId as string }
+  const training = { goalId: (await createGoal({ name: 'Training' })).goal.goal.goalId as string }
+  await createTask({ name: '编写操作手册', attributions: [release, training] })
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('button', { name: '筛选', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '筛选任务' })
+  const primary = dialog.getByRole('combobox', { name: '目标', exact: true })
+  const related = dialog.getByRole('combobox', { name: '加入相关目标', exact: true })
+  const remove = dialog.getByRole('button', { name: '移除相关目标 Training' })
+  const focused = () => page.evaluate(() => {
+    const element = document.activeElement
+    return element?.getAttribute('aria-label') ?? element?.closest('label')?.firstChild?.textContent ?? element?.tagName
+  })
+  await primary.selectOption(release.goalId)
+  await primary.focus()
+  await page.keyboard.press('Tab')
+  const before = await focused()
+  await page.keyboard.press('t')
+  await remove.waitFor()
+  const added = await focused()
+  await remove.focus()
+  await page.keyboard.press('Enter')
+  const removed = await focused()
+  expect(snapshot({ before, added, removed, relatedOptions: await related.count(), removeButtons: await remove.count() }))
+    .toMatchSnapshot('shared-task-filter-focus.json')
+})
+
+test('已有页面在 MCP 新增同名目标后先核对影响再保存草稿', async ({ page, service }, info) => {
+  const { createGoal, createTask, data } = await goalTestSession(page, service)
+  const first = { goalId: (await createGoal({ name: '产品发布' })).goal.goal.goalId as string }
+  const second = { goalId: (await createGoal({ name: '产品发布' })).goal.goal.goalId as string }
+  const taskId = await createTask({ name: '编写操作手册', executionScope: '安装', attributions: [first] })
+  const path = '/tasks/' + taskId
+  const readTask = () => data('GET', path) as Promise<TaskDetail>
+  const edit = page.getByRole('button', { name: '编辑执行详情', exact: true })
+  const editor = page.getByRole('dialog', { name: '编辑执行详情' })
+  const impact = editor.getByRole('list', { name: '修改此共享任务会反映到以下目标' })
+  const scope = editor.getByLabel('范围', { exact: true })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + path)
+  await edit.click()
+  await scope.fill('安装、升级与回滚')
+  const before = await impact.count()
+  await withGoalMcp(service.home, async call => {
+    const original = await call('get_task_detail', { taskId }) as TaskDetail
+    await call('update_task_attributions', { taskId, baseVersion: original.task.version, attributions: [first, second] })
+  })
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  const confirm = editor.getByRole('button', { name: '确认影响并保存', exact: true })
+  await Promise.race([confirm.waitFor(), editor.waitFor({ state: 'hidden' })])
+  const beforeConfirmation = await readTask()
+  const drawerOpen = await editor.isVisible()
+  const aliases = new Map([[first.goalId, '原目标'], [second.goalId, '新增目标']])
+  const targets = await Promise.all((await impact.getByRole('listitem').all()).map(async item => {
+    const link = item.getByRole('link')
+    const href = await link.count() ? await link.getAttribute('href') : null
+    return { label: await item.innerText(), destination: href ? aliases.get(href.replace('/goals/', '')) : null }
+  }))
+  const draft = drawerOpen ? await scope.inputValue() : null
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  if (drawerOpen) {
+    await page.screenshot({ path: info.outputPath('shared-task-updated-impact.png'), animations: 'disabled' })
+    await confirm.click()
+    await editor.waitFor({ state: 'hidden' })
+  }
+  const saved = await readTask()
+  await page.locator(`.task-attribution-list a[href="/goals/${second.goalId}"]`).waitFor()
+  await withGoalMcp(service.home, async call => {
+    await call('update_task_attributions', { taskId, baseVersion: saved.task.version, attributions: [first] })
+  })
+  await edit.click()
+  await scope.and(page.locator(':enabled')).waitFor()
+  const reopened = await impact.count()
+  expect(snapshot({
+    before, review: { drawerOpen, targets, draft, scope: beforeConfirmation.task.executionScope, overflow },
+    saved: { scope: saved.task.executionScope, attributions: saved.attributions.length }, reopened,
+  })).toMatchSnapshot('shared-task-impact-refresh.json')
 })
 
 test('MCP 丢失修改归属回执时读回完整路径，阶段冲突不会被判为已达成', async ({ page, service }) => {

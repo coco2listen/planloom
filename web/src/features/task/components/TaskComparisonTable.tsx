@@ -5,7 +5,8 @@ import { DateField } from '../../../components/common/DateField';
 import { Dialog } from '../../../components/common/Dialog';
 import { SelectMenu } from '../../../components/common/ListFilters';
 import { PriorityGlyph } from '../../goal/components/GoalCardIndicators';
-import { priorities } from '../../goal/types/goal';
+import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
+import { distinctGoalLabels, priorities } from '../../goal/types/goal';
 import { startedOptions, taskDeadlines, taskStatuses, type TaskListItem, type TaskListSearch, type TaskSort } from '../types/task';
 import './task-comparison.css';
 
@@ -35,15 +36,7 @@ type Group = { ids: string[]; items: TaskListItem[] };
 export function comparisonGoalLabels(items: TaskListItem[], available: Record<string, string>) {
   const names = new Map(items.flatMap(item => item.attributions.map(({ goal }) => [goal.id, goal.name])));
   for (const [id, name] of Object.entries(available)) if (!names.has(id)) names.set(id, name);
-  const counts = new Map([[independentLabel, 1]]);
-  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return new Map(Array.from(names, ([id, name]) => {
-    if (counts.get(name) === 1) return [id, name];
-    const index = (seen.get(name) ?? 0) + 1;
-    seen.set(name, index);
-    return [id, `${name}（目标 ${index}）`];
-  }));
+  return distinctGoalLabels(names, [independentLabel]);
 }
 
 export function groupComparison(items: TaskListItem[], goals: Map<string, string>, search: TaskListSearch) {
@@ -315,6 +308,12 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
   const selectedGoals = draft.goalIds?.split(',') ?? [];
   const [firstGoal, ...relatedGoals] = selectedGoals;
   const otherGoals = Object.fromEntries([...goals].filter(([id]) => !selectedGoals.includes(id)));
+  const primaryGoal = useRef<HTMLSelectElement>(null);
+  const addGoal = useRef<HTMLSelectElement>(null);
+  const lastRelatedGoal = useRef<HTMLButtonElement>(null);
+  const focused = useRemovedListFocus<undefined>(open, () => {
+    (addGoal.current ?? lastRelatedGoal.current ?? primaryGoal.current)?.focus({ preventScroll: true });
+  });
   const tag = [draft.activityTagIds, draft.includeUntagged && untagged].filter(Boolean).join(',');
   const update = (patch: Partial<TaskListSearch>) => setDraft(current => ({ ...current, ...patch }));
   const clear = () => setDraft({ q: search.q, sort: search.sort, direction: search.direction });
@@ -327,19 +326,29 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
         : draft);
     }}>
       <div className="comparison-filter-fields">
-        <FilterField wide label="目标" current={firstGoal ?? (draft.includeIndependent ? 'independent' : '')}
+        <FilterField wide label="目标" selectRef={primaryGoal} current={firstGoal ?? (draft.includeIndependent ? 'independent' : '')}
           options={goalOptions(goals)} change={value => update({
             goalIds: value && value !== 'independent' ? [...new Set([value, ...relatedGoals])].join(',') : undefined,
             includeIndependent: value === 'independent' || undefined,
           })} />
-        {firstGoal && Object.keys(otherGoals).length > 0 && <FilterField wide label="加入相关目标" current=""
-          emptyLabel="选择目标" options={otherGoals} change={value => {
-            if (value) update({ goalIds: [...selectedGoals, value].join(',') });
+        {firstGoal && Object.keys(otherGoals).length > 0 && <FilterField wide label="加入相关目标"
+          selectRef={addGoal} current="" emptyLabel="选择目标" options={otherGoals} change={value => {
+            if (!value) return;
+            if (addGoal.current && document.activeElement === addGoal.current) {
+              focused.current = { element: addGoal.current, view: undefined };
+            }
+            update({ goalIds: [...selectedGoals, value].join(',') });
           }} />}
         {relatedGoals.length > 0 && <ul className="comparison-related-goals" aria-label="已选相关目标">
           {relatedGoals.map(id => <li key={id}><button type="button" className="comparison-control"
             aria-label={`移除相关目标 ${goals.get(id) ?? id}`}
-            onClick={() => update({ goalIds: selectedGoals.filter(value => value !== id).join(',') })}>
+            ref={id === relatedGoals.at(-1) ? lastRelatedGoal : undefined}
+            onClick={event => {
+              if (document.activeElement === event.currentTarget) {
+                focused.current = { element: event.currentTarget, view: undefined };
+              }
+              update({ goalIds: selectedGoals.filter(value => value !== id).join(',') });
+            }}>
             {goals.get(id) ?? id} ×
           </button></li>)}
         </ul>}
@@ -384,10 +393,11 @@ function ChoiceGroup({ label, options, current = '', change }: {
   </fieldset>;
 }
 
-function FilterField({ label, options, current = '', change, wide, emptyLabel = '不限' }: {
-  label: string; options: Record<string, string>; current?: string; change: (value: string) => void; wide?: boolean; emptyLabel?: string;
+function FilterField({ label, options, current = '', change, wide, emptyLabel = '不限', selectRef }: {
+  label: string; options: Record<string, string>; current?: string; change: (value: string) => void;
+  wide?: boolean; emptyLabel?: string; selectRef?: RefObject<HTMLSelectElement | null>;
 }) {
-  return <label data-wide={wide || undefined}>{label}<select value={current} onChange={event => change(event.target.value)}>
+  return <label data-wide={wide || undefined}>{label}<select ref={selectRef} value={current} onChange={event => change(event.target.value)}>
     <option value="">{emptyLabel}</option>
     {current && !Object.hasOwn(options, current) && <option value={current}>{listLabels(current, options)}</option>}
     {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
