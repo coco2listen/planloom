@@ -208,8 +208,9 @@
     SELECT EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
       OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
   </select>
-  <select id="hasUnplannedActivity" resultType="boolean">
+  <select id="hasUnplannedActivityOrItemProcessing" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM item_processing_record WHERE task_id = #{taskId})
   </select>
   <select id="hasPendingChange" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'

@@ -24,6 +24,10 @@
 
 `/goals` 与 `/goals/$goalId` 由 [`goal`](../../../web/src/features/goal/pages) 提供。详情依赖 `pendingchange` 审核提议、`audit` 查看变更历史和 `task` 展示关联任务。首次空列表可打开 `/settings?category=ai` 安装 AI 集成。见[目标规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-redesign/spec.md)与[关联任务规格](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/goal-planning-and-goal-detail/spec.md)。
 
+## Tasks
+
+在 `/tasks/$taskId` 的「条目集合」可新建或关联集合，编辑共享条目，并查询该条目在各任务中的处理记录。处理记录展示实际来源任务、日期和可选结果，「本任务处理」统计当前任务的次数。普通资料仍展示于「资料与执行步骤」。 [跨任务共用条目集合 #64](https://github.com/coco2listen/planloom/issues/64)
+
 ## 共享规范与历史资料
 
 - [页面布局与滚动](page-layout.md)、[状态徽标](status-badge.md)、[执行时段冲突](execution-segment-conflict.md)

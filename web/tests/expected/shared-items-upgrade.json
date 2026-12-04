@@ -1,0 +1,24 @@
+{
+  "before": [
+    "检查配置",
+    "https://example.org/config",
+    [
+      "核对工程设置"
+    ]
+  ],
+  "after": [
+    "检查配置",
+    "https://example.org/config",
+    [
+      "核对工程设置"
+    ]
+  ],
+  "empty": "尚未关联条目集合",
+  "current": [
+    0,
+    "待确认设定",
+    "确认超时设定",
+    null
+  ],
+  "fixtureName": "确认超时设定"
+}
