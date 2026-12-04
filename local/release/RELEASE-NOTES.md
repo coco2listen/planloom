@@ -20,4 +20,4 @@ Planloom 是在 macOS 上运行的个人规划工具。此版本提供目标与�
 
 Web 客户端用 `POST /api/tasks/root` 创建根任务，请求包含至少一个目标的 `attributions`。原 `POST /api/tasks/independent` 已退役。MCP 创建根任务和替换根任务归属也须保留至少一个目标。批量创建时，根任务须明确提交 `attribution`，子任务沿用根任务的归属。
 
-旧客户端应停止调用 `POST /api/days/{businessDate}/review/confirmation`。继续使用 `GET /api/days/{businessDate}/review` 或 MCP 的 `get_day_review` 读取回顾。原复盘确认状态与待处理提示已移除。有旧确认记录时，响应提供 `historicalConfirmedAt`。执行更新请求应移除 `estimatedProgress`、`executionPosition` 和 `issue`，新内容可以写入执行备注。
+旧客户端应停止调用 `POST /api/days/{businessDate}/review/confirmation`。继续使用 `GET /api/days/{businessDate}/review` 或 MCP 的 `get_day_review` 读取回顾。旧客户端也应移除对响应中 `confirmation` 和 `pendingChecks` 的依赖。有旧确认记录时，响应提供 `historicalConfirmedAt`。执行更新请求应移除 `estimatedProgress`、`executionPosition` 和 `issue`，新内容可以写入执行备注。
