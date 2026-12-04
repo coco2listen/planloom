@@ -94,52 +94,31 @@ test('已取消和已完成目标直接改变归档范围，并可从成功反�
     dialogs: await page.getByRole('dialog').count() }, null, 2) + '\n').toMatchSnapshot('goal-archive-browser.json')
 })
 
-test('归档和撤销分别丢失响应，按原版本及幂等键核实已提交且只写一次', async ({ page, service }) => {
+test('归档与独立取消归档丢失响应后只读业务事实，不生成撤销', async ({ page, service }) => {
   const { completed, data } = await seedTerminalGoals(page, service)
   await page.goto(service.url + completed)
-  const attempts: { action: string; baseVersion: number; key: string | undefined }[] = []
+  const attempts: { method: string; path: string; key: boolean }[] = []
   page.on('request', request => {
-    if (!request.url().startsWith(service.url + '/api' + completed + '/') || request.method() !== 'POST') return
-    attempts.push({ action: request.url().slice((service.url + '/api' + completed + '/').length),
-      baseVersion: request.postDataJSON().baseVersion, key: request.headers()['idempotency-key'] })
+    const path = new URL(request.url()).pathname
+    if (!path.startsWith('/api' + completed) && !path.startsWith('/api/history/GOAL/')) return
+    attempts.push({ method: request.method(), path: path.replace(completed, '/goals/<目标>').replace(/GOAL\/\d+$/, 'GOAL/<目标>'),
+      key: 'idempotency-key' in request.headers() })
   })
   await loseWriteResponse(page, completed + '/archive')
-  const archiveReceipt = page.waitForResponse(response => response.url() === service.url + '/api' + completed + '/archive/result', { timeout: 5_000 })
   await details(page).getByRole('button', { name: '归档', exact: true }).click()
-  const archived = await archiveReceipt
-  const archiveMessage = await toast(page).getByText('已归档「完成的方案」', { exact: true }).textContent()
-  await page.getByRole('navigation', { name: '当前位置' }).getByRole('link').click()
-
+  const state = '归档结果待核实'
+  await toast(page).getByText(state, { exact: true }).waitFor()
+  const archived = await toast(page).innerText()
+  const noUndo = await toast(page).getByRole('button', { name: '撤销', exact: true }).count()
   await loseWriteResponse(page, completed + '/unarchive')
-  const receiptUrl = service.url + '/api' + completed + '/unarchive/result'
-  let release!: () => void
-  const held = new Promise<void>(resolve => { release = resolve })
-  await page.route(receiptUrl, async route => {
-    await held
-    await route.continue()
-  }, { times: 1 })
-  const reading = page.waitForRequest(receiptUrl)
-  const undoReceipt = page.waitForResponse(receiptUrl)
-  await toast(page).getByRole('button', { name: '撤销', exact: true }).press('Enter')
-  await reading
-  const pendingFocus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
-  try {
-    await page.getByRole('link', { name: '设置', exact: true }).focus()
-  } finally {
-    release()
-  }
-  const unarchived = await undoReceipt
-  const undoMessage = await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).textContent()
-  await frames(page)
-  const finalFocus = await activeText(page)
+  await details(page).getByRole('button', { name: '取消归档', exact: true }).click()
+  await toast(page).getByText(/当前未归档/).waitFor()
+  const unarchived = await toast(page).innerText()
   const header = (await data('GET', completed)).goal
-  const keys = attempts.map(({ key }) => key)
-  await expect(JSON.stringify({ archiveMessage, undoMessage, pendingFocus, finalFocus, receiptStatus: [archived.status(), unarchived.status()],
-    attempts: attempts.map(({ action, baseVersion }) => [action, baseVersion]),
-    exactIdentity: [Boolean(keys[0] && keys[0] === keys[1]), Boolean(keys[0] && keys[2] && keys[0] !== keys[2]),
-      Boolean(keys[2] && keys[2] === keys[3])],
-    final: { version: header.version, archived: Boolean(header.archivedAt), status: header.status },
-    retries: await page.getByRole('button', { name: '按原请求重试', exact: true }).count() }, null, 2) + '\n')
+  expect(JSON.stringify({ archived, unarchived, noUndo,
+    writes: attempts.filter(row => row.method !== 'GET'),
+    historyRead: attempts.some(row => row.method === 'GET' && row.path.startsWith('/api/history/GOAL')),
+    final: { version: header.version, archived: Boolean(header.archivedAt), status: header.status } }, null, 2) + '\n')
     .toMatchSnapshot('goal-archive-readback.json')
 })
 
@@ -195,7 +174,7 @@ test('换进程核实同一规划空间时，已提交的归档仍可撤销', as
   }
 })
 
-test('旧进程预检回执晚到时，撤销按原请求核实后可重试', async ({ page, service }) => {
+test('旧进程预检响应晚到时，读取新进程的归档状态后可独立操作', async ({ page, service }) => {
   const { completed, data } = await seedTerminalGoals(page, service)
   await page.goto(service.url + completed)
   const undo = toast(page).getByRole('button', { name: '撤销', exact: true })
@@ -237,18 +216,17 @@ test('旧进程预检回执晚到时，撤销按原请求核实后可重试', as
     await service.restartInitialized()
     await newPlanning.promise
     releaseOld.resolve()
-    await page.getByText('无法连接 Planloom 服务。', { exact: true }).first().waitFor()
-    const pending = await page.getByRole('group', { name: '核实归档' })
-      .getByText('无法连接 Planloom 服务。', { exact: true }).count()
+    const status = page.getByRole('group', { name: '核实归档' })
+      .getByText('写入未发送。请恢复连接后再保存。', { exact: true })
+    await status.waitFor()
+    const pending = await status.textContent()
     releaseNew.resolve()
-    const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
-    if (pending) {
-      await retry.click()
-      await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).waitFor()
-    }
+    await toast(page).getByText(/当前已归档/).waitFor()
+    await details(page).getByRole('button', { name: '取消归档', exact: true }).click()
+    await toast(page).getByText('已取消归档「完成的方案」', { exact: true }).waitFor()
     const final = (await data('GET', completed)).goal
     expect(JSON.stringify({ pending, requests: attempts.map(({ path, baseVersion }) => [path, baseVersion]),
-      sameKey: Boolean(attempts[0]?.key && attempts[0].key === attempts[1]?.key),
+      keyless: attempts.every(attempt => !attempt.key),
       archived: Boolean(final.archivedAt), version: final.version }, null, 2) + '\n')
       .toMatchSnapshot('goal-archive-restart-preflight.json')
   } finally {
@@ -322,17 +300,17 @@ test('撤销遇到更新版本时读回，保留另一端写入的归档状态',
     updated }, null, 2) + '\n').toMatchSnapshot('goal-archive-conflict.json')
 })
 
-test('精确回执读到后续版本时保留当前结果并结束旧操作的撤销', async ({ page, service }) => {
+test('业务读回发现另一渠道接续改动，只陈述当前归档状态', async ({ page, service }) => {
   const { completed, data } = await seedTerminalGoals(page, service)
   await page.goto(service.url + completed)
   await loseWriteResponse(page, completed + '/archive')
   let allowReceipt!: () => void
   const holdReceipt = new Promise<void>(resolve => { allowReceipt = resolve })
-  await page.route('**/api' + completed + '/archive/result', async route => {
+  await page.route('**/api' + completed, async route => {
     await holdReceipt
     await route.continue()
   }, { times: 1 })
-  const reading = page.waitForRequest(request => request.url().endsWith(completed + '/archive/result'))
+  const reading = page.waitForRequest(request => request.url().endsWith('/api' + completed) && request.method() === 'GET')
   await details(page).getByRole('button', { name: '归档', exact: true }).click()
   await reading
   try {
@@ -341,7 +319,7 @@ test('精确回执读到后续版本时保留当前结果并结束旧操作的�
   } finally {
     allowReceipt()
   }
-  const feedback = await toast(page).getByText('「完成的方案」已有后续变更', { exact: true }).textContent({ timeout: 4_000 })
+  const feedback = await toast(page).getByText(/当前已归档，版本 4/).textContent({ timeout: 4_000 })
   const header = (await data('GET', completed)).goal
   await expect(JSON.stringify({ feedback, undo: await toast(page).getByRole('button', { name: '撤销', exact: true }).count(),
     available: await details(page).getByRole('button', { name: '取消归档', exact: true }).textContent(),
@@ -416,35 +394,24 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   }
 }
 
-test('找不到原回执时保留原请求，读取失败后可重新核实', async ({ page, service }) => {
-  const { cancelled, completed, request, mcp, web, data } = await seedTerminalGoals(page, service)
+test('业务读回失败后可重新读取，并保存一笔新授权的归档', async ({ page, service }) => {
+  const { completed, request, data } = await seedTerminalGoals(page, service)
   await page.goto(service.url + completed)
   const path = completed + '/archive'
   await page.route('**/api' + path, route => route.abort('failed'), { times: 1 })
-  await page.route('**/api' + path + '/result', route => route.fulfill({ status: 503, body: '暂时无法核实' }), { times: 1 })
+  await page.route('**/api' + completed, route => route.fulfill({ status: 503, body: '暂时无法核实' }), { times: 1 })
   const opening = page.waitForRequest(request => request.url().endsWith(path) && request.method() === 'POST')
   await details(page).getByRole('button', { name: '归档', exact: true }).click()
   const original = await opening
-  const key = original.headers()['idempotency-key']
-  const tryRead = page.waitForResponse(response => response.url().endsWith(path + '/result') && response.status() === 200)
   await details(page).getByText('读回失败。请恢复连接后重新读取。', { exact: true }).waitFor()
   await details(page).getByRole('button', { name: '重新读取', exact: true }).click()
-  const receipt = await tryRead
-  const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
-  await retry.waitFor()
-  const absent = { receipt: (await receipt.json()).data, version: (await data('GET', completed)).goal.version,
-    success: await toast(page).count(), sameKey: key === receipt.request().headers()['idempotency-key'] }
-  const resubmitted = page.waitForResponse(response => response.url().endsWith(path))
-  await retry.click()
-  const replay = (await resubmitted).request()
-  await toast(page).getByText('已归档「完成的方案」', { exact: true }).waitFor()
-  const badVersion = await request('POST', path + '/result', { baseVersion: 0 }, web, key)
-  const badGoal = await request('POST', cancelled + '/archive/result', { baseVersion: 1 }, web, key)
-  const wrongChannel = await request('POST', path + '/result', { baseVersion: 1 }, mcp, key)
+  await toast(page).getByText(/当前未归档/).waitFor()
+  const observation = { message: await toast(page).innerText(), version: (await data('GET', completed)).goal.version,
+    keyless: !original.headers()['idempotency-key'] }
+  const saved = await request('POST', path, { baseVersion: observation.version })
   const final = (await data('GET', completed)).goal
-  expect(JSON.stringify({ absent, replay: { sameKey: key === replay.headers()['idempotency-key'],
-    sameBody: original.postData() === replay.postData() }, deniedReads: [badVersion, badGoal, wrongChannel]
-    .map(({ status, body }) => [status, body.code]), final: { version: final.version, archived: Boolean(final.archivedAt) } }, null, 2) + '\n')
+  expect(JSON.stringify({ observation, saved: [saved.status, saved.body.data.version],
+    final: { version: final.version, archived: Boolean(final.archivedAt) } }, null, 2) + '\n')
     .toMatchSnapshot('goal-archive-unconfirmed.json')
 })
 

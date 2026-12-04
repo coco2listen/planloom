@@ -53,7 +53,7 @@ function MilestoneConfirmation({ action, title, milestone, menu, undo, onApplied
   children: ReactNode;
 }) {
   const [version, setVersion] = useState<number>();
-  const state = useOutcomeEvidenceWrite();
+  const state = useOutcomeEvidenceWrite({ milestoneId: milestone.milestoneId });
   function toggle(next: boolean) {
     if (state.pending) return;
     state.resetError();
@@ -63,8 +63,8 @@ function MilestoneConfirmation({ action, title, milestone, menu, undo, onApplied
 
   async function submit() {
     if (version === undefined) return;
-    if (await state.run({ baseVersion: version }, headers =>
-      state.api.achievement(milestone.milestoneId, version, undo ? 'undo-achievement' : 'achieve', headers))) {
+    if (await state.run(() =>
+      state.api.achievement(milestone.milestoneId, version, undo ? 'undo-achievement' : 'achieve'))) {
       setVersion(undefined);
       menu?.close();
       onApplied();
@@ -92,8 +92,8 @@ function MilestoneConfirmation({ action, title, milestone, menu, undo, onApplied
       <OutcomeEvidenceWriteFeedback write={state} />
       <footer className="goal-evidence-footer">
         <Button variant="outline" size="sm" disabled={state.pending} type="button" onClick={() => toggle(false)}>取消</Button>
-        <Button size="sm" type="button" disabled={state.disconnected || state.pending || state.versionConflict || state.readRequired}
-          onClick={() => void submit()}>{state.pending ? '正在提交…' : state.retry ? '按原请求重试' : action}</Button>
+        <Button size="sm" type="button" disabled={state.disconnected || state.pending || state.versionConflict || state.frozen || state.readRequired}
+          onClick={() => void submit()}>{state.pending ? '正在提交…' : action}</Button>
       </footer>
     </DialogContent>
   </Dialog>;

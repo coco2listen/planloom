@@ -1,5 +1,6 @@
 package com.planloom.stats.mapper;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -87,6 +88,16 @@ public interface StatsMapper {
      * @return 最近一个包含该项的版本所使用的活动标签
      */
     List<PlanTagRow> latestPlanTags(@Param("ids") Set<Long> ids);
+
+    /**
+     * 统计范围内按确认时目标归属筛选的有效任务完成确认。
+     *
+     * @param from 业务日期起点
+     * @param to 业务日期终点
+     * @param goalId 目标标识，空值表示确认时未归属
+     * @return 确认完成的任务数，每项任务只计一次
+     */
+    long confirmedTasksByGoal(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("goalId") Long goalId);
 
     /**
      * 读取目标的当前引用信息。

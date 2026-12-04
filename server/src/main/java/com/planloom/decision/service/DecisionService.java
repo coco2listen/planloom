@@ -1,6 +1,5 @@
 package com.planloom.decision.service;
 
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.decision.model.dto.CreateDecisionDTO;
 import com.planloom.decision.model.dto.UpdateDecisionDTO;
 import com.planloom.decision.model.enums.DecisionStatus;
@@ -31,23 +30,21 @@ public interface DecisionService {
     public DecisionListVO list(List<DecisionStatus> statuses, LinkTargetType type, Long id);
 
     /**
-     * 创建决策或读取幂等重放的当前结果。
+     * 创建决策。
      *
      * @param input 要保存的决策
-     * @param key 幂等键
      * @return 写入状态及当前决策
      */
-    public Replay<DecisionVO> create(CreateDecisionDTO input, String key);
+    public DecisionVO create(CreateDecisionDTO input);
 
     /**
-     * 按字段版本合并决策更新或读取幂等重放的当前结果。
+     * 按字段版本合并决策更新。
      *
      * @param id 决策标识
      * @param input 要替换的字段
-     * @param key 幂等键
      * @return 写入状态及当前决策
      */
-    public Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key);
+    public DecisionVO update(long id, UpdateDecisionDTO input);
 
     /**
      * 预览会因对象删除而解除关联的决策。

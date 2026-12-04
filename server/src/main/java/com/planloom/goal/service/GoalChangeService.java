@@ -40,38 +40,26 @@ public class GoalChangeService {
     /**
      * @param goalId 目标标识
      * @param input 原请求
-     * @param key 幂等键
-     * @return 已新建的路线提议或幂等回读结果
+     * @return 已新建的路线提议
      */
     @Transactional(rollbackFor = Exception.class)
-    public PendingChangeVO route(long goalId, ChangeGoalRouteDTO input, String key) {
+    public PendingChangeVO route(long goalId, ChangeGoalRouteDTO input) {
         Instant now = clock.instant();
-        AuditService.Replay<PendingChangeVO> replay = audit.replay(key, CHANGE_ROUTE, true, input, goalId,
-            record -> changes.get(record.resourceId(), true));
-        if (replay != null) {
-            return replay.body();
-        }
         GoalChangeSupport.checkVersion(support.requireGoal(goalId), input.baseVersion());
         Route payload = routes.reserve(input.edits());
         Proposal proposal = proposal(PendingChangeType.ROUTE_CHANGE, goalId, input.aiNote(),
-            input.supersedesPendingChangeId(), CHANGE_ROUTE, key, input);
+            input.supersedesPendingChangeId(), CHANGE_ROUTE);
         return changes.propose(proposal, payload, routes.prepare(goalId, payload, now), now);
     }
 
     /**
      * @param goalId 目标标识
      * @param input 原请求
-     * @param key 幂等键
-     * @return 已新建的阶段切换提议或幂等回读结果
+     * @return 已新建的阶段切换提议
      */
     @Transactional(rollbackFor = Exception.class)
-    public PendingChangeVO switchPhase(long goalId, SwitchPhaseDTO input, String key) {
+    public PendingChangeVO switchPhase(long goalId, SwitchPhaseDTO input) {
         Instant now = clock.instant();
-        AuditService.Replay<PendingChangeVO> replay = audit.replay(key, SWITCH_PHASE, true, input, goalId,
-            record -> changes.get(record.resourceId(), true));
-        if (replay != null) {
-            return replay.body();
-        }
         GoalChangeSupport.checkVersion(support.requireGoal(goalId), input.baseVersion());
         List<Long> complete = ids(input.completePhaseIds());
         List<Long> start = ids(input.startPhaseIds());
@@ -81,7 +69,7 @@ public class GoalChangeService {
         }
         Switch payload = new Switch(complete, start);
         Proposal proposal = proposal(PendingChangeType.PHASE_SWITCH, goalId, input.aiNote(),
-            input.supersedesPendingChangeId(), SWITCH_PHASE, key, input);
+            input.supersedesPendingChangeId(), SWITCH_PHASE);
         return changes.propose(proposal, payload, switches.prepare(goalId, payload, now), now);
     }
 
@@ -94,9 +82,8 @@ public class GoalChangeService {
     }
 
     private static Proposal proposal(PendingChangeType type, long goalId, String aiNote, String supersedes,
-        String operationName, String key, Record request) {
+        String operationName) {
         Long supersedesId = supersedes == null ? null : GoalChangeSupport.id(supersedes);
-        return new Proposal(type, PendingChangeTargetType.GOAL, goalId, aiNote, supersedesId, operationName, key,
-            request, goalId);
+        return new Proposal(type, PendingChangeTargetType.GOAL, goalId, aiNote, supersedesId, operationName);
     }
 }

@@ -38,6 +38,9 @@ public enum TaskField {
     /** 执行范围。 */
     EXECUTION_SCOPE("executionScope"),
 
+    /** 正在等待的外部回复或事件。 */
+    WAITING_FOR("waitingFor"),
+
     /** 资料。 */
     MATERIALS("materials"),
 

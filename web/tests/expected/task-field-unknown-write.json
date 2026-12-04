@@ -1,0 +1,53 @@
+{
+  "reached": {
+    "message": "当前字段已符合本次修改。仅凭当前值无法确认原请求。\n\n最新任务中的预计耗时（分钟）为「80」。",
+    "minutes": 80,
+    "sends": 1
+  },
+  "other": {
+    "message": "写入结果待核实。原请求可能已执行，再次保存可能覆盖后续修改。\n\n最新任务中的预计耗时（分钟）为「65」。",
+    "draft": "70",
+    "minutes": 65,
+    "sends": 2
+  },
+  "dropped": {
+    "draft": "70",
+    "minutes": 65,
+    "sends": 3
+  },
+  "overflow": 0,
+  "final": 70,
+  "sends": [
+    {
+      "estimatedMinutes": 80
+    },
+    {
+      "estimatedMinutes": 70
+    },
+    {
+      "estimatedMinutes": 70
+    },
+    {
+      "estimatedMinutes": 70
+    }
+  ],
+  "keyless": true,
+  "history": [
+    [
+      "WEB",
+      70
+    ],
+    [
+      "MCP",
+      65
+    ],
+    [
+      "WEB",
+      70
+    ],
+    [
+      "MCP",
+      80
+    ]
+  ]
+}

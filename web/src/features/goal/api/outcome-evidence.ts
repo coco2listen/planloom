@@ -1,7 +1,11 @@
+import { useParams } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ProblemError, request } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
+import { readEntityHistory } from '../../audit/api/history';
+import { milestoneStatuses, type GoalDetail } from '../types/goal';
+import { goalDetailKey } from './goals';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useServiceUnavailable } from '../../../app/service-health';
 
@@ -15,9 +19,9 @@ export interface EvidenceInput {
 
 function useOutcomeEvidence() {
   const query = useQueryClient();
-  async function write(path: string, method: 'PUT' | 'POST', json: EvidenceInput | { baseVersion: number }, headers: HeadersInit) {
+  async function write(path: string, method: 'PUT' | 'POST', json: EvidenceInput | { baseVersion: number }) {
     try {
-      await request('/api/' + path, { method, json, headers });
+      await request('/api/' + path, { method, json });
     } catch (failure) {
       if (failure instanceof ProblemError && failure.problem.status === 409) await refresh();
       throw failure;
@@ -32,22 +36,50 @@ function useOutcomeEvidence() {
     ]);
   }
   return {
-    record: (id: string, data: EvidenceInput, headers: HeadersInit) =>
-      write('outcome-conditions/' + id + '/evidence', 'PUT', data, headers),
-    withdraw: (id: string, baseVersion: number, headers: HeadersInit) =>
-      write('outcome-conditions/' + id + '/evidence/withdraw', 'POST', { baseVersion }, headers),
-    achievement: (id: string, baseVersion: number, action: 'achieve' | 'undo-achievement', headers: HeadersInit) =>
-      write('milestones/' + id + '/' + action, 'POST', { baseVersion }, headers),
+    record: (id: string, data: EvidenceInput) =>
+      write('outcome-conditions/' + id + '/evidence', 'PUT', data),
+    withdraw: (id: string, baseVersion: number) =>
+      write('outcome-conditions/' + id + '/evidence/withdraw', 'POST', { baseVersion }),
+    achievement: (id: string, baseVersion: number, action: 'achieve' | 'undo-achievement') =>
+      write('milestones/' + id + '/' + action, 'POST', { baseVersion }),
     refresh,
-    readLatest: () => query.refetchQueries({ queryKey: ['goals', 'detail'], type: 'active' }, { throwOnError: true }),
   };
 }
 
-export function useOutcomeEvidenceWrite() {
+type EvidenceTarget = { conditionId: string } | { milestoneId: string };
+
+export function useOutcomeEvidenceWrite(target: EvidenceTarget) {
   const api = useOutcomeEvidence();
+  const query = useQueryClient();
+  const { goalId } = useParams({ strict: false });
+  const space = useEditorPlanningSpace();
   const disconnected = useServiceUnavailable();
-  const key = useIdempotencyKey();
-  const recovery = useWriteReadBack(api.readLatest);
+  const original = useRef<{ space: string; goalId: string; target: EvidenceTarget; expected?: EvidenceInput }>(undefined);
+  const [observed, setObserved] = useState<string>();
+  const recovery = useWriteReadBack(async () => {
+    if (!original.current) return;
+    const { space, goalId, target, expected } = original.current;
+    await checkEditorPlanningSpace(space);
+    const [{ data: { data: current } }] = await Promise.all([
+      request<GoalDetail>('/api/goals/' + encodeURIComponent(goalId)), readEntityHistory('GOAL', goalId),
+    ]);
+    await checkEditorPlanningSpace(space);
+    query.setQueryData<GoalDetail>(goalDetailKey(goalId), latest => latest && latest.goal.version > current.goal.version ? latest : current);
+    if ('conditionId' in target) {
+      const condition = [...current.phases.flatMap(phase => phase.exitConditions),
+        ...current.milestones.flatMap(milestone => milestone.conditions)].find(row => row.conditionId === target.conditionId);
+      const proof = condition?.evidence;
+      const same = expected && proof && proof.content === expected.content && proof.linkUrl === (expected.linkUrl ?? null)
+        && proof.localPath === (expected.localPath ?? null) && (proof.task?.id ?? null) === (expected.taskId ?? null);
+      const status = !condition ? '当前查询不到该成果条件。' : !proof ? '该条件目前没有成果证明。'
+        : (same ? '当前证明与所填内容、链接、路径和任务相同。' : '该条件目前有成果证明。');
+      setObserved(status + '原请求结果仍待核实。');
+    } else {
+      const milestone = current.milestones.find(row => row.milestoneId === target.milestoneId);
+      setObserved((milestone ? '里程碑当前为' + milestoneStatuses[milestone.status] + '，版本 ' + milestone.version + '。'
+        : '当前查询不到该里程碑。') + '原请求结果仍待核实。');
+    }
+  }, { autoRead: true });
   const writing = useRef(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -57,15 +89,17 @@ export function useOutcomeEvidenceWrite() {
   function resetError() {
     setFailure(undefined);
     recovery.clear();
-    key.clear();
+    setObserved(undefined);
+    original.current = undefined;
   }
 
-  async function run(payload: object, action: (headers: HeadersInit) => Promise<void>) {
-    if (disconnected || writing.current || recovery.required || versionConflict) return false;
+  async function run(action: () => Promise<void>, expected?: EvidenceInput) {
+    if (disconnected || !space || !goalId || frozen || writing.current || recovery.required || versionConflict) return false;
     writing.current = true;
     setPending(true);
     try {
-      await action(key.headers(payload).headers);
+      original.current = { space, goalId, target, expected };
+      await action();
       resetError();
       await api.refresh();
       return true;
@@ -80,5 +114,5 @@ export function useOutcomeEvidenceWrite() {
   }
 
   return { api, disconnected, pending, failure, versionConflict, frozen, recovery, readRequired: recovery.required,
-    retry: frozen && !recovery.required, resetError, run };
+    observed, resetError, run };
 }

@@ -5,7 +5,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO } from '../src/features/dayplan/types/dayplan'
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { Problem } from '../src/types/api'
-import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
+import { prepareWorkspace, test, templateFromLegacy, fixtureWriteHeaders } from './isolated-server'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { openDayExecution } from './day-plan-interactions'
@@ -20,17 +20,18 @@ const cancel = { kind: 'CANCEL' }
 const legacyJar = process.env.PLANLOOM_TEST_PRE_DISPOSITION_JAR
 test.use({ initialClock: '2026-11-15T04:00:00Z', initialJar: legacyJar })
 
-async function setup(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }) {
+async function setup(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string>; usesLegacyServer: () => boolean }) {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const refreshMcp = async () => { mcp.Authorization = 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, data?: object, bearer: boolean | 'invalid' = false, key = randomUUID()) {
+  async function send(method: string, path: string, data?: object, bearer: boolean | 'invalid' = false) {
     const headers = bearer === 'invalid' ? { Authorization: 'Bearer invalid' } : bearer ? mcp : web
-    const response = await page.request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...headers, 'Idempotency-Key': key },
-    })
+    const url = service.url + '/api' + path
+    const verified = service.usesLegacyServer() ? { ...headers, 'Idempotency-Key': randomUUID() }
+      : await fixtureWriteHeaders(page.request, url, method, headers)
+    const response = await page.request.fetch(url, { method, data, headers: verified })
     return { status: response.status(), body: await response.json(), operationId: response.headers()['operation-id'] }
   }
   async function read<T>(method: string, path: string, data?: object, bearer = false): Promise<T> {
@@ -52,7 +53,7 @@ async function setup(page: Page, service: { url: string; workspace: string; mcpT
   const { taskId } = await read<{ taskId: string }>('POST', '/tasks', {
     name: title, activityTagId: tag, attributions: [{ goalId, phaseId }],
   }, true)
-  const other = await read<{ taskId: string }>('POST', '/tasks', { name: '待移除计划项', activityTagId: tag }, true)
+  const other = await read<{ taskId: string }>('POST', '/tasks', { name: '待移除计划项', activityTagId: tag, attributions: [{ goalId }] }, true)
   const slots = Array.from({ length: 7 }, (_, index) => ({
     weekday: index + 1, start: '04:00', end: '04:00', activityTagId: tag, fixedOccupied: false,
   }))
@@ -92,7 +93,7 @@ function project(item?: DayPlanItemVO, activity?: UnplannedActivityVO) {
     deleteBlock: item.blockedActions.find(row => row.action === 'DELETE')?.facts,
   }, activity: activity && {
     version: activity.version, disposition: activity.disposition ?? null, allowed: activity.allowedActions,
-    issue: activity.issue, task: activity.task?.name,
+    note: activity.note?.text ?? null, task: activity.task?.name,
   } }
 }
 
@@ -111,7 +112,6 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
   const write = (path: string, baseVersion: number, disposition: object | null, bearer = false) =>
     send('PATCH', path, { baseVersion, disposition }, bearer)
   const invalidFuture = result(await write(planMcp, 0, keep, true))
-  const webKey = randomUUID()
   const oldWebRequest = { baseVersion: 0, disposition: keep }
   await service.setClock(date + 'T06:12:00Z')
   const task = () => read<{ task: { status: string } }>('GET', '/tasks/' + taskId).then(row => row.task.status)
@@ -121,10 +121,9 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
   const activityWeb = '/unplanned-activities/' + activity.unplannedActivityId
   const activityMcp = activityWeb + '/disposition'
   const unlinkedWeb = '/unplanned-activities/' + unlinked.unplannedActivityId
-  const activityKey = randomUUID()
   const oldActivityRequest = { baseVersion: 0, disposition: pause }
-  const oldWebSave = await send('PATCH', planWeb, oldWebRequest, false, webKey)
-  const oldMcpSave = await send('PATCH', activityMcp, oldActivityRequest, true, activityKey)
+  const oldWebSave = await send('PATCH', planWeb, oldWebRequest)
+  const oldMcpSave = await send('PATCH', activityMcp, oldActivityRequest, true)
   if (legacyJar) {
     await service.restartInitialized()
     await refreshMcp()
@@ -134,11 +133,10 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
     wrongChannel: [result(await write(planMcp, 0, keep)), result(await write(activityMcp, 0, keep)),
       result(await write(planWeb, 0, keep, true)), result(await write(activityWeb, 0, keep, true)),
       result(await send('POST', planWeb + '/status', { baseVersion: 0, status: 'INCOMPLETE' }, true)),
-      result(await send('DELETE', planWeb + '/note?baseVersion=0', undefined, true)),
-      result(await send('POST', '/days/' + date + '/review/confirmation', undefined, true))],
+      result(await send('DELETE', planWeb + '/note?baseVersion=0', undefined, true))],
     versionedFieldsRequireBase: [
       result(await send('PATCH', planWeb, { disposition: keep, note: '需要基准版本' })),
-      result(await send('PATCH', activityWeb, { disposition: keep, issue: '需要基准版本' })),
+      result(await send('PATCH', activityWeb, { disposition: keep, note: '需要基准版本' })),
     ],
     invalidBearer: result(await send('PATCH', planMcp, { baseVersion: 0, disposition: keep }, 'invalid')),
     missingDisposition: result(await send('PATCH', planMcp, { baseVersion: 0 }, true)),
@@ -154,14 +152,11 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
     planCleared: result(await write(planMcp, 3, null, true)),
     planRecreated: result(await write(planMcp, 4, cancel, true)),
     activityMcp: result(oldMcpSave),
-    activityMerged: result(await send('PATCH', activityWeb, { baseVersion: 0, issue: '待继续' })),
+    activityMerged: result(await send('PATCH', activityWeb, { baseVersion: 0, note: '待继续' })),
     activityWebStale: result(await write(activityWeb, 0, cancel)),
     activityWeb: result(await send('PATCH', activityWeb, { disposition: defer })),
     unlink: result(await send('PATCH', activityWeb, { baseVersion: 4, taskId: null })),
   }
-  const webReceipt = await send('POST', planWeb + '/result', oldWebRequest, false, webKey)
-  const webReplay = await send('PATCH', planWeb, oldWebRequest, false, webKey)
-  const mcpReplay = await send('PATCH', activityMcp, oldActivityRequest, true, activityKey)
   const observed = await day()
   const found = (rows: UnplannedActivityVO[]) => rows.find(row => row.unplannedActivityId === activity.unplannedActivityId)
   const activityOperations = {
@@ -186,8 +181,7 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
     db.close()
   }
   expect(JSON.stringify({
-    outcomes, webReplay: { ...result(webReplay), committed: webReceipt.body.data?.committed },
-    mcpReplay: { ...result(mcpReplay), sameReceipt: Boolean(originalMcpOperation) && mcpReplay.operationId === originalMcpOperation },
+    outcomes, originalMcpAudit: Boolean(originalMcpOperation) && oldMcpSave.operationId === originalMcpOperation,
     readBack: project(observed.items[0], found(observed.unplannedActivities)), activityOperations,
     task: [originalTask, await task()], revisions, rows,
   }, null, 2) + '\n').toMatchSnapshot('s3-disposition-http.json')
@@ -203,7 +197,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
   const sidebar = page.locator('.day-selected-item')
   const openDisposition = async (plan = false) => {
     await openDayExecution(page)
-    if (plan) await sidebar.getByText('位置、问题与处置意愿', { exact: true }).click()
+    if (plan) await sidebar.locator('summary').filter({ hasText: /^处置意愿/ }).click()
   }
   const control = sidebar.getByRole('combobox', { name: '处置意愿', exact: true })
   const webSave = async (path: string) => {
@@ -226,10 +220,9 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
       if (result.isError) throw new Error(JSON.stringify(result.content))
       return result.structuredContent as DayPlanVO
     }
-    const planArgs = { planItemId: planItem.planItemId, disposition: defer, requestId: randomUUID() }
+    const planArgs = { businessDate: date, planItemId: planItem.planItemId, disposition: defer }
     const activityArgs = {
-      unplannedActivityId: activity.unplannedActivityId, baseVersion: activity.version, disposition: cancel,
-      requestId: randomUUID(),
+      businessDate: date, unplannedActivityId: activity.unplannedActivityId, disposition: cancel,
     }
     const mcpWrite = async (name: string, args: typeof planArgs | typeof activityArgs) => {
       const result = await client.callTool({ name, arguments: args })
@@ -241,7 +234,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
     await control.selectOption('PAUSE')
     const planMcp = await mcpWrite('update_plan_item_disposition', planArgs)
     const planWeb = await webSave('/plan-items/' + planItem.planItemId + '/execution')
-    const planReplay = await mcpWrite('update_plan_item_disposition', planArgs)
+    const latestPlan = await mcpDay()
 
     await page.getByRole('button', { name: '关联任务的活动', exact: true }).click()
     await openDisposition()
@@ -279,7 +272,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
     }
     expect(JSON.stringify({
       planMcp: { outcome: planMcp.outcome, receipt: Boolean(planMcp.operationId) },
-      planReplay: { outcome: planReplay.outcome, sameReceipt: Boolean(planReplay.operationId) && planReplay.operationId === planMcp.operationId },
+      planAfterWeb: latestPlan.items[0].execution.disposition,
       planWeb, activityWeb, activityMcp: { outcome: activityMcp.outcome, receipt: Boolean(activityMcp.operationId) },
       web: readDisposition(webDay), mcp: readDisposition(agentDay),
       renderedPlan, renderedActivity, hint, layout,

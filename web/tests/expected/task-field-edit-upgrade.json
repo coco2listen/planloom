@@ -5,15 +5,7 @@
     "MCP"
   ],
   "web": 80,
-  "replay": [
-    200,
-    80,
-    true
-  ],
-  "different": [
-    422,
-    "IDEMPOTENCY_KEY_REUSED"
-  ],
+  "originalInHistory": true,
   "current": [
     80,
     2

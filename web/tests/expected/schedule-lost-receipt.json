@@ -1,8 +1,18 @@
 {
   "pending": "- region \"保存作息\":\n  - status:\n    - strong: 结果待核实\n  - button \"放弃改动\"\n  - button \"读回作息\"",
-  "attempts": 1,
+  "afterRead": {
+    "evidence": "已读回当前数据\n历史中有与草稿相同的版本，当前模板已有差异。原请求结果仍待核实。",
+    "draftKept": true
+  },
+  "readRequests": [
+    "GET /api/schedule",
+    "GET /api/schedule/template-versions"
+  ],
+  "keys": [
+    null
+  ],
   "originalWriteObserved": true,
-  "sameRequest": false,
+  "usesLatestVersion": null,
   "sameVersionAfterReadBack": true,
   "slots": [
     [

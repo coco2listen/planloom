@@ -1,0 +1,20 @@
+{
+  "pending": {
+    "status": [
+      "待核实"
+    ],
+    "bar": true,
+    "draft": true,
+    "readFailed": true
+  },
+  "writes": [
+    201
+  ],
+  "saved": [
+    [
+      "09:00",
+      "10:00"
+    ]
+  ],
+  "candidate": "当前模板与草稿一致，原请求结果仍待核实。"
+}

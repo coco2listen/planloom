@@ -9,14 +9,14 @@ import type { HistoryEntityType, HistoryEntry } from '../types/history';
 import { historyChangeText, historyDate, historySource, historyTitle, proposalStatuses } from './history-display';
 import './entity-history.css';
 
-export function useEntityHistoryContent(type: 'GOAL' | 'TASK' | 'RULE', id: string, open: boolean) {
+export function useEntityHistoryContent(type: HistoryEntityType, id: string, open: boolean) {
   const history = useEntityHistory(type, id, open);
   const items = history.data?.pages.flatMap(page => page.items) ?? [];
   const list = useRef<HTMLOListElement>(null);
   const paging = useRef<{ index: number; trigger: HTMLElement | null }>(undefined);
   const rule = type === 'RULE';
   const goal = type === 'GOAL';
-  const inline = type === 'TASK';
+  const inline = type === 'TASK' || type === 'REVIEW_SEQUENCE';
 
   useLayoutEffect(() => {
     const previous = paging.current;
@@ -55,13 +55,14 @@ export function useEntityHistoryContent(type: 'GOAL' | 'TASK' | 'RULE', id: stri
 }
 
 export function EntityHistory({ type, id, showChevron = false, inline = false }: {
-  type: Extract<HistoryEntityType, 'GOAL' | 'TASK'>; id: string; showChevron?: boolean; inline?: boolean;
+  type: Exclude<HistoryEntityType, 'RULE'>; id: string; showChevron?: boolean; inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const content = useEntityHistoryContent(type, id, open);
+  const label = type === 'REVIEW_SEQUENCE' ? '复习变更历史' : '变更历史';
   if (inline) return <details className="task-detail-collapse task-detail-history-entry" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>变更历史<ChevronRight size={16} aria-hidden="true" /></summary>
-    <section className="entity-history-inline" aria-label="变更历史">{content}</section>
+    <summary>{label}<ChevronRight size={16} aria-hidden="true" /></summary>
+    <section className="entity-history-inline" aria-label={label}>{content}</section>
   </details>;
 
   return <Dialog open={open} onOpenChange={setOpen}>

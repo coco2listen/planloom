@@ -104,6 +104,11 @@
             "NEEDS_REVIEW",
             null,
             "BOOLEAN"
+          ],
+          [
+            "ATTRIBUTIONS",
+            null,
+            "REFERENCE_LIST"
           ]
         ]
       }
@@ -151,6 +156,11 @@
             "NEEDS_REVIEW",
             null,
             "BOOLEAN"
+          ],
+          [
+            "ATTRIBUTIONS",
+            null,
+            "REFERENCE_LIST"
           ]
         ]
       }

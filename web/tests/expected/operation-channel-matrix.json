@@ -6,7 +6,7 @@
     "foreignOrigin": 155,
     "crossSite": 155,
     "csrf": 110,
-    "channel": 312
+    "channel": 311
   },
   "mismatches": [],
   "formalRoutes": [

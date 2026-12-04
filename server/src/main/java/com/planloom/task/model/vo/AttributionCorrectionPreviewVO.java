@@ -19,7 +19,8 @@ public record AttributionCorrectionPreviewVO(String previewBasis, LocalDate date
     PreviewRefVO fromGoal, @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) PreviewRefVO toGoal,
     int segmentCount, int dayCount,
     @JsonInclude(JsonInclude.Include.ALWAYS) @JsonSetter(nulls = Nulls.SET) Long totalSeconds,
-    List<AttributionDeltaVO> deltas, boolean globalTotalUnchanged, boolean futureBackfillApplies) {
+    List<AttributionDeltaVO> deltas, boolean globalTotalUnchanged, boolean futureBackfillApplies,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.SET) List<String> affectedSegmentIds) {
     /**
      * 一个目标在一个月的投入变化或去重提示。
      *

@@ -39,11 +39,9 @@
     422,
     "REFERENCE_INVALID"
   ],
-  "replay": [
-    201,
-    "SUCCESS",
+  "detail": [
     1,
-    true
+    "上午做。"
   ],
   "list": [
     [

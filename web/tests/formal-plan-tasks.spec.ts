@@ -1,9 +1,9 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { openDayExecution } from './day-plan-interactions';
-import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
-import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
+import type { ActivityTagListVO, ScheduleSettingsVO } from '../src/features/schedule/types/schedule'
 import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-16T13:10:00Z' })
@@ -24,10 +24,13 @@ async function session(page: Page, service: {
     'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
   }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, data?: object, bearer = false, key = randomUUID()) {
-    const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': key }, data,
-    })
+  async function send(method: string, path: string, data?: object, bearer = false) {
+    const headers: Record<string, string> = { ...(bearer ? mcp : web) }
+    if (method === 'PUT' && path === '/schedule/template') {
+      const current = await read<{ template: { version: { versionId: string } } | null }>('GET', '/schedule')
+      headers['X-Planloom-Template-Version'] = current.template?.version.versionId ?? 'unconfigured'
+    }
+    const response = await page.request.fetch(service.url + '/api' + path, { method, headers, data })
     return { status: response.status(), body: await response.json() }
   }
   async function read<T>(method: string, path: string, input?: object, bearer = false): Promise<T> {
@@ -38,9 +41,9 @@ async function session(page: Page, service: {
   const tags = await read<ActivityTagListVO>('GET', '/activity-tags')
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
   const practice = tags.items.find(tag => tag.builtinCode === 'PRACTICE')!.activityTagId
-  const task = (name: string, input: object = {}) => read<{ taskId: string }>('POST', '/tasks', {
-    name, activityTagId: study, ...input,
-  }, true).then(row => row.taskId)
+  const ownedTask = withFixtureGoal(page, service)
+  const task = async (name: string, input: object = {}) => read<{ taskId: string }>('POST', '/tasks',
+    await ownedTask({ name, activityTagId: study, ...input }), true).then(row => row.taskId)
   const item = (taskId: string, start = '09:30', end = '11:00') => ({
     kind: 'TASK', taskId, activityTagId: study, aiReason: null, timeRange: range(start, end),
   })
@@ -52,7 +55,11 @@ async function session(page: Page, service: {
       ({ startTime: start, endTime: end, activityTagId, fixedOccupied }))
     await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [] })
   }
-  return { send, read, task, item, study, practice, tags: tags.items, configureSchedule }
+  async function setFocusMinutes(focusMinutes: number) {
+    const { settings } = await read<{ settings: ScheduleSettingsVO }>('GET', '/schedule')
+    await read('PATCH', '/schedule/settings', { baseVersion: settings.version, focusMinutes })
+  }
+  return { send, read, task, item, study, practice, tags: tags.items, configureSchedule, setFocusMinutes }
 }
 
 async function completeTask(read: Awaited<ReturnType<typeof session>>['read'], taskId: string, baseVersion: number) {
@@ -68,8 +75,9 @@ function conflicts(values: SchedulingConflictVO[]) {
 }
 
 test('正式计划新增并移动任务，保留各版任务身份、排程冲突与来源', async ({ page, service }) => {
-  const { read, send, task, item, configureSchedule } = await session(page, service)
+  const { read, send, task, item, configureSchedule, setFocusMinutes } = await session(page, service)
   await configureSchedule()
+  await setFocusMinutes(90)
   const first = await task('正式首项')
   const second = await task('正式新增的任务')
   await read('POST', createPath, { items: [item(first)] }, true)
@@ -103,11 +111,12 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
 })
 
 test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({ page, service }, info) => {
-  const { read, send, task, item, configureSchedule } = await session(page, service)
+  const { read, send, task, item, configureSchedule, setFocusMinutes } = await session(page, service)
   await configureSchedule()
+  await setFocusMinutes(90)
   const prerequisite = await task('准备简历')
-  const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite }] })
-  const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite }] })
+  const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
+  const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
   await completeTask(read, prerequisite, 0)
   await read('POST', createPath, { items: [item(placed)] }, true)
   const plan = '/days/' + date
@@ -158,7 +167,7 @@ test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({
 
 async function saveTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
   includeReview = false) {
-  const { read, task, item, study, practice, tags, configureSchedule } = await session(page, service)
+  const { read, task, item, study, practice, tags, configureSchedule, setFocusMinutes } = await session(page, service)
   const tag = (name: string) => tags.find(value => value.name === name)!.activityTagId
   await configureSchedule([
     { start: '04:00', end: '08:30', activityTagId: tag('睡眠') },
@@ -206,16 +215,17 @@ async function saveTaskBoard(page: Page, service: Parameters<typeof session>[1],
     reviewItems.push({ ...item(source, '08:30', '09:20'), activityTagId: tag('复习'),
       kind: 'REVIEW', review: { reviewSequenceId: done.reviewSequenceId, round: 1 } })
   }
+  await setFocusMinutes(90)
   await read('POST', createPath, { items: [...browserRows, ...reviewItems] }, true)
 
-  return { read, task, study, taskId: selected.taskId }
+  return { read, task, study, taskId: selected.taskId, setFocusMinutes }
 }
 
 const futureTaskReason = '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。'
 const todayTaskReason = '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。'
 
 test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }) => {
-  const { task, study, taskId } = await saveTaskBoard(page, service, futureTaskReason)
+  const { task, study, taskId, setFocusMinutes } = await saveTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   const heading = page.locator('.day-compact-heading h2')
@@ -266,6 +276,8 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
     position: await position(beforeBack),
   }
 
+  // 新的专注偏好使午后两项工作之间的 5 分钟间隔触发休息提醒。
+  await setFocusMinutes(60)
   const formalTask = await task('复核索引设计')
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '新增计划项' })
@@ -306,7 +318,7 @@ for (const state of ['future', 'today'] as const) {
     await read('PATCH', execution, {
       baseVersion: (await latest()).execution.version,
       ...(future ? { note: '先做两道锁相关的题' }
-        : { estimatedProgress: 40, executionPosition: '讲到 MVCC', issue: '间隙锁的加锁范围还不清楚', note: '明天先做两道锁相关的题' }),
+        : { note: '明天先做两道锁相关的题' }),
     })
     await page.goto(service.url + '/day/' + date)
     await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
@@ -321,7 +333,7 @@ for (const state of ['future', 'today'] as const) {
     }
     expect(JSON.stringify({
       ordinary,
-      grouped: await right.getByText('位置、问题与处置意愿', { exact: true }).count(),
+      grouped: await right.locator('summary').filter({ hasText: /^处置意愿/ }).count(),
       noteFields: await right.getByRole('textbox', { name: '备注', exact: true }).count(),
     }, null, 2) + '\n').toMatchSnapshot('formal-task-details.json')
   })
@@ -420,7 +432,7 @@ test('混合任务和复习的正式计划在两个视口可读', async ({ page,
   expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
 })
 
-test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实', async ({ page, service }) => {
+test('复习达标以承载业务日逐轮推进，重复确认保持已有事实', async ({ page, service }) => {
   const { send, read, task, item, study, configureSchedule } = await session(page, service)
   await configureSchedule()
   const taskId = await task('MySQL 索引原理', {
@@ -469,13 +481,13 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   gate.resolve()
   const confirmation = await confirming
   await page.unroute(confirmationPattern)
-  const key = (await confirmation.request().allHeaders())['idempotency-key']
+  const legacyKeySent = 'idempotency-key' in await confirmation.request().allHeaders()
   const firstResult = await confirmation.json()
   await dialog.waitFor({ state: 'hidden' })
   await page.getByText(/第 1 轮已于.*确认达标/).waitFor()
   await page.getByText('复习范围与完成标准', { exact: true }).click()
   await capture('本轮已达标')
-  const replay = await send('POST', route(1), first, false, key)
+  const duplicate = await send('POST', route(1), first)
   const repeat = await send('POST', route(1), { ...first, carrier: { planItemId: two.planItemId } })
   const history = await read<import('../src/features/task/types/task').TaskDetail>('GET', taskPath)
   const after = await read<DayPlanVO>('GET', plan)
@@ -500,9 +512,10 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     await prompt.getByRole('button', { name: '确认达标', exact: true }).click()
     const response = await notified
     const body = await response.json()
+    await prompt.getByRole('alert').filter({ hasText: body.detail }).waitFor()
+    await capture(reason)
+    await prompt.getByRole('button', { name: '取消', exact: true }).click()
     await prompt.waitFor({ state: 'hidden' })
-    await page.getByRole('alert').filter({ hasText: body.detail }).waitFor()
-    await capture(reason, 'day-review_变体_复习补确认被拒绝_' + reason)
     return { status: response.status(), body }
   }
   await service.setClock('2027-02-20T04:00:00Z')
@@ -539,8 +552,8 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   expect(JSON.stringify({
     before: [outcome(early), outcome(mcp), now.items.map(row => row.allowedActions.includes('CONFIRM_REVIEW_PASS'))],
     first: [confirmation.status(), sequenceView(firstResult.data), sequenceView(history.review.sequences[0])],
-    submitDisabled,
-    replay: [outcome(replay), sequenceView(replay.body.data)],
+    submitDisabled, legacyKeySent,
+    duplicate: outcome(duplicate),
     repeat: outcome(repeat),
     sameDay: after.items.map(row => [row.review?.passedAt, row.execution.status, row.allowedActions.includes('CONFIRM_REVIEW_PASS')]),
     invalid: [outcome(noCarrier), outcome(nonCurrent), outcome(wrongOrder), outcome(notDue), outcome(paused), outcome(stale)],
@@ -685,7 +698,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   }, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass.json')
 })
 
-test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯', async ({ page, service }) => {
+test('隔离打包 JAR 从完成任务走到回顾、统计与变更追溯', async ({ page, service }) => {
   const preflight = await service.health()
   const { send, read, task, item, configureSchedule } = await session(page, service)
   const [health, space] = await Promise.all([service.health(), service.readWorkspace()])
@@ -733,27 +746,17 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   await backfill.getByLabel('结束时刻').fill(date + 'T09:05')
   await backfill.getByRole('button', { name: '保存', exact: true }).click()
   await backfill.waitFor({ state: 'hidden' })
-  await page.getByText('位置、问题与处置意愿', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: /^处置意愿/ }).click()
   await page.getByRole('combobox', { name: '处置意愿', exact: true }).selectOption('CONTINUE')
   const dispositionSaved = page.waitForResponse(response => response.url().endsWith(planRow + '/execution')
     && response.request().method() === 'PATCH')
   await page.getByRole('button', { name: '保存处置意愿', exact: true }).click()
   const saved = await dispositionSaved
   if (!saved.ok()) throw new Error(await saved.text())
-  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: '确认今日复盘？', exact: true })
-  await confirm.getByRole('button', { name: '确认复盘', exact: true }).click()
-  await confirm.waitFor({ state: 'hidden' })
-  await page.getByText('复盘 · 已确认', { exact: true }).waitFor()
-
   type Review = import('../src/features/dayreview/types/dayreview').DayReviewVO
   const [checkedWeb, checkedMcp] = await Promise.all([
     read<Review>('GET', reviewPath), read<Review>('GET', reviewPath, undefined, true),
   ])
-  const noCsrf = await page.request.post(service.url + '/api' + reviewPath + '/confirmation', {
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'Idempotency-Key': randomUUID() },
-  })
-
   const statsPath = '/stats?period=DAY&anchor=' + date
   type Stats = import('../src/features/stats/types/stats').StatsVO
   const stats = await read<Stats>('GET', statsPath)
@@ -770,16 +773,6 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   const historyPanel = page.getByRole('region', { name: '变更历史', exact: true })
   const visiblePass = await historyPanel.getByText('确认复习达标', { exact: true }).innerText()
   const visibleCarrier = await historyPanel.getByText('第 1 轮 · ' + date + ' · 计划项', { exact: true }).innerText()
-  const db = new DatabaseSync(space.database.path, { readOnly: true })
-  const confirmationAudit = (() => {
-    try {
-      return db.prepare(`SELECT c.business_date AS date, o.channel AS channel,
-        o.operation_type AS operation, c.confirmed_at = o.occurred_at AS sameTime
-        FROM day_review_confirmation c JOIN operation_record o ON o.id = c.operation_id`).all()
-    } finally {
-      db.close()
-    }
-  })()
   const webExecution = checkedWeb.items[0].item.execution
   const mcpExecution = checkedMcp.items[0].item.execution
   expect(JSON.stringify({
@@ -789,12 +782,10 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
     execution: [webExecution.segments.length, webExecution.actualSeconds, webExecution.disposition?.kind,
       JSON.stringify(webExecution) === JSON.stringify(mcpExecution)],
     review: [checkedWeb.summary.plannedMinutes, checkedWeb.summary.plannedActualSeconds,
-      checkedWeb.summary.totalActualSeconds, checkedWeb.confirmation, checkedMcp.confirmation],
-    channels: { web: checkedWeb.items[0].item.allowedActions, mcp: checkedMcp.items[0].item.allowedActions,
-      noCsrf: [noCsrf.status(), (await noCsrf.json()).code] },
+      checkedWeb.summary.totalActualSeconds, checkedWeb.actualSegments.length, checkedMcp.actualSegments.length],
+    channels: { web: checkedWeb.items[0].item.allowedActions, mcp: checkedMcp.items[0].item.allowedActions },
     stats: [stats.measures.plannedMinutes, stats.measures.plannedActualSeconds, stats.measures.totalActualSeconds,
       stats.measures.recordedSegmentCount, JSON.stringify(stats.measures) === JSON.stringify(mcpStats.measures), statText],
     history: { visiblePass, visibleCarrier, operations: history.items.map(entry => [entry.operationType, entry.channel]) },
-    confirmationAudit,
   }, null, 2) + '\n').toMatchSnapshot('s3-packaged-journey.json')
 })

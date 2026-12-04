@@ -8,7 +8,7 @@ import { Feedback } from '../../../components/common/Feedback';
 import { useListGoals } from '../../goal/api/goals';
 import { goalStatuses } from '../../goal/types/goal';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { ruleActionFormSchema, type RuleActionForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
 import type { Rule, RuleDraft, RuleMajorAction, RuleMajorPreview } from '../types/rule';
@@ -31,7 +31,8 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   close: (draft?: RuleActionDraft) => void;
   onBack: () => void;
 }) {
-  const reselect = action === 'enable' && rule.disabledReason === 'GOAL_SCOPE_EMPTIED';
+  const [originalRule] = useState(rule);
+  const reselect = action === 'enable' && originalRule.disabledReason === 'GOAL_SCOPE_EMPTIED';
   const selects = action === 'scope' || reselect;
   const [version, setVersion] = useState(rule.version);
   const form = useForm<RuleActionForm>({
@@ -50,9 +51,16 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   const [busy, setBusy] = useState<'preview' | 'apply'>();
   const processing = useRef(false);
   const api = useRuleWrite(rule.ruleId);
-  const keys = useIdempotencyKey();
-  const original = useRef<RuleDraft & { previewBasis: string }>(undefined);
-  const recovery = useWriteReadBack(api.readLatest);
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
+  const [observed, setObserved] = useState<Rule>();
+  const recovery = useWriteReadBack(async () => {
+    const latest = await api.readLatest(workspace.current);
+    setObserved(latest);
+    setVersion(latest.version);
+    setError(undefined);
+    setPreview(undefined);
+    setRecheck(true);
+  });
   const uncertain = isUncertainWrite(error);
   const goals = useListGoals({ includeArchived: true, status: 'all' });
   const options = goals.data?.items.filter(goal =>
@@ -60,11 +68,17 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   const initial = useQuery({
     queryKey: ['rule-preview', rule.ruleId, version, action],
     queryFn: () => api.preview(action, { baseVersion: version }),
-    enabled: !selects,
+    enabled: !selects && !recheck && !recovery.required,
     staleTime: 0,
     retry: false,
   });
   const impact = preview ?? (recheck ? undefined : initial.data);
+  const currentGoals = observed?.scope.goals.map(({ goal }) => goal.id);
+  const currentScopeMatches = action === 'scope' && observed && currentGoals?.length === selected.length
+    && selected.every(id => currentGoals.includes(id))
+    && (observed.scope.dateFrom ?? '') === form.watch('from') && (observed.scope.dateTo ?? '') === form.watch('to');
+  const actionAvailable = !observed || (!currentScopeMatches && observed.allowedActions.includes(
+    action === 'scope' ? 'CHANGE_SCOPE' : action === 'disable' ? 'DISABLE' : 'ENABLE'));
   const description = {
     scope: '选择适用的目标和业务日期区间。日期区间包含首尾两天。',
     disable: '停用后，规划对话将不再读取这条规则。你可以随时恢复。',
@@ -89,25 +103,22 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
   }
 
   async function submit(data: RuleActionForm, apply: boolean) {
-    if (readOnly || recovery.required || processing.current) return;
+    if (readOnly || recovery.required || processing.current || !actionAvailable) return;
     processing.current = true;
-    const input = original.current ?? (apply && impact ? { ...draft(data), previewBasis: impact.previewBasis } : undefined);
+    const input = apply && impact ? { ...draft(data), previewBasis: impact.previewBasis } : undefined;
     setBusy(input ? 'apply' : 'preview');
     setError(undefined);
     try {
       if (input) {
-        await api.apply(action, input, keys.headers(input).headers);
-        keys.clear();
+        await api.apply(action, input);
         close();
       } else {
         setPreview(await api.preview(action, draft(data)));
       }
     } catch (failure) {
-      original.current = isUncertainWrite(failure) ? input : undefined;
       if (input) recovery.requireFor(failure);
       setError(failure);
       if (failure instanceof ProblemError && ['PREVIEW_OUTDATED', 'VERSION_CONFLICT'].includes(failure.problem.code)) {
-        keys.clear();
         if (failure.problem.versionConflict) setVersion(failure.problem.versionConflict.currentVersion);
         setPreview(undefined);
         setRecheck(true);
@@ -118,14 +129,9 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
     }
   }
 
-  return <RulesDialog title={labels[action].title} onClose={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy)}>
+  return <RulesDialog title={labels[action].title} onClose={() => close(selects ? form.getValues() : undefined)} busy={Boolean(busy) || recovery.reading}>
     <form className="stack rule-form" onSubmit={event => {
-      if (original.current) {
-        event.preventDefault();
-        void submit(form.getValues(), true);
-      } else {
-        void form.handleSubmit(data => submit(data, Boolean(impact)))(event);
-      }
+      void form.handleSubmit(data => submit(data, Boolean(impact)))(event);
     }}>
       <p className="muted">{description}</p>
       {action !== 'scope' && <div className="rule-form-value"><strong>规则</strong><p>{rule.body}</p></div>}
@@ -160,13 +166,14 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
       {error instanceof Error && <Feedback error={error}
         retry={recovery.required ? () => void recovery.read() : undefined} />}
       <Feedback error={recovery.error} />
+      {observed && <p role="status">规则{observed.status === 'DISABLED' ? '当前已停用' : '当前开启'} · {scopeSummary(observed.scope)}。原请求结果仍待核实。</p>}
       {!selects && initial.isError && !impact && <Feedback error={initial.error} />}
       <footer className="rule-dialog-footer">
-        <button type="button" className="quiet" disabled={Boolean(busy)} onClick={onBack}>返回规则详情</button>
+        <button type="button" className="quiet" disabled={Boolean(busy) || recovery.reading} onClick={onBack}>返回规则详情</button>
         <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
-          disabled={readOnly || recovery.required || Boolean(busy) || (!original.current
-            && (!form.formState.isValid || (!selects && initial.isFetching) || (selects && (!options || goals.isError))))}>
-          {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : uncertain && original.current ? '按原请求重试' : impact ? labels[action].apply : '预览影响'}
+          disabled={readOnly || recovery.required || Boolean(busy) || !actionAvailable
+            || !form.formState.isValid || (!selects && initial.isFetching) || (selects && (!options || goals.isError))}>
+          {busy === 'preview' ? '正在预览…' : busy === 'apply' ? '正在执行…' : impact ? labels[action].apply : '预览影响'}
         </button>
       </footer>
     </form>

@@ -1,0 +1,63 @@
+{
+  "activityDate": "2026-11-20",
+  "actualSegmentDatesBeforeDeletion": [
+    "2026-11-20",
+    "2026-11-21"
+  ],
+  "reviewHadEachActualSegment": [
+    true,
+    true
+  ],
+  "reviewSegmentsAfterDeletion": [
+    0,
+    0
+  ],
+  "activity": {
+    "type": "UNPLANNED_ACTIVITY",
+    "exactTarget": true,
+    "operationAffectedBusinessDate": "2026-11-21",
+    "sameOperation": true,
+    "channel": "WEB"
+  },
+  "firstSegment": [
+    {
+      "type": "EXECUTION_SEGMENT",
+      "exactTarget": true,
+      "operationAffectedBusinessDate": "2026-11-20",
+      "sameOperation": true,
+      "channel": "WEB"
+    },
+    {
+      "type": "EXECUTION_SEGMENT",
+      "exactTarget": true,
+      "operationAffectedBusinessDate": "2026-11-21",
+      "sameOperation": true,
+      "channel": "WEB"
+    }
+  ],
+  "secondSegment": [
+    {
+      "type": "EXECUTION_SEGMENT",
+      "exactTarget": true,
+      "operationAffectedBusinessDate": "2026-11-20",
+      "sameOperation": true,
+      "channel": "WEB"
+    },
+    {
+      "type": "EXECUTION_SEGMENT",
+      "exactTarget": true,
+      "operationAffectedBusinessDate": "2026-11-21",
+      "sameOperation": true,
+      "channel": "WEB"
+    }
+  ],
+  "firstSegmentWebResult": {
+    "type": "EXECUTION_SEGMENT",
+    "exactTarget": true,
+    "operationAffectedBusinessDate": "2026-11-21",
+    "sameOperation": true,
+    "channel": "WEB"
+  },
+  "outsideOperationDates": null,
+  "unknownSegmentId": null
+}

@@ -19,10 +19,22 @@
   },
   "committedWriteRecovery": {
     "accepted": 200,
-    "reusedKey": true,
+    "requests": [
+      {
+        "key": null,
+        "baseVersion": 3
+      },
+      {
+        "key": null,
+        "baseVersion": 3
+      }
+    ],
     "boundary": "06:00",
     "zone": "Asia/Shanghai · 中国时间",
-    "actions": 0,
-    "successToasts": 1
+    "saveDisabled": true,
+    "evidence": [
+      "所改设置目前已生效，原请求结果仍待核实。"
+    ],
+    "successToasts": 0
   }
 }

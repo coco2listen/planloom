@@ -18,7 +18,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -29,7 +28,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -63,21 +61,22 @@ public class GoalController {
     /**
      * 经 MCP 创建目标和初始路线。
      *
-     * @param key 幂等键
      * @param input 目标、阶段及里程碑
      * @return 目标详情和正式标识映射
-     * @throws BusinessException 幂等、引用或阶段图约束失败时
+     * @throws BusinessException 引用或阶段图约束失败时
      */
     @McpTool(value = "create_goal", mcpOnly = true)
     @Operation(summary = "创建目标及其规划结构",
-        description = "MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.")
+        description = "MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using "
+            + "request-scoped clientRef (ticket 49 Q15). Each batched root task requires an attribution to the new "
+            + "goal. Subtasks inherit the attribution of their final root. Existing tasks may only be referenced as "
+            + "parents or dependency targets. Validation failure rolls back the entire creation.")
     @PostMapping("/goals")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<GoalCreatedVO> createGoal(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateGoalDTO input) {
 
-        return Result.success(goals.create(input, key));
+        return Result.success(goals.create(input));
     }
 
     /**

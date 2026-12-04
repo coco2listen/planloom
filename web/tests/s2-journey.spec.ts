@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { withGoalMcp } from './goal-detail-fixture'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import { openDayExecution } from './day-plan-interactions';
@@ -44,9 +43,9 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) }
   const webGet = async <T>(path: string) => (await read<T>(await page.request.get(service.url + '/api' + path, { headers: web }))).data
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const mcpWrite = async <T>(method: string, path: string, key: string, data: object) =>
+  const mcpWrite = async <T>(method: string, path: string, data: object) =>
     read<T>(await request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...mcp, 'Idempotency-Key': key },
+      method, data, headers: mcp,
     }))
 
   const tags = await webGet<ActivityTagListVO>('/activity-tags')
@@ -59,12 +58,12 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
     })),
   }
   await read(await page.request.put(service.url + '/api/schedule/template', {
-    headers: { ...web, 'Idempotency-Key': 'base-template' },
+    headers: { ...web, 'X-Planloom-Template-Version': 'unconfigured' },
     data: templateFromLegacy(template.slots),
   }))
 
   const created = await mcpWrite<{ goal: GoalDetail; idMappings: { clientRef: string; id: string }[] }>(
-    'POST', '/goals', 'create-goal', {
+    'POST', '/goals', {
       name: goalName,
       phases: [{ clientRef: 'delivery', name: '接口交付' }],
       milestones: [{ clientRef: 'query', name: '查询接口可用', phaseRef: 'delivery' }],
@@ -76,13 +75,13 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
     })
   const ids = Object.fromEntries(created.data.idMappings.map(({ clientRef, id }) => [clientRef, id]))
   const goalId = created.data.goal.goal.goalId
-  const proposal = await mcpWrite<PendingChange>('POST', '/goals/' + goalId + '/phase-switches', 'switch-phase', {
+  const proposal = await mcpWrite<PendingChange>('POST', '/goals/' + goalId + '/phase-switches', {
     baseVersion: created.data.goal.goal.version, startPhaseIds: [ids.delivery], completePhaseIds: [], aiNote: phaseNote,
   })
-  const rule = await mcpWrite('POST', '/rules', 'effective-rule', {
+  const rule = await mcpWrite('POST', '/rules', {
     body: ruleText, goalIds: [goalId], dateFrom: nextDay, dateTo: nextDay,
   })
-  const decision = await mcpWrite<Decision>('POST', '/decisions', 'planning-decision', {
+  const decision = await mcpWrite<Decision>('POST', '/decisions', {
     question, status: 'CONFIRMED', conclusion, links: [{ targetType: 'GOAL', targetId: goalId }],
   })
   const nav = page.getByRole('navigation', { name: '主导航' })
@@ -104,9 +103,14 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
   const afterBadge = await badge.allTextContents()
   const inProgress = await webGet<GoalDetail>(goalPath)
 
+  await read(await page.request.patch(service.url + '/api/schedule/settings', {
+    headers: web,
+    data: { baseVersion: 0, focusMinutes: 60 },
+  }))
+
   const planPath = '/day/' + nextDay
   const saved = await withGoalMcp(service.home, call => call('create_day_plan', {
-    businessDate: nextDay, requestId: randomUUID(),
+    businessDate: nextDay,
     items: [{ kind: 'TASK', taskId: ids.parent, activityTagId, aiReason: null,
       timeRange: { start: { local: nextDay + 'T09:00' }, end: { local: nextDay + 'T10:00' } } }],
   }))
@@ -152,7 +156,7 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
   const finalGoal = (await read<GoalDetail>(goalRead)).data
   await nav.getByRole('link', { name: '目标', exact: true }).click()
   const goalCard = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: goalName, exact: true }) })
-  const progress = await goalCard.getByRole('button', { name: /^进度：/ }).getAttribute('aria-label')
+  const progress = await goalCard.getByRole('button', { name: /^完成计数：/ }).getAttribute('aria-label')
 
   await nav.getByRole('link', { name: '规则与决策' }).click()
   const visibleRule = await page.getByRole('button', { name: ruleText, exact: true }).innerText()

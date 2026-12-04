@@ -1,0 +1,85 @@
+{
+  "staleProcess": [
+    409,
+    "SERVICE_PROCESS_CHANGED"
+  ],
+  "taskCollections": [
+    "共用练习"
+  ],
+  "collection": [
+    [
+      "LINK_TASK_ITEM_COLLECTION",
+      "MCP",
+      [
+        [
+          "LINKED_TASK",
+          null,
+          "复习任务"
+        ]
+      ]
+    ],
+    [
+      "CREATE_ITEM_COLLECTION",
+      "WEB",
+      [
+        [
+          "NAME",
+          null,
+          "共用练习"
+        ],
+        [
+          "LINKED_TASK",
+          null,
+          "初学任务"
+        ]
+      ]
+    ]
+  ],
+  "item": [
+    [
+      "RECORD_ITEM_PROCESSING",
+      "MCP",
+      [
+        [
+          "ITEM_PROCESSING",
+          null,
+          "<实际处理记录>"
+        ]
+      ]
+    ],
+    [
+      "UPDATE_COLLECTION_ITEM",
+      "MCP",
+      [
+        [
+          "CONTENT",
+          "初稿",
+          null
+        ]
+      ]
+    ],
+    [
+      "CREATE_COLLECTION_ITEM",
+      "WEB",
+      [
+        [
+          "NAME",
+          null,
+          "写入事务"
+        ],
+        [
+          "CONTENT",
+          null,
+          "初稿"
+        ]
+      ]
+    ]
+  ],
+  "version": 1,
+  "facts": [
+    [
+      true,
+      "复习时解释清楚"
+    ]
+  ]
+}

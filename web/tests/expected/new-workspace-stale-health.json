@@ -6,11 +6,13 @@
     "presentedConnection": "已连接",
     "tasks": []
   },
-  "status": 409,
-  "code": "SERVICE_PROCESS_CHANGED",
-  "matchedOriginalPid": true,
-  "error": "服务进程已更换，请核实规划空间后再操作。",
+  "preflight": {
+    "status": 200,
+    "readNewDatabase": true
+  },
+  "error": "规划空间已切换。请回到原规划空间继续编辑。",
   "retainedUntilAdmission": "原规划空间的未提交任务",
   "newDraft": "",
+  "writes": [],
   "tasks": []
 }

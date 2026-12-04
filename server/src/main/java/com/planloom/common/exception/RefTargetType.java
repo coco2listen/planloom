@@ -36,5 +36,9 @@ public enum RefTargetType {
     /** 计划项。 */
     PLAN_ITEM,
     /** 计划外活动。 */
-    UNPLANNED_ACTIVITY
+    UNPLANNED_ACTIVITY,
+    /** 条目集合。 */
+    ITEM_COLLECTION,
+    /** 集合条目。 */
+    COLLECTION_ITEM
 }

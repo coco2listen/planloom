@@ -10,13 +10,11 @@ import com.planloom.goal.service.OutcomeEvidenceService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -38,20 +36,18 @@ public class OutcomeEvidenceController {
     @PutMapping("/outcome-conditions/{conditionId}/evidence")
     public Result<OutcomeConditionVO> recordOutcomeEvidence(
         @PathVariable @Pattern(regexp = ID_PATTERN) String conditionId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RecordEvidenceDTO input) {
 
-        return Result.success(evidence.record(GoalChangeSupport.id(conditionId), input, key));
+        return Result.success(evidence.record(GoalChangeSupport.id(conditionId), input));
     }
 
     @Operation(summary = "撤回成果证明", description = "Web only. Sets withdrawn_at; never deletes.")
     @PostMapping("/outcome-conditions/{conditionId}/evidence/withdraw")
     public Result<OutcomeConditionVO> withdrawOutcomeEvidence(
         @PathVariable @Pattern(regexp = ID_PATTERN) String conditionId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
-        return Result.success(evidence.withdraw(GoalChangeSupport.id(conditionId), input, key));
+        return Result.success(evidence.withdraw(GoalChangeSupport.id(conditionId), input));
     }
 
     @Operation(summary = "确认里程碑达成",
@@ -59,10 +55,9 @@ public class OutcomeEvidenceController {
     @PostMapping("/milestones/{milestoneId}/achieve")
     public Result<MilestoneVO> achieveMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
-        return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, key, false));
+        return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, false));
     }
 
     @Operation(summary = "纠正里程碑达成",
@@ -70,9 +65,8 @@ public class OutcomeEvidenceController {
     @PostMapping("/milestones/{milestoneId}/undo-achievement")
     public Result<MilestoneVO> undoMilestoneAchievement(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
-        return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, key, true));
+        return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, true));
     }
 }

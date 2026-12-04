@@ -17,7 +17,7 @@ const operations: Record<string, string> = {
   RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑', ACHIEVE_MILESTONE: '确认里程碑达成',
   UNDO_MILESTONE_ACHIEVEMENT: '纠正里程碑达成', RECORD_OUTCOME_EVIDENCE: '记录成果证明', WITHDRAW_OUTCOME_EVIDENCE: '撤回成果证明',
   CREATE_TASK: '创建任务', CREATE_INDEPENDENT_TASK: '创建独立任务', UPDATE_TASK: '更新任务', UPDATE_TASK_DETAILS: '更新任务详情',
-  UPDATE_TASK_ATTRIBUTIONS: '更新任务归属', PAUSE_TASK: '暂停任务', RESUME_TASK: '恢复任务', CANCEL_TASK: '取消任务',
+  UPDATE_TASK_NOTE: '更新任务备注', UPDATE_TASK_ATTRIBUTIONS: '更新任务归属', PAUSE_TASK: '暂停任务', RESUME_TASK: '恢复任务', CANCEL_TASK: '取消任务',
   RESTORE_TASK: '恢复任务', COMPLETE_TASK: '确认任务完成', UNDO_TASK_COMPLETION: '撤销任务完成',
   COMPLETE_PLAN_ITEM_WITH_TASK: '完成计划项及任务', ARCHIVE_TASK: '归档任务', UNARCHIVE_TASK: '取消归档',
   DELETE_TASK: '永久删除子任务', CORRECT_TASK_ATTRIBUTION_HISTORY: '更正历史归属',
@@ -25,6 +25,7 @@ const operations: Record<string, string> = {
   CHANGE_RULE_SCOPE: '调整适用范围', DISABLE_RULE: '停用规则', ENABLE_RULE: '恢复规则',
   CONFIRM_REVIEW_PASS: '确认复习达标', UNDO_REVIEW_PASS: '撤销复习达标', PAUSE_REVIEW_SEQUENCE: '暂停复习序列',
   RESUME_REVIEW_SEQUENCE: '恢复复习序列', UPDATE_REVIEW_SEQUENCE_INTERVALS: '调整复习间隔',
+  RECORD_TASK_LEARNING_COMPLETION: '记录学完的内容', APPEND_REVIEW_ROUND: '追加复习轮次', END_REVIEW_SEQUENCE: '结束复习序列',
   CREATE_SCHEDULE_EXCEPTION: '新增作息例外', UPDATE_SCHEDULE_EXCEPTION: '修改作息例外',
   DELETE_SCHEDULE_EXCEPTION: '删除作息例外', CREATE_ACTIVITY_TAG: '新增活动标签', UPDATE_ACTIVITY_TAG: '修改活动标签',
   DISABLE_ACTIVITY_TAG: '停用活动标签', ENABLE_ACTIVITY_TAG: '启用活动标签', UPDATE_SCHEDULE_SETTINGS: '更新作息设置',
@@ -33,20 +34,23 @@ const operations: Record<string, string> = {
 
 const fields: Record<string, string> = {
   NAME: '名称', DESCRIPTION: '说明', CURRENT_LEVEL: '当前水平', EXPECTED_OUTCOME: '期望成果',
+  NATURE: '目标性质', PROGRESS_NOTE: '实际进展', RECENT_FOCUS: '近期重点',
   COMPLETION_CRITERIA: '完成标准', DEADLINE_DATE: '截止日期', RESOURCE_LIMITS: '资源限制', PRIORITY: '优先级',
   STATUS: '状态', ARCHIVED: '归档', ROUTE: '阶段路线', PHASE: '所属阶段', EXPECTED_DATE: '预计日期',
   CONTENT: '内容', REFERENCED_MILESTONE: '引用里程碑', RETIRED: '移出条件', EVIDENCE: '成果证明',
-  ACTIVITY_TAG: '活动标签', DUE_DATE: '期限', ESTIMATED_MINUTES: '预计耗时', EXECUTION_SCOPE: '范围',
-  MATERIALS: '资料与出处', STEPS: '步骤', NEEDS_REVIEW: '需要复习', PARENT: '父任务',
+  ACTIVITY_TAG: '活动标签', DUE_DATE: '期限', ESTIMATED_MINUTES: '预计耗时', EXECUTION_SCOPE: '范围', WAITING_FOR: '外部等待',
+  TASK_NOTE: '任务备注', MATERIALS: '资料与出处', STEPS: '步骤', NEEDS_REVIEW: '需要复习', PARENT: '父任务',
   ATTRIBUTIONS: '目标归属', DEPENDENCIES: '前置任务', ATTRIBUTION_CORRECTION: '历史归属',
   BODY: '正文', SCOPE: '适用范围', QUESTION: '问题', CONCLUSION: '结论', LINKS: '关联对象',
   DEPENDS_ON: '依赖', COLOR_KEY: '颜色', INCLUDE_IN_PLAN: '加入计划', DISABLED: '停用', BUSINESS_DATE: '业务日期',
   SLOTS: '作息时段', BASE_BUSINESS_DATE: '基准业务日期', ROUND_1_DAYS: '第 1 轮间隔', ROUND_2_DAYS: '第 2 轮间隔',
   ROUND_3_DAYS: '第 3 轮间隔', ROUND_4_DAYS: '第 4 轮间隔', ROUND_5_DAYS: '第 5 轮间隔',
+  LEARNING_TOPIC: '学习主题', LEARNING_CONTENT: '学完的内容', REVIEW_ROUND_COUNT: '复习轮数',
   REVIEW_PASS: '复习达标', FOCUS_MINUTES: '专注时长', REST_MINUTES: '休息时长', RESEARCH_ADVICE_ENABLED: '允许研究建议',
 };
 
 const values: Record<string, string> = {
+  OUTCOME: '结果型', ONGOING: '持续型',
   ACTIVE: '进行中', TODO: '待办', IN_PROGRESS: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废',
   COMPLETED: '已完成', CANCELLED: '已取消', DISABLED: '已停用', NOT_STARTED: '未开始', ACHIEVED: '已达成',
   NOT_ACHIEVED: '未达成', HIGH: '高', MEDIUM: '中', LOW: '低', CONFIRMED: '已确认', SKIPPED: '跳过',
@@ -91,6 +95,10 @@ function valueText(value: HistoryFieldValue | null): string {
   if (value === null) return '—';
   switch (value.type) {
     case 'TEXT': return value.text;
+    case 'TASK_NOTE': {
+      const { stageName, kind, content } = value.taskNote;
+      return (stageName ?? '任务') + ' · ' + (kind === 'FACT' ? '一次事实' : '参考经验') + ' · ' + content;
+    }
     case 'INTEGER': return String(value.integer);
     case 'BOOLEAN': return value.boolean ? '是' : '否';
     case 'DATE': return value.date;
@@ -138,7 +146,7 @@ function scopeDates(scope: RuleScope) {
 }
 
 export function historyChangeText(change: HistoryEntry['changes'][number], operation: string) {
-  const label = fields[change.field] ?? change.field;
+  const label = change.field === 'ROUND_DAYS' ? `第 ${change.round} 轮间隔` : fields[change.field] ?? change.field;
   if (change.contentDeleted) return label + ' · 内容已永久删除';
   if (change.field === 'REVIEW_PASS' || change.field === 'ATTRIBUTION_CORRECTION') {
     return valueText(change.newValue ?? change.oldValue);

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { request } from '../../../lib/http';
+import { request, TransportError } from '../../../lib/http';
+import { id, reference, timestamp } from '../../../../../local/src/protocol/primitives.js';
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview } from '../types/attribution-correction';
 
 const goalId = z.string().regex(/^[0-9]{1,19}$/);
@@ -30,9 +31,37 @@ export function useAttributionCorrectionPreview(taskId: string, scope: Scope | u
   });
 }
 
-export async function correctTaskAttribution(taskId: string, input: Scope & { previewBasis: string }, headers: HeadersInit) {
-  const response = await request<AppliedAttributionCorrection>(path(taskId), {
-    method: 'POST', json: input, headers,
+const appliedCorrection = z.object({
+  outcome: z.literal('APPLIED'),
+  correction: z.object({
+    correctionId: id, taskId: id, dateFrom: z.iso.date(), dateTo: z.iso.date(), confirmedAt: timestamp,
+    fromGoal: reference.extend({ type: z.literal('GOAL') }), toGoal: reference.extend({ type: z.literal('GOAL') }).nullable(),
+  }),
+});
+
+export async function correctTaskAttribution(taskId: string, input: Scope & { previewBasis: string }) {
+  const { data: result, status } = await request<AppliedAttributionCorrection>(path(taskId), {
+    method: 'POST', json: input,
+    validateData: value => appliedCorrection.safeParse(value).success
+      && value.correction.taskId === taskId && value.correction.dateFrom === input.dateFrom
+      && value.correction.dateTo === input.dateTo && value.correction.fromGoal.id === input.fromGoalId
+      && (value.correction.toGoal?.id ?? null) === input.toGoalId,
   });
-  return response.data.data;
+  if (status !== 200 || result.code !== 'SUCCESS') throw new TransportError(true, undefined, true, status);
+  return result.data;
+}
+
+const segmentEvidence = z.object({
+  segmentId: id, businessDate: z.iso.date(), startedAt: timestamp, endedAt: timestamp.nullable(),
+  voided: z.boolean(), goals: z.array(reference.extend({ type: z.literal('GOAL') })),
+});
+const segmentEvidenceList = z.object({ items: z.array(segmentEvidence), total: z.number().int().nonnegative() });
+export type CorrectionSegment = z.infer<typeof segmentEvidence>;
+
+export async function readCorrectionSegments(taskId: string, scope: Pick<Scope, 'dateFrom' | 'dateTo'>) {
+  const query = new URLSearchParams({ dateFrom: scope.dateFrom, dateTo: scope.dateTo });
+  const { data: { data } } = await request<z.infer<typeof segmentEvidenceList>>(path(taskId) + '?' + query, {
+    validateData: value => segmentEvidenceList.safeParse(value).success,
+  });
+  return data.items;
 }

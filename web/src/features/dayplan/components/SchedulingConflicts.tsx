@@ -12,6 +12,13 @@ const schedulingConflictLabels: Record<SchedulingConflictType, string> = {
   NOT_SCHEDULABLE: '不可排程',
 };
 
+function breakConflictText({ gapMinutes, requiredMinutes, focusLimitMinutes, delayedRestUnavailable }:
+  NonNullable<SchedulingConflictVO['missingBreak']>) {
+  if (focusLimitMinutes) return `专注时段超过 ${focusLimitMinutes} 分钟，请分段或另选时段。`;
+  if (delayedRestUnavailable) return `随后只有 ${gapMinutes} 分钟可休息，需要连续 ${requiredMinutes} 分钟。`;
+  return `休息间隔 ${gapMinutes} 分钟，至少需要休息 ${requiredMinutes} 分钟。`;
+}
+
 export function SchedulingConflicts({ conflicts, zone }: {
   conflicts: SchedulingConflictVO[];
   zone: string;
@@ -20,7 +27,7 @@ export function SchedulingConflicts({ conflicts, zone }: {
     {schedulingConflictLabels[conflict.type]} · {displayTime(conflict.anchorAt, zone)}
     {conflict.occupation && <p>{conflict.occupation.activityTag.name} · {displayRange(conflict.occupation.timeRange, zone)}</p>}
     {conflict.dependency && <p>{conflict.dependency.taskName}{conflict.dependency.predecessorCancelled ? ' · 依赖已取消' : '尚未完成'}</p>}
-    {conflict.missingBreak && <p>相邻任务间隔 {conflict.missingBreak.gapMinutes} 分钟，至少需要休息 {conflict.missingBreak.requiredMinutes} 分钟。</p>}
+    {conflict.missingBreak && <p>{breakConflictText(conflict.missingBreak)}</p>}
     {conflict.notSchedulable && <p>{notSchedulableReasons[conflict.notSchedulable.reason]}</p>}
   </div>)}</>;
 }

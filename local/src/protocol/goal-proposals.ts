@@ -66,6 +66,18 @@ export const routeChange = z.looseObject({
   successorImpacts: z.array(z.looseObject({ phase: ref, unblockedBy: z.array(ref), stillWaitingFor: z.array(ref) })),
   resultingRoute: z.array(z.looseObject({ phase: ref, status: phaseStatus, predecessors: z.array(ref) })),
   affectedTaskCount: count,
+  taskEdits: z.array(z.looseObject({
+    kind: z.enum(["ADD_TASK", "UPDATE_TASK_SCOPE", "CANCEL_TASK"]),
+    task: ref,
+    parent: ref.nullable(),
+    affectedGoals: z.array(ref),
+    dependentTasks: z.array(ref),
+    blockedDescendants: z.array(ref).optional(),
+    scopeBefore: text.nullable(),
+    scopeAfter: text.nullable(),
+    criteriaBefore: text.nullable(),
+    criteriaAfter: text.nullable(),
+  })).optional(),
 });
 
 // Web 的普通影响引用只读取 ID 和名称，类型明确的引用保留其原有判别字段。

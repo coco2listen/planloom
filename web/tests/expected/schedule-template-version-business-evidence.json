@@ -1,0 +1,137 @@
+{
+  "lostResponseStatus": 201,
+  "newestFirst": [
+    {
+      "current": true,
+      "lost": false,
+      "version": {
+        "versionId": "4",
+        "effectiveAt": "2026-11-19T04:10:00Z",
+        "savedAt": "2026-11-19T04:10:00Z",
+        "superseded": false
+      },
+      "baseSlots": [
+        {
+          "startTime": "18:00",
+          "endTime": "19:00",
+          "crossesMidnight": false,
+          "fixedOccupied": false,
+          "allocatable": true,
+          "activityTag": {
+            "activityTagId": true,
+            "category": "TASK",
+            "name": "学习",
+            "colorKey": null,
+            "builtinCode": "STUDY"
+          }
+        }
+      ],
+      "weekdayOverrides": [
+        {
+          "weekday": 7,
+          "slots": []
+        }
+      ],
+      "change": {
+        "channel": "WEB",
+        "clientLabel": null,
+        "changedAt": "2026-11-19T04:10:00Z"
+      }
+    },
+    {
+      "current": false,
+      "lost": false,
+      "version": {
+        "versionId": "3",
+        "effectiveAt": "2026-11-19T04:10:00Z",
+        "savedAt": "2026-11-19T04:10:00Z",
+        "superseded": false
+      },
+      "baseSlots": [],
+      "weekdayOverrides": [
+        {
+          "weekday": 7,
+          "slots": []
+        }
+      ],
+      "change": {
+        "channel": "WEB",
+        "clientLabel": null,
+        "changedAt": "2026-11-19T04:10:00Z"
+      }
+    },
+    {
+      "current": false,
+      "lost": true,
+      "version": {
+        "versionId": "2",
+        "effectiveAt": "2026-11-19T04:00:00Z",
+        "savedAt": "2026-11-19T04:00:00Z",
+        "superseded": false
+      },
+      "baseSlots": [
+        {
+          "startTime": "16:00",
+          "endTime": "17:00",
+          "crossesMidnight": false,
+          "fixedOccupied": false,
+          "allocatable": true,
+          "activityTag": {
+            "activityTagId": true,
+            "category": "TASK",
+            "name": "工作",
+            "colorKey": null,
+            "builtinCode": "WORK"
+          }
+        }
+      ],
+      "weekdayOverrides": [
+        {
+          "weekday": 7,
+          "slots": []
+        }
+      ],
+      "change": {
+        "channel": "WEB",
+        "clientLabel": null,
+        "changedAt": "2026-11-19T04:00:00Z"
+      }
+    },
+    {
+      "current": false,
+      "lost": false,
+      "version": {
+        "versionId": "1",
+        "effectiveAt": "2026-11-19T04:00:00Z",
+        "savedAt": "2026-11-19T04:00:00Z",
+        "superseded": false
+      },
+      "baseSlots": [],
+      "weekdayOverrides": [
+        {
+          "weekday": 7,
+          "slots": []
+        }
+      ],
+      "change": {
+        "channel": "WEB",
+        "clientLabel": null,
+        "changedAt": "2026-11-19T04:00:00Z"
+      }
+    }
+  ],
+  "distinctOperation": true,
+  "exactOnWebAndMcp": true,
+  "exactFromOlderPage": true,
+  "totals": [
+    4,
+    4,
+    1,
+    0
+  ],
+  "unknown": {
+    "items": [],
+    "total": 0,
+    "nextCursor": null
+  }
+}

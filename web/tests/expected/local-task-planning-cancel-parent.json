@@ -1,0 +1,167 @@
+{
+  "first": {
+    "affectedTaskCount": 3,
+    "descendants": [
+      "整理原始凭证",
+      "整理附件"
+    ],
+    "dependencies": [
+      "交付档案"
+    ]
+  },
+  "stale": "INVALIDATED",
+  "before": [
+    [
+      "整理附件",
+      "TODO",
+      0,
+      {
+        "result": "SCHEDULABLE",
+        "reasons": []
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ],
+    [
+      "整理原始凭证",
+      "TODO",
+      0,
+      {
+        "result": "SCHEDULABLE",
+        "reasons": []
+      },
+      [
+        "档案整理"
+      ],
+      1200
+    ],
+    [
+      "整理纸质档案",
+      "TODO",
+      0,
+      {
+        "result": "SCHEDULABLE",
+        "reasons": []
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ],
+    [
+      "校对旧档",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ]
+  ],
+  "next": {
+    "affectedTaskCount": 5,
+    "descendants": [
+      "整理原始凭证",
+      "整理扫描件",
+      "整理纸质档案",
+      "整理附件"
+    ],
+    "dependencies": [
+      "交付档案"
+    ]
+  },
+  "preview": [
+    "取消任务 · 整理档案\n\n关联目标 · 档案整理\n\n保留依赖此任务的后项 · 交付档案\n\n因祖先取消而无法排程的待办后代 · 整理附件、整理扫描件、整理原始凭证、整理纸质档案",
+    "新增任务 · 整理扫描件\n\n父任务 · 整理附件\n\n关联目标 · 档案整理"
+  ],
+  "overflow": 0,
+  "after": [
+    [
+      "整理附件",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ],
+    [
+      "整理原始凭证",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      1200
+    ],
+    [
+      "整理纸质档案",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ],
+    [
+      "校对旧档",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ],
+    [
+      "整理扫描件",
+      "TODO",
+      0,
+      {
+        "result": "NOT_SCHEDULABLE",
+        "reasons": [
+          "ANCESTOR_PAUSED_OR_CANCELLED"
+        ]
+      },
+      [
+        "档案整理"
+      ],
+      null
+    ]
+  ],
+  "resolution": [
+    "APPLIED",
+    "WEB"
+  ]
+}

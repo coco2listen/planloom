@@ -9,6 +9,7 @@ export const lastChange = z.looseObject({
 
 export const pendingChangeStatus = z.enum(["PENDING", "APPLIED", "REJECTED", "INVALIDATED", "SUPERSEDED"]);
 export const pendingChangeTargetType = z.enum(["GOAL", "MILESTONE", "TASK", "RULE"]);
+const operationId = z.string().regex(/^[1-9][0-9]{0,18}$/);
 const pendingAction = z.enum(["CONFIRM", "REJECT", "REVALIDATE"]);
 
 export const pendingChangeCore = {
@@ -27,12 +28,14 @@ export const pendingChangeCore = {
   }),
   goalId: id.nullable(),
   proposedBy: lastChange,
+  proposedOperationId: operationId.optional(),
   aiNote: z.string().nullable(),
   possiblyStale: z.boolean(),
   invalidReason: z.string().nullable(),
   rejectReason: z.string().nullable(),
   resolvedAt: timestamp.nullable(),
   resolvedBy: lastChange.nullable(),
+  resolvedOperationId: operationId.nullable().optional(),
   supersededById: id.nullable(),
   supersedesId: id.nullable(),
   webPath: webReviewPath,

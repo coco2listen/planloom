@@ -1,4 +1,4 @@
-import type { TaskBase, TaskDetailBase, TaskListBase, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
+import type { TaskBase, TaskDetailBase, TaskListBase, TaskPlanningScope, TaskStatus as SharedTaskStatus } from '../../../../../local/src/protocol/task.js';
 import type { HistoryEntry } from '../../audit/types/history';
 import type { ReviewSequence } from '../../repetition/types/repetition';
 import type { TaskAttributionProposal } from './attribution-correction';
@@ -38,6 +38,7 @@ export interface TaskSearch {
 export interface TaskListSearch extends TaskSearch {
   direction?: 'desc';
   includeUntagged?: true;
+  includeScope?: true;
 }
 
 type Ref = { id: string; name: string };
@@ -66,6 +67,7 @@ export interface TaskListItem extends TaskSummary {
   archived: boolean;
   started: boolean;
   attributions: Attribution[];
+  scope?: TaskPlanningScope;
   activityTag: ActivityTagRefVO | null;
   dueDate: string | null;
   dueHint?: DueHint;
@@ -84,13 +86,15 @@ export interface TaskList extends Omit<TaskListBase, 'items'> {
   items: TaskListItem[];
 }
 
-export interface IndependentTaskInput {
+export interface RootTaskInput {
   name: string;
+  attributions: { goalId: string }[];
   activityTagId?: string;
   priority: Priority;
   dueDate?: string;
   estimatedMinutes?: number;
   completionCriteria?: string;
+  executionScope?: string;
 }
 
 export const taskTransitionLabels = {
@@ -99,12 +103,13 @@ export const taskTransitionLabels = {
 export type TaskTransition = keyof typeof taskTransitionLabels;
 type TaskAction = TaskTransition | 'UPDATE_DETAILS' | 'COMPLETE' | 'UNDO_COMPLETION' | 'ARCHIVE' | 'UNARCHIVE' | 'DELETE' | 'CORRECT_ATTRIBUTION';
 export type TaskField = 'NAME' | 'ACTIVITY_TAG' | 'DESCRIPTION' | 'PRIORITY' | 'DUE_DATE' | 'ESTIMATED_MINUTES'
-  | 'COMPLETION_CRITERIA' | 'EXECUTION_SCOPE' | 'MATERIALS' | 'STEPS' | 'NEEDS_REVIEW';
+  | 'COMPLETION_CRITERIA' | 'EXECUTION_SCOPE' | 'WAITING_FOR' | 'MATERIALS' | 'STEPS' | 'NEEDS_REVIEW';
 
 export interface TaskView extends TaskBase {
   activityTag: ActivityTagRefVO | null;
   completionCriteria: string | null;
   executionScope: string | null;
+  waitingFor?: string;
   materials: string | null;
   steps: string | null;
   archivedAt: string | null;
@@ -164,7 +169,6 @@ export interface TaskDetail extends Omit<TaskDetailBase, 'task' | 'attributions'
   };
   investment: TaskDetailBase['investment'] & {
     estimatedMinutes: number | null;
-    latestEstimatedProgress?: { percent: number; businessDate: string };
   };
   review: { needsReview: boolean; locked: boolean; sequences: ReviewSequence[] };
   recentExecutionDays: TaskExecutionDay[];

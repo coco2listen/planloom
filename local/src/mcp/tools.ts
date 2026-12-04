@@ -46,7 +46,7 @@ export function registerReadTool<Input extends z.ZodObject>(
   options: ToolOptions<Input> & { request: (args: z.output<Input>) => PlanloomRequest<Record<number, z.ZodType>> },
 ) {
   return registerPlanloomTool(server, name, options, true, async (args, signal) => {
-    const { data } = await requestPlanloom({ ...options.request(args), signal });
+    const { data } = await requestPlanloom({ ...options.request(args), readOnly: true, signal });
     return data;
   });
 }

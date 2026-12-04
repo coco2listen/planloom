@@ -10,9 +10,15 @@ const snapshot = (value: unknown) => JSON.stringify(value, (key, value) =>
   (key === 'id' || key === 'operationId' || key === 'pendingChangeId') && typeof value === 'string' && /^\d+$/.test(value)
     ? '<id>' : value, 2) + '\n'
 
-function passView(entry: HistoryEntry) {
+function passView(entry: HistoryEntry, confirmations: ReadonlySet<string>) {
+  const passValue = (value: HistoryEntry['changes'][number]['newValue']) => {
+    if (value?.type !== 'REVIEW_PASS' || !value.reviewPass.confirmedOperationId) return value
+    const { confirmedOperationId, ...facts } = value.reviewPass
+    return { type: value.type, reviewPass: { ...facts, confirmationLinked: confirmations.has(confirmedOperationId),
+      confirmedByThisOperation: confirmedOperationId === entry.operationId } }
+  }
   return [entry.operationType, entry.channel, entry.subject.type, entry.changes.map(change =>
-    [change.field, change.oldValue, change.newValue])]
+    [change.field, passValue(change.oldValue), passValue(change.newValue)])]
 }
 
 async function openTaskHistory(page: Page) {
@@ -64,12 +70,14 @@ test('任务、复习序列和历史归属目标从真实事实读取操作和�
       changes: entry.changes,
     }))
   const rows = [...reviewPage.items, ...next.items]
+  const confirmations = new Set(rows.filter(entry => entry.operationType === 'CONFIRM_REVIEW_PASS')
+    .map(entry => entry.operationId))
   await page.goto(service.url + taskPath)
   const history = await openTaskHistory(page)
   await history.getByText('撤销复习达标', { exact: true }).waitFor()
   const ui = await history.locator('.entity-history-line').filter({ hasText: /确认复习达标|撤销复习达标/ }).allTextContents()
   expect(snapshot({
-    passOrder: rows.filter(entry => passOperations.includes(entry.operationType)).map(passView),
+    passOrder: rows.filter(entry => passOperations.includes(entry.operationType)).map(entry => passView(entry, confirmations)),
     counts: [reviewPage.total, rows.length, new Set(rows.map(entry => entry.operationId)).size, next.nextCursor],
     sameRead: JSON.stringify(review.items) === JSON.stringify(rows),
     sameTaskPasses: JSON.stringify(tasks.items.filter(entry => passOperations.includes(entry.operationType)))

@@ -69,37 +69,10 @@
     }
   ],
   "submitDisabled": true,
-  "replay": [
-    [
-      201,
-      "SUCCESS"
-    ],
-    {
-      "status": "ACTIVE",
-      "version": 1,
-      "rounds": [
-        [
-          "2026-11-17",
-          "2026-11-17"
-        ],
-        [
-          "2026-11-20",
-          null
-        ],
-        [
-          null,
-          null
-        ],
-        [
-          null,
-          null
-        ],
-        [
-          null,
-          null
-        ]
-      ]
-    }
+  "legacyKeySent": false,
+  "duplicate": [
+    409,
+    "REVIEW_ROUND_ALREADY_PASSED"
   ],
   "repeat": [
     409,

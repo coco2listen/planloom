@@ -19,11 +19,10 @@ public interface TaskDeletionService {
     public TaskDeletionPreviewVO preview(long id);
 
     /**
-     * 在同一写事务中重算预览并应用任务删除，识别幂等重放。
+     * 在同一写事务中重算预览并应用任务删除。
      *
      * @param id 任务标识
      * @param input 确认的对象版本和预览依据
-     * @param key 幂等键
      */
-    public void delete(long id, PreviewedActionDTO input, String key);
+    public void delete(long id, PreviewedActionDTO input);
 }

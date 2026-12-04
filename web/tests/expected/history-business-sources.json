@@ -41,7 +41,9 @@
                 "id": "<id>",
                 "name": "首次复习",
                 "type": "UNPLANNED_ACTIVITY"
-              }
+              },
+              "confirmationLinked": true,
+              "confirmedByThisOperation": false
             }
           },
           null

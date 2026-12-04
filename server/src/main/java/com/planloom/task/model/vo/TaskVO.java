@@ -30,6 +30,6 @@ public record TaskVO(
     @JsonInclude(ALWAYS) Instant completedAt, @JsonInclude(ALWAYS) LocalDate completedBusinessDate,
     @JsonInclude(ALWAYS) Instant statusChangedAt, @JsonInclude(ALWAYS) PreviewRefVO parent,
     @JsonInclude(ALWAYS) PreviewRefVO root, DueHintVO dueHint, List<TaskField> lockedFields,
-    List<TaskAction> allowedActions, List<TaskBlockedActionVO> blockedActions) {
+    List<TaskAction> allowedActions, List<TaskBlockedActionVO> blockedActions, String waitingFor) {
 
 }

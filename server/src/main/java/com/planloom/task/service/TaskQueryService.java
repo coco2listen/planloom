@@ -3,6 +3,8 @@ package com.planloom.task.service;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
@@ -49,6 +51,16 @@ public interface TaskQueryService {
     public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
 
     /**
+     * 查找一项候选任务的执行事实并分页。
+     *
+     * @param taskId 任务标识
+     * @param query 日期、字面文本及分页条件
+     * @return 匹配的执行载体
+     * @throws com.planloom.common.exception.BusinessException 任务不存在或查询无效
+     */
+    public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query);
+
+    /**
      * 读取安排正式计划需要的当前排程条件和真实依赖状态。
      *
      * @param taskId 任务标识
@@ -83,6 +95,27 @@ public interface TaskQueryService {
     public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds);
 
     /**
+     * 在调用方事务中读取路线审批所需的当前任务、继承归属和取消影响。
+     *
+     * @param taskId 任务标识
+     * @param cancellation 是否读取取消影响
+     * @return 路线审批所需的任务事实
+     * @throws com.planloom.common.exception.BusinessException 任务不存在
+     */
+    public RouteTaskFacts routeTask(long taskId, boolean cancellation);
+
+    /**
+     * 与路线审批有关的任务版本、范围、归属和取消影响。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record RouteTaskFacts(PreviewRefVO task, PreviewRefVO parent, long version, long rootId, long rootVersion,
+        boolean cancellable, String executionScope, String completionCriteria, List<PreviewRefVO> affectedGoals,
+        List<PreviewRefVO> dependentTasks, List<PreviewRefVO> blockedDescendants) {
+    }
+
+    /**
      * 批量读取目标当前归属的待办任务和未满足的直接前置。
      *
      * @param goalIds 目标标识
@@ -114,7 +147,7 @@ public interface TaskQueryService {
      * @since 2026-11-21
      */
     record ReviewTaskFacts(PreviewRefVO task, String lockedScope, String completionCriteria,
-        SchedulabilityVO schedulability) {
+        SchedulabilityVO schedulability, SchedulabilityVO learningSchedulability) {
     }
 
     /**

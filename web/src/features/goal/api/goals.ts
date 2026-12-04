@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
+import { goalNature, milestoneResponse, phaseResponse, updatedGoalResponse } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
@@ -128,7 +129,14 @@ const goalPatch = z.strictObject({
   deadlineDate: z.iso.date().nullable().optional(),
   resourceLimits: z.string().max(4000).nullable().optional(),
   priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
+  nature: goalNature.nullable().optional(),
+  recentFocus: z.boolean().optional(),
+  progressNote: z.string().max(4000).nullable().optional(),
 });
+
+function matchesEdit<T extends object>(detail: T, input: Partial<T>) {
+  return (Object.keys(input) as (keyof T)[]).every(field => detail[field] === input[field]);
+}
 
 export type GoalEditTarget =
   | { kind: 'goal'; id: string }
@@ -139,22 +147,33 @@ export function useSaveGoalEdit(goalId: string) {
   const query = useQueryClient();
   const detailKey = goalDetailKey(goalId);
   const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
-  async function save(target: GoalEditTarget, values: Record<string, unknown>, headers: HeadersInit) {
+  async function save(target: GoalEditTarget, values: Record<string, unknown>) {
     const proposals = target.kind === 'milestone' ? query.getQueryData<GoalDetail>(detailKey)?.pendingChanges
       .filter(item => item.target.type === 'MILESTONE' && item.target.id === target.id
         && item.status === 'PENDING' && !item.possiblyStale) ?? [] : [];
     let updated: GoalUpdateResult | Phase | Milestone;
-    const options = { method: 'PATCH', headers };
+    const input = (target.kind === 'goal' ? goalPatch : infoPatch).parse(values);
+    const options = { method: 'PATCH', expectedStatus: 200, json: input };
     const id = encodeURIComponent(target.id);
     switch (target.kind) {
       case 'goal':
-        updated = (await request<GoalUpdateResult>('/api/goals/' + id, { ...options, json: goalPatch.parse(values) })).data.data;
+        updated = (await request<GoalUpdateResult>('/api/goals/' + id, {
+          ...options,
+          validateData: value => updatedGoalResponse.safeParse(value).success && value.goal.goalId === target.id
+            && matchesEdit(value.goal, input),
+        })).data.data;
         break;
       case 'phase':
-        updated = (await request<Phase>('/api/phases/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        updated = (await request<Phase>('/api/phases/' + id + '/info', {
+          ...options,
+          validateData: value => phaseResponse.safeParse(value).success && value.phaseId === target.id && matchesEdit(value, input),
+        })).data.data;
         break;
       case 'milestone':
-        updated = (await request<Milestone>('/api/milestones/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        updated = (await request<Milestone>('/api/milestones/' + id + '/info', {
+          ...options,
+          validateData: value => milestoneResponse.safeParse(value).success && value.milestoneId === target.id && matchesEdit(value, input),
+        })).data.data;
         break;
     }
     query.setQueryData<GoalDetail>(detailKey, detail => {

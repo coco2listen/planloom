@@ -34,7 +34,7 @@ public record CreateTaskDTO(
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String steps,
     @JsonSetter(nulls = Nulls.FAIL) boolean needsReview,
     @JsonSetter(nulls = Nulls.FAIL) @Pattern(regexp = "^[0-9]{1,19}$") String parentTaskId,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid TaskDependencyDTO> dependencies,
+    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateTaskDependencyDTO> dependencies,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid TaskAttributionDTO> attributions) {
     public CreateTaskDTO {
         dependencies = dependencies == null ? List.of() : dependencies;

@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   verify:
+    # 名称保留以维持既有检查名；实际在本机 macOS 自托管 Runner 上执行。
     name: macOS 托管工程与安装验证
-    runs-on: macos-26
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, planloom-macos]
     timeout-minutes: 60
     steps:
       - name: 核对触发分支
@@ -42,11 +46,15 @@ jobs:
         with:
           node-version: 24.22.3
           package-manager-cache: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
+      # actions/setup-python 在 macOS 上固定写入 /Users/runner/hostedtoolcache，
+      # 自托管用户无权限；改为校验并使用 Runner 预装的 Python 3.12。
+      - name: 核对 Python 3.12
+        run: |
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), f"需要 Python 3.12，当前 {sys.version.split()[0]}"; print(sys.version)'
       - name: 预检 macOS 运行环境
-        run: launchctl print "gui/$(id -u)" > /dev/null
+        run: |
+          echo "runner=$RUNNER_NAME os=$RUNNER_OS arch=$(uname -m)"
+          launchctl print "gui/$(id -u)" > /dev/null
       - run: npm ci --engine-strict
       - run: npm exec -w web -- playwright install chromium
       - name: 打包并验证正式安装
@@ -67,6 +75,8 @@ jobs:
             "tree=$(git rev-parse 'HEAD^{tree}')" > "$artifact/source.txt"
       - run: npm run verify -- --hosted
       - name: 验证 API 契约
+        env:
+          PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
         run: |
           npm --prefix docs/contracts ci
           python3 -m venv "$RUNNER_TEMP/planloom-contracts"

@@ -3,7 +3,7 @@ package com.planloom.goal.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.audit.service.FieldEdits;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
@@ -107,13 +107,7 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<GoalUpdateResultVO> updateGoal(long goalId, UpdateGoalDTO input, String key, boolean mcp) {
-        AuditService.Replay<Receipt<GoalUpdateResultVO>> replay = audit.replay(key, UPDATE_GOAL, mcp, input, goalId,
-            record -> new Receipt<>(record.operationId(),
-                goalResult(requireGoal(record.resourceId()), mcp, mapper.hasGoalImpact(record.operationId()))));
-        if (replay != null) {
-            return replay.body();
-        }
+    public OperationResult<GoalUpdateResultVO> updateGoal(long goalId, UpdateGoalDTO input, boolean mcp) {
         Goal current = requireGoal(goalId);
         Instant now = clock.instant();
         FieldEdits edits = new FieldEdits();
@@ -127,7 +121,9 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.submitNullable("resourceLimits", current.resourceLimits(), input.resourceLimits()),
             edits.submit(PRIORITY, current.priority(), input.priority()),
             current.status(), current.archivedAt(), current.version() + 1, current.createdAt(), now.toEpochMilli(),
-            null);
+            null, edits.submitNullable("nature", current.nature(), input.nature()),
+            edits.submitNullable("progressNote", current.progressNote(), input.progressNote()),
+            edits.submit("recentFocus", current.recentFocus(), input.recentFocus()));
         edits.requireSubmitted();
         if (current.status() == Goal.Status.COMPLETED && edits.changed(COMPLETION_CRITERIA)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "已完成目标的完成标准已锁定",
@@ -138,19 +134,13 @@ public class GoalEditServiceImpl implements GoalEditService {
             mapper.updateGoalProperties(next);
             edits.revise(audit, operation, GOAL, goalId, next.version());
         }
-        audit.record(key, UPDATE_GOAL, mcp, input, goalId, 200, GOAL, goalId, operation, now);
-        return new Receipt<>(operation, goalResult(edits.changed() ? next : current, mcp,
+        return new OperationResult<>(operation, goalResult(edits.changed() ? next : current, mcp,
             edits.changed(DEADLINE_DATE) || edits.changed(PRIORITY) || edits.changed(COMPLETION_CRITERIA)));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public PhaseVO createPhase(long goalId, CreatePhaseDTO input, String key) {
-        AuditService.Replay<PhaseVO> replay = audit.replay(key, CREATE_PHASE, true, input, goalId,
-            record -> phaseView(requirePhase(record.resourceId()), true));
-        if (replay != null) {
-            return replay.body();
-        }
+    public PhaseVO createPhase(long goalId, CreatePhaseDTO input) {
         Goal goal = requireGoal(goalId);
         requireOpenGoal(goal);
         List<Phase> currentPhases = mapper.phases(goalId);
@@ -191,31 +181,24 @@ public class GoalEditServiceImpl implements GoalEditService {
         long version = goal.version() + 1;
         mapper.updateRouteVersion(goalId, version, now.toEpochMilli());
         route.revise(audit, operation, GOAL, goalId, version);
-        audit.record(key, CREATE_PHASE, true, input, goalId, 201, PHASE, id, operation, now);
         return phaseView(phase, true);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<PhaseVO> updatePhase(long phaseId, UpdatePhaseDTO input, String key) {
+    public OperationResult<PhaseVO> updatePhase(long phaseId, UpdatePhaseDTO input) {
         UpdateInfoDTO info = new UpdateInfoDTO(input.baseVersion(), input.name(), input.description());
-        return editPhase(phaseId, info, input.exitConditions(), "updatePhase", true, input, key);
+        return editPhase(phaseId, info, input.exitConditions(), "updatePhase", true);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<PhaseVO> updatePhaseInfo(long phaseId, UpdateInfoDTO input, String key) {
-        return editPhase(phaseId, input, null, "updatePhaseInfo", false, input, key);
+    public OperationResult<PhaseVO> updatePhaseInfo(long phaseId, UpdateInfoDTO input) {
+        return editPhase(phaseId, input, null, "updatePhaseInfo", false);
     }
 
-    private Receipt<PhaseVO> editPhase(long id, UpdateInfoDTO input, List<ConditionDTO> conditions,
-        String operationName,
-        boolean mcp, Object request, String key) {
-        AuditService.Replay<Receipt<PhaseVO>> replay = audit.replay(key, operationName, mcp, request, id,
-            record -> new Receipt<>(record.operationId(), phaseView(requirePhase(record.resourceId()), mcp)));
-        if (replay != null) {
-            return replay.body();
-        }
+    private OperationResult<PhaseVO> editPhase(long id, UpdateInfoDTO input, List<ConditionDTO> conditions,
+        String operationName, boolean mcp) {
         Phase phase = requirePhase(id);
         Goal goal = requireGoal(phase.goalId());
         requireEditableChildren(goal);
@@ -242,18 +225,12 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.revise(audit, operation, PHASE, id, version);
             structure.revise(audit, operation, PHASE, id, version);
         }
-        audit.record(key, operationName, mcp, request, id, 200, PHASE, id, operation, now);
-        return new Receipt<>(operation, phaseView(phase, mcp));
+        return new OperationResult<>(operation, phaseView(phase, mcp));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public MilestoneVO createMilestone(long goalId, CreateMilestoneDTO input, String key) {
-        AuditService.Replay<MilestoneVO> replay = audit.replay(key, CREATE_MILESTONE, true, input, goalId,
-            record -> milestoneView(requireMilestone(record.resourceId()), true));
-        if (replay != null) {
-            return replay.body();
-        }
+    public MilestoneVO createMilestone(long goalId, CreateMilestoneDTO input) {
         requireOpenGoal(requireGoal(goalId));
         Long phaseId = input.phaseId() == null ? null : referenceId(input.phaseId());
         if (phaseId != null) {
@@ -276,38 +253,28 @@ public class GoalEditServiceImpl implements GoalEditService {
         audit.initialRevision(operation, MILESTONE, id, EXPECTED_DATE, milestone.expectedDate());
         audit.initialRevision(operation, MILESTONE, id, "status", milestone.status());
         insertConditions(operation, id, null, newConditions(input.conditions()), now.toEpochMilli());
-        audit.record(key, CREATE_MILESTONE, true, input, goalId, 201, MILESTONE, id, operation, now);
         return milestoneView(milestone, true);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<MilestoneWriteOutcomeVO> updateMilestone(long milestoneId, UpdateMilestoneDTO input, String key) {
+    public OperationResult<MilestoneWriteOutcomeVO> updateMilestone(long milestoneId, UpdateMilestoneDTO input) {
         UpdateInfoDTO info = new UpdateInfoDTO(input.baseVersion(), input.name(), input.description());
-        return editMilestone(milestoneId, info, input, key);
+        return editMilestone(milestoneId, info, input);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<MilestoneVO> updateMilestoneInfo(long milestoneId, UpdateInfoDTO input, String key) {
-        Receipt<MilestoneWriteOutcomeVO> receipt = editMilestone(milestoneId, input, null, key);
-        return new Receipt<>(receipt.operationId(), receipt.body().milestone());
+    public OperationResult<MilestoneVO> updateMilestoneInfo(long milestoneId, UpdateInfoDTO input) {
+        OperationResult<MilestoneWriteOutcomeVO> resultWithOperation = editMilestone(milestoneId, input, null);
+        return new OperationResult<>(resultWithOperation.operationId(), resultWithOperation.body().milestone());
     }
 
-    private Receipt<MilestoneWriteOutcomeVO> editMilestone(long id, UpdateInfoDTO input, UpdateMilestoneDTO mcpInput,
-        String key) {
+    private OperationResult<MilestoneWriteOutcomeVO> editMilestone(long id, UpdateInfoDTO input,
+        UpdateMilestoneDTO mcpInput) {
         boolean mcp = mcpInput != null;
         String operationName = mcp ? "updateMilestone" : "updateMilestoneInfo";
-        Object request = mcp ? mcpInput : input;
         Instant now = clock.instant();
-        AuditService.Replay<Receipt<MilestoneWriteOutcomeVO>> replay =
-            audit.replay(key, operationName, mcp, request, id,
-                record -> new Receipt<>(record.operationId(), isPendingChange(record.resourceType())
-                    ? MilestoneWriteOutcomeVO.pending(pendingChanges.get(record.resourceId(), mcp))
-                    : MilestoneWriteOutcomeVO.applied(milestoneView(requireMilestone(record.resourceId()), mcp))));
-        if (replay != null) {
-            return replay.body();
-        }
         Milestone milestone = requireMilestone(id);
         requireEditableChildren(requireGoal(milestone.goalId()));
         if (milestone.status() == Milestone.Status.CANCELLED) {
@@ -335,10 +302,10 @@ public class GoalEditServiceImpl implements GoalEditService {
             Long supersedes = mcpInput.supersedesPendingChangeId() == null ? null
                 : GoalChangeSupport.id(mcpInput.supersedesPendingChangeId());
             Proposal proposal = new Proposal(PendingChangeType.MILESTONE_POSTPONE, PendingChangeTargetType.MILESTONE,
-                id, mcpInput.aiNote(), supersedes, operationName, key, mcpInput, id);
-            Receipt<PendingChangeVO> proposed =
-                pendingChanges.proposeWithReceipt(proposal, payload, postpones.prepare(id, payload, now), now);
-            return new Receipt<>(proposed.operationId(), MilestoneWriteOutcomeVO.pending(proposed.body()));
+                id, mcpInput.aiNote(), supersedes, operationName);
+            OperationResult<PendingChangeVO> proposed =
+                pendingChanges.proposeWithOperation(proposal, payload, postpones.prepare(id, payload, now), now);
+            return new OperationResult<>(proposed.operationId(), MilestoneWriteOutcomeVO.pending(proposed.body()));
         }
         if (mcp) {
             requireNoProposalMetadata(mcpInput);
@@ -360,8 +327,7 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.revise(audit, operation, MILESTONE, id, version);
             structure.revise(audit, operation, MILESTONE, id, version);
         }
-        audit.record(key, operationName, mcp, request, id, 200, MILESTONE, id, operation, now);
-        return new Receipt<>(operation, MilestoneWriteOutcomeVO.applied(milestoneView(milestone, mcp)));
+        return new OperationResult<>(operation, MilestoneWriteOutcomeVO.applied(milestoneView(milestone, mcp)));
     }
 
     private void checkEdit(FieldEdits ordinary, FieldEdits structure, List<ConditionDTO> conditions,
@@ -375,10 +341,6 @@ public class GoalEditServiceImpl implements GoalEditService {
             }
             structure.check(audit, entity, id, version, baseVersion);
         }
-    }
-
-    private static boolean isPendingChange(String resourceType) {
-        return "PENDING_CHANGE".equals(resourceType);
     }
 
     private boolean canEditConditions(Milestone milestone) {

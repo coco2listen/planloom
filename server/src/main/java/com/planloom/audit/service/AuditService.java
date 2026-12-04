@@ -1,5 +1,6 @@
 package com.planloom.audit.service;
 
+import com.planloom.audit.model.entity.DeletionRecord;
 import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -7,50 +8,24 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
- * 记录业务操作和字段修订，并为写入提供幂等重放与预览依据。
+ * 记录业务操作和字段修订，并生成预览依据。
  *
  * @author silas
  * @since 2026-11-20
  */
 public interface AuditService {
-    /** 标识本次成功的原始操作，重放时返回相同标识。 */
+    /** 标识本次成功的业务操作。 */
     String OPERATION_ID_HEADER = "Operation-Id";
 
     /**
-     * 原始操作的回执和当前业务数据。
+     * 当前业务数据和成功操作的审计标识。
      *
      * @author silas
      * @since 2026-12-03
      */
-    record Receipt<T>(long operationId, T body) {
-    }
-
-    /**
-     * 业务写入结果，幂等重放保留原 HTTP 状态码并重新读取响应数据。
-     *
-     * @param <T> 业务响应的数据类型
-     * @param status HTTP 状态码
-     * @param body 响应数据
-     * @param applied 是否为本次应用的业务变更
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record Replay<T>(int status, T body, boolean applied) {
-        public Replay(int status, T body) {
-            this(status, body, true);
-        }
-    }
-
-    /**
-     * 重放时用于定位原操作及受影响资源的标识。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record ReplayRecord(String resourceType, long resourceId, long operationId) {
+    record OperationResult<T>(long operationId, T body) {
     }
 
     /**
@@ -71,39 +46,6 @@ public interface AuditService {
      * @return 新操作记录的标识
      */
     public long systemOperation(String operationId, Instant now);
-
-    /**
-     * 校验幂等请求是否与原请求一致，并回读受影响资源生成响应。
-     *
-     * @param <T> 响应数据类型
-     * @param key 客户端提交的幂等键
-     * @param operationId 接口操作标识
-     * @param mcp 调用渠道是否为 MCP
-     * @param request 用于计算指纹的请求数据
-     * @param scope 用于区分请求目标的附加范围，可为空
-     * @param readBack 按原操作记录回读响应数据的函数
-     * @return 原 HTTP 状态与回读结果，首次提交时为 {@code null}
-     * @throws com.planloom.common.exception.BusinessException 幂等键已用于不同渠道或不同请求
-     */
-    public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
-        Object scope, Function<ReplayRecord, T> readBack);
-
-    /**
-     * 在业务写入的同一事务内保存原响应状态及重复提交时所需的资源标识。
-     *
-     * @param key 客户端提交的幂等键
-     * @param operationId 接口操作标识
-     * @param mcp 调用渠道是否为 MCP
-     * @param request 用于计算指纹的请求数据
-     * @param scope 用于区分请求目标的附加范围，可为空
-     * @param status 本次写入的 HTTP 状态码
-     * @param resourceType 供重放回读的资源类型
-     * @param resourceId 供重放回读的资源标识
-     * @param recordId 已写入的操作记录标识
-     * @param now 操作发生时刻
-     */
-    public void record(String key, String operationId, boolean mcp, Object request, Object scope,
-        int status, String resourceType, long resourceId, long recordId, Instant now);
 
     /**
      * 在业务写入的同一事务内保存单个字段的前后值。
@@ -141,7 +83,7 @@ public interface AuditService {
     public Optional<OperationRevision> operationRevision(long operation, String type, String field);
 
     /**
-     * 支持幂等重放的历史修订。
+     * 按操作读取历史修订，用于恢复复习承载状态。
      *
      * @author silas
      * @since 2026-11-20
@@ -223,6 +165,18 @@ public interface AuditService {
      * @param date 受影响的业务日期
      */
     public void recordExecutionDeletionDay(long operation, LocalDate date);
+
+    /**
+     * 查指定执行对象的最新永久删除，按该操作记录的受影响业务日期匹配。
+     *
+     * @param type 实体类型
+     * @param id 实体标识
+     * @param field 删除的字段，空值表示整行删除
+     * @param operationAffectedBusinessDate 已记录的操作受影响业务日期
+     * @return 删除元数据，无对应证据时为空
+     */
+    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field,
+        LocalDate operationAffectedBusinessDate);
 
     /**
      * 记录退出当前工作的对象并保留其已有修订。

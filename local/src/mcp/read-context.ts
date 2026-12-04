@@ -2,6 +2,8 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { disposition, fieldValue } from "../protocol/field-value.js";
 import { statsDimension as dimension, statsPeriod as period, statsResponse } from "../protocol/stats.js";
+import { dayNote } from "../protocol/notes.js";
+import { reviewInvestment } from "../protocol/task.js";
 import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
 import { date, id, queryPath, reference, text, timestamp, version } from "./schemas.js";
@@ -11,7 +13,7 @@ export { statsResponse as stats };
 
 const count = version;
 const positive = z.int().positive();
-const round = positive.max(5);
+const round = z.int32().positive();
 const flag = z.boolean();
 const ownerType = z.enum(["PLAN_ITEM", "UNPLANNED_ACTIVITY"]);
 const segment = z.looseObject({
@@ -28,13 +30,9 @@ export const review = z.looseObject({
     businessDate: date, versionNo: positive, versionCount: positive, planVersion: version,
     publishedAt: timestamp, itemCount: count, lifeItemCount: count,
   }).nullish(),
-  confirmation: z.looseObject({
-    firstConfirmedAt: timestamp, updatedAfterConfirmation: flag, lastUpdatedAt: timestamp.nullable(),
-  }).nullish(),
-  pendingChecks: z.array(z.looseObject({
-    kind: z.enum(["RUNNING_TIMER", "IN_PROGRESS_ITEM"]), ownerType, ownerId: id,
-    ownerName: text, segment: segment.nullish(),
-  })),
+  historicalConfirmedAt: timestamp.optional(),
+  dayNotes: z.array(dayNote).optional(),
+  actualSegments: z.array(segment),
   summary: z.looseObject({
     plannedMinutes: count.nullable(), plannedActualSeconds: count, unplannedActualSeconds: count,
     totalActualSeconds: count, itemsWithRecords: count, unplannedActivityCount: count,
@@ -50,12 +48,12 @@ export const review = z.looseObject({
 export const dueRounds = z.looseObject({
   items: z.array(z.looseObject({
     reviewSequenceId: id, task: reference, round, dueDate: date, overdueDays: positive.nullable(),
-    intervalDays: positive,
+    intervalDays: count, topic: text.optional(),
     reviewSchedulable: z.looseObject({
       result: z.enum(["SCHEDULABLE", "REVIEW_SCHEDULABLE", "NOT_PARTICIPATING", "NOT_SCHEDULABLE"]),
       reasons: z.array(text),
     }),
-    lockedScope: text.nullable(), completionCriteria: text.nullable(),
+    lockedScope: text.nullable(), completionCriteria: text.nullable(), investments: z.array(reviewInvestment).optional(),
   })),
   total: count,
 });
@@ -66,14 +64,17 @@ const channel = z.enum(["WEB", "MCP", "SYSTEM"]);
 const settingTypes = ["SCHEDULE_SETTING", "REPETITION_SETTING"] as const;
 const historyEntityType = z.enum([
   "GOAL", "TASK", "RULE", "ACTIVITY_TAG", "SCHEDULE_EXCEPTION", "REVIEW_SEQUENCE",
-  "DECISION", ...settingTypes,
+  "DECISION", "ITEM_COLLECTION", "COLLECTION_ITEM", ...settingTypes,
 ]);
 export const history = z.looseObject({
   total: count, nextCursor: text.nullable(),
   items: z.array(z.looseObject({
     operationId: id, occurredAt: timestamp, channel, clientLabel: text.nullable(),
     operationType: text, subject: reference,
-    changes: z.array(z.looseObject({ subject: reference, field: text, oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag })),
+    changes: z.array(z.looseObject({
+      subject: reference, field: text, round: z.int32().min(6).optional(),
+      oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag,
+    })),
     viaPendingChange: z.looseObject({
       pendingChangeId: id, changeType: text, proposedAt: timestamp,
       proposedChannel: channel, proposedClientLabel: text.nullable(),
@@ -87,19 +88,55 @@ export const history = z.looseObject({
   })),
 });
 
+const executionDeletionTarget = z.enum([
+  "EXECUTION_SEGMENT", "UNPLANNED_ACTIVITY", "QUICK_FEEDBACK", "PLAN_ITEM_NOTE", "UNPLANNED_ACTIVITY_NOTE",
+]);
+const executionDeletion = z.looseObject({
+  targetType: executionDeletionTarget, targetId: id, operationAffectedBusinessDate: date, operationId: id,
+  change: z.looseObject({ changedAt: timestamp, channel, clientLabel: text.nullable() }),
+});
+
 export function registerReadContextTools(server: McpServer) {
+  registerReadTool(server, "get_execution_deletion", {
+    description: "Read a recorded permanent execution deletion for the exact target on a date affected by the operation. The date may belong to another object in the cascade. Use the carrier ID for a note. Null leaves the request outcome unknown.",
+    inputSchema: z.strictObject({
+      operationAffectedBusinessDate: date.describe("Business date affected by the operation, possibly for another object in the cascade."),
+      targetType: executionDeletionTarget, targetId: id,
+    }),
+    request: ({ operationAffectedBusinessDate, ...query }) => ({
+      path: queryPath(`/api/days/${operationAffectedBusinessDate}/execution-deletions`, query),
+      responses: { 200: executionDeletion.nullable() },
+    }),
+  });
   registerReadTool(server, "get_day_review", {
-    description: "Read today's or a past business date's review, including recorded investment, confirmations and unfinished timers. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
+    description: "Read today's or a past business date's review, including day notes, current execution facts, actual segments, and any running timer. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
     inputSchema: z.strictObject({ businessDate: date }),
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });
   registerReadTool(server, "list_due_review_rounds", {
-    description: "List active sequences' current rounds due by date, including locked scope, completion criteria and schedulability.",
+    description: "List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available.",
     inputSchema: z.strictObject({ date }),
     request: args => ({ path: queryPath("/api/review-rounds/due", args), responses: { 200: dueRounds } }),
   });
+  registerReadTool(server, "preview_review_round_placement", {
+    description: "Calculate next-business-day placement choices for a due review round using estimated remaining minutes and available focus minutes. The result includes the shortfall, full placement when it fits, or defer and any feasible split. This read does not create a plan.",
+    inputSchema: z.strictObject({
+      reviewSequenceId: id,
+      round,
+      estimatedRemainingMinutes: round,
+      availableMinutes: z.int32().nonnegative(),
+    }),
+    request: ({ reviewSequenceId, round, ...args }) => ({
+      path: queryPath(`/api/review-sequences/${reviewSequenceId}/rounds/${round}/placement-preview`, args),
+      responses: { 200: z.looseObject({
+        businessDate: date, reviewSequenceId: id, round: positive, estimatedRemainingMinutes: positive,
+        availableMinutes: count, shortfallMinutes: count,
+        choices: z.array(z.looseObject({ kind: z.enum(["FULL", "DEFER", "SPLIT"]), plannedMinutes: count })),
+      }) },
+    }),
+  });
   registerReadTool(server, "get_stats", {
-    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data and overlapping goal shares. For the current month, omit anchor so Planloom selects its own business date.",
+    description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data, overlapping goal shares and user-confirmed task completions. For the current month, omit anchor so Planloom selects its own business date.",
     inputSchema: z.strictObject({
       period: period.optional().describe("Defaults to MONTH."),
       anchor: date.optional().describe("Defaults to the current business date. Must not be later."),

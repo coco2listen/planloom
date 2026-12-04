@@ -1,7 +1,8 @@
 package com.planloom.setup;
 
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.config.SqliteDataSources;
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -10,15 +11,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,11 +25,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 以真实 SQLite 验证读写事务路由、写锁竞争和连接池恢复。
+ * 以真实 SQLite 验证单连接事务、外部竞争及失败后恢复。
  *
  * @author silas
  * @since 2026-11-20
@@ -43,23 +38,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("test")
 class PersistenceRoutingTest {
-    /**
-     * 写锁测试中同时运行持锁事务和竞争事务的工作线程数。
-     */
-    private static final int WRITE_TEST_WORKERS = 4;
-    /**
-     * 持锁期间尝试执行的竞争写事务数。
-     */
-    private static final int CONTENDING_WRITES = 6;
-    /**
-     * 并发测试等待写锁协作信号的最长秒数。
-     */
-    private static final int WRITE_LOCK_TIMEOUT_SECONDS = 20;
-
     @TempDir
     static Path directory;
     @Autowired
-    RoutingDataSource dataSource;
+    WorkspaceDataSource dataSource;
     @Autowired
     PlatformTransactionManager transactionManager;
 
@@ -76,34 +58,39 @@ class PersistenceRoutingTest {
     }
 
     @Test
-    void readTransactionsStayReadOnlyAndWriteConnectionsRecoverAfterBusy() throws Exception {
+    void singleConnectionRecoversAfterExternalContentionAndConstraintFailure() throws Exception {
         Path workspace = directory.resolve("isolated/Planloom");
         LinkedHashMap<String, Object> observed = new LinkedHashMap<>();
         TransactionTemplate read = new TransactionTemplate(transactionManager);
         read.setReadOnly(true);
         TransactionTemplate write = new TransactionTemplate(transactionManager);
 
-        observed.put("read.query_only", read.execute(status -> query("PRAGMA query_only")));
+        observed.put("pool.max", dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize());
         observed.put("read.foreign_keys", read.execute(status -> query("PRAGMA foreign_keys")));
-        observed.put("write.query_only", write.execute(status -> query("PRAGMA query_only")));
+        observed.put("read.query_only", read.execute(status -> query("PRAGMA query_only")));
         observed.put("write.foreign_keys", write.execute(status -> query("PRAGMA foreign_keys")));
+        observed.put("write.wal", write.execute(status -> query(
+            "SELECT COUNT(*) FROM pragma_journal_mode WHERE journal_mode = 'wal'")));
+        observed.put("write.busy_timeout", write.execute(status -> query("PRAGMA busy_timeout")));
 
-        SQLiteDataSource migration =
-            SqliteDataSources.writable(workspace.resolve("planloom.db"));
-        try (Connection connection = migration.getConnection();
-            Statement statement = connection.createStatement();
+        SQLiteDataSource external = SqliteDataSources.writable(workspace.resolve("planloom.db"));
+        try (Connection connection = external.getConnection(); Statement statement = connection.createStatement();
             ResultSet flag = statement.executeQuery("PRAGMA foreign_keys")) {
             observed.put("migration.foreign_keys", flag.next() ? flag.getInt(1) : -1);
         }
-
-        observeBlockedWrites(read, write, observed);
-        observed.put("long_transaction.focus_minutes",
+        SQLiteConnection physical =
+            write.execute(status -> withConnection(connection -> connection.unwrap(SQLiteConnection.class)));
+        observed.put("write.mode", physical.getConnectionConfig().getTransactionMode());
+        observed.put("contention.sqlite_code", contendWithExternalWrite(write, external));
+        observed.put("contention.focus_minutes",
             read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
+        observed.put("recovery.same_connection", read
+            .execute(status -> withConnection(connection -> connection.unwrap(SQLiteConnection.class) == physical)));
+        observeConstraintRollback(read, write, observed);
         observed.put("recovery.write",
-            write.execute(status -> update("UPDATE schedule_setting SET focus_minutes = 55 WHERE id = 1")));
+            write.execute(status -> update("UPDATE schedule_setting SET focus_minutes = 55 WHERE id=1")));
         observed.put("recovery.focus_minutes",
             read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
-        observeConstraintRollback(read, write, observed);
         String projection = observed.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue())
             .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
         try (InputStream expected = new ClassPathResource("expect/persistence-routing.snap").getInputStream()) {
@@ -112,46 +99,102 @@ class PersistenceRoutingTest {
         }
     }
 
-    private void observeBlockedWrites(
-        TransactionTemplate read, TransactionTemplate write, Map<String, Object> observed) throws Exception {
-        CountDownLatch writeOpened = new CountDownLatch(1);
-        CountDownLatch endWrite = new CountDownLatch(1);
-        try (ExecutorService workers = new ThreadPoolExecutor(
-            WRITE_TEST_WORKERS, WRITE_TEST_WORKERS, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(),
-            Thread.ofPlatform().name("sqlite-write-race-", 0).factory())) {
-            Future<Integer> held = workers.submit(() -> write.execute(status -> {
-                int changed = update("UPDATE schedule_setting SET focus_minutes = 53 WHERE id=1");
-                writeOpened.countDown();
-                await(endWrite);
-                return changed;
-            }));
+    @Test
+    void commitRejectionRollsBackTheWholeWriteAndKeepsConnectionUsable() {
+        TransactionTemplate write = new TransactionTemplate(transactionManager);
+        SQLiteConnection physical = write.execute(status -> withConnection(
+            connection -> connection.unwrap(SQLiteConnection.class)));
+        String failure = "成功";
+        try {
+            write.executeWithoutResult(status -> {
+                // 将原本即时检查的外键缺失推迟到 COMMIT。
+                update("PRAGMA defer_foreign_keys = ON");
+                createTestTag(-21, "提交失败");
+                update("""
+                    INSERT INTO task_goal_link (task_id, goal_id, created_at, updated_at)
+                    VALUES (-21, -21, 1, 1)
+                    """);
+            });
+        } catch (TransactionException rejected) {
+            failure = "COMMIT " + sqliteCode(rejected);
+        }
+        int tags = query("SELECT COUNT(*) FROM activity_tag WHERE id = -21");
+        int links = query("SELECT COUNT(*) FROM task_goal_link WHERE task_id = -21");
+        boolean reused = write.execute(status -> withConnection(
+            connection -> connection.unwrap(SQLiteConnection.class) == physical));
+        write.executeWithoutResult(status -> createTestTag(-21, "提交失败后写入"));
+        assertThat("""
+            结果: %s
+            失败后标签/归属: %d/%d
+            后续连接复用: %s
+            合法写入后标签: %d
+            """.formatted(failure, tags, links, reused, query("SELECT COUNT(*) FROM activity_tag WHERE id = -21")))
+            .isEqualTo("""
+                结果: COMMIT 19
+                失败后标签/归属: 0/0
+                后续连接复用: true
+                合法写入后标签: 1
+                """);
+    }
+
+    @Test
+    void closedPhysicalConnectionDiscardsTheWholeWriteAndTheNextWriteSucceeds() {
+        TransactionTemplate write = new TransactionTemplate(transactionManager);
+        String failure = "成功";
+        try {
+            write.executeWithoutResult(status -> {
+                createTestTag(-31, "连接故障前的第一笔");
+                createTestTag(-32, "连接故障前的第二笔");
+                withConnection(connection -> {
+                    connection.unwrap(SQLiteConnection.class).close();
+                    return null;
+                });
+            });
+        } catch (TransactionException rejected) {
+            failure = "COMMIT " + sqliteCode(rejected);
+        }
+        String recovery = "成功";
+        try {
+            write.executeWithoutResult(status -> createTestTag(-33, "故障后重新写入"));
+        } catch (TransactionException | IllegalStateException rejected) {
+            recovery = rejected.getClass().getSimpleName();
+        }
+        assertThat("""
+            结果: %s
+            下一笔写入: %s
+            未提交的标签数: %d
+            合法写入的标签数: %d
+            """.formatted(failure, recovery, query("SELECT COUNT(*) FROM activity_tag WHERE id IN (-31, -32)"),
+            query("SELECT COUNT(*) FROM activity_tag WHERE id = -33"))).isEqualTo("""
+                结果: COMMIT 0
+                下一笔写入: 成功
+                未提交的标签数: 0
+                合法写入的标签数: 1
+                """);
+    }
+
+    private void createTestTag(int id, String name) {
+        update("""
+            INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+            VALUES (%d, '%s', 'TASK', 'study', 1, 1)
+            """.formatted(id, name));
+    }
+
+    private int contendWithExternalWrite(TransactionTemplate write, SQLiteDataSource external) throws SQLException {
+        try (Connection connection = external.getConnection(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.executeUpdate("UPDATE schedule_setting SET focus_minutes = 53 WHERE id=1");
             try {
-                await(writeOpened);
-                ArrayList<Future<Integer>> contending = new ArrayList<>();
-                for (int index = 0; index < CONTENDING_WRITES; index++) {
-                    contending.add(workers.submit(() -> {
-                        try {
-                            write
-                                .execute(status -> update("UPDATE schedule_setting SET focus_minutes = 71 WHERE id=1"));
-                            return 0;
-                        } catch (TransactionException e) {
-                            return sqliteCode(e);
-                        }
-                    }));
-                }
-                ArrayList<Integer> sqliteCodes = new ArrayList<>();
-                for (Future<Integer> result : contending) {
-                    sqliteCodes.add(result.get(10, TimeUnit.SECONDS));
-                }
-                observed.put("blocked.sqlite_codes", sqliteCodes);
-                observed.put("blocked.read_tag_count",
-                    read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
-                observed.put("blocked.focus_minutes",
-                    read.execute(status -> query("SELECT focus_minutes FROM schedule_setting WHERE id=1")));
+                write.executeWithoutResult(status -> {
+                    query("SELECT focus_minutes FROM schedule_setting WHERE id=1");
+                    update("UPDATE schedule_setting SET focus_minutes = 71 WHERE id=1");
+                });
+                return 0;
+            } catch (IllegalStateException failure) {
+                return sqliteCode(failure);
             } finally {
-                endWrite.countDown();
+                connection.rollback();
             }
-            observed.put("long_transaction.write", held.get(10, TimeUnit.SECONDS));
         }
     }
 
@@ -176,17 +219,6 @@ class PersistenceRoutingTest {
         observed.put("constraint.activity_tags", read.execute(status -> query("SELECT COUNT(*) FROM activity_tag")));
     }
 
-    private static void await(CountDownLatch latch) {
-        try {
-            if (!latch.await(WRITE_LOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("Timed out while holding SQLite write transaction");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
-    }
-
     private int query(String sql) {
         return withConnection(connection -> {
             try (Statement statement = connection.createStatement(); ResultSet row = statement.executeQuery(sql)) {
@@ -203,7 +235,7 @@ class PersistenceRoutingTest {
         });
     }
 
-    private int withConnection(SqlAction action) {
+    private <T> T withConnection(SqlAction<T> action) {
         Connection connection = DataSourceUtils.getConnection(dataSource);
         try {
             return action.execute(connection);
@@ -224,20 +256,20 @@ class PersistenceRoutingTest {
     }
 
     /**
-     * 允许抛出 SQLException 的 JDBC 写操作，用于在指定连接上制造或观测写锁竞争。
+     * 允许抛出 SQLException 的 JDBC 操作，用于在指定连接上制造或观测事务结果。
      *
      * @author silas
      * @since 2026-11-20
      */
     @FunctionalInterface
-    private interface SqlAction {
+    private interface SqlAction<T> {
         /**
-         * 在传入的连接上执行一次测试写操作。
+         * 在传入的连接上执行一次测试操作。
          *
-         * @param connection 用于执行写入的 JDBC 连接
-         * @return 写操作影响的行数
-         * @throws SQLException JDBC 写入失败时
+         * @param connection 用于执行操作的 JDBC 连接
+         * @return 操作结果
+         * @throws SQLException JDBC 操作失败时
          */
-        int execute(Connection connection) throws SQLException;
+        T execute(Connection connection) throws SQLException;
     }
 }

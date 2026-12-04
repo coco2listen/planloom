@@ -31,6 +31,17 @@
     "state": "deleted",
     "notice": "已永久删除计划外活动「排查本地 MySQL 连接问题」",
     "focus": "计划外活动",
+    "finalWrites": [
+      [
+        200,
+        false
+      ]
+    ],
+    "deletionEvidence": [
+      "UNPLANNED_ACTIVITY",
+      true,
+      "2026-11-19"
+    ],
     "statistics": [
       0,
       1200,

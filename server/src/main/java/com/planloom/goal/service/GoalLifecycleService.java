@@ -42,11 +42,10 @@ public interface GoalLifecycleService {
      * @param id 目标标识
      * @param action 要执行的动作
      * @param request 请求参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP
      * @return 直接执行结果或待确认提议
      */
-    public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, String key, boolean mcp);
+    public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, boolean mcp);
 
     /**
      * 直接执行里程碑状态转换或经 MCP 提议。
@@ -54,11 +53,10 @@ public interface GoalLifecycleService {
      * @param id 里程碑标识
      * @param action 要执行的动作
      * @param request 请求参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP
      * @return 直接执行结果或待确认提议
      */
-    public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, String key, boolean mcp);
+    public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, boolean mcp);
 
     /**
      * 归档或取消归档目标。
@@ -66,20 +64,8 @@ public interface GoalLifecycleService {
      * @param id 目标标识
      * @param archive 是否归档
      * @param request 当前版本
-     * @param key 幂等键
      * @return 写入后的目标
      */
-    public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request, String key);
-
-    /**
-     * 按原始请求核实目标归档操作是否已提交。
-     *
-     * @param id 目标标识
-     * @param archive 是否归档
-     * @param request 原请求
-     * @param key 原幂等键
-     * @return 匹配回执对应的当前目标，未找到回执时返回 null
-     */
-    public GoalHeaderVO archiveResult(long id, boolean archive, VersionedActionDTO request, String key);
+    public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request);
 
 }

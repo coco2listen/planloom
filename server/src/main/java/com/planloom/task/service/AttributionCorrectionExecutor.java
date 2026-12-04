@@ -24,6 +24,9 @@ import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO.AttributionDeltaVO;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO.ProposalVO;
 import com.planloom.task.model.vo.AttributionCorrectionVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO.SegmentVO;
+import com.planloom.task.service.TaskExecutionAttributionService.SegmentAttribution;
 import com.planloom.task.service.TaskExecutionAttributionService.SegmentChange;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +39,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.function.LongUnaryOperator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -100,10 +104,7 @@ public class AttributionCorrectionExecutor
      * @return 当前影响、任务版本与执行方案
      */
     public Plan plan(List<Task> path, Scope scope, Instant now) {
-        if (scope.to().isBefore(scope.from())) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.INVALID_TIME_RANGE,
-                "开始日期须早于或等于结束日期");
-        }
+        validateRange(scope.from(), scope.to());
         Set<Long> scopeGoals = goalIds(scope.fromGoal(), scope.toGoal());
         Map<Long, GoalRow> referenced = goals.references(scopeGoals, Set.of(), Set.of()).goals();
         if (referenced.size() != scopeGoals.size()) {
@@ -124,6 +125,31 @@ public class AttributionCorrectionExecutor
             attribution.replace(changes);
             return id;
         });
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param from 首个业务日期
+     * @param to 最后一个业务日期
+     * @return 同一范围内时段的当前事实及目标引用
+     */
+    public TaskAttributionCorrectionSegmentsVO current(long taskId, LocalDate from, LocalDate to) {
+        validateRange(from, to);
+        requirePath(taskId);
+        List<SegmentAttribution> rows = attribution.current(taskId, from, to);
+        Set<Long> goalIds = rows.stream().flatMap(row -> row.goals().stream()).collect(Collectors.toSet());
+        Map<Long, PreviewRefVO> references = goals.previewReferences(goalIds);
+        List<SegmentVO> items = rows.stream().map(row -> new SegmentVO(Long.toString(row.id()), row.date(),
+            Instant.ofEpochMilli(row.startedAt()), row.endedAt() == null ? null : Instant.ofEpochMilli(row.endedAt()),
+            row.voided(), row.goals().stream().map(references::get).toList())).toList();
+        return new TaskAttributionCorrectionSegmentsVO(items, items.size());
+    }
+
+    private static void validateRange(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.INVALID_TIME_RANGE,
+                "开始日期须早于或等于结束日期");
+        }
     }
 
     /**
@@ -221,7 +247,8 @@ public class AttributionCorrectionExecutor
         String basis = audit.previewBasis(type().name(), List.of(scope, versions, changes));
         return new AttributionCorrectionPreviewVO(basis, scope.from(), scope.to(),
             ref(referenced.get(scope.fromGoal())), ref(referenced.get(scope.toGoal())), count, days.size(),
-            durationMillis == null ? null : durationMillis / 1000, deltas, true, true);
+            durationMillis == null ? null : durationMillis / 1000, deltas, true, true,
+            changes.stream().map(row -> Long.toString(row.id())).toList());
     }
 
     private static void countDelta(SegmentChange row, Scope scope, Map<Delta, Long> totals, long duration) {
@@ -243,7 +270,7 @@ public class AttributionCorrectionExecutor
             preview.toGoal() == null ? null : project.apply(preview.toGoal()), preview.segmentCount(),
             preview.dayCount(), preview.totalSeconds(), preview.deltas().stream().map(delta -> new AttributionDeltaVO(
                 project.apply(delta.goal()), delta.month(), delta.deltaSeconds(), delta.alreadyCounted())).toList(),
-            preview.globalTotalUnchanged(), preview.futureBackfillApplies()));
+            preview.globalTotalUnchanged(), preview.futureBackfillApplies(), null));
     }
 
     private static PreviewRefVO ref(GoalRow goal) {

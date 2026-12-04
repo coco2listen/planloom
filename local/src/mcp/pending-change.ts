@@ -4,7 +4,7 @@ import { pendingChangeResponse, pendingChangeStatus, pendingChangeTargetType } f
 import { id, queryPath, text, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 
-const pendingChangeList = z.looseObject({ items: z.array(pendingChangeResponse), total: version, nextCursor: text.nullable() });
+export const pendingChangeList = z.looseObject({ items: z.array(pendingChangeResponse), total: version, nextCursor: text.nullable() });
 
 export function registerPendingChangeTools(server: McpServer) {
   registerReadTool(server, "list_pending_changes", {

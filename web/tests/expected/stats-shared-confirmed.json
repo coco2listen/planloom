@@ -1,0 +1,197 @@
+{
+  "plannedOnly": [
+    "总实际投入—",
+    "计划预计时长1 小时 25 分",
+    "计划内实际投入—",
+    "计划外实际投入—",
+    "确认完成任务0 项"
+  ],
+  "plannedFacts": {
+    "actual": 0,
+    "plannedActual": 0,
+    "unplannedActual": 0,
+    "expected": 85,
+    "delta": -5100,
+    "segments": 0,
+    "confirmed": 0
+  },
+  "missing": [
+    {
+      "actual": 0,
+      "plannedActual": 0,
+      "unplannedActual": 0,
+      "expected": null,
+      "delta": null,
+      "segments": 0,
+      "confirmed": 0
+    },
+    [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    null
+  ],
+  "beforeConfirmation": [
+    {
+      "actual": 7200,
+      "plannedActual": 7200,
+      "unplannedActual": 0,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 1,
+      "confirmed": 0
+    },
+    {
+      "actual": 7200,
+      "plannedActual": 7200,
+      "unplannedActual": 0,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 1,
+      "confirmed": 0
+    },
+    {
+      "actual": 7200,
+      "plannedActual": 7200,
+      "unplannedActual": 0,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 1,
+      "confirmed": 0
+    },
+    {
+      "actual": 0,
+      "plannedActual": 0,
+      "unplannedActual": 0,
+      "expected": 0,
+      "delta": 0,
+      "segments": 0,
+      "confirmed": 0
+    }
+  ],
+  "afterChange": [
+    {
+      "actual": 9000,
+      "plannedActual": 7200,
+      "unplannedActual": 1800,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 2,
+      "confirmed": 1
+    },
+    {
+      "actual": 7200,
+      "plannedActual": 7200,
+      "unplannedActual": 0,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 1,
+      "confirmed": 1
+    },
+    {
+      "actual": 7200,
+      "plannedActual": 7200,
+      "unplannedActual": 0,
+      "expected": 85,
+      "delta": 2100,
+      "segments": 1,
+      "confirmed": 1
+    },
+    {
+      "actual": 0,
+      "plannedActual": 0,
+      "unplannedActual": 0,
+      "expected": 0,
+      "delta": 0,
+      "segments": 0,
+      "confirmed": 0
+    }
+  ],
+  "mcp": {
+    "actual": 9000,
+    "plannedActual": 7200,
+    "unplannedActual": 1800,
+    "expected": 85,
+    "delta": 2100,
+    "segments": 2,
+    "confirmed": 1
+  },
+  "byGoal": [
+    [
+      "发布版本",
+      7200,
+      8000
+    ],
+    [
+      "内部培训",
+      7200,
+      8000
+    ],
+    [
+      null,
+      1800,
+      2000
+    ]
+  ],
+  "overlap": 7200,
+  "byCategory": [
+    {
+      "actual": 1800,
+      "plannedActual": 0,
+      "unplannedActual": 1800,
+      "expected": 0,
+      "delta": 0,
+      "segments": 1,
+      "confirmed": 0
+    },
+    1800
+  ],
+  "completedInStudy": 1,
+  "taskAccumulatedSeconds": 7200,
+  "taskStatus": "COMPLETED",
+  "withTime": [
+    "总实际投入2 小时 30 分",
+    "计划预计时长1 小时 25 分",
+    "计划内实际投入2 小时 0 分比预计多 35 分钟",
+    "计划外实际投入30 分钟",
+    "确认完成任务1 项"
+  ],
+  "overflow": 0,
+  "afterUndo": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "zero": [
+    {
+      "actual": 0,
+      "plannedActual": 0,
+      "unplannedActual": 0,
+      "expected": null,
+      "delta": null,
+      "segments": 1,
+      "confirmed": 0
+    },
+    [
+      null,
+      0,
+      null,
+      null,
+      null,
+      null
+    ],
+    0
+  ],
+  "recordedZero": [
+    "总实际投入0 分钟",
+    "计划预计时长—没有正式计划",
+    "计划内实际投入0 分钟",
+    "计划外实际投入0 分钟",
+    "确认完成任务0 项"
+  ]
+}

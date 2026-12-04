@@ -4,16 +4,20 @@ import { Dialog } from '../../../components/common/Dialog';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Button } from '../../../components/ui/button';
 import type { ApiResponse } from '../../../types/api';
-import { repetitionSettingsWrite } from '../../repetition/api/repetition';
+import { updateRepetitionSettings } from '../../repetition/api/repetition';
 import { RepetitionFields, repetitionFields, repetitionValues, useRepetitionForm } from '../../repetition/components/RepetitionFields';
-import { schedulePageQueryKey, scheduleSettingsWrite } from '../api/schedule';
+import { schedulePageQueryKey, updateScheduleSettings } from '../api/schedule';
 import { usePreferenceGroup } from '../hooks/usePreferenceGroup';
 import type { SchedulePageVO } from '../types/schedule';
 import { PreferenceFields, preferenceValues, usePreferenceFields } from './PreferenceFields';
 import './SchedulePreferencesDialog.css';
 
 type Settings = Pick<SchedulePageVO, 'settings' | 'repetitionSettings'>;
-const fields = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'] as const;
+const fields = ['focusMinutes', 'restMinutes', 'requireOnTimeRest', 'researchAdviceEnabled'] as const;
+
+const preferenceLabels = {
+  focusMinutes: '每段专注', restMinutes: '休息', requireOnTimeRest: '必须准点休息', researchAdviceEnabled: '深度研究建议',
+};
 
 export function SchedulePreferencesDialog({ settings, repetitionSettings, suspended, readLatest, open, close, onClosed, restoreFocus, saved }: Settings & {
   suspended: boolean;
@@ -28,25 +32,15 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const form = usePreferenceFields(settings);
   const repetitionForm = useRepetitionForm(repetitionSettings);
   const schedule = usePreferenceGroup({
-    form, fields, toFields: preferenceValues, endpoint: scheduleSettingsWrite,
+    form, fields, toFields: preferenceValues, write: updateScheduleSettings,
     readLatest: async () => (await readLatest()).settings,
     conflictDetail: problem => problem.code === 'VERSION_CONFLICT',
-    onConfirmed: result => {
-      cacheConfirmedPreferences('settings', result);
-      if (!repetition.attempted) saved();
-      else moveFocus();
-    },
   });
   const repetition = usePreferenceGroup({
     form: repetitionForm, fields: repetitionFields, toFields: repetitionValues,
-    endpoint: repetitionSettingsWrite,
+    write: updateRepetitionSettings,
     readLatest: async () => (await readLatest()).repetitionSettings,
     conflictDetail: problem => problem.versionConflict,
-    onConfirmed: result => {
-      cacheConfirmedPreferences('repetitionSettings', result);
-      if (!schedule.attempted) saved();
-      else moveFocus();
-    },
   });
   const inFlight = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -97,7 +91,7 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       const intervals = await repetition.save();
       if (intervals) cacheConfirmedPreferences('repetitionSettings', intervals);
       if (settings || intervals) await readLatest().catch(() => {});
-      if ((!schedule.attempted || settings) && (!repetition.attempted || intervals)) saved();
+      if ((!schedule.attempted || settings) && (!repetition.attempted || intervals) && schedule.observed !== 'matches' && repetition.observed !== 'matches') saved();
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -128,24 +122,27 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       ? `第 ${round} 轮当前为 ${current} 天，本次修改为 ${proposed} 天。` : '';
   }).filter(Boolean).join('');
   const settingsMessage = schedule.conflict ? '作息设置在其他位置有更新。读回最新设置后再保存。'
-    : schedule.retry ? '作息设置结果待核实，读回后重试。' : schedule.error?.message;
+    : schedule.uncertain ? '作息设置结果待核实。请读回当前设置。'
+    : schedule.observed ? observedMessage('作息设置', schedule.differences.map(({ field, value }) =>
+      `${preferenceLabels[field]}为${typeof value === 'boolean' ? value ? '启用' : '关闭' : `${value} 分钟`}`)) : schedule.error?.message;
   const repetitionMessage = repetition.conflict
     ? `复习默认间隔已在其他位置更新${conflictDetail ? `：${conflictDetail}` : '。'}`
-    : repetition.retry ? `${repetitionFailed ? '作息设置已保存；' : ''}复习默认间隔结果待核实，读回后只重试这一组。`
+    : repetition.uncertain ? `${repetitionFailed ? '作息设置已保存；' : ''}复习默认间隔结果待核实。请读回当前设置。`
+    : repetition.observed ? observedMessage('复习默认间隔', repetition.differences.map(({ field, value }) =>
+      `第 ${repetitionFields.indexOf(field) + 1} 轮为 ${value} 天`))
     : repetition.error?.message && (repetitionFailed
       ? `作息设置已保存；${repetition.error.message}` : repetition.error.message);
   const saveLabel = saving ? '保存中…'
-    : repetitionFailed || repetition.retry ? '重试复习间隔'
-    : schedule.retry || (settingsFailed && !schedule.conflict) ? '重试作息设置' : '保存';
+    : schedule.observed === 'different' || repetition.observed === 'different' ? '按当前版本保存' : '保存';
 
   return <Dialog title="时长与偏好" open={open} close={close} onClosed={onClosed} restoreFocus={restoreFocus} busy={busy} design>
     <form className="schedule-preference-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <PreferenceFields form={form} disabled={suspended || busy || schedule.saved || !!schedule.retry || schedule.conflict}
+      <PreferenceFields form={form} disabled={suspended || busy || schedule.saved || !!schedule.uncertain || schedule.observed === 'matches' || schedule.conflict}
         status={schedule.status && <UiStatusPill kind={schedule.status} />} />
       {settingsMessage && <PreferenceNotice message={settingsMessage}
         action={schedule.conflict ? '读回作息设置' : schedule.recovery.required ? '读回' : undefined}
         disabled={suspended || busy} onAction={schedule.conflict ? () => void resolveConflict('settings') : () => void schedule.recovery.read()} />}
-      <RepetitionFields form={repetitionForm} disabled={suspended || busy || repetition.saved || !!repetition.retry || !!repetition.conflict}
+      <RepetitionFields form={repetitionForm} disabled={suspended || busy || repetition.saved || !!repetition.uncertain || repetition.observed === 'matches' || !!repetition.conflict}
         status={repetition.status && <UiStatusPill kind={repetition.status} />} />
       {repetitionMessage && <PreferenceNotice message={repetitionMessage}
         action={repetition.conflict ? '采用最新版本' : repetition.recovery.required ? '读回' : undefined}
@@ -154,11 +151,17 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       {(readError ?? schedule.recovery.error?.message ?? repetition.recovery.error?.message) &&
         <p className="schedule-preference-notice" role="alert">{readError ?? schedule.recovery.error?.message ?? repetition.recovery.error?.message}</p>}
       <div className="schedule-preference-actions">
-        <Button type="button" variant="outline" ref={closeButton} onClick={close} disabled={busy}>{partial ? '关闭' : '取消'}</Button>
+        <Button type="button" variant="outline" ref={closeButton} onClick={close} disabled={busy}>{partial || schedule.observed || repetition.observed ? '关闭' : '取消'}</Button>
         <Button type="submit" ref={saveButton} disabled={blocked || !attempted}>{saveLabel}</Button>
       </div>
     </form>
   </Dialog>;
+}
+
+function observedMessage(group: string, differences: string[]) {
+  return differences.length
+    ? `当前${differences.join('、')}。原请求结果仍待核实，已保留修改供再次保存。`
+    : `当前${group}已符合修改，原请求结果仍待核实。`;
 }
 
 function PreferenceNotice({ message, action, disabled, onAction }: {

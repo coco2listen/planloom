@@ -51,8 +51,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -97,11 +97,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": null,
       "superseded": null,
       "invalidated": null
@@ -145,8 +141,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -191,11 +187,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": null,
       "superseded": null,
       "invalidated": null
@@ -239,8 +231,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -285,11 +277,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": null,
       "superseded": "SUPERSEDED",
       "invalidated": null
@@ -333,8 +321,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -379,11 +367,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": "关联里程碑已改名",
       "superseded": null,
       "invalidated": null
@@ -427,8 +411,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -473,11 +457,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": null,
       "superseded": null,
       "invalidated": null
@@ -521,8 +501,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "PREVIEW_OUTDATED"
         ],
         [
           400,
@@ -569,11 +549,7 @@
         "SUCCESS",
         "APPLIED"
       ],
-      "replay": [
-        202,
-        "PENDING_CHANGE_CREATED",
-        "APPLIED"
-      ],
+      "afterReview": "APPLIED",
       "currentReferenceName": null,
       "superseded": null,
       "invalidated": "INVALIDATED"
@@ -599,8 +575,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "VERSION_CONFLICT"
         ],
         [
           400,
@@ -632,8 +608,8 @@
           "REQUEST_REJECTED"
         ],
         [
-          400,
-          "VALIDATION_FAILED"
+          409,
+          "VERSION_CONFLICT"
         ],
         [
           400,

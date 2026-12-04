@@ -8,5 +8,5 @@ import java.time.LocalDate;
  * @author silas
  * @since 2026-11-21
  */
-public record ReviewRefVO(String reviewSequenceId, int round, LocalDate dueDate) {
+public record ReviewRefVO(String reviewSequenceId, int round, LocalDate dueDate, String topic) {
 }

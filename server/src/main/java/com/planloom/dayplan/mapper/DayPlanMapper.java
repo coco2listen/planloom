@@ -3,9 +3,13 @@ package com.planloom.dayplan.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
+import com.planloom.dayplan.model.entity.PlanVersionItem;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
+import com.planloom.dayplan.model.vo.DelayedRestVO;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -26,7 +30,23 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review,
+        PlanWorkIntent workIntent, DelayedRestVO delayedRest, LocalDate reviewDueDate) {
+        public Item withWorkArrangement(PlanWorkIntent intent, DelayedRestVO rest) {
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                intent, rest, reviewDueDate);
+        }
+
+        /**
+         * 比对计划变更时排除单独保存的复习到期日。
+         *
+         * @return 仅含计划安排及工作投入字段的快照
+         */
+        public Item plannedContent() {
+            return reviewDueDate == null ? this
+                : new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                    workIntent, delayedRest, null);
+        }
     }
 
     /**
@@ -36,10 +56,21 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record ItemSnapshot(long versionId, long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound,
+        PlanWorkIntent workIntent, Integer restDelayMinutes, Integer delayedRestMinutes, String reviewDueDate) {
+        public static ItemSnapshot from(PlanVersionItem row) {
+            return new ItemSnapshot(row.getPlanVersionId(), row.getPlanItemId(), row.getActivityTagId(),
+                row.getStartAt(), row.getEndAt(), row.getLifeTitle(), row.getAiReason(),
+                PlanItemKind.valueOf(row.getKind()), row.getTaskId(), row.getReviewSequenceId(), row.getReviewRound(),
+                row.getWorkIntent(), row.getRestDelayMinutes(), row.getDelayedRestMinutes(), row.getReviewDueDate());
+        }
+
         public Item item() {
             ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
-            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review);
+            DelayedRestVO rest =
+                restDelayMinutes == null ? null : new DelayedRestVO(restDelayMinutes, delayedRestMinutes);
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                workIntent, rest, reviewDueDate == null ? null : LocalDate.parse(reviewDueDate));
         }
     }
 
@@ -91,6 +122,15 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @return 按时段起点、条目标识排序的快照
      */
     public List<ItemSnapshot> versionSnapshots(@Param("versions") Set<Long> versions);
+
+    /**
+     * 查询其他业务日截至指定日期的当前正式版本，供实际时段交叠查询使用。
+     *
+     * @param date 排除的业务日期
+     * @param latest 可能与目标窗口交叠的最晚起始业务日期
+     * @return 当前版本标识，按业务日期排序
+     */
+    public List<Long> currentVersionIds(@Param("date") String date, @Param("latest") String latest);
 
     /**
      * 从计划版本历史中读取的计划项标题。

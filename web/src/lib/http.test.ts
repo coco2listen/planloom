@@ -3,9 +3,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { queryClient } from '../app/providers';
 import { publishWorkspaceAdmission } from '../app/workspace-admission';
-import { updatePlanItem } from '../features/dayplan/api/dayplan';
 import { createUnplannedActivity, previewUnplannedActivityDeletion } from '../features/execution/api/execution';
-import { repetitionSettingsWrite } from '../features/repetition/api/repetition';
 import { previewTaskCompletion, previewTaskCompletionUndo } from '../features/task/api/tasks';
 import { healthQueryKey, request, TransportError } from './http';
 import { getHealth } from '../app/service-health';
@@ -51,6 +49,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
     ['缺少状态码', { message: '成功', data: null }],
     ['缺少消息', { code: 'SUCCESS', data: null }],
     ['缺少数据', { code: 'SUCCESS', message: '成功' }],
+    ['非 202 待确认', { code: 'PENDING_CHANGE_CREATED', message: '待确认', data: {} }],
   ] as const;
   const badProblems = [
     ['空值', null],
@@ -59,6 +58,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
   ] as const;
   const errors = [
     ...badEnvelopes.map(([label, body]) => [label, JSON.stringify(body), 200, 'application/json'] as const),
+    ['202 已生效', '{"code":"SUCCESS","message":"成功","data":{}}', 202, 'application/json'] as const,
     ...badProblems.map(([label, body]) => [label, JSON.stringify(body), 503, 'application/problem+json'] as const),
     ...[404, 502, 503].flatMap(status => [
       ['HTML', '<p>服务异常</p>', status, 'text/html'],
@@ -102,11 +102,19 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
     results.push('反例 ' + JSON.stringify(counterexamples));
     fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: null }));
     results.push(JSON.stringify((await request('/api/health')).data));
+    fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: { id: '1' } }, { status: 201 }));
+    fetch.mockResolvedValueOnce(Response.json({ code: 'PENDING_CHANGE_CREATED', message: '待确认', data: { id: '2' } }, { status: 202 }));
+    for (const _ of [201, 202]) {
+      const response = await request('/api/health', { method: 'POST' });
+      results.push(JSON.stringify([response.status, response.data]));
+    }
     expect(results.join('\n')).toMatchInlineSnapshot(`
       "空对象 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少状态码 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少消息 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少数据 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
+      非 202 待确认 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
+      202 已生效 / 202 → [[202,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[202,true,true,"fixture",null]]
       空值 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       缺少必填字段 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       状态不一致 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
@@ -117,7 +125,9 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
       HTML / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       普通 JSON / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       反例 []
-      {"code":"SUCCESS","message":"成功","data":null}"
+      {"code":"SUCCESS","message":"成功","data":null}
+      [201,{"code":"SUCCESS","message":"成功","data":{"id":"1"}}]
+      [202,{"code":"PENDING_CHANGE_CREATED","message":"待确认","data":{"id":"2"}}]"
     `);
   } finally {
     vi.unstubAllGlobals();
@@ -125,7 +135,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
   }
 });
 
-it('读回和预览 POST 网络失败时保留保护头与只读错误语义', async () => {
+it('预览 POST 网络失败时保留保护头与只读错误语义', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('断开连接'));
   vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fixture' });
   queryClient.setQueryData(healthQueryKey, { data: { data: { pid: 420, status: 'UP' } } });
@@ -134,20 +144,12 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
   try {
     const activity = createUnplannedActivity('2026-11-19');
     const payload = { name: '测试活动', activityTagId: '1' };
-    const headers = { 'Idempotency-Key': 'fixture-key' };
-    const pairs = [
-      [() => activity.readResult(payload, headers), () => activity.write(payload, headers)],
-    ] as const;
     const endpoints = [
-      ...pairs.flatMap(([read, write]) => [{ send: read, writes: false }, { send: write, writes: true }]),
+      { send: () => activity.write(payload), writes: true },
       ...[
         () => previewUnplannedActivityDeletion('22'),
         () => previewTaskCompletion('23', 0),
         () => previewTaskCompletionUndo('23', 0),
-        () => repetitionSettingsWrite.receipt({ baseVersion: 0 }, headers),
-        () => updatePlanItem('25').receipt({ timeRange: {
-          start: { local: '2026-11-19T08:00' }, end: { local: '2026-11-19T09:00' },
-        } }, headers),
       ].map(send => ({ send, writes: false })),
     ];
     const failures = [];
@@ -163,7 +165,7 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         const observed = [url, init?.method, sent.get('X-Planloom-Service-Pid'), sent.get('X-XSRF-TOKEN'),
           error.uncertain, error.responseReceived, error.message];
         const expected = ['POST', '420', 'fixture', writes, false,
-          writes ? '结果待核实，请刷新读回后再重试。' : '无法连接 Planloom 服务。'];
+          writes ? '写入结果待核实。请先读取当前业务状态。' : '无法连接 Planloom 服务。'];
         if (JSON.stringify(observed.slice(1)) !== JSON.stringify(expected)) {
           counterexamples.push({ url, writes, expected, actual: observed.slice(1) });
         }
@@ -174,22 +176,13 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
     expect(failures).toMatchInlineSnapshot(`
       [
         [
-          "/api/days/2026-11-19/unplanned-activities/result",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
           "/api/days/2026-11-19/unplanned-activities",
           "POST",
           "420",
           "fixture",
           true,
           false,
-          "结果待核实，请刷新读回后再重试。",
+          "写入结果待核实。请先读取当前业务状态。",
         ],
         [
           "/api/unplanned-activities/22/deletion-preview",
@@ -211,24 +204,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         ],
         [
           "/api/tasks/23/undo-completion/preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/repetition/settings/result",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/plan-items/25/update/result",
           "POST",
           "420",
           "fixture",

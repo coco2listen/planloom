@@ -27,14 +27,14 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
   const api = useGoalLifecycle(goal.goalId);
   const cancel = useRef<HTMLButtonElement>(null);
   const action = undo ? 'UNDO_COMPLETION' : 'COMPLETE';
-  const { open, toggle, displayTarget: target, preview, loading, saving, stale, error, recovery, uncertain,
+  const { open, toggle, displayTarget: target, preview, loading, saving, stale, error, recovery, uncertain, observed,
     busy, disconnected, prepare, confirm } = useGoalTransition({
-      target: goal, menu, completion: true, readLatest: api.currentDetail,
+      target: goal, menu, completion: true, readLatest: () => api.reviewCurrent(reference(goal)),
       previewAction: undo ? undefined : async latest => {
         const target = latest ? (await api.currentDetail()).goal : goal;
         return { target, data: await api.previewCompletion(reference(target), target.version) };
       },
-      apply: ({ target, version, basis }, headers) => api.apply(reference(target), action, version, headers, basis),
+      apply: ({ target, version, basis }) => api.apply(reference(target), action, version, basis),
       applied: ({ target }) => onApplied(undo ? `已撤销「${target.name}」的完成确认` : `已确认「${target.name}」完成`),
     });
 
@@ -67,14 +67,15 @@ function CompletionDialog({ goal, menu, onApplied, disabled }: CompletionActionP
         {stale && <p role="alert" className="text-sm text-[var(--color-ui-warning-strong)]">预览已过期，请重新预览。</p>}
         {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
         <Feedback error={recovery.error} />
+        {observed && <p role="status">{observed}</p>}
         {preview && hasImpact && <CompletionImpact preview={preview} />}
       </div>
       <footer className="flex shrink-0 flex-wrap justify-end gap-2">
         <DialogClose asChild><Button ref={cancel} type="button" variant="outline" size="sm" disabled={saving}>取消</Button></DialogClose>
         {needsPreview
           ? <Button type="button" size="sm" disabled={busy || disconnected} onClick={() => void prepare(true)}>重新预览</Button>
-          : <Button type="button" size="sm" disabled={disconnected || recovery.required || busy || (!undo && !preview)} onClick={() => void confirm()}>
-            {saving ? '正在提交…' : uncertain ? '按原请求重试' : undo ? '撤销完成' : '确认完成'}
+          : <Button type="button" size="sm" disabled={disconnected || recovery.required || uncertain || busy || (!undo && !preview)} onClick={() => void confirm()}>
+            {saving ? '正在提交…' : undo ? '撤销完成' : '确认完成'}
           </Button>}
       </footer>
     </DialogContent>

@@ -2,16 +2,16 @@
   "statuses": [
     200,
     200,
-    200,
     200
   ],
-  "replayedVersion": 1,
   "paused": [
     "PAUSED",
     1,
     [
       "RESUME",
-      "ADJUST_INTERVALS"
+      "ADJUST_INTERVALS",
+      "APPEND_ROUND",
+      "END"
     ]
   ],
   "repeatPause": [
@@ -107,7 +107,9 @@
     "voidedAt": null,
     "allowedActions": [
       "PAUSE",
-      "ADJUST_INTERVALS"
+      "ADJUST_INTERVALS",
+      "APPEND_ROUND",
+      "END"
     ]
   },
   "readByMcp": {

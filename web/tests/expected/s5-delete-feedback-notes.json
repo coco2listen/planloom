@@ -26,19 +26,9 @@
         "SUCCESS",
         null
       ],
-      "replay": [
-        200,
-        "SUCCESS",
-        null
-      ],
-      "repeatedWithoutKey": [
+      "repeated": [
         404,
         "NOT_FOUND",
-        null
-      ],
-      "reused": [
-        422,
-        "IDEMPOTENCY_KEY_REUSED",
         null
       ]
     },
@@ -68,19 +58,9 @@
         "SUCCESS",
         null
       ],
-      "replay": [
-        200,
-        "SUCCESS",
-        null
-      ],
-      "repeatedWithoutKey": [
+      "repeated": [
         404,
         "NOT_FOUND",
-        null
-      ],
-      "reused": [
-        422,
-        "IDEMPOTENCY_KEY_REUSED",
         null
       ]
     },
@@ -110,29 +90,14 @@
         "SUCCESS",
         null
       ],
-      "replay": [
-        200,
-        "SUCCESS",
-        null
-      ],
-      "repeatedWithoutKey": [
+      "repeated": [
         404,
         "NOT_FOUND",
-        null
-      ],
-      "reused": [
-        422,
-        "IDEMPOTENCY_KEY_REUSED",
         null
       ]
     }
   ],
   "updateRemovedFeedback": [
-    410,
-    "RESOURCE_DELETED",
-    null
-  ],
-  "replayRemovedFeedback": [
     410,
     "RESOURCE_DELETED",
     null
@@ -163,7 +128,7 @@
   ],
   "latest": [
     null,
-    "保留问题",
+    "CONTINUE",
     0,
     null,
     "活动保留"
@@ -171,7 +136,7 @@
   "revisions": [
     [],
     [
-      "issue"
+      "disposition"
     ],
     [
       "activityTagId",
@@ -191,7 +156,7 @@
     ],
     [
       "删除后新增计划备注",
-      "其他标签页更新的问题",
+      "PAUSE",
       "删除后新增活动备注",
       "其他标签页更新的名称"
     ]

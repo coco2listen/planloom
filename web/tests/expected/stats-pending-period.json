@@ -53,11 +53,11 @@
     "active": "上一个周期",
     "status": "",
     "chart": [
-      268,
+      256,
       348
     ],
     "buckets": "6",
-    "analysisTop": 632,
+    "analysisTop": 620,
     "overflow": 0
   },
   "afterFirst": {
@@ -67,11 +67,11 @@
     "active": "上一个周期",
     "status": "",
     "chart": [
-      268,
+      256,
       348
     ],
     "buckets": "6",
-    "analysisTop": 632,
+    "analysisTop": 620,
     "overflow": 0
   }
 }

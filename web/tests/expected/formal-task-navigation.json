@@ -33,6 +33,6 @@
   },
   "creation": {
     "activityTagInherited": true,
-    "liveConflict": "缺少必要休息 · 15:35相邻任务间隔 5 分钟，至少需要休息 10 分钟。"
+    "liveConflict": "缺少必要休息 · 15:35休息间隔 5 分钟，至少需要休息 10 分钟。"
   }
 }

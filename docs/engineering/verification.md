@@ -32,7 +32,9 @@ npm run verify
 
 API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requirements.txt`，再执行 `npm --prefix docs/contracts ci` 与 `npm --prefix docs/contracts run verify`。 [契约工具](../contracts/package.json)
 
-涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录包含候选提交、实际命令、退出结果与证据。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
+在 #55 规划机制改造中，产品 Skill 按规格直接交付。默认验证覆盖 MCP 协议、安装与业务入口。记录候选提交、实际命令、退出结果和证据。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
+
+写入结果待核实的调用方和业务证据见 [写入结果的业务读回](write-recovery.md)。
 
 直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。托管模式运行后端、Web/MCP 单元测试、打包路由、HTTP、请求保护、核心业务流程和真实启动恢复。在参考字体环境中，第二项检查用默认模式运行整个 Chromium 套件，包括可访问性、布局快照和正式任务删除严格视觉。两项检查均是发布条件。
 
@@ -67,3 +69,32 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 启动时比较数据库最新 Flyway 迁移版本与程序支持的最高迁移版本。数据库版本较高时判定为 `NEWER_THAN_APP`，即使旧程序依赖的字段还在。 [版本检查](../../server/src/main/java/com/planloom/setup/service/impl/WorkspaceDatabase.java)
 
 如果规格要求旧程序直接打开升级后的数据库，先核对回退目标支持的迁移版本、迁移历史校验与依赖的表和字段，再用隔离副本验证旧程序可以启动并读回业务数据。采用备份回退时，使用升级前单独保留的兼容备份验证恢复。自动升级成功后会清理本次迁移的临时备份。 [ADR 0015](../adr/0015-planning-space-auto-provisioning.md#consequences)
+
+### 验证备注迁移
+
+发布验证用包含 V1–V25 迁移的旧包启动隔离工作区，写入存量任务和执行备注，再用本轮候选包启动，读回旧数据并写入新备注。该测试先核对旧包的备注接口返回 404。缺少旧包路径时显式跳过升级测试。
+
+```bash
+PLANLOOM_TEST_PRE_NOTES_JAR=/absolute/path/to/planloom-v25.jar \
+PLANLOOM_TEST_JAR=/absolute/path/to/planloom-candidate.jar \
+  npm run test:e2e -w web -- planning-notes.spec.ts -g 备注迁移 --workers=1 --update-snapshots=none
+```
+
+### 重建 #56 的旧库基线
+
+用包含 V1–V19 的打包 JAR 和 JDK 25 重建 V19 SQLite 母本。脚本复用启动恢复测试的 Flyway 工具和旧正式计划夹具，补齐测试任务的当前归属和历史归属。母本含正式计划两版、已完成的执行与复习记录，以及未发布草稿。用于验证升级保留的数据来自合成夹具。
+
+```bash
+(
+  set -e
+  legacy_test_root=$(mktemp -d)
+  legacy_java="$(/usr/libexec/java_home -v 25)/bin/java"
+  legacy_jar="$PWD/server/target/planloom-0.1.0.jar"
+  baseline="$legacy_test_root/baseline-v19.db"
+  python3 server/src/test/runtime/prepare_legacy_baseline.py "$legacy_java" "$legacy_jar" "$baseline"
+  echo "$baseline"
+  python3 server/src/test/runtime/prepare_legacy_baseline.py --serve-copy "$legacy_java" "$legacy_jar" "$baseline"
+)
+```
+
+启动器在临时规划空间复制母本，选择空闲端口并核对健康接口返回的进程 ID。打开终端打印的日视图链接，查看该日版本列表及同一实例的 `/tasks/10`。按回车关闭服务后，可用保留的母本路径再次执行 `--serve-copy`。 [基线 #56](https://github.com/coco2listen/planloom/issues/56) · [迁移夹具](../../server/src/test/resources/legacy-formal-plan-v19.sql)

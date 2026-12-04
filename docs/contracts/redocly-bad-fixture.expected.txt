@@ -14,10 +14,11 @@ redocly-bad-fixture.yaml:
   135:13  error    planloom/nullable-ref-idiom  oneOf is outside the contract subset.
   62:9    error    planloom/security-responses  Every operation must declare a 403 response.
   80:13   error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
+  83:19   error    planloom/nullable-ref-idiom  oneOf is outside the contract subset.
   97:11   error    planloom/result-wrapper      200 response must use application/json with a $ref to a *Result schema.
 
 redocly-bad-fixture.yaml: validated
 
-❌ Validation failed with 15 errors.
+❌ Validation failed with 16 errors.
 run `redocly lint --generate-ignore-file` to add all problems to the ignore file.
 

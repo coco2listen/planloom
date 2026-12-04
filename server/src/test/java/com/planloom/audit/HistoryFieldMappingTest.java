@@ -26,6 +26,9 @@ class HistoryFieldMappingTest {
             DEADLINE_DATE DATE
             RESOURCE_LIMITS TEXT
             PRIORITY ENUM
+            NATURE ENUM
+            PROGRESS_NOTE TEXT
+            RECENT_FOCUS BOOLEAN
             STATUS ENUM
             ARCHIVED BOOLEAN
             ROUTE ROUTE
@@ -39,6 +42,10 @@ class HistoryFieldMappingTest {
             DUE_DATE DATE
             ESTIMATED_MINUTES INTEGER
             EXECUTION_SCOPE TEXT
+            TASK_NOTE TASK_NOTE
+            LINKED_TASK REFERENCE
+            ITEM_PROCESSING TEXT
+            WAITING_FOR TEXT
             MATERIALS TEXT
             STEPS TEXT
             NEEDS_REVIEW BOOLEAN
@@ -63,9 +70,14 @@ class HistoryFieldMappingTest {
             ROUND_3_DAYS INTEGER
             ROUND_4_DAYS INTEGER
             ROUND_5_DAYS INTEGER
+            ROUND_DAYS INTEGER
+            LEARNING_TOPIC TEXT
+            LEARNING_CONTENT TEXT
+            REVIEW_ROUND_COUNT INTEGER
             REVIEW_PASS REVIEW_PASS
             FOCUS_MINUTES INTEGER
             REST_MINUTES INTEGER
+            REQUIRE_ON_TIME_REST BOOLEAN
             RESEARCH_ADVICE_ENABLED BOOLEAN
             """);
     }

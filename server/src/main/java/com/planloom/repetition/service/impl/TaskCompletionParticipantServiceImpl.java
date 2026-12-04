@@ -9,7 +9,10 @@ import com.planloom.repetition.model.converter.ReviewSequenceConverter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
+import com.planloom.repetition.model.vo.ReviewInvestmentVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
+import com.planloom.repetition.service.ReviewInvestmentService;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.task.service.TaskCompletionParticipant;
@@ -35,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskCompletionParticipantServiceImpl implements TaskCompletionParticipant {
     private final ReviewSequenceMapper sequences;
     private final ReviewPassMapper passes;
+    private final ReviewInvestmentService investments;
     private final RepetitionSettingService settings;
     private final IdentifierGenerator ids;
     private final AuditService audit;
@@ -50,11 +54,18 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
     @Transactional(rollbackFor = RuntimeException.class)
     public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals) {
         long id = ids.nextId(taskId).longValue();
-        sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, date, intervals.get(0),
-            intervals.get(1), intervals.get(2), intervals.get(3), intervals.get(4), 0,
+        sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, date, null,
+            ReviewSequence.encodeIntervals(intervals),
+            null, null, false, 0,
             now.toEpochMilli(), now.toEpochMilli()));
         audit.revision(operation, "REVIEW_SEQUENCE", id, 0, "baseBusinessDate", null, date);
         return id;
+    }
+
+    @Override
+    public boolean hasWholeLearningCompletion(long taskId) {
+        return sequences.exists(Wrappers.<ReviewSequence>query().eq("task_id", taskId).isNull("learning_topic")
+            .isNotNull("learning_content"));
     }
 
     @Override
@@ -63,7 +74,7 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         ReviewSequence sequence = sequences.selectById(sequenceId);
         long version = sequence.version() + 1;
         sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId)
-            .set("status", ReviewSequenceStatus.VOIDED.name()).set("version", version)
+            .set("status", ReviewSequenceStatus.VOIDED.name()).set("manually_ended", false).set("version", version)
             .set("updated_at", now.toEpochMilli()));
         audit.revision(operation, "REVIEW_SEQUENCE", sequenceId, version, "status", sequence.status(),
             ReviewSequenceStatus.VOIDED);
@@ -79,8 +90,11 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         Map<Long, List<ReviewPass>> bySequence = passes.selectList(Wrappers.<ReviewPass>query()
             .in("review_sequence_id", rows.stream().map(ReviewSequence::id).toList()).isNull("revoked_at")).stream()
             .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
+        Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual =
+            investments.investments(rows.stream().map(ReviewSequence::id).collect(Collectors.toSet()));
         return rows.stream().sorted(Comparator.comparing(ReviewSequence::status))
-            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web))
+            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web,
+                actual))
             .toList();
     }
 }

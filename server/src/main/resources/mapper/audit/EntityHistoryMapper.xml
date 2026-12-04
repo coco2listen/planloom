@@ -29,11 +29,14 @@
     f.entity_type = 'TASK' AND f.field_name = 'parent'
   </sql>
   <sql id="revisionFields">
-    <foreach collection="fields" item="field" open="(" separator="," close=")">#{field}</foreach>
+    (f.field_name IN <foreach collection="fields" item="field" open="(" separator="," close=")">#{field}</foreach>
+      OR (f.entity_type = 'REVIEW_SEQUENCE' AND f.field_name GLOB 'round[1-9]*Days'
+        AND substr(f.field_name, 6, length(f.field_name) - 9) NOT GLOB '*[^0-9]*'
+        AND CAST(substr(f.field_name, 6, length(f.field_name) - 9) AS INTEGER) BETWEEN 6 AND 2147483647))
   </sql>
   <sql id="revisionIds">
     SELECT f.operation_id FROM field_revision f WHERE (<include refid="revisionScope"/>)
-      AND f.field_name IN <include refid="revisionFields"/>
+      AND <include refid="revisionFields"/>
     <if test="parent != null">
       UNION SELECT f.operation_id FROM field_revision f WHERE <include refid="parentScope"/> AND f.old_value = #{parent}
       UNION SELECT f.operation_id FROM field_revision f WHERE <include refid="parentScope"/> AND f.new_value = #{parent}
@@ -111,7 +114,7 @@
     SELECT f.operation_id, f.entity_type, f.entity_id, f.field_name, f.old_value, f.new_value
     FROM field_revision f WHERE f.operation_id IN
     <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
-    AND ((<include refid="revisionScope"/>) AND f.field_name IN <include refid="revisionFields"/>
+    AND ((<include refid="revisionScope"/>) AND <include refid="revisionFields"/>
       <if test="parent != null">
         OR (<include refid="parentScope"/> AND (f.old_value = #{parent} OR f.new_value = #{parent}))
       </if>)
@@ -163,11 +166,24 @@
     WHERE revoked_operation_id IS NOT NULL AND <include refid="passScope"/>
   </sql>
   <select id="reviewPasses" resultType="com.planloom.audit.mapper.EntityHistoryMapper$ReviewPassRow">
-    SELECT operation_id, revoked_operation_id, review_sequence_id, round_no, completion_business_date,
+    SELECT operation_id, revoked_operation_id, review_sequence_id, round_no,
+      COALESCE(actual_completion_business_date, completion_business_date) AS completion_business_date,
       plan_item_id, unplanned_activity_id FROM review_pass
     WHERE <include refid="passScope"/> AND (
       operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
       OR revoked_operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>)
+    ORDER BY id
+  </select>
+  <select id="planItemCompletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$PlanItemCompletionRow">
+    SELECT operation_id,
+      MAX(CASE WHEN entity_type = 'PLAN_ITEM_EXECUTION' AND field_name = 'status' THEN entity_id END) AS plan_item_id,
+      MAX(CASE WHEN entity_type = 'EXECUTION_SEGMENT' AND field_name = 'endedAt' THEN entity_id END) AS stopped_segment_id,
+      MAX(CASE WHEN entity_type = 'TASK' AND entity_id = #{task} AND field_name = 'reviewSequenceId'
+        THEN new_value END) AS review_sequence_id
+    FROM field_revision
+    WHERE operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    GROUP BY operation_id
+    HAVING plan_item_id IS NOT NULL
   </select>
   <sql id="correctionScope">
     <choose>

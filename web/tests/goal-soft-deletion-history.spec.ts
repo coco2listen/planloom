@@ -5,7 +5,7 @@ import { expect } from '@playwright/test';
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import type { StatsVO } from '../src/features/stats/types/stats';
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
 const legacyJar = process.env.PLANLOOM_TEST_LEGACY_JAR;
@@ -20,7 +20,7 @@ const retainedName = '已另行归属的任务';
 
 test.use({ initialJar: legacyJar, initialClock: '2026-11-19T04:00:00Z' });
 
-test('升级后可从 Web 删除有历史的目标并查看原计划、执行和投入，既有幂等请求仍可重放', async ({ page, service }, info) => {
+test('升级后从 Web 删除有历史的目标，计划、执行和投入仍按原归属读取', async ({ page, service }, info) => {
   // 在旧版本通过设置页面建立 Web 会话，当前版本重启后再验证业务路由。
   const { data, request, mcp } = await goalTestSession(page, service, undefined, undefined, legacyJar ? '/settings' : '/day');
   const response = (reply: Awaited<ReturnType<typeof request>>) => [reply.status, reply.body.code];
@@ -48,11 +48,11 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
     (await data('POST', '/tasks', { name, activityTagId, attributions: attributions(...goals) }, mcp)).taskId as string;
   const retained = await task(retainedName, target);
   const only = await task(publishedOnlyName, publishedOnly);
-  const originalIndependent = await task('既有独立任务');
+  const originalIndependent = await task('既有独立任务', publishedOnly);
   const detachGoal = (await data('POST', '/goals', { name: '旧规则解除归属的目标' }, mcp)).goal.goal;
   const detached = await task('旧规则留下的独立任务', detachGoal);
-  // 正常回归也覆盖已解除归属的任务。提供 V8 包时，由旧删除流程真实解除归属。
-  if (!legacyJar) await data('PUT', '/tasks/' + detached + '/attributions', { baseVersion: 0, attributions: [] }, mcp);
+  // 两类原本独立的任务在旧库输入中均不再受目标删除影响。
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, originalIndependent, detached);
   const detachPath = '/goals/' + detachGoal.goalId;
   await data('DELETE', deletePath(detachPath, detachGoal.version, (await preview(detachPath)).previewBasis));
 
@@ -63,13 +63,15 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   const items = [[exclusive, '09:00', '10:00'], [shared, '10:30', '11:30'], [only, '15:00', '16:00']]
     .map(([taskId, from, to]) => ({ kind: 'TASK', taskId, activityTagId,
       aiReason: taskId === exclusive ? '保留计划引用的安排理由。' : null, timeRange: range(from, to) }));
-  if (legacyJar) {
-    // 只有升级输入使用旧服务的草稿接口。
+  const usesDraft = legacyJar && (await request('GET', dayPath + '/draft', undefined, mcp)).status === 200;
+  if (usesDraft) {
+    // 用早期版本实际提供的草稿入口创建旧版正式计划。
     const draft = await data('PUT', dayPath + '/draft', {
       draftId: null, baseDraftVersion: null, aiSummary: null, unscheduledTasks: [], items,
     }, mcp);
     await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   } else {
+    await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
     await data('POST', dayPath + '/plan', { items }, mcp);
   }
   const initialDay: DayPlanVO = await data('GET', dayPath);
@@ -105,10 +107,15 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
       segments(item.execution.segments)]);
     const unplanned = day.unplannedActivities.map(item => [item.name, item.task?.name, item.actualSeconds, segments(item.segments)]);
     const versions: PlanVersionPageVO | undefined = includeVersions ? await data('GET', dayPath + '/plan-versions') : undefined;
+    // 草稿时代的版本接口省略安排理由。升级前从同一计划项的正式读面取得原值。
+    const legacyReasons = usesDraft && service.usesLegacyServer()
+      ? new Map(day.items.map(item => [item.planItemId, item.aiReason]))
+      : undefined;
     return {
       day: [day.day.relation, day.day.planLayerFrozen, day.formalPlan?.versionNo, day.formalPlan?.versionCount], planned, unplanned,
       ...(versions && { versions: versions.items.map(version => [version.versionNo, version.isFinal,
-        version.items.map(item => [item.title, item.timeRange.startAt, item.timeRange.endAt, item.aiReason])]) }),
+        version.items.map(item => [item.title, item.timeRange.startAt, item.timeRange.endAt,
+          item.aiReason ?? legacyReasons?.get(item.planItemId) ?? null])]) }),
     };
   }
   async function investment(headers?: Record<string, string>) {
@@ -147,22 +154,17 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   const result = await confirmed;
   await page.waitForURL(/\/goals(?:\?|$)/);
   const deletedUrl = new URL(result.url());
-  const deleteKey = (await result.request().allHeaders())['idempotency-key'];
-  const retry = await request('DELETE', goalPath + deletedUrl.search, undefined, undefined, deleteKey);
+  const keyless = !('idempotency-key' in await result.request().allHeaders());
+  const repeatDelete = await request('DELETE', goalPath + deletedUrl.search);
   const onlyPath = '/goals/' + publishedOnly.goalId;
   const onlyPreview = await preview(onlyPath);
   const deletedOnly = await request('DELETE', deletePath(onlyPath, publishedOnly.version, onlyPreview.previewBasis));
 
-  const originalShared = await request('POST', '/tasks', sharedInput, mcp, sharedKey);
   const currentShared = await data('GET', '/tasks/' + shared, undefined, mcp);
   const investmentAfterDeletion = await investment();
   await data('PUT', '/tasks/' + shared + '/attributions', {
     baseVersion: currentShared.task.version, attributions: attributions(corrected),
   }, mcp);
-  const replay = [
-    await request('POST', '/goals', targetInput, mcp, targetKey),
-    await request('POST', '/tasks', exclusiveInput, mcp, exclusiveKey), originalShared,
-  ].map(response);
   const current = await Promise.all([undefined, mcp].map(async headers => {
     const visibleTasks = (await data('GET', '/tasks?schedulable=true', undefined, headers)).items as { name: string }[];
     const visibleGoals = (await data('GET', '/goals', undefined, headers)).items as { name: string }[];
@@ -207,8 +209,8 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
     sameAfterUpgrade: JSON.stringify(upgraded) === JSON.stringify(before),
     sameViaMcp: JSON.stringify(mcpHistory) === JSON.stringify({ history: dayWithFacts, investment: after.investment }),
     sameAfterReattribution: JSON.stringify(investmentAfterDeletion) === JSON.stringify(after.investment),
-    removal: [result.status(), (await result.json()).code, response(retry), onlyPreview.deletable, response(deletedOnly)],
-    current, replay, sameShared: originalShared.body.data?.taskId === shared,
+    removal: [result.status(), (await result.json()).code, keyless, response(repeatDelete), onlyPreview.deletable, response(deletedOnly)],
+    current, sameShared: currentShared.task.taskId === shared,
     sharedAttribution: currentShared.attributions.map((row: { goal: { name: string } }) => row.goal.name).sort(),
     independent: independent.map(item => [item.task.name, item.attributions.length]),
   }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-history-http.json');

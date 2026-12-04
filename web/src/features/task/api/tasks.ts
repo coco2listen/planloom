@@ -1,10 +1,11 @@
 import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
+import { taskPlanningScope, taskWriteResult } from '../../../../../local/src/protocol/task.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
-import { request } from '../../../lib/http';
+import { request, TransportError } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type RootTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -36,6 +37,7 @@ export function taskSearch(search: Record<string, unknown>): TaskListSearch {
     sort: option(search.sort, taskSorts),
     direction: search.direction === 'desc' ? 'desc' : undefined,
     includeUntagged: search.includeUntagged === true || undefined,
+    includeScope: search.includeScope === true || undefined,
   };
 }
 
@@ -46,7 +48,7 @@ export const taskUnmetPredecessorSchema = z.object({
 });
 const unmetPredecessors = z.array(taskUnmetPredecessorSchema);
 
-export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true }, {
+export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: true; includeScope?: true }, {
   enabled = true, retainPrevious = !search.includeUnmetPredecessors, live = false,
 }: { enabled?: boolean; retainPrevious?: boolean; live?: boolean } = {}) {
   const query = new URLSearchParams();
@@ -62,6 +64,9 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
       if (search.includeUnmetPredecessors && data.items.some(item => !unmetPredecessors.safeParse(item.unmetPredecessors).success)) {
         throw new Error('服务未返回完整的前置任务信息。');
       }
+      if (search.includeScope && data.items.some(item => !taskPlanningScope.safeParse(item.scope).success)) {
+        throw new Error('服务未返回完整的任务范围。');
+      }
       return data;
     },
     refetchInterval: live ? 5_000 : false,
@@ -71,10 +76,12 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
   });
 }
 
-export async function createIndependentTask(values: IndependentTaskInput, headers: HeadersInit) {
-  return (await request<{ taskId: string; name: string }>('/api/tasks/independent', {
-    method: 'POST', json: values, headers,
-  })).data.data;
+export async function createRootTask(values: RootTaskInput) {
+  const { data: result, status } = await request<TaskView>('/api/tasks/root', {
+    method: 'POST', json: values, validateData: data => taskWriteResult.safeParse(data).success,
+  });
+  if (status !== 201 || result.code !== 'SUCCESS') throw new TransportError(true, undefined, true, status);
+  return result.data;
 }
 
 export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as const;
@@ -114,6 +121,7 @@ export const taskDetailsSchema = z.object({
   description: z.string().max(4000).nullable().optional(),
   completionCriteria: z.string().max(4000).nullable().optional(),
   executionScope: z.string().max(4000).nullable().optional(),
+  waitingFor: z.string().trim().min(1).max(2000).nullable().optional(),
   materials: z.string().max(4000).nullable().optional(),
   steps: z.string().max(4000).nullable().optional(),
   needsReview: z.boolean().optional(),
@@ -121,15 +129,20 @@ export const taskDetailsSchema = z.object({
 
 export type TaskDetailsInput = z.infer<typeof taskDetailsSchema>;
 
-export async function updateTaskDetails(taskId: string, input: TaskDetailsInput, headers: HeadersInit) {
-  return (await request<TaskView>('/api/tasks/' + taskId + '/details', {
-    method: 'PATCH', json: taskDetailsSchema.parse(input), headers,
-  })).data.data;
+export async function updateTaskDetails(taskId: string, input: TaskDetailsInput) {
+  const response = await request<TaskView>('/api/tasks/' + taskId + '/details', {
+    method: 'PATCH', json: taskDetailsSchema.parse(input),
+  });
+  const { data: { code, data }, status } = response;
+  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !taskWriteResult.safeParse(data).success) {
+    throw new TransportError(true, undefined, true, status);
+  }
+  return data;
 }
 
-export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE', baseVersion: number, headers: HeadersInit) {
+export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE', baseVersion: number) {
   return (await request<TaskView>('/api/tasks/' + taskId + '/' + action.toLowerCase(), {
-    method: 'POST', json: { baseVersion }, headers,
+    method: 'POST', json: { baseVersion },
   })).data.data;
 }
 
@@ -149,10 +162,10 @@ export function previewTaskCompletionUndo(taskId: string, baseVersion: number, s
   }).then(result => result.data.data);
 }
 
-export function completeTask(taskId: string, input: { baseVersion: number; previewBasis: string }, headers: HeadersInit) {
-  return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST', json: input, headers });
+export function completeTask(taskId: string, input: { baseVersion: number; previewBasis: string }) {
+  return request<TaskCompletionResult>(`/api/tasks/${taskId}/complete`, { method: 'POST', json: input });
 }
 
-export function undoTaskCompletion(taskId: string, input: { baseVersion: number; previewBasis: string }, headers: HeadersInit) {
-  return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST', json: input, headers });
+export function undoTaskCompletion(taskId: string, input: { baseVersion: number; previewBasis: string }) {
+  return request<TaskView>(`/api/tasks/${taskId}/undo-completion`, { method: 'POST', json: input });
 }

@@ -29,8 +29,8 @@
       "SUCCESS"
     ],
     [
-      200,
-      "SUCCESS"
+      410,
+      "RESOURCE_DELETED"
     ],
     [
       410,
@@ -47,8 +47,8 @@
       "SUCCESS"
     ],
     [
-      200,
-      "SUCCESS"
+      410,
+      "RESOURCE_DELETED"
     ]
   ],
   "detail": [

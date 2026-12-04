@@ -1,0 +1,29 @@
+{
+  "newOperation": true,
+  "status": "APPLIED",
+  "independentTaskMinutes": 60,
+  "latest": 60,
+  "history": [
+    [
+      "MCP",
+      [
+        80,
+        60
+      ]
+    ],
+    [
+      "WEB",
+      [
+        60,
+        80
+      ]
+    ],
+    [
+      "MCP",
+      [
+        80,
+        60
+      ]
+    ]
+  ]
+}

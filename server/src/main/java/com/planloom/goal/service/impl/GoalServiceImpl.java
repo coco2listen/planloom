@@ -1,8 +1,6 @@
 package com.planloom.goal.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
@@ -42,7 +40,7 @@ import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
-import com.planloom.task.model.dto.TaskDependencyDTO;
+import com.planloom.task.model.dto.CreateTaskDependencyDTO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.GoalDependencyTask;
 import com.planloom.task.service.TaskService;
@@ -69,7 +67,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -82,14 +79,13 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GoalServiceImpl implements GoalService {
-    /** 创建目标的幂等操作标识。 */
+    /** 创建目标的审计操作标识。 */
     private static final String CREATE = "createGoal";
     /** 审计中保存正式标识映射的字段。 */
     private static final String MAPPING_FIELD = "creationMappings";
     /** 分批聚合读取的每批目标数量上限。 */
     private static final int STATS_BATCH_SIZE = 1000;
 
-    private final ReadSnapshotCache<GoalListQueryDTO, GoalListVO> recent;
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final MilestoneMapper milestoneRows;
@@ -109,16 +105,9 @@ public class GoalServiceImpl implements GoalService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalCreatedVO create(CreateGoalDTO input, String key) {
+    public GoalCreatedVO create(CreateGoalDTO input) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<GoalCreatedVO> replay = audit.replay(key, CREATE, true, input, null,
-            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
-                mapper.creationMappings(record.operationId()), new TypeReference<List<IdMappingVO>>() {})));
-        if (replay != null) {
-            return replay.body();
-        }
-
         long goalId = nextId(input);
         long time = now.toEpochMilli();
         Map<String, IdMappingVO> refs = new LinkedHashMap<>();
@@ -130,7 +119,7 @@ public class GoalServiceImpl implements GoalService {
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
-            time, null);
+            time, null, input.nature(), input.progressNote(), Boolean.TRUE.equals(input.recentFocus()));
         mapper.insert(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
@@ -147,7 +136,6 @@ public class GoalServiceImpl implements GoalService {
 
         List<IdMappingVO> mappings = List.copyOf(refs.values());
         audit.initialRevision(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
-        audit.record(key, CREATE, true, input, null, 201, "GOAL", goalId, operation, now);
         return new GoalCreatedVO(detailAt(goalId, true, today), mappings);
     }
 
@@ -294,7 +282,7 @@ public class GoalServiceImpl implements GoalService {
     @Override
     public GoalListVO list(GoalListQueryDTO filters) {
         LocalDate today = businessDays.today();
-        return recent.read(today, filters, () -> list(filters, today));
+        return list(filters, today);
     }
 
     private GoalListVO list(GoalListQueryDTO filters, LocalDate today) {
@@ -396,6 +384,9 @@ public class GoalServiceImpl implements GoalService {
         audit.initialRevision(operation, "GOAL", goal.id(), "resourceLimits", goal.resourceLimits());
         audit.initialRevision(operation, "GOAL", goal.id(), "priority", goal.priority());
         audit.initialRevision(operation, "GOAL", goal.id(), "status", goal.status());
+        audit.initialRevision(operation, "GOAL", goal.id(), "nature", goal.nature());
+        audit.initialRevision(operation, "GOAL", goal.id(), "progressNote", goal.progressNote());
+        audit.initialRevision(operation, "GOAL", goal.id(), "recentFocus", goal.recentFocus());
     }
 
     private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {
@@ -404,13 +395,13 @@ public class GoalServiceImpl implements GoalService {
         }
         String parentId = task.parentRef() == null ? task.parentTaskId()
             : Long.toString(resolve(refs, task.parentRef(), Type.TASK));
-        List<TaskDependencyDTO> dependencies = task.dependencies().stream().map(dependency -> {
+        List<CreateTaskDependencyDTO> dependencies = task.dependencies().stream().map(dependency -> {
             if ((dependency.taskRef() == null) == (dependency.taskId() == null)) {
                 throw invalidReference("依赖需指定一个 taskRef 或 taskId");
             }
             String targetId = dependency.taskRef() == null ? dependency.taskId()
                 : Long.toString(resolve(refs, dependency.taskRef(), Type.TASK));
-            return new TaskDependencyDTO(targetId, dependency.unmetReason());
+            return new CreateTaskDependencyDTO(targetId, dependency.unmetReason());
         }).toList();
         CreateGoalTaskDTO.AttributionDTO attribution = task.attribution();
         List<TaskAttributionDTO> attributions = attribution == null ? List.of() : List.of(new TaskAttributionDTO(

@@ -8,7 +8,7 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * 嵌套任务依赖可引用同批任务或已有任务。
+ * 嵌套任务的强制前置及原因，可引用同批任务或已有任务。
  *
  * @author silas
  * @since 2026-11-20

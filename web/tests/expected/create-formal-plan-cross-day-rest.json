@@ -1,0 +1,94 @@
+{
+  "occupied": {
+    "result": "SCHEDULING_CONFLICTS",
+    "rest": [
+      [
+        "2026-11-18T16:05:00Z",
+        5,
+        10,
+        true
+      ]
+    ]
+  },
+  "available": {
+    "result": "APPLIED"
+  },
+  "date": "2026-11-18",
+  "items": [
+    [
+      "2026-11-18T14:55:00Z",
+      "2026-11-18T16:05:00Z",
+      70,
+      {
+        "delayMinutes": 20,
+        "restMinutes": 10
+      },
+      []
+    ]
+  ],
+  "nextDay": {
+    "freeBefore": [
+      [
+        "2026-11-18T16:15:00Z",
+        "2026-11-19T16:00:00Z"
+      ]
+    ],
+    "workOverlap": [
+      "SCHEDULING_CONFLICTS",
+      [
+        "TIME_OVERLAP"
+      ]
+    ],
+    "restOverlap": [
+      "SCHEDULING_CONFLICTS",
+      [
+        "MISSING_BREAK"
+      ]
+    ],
+    "afterFailedCreates": null,
+    "adjacent": [
+      "APPLIED",
+      []
+    ],
+    "single": [
+      "SCHEDULING_CONFLICTS",
+      [
+        "TIME_OVERLAP"
+      ]
+    ],
+    "batch": [
+      "SCHEDULING_CONFLICTS",
+      [
+        "MISSING_BREAK"
+      ]
+    ],
+    "version": 1,
+    "times": [
+      [
+        "2026-11-18T16:15:00Z",
+        "2026-11-18T16:25:00Z"
+      ]
+    ],
+    "previousVersion": 1,
+    "freeAfterPriorMove": [
+      [
+        "2026-11-18T16:00:00Z",
+        "2026-11-18T16:15:00Z"
+      ],
+      [
+        "2026-11-18T16:25:00Z",
+        "2026-11-19T16:00:00Z"
+      ]
+    ],
+    "previousRestByVersion": [
+      [
+        2,
+        null
+      ],
+      [
+        1,
+        10
+      ]
+    ]
+  }
+}

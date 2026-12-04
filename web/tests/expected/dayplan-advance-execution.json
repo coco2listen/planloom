@@ -26,9 +26,15 @@
     0,
     0
   ],
-  "receipt": {
-    "timerRequests": 1,
-    "checkedTimer": 200
+  "recovery": {
+    "timerWrites": [
+      [
+        201,
+        false
+      ]
+    ],
+    "readStatus": 200,
+    "runningOwner": "提前完成资料整理"
   },
   "unrelatedActivities": 0,
   "schedule": [

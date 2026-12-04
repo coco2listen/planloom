@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { ChevronRight, FileText, Hourglass, CircleMinus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RuleHistoryDialog } from './RuleHistoryDialog';
@@ -7,13 +8,14 @@ import { RuleActionDialog, type RuleActionDraft } from './RuleActionDialog';
 import { RuleScope } from './RuleScope';
 import { RuleTextDialog } from './RuleTextDialog';
 
-export function RuleCard({ rule, readOnly, proposal }: { rule: Rule; readOnly: boolean; proposal?: RuleProposal }) {
+export function RuleCard({ rule, visible, readOnly, proposal }: { rule: Rule; visible: boolean; readOnly: boolean; proposal?: RuleProposal }) {
   const [details, setDetails] = useState(false);
   const [history, setHistory] = useState(false);
   const [editor, setEditor] = useState<'open' | 'draft'>();
   const [action, setAction] = useState<RuleMajorAction>();
   const [draft, setDraft] = useState<{ action: RuleMajorAction; draft: RuleActionDraft }>();
   const trigger = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLElement>(null);
   const previousDetail = useRef(false);
   const lastAction = useRef<string>(undefined);
 
@@ -29,17 +31,20 @@ export function RuleCard({ rule, readOnly, proposal }: { rule: Rule; readOnly: b
   useLayoutEffect(() => {
     if (details || history || editor === 'open' || action || !previousDetail.current) return;
     previousDetail.current = false;
-    trigger.current?.focus();
-  }, [details, history, editor, action]);
+    if (visible) trigger.current?.focus();
+    else row.current?.closest('section')?.querySelector<HTMLElement>('input:checked')?.focus();
+  }, [details, history, editor, action, visible]);
 
-  // 启停、范围变更或跨日刷新都可能把当前规则移出筛选。
+  // 规则在数据中消失时，把焦点交还给当前筛选。
   useLayoutEffect(() => {
-    const row = trigger.current?.closest('article');
-    const filter = row?.closest('section')?.querySelector<HTMLInputElement>('input:checked');
+    const entry = row.current;
+    const section = entry?.closest('section');
     return () => {
-      if (!row || (!previousDetail.current && !row.contains(document.activeElement))) return;
+      if (!entry || (!previousDetail.current && !entry.contains(document.activeElement))) return;
       queueMicrotask(() => {
-        if (!row.isConnected && filter?.isConnected && document.activeElement === document.body) filter.focus();
+        if (!entry.isConnected && document.activeElement === document.body) {
+          section?.querySelector<HTMLElement>('input:checked')?.focus();
+        }
       });
     };
   }, []);
@@ -49,13 +54,13 @@ export function RuleCard({ rule, readOnly, proposal }: { rule: Rule; readOnly: b
     setAction(next);
   }
 
-  return <article className="rule-entry" id={'rule-' + rule.ruleId} aria-label={rule.body}>
-    <button type="button" className="record-entry" ref={trigger} aria-haspopup="dialog"
+  return <article ref={row} className={cn({ 'rule-entry': visible, contents: !visible })} id={'rule-' + rule.ruleId} role={visible ? undefined : 'presentation'} aria-label={visible ? rule.body : undefined}>
+    {visible && <button type="button" className="record-entry" ref={trigger} aria-haspopup="dialog"
       onClick={() => { lastAction.current = undefined; previousDetail.current = true; setDetails(true); }}>
       <span className="record-symbol"><Icon size={17} aria-hidden="true" /></span>
       <span className="record-content"><span className="record-text">{rule.body}</span></span>
       <ChevronRight className="record-chevron" size={16} aria-hidden="true" />
-    </button>
+    </button>}
     {(details || history || editor || action) && <RulesDialogFrame open={details || history || editor === 'open' || !!action}>
       {details && <RulesDialog title="规则详情" hideTitle onClose={() => setDetails(false)}
         initialFocus={() => lastAction.current ? document.querySelector<HTMLElement>(

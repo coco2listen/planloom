@@ -49,6 +49,8 @@ public class GlobalExceptionHandler {
     private static final String ACTIVITY_VOIDED = "(ACTIVITY_VOIDED)";
     /** 数据库拒绝重叠执行段时的触发器错误。 */
     private static final String SEGMENT_OVERLAP = "(SEGMENT_OVERLAP)";
+    /** 数据库拒绝重复发布正式计划时的触发器错误。 */
+    private static final String PLAN_ALREADY_PUBLISHED = "(PLAN_ALREADY_PUBLISHED)";
     /** 数据库拒绝同名启用活动标签时的唯一约束错误。 */
     private static final String ACTIVITY_TAG_NAME_CONSTRAINT = "(UNIQUE constraint failed: activity_tag.name)";
 
@@ -211,7 +213,7 @@ public class GlobalExceptionHandler {
     private static Problem sqlite(SQLException error) {
         int baseCode = error.getErrorCode() & SQLITE_PRIMARY_CODE_MASK;
         if (baseCode == SQLiteErrorCode.SQLITE_BUSY.code || baseCode == SQLiteErrorCode.SQLITE_LOCKED.code) {
-            return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙，请刷新后重试");
+            return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙");
         }
         if (baseCode != SQLiteErrorCode.SQLITE_CONSTRAINT.code || error.getMessage() == null) {
             return null;
@@ -253,10 +255,8 @@ public class GlobalExceptionHandler {
             problem.setGraphViolation(new GraphViolation(relation, GraphViolation.Kind.CYCLE, List.of()));
             return problem;
         }
-        for (ProblemCode code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
-            if (message.endsWith("(" + code.name() + ")")) {
-                return conflict(code);
-            }
+        if (message.endsWith(PLAN_ALREADY_PUBLISHED)) {
+            return conflict(ProblemCode.PLAN_ALREADY_PUBLISHED);
         }
         return null;
     }

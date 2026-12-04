@@ -7,9 +7,9 @@ import { Button } from '../../../components/ui/button';
 import { Field, FieldGroup, FieldLabel } from '../../../components/ui/field';
 import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import { readBusinessDaySettingsResult, updateBusinessDaySettings, useGetBusinessDaySettings, useListTimeZones } from '../api/settings';
+import { updateBusinessDaySettings, useGetBusinessDaySettings, useListTimeZones } from '../api/settings';
 import type { BusinessDaySettingsVO, BusinessDaySettingsOutcomeVO, UpdateBusinessDaySettingsDTO } from '../types/settings';
 import { BusinessDayConflictSegments } from './BusinessDayConflictSegments';
 import { BusinessTimeZonePicker } from './BusinessTimeZonePicker';
@@ -23,8 +23,7 @@ type ConfigurationField = keyof Configuration;
 type Choice = 'current' | 'mine';
 type Conflict = { latest: BusinessDaySettingsVO; fields: ConfigurationField[]; choices: Partial<Record<ConfigurationField, Choice>> };
 type Edit = { base: BusinessDaySettingsVO; value: Configuration; conflict?: Conflict };
-type Notice = { title: string; dates?: string[]; readBack?: 'receipt' | 'conflict' };
-type Operation = { payload: UpdateBusinessDaySettingsDTO; headers: HeadersInit };
+type Notice = { title: string; dates?: string[]; readBack?: 'uncertain' | 'conflict' };
 const configurationFields = ['zoneId', 'boundaryTime'] as const;
 const fieldLabels: Record<ConfigurationField, string> = { zoneId: '业务时区', boundaryTime: '日界' };
 
@@ -66,7 +65,7 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
   const [notice, setNotice] = useState<Notice>();
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [readingBack, setReadingBack] = useState(false);
-  const [retry, setRetry] = useState<Operation>();
+  const [observed, setObserved] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
   const zoneInput = useRef<HTMLInputElement>(null);
   const boundaryInput = useRef<HTMLSelectElement>(null);
@@ -75,17 +74,17 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
   const submitButton = useRef<HTMLButtonElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
   const reading = useRef(false);
-  const key = useIdempotencyKey();
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
   const { toast, showToast, dismissToast } = useDesignToast();
   const save = useMutation({
-    mutationFn: ({ payload, headers }: Operation) => updateBusinessDaySettings(payload, headers),
+    mutationFn: updateBusinessDaySettings,
     onSuccess: async (response) => {
       await read.refetch();
       clearDraft();
       showToast({ kind: 'success', message: outcomeMessage(response.data.data) });
     },
-    onError: (error, operation) => {
-      setRetry(isUncertainWrite(error) ? operation : undefined);
+    onError: error => {
+      setObserved(undefined);
       setNotice(saveFailure(error));
       setNoticeOpen(true);
     },
@@ -112,12 +111,11 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
     setEdit(undefined);
     setNotice(undefined);
     setNoticeOpen(false);
-    setRetry(undefined);
-    key.clear();
+    setObserved(undefined);
   }
 
   function change(field: ConfigurationField, value: string) {
-    if (!data || !editable || busy || retry) return;
+    if (!data || !editable || busy || notice?.readBack === 'uncertain') return;
     const { zoneId, boundaryTime } = edit?.value ?? data.lastSaved;
     const next = { zoneId, boundaryTime, [field]: value };
     lastChanged.current = field;
@@ -143,25 +141,29 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
     reading.current = true;
     setReadingBack(true);
     try {
-      const committed = notice.readBack === 'receipt' && retry
-        ? (await readBusinessDaySettingsResult(retry.payload, retry.headers)).data.data : null;
-      const latest = (await read.refetch({ throwOnError: true })).data!.data.data;
-      if (committed) {
-        clearDraft();
-        showToast({ kind: 'success', message: outcomeMessage(committed) });
-      } else {
-        if (notice.readBack === 'conflict') {
-          const merged = mergeConfiguration(edit, latest);
-          if (!merged.conflict && sameConfig(merged.value, latest.lastSaved)) {
-            clearDraft();
-            return;
-          }
-          setEdit(merged);
-          key.clear();
-        }
-        setNotice(undefined);
-        setNoticeOpen(false);
+      if (!workspace.current || getWorkspaceAdmission().workspace?.path !== workspace.current) {
+        throw new Error('请切回原规划空间。');
       }
+      const latest = (await read.refetch({ throwOnError: true })).data!.data.data;
+      if (getWorkspaceAdmission().workspace?.path !== workspace.current) throw new Error('请切回原规划空间。');
+      const merged = mergeConfiguration(edit, latest);
+      if (notice.readBack === 'uncertain') {
+        const requested = selectedConfiguration(edit);
+        const matches = sameConfig(requested, latest.lastSaved);
+        const pending = latest.lastSaved.effectiveFromDate !== latest.current.effectiveFromDate;
+        const fact = pending ? `目前已安排于 ${displayMonthDay(latest.lastSaved.effectiveFromDate)}起生效` : '目前已生效';
+        setObserved(matches ? `所改设置${fact}，原请求结果仍待核实。`
+          : `当前日界为 ${latest.current.boundaryTime}（${latest.current.zoneId}），最后保存为 ${latest.lastSaved.boundaryTime}（${latest.lastSaved.zoneId}）。原请求结果仍待核实。`);
+        setEdit(matches ? { base: latest, value: requested } : merged);
+      } else {
+        if (!merged.conflict && sameConfig(merged.value, latest.lastSaved)) {
+          clearDraft();
+          return;
+        }
+        setEdit(merged);
+      }
+      setNotice(undefined);
+      setNoticeOpen(false);
     } catch {
       // 保留读回入口，直到能够重新确认已保存的配置。
       setNotice({ ...notice, title: '读回失败，请重新读取' });
@@ -189,7 +191,7 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
       {!degraded && <SettingsReadState read={read} label="正在读取业务日期" rows={2}
         failure="无法读取业务日期设置。" stale />}
       {data && <BusinessDayEditor data={data} edit={edit} canChange={editable} busy={busy}
-        retry={!!retry && !notice?.readBack} locked={!!retry} submitRef={submitButton} firstChoiceRef={firstChoice}
+        locked={notice?.readBack === 'uncertain'} submitRef={submitButton} firstChoiceRef={firstChoice}
         formRef={form} zoneInput={zoneInput} boundaryInput={boundaryInput}
         change={change} choose={choose} cancel={clearDraft} cancelScheduled={stageCancellation}
         submit={() => {
@@ -197,9 +199,11 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
           if (notice?.readBack) setNoticeOpen(true);
           else {
             const payload = { ...selectedConfiguration(edit), baseVersion: (edit.conflict?.latest ?? edit.base).version };
-            save.mutate(retry ?? { payload, ...key.headers(payload) });
+            workspace.current = getWorkspaceAdmission().workspace?.path;
+            save.mutate(payload);
           }
         }} />}
+      {observed && <p role="status">{observed}</p>}
     </section>
     {notice && <DesignAlert open={noticeOpen} kind="error" className="settings-surface" title={notice.title}
       objects={notice.dates?.map(date => <li key={date}><time dateTime={date}>{displayMonthDay(date)}</time></li>)}
@@ -214,9 +218,9 @@ export function BusinessDayPanel({ workspaceReady, canChange, degraded }: {
   </>;
 }
 
-function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitRef, firstChoiceRef, formRef, zoneInput,
+function BusinessDayEditor({ data, edit, canChange, busy, locked, submitRef, firstChoiceRef, formRef, zoneInput,
   boundaryInput, change, choose, cancel, cancelScheduled, submit }: {
-  data: BusinessDaySettingsVO; edit?: Edit; canChange: boolean; busy: boolean; retry: boolean; locked: boolean;
+  data: BusinessDaySettingsVO; edit?: Edit; canChange: boolean; busy: boolean; locked: boolean;
   submitRef: RefObject<HTMLButtonElement | null>; firstChoiceRef: RefObject<HTMLButtonElement | null>;
   formRef: RefObject<HTMLFormElement | null>; zoneInput: RefObject<HTMLInputElement | null>;
   boundaryInput: RefObject<HTMLSelectElement | null>;
@@ -238,7 +242,7 @@ function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitR
   const validBoundary = wholeHours.includes(boundaryTime) || boundaryTime === fractionalCurrent;
   const awaitingChoice = conflict?.fields.some(field => !conflict.choices[field]);
   const canSave = !!edit && canChange && !busy && !awaitingChoice
-    && (retry || (!zones.isError && hasZone && validBoundary && !sameConfig(value, lastSaved)));
+    && !zones.isError && hasZone && validBoundary && !sameConfig(value, lastSaved);
   const scheduledDate = data.lastSaved.effectiveFromDate !== data.current.effectiveFromDate
     ? data.lastSaved.effectiveFromDate : undefined;
 
@@ -287,7 +291,7 @@ function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitR
       {edit && <div className="row justify-end settings-business-actions">
         <Button type="button" variant="ghost" disabled={busy} onClick={() => { setZoneListOpen(false); cancel(); }}>取消</Button>
         <Button type="submit" ref={submitRef} disabled={!canSave}>
-          {busy && <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{retry ? '按原请求重试' : '保存'}
+          {busy && <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}保存
         </Button>
       </div>}
     </form>
@@ -296,7 +300,7 @@ function BusinessDayEditor({ data, edit, canChange, busy, retry, locked, submitR
 }
 
 function saveFailure(error: unknown): Notice {
-  if (isUncertainWrite(error)) return { title: '保存结果不确定', readBack: 'receipt' };
+  if (isUncertainWrite(error)) return { title: '保存结果不确定', readBack: 'uncertain' };
   if (error instanceof ProblemError) {
     switch (error.problem.code) {
       case 'SCHEDULE_EXCEPTION_INVALID': {

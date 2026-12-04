@@ -1,0 +1,10 @@
+{
+  "omittedOnCreate": "SCHEDULING_CONFLICTS",
+  "short": "APPLIED",
+  "omittedOnMove": "SCHEDULING_CONFLICTS",
+  "omittedOnAdd": "SCHEDULING_CONFLICTS",
+  "version": 1,
+  "minutes": [
+    40
+  ]
+}

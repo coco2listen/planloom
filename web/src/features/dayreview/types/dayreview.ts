@@ -1,35 +1,16 @@
 import type { BusinessDayVO, DayPlanItemVO, FormalPlanSummaryVO } from '../../dayplan/types/dayplan';
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
 
-export interface PendingCheckVO {
-  kind: 'RUNNING_TIMER' | 'IN_PROGRESS_ITEM';
-  ownerType: ExecutionSegmentVO['ownerType'];
-  ownerId: string;
-  ownerName: string;
-  segment?: ExecutionSegmentVO;
-}
-
 export interface DayReviewItemVO {
   item: DayPlanItemVO;
   actualMinusPlannedSeconds: number | null;
 }
 
-export interface DayReviewConfirmationVO {
-  businessDate: string;
-  confirmedAt: string;
-}
-
-export interface DayReviewConfirmationStateVO {
-  firstConfirmedAt: string;
-  updatedAfterConfirmation: boolean;
-  lastUpdatedAt: string | null;
-}
-
 export interface DayReviewVO {
-  confirmation?: DayReviewConfirmationStateVO;
+  historicalConfirmedAt?: string;
   day: BusinessDayVO;
   formalPlan?: FormalPlanSummaryVO;
-  pendingChecks: PendingCheckVO[];
+  actualSegments: ExecutionSegmentVO[];
   summary: {
     plannedMinutes: number | null;
     plannedActualSeconds: number;

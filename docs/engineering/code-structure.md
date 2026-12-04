@@ -20,15 +20,15 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 | `setup` | 初始化与规划空间 |
 | `dayplan` | 日计划、正式计划、计划版本 |
 | `execution` | 执行记录、执行时段、计划外活动、处置意愿 |
-| `dayreview` | 复盘 |
+| `dayreview` | 复盘、业务日期备注 |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 |
-| `task` | 任务、子任务、任务依赖、任务归属 |
+| `task` | 任务、子任务、任务依赖、任务归属、任务与内部阶段备注、条目集合及处理记录 |
 | `schedule` | 作息、周模板、作息例外、活动标签 |
 | `rule` | 规则 |
 | `decision` | 决策、决策关联与决策依赖 |
 | `repetition` | 复习序列与复习达标 |
 | `pendingchange` | 待确认变更 |
-| `audit` | 操作记录、字段修订、删除记录、幂等记录及修订历史读取 |
+| `audit` | 操作记录、字段修订、删除记录及修订历史读取 |
 | `stats` | 统计 |
 | `settings` | 日界、业务时区、启动方式 |
 | `integration` | AI 集成（MCP 与 Skill 安装） |
@@ -74,12 +74,12 @@ server/
 ```
 
 1. **Controller**：负责 HTTP 入参绑定、校验与调用 Service，业务逻辑由 Service 承担。
-   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际写入或幂等重放结果。
+   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际业务结果。
    2. `@Operation` 的 `summary` 和 `description` 逐字引用对应 operation 的中文摘要和英文说明。未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
    3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
    4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
 2. **Service**：业务规则、事务与模块协调；普通 Service 只声明接口，公共方法显式写 public；所有实现（包括单行操作）放在 `service/impl/*ServiceImpl`。
-3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。按 [ADR 0005](../adr/0005-backend-runtime-and-persistence.md)，`PlanVersionMapper.page` 使用注解 SQL 为正式计划版本游标分页绑定 SQLite `LIMIT` 参数。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
+3. **Mapper**：常规 CRUD、存在性、计数和分页使用 BaseMapper；按主键调用 `selectById`，单表条件统一使用 `Wrappers.<实体类型>query()` 与字符串列名。按 [ADR 0005](../adr/0005-backend-runtime-and-persistence.md)，`PlanVersionMapper.page` 使用注解 SQL 为正式计划版本游标分页绑定 SQLite `LIMIT` 参数。每条业务查询最多读取两张表，计入子查询、CTE 和集合分支。复杂两表查询可保留 Mapper XML 并记录原因。使用业务复合主键的 `task_note`、`day_note` 显式绑定各主键列，并用 SQLite UPSERT 原子执行按键写入。超限查询由 ServiceImpl 在同一事务内拆分，收集关联键后用 IN 批读，合并时保持缺失关联、排序、去重和分页语义。
 4. **模型**：
    1. `entity/`：数据库持久化对象，类名用业务对象名，不加 `Entity` 后缀（`Goal`、`Task`）。
    2. `dto/` 存放手写的请求 DTO，`vo/` 存放手写的响应 VO。两者一律使用 Java `record`，在组件上声明 Bean Validation 注解，覆盖必填性、长度、范围与正则等约束。保留 API 的 JSON 字段名及空值输出规则。
@@ -109,11 +109,11 @@ server/
    | Converter | `Converter` 后缀 | `GoalConverter` |
 
    请求顶层与嵌套模型使用 `DTO`，响应顶层与嵌套模型使用 `VO`。业务值对象、枚举、`Problem` 及其细节模型、包装响应 schema 无需使用 DTO/VO 后缀。
-9. **`config/`**：跨模块的框架配置，例如路由数据源、MyBatis-Plus 插件、Spring Security。
+9. **`config/`**：跨模块的框架配置，例如规划空间数据源、MyBatis-Plus 插件、Spring Security。
 10. **Java 规范**：
     1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集排除与此冲突的规则。
     2. Spotless 与 VS Code 共用官方 Eclipse 格式化配置，使用 4 空格缩进，单行最多 120 列。长调用按完整实参换行，长签名按完整形参换行，Service 接口方法之间留空行，导入使用显式类型。
-    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、幂等一类不直观的业务判断。
+    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、版本冲突一类不直观的业务判断。
     4. 编译开启 `javac -Xlint:all`。Spotless 与 p3c 检查覆盖生产与测试源码，违规时阻断 `mvn verify`。
 11. **资源**：
    1. Flyway 迁移放 `db/migration/`（编程式执行时显式使用同一位置）。
@@ -123,7 +123,7 @@ server/
 12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
 13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
    1. 跨模块写入只经对应业务模块提供的 Service 能力，不直接访问其他模块的 Mapper，不走内部 HTTP 请求或异步事件。
-   2. 需要原子完成的跨模块操作共用既有的 SQLite `IMMEDIATE` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
+   2. 需要原子完成的跨模块操作共用既有的 SQLite `DEFERRED` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
    3. 依赖可能成环时，由触发方定义业务专属接口、由业务归属模块实现，例如 pendingchange 定义 `PendingChangeExecutor`（按变更类型做影响计算、校验与执行），goal 定义 `GoalDeletionParticipant`，task 定义 `TaskCompletionParticipant`。必要时把 Service 拆成职责明确的编排 Bean 与核心业务 Bean，例如创建待确认变更的入口不依赖执行器、确认入口调用执行器、领域核心写入不反向调用确认入口；类名只是示例，不机械创建。
    4. 实际 Spring Bean 依赖图必须无环，不能只看接口声明或包依赖；禁止用 `@Lazy`、`allow-circular-references`、从 `ApplicationContext` 动态取 Bean 等方式掩盖循环依赖。
    5. 不新增业务编排模块、通用工作流框架或事件总线；只在确有职责划分与依赖问题时拆分，不为每个 Service 机械增加接口层或执行器。

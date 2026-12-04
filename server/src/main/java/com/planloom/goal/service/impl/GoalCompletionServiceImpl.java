@@ -73,28 +73,18 @@ public class GoalCompletionServiceImpl implements GoalCompletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalHeaderVO complete(long id, PreviewedActionDTO request, String key) {
+    public GoalHeaderVO complete(long id, PreviewedActionDTO request) {
         Instant now = clock.instant();
-        AuditService.Replay<GoalHeaderVO> replay =
-            audit.replay(key, COMPLETE, false, request, id, saved -> header(saved.resourceId(), now));
-        if (replay != null) {
-            return replay.body();
-        }
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), true);
         GoalLifecyclePreviewService.verify(request.previewBasis(), prepare(goal).previewBasis());
-        return changeStatus(goal, Goal.Status.COMPLETED, key, COMPLETE, request, now);
+        return changeStatus(goal, Goal.Status.COMPLETED, COMPLETE, now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalHeaderVO undo(long id, VersionedActionDTO request, String key) {
+    public GoalHeaderVO undo(long id, VersionedActionDTO request) {
         Instant now = clock.instant();
-        AuditService.Replay<GoalHeaderVO> replay =
-            audit.replay(key, UNDO, false, request, id, saved -> header(saved.resourceId(), now));
-        if (replay != null) {
-            return replay.body();
-        }
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), false);
         if (goal.status() != Goal.Status.COMPLETED) {
@@ -103,7 +93,7 @@ public class GoalCompletionServiceImpl implements GoalCompletionService {
         if (goal.archivedAt() != null) {
             throw transition(goal, "请先取消归档，再撤销完成");
         }
-        return changeStatus(goal, Goal.Status.ACTIVE, key, UNDO, request, now);
+        return changeStatus(goal, Goal.Status.ACTIVE, UNDO, now);
     }
 
     private GoalCompletionPreviewVO prepare(Goal goal) {
@@ -130,12 +120,9 @@ public class GoalCompletionServiceImpl implements GoalCompletionService {
         return new TaskImpact(task.task().id(), affected, task.blockedAncestor(), stillSchedulable);
     }
 
-    private GoalHeaderVO changeStatus(Goal goal, Goal.Status status, String key, String operationName,
-        Record request, Instant now) {
+    private GoalHeaderVO changeStatus(Goal goal, Goal.Status status, String operationName, Instant now) {
         long operation = audit.operation(operationName, false, now);
         lifecycle.setGoalStatus(goal, status, operation, now);
-        audit.record(key, operationName, false, request, goal.id(), HttpStatus.OK.value(), "GOAL", goal.id(), operation,
-            now);
         return header(goal.id(), now);
     }
 

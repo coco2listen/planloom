@@ -1,7 +1,6 @@
 package com.planloom.task.service.impl;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -15,6 +14,7 @@ import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
 import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO.Outcome;
 import com.planloom.task.service.AttributionCorrectionExecutor;
@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorrectionService {
-    /** 幂等与审计使用的正式操作名。 */
+    /** 审计使用的正式操作名。 */
     private static final String OPERATION = "correctTaskAttributionHistory";
 
     private final AttributionCorrectionExecutor executor;
@@ -58,23 +58,24 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public TaskAttributionCorrectionSegmentsVO current(long id, LocalDate from, LocalDate to) {
+        return executor.current(id, from, to);
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, String key, boolean mcp) {
+    public TaskAttributionWriteOutcomeVO correct(long id, CorrectTaskAttributionDTO request, boolean mcp) {
         MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         Scope scope = scope(request.dateFrom(), request.dateTo(), request.fromGoalId(), request.toGoalId());
         Long supersedes = optionalId(request.supersedesPendingChangeId(), "supersedesPendingChangeId");
-        Replay<TaskAttributionWriteOutcomeVO> replay = audit.replay(key, OPERATION, mcp, request, id,
-            saved -> mcp ? proposal(pending.get(saved.resourceId(), true)) : applied(saved.resourceId()));
-        if (replay != null) {
-            return replay.body();
-        }
         Instant now = clock.instant();
         List<Task> path = executor.requirePath(id);
         requireVersion(path.getFirst(), request.baseVersion(), !mcp);
         Plan plan = executor.plan(path, scope, now);
         if (mcp) {
-            Proposal proposal = new Proposal(executor.type(), PendingChangeTargetType.TASK, id,
-                request.aiNote(), supersedes, OPERATION, key, request, id);
+            Proposal proposal = new Proposal(executor.type(), PendingChangeTargetType.TASK, id, request.aiNote(),
+                supersedes, OPERATION);
             return proposal(pending.propose(proposal, scope, plan.proposal(id), now));
         }
         if (!request.previewBasis().equals(plan.preview().previewBasis())) {
@@ -82,8 +83,6 @@ public class TaskAttributionCorrectionServiceImpl implements TaskAttributionCorr
         }
         long operation = audit.operation(OPERATION, false, now);
         long correction = plan.apply().applyAsLong(operation);
-        audit.record(key, OPERATION, false, request, id, HttpStatus.OK.value(), "ATTRIBUTION_CORRECTION", correction,
-            operation, now);
         return applied(correction);
     }
 

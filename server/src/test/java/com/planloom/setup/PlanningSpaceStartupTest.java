@@ -2,12 +2,18 @@ package com.planloom.setup;
 
 import com.planloom.PlanloomApplication;
 import com.planloom.config.SqliteDataSources;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.setup.model.enums.RelocationMode;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -19,6 +25,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -69,6 +76,42 @@ class PlanningSpaceStartupTest {
 
     @TempDir
     Path root;
+
+    @Test
+    void healthStaysResponsiveWhileTheOnlyBusinessConnectionIsInUse() throws Exception {
+        Path home = home();
+        int port = config(home, null);
+        try (Session session = start(home, port); HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest probe = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + HEALTH))
+                .timeout(Duration.ofSeconds(1)).build();
+            List<String> observed = new ArrayList<>();
+            observed.add(probeHealth(client, probe));
+            try (Connection business = session.context().getBean(WorkspaceDataSource.class).getConnection()) {
+                business.setAutoCommit(false);
+                observed.add(probeHealth(client, probe));
+                business.commit();
+            }
+            observed.add(probeHealth(client, probe));
+            execute(home.resolve("Planloom").resolve(DATABASE), "UPDATE planning_space SET setup_completed_at = NULL");
+            observed.add(probeHealth(client, probe));
+            assertThat(String.join("\n", observed) + "\n").isEqualTo("""
+                200 UP
+                200 UP
+                200 UP
+                200 DEGRADED
+                """);
+        }
+    }
+
+    private static String probeHealth(HttpClient client, HttpRequest request) throws IOException, InterruptedException {
+        try {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() + " "
+                + JsonMapper.shared().readTree(response.body()).path("data").path("status").asString();
+        } catch (HttpTimeoutException timeout) {
+            return "请求超过 1 秒";
+        }
+    }
 
     @Test
     void readyBeforeHealthAndUsesConfiguredWorkspaceOnRestart() throws Exception {
@@ -197,7 +240,7 @@ class PlanningSpaceStartupTest {
         observed.add("旧外键: " + query(database,
             "SELECT count(*) FROM pragma_foreign_key_list('day_plan') WHERE \"table\" != 'business_day'"));
         observed.add("剩余身份: " + query(database, "SELECT group_concat(id) FROM (SELECT id FROM plan_item ORDER BY id)"));
-        observed.add("剩余收据: " + query(database, "SELECT group_concat(resource_type) FROM idempotency_record"));
+        observed.add("回执表: " + query(database, "SELECT count(*) FROM sqlite_schema WHERE name = 'idempotency_record'"));
         observed.add("发布审计: " + query(database, "SELECT operation_type FROM operation_record WHERE id = 4"));
         observed.add("升级后: " + query(database, planIdentity));
         observed.add("外键: " + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
@@ -230,7 +273,7 @@ class PlanningSpaceStartupTest {
             草稿对象: 0
             旧外键: 0
             剩余身份: 20,21,25
-            剩余收据: PLAN
+            回执表: 0
             发布审计: PUBLISH_DRAFT
             升级后: 60/2026-11-20/1795168800000
             外键: 0
@@ -389,6 +432,61 @@ class PlanningSpaceStartupTest {
             200 DEGRADED 规划空间数据库升级失败
             旧库: 1 备份: ok
             业务: 503 SERVICE_UNAVAILABLE
+            """.strip());
+    }
+
+    @Test
+    void restoresBackupAfterCandidatePreparationFails() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("restore-upgrade"));
+        int port = config(home, workspace);
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-22T01:00:00Z"}
+            """);
+        Path original = home.resolve("legacy-v19.db");
+        migrate(original, "19");
+        seedLegacyFormalPlan(original);
+        Path database = Files.copy(original, workspace.resolve(DATABASE));
+        UUID id = UUID.randomUUID();
+        Files.writeString(home.resolve("workspace-staging.json"),
+            JsonMapper.shared().writeValueAsString(new StagingFixture(workspace.toString(), fileKey(workspace), id)));
+        Path stage = Files.createDirectory(workspace.resolve(".planloom-workspace-" + id));
+        Path candidate = Files.createDirectory(stage.resolve("candidate"));
+        Files.writeString(candidate.resolve("interrupted"), "上次中断的候选");
+        // 候选目录不可清理，但仍允许在同一暂存目录完成旧库备份。
+        Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("r-x------"));
+        List<String> observed = new ArrayList<>();
+        Path backup;
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            backup = Path.of(state.path("backupPath").asString());
+            observed.add(running.status() + " " + state.path("reason").asString());
+            observed.add("原库字节未变: " + (Files.mismatch(database, original) == -1));
+            observed.add("备份版本与完整性: " + migrationVersions(backup) + "/" + query(backup, "PRAGMA integrity_check"));
+        } finally {
+            Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("rwx------"));
+        }
+        Files.move(database, home.resolve("interrupted-v19.db"));
+        Files.copy(backup, database);
+        try (Session running = start(home, port)) {
+            observed.add("恢复: " + running.status());
+            observeLegacyDay(running, "/api/days/2026-11-20", observed);
+            observed.add("恢复后读写: " + running.createAndReadTask("备份恢复后创建"));
+        }
+        observed.add("恢复目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED 规划空间数据库升级失败
+            原库字节未变: true
+            备份版本与完整性: 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19/ok
+            恢复: 200 UP
+            日视图: 200/2026-11-20/2026-11-20T10:00:00Z/2
+            当前项: 21/true/COMPLETED/2026-11-20T13:00:00Z
+            执行时段: 3600 秒/81
+            未发布的日期: 0/0
+            版本: 2/PLAN_EDIT/WEB [21=null]
+            版本: 1/PUBLISHED_FROM_DRAFT/WEB/true/true [20="先做准备", 21=null]
+            恢复后读写: 201/备份恢复后创建
+            恢复目录: [planloom.db]
             """.strip());
     }
 
@@ -928,8 +1026,14 @@ class PlanningSpaceStartupTest {
         }
 
         String createAndReadTask(String name) throws Exception {
+            Path home = Path.of(context.getEnvironment().getRequiredProperty("PLANLOOM_HOME"));
+            String bearer = Files.readString(home.resolve("mcp-token")).strip();
+            MvcResult goal = request(post("/api/goals").header("Authorization", "Bearer " + bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"启动恢复核对\"}"));
             ObjectNode input = json.createObjectNode().put("name", name);
-            MvcResult created = write(post("/api/tasks/independent").header("Idempotency-Key", "restart-write"),
+            input.putArray("attributions").addObject().put("goalId", data(goal).at("/goal/goal/goalId").asString());
+            MvcResult created = write(post("/api/tasks/root"),
                 json.writeValueAsString(input));
             String taskId = data(created).required("taskId").asString();
             JsonNode task = data(request(get("/api/tasks/" + taskId))).path("task");

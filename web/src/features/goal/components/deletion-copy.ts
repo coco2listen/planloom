@@ -5,7 +5,7 @@ export const deletionBlockerLabels: Record<DeletionBlocker['kind'], string> = {
   ACHIEVEMENT_HISTORY: '验收历史', EXIT_CONDITION_REFERENCES: '退出条件引用', PENDING_CHANGES: '待确认变更',
   DEPENDENCY_REFERENCES: '依赖引用', EXECUTION_INVESTMENT: '执行投入', EXECUTION_RECORDS: '执行记录',
   PLAN_REFERENCES: '正式计划引用', SUBTASKS: '子任务', EVIDENCE_REFERENCES: '成果证明引用',
-  REVIEW_SEQUENCE: '复习序列', ATTRIBUTION_CORRECTIONS: '历史归属更正', COMPLETION_HISTORY: '完成确认历史',
+  REVIEW_SEQUENCE: '复习序列', ATTRIBUTION_CORRECTIONS: '历史归属更正', ITEM_PROCESSING_RECORDS: '条目处理记录', COMPLETION_HISTORY: '完成确认历史',
   EXTERNAL_TASK_DEPENDENCIES: '外部任务的强制依赖',
 };
 const residueEntities: Record<string, string> = {

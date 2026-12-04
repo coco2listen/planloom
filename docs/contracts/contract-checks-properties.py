@@ -17,12 +17,12 @@ import yaml
 
 
 HERE = Path(__file__).resolve().parent
-RESULT_SCHEMA = "PlanItemWriteResultVOResult"
+RESULT_SCHEMA = "DayPlanItemVOResult"
 RESULTS = (
     {"$ref": f"#/components/schemas/{RESULT_SCHEMA}"},
     {"$ref": "#/components/schemas/VoidResult"},
 )
-VO = {"$ref": "#/components/schemas/PlanItemWriteResultVO"}
+VO = {"$ref": "#/components/schemas/DayPlanItemVO"}
 
 
 def run(command):
@@ -73,7 +73,7 @@ def lint_responses(base, directory):
                              shared=storage == "shared", status=status)
         labels[path] = label
 
-    # 分支次序可变，每个位置的裸 VO 都应被识别。普通成功及其他方法不享有同一例外。
+    # 即使使用旧回执路径、全部分支都是 Result，也不能使用 oneOf。
     for ordering, invalid_position in product(("forward", "reverse"), (None, 0, 1)):
         branches = list(RESULTS if ordering == "forward" else reversed(RESULTS))
         outcome = "all-results" if invalid_position is None else f"bad-{invalid_position + 1}"
@@ -90,7 +90,7 @@ def lint_responses(base, directory):
         path = add_operation(spec, label, {"oneOf": list(RESULTS)}, method=method, status=status, lookup=lookup)
         labels[path] = label
 
-    # 使用真正的计划项回执组件形状，将其 data 编码换为历史写法或添加同级字段。
+    # 使用正式计划项响应形状，将其 data 编码换为历史写法或添加同级字段。
     component_labels = {}
     for storage, representation in product(("inline", "shared"), ("anyof", "oneof", "sibling")):
         label = f"f073-{storage}-{representation}"

@@ -1,0 +1,13 @@
+{
+  "readMethod": "GET",
+  "writes": [
+    {
+      "key": null,
+      "status": 201
+    }
+  ],
+  "draft": "休息散步",
+  "createDisabled": true,
+  "evidence": "已读到同名标签「休息散步」。原请求结果仍待核实。",
+  "overflow": 0
+}

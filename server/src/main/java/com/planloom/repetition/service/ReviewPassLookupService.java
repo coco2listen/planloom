@@ -1,6 +1,9 @@
 package com.planloom.repetition.service;
 
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
+import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -34,6 +37,23 @@ public interface ReviewPassLookupService {
      * @return 分别按两种承载记录标识索引的确认时间
      */
     public CarrierConfirmations confirmations(Set<Long> planItemIds, Set<Long> activityIds);
+
+    /**
+     * 读取指定轮次当前有效的达标及其承载身份。
+     *
+     * @param key 序列与轮次的键
+     * @return 有效确认时所记录的业务日期与承载项
+     */
+    public Optional<RoundPass> roundPass(ReviewRoundKey key);
+
+    /**
+     * 保存时确认的实际完成日期、确认时刻及承载身份。
+     *
+     * @author silas
+     * @since 2026-12-04
+     */
+    record RoundPass(LocalDate completionDate, long confirmedAt, Long planItemId, Long activityId) {
+    }
 
     /**
      * 计划项与计划外活动的有效达标确认时间，均为 Unix 毫秒时间戳。

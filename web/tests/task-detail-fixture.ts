@@ -13,32 +13,32 @@ export async function taskDetailFixture(page: Page, service: {
     headers: { 'Sec-Fetch-Site': 'same-origin' },
   })
   const study: string = (await tags.json()).data.items.find((item: { name: string }) => item.name === '学习').activityTagId
-  const post = async (path: 'goals' | 'tasks', key: string, input: object) => {
+  const post = async (path: 'goals' | 'tasks', input: object) => {
     const response = await request.post(service.url + '/api/' + path, {
-      headers: { ...mcp, 'Idempotency-Key': key }, data: input,
+      headers: mcp, data: input,
     })
     if (!response.ok()) throw new Error(`画板数据写入失败，HTTP ${response.status()} ${await response.text()}`)
     return (await response.json()).data
   }
-  const java = await post('goals', 'java', {
+  const java = await post('goals', {
     name: 'Java 后端', phases: [{ clientRef: 'interview', name: '面试准备' }],
   })
   const interview: string = java.idMappings[0].id
-  const database = await post('goals', 'database', { name: '数据库专项' })
-  const prerequisite = await post('tasks', 'prerequisite', { name: 'MySQL 索引原理', activityTagId: study })
-  const task = await post('tasks', 'mysql', {
+  const database = await post('goals', { name: '数据库专项' })
+  const prerequisite = await post('tasks', { name: 'MySQL 索引原理', activityTagId: study, attributions: [{ goalId: database.goal.goal.goalId }] })
+  const task = await post('tasks', {
     name: '刷 MySQL 面试题', activityTagId: study, priority: 'HIGH', dueDate: '2026-11-30',
     estimatedMinutes: 360, needsReview: true,
     completionCriteria: '50 道题全部独立作答，每题能讲清原理并写出示例 SQL；错题隔天重做全部正确',
     executionScope: '《MySQL 面试题精选》第 1–50 题（保留原题、编号与完整回答要求）：索引与 B+ 树 1–15、事务锁与 MVCC 16–35、SQL 优化与执行计划 36–50',
-    dependencies: [{ dependsOnTaskId: prerequisite.taskId }],
+    dependencies: [{ dependsOnTaskId: prerequisite.taskId, unmetReason: '面试题需要已掌握的索引原理' }],
     attributions: [{ goalId: java.goal.goal.goalId, phaseId: interview }, { goalId: database.goal.goal.goalId }],
   })
-  const finished = await post('tasks', 'child-indexes', { name: '索引与 B+ 树（第 1–15 题）', parentTaskId: task.taskId })
-  await post('tasks', 'child-transactions', { name: '事务、锁与 MVCC（第 16–35 题）', parentTaskId: task.taskId })
-  await post('tasks', 'child-sql', { name: 'SQL 优化与执行计划（第 36–50 题）', parentTaskId: task.taskId })
-  await post('tasks', 'successor', {
-    name: '阅读《高性能 MySQL》第 6 章', dependencies: [{ dependsOnTaskId: task.taskId }],
+  const finished = await post('tasks', { name: '索引与 B+ 树（第 1–15 题）', parentTaskId: task.taskId })
+  await post('tasks', { name: '事务、锁与 MVCC（第 16–35 题）', parentTaskId: task.taskId })
+  await post('tasks', { name: 'SQL 优化与执行计划（第 36–50 题）', parentTaskId: task.taskId })
+  await post('tasks', {
+    name: '阅读《高性能 MySQL》第 6 章', attributions: [{ goalId: database.goal.goal.goalId }], dependencies: [{ dependsOnTaskId: task.taskId, unmetReason: '续读需要先完成并归纳面试题' }],
   })
 
   // 历史正式快照和任务完成是画板的前置状态，使用隔离库准备。页面通过正常 HTTP 读取所有记录。

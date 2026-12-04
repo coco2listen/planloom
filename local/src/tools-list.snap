@@ -10,12 +10,6 @@
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
           "description": "Business date in YYYY-MM-DD format."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
         "changes": {
           "minItems": 1,
           "type": "array",
@@ -59,8 +53,8 @@
                           },
                           "round": {
                             "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
+                            "exclusiveMinimum": 0,
+                            "maximum": 2147483647
                           }
                         },
                         "required": [
@@ -139,6 +133,35 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "workIntent": {
+                        "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                        "type": "string",
+                        "enum": [
+                          "OUTCOME",
+                          "PARTICIPATION"
+                        ]
+                      },
+                      "confirmedDelayedRest": {
+                        "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                        "type": "object",
+                        "properties": {
+                          "delayMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "restMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "delayMinutes",
+                          "restMinutes"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -227,6 +250,27 @@
                       "end"
                     ],
                     "additionalProperties": false
+                  },
+                  "confirmedDelayedRest": {
+                    "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                    "type": "object",
+                    "properties": {
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "restMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "delayMinutes",
+                      "restMinutes"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -267,7 +311,6 @@
       },
       "required": [
         "businessDate",
-        "requestId",
         "changes"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -284,12 +327,6 @@
           "format": "date",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
           "description": "Business date in YYYY-MM-DD format."
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "change": {
           "oneOf": [
@@ -331,8 +368,8 @@
                         },
                         "round": {
                           "type": "integer",
-                          "minimum": 1,
-                          "maximum": 5
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
                         }
                       },
                       "required": [
@@ -411,6 +448,35 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "workIntent": {
+                      "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                      "type": "string",
+                      "enum": [
+                        "OUTCOME",
+                        "PARTICIPATION"
+                      ]
+                    },
+                    "confirmedDelayedRest": {
+                      "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                      "type": "object",
+                      "properties": {
+                        "delayMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "restMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "delayMinutes",
+                        "restMinutes"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -499,6 +565,27 @@
                     "end"
                   ],
                   "additionalProperties": false
+                },
+                "confirmedDelayedRest": {
+                  "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                  "type": "object",
+                  "properties": {
+                    "delayMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "restMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "delayMinutes",
+                    "restMinutes"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -538,7 +625,6 @@
       },
       "required": [
         "businessDate",
-        "requestId",
         "change"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1073,6 +1159,161 @@
                   "moveMilestone"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "ADD_TASK"
+                  },
+                  "addTask": {
+                    "type": "object",
+                    "properties": {
+                      "clientRef": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Reference to a new object in this request."
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Name the work. Add its scope or intended result if the name alone is too broad."
+                      },
+                      "parentTaskId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "executionScope": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "completionCriteria": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "clientRef",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "addTask"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "UPDATE_TASK_SCOPE"
+                  },
+                  "updateTaskScope": {
+                    "type": "object",
+                    "properties": {
+                      "taskId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "baseVersion": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Latest version of the object being changed."
+                      },
+                      "executionScope": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "completionCriteria": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 4000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "taskId",
+                      "baseVersion"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "updateTaskScope"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "CANCEL_TASK"
+                  },
+                  "cancelTask": {
+                    "type": "object",
+                    "properties": {
+                      "taskId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      "baseVersion": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Latest version of the object being changed."
+                      }
+                    },
+                    "required": [
+                      "taskId",
+                      "baseVersion"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "cancelTask"
+                ],
+                "additionalProperties": false
               }
             ]
           }
@@ -1238,6 +1479,42 @@
     }
   },
   {
+    "name": "create_collection_item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collectionId",
+        "title"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "create_day_plan",
     "inputSchema": {
       "type": "object",
@@ -1247,12 +1524,6 @@
           "format": "date",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
           "description": "Business date in YYYY-MM-DD format."
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "items": {
           "type": "array",
@@ -1287,8 +1558,8 @@
                   },
                   "round": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -1367,6 +1638,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "workIntent": {
+                "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                "type": "string",
+                "enum": [
+                  "OUTCOME",
+                  "PARTICIPATION"
+                ]
+              },
+              "confirmedDelayedRest": {
+                "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                "type": "object",
+                "properties": {
+                  "delayMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "delayMinutes",
+                  "restMinutes"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -1381,7 +1681,6 @@
       },
       "required": [
         "businessDate",
-        "requestId",
         "items"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1548,6 +1847,37 @@
             "LOW"
           ]
         },
+        "nature": {
+          "description": "Goal nature explicitly provided by the user. Omit if unspecified.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "OUTCOME",
+                "ONGOING"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressNote": {
+          "description": "Actual outcome progress the user reported. Include a proportion only with a reliable basis.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recentFocus": {
+          "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
+          "type": "boolean"
+        },
         "phases": {
           "type": "array",
           "items": {
@@ -1693,9 +2023,11 @@
               "name": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 200
+                "maxLength": 200,
+                "description": "Name the work. Add its scope or intended result if the name alone is too broad."
               },
               "description": {
+                "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1712,6 +2044,7 @@
                 "description": "Object ID as a decimal string."
               },
               "priority": {
+                "description": "Current priority, independent of recommended order and hard predecessors.",
                 "type": "string",
                 "enum": [
                   "HIGH",
@@ -1733,6 +2066,7 @@
                 ]
               },
               "estimatedMinutes": {
+                "description": "Estimated work time in minutes, if known.",
                 "anyOf": [
                   {
                     "type": "integer",
@@ -1745,6 +2079,7 @@
                 ]
               },
               "completionCriteria": {
+                "description": "Intended result or requirements explicitly set by the user.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1756,6 +2091,7 @@
                 ]
               },
               "executionScope": {
+                "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
                 "anyOf": [
                   {
                     "type": "string",
@@ -1818,11 +2154,14 @@
                         "unmetReason": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 2000
+                          "maxLength": 2000,
+                          "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                          "description": "Concrete reason why the predecessor blocks work."
                         }
                       },
                       "required": [
-                        "taskRef"
+                        "taskRef",
+                        "unmetReason"
                       ],
                       "additionalProperties": false
                     },
@@ -1837,11 +2176,14 @@
                         "unmetReason": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 2000
+                          "maxLength": 2000,
+                          "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                          "description": "Concrete reason why the predecessor blocks work."
                         }
                       },
                       "required": [
-                        "taskId"
+                        "taskId",
+                        "unmetReason"
                       ],
                       "additionalProperties": false
                     }
@@ -1849,7 +2191,7 @@
                 }
               },
               "attribution": {
-                "description": "For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution.",
+                "description": "Required for a root task. Send an empty object for attribution to the new goal, or include a phase or milestone reference. Omit for a child task, which inherits its root attribution.",
                 "type": "object",
                 "properties": {
                   "phaseRef": {
@@ -1877,6 +2219,31 @@
         }
       },
       "required": [
+        "name"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "taskId",
         "name"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2092,9 +2459,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "description": "Name the work. Add its scope or intended result if the name alone is too broad."
         },
         "description": {
+          "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
           "anyOf": [
             {
               "type": "string",
@@ -2111,6 +2480,7 @@
           "description": "Object ID as a decimal string."
         },
         "priority": {
+          "description": "Current priority, independent of recommended order and hard predecessors.",
           "type": "string",
           "enum": [
             "HIGH",
@@ -2132,6 +2502,7 @@
           ]
         },
         "estimatedMinutes": {
+          "description": "Estimated work time in minutes, if known.",
           "anyOf": [
             {
               "type": "integer",
@@ -2144,6 +2515,7 @@
           ]
         },
         "completionCriteria": {
+          "description": "Intended result or requirements explicitly set by the user.",
           "anyOf": [
             {
               "type": "string",
@@ -2155,6 +2527,7 @@
           ]
         },
         "executionScope": {
+          "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
           "anyOf": [
             {
               "type": "string",
@@ -2208,16 +2581,20 @@
               "unmetReason": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 2000
+                "maxLength": 2000,
+                "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]",
+                "description": "Concrete reason why the predecessor blocks work."
               }
             },
             "required": [
-              "dependsOnTaskId"
+              "dependsOnTaskId",
+              "unmetReason"
             ],
             "additionalProperties": false
           }
         },
         "attributions": {
+          "description": "Required for a root task; omit for a subtask.",
           "type": "array",
           "items": {
             "type": "object",
@@ -2340,7 +2717,7 @@
     }
   },
   {
-    "name": "get_create_day_plan_result",
+    "name": "get_day_notes",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2349,142 +2726,10 @@
           "format": "date",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
           "description": "Business date in YYYY-MM-DD format."
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "TASK",
-                  "REVIEW",
-                  "LIFE"
-                ]
-              },
-              "activityTagId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "taskId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "review": {
-                "type": "object",
-                "properties": {
-                  "reviewSequenceId": {
-                    "type": "string",
-                    "pattern": "^[0-9]{1,19}$",
-                    "description": "Object ID as a decimal string."
-                  },
-                  "round": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5
-                  }
-                },
-                "required": [
-                  "reviewSequenceId",
-                  "round"
-                ],
-                "additionalProperties": false
-              },
-              "timeRange": {
-                "type": "object",
-                "properties": {
-                  "start": {
-                    "type": "object",
-                    "properties": {
-                      "local": {
-                        "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                      },
-                      "offsetMinutes": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": -1080,
-                            "maximum": 1080
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "local"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "end": {
-                    "type": "object",
-                    "properties": {
-                      "local": {
-                        "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                      },
-                      "offsetMinutes": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": -1080,
-                            "maximum": 1080
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "local"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "start",
-                  "end"
-                ],
-                "additionalProperties": false
-              },
-              "aiReason": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 2000
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "activityTagId",
-              "timeRange",
-              "aiReason"
-            ],
-            "additionalProperties": false
-          }
         }
       },
       "required": [
-        "businessDate",
-        "requestId",
-        "items"
+        "businessDate"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2555,6 +2800,42 @@
     }
   },
   {
+    "name": "get_execution_deletion",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "operationAffectedBusinessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date affected by the operation, possibly for another object in the cascade."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "EXECUTION_SEGMENT",
+            "UNPLANNED_ACTIVITY",
+            "QUICK_FEEDBACK",
+            "PLAN_ITEM_NOTE",
+            "UNPLANNED_ACTIVITY_NOTE"
+          ]
+        },
+        "targetId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "operationAffectedBusinessDate",
+        "targetType",
+        "targetId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_goal_detail",
     "inputSchema": {
       "type": "object",
@@ -2577,6 +2858,24 @@
     "inputSchema": {
       "type": "object",
       "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "collectionId"
+      ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
     }
@@ -2662,6 +2961,30 @@
       },
       "required": [
         "taskId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "link_task_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "taskId",
+        "collectionId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2760,6 +3083,8 @@
             "SCHEDULE_EXCEPTION",
             "REVIEW_SEQUENCE",
             "DECISION",
+            "ITEM_COLLECTION",
+            "COLLECTION_ITEM",
             "SCHEDULE_SETTING",
             "REPETITION_SETTING"
           ]
@@ -2906,6 +3231,54 @@
     }
   },
   {
+    "name": "list_item_collections",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_item_processing_records",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "collectionId",
+        "itemId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "list_pending_changes",
     "inputSchema": {
       "type": "object",
@@ -2961,6 +3334,34 @@
     }
   },
   {
+    "name": "list_plan_versions",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "before": {
+          "description": "Opaque nextCursor from the previous page.",
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "list_rules",
     "inputSchema": {
       "type": "object",
@@ -3004,6 +3405,56 @@
     }
   },
   {
+    "name": "list_schedule_template_versions",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "versionId": {
+          "description": "Exact saved template version ID.",
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "before": {
+          "description": "Opaque nextCursor from the previous page.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_task_notes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "stageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\x00]*$"
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "list_tasks",
     "inputSchema": {
       "type": "object",
@@ -3014,6 +3465,7 @@
           "maxLength": 200
         },
         "goalIds": {
+          "description": "Match any selected owning or related goal.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -3022,6 +3474,10 @@
             "description": "Object ID as a decimal string."
           },
           "uniqueItems": true
+        },
+        "includeScope": {
+          "description": "Include each task’s description, work scope and intended result.",
+          "type": "boolean"
         },
         "includeIndependent": {
           "description": "Include tasks without goals alongside the selected goals.",
@@ -3221,546 +3677,124 @@
     }
   },
   {
-    "name": "read_day_plan_replan_result",
+    "name": "preview_review_round_placement",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "businessDate": {
+        "reviewSequenceId": {
           "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+        "round": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
         },
-        "changes": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "ADD"
-                  },
-                  "item": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "TASK",
-                          "REVIEW",
-                          "LIFE"
-                        ]
-                      },
-                      "activityTagId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "taskId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "review": {
-                        "type": "object",
-                        "properties": {
-                          "reviewSequenceId": {
-                            "type": "string",
-                            "pattern": "^[0-9]{1,19}$",
-                            "description": "Object ID as a decimal string."
-                          },
-                          "round": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
-                          }
-                        },
-                        "required": [
-                          "reviewSequenceId",
-                          "round"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "timeRange": {
-                        "type": "object",
-                        "properties": {
-                          "start": {
-                            "type": "object",
-                            "properties": {
-                              "local": {
-                                "type": "string",
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                              },
-                              "offsetMinutes": {
-                                "anyOf": [
-                                  {
-                                    "type": "integer",
-                                    "minimum": -1080,
-                                    "maximum": 1080
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "local"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "end": {
-                            "type": "object",
-                            "properties": {
-                              "local": {
-                                "type": "string",
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                              },
-                              "offsetMinutes": {
-                                "anyOf": [
-                                  {
-                                    "type": "integer",
-                                    "minimum": -1080,
-                                    "maximum": 1080
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "local"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "required": [
-                          "start",
-                          "end"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "aiReason": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 2000
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "activityTagId",
-                      "timeRange",
-                      "aiReason"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "item"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "MOVE"
-                  },
-                  "planItemId": {
-                    "type": "string",
-                    "pattern": "^[0-9]{1,19}$",
-                    "description": "Object ID as a decimal string."
-                  },
-                  "timeRange": {
-                    "type": "object",
-                    "properties": {
-                      "start": {
-                        "type": "object",
-                        "properties": {
-                          "local": {
-                            "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                          },
-                          "offsetMinutes": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": -1080,
-                                "maximum": 1080
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "local"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "end": {
-                        "type": "object",
-                        "properties": {
-                          "local": {
-                            "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                          },
-                          "offsetMinutes": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": -1080,
-                                "maximum": 1080
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "local"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "start",
-                      "end"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "planItemId",
-                  "timeRange"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "REMOVE"
-                  },
-                  "planItemId": {
-                    "type": "string",
-                    "pattern": "^[0-9]{1,19}$",
-                    "description": "Object ID as a decimal string."
-                  },
-                  "basePlanVersion": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "kind",
-                  "planItemId",
-                  "basePlanVersion"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          }
+        "estimatedRemainingMinutes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "availableMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
         }
       },
       "required": [
-        "businessDate",
-        "requestId",
-        "changes"
+        "reviewSequenceId",
+        "round",
+        "estimatedRemainingMinutes",
+        "availableMinutes"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
     }
   },
   {
-    "name": "read_plan_item_change_result",
+    "name": "record_item_processing",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
         "businessDate": {
           "type": "string",
           "format": "date",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
           "description": "Business date in YYYY-MM-DD format."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
-        "change": {
-          "oneOf": [
+        "result": {
+          "anyOf": [
             {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "ADD"
-                },
-                "item": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "TASK",
-                        "REVIEW",
-                        "LIFE"
-                      ]
-                    },
-                    "activityTagId": {
-                      "type": "string",
-                      "pattern": "^[0-9]{1,19}$",
-                      "description": "Object ID as a decimal string."
-                    },
-                    "taskId": {
-                      "type": "string",
-                      "pattern": "^[0-9]{1,19}$",
-                      "description": "Object ID as a decimal string."
-                    },
-                    "review": {
-                      "type": "object",
-                      "properties": {
-                        "reviewSequenceId": {
-                          "type": "string",
-                          "pattern": "^[0-9]{1,19}$",
-                          "description": "Object ID as a decimal string."
-                        },
-                        "round": {
-                          "type": "integer",
-                          "minimum": 1,
-                          "maximum": 5
-                        }
-                      },
-                      "required": [
-                        "reviewSequenceId",
-                        "round"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "timeRange": {
-                      "type": "object",
-                      "properties": {
-                        "start": {
-                          "type": "object",
-                          "properties": {
-                            "local": {
-                              "type": "string",
-                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                            },
-                            "offsetMinutes": {
-                              "anyOf": [
-                                {
-                                  "type": "integer",
-                                  "minimum": -1080,
-                                  "maximum": 1080
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "local"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "end": {
-                          "type": "object",
-                          "properties": {
-                            "local": {
-                              "type": "string",
-                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                            },
-                            "offsetMinutes": {
-                              "anyOf": [
-                                {
-                                  "type": "integer",
-                                  "minimum": -1080,
-                                  "maximum": 1080
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "local"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "start",
-                        "end"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "aiReason": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "maxLength": 2000
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "activityTagId",
-                    "timeRange",
-                    "aiReason"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "kind",
-                "item"
-              ],
-              "additionalProperties": false
+              "type": "string",
+              "maxLength": 4000
             },
             {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "MOVE"
-                },
-                "planItemId": {
-                  "type": "string",
-                  "pattern": "^[0-9]{1,19}$",
-                  "description": "Object ID as a decimal string."
-                },
-                "timeRange": {
-                  "type": "object",
-                  "properties": {
-                    "start": {
-                      "type": "object",
-                      "properties": {
-                        "local": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                        },
-                        "offsetMinutes": {
-                          "anyOf": [
-                            {
-                              "type": "integer",
-                              "minimum": -1080,
-                              "maximum": 1080
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "local"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "end": {
-                      "type": "object",
-                      "properties": {
-                        "local": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                        },
-                        "offsetMinutes": {
-                          "anyOf": [
-                            {
-                              "type": "integer",
-                              "minimum": -1080,
-                              "maximum": 1080
-                            },
-                            {
-                              "type": "null"
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "local"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "start",
-                    "end"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "kind",
-                "planItemId",
-                "timeRange"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "const": "REMOVE"
-                },
-                "planItemId": {
-                  "type": "string",
-                  "pattern": "^[0-9]{1,19}$",
-                  "description": "Object ID as a decimal string."
-                },
-                "basePlanVersion": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                }
-              },
-              "required": [
-                "kind",
-                "planItemId",
-                "basePlanVersion"
-              ],
-              "additionalProperties": false
+              "type": "null"
             }
           ]
         }
       },
       "required": [
+        "collectionId",
+        "itemId",
+        "taskId",
+        "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "record_task_learning_completion",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Actual business date the user finished learning this scope."
+        },
+        "topic": {
+          "description": "Completed topic name. Omit only when the whole task was learned.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S",
+          "description": "What the user explicitly reported learning."
+        }
+      },
+      "required": [
+        "taskId",
         "businessDate",
-        "requestId",
-        "change"
+        "content"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3885,6 +3919,87 @@
     }
   },
   {
+    "name": "search_day_notes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "dateFrom": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "dateTo": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "DATE_REQUIREMENT",
+            "EXPERIENCE"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "search_task_execution_facts",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\x00]*$"
+        },
+        "dateFrom": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "dateTo": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "switch_phase",
     "inputSchema": {
       "type": "object",
@@ -3932,6 +4047,83 @@
         "baseVersion",
         "completePhaseIds",
         "startPhaseIds"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_collection_item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collectionId",
+        "itemId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "minProperties": 3
+    }
+  },
+  {
+    "name": "update_day_note",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "DATE_REQUIREMENT",
+            "EXPERIENCE"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000,
+          "pattern": "^[^\\x00]*$",
+          "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
+        }
+      },
+      "required": [
+        "businessDate",
+        "kind",
+        "content"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -4032,12 +4224,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
         "baseVersion": {
           "type": "integer",
           "minimum": 0,
@@ -4124,6 +4310,37 @@
             "MEDIUM",
             "LOW"
           ]
+        },
+        "nature": {
+          "description": "Goal nature explicitly provided by the user. Omit if unspecified.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "OUTCOME",
+                "ONGOING"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressNote": {
+          "description": "Actual outcome progress the user reported. Include a proportion only with a reliable basis.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recentFocus": {
+          "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -4143,12 +4360,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "baseVersion": {
           "type": "integer",
@@ -4236,12 +4447,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
         "baseVersion": {
           "type": "integer",
           "minimum": 0,
@@ -4305,6 +4510,12 @@
     "inputSchema": {
       "type": "object",
       "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
         "planItemId": {
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
@@ -4347,21 +4558,10 @@
               "type": "null"
             }
           ]
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
-        "baseVersion": {
-          "description": "Legacy request field. Omit for new writes.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
+        "businessDate",
         "planItemId",
         "disposition"
       ],
@@ -4378,12 +4578,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
         },
         "baseVersion": {
           "type": "integer",
@@ -4414,12 +4608,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
         "baseVersion": {
           "description": "Required when changing parentTaskId or replacing dependencies.",
           "type": "integer",
@@ -4429,9 +4617,11 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200
+          "maxLength": 200,
+          "description": "Name the work. Add its scope or intended result if the name alone is too broad."
         },
         "description": {
+          "description": "Task context. Optional recommended order can be recorded here without adding a hard predecessor.",
           "anyOf": [
             {
               "type": "string",
@@ -4448,6 +4638,7 @@
           "description": "Object ID as a decimal string."
         },
         "priority": {
+          "description": "Current priority, independent of recommended order and hard predecessors.",
           "type": "string",
           "enum": [
             "HIGH",
@@ -4469,6 +4660,7 @@
           ]
         },
         "estimatedMinutes": {
+          "description": "Estimated work time in minutes, if known.",
           "anyOf": [
             {
               "type": "integer",
@@ -4481,6 +4673,7 @@
           ]
         },
         "completionCriteria": {
+          "description": "Intended result or requirements explicitly set by the user.",
           "anyOf": [
             {
               "type": "string",
@@ -4492,6 +4685,7 @@
           ]
         },
         "executionScope": {
+          "description": "Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task.",
           "anyOf": [
             {
               "type": "string",
@@ -4527,7 +4721,21 @@
         "needsReview": {
           "type": "boolean"
         },
+        "waitingFor": {
+          "description": "External reply or event the task is waiting for. Null clears it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "parentTaskId": {
+          "description": "Move to an attributed task tree. Detaching a subtask without its own goal attribution is rejected.",
           "anyOf": [
             {
               "type": "string",
@@ -4545,6 +4753,7 @@
           "const": true
         },
         "dependencies": {
+          "description": "Replace hard predecessors. An empty list removes all of them.",
           "type": "array",
           "items": {
             "type": "object",
@@ -4555,9 +4764,11 @@
                 "description": "Object ID as a decimal string."
               },
               "unmetReason": {
+                "description": "Required for a new predecessor. Omit for an existing predecessor to retain its recorded reason.",
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 2000
+                "maxLength": 2000,
+                "pattern": "[^\\u0000-\\u0020\\u007f-\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]"
               }
             },
             "required": [
@@ -4636,10 +4847,55 @@
     }
   },
   {
+    "name": "update_task_note",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "stageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\x00]*$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "EXPERIENCE"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000,
+          "pattern": "^[^\\x00]*$",
+          "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
+        }
+      },
+      "required": [
+        "taskId",
+        "kind",
+        "content"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "update_unplanned_activity_disposition",
     "inputSchema": {
       "type": "object",
       "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
         "unplannedActivityId": {
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
@@ -4682,21 +4938,10 @@
               "type": "null"
             }
           ]
-        },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
-        },
-        "baseVersion": {
-          "description": "Legacy request field. Omit for new writes.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
+        "businessDate",
         "unplannedActivityId",
         "disposition"
       ],

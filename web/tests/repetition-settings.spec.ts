@@ -1,18 +1,16 @@
-import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { test } from './isolated-server';
 
-test('复习默认间隔通过打包服务读回，并保留冲突来源和幂等结果', async ({ request, service }) => {
+test('复习默认间隔通过打包服务读回，并保留冲突来源', async ({ request, service }) => {
   const origin = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' };
   await request.get(service.url + '/api/settings/planning-space', { headers: origin });
   const token = (await request.storageState()).cookies.find((cookie) => cookie.name === 'XSRF-TOKEN');
   if (!token) throw new Error('缺少 Web CSRF Cookie');
   const web = { ...origin, 'X-XSRF-TOKEN': decodeURIComponent(token.value) };
   const path = service.url + '/api/repetition/settings';
-  const key = randomUUID();
   const intervals = { baseVersion: 0, round1Days: 2, round2Days: 4, round3Days: 8, round4Days: 15, round5Days: 31 };
-  const patch = (data: object, headers: Record<string, string> = web, requestKey = randomUUID()) =>
-    request.patch(path, { data, headers: { ...headers, 'Idempotency-Key': requestKey } });
+  const patch = (data: object, headers: Record<string, string> = web) =>
+    request.patch(path, { data, headers });
   const denied = async (headers: Record<string, string>) => {
     const response = await patch(intervals, headers);
     return {
@@ -21,11 +19,9 @@ test('复习默认间隔通过打包服务读回，并保留冲突来源和幂�
     };
   };
 
-  const saved = await patch(intervals, web, key);
+  const saved = await patch(intervals, web);
   const read = await request.get(service.url + '/api/schedule', { headers: origin });
   const stale = await patch({ baseVersion: 0, round3Days: 9 });
-  const replay = await patch(intervals, web, key);
-  const reused = await patch({ ...intervals, round5Days: 32 }, web, key);
   const conflict = (await stale.json()).versionConflict;
   expect(JSON.stringify({
     status: saved.status(),
@@ -37,8 +33,6 @@ test('复习默认间隔通过打包服务读回，并保留冲突来源和幂�
       fields: conflict?.fields.map(({ field, currentValue, proposedValue, lastChange }) =>
         [field, currentValue.integer, proposedValue.integer, lastChange.channel, lastChange.changedAt]),
     },
-    replay: [replay.status(), (await replay.json()).data],
-    reused: [reused.status(), (await reused.json()).code],
     channels: {
       invalidBearer: await denied({ ...origin, Authorization: 'Bearer invalid' }),
       mcp: await denied({ ...origin, Authorization: 'Bearer ' + await service.mcpToken() }),

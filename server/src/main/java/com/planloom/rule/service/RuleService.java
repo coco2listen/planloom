@@ -1,7 +1,6 @@
 package com.planloom.rule.service;
 
-import com.planloom.audit.service.AuditService.Receipt;
-import com.planloom.audit.service.AuditService;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.rule.model.dto.ChangeRuleScopeDTO;
 import com.planloom.rule.model.dto.CreateRuleDTO;
 import com.planloom.rule.model.dto.EnableRuleDTO;
@@ -39,21 +38,19 @@ public interface RuleService {
      * 创建规则或提交待确认提议。
      *
      * @param input 正文和适用范围
-     * @param key 幂等键
      * @return 创建结果或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, String key);
+    public RuleWriteOutcomeVO create(CreateRuleDTO input);
 
     /**
      * 更新规则正文。
      *
      * @param id 规则标识
      * @param input 正文与编辑版本
-     * @param key 幂等键
      * @param mcp 是否为 MCP 请求
      * @return 写入后的规则
      */
-    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, String key, boolean mcp);
+    public OperationResult<RuleVO> update(long id, UpdateRuleTextDTO input, boolean mcp);
 
     /**
      * 预览规则适用范围。
@@ -87,32 +84,29 @@ public interface RuleService {
      *
      * @param id 规则标识
      * @param input 请求版本和变更参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, String key, boolean mcp);
+    public RuleWriteOutcomeVO scope(long id, ChangeRuleScopeDTO input, boolean mcp);
 
     /**
      * 停用规则或提交提议。
      *
      * @param id 规则标识
      * @param input 请求版本和变更参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, String key, boolean mcp);
+    public RuleWriteOutcomeVO disable(long id, RuleMajorActionDTO input, boolean mcp);
 
     /**
      * 恢复规则或提交提议。
      *
      * @param id 规则标识
      * @param input 请求版本和变更参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, String key, boolean mcp);
+    public RuleWriteOutcomeVO enable(long id, EnableRuleDTO input, boolean mcp);
 
 }

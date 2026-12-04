@@ -118,17 +118,7 @@ public record TaskDetailVO(
      * @since 2026-11-20
      */
     @JsonInclude(ALWAYS)
-    public record TaskInvestmentVO(Integer estimatedMinutes, Long ownActualSeconds, Long includingSubtasksSeconds,
-        @JsonInclude(JsonInclude.Include.NON_NULL) EstimatedProgressVO latestEstimatedProgress) {
-    }
-
-    /**
-     * 任务本身最近的非空自评。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record EstimatedProgressVO(int percent, LocalDate businessDate) {
+    public record TaskInvestmentVO(Integer estimatedMinutes, Long ownActualSeconds, Long includingSubtasksSeconds) {
     }
 
     /**

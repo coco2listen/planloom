@@ -158,6 +158,23 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> subtree(long taskId);
 
     /**
+     * 从指定任务的子任务向下读取尚未受中间祖先阻断的待办后代。
+     *
+     * @param taskId 任务标识
+     * @return 按标识排序的待办后代
+     */
+    List<TaskReferenceRow> todoDescendantsWithoutBlockedBranch(long taskId);
+
+    /**
+     * 任务标识及当前名称。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record TaskReferenceRow(long id, String name) {
+    }
+
+    /**
      * 批量读取多个根任务及其现存后代。
      *
      * @param rootIds JSON 数组形式的根任务标识
@@ -224,12 +241,12 @@ public interface TaskMapper extends BaseMapper<Task> {
     boolean hasEvidenceOrReview(long taskId);
 
     /**
-     * 查询删除任务前需保留的计划外活动。
+     * 查询删除任务前需保留的计划外活动或条目处理事实。
      *
      * @param taskId 任务标识
      * @return 是否存在对应的保留事实
      */
-    boolean hasUnplannedActivity(long taskId);
+    boolean hasUnplannedActivityOrItemProcessing(long taskId);
 
     /**
      * 判断任务有无待确认变更。
@@ -322,7 +339,7 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     /** 任务关联的有效计划外活动及记录内容。 */
     record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
-        String note, Integer reviewRound, long updatedAt) {
+        String note, Long noteVoidedAt, Integer reviewRound, long updatedAt) {
     }
 
     /** 执行条目的有效处置。 */
@@ -354,7 +371,8 @@ public interface TaskMapper extends BaseMapper<Task> {
      */
     record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
         Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
-        Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
+        Integer estimatedProgress, String executionPosition, String issue, String note, boolean noteVoided,
+        Integer reviewRound,
         Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
         Long dayMillis, List<ExecutionSegment> segments) {
     }

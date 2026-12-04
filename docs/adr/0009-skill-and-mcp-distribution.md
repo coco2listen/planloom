@@ -10,7 +10,7 @@ Skill 源目录是 `skills/<name>/`，frontmatter 只依赖 `name` 与 `descript
 
 - 安装器约束：只接受 Claude Code 与 Codex 两种客户端、MCP 与 Skill 两类操作；子进程用固定可执行路径与参数数组、不经 shell；安装前检查已有配置，同名 MCP 或 Skill 路径指向其他程序时拒绝覆盖，无法可靠判定时按冲突处理；安装后重新读取客户端配置核验；重复执行幂等；不读取或输出令牌。
 - `claude`、`codex`、`node` 的路径由 `安装 Planloom.command` 与 `安装 AI 集成.command` 探测并记录：保存 `command -v` 返回的稳定入口路径（不解析 Homebrew 符号链接的带版本号目标），必须是存在且可执行的绝对路径。路径失效时 Web 提示重新运行 `安装 AI 集成.command`，区分「程序未安装」「路径已失效」「执行失败」，不猜测目录、不静默切换。
-- Skill 与 MCP 的评估、回归与最终验收使用真实 Codex 客户端。常规用例继续用 `codex exec --json`，安装后正常审批主链使用下述交互入口。依据客户端 JSONL 轨迹与服务端数据判定。测试隔离用 `PLANLOOM_HOME`、临时 `HOME` 与 `CODEX_HOME`。
+- 原 Skill 与 MCP 验收曾使用真实 Codex 客户端。原常规用例使用 `codex exec --json`，安装后正常审批记录见下文。当时依据客户端 JSONL 轨迹与服务端数据判定，隔离环境使用 `PLANLOOM_HOME`、临时 `HOME` 与 `CODEX_HOME`。
 - Claude Code 的安装支持保留，但兼容性标记为 **Unverified**，`/settings` 与安装器输出不得显示为「已验收」。
 - 真实环境安装验收会修改用户真实配置，执行前须单独取得用户确认；未获确认则标记 Unverified。
 - Skill 首次使用须检查 Planloom 服务状态，不可用时明确提示，不自动启动。
@@ -38,7 +38,7 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 
 ## 2026-11-25 修订 · 项目级重新安装的版本基准
 
-「重新安装」以本机当前已安装的 Planloom 发行包为准。设置页应能辨认当前安装源版本。应用升级后重新安装，需核对项目中的 Skill 正文与引用文件、MCP 配置及其入口，并通过客户端新会话验证实际加载的版本。这样可以区分应用仍是旧发行版、项目文件过期和已有会话仍在使用旧内容。
+「重新安装」以本机当前已安装的 Planloom 发行包为准。设置页应能辨认当前安装源版本。应用升级后重新安装时，安装器根据发行清单核对项目文件和 MCP 入口。新会话使用当前项目配置，可通过 `get_health` 核对连接。旧版本曾核对 Skill 正文、引用文件与会话加载情况，#55 的发行核对按下文范围执行。
 
 清理限于当前项目中可辨认的 Planloom 受管废弃项。同名用户目录或其他无法确定归属的文件按冲突提示，保留原内容。
 
@@ -47,6 +47,12 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 项目安装器在 Planloom 的 MCP 注册内为 `create_goal` 写入 `approval_mode = "prompt"`。Codex 的交互式人工审批核对实际调用参数，规划仍按阶段 09、10 确认和授权。安装器只迁移能凭既有安装回执核实归属且未被改动的旧注册。其他项目配置和用户级审批配置保持原样。
 
 使用 `on-request` 和人工审批的隔离 `app-server` 复验允许、拒绝和服务端读回。采用自动审批、跳过审批或自行配置 MCP 时，审批行为取决于该客户端的设置。该配置不改变服务端权限或 Web 审核流程。
+
+## #55 修订 · 发行内容与运行时核对
+
+本次交付的 Skill 为 Goal Planning、Routine Setup 和 Plan Tomorrow。发行包包含服务、Web、MCP、安装器及三项 Skill。设置页和 `安装 AI 集成.command` 使用同一项目级安装器，根据 `local/dist/integration-release.json` 核对发行文件与 MCP 入口。升级后重新安装项目集成，并在新会话核对 MCP 连接。
+
+本次 Skill 按规格直接交付。此前的验收流程保留为历史。发行验证覆盖安装文件、安装配置和 Web、服务、MCP 运行时行为。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
 
 ## Considered Options
 

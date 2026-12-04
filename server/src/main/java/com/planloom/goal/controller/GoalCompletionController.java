@@ -10,12 +10,10 @@ import com.planloom.goal.service.GoalCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -51,7 +49,6 @@ public class GoalCompletionController {
 
     /**
      * @param goalId 目标标识
-     * @param key 幂等键
      * @param input 目标版本和预览依据
      * @return 已完成目标
      */
@@ -60,15 +57,13 @@ public class GoalCompletionController {
     @PostMapping("/goals/{goalId}/complete")
     public Result<GoalHeaderVO> completeGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO input) {
 
-        return Result.success(completion.complete(GoalChangeSupport.id(goalId), input, key));
+        return Result.success(completion.complete(GoalChangeSupport.id(goalId), input));
     }
 
     /**
      * @param goalId 目标标识
-     * @param key 幂等键
      * @param input 目标版本
      * @return 恢复进行中的目标
      */
@@ -77,9 +72,8 @@ public class GoalCompletionController {
     @PostMapping("/goals/{goalId}/undo-completion")
     public Result<GoalHeaderVO> undoGoalCompletion(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
-        return Result.success(completion.undo(GoalChangeSupport.id(goalId), input, key));
+        return Result.success(completion.undo(GoalChangeSupport.id(goalId), input));
     }
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
 
@@ -51,8 +50,7 @@ test('时长与偏好冲突后采用最新版本，保留自己改过的复习�
   const url = service.url + '/api/repetition/settings';
   const concurrent = await page.request.patch(url, {
     data: { baseVersion: 0, round1Days: 4, round2Days: 5 },
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
-      'Idempotency-Key': randomUUID() },
+    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
   });
   if (!concurrent.ok()) throw new Error(await concurrent.text());
   const save = dialog.getByRole('button', { name: '保存', exact: true });
@@ -86,8 +84,7 @@ test('作息设置冲突可以先保存复习间隔，读回显示其他位置�
   const url = service.url + '/api/schedule/settings';
   const concurrent = await page.request.patch(url, {
     data: { baseVersion: 0, focusMinutes: 58 },
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
-      'Idempotency-Key': randomUUID() },
+    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
   });
   if (!concurrent.ok()) throw new Error(await concurrent.text());
   const save = dialog.getByRole('button', { name: '保存', exact: true });
@@ -114,62 +111,55 @@ test('作息设置冲突可以先保存复习间隔，读回显示其他位置�
 });
 
 for (const committed of [true, false]) test(
-  committed ? '部分成功后读回已提交的复习间隔免去重试' : '部分成功后按原请求只重试未提交的复习间隔',
+  committed ? '部分成功后读回复习间隔的当前结果，仍待核实原请求' : '读回不同的复习间隔后可从最新版本重新保存',
   async ({ page, service }) => {
-  await prepareWorkspace(page, service.url);
-  const writes: Array<{ path: string; body: unknown; key: string }> = [];
-  const receipts: unknown[] = [];
-  await page.route('**/api/repetition/settings/result', async route => {
-    const response = await route.fetch();
-    const data = (await response.json()).data;
-    receipts.push({ status: response.status(), sameKey: route.request().headers()['idempotency-key'] === writes[1]?.key,
-      samePayload: JSON.stringify(route.request().postDataJSON()) === JSON.stringify(writes[1]?.body),
-      round1: data?.round1Days ?? null });
-    await route.fulfill({ response });
-  });
-  await page.route(/\/api\/(schedule|repetition)\/settings$/, async route => {
-    if (route.request().method() !== 'PATCH') return route.continue();
-    const path = new URL(route.request().url()).pathname;
-    const key = (await route.request().allHeaders())['idempotency-key'];
-    writes.push({ path, body: route.request().postDataJSON(), key });
-    if (path.includes('repetition') && writes.length === 2) {
-      if (committed) {
-        const response = await route.fetch();
-        if (!response.ok()) throw new Error(await response.text());
+    await prepareWorkspace(page, service.url);
+    const writes: Array<{ path: string; body: unknown; key: string | null }> = [];
+    const recoveryRequests: string[] = [];
+    let recovering = false;
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (recovering && /^\/api\/(schedule|repetition)(\/|$)/.test(path)) {
+        recoveryRequests.push(request.method() + ' ' + path);
       }
-      return route.abort();
+    });
+    await page.route(/\/api\/(schedule|repetition)\/settings$/, async route => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      const path = new URL(route.request().url()).pathname;
+      const key = (await route.request().allHeaders())['idempotency-key'] ?? null;
+      writes.push({ path, body: route.request().postDataJSON(), key });
+      if (path.includes('repetition') && writes.length === 2) {
+        if (committed) {
+          const response = await route.fetch();
+          if (!response.ok()) throw new Error(await response.text());
+        }
+        return route.abort('failed');
+      }
+      return route.continue();
+    });
+    await page.goto(service.url + '/schedule');
+    await page.getByRole('button', { name: '时长与偏好' }).click();
+    const dialog = page.getByRole('dialog', { name: '时长与偏好' });
+    const focus = dialog.getByRole('spinbutton', { name: '每段专注' });
+    const round = dialog.getByRole('spinbutton', { name: '第 1 轮' });
+    await focus.fill('55');
+    await round.fill('2');
+    await dialog.getByRole('button', { name: '保存', exact: true }).click();
+    const read = dialog.getByRole('button', { name: '读回', exact: true });
+    await read.waitFor();
+    const partial = await dialog.getByRole('alert').allTextContents();
+    recovering = true;
+    await read.click();
+    await read.waitFor({ state: 'hidden' });
+    recovering = false;
+    const observed = { message: await dialog.getByRole('alert').allTextContents(), draft: await round.inputValue(),
+      reads: recoveryRequests, writes: writes.length };
+    if (!committed) {
+      await dialog.getByRole('button', { name: '按当前版本保存' }).click();
+      await dialog.waitFor({ state: 'hidden' });
     }
-    return route.continue();
-  });
-  await page.goto(service.url + '/schedule');
-  await page.getByRole('button', { name: '时长与偏好' }).click();
-  const dialog = page.getByRole('dialog', { name: '时长与偏好' });
-  await dialog.getByRole('spinbutton', { name: '每段专注' }).fill('55');
-  await dialog.getByRole('spinbutton', { name: '第 1 轮' }).fill('2');
-  await dialog.getByRole('button', { name: '保存', exact: true }).click();
-  const retry = dialog.getByRole('button', { name: '重试复习间隔' });
-  await retry.waitFor();
-  const partial = {
-    messages: await dialog.getByRole('alert').allTextContents(),
-    disabledUntilRead: await retry.isDisabled(),
-    saved: await dialog.getByText('已保存', { exact: true }).count(),
-  };
-  const read = page.waitForResponse(response => response.url() === service.url + '/api/schedule' && response.ok());
-  await dialog.getByRole('button', { name: '读回', exact: true }).click();
-  await read;
-  const confirm = await Promise.race([
-    dialog.waitFor({ state: 'hidden' }).then(() => false),
-    retry.and(page.locator(':enabled')).waitFor().then(() => true),
-  ]);
-  if (confirm) await retry.click();
-  await dialog.waitFor({ state: 'hidden' });
-  expect(JSON.stringify({
-    partial,
-    receipts,
-    writes: writes.map(({ path, body }) => [path, body]),
-    retrySameKey: writes[2] ? writes[1]?.key === writes[2].key : null,
-  }, null, 2) + '\n')
-    .toMatchSnapshot(committed ? 'schedule-preference-partial.json' : 'schedule-preference-partial-retry.json');
+    expect(JSON.stringify({ partial, observed, writes }, null, 2) + '\n')
+      .toMatchSnapshot(committed ? 'schedule-preference-partial.json' : 'schedule-preference-partial-retry.json');
   });
 
 test('时长与偏好写入成功但读回失败，重新打开仍显示确认值', async ({ page, service }) => {
@@ -199,46 +189,36 @@ test('时长与偏好写入成功但读回失败，重新打开仍显示确认�
     .toMatchSnapshot('schedule-preference-confirmed-without-readback.json');
 });
 
-for (const clicks of [2, 1, 5]) {
-  test(clicks === 2 ? '作息设置同一渲染周期的两次读回操作共用一个在途请求'
-    : '作息设置同一渲染周期的读回保持同一在途请求 · ' + clicks, async ({ page, service }) => {
-    await prepareWorkspace(page, service.url);
-    await page.route('**/api/schedule/settings', route => route.abort(), { times: 1 });
-    const receiptStarted = Promise.withResolvers<void>();
-    const finishReceipt = Promise.withResolvers<void>();
-    const attempts: string[] = [];
-    await page.route('**/api/schedule/settings/result', async route => {
-      attempts.push(route.request().method());
-      receiptStarted.resolve();
-      await finishReceipt.promise;
-      await route.continue();
-    });
-    await page.goto(service.url + '/schedule');
-    await page.getByRole('button', { name: '时长与偏好' }).click();
-    const dialog = page.getByRole('dialog', { name: '时长与偏好' });
-    await dialog.getByRole('spinbutton', { name: '每段专注' }).fill('55');
-    await dialog.getByRole('button', { name: '保存', exact: true }).click();
-    const read = dialog.getByRole('button', { name: '读回', exact: true });
-    await read.evaluate((button, count) => {
-      for (let index = 0; index < count; index++) {
-        button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      }
-    }, clicks);
-    await receiptStarted.promise;
-    await page.evaluate(() => new Promise<void>(done =>
-      requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-    const cancel = dialog.getByRole('button', { name: '取消', exact: true });
-    const retry = dialog.getByRole('button', { name: '重试作息设置', exact: true });
-    const pending = { read: await read.isDisabled(), cancel: await cancel.isDisabled(), retry: await retry.isDisabled() };
-    finishReceipt.resolve();
-    await read.waitFor({ state: 'hidden' });
-    const retryEnabled = await retry.isEnabled();
-    const actual = { attempts, pending, retryEnabled };
-    const expected = { attempts: ['POST'], pending: { read: true, cancel: true, retry: true }, retryEnabled: true };
-    const counterexamples = JSON.stringify(actual) === JSON.stringify(expected) ? [] : [{ clicks, actual, expected }];
-    expect(JSON.stringify(counterexamples, null, 2) + '\n').toMatchSnapshot('schedule-receipt-counterexamples.json');
-    if (clicks === 2) {
-      expect(JSON.stringify(actual, null, 2) + '\n').toMatchSnapshot('schedule-preferences-read-in-flight.json');
-    }
+test('同一渲染周期的多次读回操作共用一个在途请求', async ({ page, service }) => {
+  await prepareWorkspace(page, service.url);
+  await page.route('**/api/schedule/settings', route => route.abort('failed'), { times: 1 });
+  await page.goto(service.url + '/schedule');
+  await page.getByRole('button', { name: '时长与偏好' }).click();
+  const dialog = page.getByRole('dialog', { name: '时长与偏好' });
+  const read = dialog.getByRole('button', { name: '读回', exact: true });
+  const save = dialog.getByRole('button', { name: '保存', exact: true });
+  await dialog.getByRole('spinbutton', { name: '每段专注' }).fill('55');
+  await save.click();
+  await read.waitFor();
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const attempts: string[] = [];
+  await page.route('**/api/schedule', async route => {
+    attempts.push(route.request().method());
+    started.resolve();
+    await finish.promise;
+    await route.continue();
   });
-}
+  await read.evaluate(button => {
+    for (let index = 0; index < 5; index++) button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await started.promise;
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  const pending = { read: await read.isDisabled(), cancel: await dialog.getByRole('button', { name: '取消', exact: true }).isDisabled(),
+    save: await save.isDisabled() };
+  finish.resolve();
+  await read.waitFor({ state: 'hidden' });
+  const canSaveAfterRead = await dialog.getByRole('button', { name: '按当前版本保存' }).isEnabled();
+  expect(JSON.stringify({ attempts, pending, canSaveAfterRead }, null, 2) + '\n')
+    .toMatchSnapshot('schedule-preferences-read-in-flight.json');
+});

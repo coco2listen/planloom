@@ -30,11 +30,11 @@ public record StatsVO(StatsPeriod period, StatsDimension dimension, LocalDate cu
     public record StatsFilterVO(StatsFilterKind kind, @JsonInclude(ALWAYS) PreviewRefVO ref) {
     }
 
-    /** 筛选后的投入、正式计划预计时长及派生值。 */
+    /** 筛选后的投入、正式计划预计时长及任务完成确认数量。 */
     public record StatsMeasuresVO(long totalActualSeconds, long plannedActualSeconds, long unplannedActualSeconds,
         @JsonInclude(ALWAYS) Long plannedMinutes, @JsonInclude(ALWAYS) Long plannedDeltaSeconds,
         @JsonInclude(ALWAYS) Integer plannedActualShareBasisPoints, long recordedSegmentCount, long recordedDateCount,
-        @JsonInclude(ALWAYS) Long recordedDailyAverageSeconds) {
+        @JsonInclude(ALWAYS) Long recordedDailyAverageSeconds, long confirmedTaskCount) {
     }
 
     /** 区间起点归桶，空口径保留缺失值。 */

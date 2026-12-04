@@ -1,12 +1,18 @@
 {
   "pendingDraft": "用餐",
-  "failedReadDraft": "用餐",
+  "draftAfterRead": "用餐",
   "attempts": [
-    201,
-    201
+    {
+      "legacyKey": null,
+      "status": 201
+    }
   ],
-  "sameKey": true,
-  "samePayload": true,
-  "sameException": true,
-  "rendered": "用餐"
+  "evidence": [
+    "当前有作息例外。版本 0 · 10:00–11:00 用餐 原请求结果仍待核实。"
+  ],
+  "saveDisabled": true,
+  "actual": [
+    "用餐"
+  ],
+  "overflow": 0
 }

@@ -13,15 +13,20 @@ export function localServiceResource(resource: unknown) {
 }
 
 export class ProblemError<P extends Problem = Problem> extends Error {
-  constructor(readonly status: number, readonly problem: P) {
+  constructor(readonly status: number, readonly problem: P,
+    readonly writeOutcome?: 'NOT_EXECUTED' | 'REJECTED') {
     super(problem.detail ?? problem.title);
   }
 }
 
 export class TransportError extends Error {
-  constructor(readonly uncertain: boolean, cause?: unknown, readonly responseReceived = false, readonly status?: number) {
-    super(uncertain ? '结果待核实，请刷新读回后再重试。'
-      : responseReceived ? 'Planloom 服务返回了无法处理的响应。' : '无法连接 Planloom 服务。', { cause });
+  readonly code?: 'RESULT_UNVERIFIED' | 'NOT_EXECUTED';
+
+  constructor(readonly uncertain: boolean, cause?: unknown, readonly responseReceived = false, readonly status?: number,
+    notExecuted = false) {
+    super(uncertain ? '写入结果待核实。请先读取当前业务状态。'
+      : responseReceived ? 'Planloom 服务返回了无法处理的响应。' : notExecuted ? '写入未发送。请恢复连接后再保存。' : '无法连接 Planloom 服务。', { cause });
+    this.code = uncertain ? 'RESULT_UNVERIFIED' : notExecuted ? 'NOT_EXECUTED' : undefined;
   }
 }
 
@@ -29,14 +34,20 @@ export function serviceUnavailable(error: unknown) {
   return error instanceof TransportError && !error.responseReceived;
 }
 
-type RequestOptions = Omit<RequestInit, 'body'> & { json?: unknown; readOnly?: boolean };
+type RequestOptions<T> = Omit<RequestInit, 'body'> & {
+  json?: unknown;
+  readOnly?: boolean;
+  expectedStatus?: number;
+  validateData?: (value: T) => boolean;
+};
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isResult<T>(value: unknown): value is Result<T> {
-  return isObject(value) && (value.code === 'SUCCESS' || value.code === 'PENDING_CHANGE_CREATED')
+function isResult<T>(value: unknown, status: number): value is Result<T> {
+  return [200, 201, 202].includes(status) && isObject(value)
+    && value.code === (status === 202 ? 'PENDING_CHANGE_CREATED' : 'SUCCESS')
     && typeof value.message === 'string' && Object.hasOwn(value, 'data');
 }
 
@@ -46,7 +57,8 @@ function isProblem(value: unknown, status: number): value is Problem {
     && (value.detail === undefined || typeof value.detail === 'string');
 }
 
-export async function request<T>(url: string, { json, readOnly = false, ...init }: RequestOptions = {}): Promise<ApiResponse<T>> {
+export async function request<T>(url: string,
+  { json, readOnly = false, expectedStatus, validateData, ...init }: RequestOptions<T> = {}): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (json !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const protectsRequest = !['GET', 'HEAD', 'OPTIONS'].includes(init.method?.toUpperCase() ?? 'GET');
@@ -57,12 +69,12 @@ export async function request<T>(url: string, { json, readOnly = false, ...init 
     const health = queryClient.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data;
     // 新进程接管之后，先核对规划空间，再允许业务查询或用旧页面发起操作。
     if (!workspace || health?.pid !== workspace.pid || (protectsRequest && (!ready || health.status !== 'UP'))) {
-      throw new TransportError(false);
+      throw new TransportError(false, undefined, false, undefined, writes);
     }
     if (!headers.has(servicePidHeader)) headers.set(servicePidHeader, String(workspace.pid));
   }
   if (protectsRequest) {
-    if (serviceUnavailable(queryClient.getQueryState(healthQueryKey)?.error)) throw new TransportError(false);
+    if (serviceUnavailable(queryClient.getQueryState(healthQueryKey)?.error)) throw new TransportError(false, undefined, false, undefined, writes);
     const token = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='))?.slice(11);
     if (token) headers.set('X-XSRF-TOKEN', decodeURIComponent(token));
   }
@@ -89,8 +101,25 @@ export async function request<T>(url: string, { json, readOnly = false, ...init 
   if (problemResponse) {
     if (!isProblem(data, response.status)) throw invalidResponse();
     if (data.code === 'SERVICE_PROCESS_CHANGED') void queryClient.invalidateQueries({ queryKey: healthQueryKey });
-    throw new ProblemError(response.status, data);
+    const preflightRejection = ['SERVICE_PROCESS_CHANGED', 'MCP_TOKEN_INVALID', 'REQUEST_REJECTED'].includes(data.code);
+    const outcome = preflightRejection ? 'NOT_EXECUTED' : 'REJECTED';
+    const problem = new ProblemError(response.status, data, writes ? outcome : undefined);
+    if (writes && (response.status < 400 || response.status >= 500 || [408, 429].includes(response.status))) {
+      throw invalidResponse(problem);
+    }
+    throw problem;
   }
-  if (!isResult<T>(data)) throw invalidResponse();
+  if (!isResult<T>(data, response.status) || (expectedStatus !== undefined && response.status !== expectedStatus)) {
+    throw invalidResponse();
+  }
+  if (validateData) {
+    let valid: boolean;
+    try {
+      valid = validateData(data.data);
+    } catch (cause) {
+      throw invalidResponse(cause);
+    }
+    if (!valid) throw invalidResponse();
+  }
   return { data, status: response.status, headers: response.headers };
 }

@@ -1,16 +1,15 @@
+import { DayNotesSection } from '../components/DayNotesSection';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { Link, Navigate } from '@tanstack/react-router';
-import { TriangleAlert } from 'lucide-react';
 import { useContext, useRef, useState } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
-import { TransportError } from '../../../lib/http';
 import { DateBar } from '../../dayplan/components/DayFrame';
-import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal, displayWeekday } from '../../../lib/business-time';
+import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog, DayRecoveryNotice, idempotencyHeaders, type DayForm } from '../../dayplan/components/DayDialog';
+import { DayDialog, DayRecoveryNotice } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
@@ -18,8 +17,8 @@ import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTim
 import { useExecutionCommands } from '../../execution/hooks/useExecutionCommands';
 import { statusLabels, type ExecutionSegmentVO, type UnplannedActivityVO } from '../../execution/types/execution';
 import { ReviewTimeline, type ReviewSelection } from '../components/ReviewTimeline';
-import { confirmDayReview, useGetDayReview } from '../api/dayreview';
-import type { DayReviewConfirmationVO, DayReviewConfirmationStateVO, DayReviewItemVO, DayReviewVO, PendingCheckVO } from '../types/dayreview';
+import { useGetDayReview } from '../api/dayreview';
+import type { DayReviewItemVO, DayReviewVO } from '../types/dayreview';
 import './day-review.css';
 
 export function DayReviewPage({ date }: { date: string }) {
@@ -31,21 +30,18 @@ export function DayReviewPage({ date }: { date: string }) {
       : <p role="status">正在读取复盘…</p>}
   </main>;
   return <DayReviewContent key={date} date={date} data={review.data}
-    readAt={review.dataUpdatedAt} error={review.error} recheck={() => void review.refetch()}
-    readConfirmation={async () => (await review.refetch({ throwOnError: true })).data?.confirmation} />;
+    readAt={review.dataUpdatedAt} error={review.error} recheck={() => void review.refetch()} />;
 }
 
-function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation }: {
+function DayReviewContent({ date, data, error, recheck, readAt }: {
   date: string; data: DayReviewVO; readAt: number; error: unknown; recheck: () => void;
-  readConfirmation: () => Promise<DayReviewConfirmationStateVO | undefined>;
 }) {
-  const { day, formalPlan, pendingChecks, unplannedActivities, runningTimer, items, confirmation } = data;
+  const { day, formalPlan, unplannedActivities, runningTimer, items, actualSegments } = data;
   const refresh = useRefreshDay(date);
   const { data: tags } = useDayActivityTags();
   const announceDeletion = useContext(DeletionNoticeContext);
   const heading = useRef<HTMLHeadingElement>(null);
   const activityHeading = useRef<HTMLHeadingElement>(null);
-  const confirmationStatus = useRef<HTMLParagraphElement>(null);
   const commands = useExecutionCommands(refresh, async () => (await getDayPlan(date)).data.data);
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
@@ -63,6 +59,14 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
   const timerOrigin = useGetDayPlan(timerDate, { enabled: timerDate !== date });
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
   const past = day.relation === 'PAST';
+  const crossDateSegments = actualSegments.flatMap(segment => {
+    const origin = segment.ownerBusinessDate;
+    if (!origin || origin === date) return [];
+    const shown = segment.ownerType === 'PLAN_ITEM'
+      ? items.some(row => row.item.planItemId === segment.ownerId)
+      : unplannedActivities.some(row => row.unplannedActivityId === segment.ownerId);
+    return shown ? [] : [{ segment, origin }];
+  });
   const now = Date.now();
 
   function locate(target: ReviewSelection) {
@@ -77,10 +81,8 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} view="review" headingRef={heading}
-      badge={confirmation ? '复盘 · 已确认' : '复盘 · 未确认'}
-      badgeTone={confirmation ? 'confirmed' : undefined}
-      badgesAfter={confirmation?.updatedAfterConfirmation && <span className="day-badge">复盘确认后有更新</span>}
+    <DayNotesSection businessDate={date} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
+      badge="复盘"
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
         {past && <span className="day-total">计划已冻结</span>}
@@ -92,29 +94,23 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
             <span data-status={status} key={status}>{statusLabels[status]} {count}</span>)}</span>;
         })()}
       </> : '无正式计划'}
-      controls={<>
-        {confirmation && <p ref={confirmationStatus} className="review-confirmation-times" role="status" tabIndex={-1}>
-          首次确认于 {displayBusinessTime(confirmation.firstConfirmedAt, zone)}
-          {confirmation.lastUpdatedAt && ' · 最近更新 ' + displayBusinessTime(confirmation.lastUpdatedAt, zone)}
-        </p>}
-        <Link to="/day/$date" params={{ date }} className="button">返回日计划</Link>
-        {!confirmation && <button type="button" className="button-primary" disabled={commandsDisabled}
-          onClick={event => {
-            const trigger = event.currentTarget;
-            commands.openForm(confirmationForm(data, readConfirmation, () => {
-              (confirmationStatus.current ?? (trigger.isConnected ? trigger : heading.current))?.focus({ preventScroll: true });
-            }));
-          }}>{past ? '确认该日复盘' : '确认今日复盘'}</button>}
-      </>} />
+      controls={<>{addNote}<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link></>} />} />
     <ConnectionReadStatus time={readAt} />
     {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="review-priorities">
       <ReviewOverview data={data} />
-      {pendingChecks.length > 0 && <ReviewPendingChecks checks={pendingChecks} zone={zone} timerZone={timerZone} locate={locate}
-        disabled={timerCommandsDisabled}
-        correct={segment => void commands.correctReminder(segment.segmentId)}
-        stop={segment => void commands.run(stopTimerAction(segment))} />}
+      {runningTimer && <section className="panel review-overview review-running-timer" aria-label="运行中计时">
+        <header><h2>运行中计时</h2></header>
+        <p>「{runningTimer.ownerName}」的计时仍在运行，开始于 {timerZone
+          ? displayBusinessTime(runningTimer.startedAt, timerZone) : runningTimer.startedAt}</p>
+        <div className="day-actions">
+          <button type="button" className="day-link" disabled={timerCommandsDisabled}
+            onClick={() => void commands.correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
+          <button type="button" className="button-secondary" disabled={timerCommandsDisabled}
+            onClick={() => void commands.run(stopTimerAction(runningTimer))}>现在停止</button>
+        </div>
+      </section>}
       {commands.timerReadError && <p role="status" className="day-alert">{commands.timerReadError}</p>}
     </div>
     <div className="day-grid" data-has-detail={Boolean(planItem || activity)}>
@@ -127,6 +123,18 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
           </div>
           <div className="day-item-list">{items.map(row => <ReviewPlanRow key={row.item.planItemId}
             row={row} zone={zone} running={runningTimer} select={setSelection} selected={planItem === row.item} />)}</div>
+        </section>}
+        {crossDateSegments.length > 0 && <section className="panel day-plan-card">
+          <div className="day-panel-title"><h2>其他日期安排的实际投入</h2></div>
+          <ul className="day-item-list">
+            {crossDateSegments.map(({ segment, origin }) => <li key={segment.segmentId} className="review-cross-date">
+              <Link to="/day/$date" params={{ date: origin }} className="day-link">
+                {segment.ownerName} · {origin}
+              </Link>
+              <span>{actualTimeLabel(segment, date, zone)}
+                {segment.voided && ' · 已作废'}</span>
+            </li>)}
+          </ul>
         </section>}
         <section className="panel day-plan-card">
           <div className="day-panel-title"><h2 ref={activityHeading} tabIndex={-1}>计划外活动</h2>
@@ -160,67 +168,8 @@ function DayReviewContent({ date, data, error, recheck, readAt, readConfirmation
   </main>;
 }
 
-function confirmationForm({ day, summary, pendingChecks, formalPlan }: DayReviewVO,
-  readConfirmation: () => Promise<DayReviewConfirmationStateVO | undefined>, restoreFocus: () => void): DayForm {
-  const { businessDate, zoneId, relation } = day;
-  let receipt: DayReviewConfirmationVO | undefined;
-  async function verify() {
-    if (!receipt) return false;
-    const current = await readConfirmation();
-    if (receipt.businessDate !== businessDate || current?.firstConfirmedAt !== receipt.confirmedAt) {
-      throw new Error('确认结果还无法读回，请重新核实。');
-    }
-    return true;
-  }
-  const today = relation === 'TODAY';
-  const localEnd = formatLocal(day.endAt, zoneId);
-  const [, month, dayOfMonth] = businessDate.split('-').map(Number);
-  const weekday = displayWeekday(businessDate);
-  const timerCount = pendingChecks.filter(check => check.kind === 'RUNNING_TIMER').length;
-  const inProgressCount = pendingChecks.length - timerCount;
-  const pending = [
-    timerCount > 0 && `${timerCount} 个计时仍在运行`,
-    inProgressCount > 0 && `${inProgressCount} 个计划项仍为进行中`,
-  ].filter(Boolean).join('，');
-  return {
-    title: today ? '确认今日复盘？' : '确认该日复盘？',
-    submitLabel: '确认复盘',
-    confirmationNote: '确认后不可撤销',
-    dialogClassName: 'review-confirmation-dialog',
-    content: <div className="review-confirmation-body">
-      <p>确认只记录这一次的确认时间，不修改任何执行记录。</p>
-      <dl className="draft-decision-summary">
-        <dt>复盘日期</dt>
-        <dd>{month}月{dayOfMonth}日 {weekday} · {today
-          ? `业务日至${localEnd.slice(0, 10) === businessDate ? '' : '次日'} ${localEnd.slice(11)} 结束`
-          : `业务日已于 ${displayBusinessTime(day.endAt, zoneId)} 结束`}</dd>
-      </dl>
-      <dl className="draft-decision-summary">
-        <dt>当前记录</dt>
-        <dd>{(formalPlan || summary.itemsWithRecords > 0) && `计划内 ${duration(summary.plannedActualSeconds)} · `}
-          计划外 {duration(summary.unplannedActualSeconds)} · 总投入 {duration(summary.totalActualSeconds)}</dd>
-      </dl>
-      {pendingChecks.length > 0 && <p className="day-alert">
-        <TriangleAlert size={16} aria-hidden /><span>还有 {pendingChecks.length} 项待核对：{pending}。可以先确认，之后再处理。</span>
-      </p>}
-      <p>{today && '确认只代表当前的记录情况，不表示业务日已结束。'}确认后仍可补录与修正，页面会显示「复盘确认后有更新」。</p>
-    </div>,
-    submit: async (_, key) => {
-      receipt = (await confirmDayReview(businessDate, idempotencyHeaders(key))).data.data;
-      try {
-        await verify();
-      } catch (cause) {
-        throw new TransportError(true, cause, true);
-      }
-    },
-    readResult: verify,
-    refreshAfterConflict: true,
-    restoreFocus,
-  };
-}
-
 function ReviewOverview({ data }: { data: DayReviewVO }) {
-  const { summary, day, formalPlan } = data;
+  const { summary, day, formalPlan, historicalConfirmedAt } = data;
   const hasPlannedActual = formalPlan != null || summary.itemsWithRecords > 0;
   const stats = [
     { label: '计划预计时长', value: summary.plannedMinutes == null ? null : summary.plannedMinutes * 60,
@@ -246,35 +195,16 @@ function ReviewOverview({ data }: { data: DayReviewVO }) {
     {difference && <p className="review-investment-delta">{difference}</p>}
     {summary.unfinishedSince && <small>{summary.unfinishedSegmentCount} 个未结束的执行时段（
       {displayTime(summary.unfinishedSince, day.zoneId)} 起）尚未计入实际投入。</small>}
+    {historicalConfirmedAt && <small>旧版确认记录 · {displayBusinessTime(historicalConfirmedAt, day.zoneId)}</small>}
   </section>;
 }
 
-function ReviewPendingChecks({ checks, zone, timerZone, locate, disabled, correct, stop }: {
-  checks: PendingCheckVO[]; zone: string; timerZone?: string; locate: (item: ReviewSelection) => void;
-  disabled: boolean; correct: (segment: ExecutionSegmentVO) => void; stop: (segment: ExecutionSegmentVO) => void;
-}) {
-  return <section className="review-checks" aria-label="待核对提醒">
-    <TriangleAlert size={16} aria-hidden />
-    <div>
-      <h2>{checks.length} 项待核对</h2>
-      {checks.map(check => <div className="review-check-line" data-kind={check.kind} key={check.kind + check.ownerId}>
-        <p>「{check.ownerName}」{check.kind === 'RUNNING_TIMER'
-          ? `的计时仍在运行，开始于 ${check.segment && timerZone ? displayTime(check.segment.startedAt, timerZone) : '—'}`
-          : <>仍为进行中{check.segment?.endedAt && `，最近执行时段 ${displayRange({
-            startAt: check.segment.startedAt, endAt: check.segment.endedAt,
-          }, zone)}`}</>}</p>
-        {check.kind === 'RUNNING_TIMER' && check.segment ? <div className="day-actions">
-          <button type="button" className="day-link" disabled={disabled}
-            onClick={() => correct(check.segment!)}>修正结束时刻</button>
-          <button type="button" className="button-secondary" disabled={disabled}
-            onClick={() => stop(check.segment!)}>现在停止</button>
-        </div> : <button type="button" className="day-link" onClick={() => locate({ kind: check.ownerType, id: check.ownerId })}>
-          {check.ownerType === 'PLAN_ITEM' ? '定位到计划项' : '定位到计划外活动'}
-        </button>}
-      </div>)}
-      <small>计时不会自动停止，执行状态也不会自动改变。确认复盘不要求先处理这些项。</small>
-    </div>
-  </section>;
+function actualTimeLabel(segment: ExecutionSegmentVO, date: string, zone: string) {
+  const [startDate, startTime] = formatLocal(segment.startedAt, zone).split('T');
+  const start = startDate === date ? startTime : `${startDate} ${startTime}`;
+  if (!segment.endedAt) return `${start}—计时中`;
+  const [endDate, endTime] = formatLocal(segment.endedAt, zone).split('T');
+  return startDate === endDate ? `${start}–${endTime}` : `${startDate} ${startTime}–${endDate} ${endTime}`;
 }
 
 function endDate(instant: string, zone: string) {

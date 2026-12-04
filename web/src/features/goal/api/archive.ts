@@ -9,19 +9,20 @@ import type { PlanningSpaceVO } from '../../setup/types/setup';
 import type { ApiResponse } from '../../../types/api';
 import type { GoalDetail, GoalHeader } from '../types/goal';
 import type { ArchiveAction } from '../types/lifecycle';
+import { readEntityHistory } from '../../audit/api/history';
 import { goalDetailKey } from './goals';
 
 export const archiveVerb = { ARCHIVE: '归档', UNARCHIVE: '取消归档' };
 const undoVerb = { ARCHIVE: '重新归档', UNARCHIVE: '撤销归档' };
 const opposite = { ARCHIVE: 'UNARCHIVE', UNARCHIVE: 'ARCHIVE' } as const;
 
-type Write = { action: ArchiveAction; goal: GoalHeader; undo: boolean; key: string };
+type Write = { action: ArchiveAction; goal: GoalHeader; undo: boolean };
 type Notice = { kind: 'success' | 'info' | 'error'; message: string; detail?: string };
 export type ArchiveEntry =
   | { stage: 'undo'; write: Write; notice: Notice }
   | { stage: 'notice'; write: Write; notice: Notice }
   | { stage: 'sending'; write: Write }
-  | { stage: 'verify' | 'verifying' | 'retry'; write: Write; error: Error; readError?: Error }
+  | { stage: 'verify' | 'verifying'; write: Write; error: Error; readError?: Error }
   | { stage: 'conflict' | 'refreshing'; write: Write; error: ProblemError; readError?: Error };
 
 type Entries = Record<string, ArchiveEntry>;
@@ -64,7 +65,7 @@ export function useGoalArchive() {
     if (notice.kind === 'success') {
       window.setTimeout(() => {
         const latest = query.getQueryData<Entries>(key)?.[id];
-        if (latest?.stage === 'notice' && latest.write.key === write.key) replace(id);
+        if (latest?.stage === 'notice' && latest.write === write) replace(id);
       }, 4_000);
     }
   }
@@ -80,17 +81,17 @@ export function useGoalArchive() {
   function ensureCurrentSpace() {
     const pid = query.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data.pid;
     const current = (query.getQueryData<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(pid))
-      // 新进程尚未核实期间，收到的原进程回执仍归属原规划空间。
+      // 新进程尚未核实期间，收到的原进程响应仍归属原规划空间。
       ?? query.getQueryData<ApiResponse<PlanningSpaceVO>>(planningSpaceProcessQueryKey(workspace?.pid)))?.data.data;
     if (!current || current.database.path !== space || current.status !== 'AVAILABLE') throw new Error('规划空间已更换或不可用。');
   }
 
   function goalPath(goalId: string) { return '/api/goals/' + encodeURIComponent(goalId); }
 
-  async function submit<T>(write: Write, receipt = false) {
+  async function submit(write: Write) {
     const path = goalPath(write.goal.goalId) + '/' + write.action.toLowerCase();
-    return (await request<T>(path + (receipt ? '/result' : ''), {
-      method: 'POST', readOnly: receipt, json: { baseVersion: write.goal.version }, headers: { ...serviceHeaders, 'Idempotency-Key': write.key },
+    return (await request<GoalHeader>(path, {
+      method: 'POST', json: { baseVersion: write.goal.version }, headers: serviceHeaders,
     })).data.data;
   }
 
@@ -136,7 +137,7 @@ export function useGoalArchive() {
     query.setQueryData<GoalDetail>(detailKey, previous =>
       previous && previous.goal.version <= result.version ? { ...previous, goal: result } : previous);
     const name = '「' + result.name + '」';
-    // 回执返回当前目标，后续版本不可作为撤销本次操作的依据。
+    // 只以有明确响应的版本作为撤销依据。
     const currentVersion = query.getQueryData<GoalDetail>(detailKey)?.goal.version ?? result.version;
     if (result.version !== source.version + 1 || currentVersion > result.version ||
         (result.archivedAt !== null) !== (action === 'ARCHIVE')) {
@@ -144,7 +145,7 @@ export function useGoalArchive() {
         detail: undo ? name + '已有更新，已保留较新版本。' : '已读取当前目标。' });
     } else {
       notify(write, { kind: 'success', message: '已' + (undo ? undoVerb[action] : archiveVerb[action]) + name },
-        undo ? undefined : { action: opposite[action], goal: result, undo: true, key: crypto.randomUUID() });
+        undo ? undefined : { action: opposite[action], goal: result, undo: true });
     }
     await refreshViews(id);
     return true;
@@ -155,21 +156,25 @@ export function useGoalArchive() {
     replace(id, { stage: 'verifying', write, error });
     try {
       await confirmSpace();
-      const result = await submit<GoalHeader | null>(write, true);
-      if (result) return await settle(write, result);
       const latest = await readGoal(id);
-      if (latest.goal.version !== write.goal.version) {
-        cacheDetail(latest);
-        notify(write, { kind: 'error', message: write.undo ? '撤销已失效' : '归档状态已更新',
-          detail: '「' + latest.goal.name + '」已有其他变更，此请求尚未生效。' });
-        await refreshViews(id);
-        return true;
-      }
-      replace(id, { stage: 'retry', write, error });
+      cacheDetail(latest);
+      const archived = latest.goal.archivedAt !== null;
+      const reached = archived === (write.action === 'ARCHIVE');
+      const status = archived ? '已归档' : '未归档';
+      const later = latest.goal.version > write.goal.version ? '，版本 ' + latest.goal.version : '';
+      const history = await readEntityHistory('GOAL', id);
+      ensureCurrentSpace();
+      const change = history.items.find(row => row.changes.some(field => field.subject.id === id && field.field === 'ARCHIVED'));
+      const source = change ? '。最近可见的归档变更来自 ' + change.channel : '';
+      notify(write, { kind: 'info', message: '归档结果待核实',
+        detail: '「' + latest.goal.name + '」当前' + status + later + source + '。'
+          + (reached ? '当前状态已符合目标。' : '若仍需调整，请按最新状态重新操作。') + '原请求结果仍待核实。' });
+      await refreshViews(id);
+      return true;
     } catch (failure) {
-      if (failure instanceof ProblemError && [404, 410, 422].includes(failure.status)) {
-        notify(write, { kind: 'error', message: write.undo ? '撤销已失效' : failure.message,
-          detail: '目标「' + write.goal.name + '」' });
+      if (failure instanceof ProblemError && [404, 410].includes(failure.status)) {
+        notify(write, { kind: 'error', message: failure.status === 410 ? '目标已有删除记录' : '当前查不到目标',
+          detail: '目标「' + write.goal.name + '」的原归档请求结果仍待核实。' });
         await refreshViews(id);
         return true;
       }
@@ -184,7 +189,7 @@ export function useGoalArchive() {
     replace(id, { stage: 'sending', write });
     try {
       await confirmSpace();
-      return await settle(write, await submit<GoalHeader>(write));
+      return await settle(write, await submit(write));
     } catch (failure) {
       if (failure instanceof TransportError && failure.uncertain) return verify(write, failure);
       if (failure instanceof TransportError ||
@@ -211,13 +216,13 @@ export function useGoalArchive() {
     entries, ready,
     start(goal: GoalHeader, action: ArchiveAction) {
       if (!ready || archivePending(query.getQueryData<Entries>(key)?.[goal.goalId])) return;
-      void run({ goal, action, undo: false, key: crypto.randomUUID() });
+      void run({ goal, action, undo: false });
     },
     execute(entry: ArchiveEntry) {
-      return ready && (entry.stage === 'undo' || entry.stage === 'retry') && isCurrent(entry)
+      return ready && entry.stage === 'undo' && isCurrent(entry)
         ? run(entry.write) : Promise.resolve(false);
     },
-    verify(entry: Extract<ArchiveEntry, { stage: 'verify' | 'verifying' | 'retry' }>) {
+    verify(entry: Extract<ArchiveEntry, { stage: 'verify' | 'verifying' }>) {
       return ready && entry.stage === 'verify' && isCurrent(entry)
         ? verify(entry.write, entry.error) : Promise.resolve(false);
     },

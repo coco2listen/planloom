@@ -26,18 +26,16 @@ public interface GoalCompletionService {
      *
      * @param id 目标标识
      * @param request 目标版本和已确认的预览依据
-     * @param key 幂等键
      * @return 写入后的目标信息
      */
-    public GoalHeaderVO complete(long id, PreviewedActionDTO request, String key);
+    public GoalHeaderVO complete(long id, PreviewedActionDTO request);
 
     /**
      * 撤销目标完成并恢复受本次完成影响的阶段。
      *
      * @param id 目标标识
      * @param request 当前目标版本
-     * @param key 幂等键
      * @return 写入后的目标信息
      */
-    public GoalHeaderVO undo(long id, VersionedActionDTO request, String key);
+    public GoalHeaderVO undo(long id, VersionedActionDTO request);
 }

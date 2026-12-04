@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { withFixtureGoal } from './goal-detail-fixture'
 import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test'
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan'
 import type { TaskDetail } from '../src/features/task/types/task'
-import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
+import { fixtureWriteHeaders, prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence } from './visual-evidence'
 
 const date = '2026-11-16'
@@ -26,7 +26,7 @@ async function session(page: Page, service: {
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function send(method: string, path: string, data?: object, bearer = false) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': randomUUID() },
+      method, data, headers: await fixtureWriteHeaders(page.request, service.url + '/api' + path, method, bearer ? mcp : web),
     })
     return { status: response.status(), body: await response.json() }
   }
@@ -35,10 +35,11 @@ async function session(page: Page, service: {
     if (response.status >= 400) throw new Error(JSON.stringify({ method, path, ...response }))
     return response.body.data
   }
+  const ownedTask = withFixtureGoal(page, service)
   async function task(name: string) {
-    const row = await read<{ taskId: string; version: number }>('POST', '/tasks', {
+    const row = await read<{ taskId: string; version: number }>('POST', '/tasks', await ownedTask({
       name, needsReview: true, executionScope: scope, completionCriteria: criteria,
-    }, true)
+    }), true)
     const path = '/tasks/' + row.taskId
     const { previewBasis } = await read<{ previewBasis: string }>('POST', path + '/complete/preview', { baseVersion: row.version })
     await read('POST', path + '/complete', { baseVersion: row.version, previewBasis })
@@ -75,7 +76,7 @@ test('计划外活动的复习关联验证原任务、轮次、版本和清除�
   const attempts = {
     unlinked: outcome(await send('POST', activityPath, { ...data, review: original.review })),
     wrongTask: outcome(await send('POST', activityPath, { ...data, taskId: other.id, review: original.review })),
-    outOfRange: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 6 } })),
+    outOfRange: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 0 } })),
     undefinedRound: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 2 } })),
     mcp: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: original.review }, true)),
   }

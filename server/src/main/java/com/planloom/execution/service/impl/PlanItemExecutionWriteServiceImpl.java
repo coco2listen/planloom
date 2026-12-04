@@ -1,8 +1,7 @@
 package com.planloom.execution.service.impl;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
-import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.model.dto.PreviewedActionDTO;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
@@ -13,14 +12,12 @@ import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
 import com.planloom.execution.service.ExecutionService;
-import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.execution.service.PlanItemExecutionWriteService;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
 import com.planloom.task.service.TaskCompletionService;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(rollbackFor = RuntimeException.class)
 public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWriteService {
-    private static final String COMPLETE = ExecutionWriteOperation.COMPLETE_PLAN_ITEM_WITH_TASK.operationId();
+    private static final String COMPLETE = "completePlanItemWithTask";
 
     private final ExecutionService execution;
     private final TaskCompletionService taskCompletion;
@@ -43,45 +40,38 @@ public class PlanItemExecutionWriteServiceImpl implements PlanItemExecutionWrite
     private final DayPlanService plans;
 
     @Override
-    public DayPlanItemVO updateNote(long id, String key, UpdatePlanItemExecutionDTO request) {
+    public DayPlanItemVO updateNote(long id, UpdatePlanItemExecutionDTO request) {
         Instant now = clock.instant();
-        execution.updatePlanItemExecution(id, key, request, now);
+        execution.updatePlanItemExecution(id, request, now);
         return plans.item(id, false, now);
     }
 
     @Override
-    public Receipt<DayPlanItemVO> updateDisposition(long id, String key, UpdateDispositionDTO request) {
+    public OperationResult<DayPlanItemVO> updateDisposition(long id, UpdateDispositionDTO request) {
         Instant now = clock.instant();
-        long operationId = execution.updatePlanItemDisposition(id, key, request, now);
-        return new Receipt<>(operationId, plans.itemForMcpReceipt(id, now));
+        long operationId = execution.updatePlanItemDisposition(id, request, now);
+        return new OperationResult<>(operationId, plans.item(id, true, now));
     }
 
     @Override
-    public DayPlanItemVO updateStatus(long id, String key, UpdateExecutionStatusDTO request) {
-        execution.updatePlanItemStatus(id, key, request);
+    public DayPlanItemVO updateStatus(long id, UpdateExecutionStatusDTO request) {
+        execution.updatePlanItemStatus(id, request);
         return plans.item(id);
     }
 
     @Override
-    public PlanItemTaskCompletionVO completeWithTask(long id, String key, CompletePlanItemWithTaskDTO request) {
+    public PlanItemTaskCompletionVO completeWithTask(long id, CompletePlanItemWithTaskDTO request) {
         Instant now = clock.instant();
-        Replay<PlanItemTaskCompletionVO> saved = audit.replay(key, COMPLETE, false, request, id,
-            row -> new PlanItemTaskCompletionVO(plans.item(id), taskCompletion.replay(row.operationId(), now)));
-        if (saved != null) {
-            return saved.body();
-        }
         long operation = audit.operation(COMPLETE, false, now);
         long taskId = execution.completeLinkedTaskItem(id, request, operation, now);
         PreviewedActionDTO taskInput = new PreviewedActionDTO(request.taskBaseVersion(), request.taskPreviewBasis());
         TaskCompletionResultVO completed = taskCompletion.completeLinked(taskId, taskInput, operation, now);
-        audit.record(key, COMPLETE, false, request, id, HttpStatus.OK.value(), "PLAN_ITEM_EXECUTION", id, operation,
-            now);
         return new PlanItemTaskCompletionVO(plans.item(id), completed);
     }
 
     @Override
-    public DayPlanItemVO setNoteVoided(long id, String key, VersionedActionDTO request, boolean voided) {
-        execution.setPlanItemNoteVoided(id, key, request, voided);
+    public DayPlanItemVO setNoteVoided(long id, VersionedActionDTO request, boolean voided) {
+        execution.setPlanItemNoteVoided(id, request, voided);
         return plans.item(id);
     }
 }

@@ -15,15 +15,18 @@
     ]
   },
   "review": {
-    "confirmedAt": "2026-11-20T19:57:00Z",
-    "first": "2026-11-20T19:57:00Z",
-    "repeated": [
-      409,
-      "DAY_REVIEW_ALREADY_CONFIRMED"
+    "seconds": [
+      {
+        "count": 1,
+        "seconds": 120
+      },
+      {
+        "count": 1,
+        "seconds": null
+      }
     ],
-    "unchanged": true,
     "running": true,
-    "mcpRead": "2026-11-20T19:57:00Z"
+    "mcpRead": true
   },
   "crossDay": {
     "reminder": true,
@@ -44,7 +47,6 @@
         "seconds": 600
       }
     ],
-    "firstConfirmedAt": "2026-11-20T19:57:00Z",
     "plannedActual": [
       120,
       720,

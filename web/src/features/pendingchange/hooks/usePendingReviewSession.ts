@@ -1,23 +1,25 @@
 import { useRef, useState } from 'react';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { usePendingChangeReview } from '../api/pending-changes';
 import type { PendingChange, PendingChangeAction } from '../types/pending-change';
 
 type Operation = PendingChangeAction | 'READ';
 
 export function usePendingReviewSession<T extends PendingChange>(id: string, {
-  readOnly, onResult, beforeSubmit, captureFocus, readResolvedConflict,
+  readOnly, onResult, beforeSubmit, captureFocus, readResolvedConflict, beforeAcceptRead, onRejected,
 }: {
   readOnly?: boolean;
   onResult: (result: T, operation: Operation, hadFocus: boolean) => void;
   beforeSubmit?: () => void;
+  onRejected?: () => void;
+  beforeAcceptRead?: (result: T, workspace: string) => Promise<void>;
   captureFocus?: () => boolean;
   readResolvedConflict?: boolean;
 }) {
   const api = usePendingChangeReview<T>(id);
-  const key = useIdempotencyKey();
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
   const disconnected = useServiceUnavailable();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState<Operation>();
@@ -35,7 +37,15 @@ export function usePendingReviewSession<T extends PendingChange>(id: string, {
 
   async function readResult(hadFocus: boolean) {
     try {
-      accept(await api.read(), 'READ', hadFocus);
+      if (!workspace.current || getWorkspaceAdmission().workspace?.path !== workspace.current) {
+        throw new Error('请切回原规划空间后重新读取。');
+      }
+      const expectedWorkspace = workspace.current;
+      const result = await api.read();
+      if (getWorkspaceAdmission().workspace?.path !== expectedWorkspace) throw new Error('请切回原规划空间后重新读取。');
+      await beforeAcceptRead?.(result, expectedWorkspace);
+      if (getWorkspaceAdmission().workspace?.path !== workspace.current) throw new Error('请切回原规划空间后重新读取。');
+      accept(result, 'READ', hadFocus);
     } catch (failure) {
       setReadFailed(true);
       setError((previous: unknown) => previous instanceof TransportError && previous.uncertain ? previous : failure);
@@ -50,14 +60,14 @@ export function usePendingReviewSession<T extends PendingChange>(id: string, {
     setError(undefined);
     beforeSubmit?.();
     try {
-      const { headers } = key.headers([operation, reason]);
-      accept(await api.review(operation, reason, headers), operation, hadFocus);
-      key.clear();
+      workspace.current = getWorkspaceAdmission().workspace?.path;
+      accept(await api.review(operation, reason), operation, hadFocus);
     } catch (failure) {
       if (readResolvedConflict && failure instanceof ProblemError && failure.problem.code === 'PENDING_CHANGE_RESOLVED') {
         await readResult(hadFocus);
       } else {
         setError(failure);
+        if (!(failure instanceof TransportError && failure.uncertain)) onRejected?.();
         if (!readResolvedConflict && failure instanceof ProblemError && failure.problem.status === 409) api.refresh();
       }
     } finally {

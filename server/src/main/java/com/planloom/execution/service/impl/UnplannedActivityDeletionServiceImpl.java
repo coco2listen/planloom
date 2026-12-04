@@ -61,11 +61,8 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void delete(long id, long baseVersion, String previewBasis, String key) {
+    public void delete(long id, long baseVersion, String previewBasis) {
         List<Object> request = List.of(baseVersion, previewBasis);
-        if (audit.replay(key, OPERATION, false, request, id, saved -> null) != null) {
-            return;
-        }
         UnplannedActivity activity = load(id);
         if (activity.getVersion() != baseVersion) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "活动版本已变化",
@@ -99,7 +96,6 @@ public class UnplannedActivityDeletionServiceImpl implements UnplannedActivityDe
         activities.deleteById(id);
         audit.recordDeletion(operation, RESOURCE, id, null, now);
         audit.recordExecutionDeletionDay(operation, ownerDate);
-        audit.record(key, OPERATION, false, request, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
     }
 
     private Impact inspect(UnplannedActivity activity) {

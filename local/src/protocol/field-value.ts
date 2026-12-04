@@ -1,14 +1,19 @@
 import { z } from "zod/v4";
-import { date, reference, text, timeRange, timestamp } from "./primitives.js";
+import { noteContent, stageText, taskNoteKind } from "./notes.js";
+import { date, id, reference, text, timeRange, timestamp } from "./primitives.js";
 
 const flag = z.boolean();
-const round = z.int().positive().max(5);
+const round = z.int32().positive();
 export const disposition = z.looseObject({
   kind: z.enum(["CONTINUE", "DEFER", "PAUSE", "CANCEL"]), notBeforeDate: date.nullable(),
 });
 
 export const fieldValue = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("TEXT"), text }),
+  z.looseObject({
+    type: z.literal("TASK_NOTE"),
+    taskNote: z.object({ stageName: stageText.nullable(), kind: taskNoteKind, content: noteContent }),
+  }),
   z.looseObject({ type: z.literal("INTEGER"), integer: z.int() }),
   z.looseObject({ type: z.literal("BOOLEAN"), boolean: flag }),
   z.looseObject({ type: z.literal("DATE"), date }),
@@ -51,7 +56,7 @@ export const fieldValue = z.discriminatedUnion("type", [
   }),
   z.looseObject({
     type: z.literal("REVIEW_PASS"), reviewPass: z.looseObject({
-      roundNo: round, completionBusinessDate: date, carrier: reference,
+      roundNo: round, completionBusinessDate: date, carrier: reference, confirmedOperationId: id.optional(),
     }),
   }),
 ]).nullable();

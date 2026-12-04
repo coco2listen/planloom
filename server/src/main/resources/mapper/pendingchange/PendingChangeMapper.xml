@@ -72,6 +72,35 @@
         DELETE FROM pending_change WHERE id = #{id} AND status != 'PENDING'
     </delete>
 
+    <update id="redactRouteTask">
+        WITH matched AS MATERIALIZED (
+          SELECT p.id, r.fullkey AS preview_path,
+            (SELECT CASE
+              WHEN CAST(json_extract(e.value, '$.updateTaskScope.taskId') AS INTEGER) = #{taskId}
+                THEN e.fullkey || '.updateTaskScope'
+              WHEN json_extract(e.value, '$.addTask.clientRef') = (
+                SELECT reserved.key FROM json_each(p.payload, '$.taskIds') reserved WHERE reserved.value = #{taskId}
+              ) THEN e.fullkey || '.addTask'
+            END FROM json_each(p.payload, '$.edits') e
+              WHERE CAST(json_extract(e.value, '$.updateTaskScope.taskId') AS INTEGER) = #{taskId}
+                OR json_extract(e.value, '$.addTask.clientRef') = (
+                  SELECT reserved.key FROM json_each(p.payload, '$.taskIds') reserved WHERE reserved.value = #{taskId}
+                )
+            ) AS input_path
+          FROM pending_change p, json_each(p.preview, '$.routeChange.taskEdits') r
+          WHERE p.change_type = 'ROUTE_CHANGE' AND p.status != 'PENDING'
+            AND CAST(json_extract(r.value, '$.task.id') AS INTEGER) = #{taskId}
+        )
+        UPDATE pending_change AS p
+        SET preview = json_set(p.preview, matched.preview_path || '.task.name', NULL,
+          matched.preview_path || '.scopeBefore', NULL, matched.preview_path || '.scopeAfter', NULL,
+          matched.preview_path || '.criteriaBefore', NULL, matched.preview_path || '.criteriaAfter', NULL),
+          payload = CASE WHEN matched.input_path IS NULL THEN p.payload ELSE
+            json_remove(p.payload, matched.input_path || '.name', matched.input_path || '.executionScope',
+              matched.input_path || '.completionCriteria') END
+        FROM matched WHERE matched.id = p.id
+    </update>
+
     <!-- 先从待确认提议展开被引用对象。路线的完整模拟结果包含无关阶段，仅实际编辑和后继影响构成引用。 -->
     <sql id="pendingReferences">
         WITH refs(id, object_key) AS (
@@ -83,7 +112,7 @@
           FROM pending_change p, json_each(p.preview, '$.routeChange') branch,
             json_tree(CASE WHEN branch.type = 'array' THEN branch.value END) r
           WHERE p.status = 'PENDING' AND p.change_type = 'ROUTE_CHANGE' AND r.type = 'object'
-            AND (branch.fullkey LIKE '$.routeChange.edits' OR branch.fullkey LIKE '$.routeChange.successorImpacts')
+            AND (branch.fullkey IN ('$.routeChange.edits', '$.routeChange.successorImpacts', '$.routeChange.taskEdits'))
         ), targets AS MATERIALIZED (
           SELECT key AS position, value AS object_key FROM json_each(#{keys})
         )
@@ -103,7 +132,8 @@
     <sql id="routeReferences">
         EXISTS (SELECT 1 FROM json_tree(p.preview, '$.routeChange') r
           WHERE p.change_type = 'ROUTE_CHANGE' AND r.type = 'object'
-            AND (r.fullkey LIKE '$.routeChange.edits[%' OR r.fullkey LIKE '$.routeChange.successorImpacts[%')
+            AND (r.fullkey LIKE '$.routeChange.edits[%' OR r.fullkey LIKE '$.routeChange.successorImpacts[%'
+              OR r.fullkey LIKE '$.routeChange.taskEdits[%')
             AND (json_extract(r.value, '$.type') || ':' || json_extract(r.value, '$.id')) = ${objectKey})
     </sql>
 

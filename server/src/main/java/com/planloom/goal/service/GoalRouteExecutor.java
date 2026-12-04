@@ -2,6 +2,12 @@ package com.planloom.goal.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+import com.planloom.goal.model.dto.RouteEditDTO.AddTaskDTO;
+import com.planloom.goal.model.dto.RouteEditDTO.CancelTaskDTO;
+import com.planloom.goal.model.dto.RouteEditDTO.UpdateTaskScopeDTO;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.RefTargetType;
@@ -32,6 +38,7 @@ import com.planloom.goal.model.vo.RouteChangePreviewVO.Kind;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.ProposalVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.RouteEditPreviewVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.RoutePhaseVO;
+import com.planloom.goal.model.vo.RouteChangePreviewVO.RouteTaskEditVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.SuccessorImpactVO;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
@@ -76,6 +83,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
     private final RoutePreviewReferences references;
     private final GoalChangeSupport support;
     private final TaskRouteAttributionService taskAttributions;
+    private final GoalRouteTaskEdits taskEdits;
     private final AuditService audit;
     private final IdentifierGenerator ids;
 
@@ -112,6 +120,7 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
      */
     public Route reserve(List<RouteEditDTO> edits) {
         SortedMap<String, Long> allocated = new TreeMap<>();
+        SortedMap<String, Long> taskIds = new TreeMap<>();
         for (RouteEditDTO edit : edits) {
             if (edit instanceof AddPhaseDTO add) {
                 String ref = add.addPhase().clientRef();
@@ -120,12 +129,29 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
                 }
                 allocated.put(ref, ids.nextId(ref).longValue());
             }
+            if (edit instanceof AddTaskDTO add) {
+                String ref = add.addTask().clientRef();
+                if (taskIds.containsKey(ref)) {
+                    throw GoalChangeSupport.invalidReference("新增任务引用重复：" + ref);
+                }
+                taskIds.put(ref, ids.nextId(ref).longValue());
+            }
         }
-        return new Route(edits, allocated);
+        return new Route(edits, allocated, taskIds);
     }
 
     @Override
     public Prepared<ProposalVO> prepare(Long targetId, Route route, Instant now) {
+        return prepare(targetId, route, now, false);
+    }
+
+    @Override
+    public Prepared<ProposalVO> prepareForReview(Long targetId, Route route, Instant now, long pendingId,
+        ProposalVO original) {
+        return prepare(targetId, route, now, true);
+    }
+
+    private Prepared<ProposalVO> prepare(Long targetId, Route route, Instant now, boolean reviewing) {
         Goal goal = support.requireGoal(targetId);
         if (goal.status() == Goal.Status.COMPLETED) {
             throw GoalChangeSupport.goalConflict(goal);
@@ -133,7 +159,13 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         Plan plan = new Plan(goal, route);
         plan.readEdits();
         plan.checkFinalGraph();
-        List<RouteEditPreviewVO> edits = route.edits().stream().map(plan::previewEdit).toList();
+        GoalRouteTaskEdits.Prepared taskChanges = taskEdits.prepare(goal, route.edits(), route.taskIds(), plan.versions,
+            now, reviewing);
+        if (goal.status() == Goal.Status.CANCELLED && !taskChanges.previews().isEmpty()) {
+            throw GoalChangeSupport.goalConflict(goal);
+        }
+        List<RouteEditPreviewVO> edits = route.edits().stream().filter(GoalRouteExecutor::phaseEdit)
+            .map(plan::previewEdit).toList();
         List<SuccessorImpactVO> successors = plan.successors();
         List<RoutePhaseVO> resulting = plan.phases.values().stream().map(phase -> new RoutePhaseVO(phaseRef(phase),
             plan.cancelled.contains(phase.id()) ? Phase.Status.CANCELLED : phase.status(),
@@ -150,15 +182,40 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
         List<PhaseAlignment> alignments = plan.alignment.values().stream().flatMap(List::stream).toList();
         alignments.forEach(item -> plan.versions.put("TASK:" + item.taskId(), item.taskVersion()));
         List<RouteConditionFact> conditionFacts = plan.conditionFacts();
-        String basis = audit.previewBasis(type().name(),
-            List.of(route, plan.versions, phaseFacts, plan.edges.stream().sorted(EDGE_ORDER).toList(),
-                conditionFacts, affected, alignments));
+        List<Object> basisFacts = new ArrayList<>(List.of(route, plan.versions, phaseFacts,
+            plan.edges.stream().sorted(EDGE_ORDER).toList(), conditionFacts, affected, alignments));
+        Set<Long> affectedTasks = new HashSet<>(affected);
+        if (!taskChanges.previews().isEmpty()) {
+            basisFacts.add(taskChanges.previews().stream().map(edit -> List.of(edit.kind(), edit.task().id(),
+                edit.affectedGoals().stream().map(PreviewRefVO::id).toList(),
+                edit.dependentTasks().stream().map(PreviewRefVO::id).toList())).toList());
+            List<List<Object>> descendantFacts = new ArrayList<>();
+            for (RouteTaskEditVO edit : taskChanges.previews()) {
+                affectedTasks.add(GoalChangeSupport.id(edit.task().id()));
+                if (!edit.blockedDescendants().isEmpty()) {
+                    List<String> descendants = edit.blockedDescendants().stream().map(PreviewRefVO::id).toList();
+                    descendants.forEach(id -> affectedTasks.add(GoalChangeSupport.id(id)));
+                    descendantFacts.add(List.of(edit.task().id(), descendants));
+                }
+            }
+            if (!descendantFacts.isEmpty()) {
+                basisFacts.add(descendantFacts);
+            }
+        }
+        String basis = audit.previewBasis(type().name(), basisFacts);
         ProposalVO preview = new ProposalVO(new RouteChangePreviewVO(basis, edits, successors, resulting,
-            affected.size()));
+            affectedTasks.size(), taskChanges.previews()));
         return new Prepared<>(preview, plan.versions, null, null, operation -> {
-            plan.apply(operation, now.toEpochMilli());
+            if (!edits.isEmpty()) {
+                plan.apply(operation, now.toEpochMilli());
+            }
+            taskChanges.apply().accept(operation);
             return targetId;
         });
+    }
+
+    private static boolean phaseEdit(RouteEditDTO edit) {
+        return !(edit instanceof AddTaskDTO || edit instanceof UpdateTaskScopeDTO || edit instanceof CancelTaskDTO);
     }
 
     private final class Plan {
@@ -422,6 +479,9 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
                         null, null, null, null, null, oldPreview(milestone.id()),
                         conditions(replace.replaceMilestoneConditions().conditions()));
                 }
+                case AddTaskDTO ignored -> throw new IllegalArgumentException("任务编辑有独立预览");
+                case UpdateTaskScopeDTO ignored -> throw new IllegalArgumentException("任务编辑有独立预览");
+                case CancelTaskDTO ignored -> throw new IllegalArgumentException("任务编辑有独立预览");
                 case MoveMilestoneDTO move -> {
                     Milestone milestone = milestones.get(GoalChangeSupport.id(move.moveMilestone().milestoneId()));
                     yield new RouteEditPreviewVO(Kind.MOVE_MILESTONE, null, milestoneRef(milestone), null, null, null,
@@ -563,7 +623,11 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
      * @author silas
      * @since 2026-11-20
      */
-    public record Route(List<RouteEditDTO> edits, Map<String, Long> phaseIds) {
+    public record Route(List<RouteEditDTO> edits, Map<String, Long> phaseIds,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.SET) Map<String, Long> taskIds) {
+        public Route {
+            taskIds = taskIds == null ? Map.of() : taskIds;
+        }
     }
 
     private record PhaseFact(long id, Phase.Status status, boolean skipped) {

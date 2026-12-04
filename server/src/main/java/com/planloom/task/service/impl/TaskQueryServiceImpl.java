@@ -1,6 +1,5 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import com.planloom.audit.model.enums.HistoryEntityType;
 import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
@@ -11,7 +10,6 @@ import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
 import com.planloom.execution.converter.QuickFeedbackConverter;
 import com.planloom.execution.model.vo.DispositionVO;
-import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
 import com.planloom.common.model.enums.TimeRange;
@@ -77,7 +75,11 @@ import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.vo.TaskListAttributionVO;
 import com.planloom.task.model.vo.TaskListItemVO;
+import com.planloom.task.model.vo.TaskPlanningScopeVO;
 import com.planloom.task.model.vo.TaskListVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactVO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
@@ -125,7 +127,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
-    private final ReadSnapshotCache<TaskListQueryDTO, TaskListVO> recent;
     private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
     private final AttributionCorrectionMapper corrections;
@@ -161,7 +162,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
             instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root),
             dueHint(task.status(), task.dueDate(), today),
-            TaskField.lockedAt(task.status()), List.copyOf(available), restrictions);
+            TaskField.lockedAt(task.status()), List.copyOf(available), restrictions, task.waitingFor());
     }
 
     @Override
@@ -184,13 +185,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
         TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
         List<RecentExecutionRow> history = recent.rows();
-        EstimatedProgressVO estimate = recent.latestProgress() == null ? null
-            : new EstimatedProgressVO(recent.latestProgress(), recent.latestProgressDate());
         return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
             new SubtaskCountsVO(done, total),
             scheduling.predecessors(), scheduling.successors(), scheduling.attributions(), path.size() > 1,
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
-                seconds(subtreeMillis), estimate),
+                seconds(subtreeMillis)),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
                 repetition.sequences(taskId, today, !mcp)),
             recentExecutionDays(history), recent.total(),
@@ -208,6 +207,20 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         TaskExecutionFacts.HistoryPage page = executionFacts.page(task, boundary, limit);
         return new TaskExecutionHistoryPageVO(recentExecutionDays(page.rows()), page.total(),
             historyCursor(taskId, page.nextBefore()));
+    }
+
+    @Override
+    public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query) {
+        Task task = tasks.selectActiveById(taskId);
+        if (task == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        TaskExecutionFacts.SearchPage page = executionFacts.search(task, query);
+        List<TaskExecutionFactVO> items = page.rows().stream().map(row -> new TaskExecutionFactVO(
+            row.businessDate(), row.kind(), Long.toString(row.id()), row.title(), row.executionStatus(),
+            seconds(row.durationMillis()), executionSegments(row), row.executionPosition(), row.issue(),
+            row.note(), row.noteVoided())).toList();
+        return new TaskExecutionFactsPageVO(items, page.total(), page.nextCursor());
     }
 
     private static String historyCursor(long taskId, LocalDate date) {
@@ -267,20 +280,26 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             : new TimeRange(at(row.plannedStartAt(), zone), at(row.plannedEndAt(), zone));
         return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
             seconds(row.durationMillis()), row.estimatedProgress(),
-            row.segments().stream()
-                .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
-                    row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
-                    at(segment.getEndedAt(), zone), id,
-                    row.title(),
-                    row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
-                    segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
-                    segment.getVersion(), null, false))
-                .toList(),
+            executionSegments(row),
             row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
             row.executionPosition(), row.issue(),
             row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
             row.note(), row.reviewRound(),
             row.reviewPassConfirmedAt() == null ? null : Instant.ofEpochMilli(row.reviewPassConfirmedAt()));
+    }
+
+    private static List<ExecutionSegmentVO> executionSegments(RecentExecutionRow row) {
+        String id = Long.toString(row.id());
+        ZoneId zone = ZoneId.of(row.zoneId());
+        return row.segments().stream()
+            .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
+                row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
+                at(segment.getEndedAt(), zone), id,
+                row.title(),
+                row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
+                segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
+                segment.getVersion(), null, false))
+            .toList();
     }
 
     private static OffsetDateTime at(Long millis, ZoneId zone) {
@@ -299,10 +318,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private SchedulingFacts scheduling(List<Task> path) {
         Task task = path.getFirst();
         boolean blockedAncestor = path.stream().skip(1)
-            .anyMatch(row -> row.status() == TaskStatus.PAUSED || row.status() == TaskStatus.CANCELLED);
+            .anyMatch(TaskQueryServiceImpl::blocksDescendant);
         HierarchyRow hierarchy = new HierarchyRow(task.id(), path.getLast().id(), blockedAncestor);
-        List<TaskGoalLink> attributions = links.selectList(Wrappers.<TaskGoalLink>query()
-            .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
+        List<TaskGoalLink> attributions = currentLinks(hierarchy.rootId());
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
         List<DependencyRow> related = tasks.related(task.id(), false);
@@ -312,6 +330,37 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             attributions.stream().map(link -> detailAttribution(link, refs)).toList(), predecessors,
             related.stream().filter(row -> !row.predecessor())
                 .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
+    }
+
+    @Override
+    public RouteTaskFacts routeTask(long taskId, boolean cancellation) {
+        List<Task> path = requirePath(taskId);
+        Task task = path.getFirst();
+        Task root = path.getLast();
+        Task parent = path.size() > 1 ? path.get(1) : null;
+        List<TaskGoalLink> attributions = currentLinks(root.id());
+        Map<Long, PreviewRefVO> goals = goalReferences.previewReferences(ids(attributions, TaskGoalLink::goalId));
+        List<PreviewRefVO> affectedGoals = attributions.stream().map(link -> goals.get(link.goalId())).toList();
+        List<PreviewRefVO> dependentTasks = cancellation ? tasks.related(taskId, false).stream()
+            .filter(row -> !row.predecessor()).map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
+            : List.of();
+        List<PreviewRefVO> blockedDescendants = cancellation
+            && path.stream().noneMatch(TaskQueryServiceImpl::blocksDescendant)
+                ? tasks.todoDescendantsWithoutBlockedBranch(taskId).stream()
+                    .map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
+                : List.of();
+        boolean cancellable = task.archivedAt() == null && TaskAction.CANCEL.transitionFrom(task.status()) != null;
+        return new RouteTaskFacts(taskRef(task), taskRef(parent), task.version(), root.id(), root.version(),
+            cancellable, task.executionScope(), task.completionCriteria(), affectedGoals, dependentTasks,
+            blockedDescendants);
+    }
+
+    private List<TaskGoalLink> currentLinks(long rootId) {
+        return links.selectList(Wrappers.<TaskGoalLink>query().eq("task_id", rootId).orderByAsc("id"));
+    }
+
+    private static boolean blocksDescendant(Task task) {
+        return task.status() == TaskStatus.PAUSED || task.status() == TaskStatus.CANCELLED;
     }
 
     @Override
@@ -395,14 +444,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             if (task.deletedAt() != null) {
                 PreviewRefVO removed =
                     new PreviewRefVO(RefTargetType.TASK, Long.toString(task.id()), task.name(), true);
-                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(),
-                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()));
+                SchedulabilityVO deleted = new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of());
+                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(), deleted, deleted);
             }
             HierarchyRow hierarchy = facts.hierarchy().get(task.id());
             List<NotSchedulableReason> blockers = new ArrayList<>();
-            if (task.status() != TaskStatus.COMPLETED) {
-                blockers.add(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
-            }
             if (hierarchy.blockedAncestor()) {
                 blockers.add(NotSchedulableReason.ANCESTOR_PAUSED_OR_CANCELLED);
             }
@@ -411,11 +457,21 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 && attributions.stream().noneMatch(link -> isReviewPath(link, facts.references()))) {
                 blockers.add(NotSchedulableReason.NO_ACTIVE_ATTRIBUTION_PATH);
             }
-            SchedulabilityVO schedulability = new SchedulabilityVO(blockers.isEmpty()
-                ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
+            List<NotSchedulableReason> legacyBlockers = new ArrayList<>(blockers);
+            if (task.status() != TaskStatus.COMPLETED) {
+                legacyBlockers.addFirst(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
+            if (task.status() == TaskStatus.CANCELLED || task.status() == TaskStatus.PAUSED) {
+                blockers.addFirst(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
             return new ReviewTaskFacts(ref(RefTargetType.TASK, task.id(), task.name()), task.executionScope(),
-                task.completionCriteria(), schedulability);
+                task.completionCriteria(), reviewSchedulability(legacyBlockers), reviewSchedulability(blockers));
         }));
+    }
+
+    private static SchedulabilityVO reviewSchedulability(List<NotSchedulableReason> blockers) {
+        return new SchedulabilityVO(blockers.isEmpty()
+            ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
     }
 
     private static boolean isReviewPath(TaskGoalLink link, References refs) {
@@ -546,20 +602,18 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     private boolean hasBusinessHistory(long taskId) {
         return tasks.hasTaskRelations(taskId) || tasks.hasEvidenceOrReview(taskId)
-            || corrections.selectOne(Wrappers.<AttributionCorrection>query()
-                .select("id").eq("task_id", taskId).last("LIMIT 1")) != null
-            || planVersionItems.selectOne(Wrappers.<PlanVersionItem>query()
-                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")) != null
-            || tasks.hasUnplannedActivity(taskId);
+            || !corrections.selectObjs(Wrappers.<AttributionCorrection>query()
+                .select("id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
+            || !planVersionItems.selectObjs(Wrappers.<PlanVersionItem>query()
+                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
+            || tasks.hasUnplannedActivityOrItemProcessing(taskId);
     }
 
     @Override
     public TaskListVO list(TaskListQueryDTO filters) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        return recent.read(today, filters,
-            view -> view.items().stream().noneMatch(row -> row.liveActualSeconds() != null),
-            () -> list(filters, today, now));
+        return list(filters, today, now);
     }
 
     private TaskListVO list(TaskListQueryDTO filters, LocalDate today, Instant now) {
@@ -609,6 +663,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             List<TaskUnmetPredecessorVO> unmet = filters.includeUnmetPredecessors()
                 ? unmetPredecessors(predecessors.getOrDefault(task.id(), List.of())) : null;
             TaskCatalogRow parent = records.get(task.parentId());
+            TaskPlanningScopeVO scope = filters.includeScope()
+                ? new TaskPlanningScopeVO(task.description(), task.executionScope(), task.completionCriteria()) : null;
             rows.add(new TaskListItemVO(Long.toString(task.id()), task.name(),
                 parent == null ? null : ref(RefTargetType.TASK, parent.id(), parent.name()),
                 task.status(), task.archivedAt() != null, row.started(),
@@ -618,7 +674,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 task.estimatedMinutes(), row.reasons(),
                 pending.contains(task.id()), fact == null ? null : Instant.ofEpochMilli(fact.lastExecutedAt()),
                 Instant.ofEpochMilli(task.updatedAt()), unmet, liveActualSeconds(fact, now),
-                paused.contains(task.id()) ? Boolean.TRUE : null));
+                paused.contains(task.id()) ? Boolean.TRUE : null, scope));
         }
         rows.sort(order(filters.sort()).thenComparingLong(row -> Long.parseLong(row.taskId())));
         return new TaskListVO(rows, rows.size());

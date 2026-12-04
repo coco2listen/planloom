@@ -1,9 +1,8 @@
 import type { PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
-import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import type { DeletionBlocker } from '../src/features/goal/api/route-deletion';
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server'
 
 test('预览与永久删除使用同一依据并清理关联结构、保留无内容历史', async ({ page, service }) => {
@@ -11,9 +10,9 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web, key = randomUUID()) {
+  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api/' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     });
     return { status: response.status(), body: await response.json() };
   }
@@ -38,9 +37,8 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   const phasePath = 'phases/' + phase.phaseId;
   const nextPath = 'phases/' + next.phaseId;
   const milestonePath = 'milestones/' + milestone.milestoneId;
-  const infoKey = randomUUID();
   const info = { baseVersion: 0, name: '新阶段' };
-  await ok(send('PATCH', phasePath + '/info', info, web, infoKey));
+  await ok(send('PATCH', phasePath + '/info', info, web));
   const preview = (path: string) => ok(send('POST', path + '/deletion-preview'));
   const before = await preview(phasePath);
   const decision = await ok(send('POST', 'decisions', {
@@ -60,9 +58,8 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   const pendingPhase = await preview(phasePath);
   const pendingPhaseDelete = await send('DELETE', deletePath(phasePath, 1, pendingPhase.previewBasis));
   const pendingFirst = { baseVersion: 0, expectedDate: '2026-12-10', aiNote: '延期一次' };
-  const proposalKey = randomUUID();
-  const postpone = (payload: typeof pendingFirst & { supersedesPendingChangeId?: string }, key = randomUUID()) => send('PATCH', milestonePath, payload, mcp, key);
-  const p1 = (await ok(postpone(pendingFirst, proposalKey))).pendingChange;
+  const postpone = (payload: typeof pendingFirst & { supersedesPendingChangeId?: string }) => send('PATCH', milestonePath, payload, mcp);
+  const p1 = (await ok(postpone(pendingFirst))).pendingChange;
   const p2 = (await ok(postpone({ ...pendingFirst, expectedDate: '2026-12-20',
     supersedesPendingChangeId: p1.pendingChangeId }))).pendingChange;
   const pendingMilestone = await preview(milestonePath);
@@ -84,15 +81,13 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
   const after = await preview(phasePath);
   const ms = await preview(milestonePath);
   const operation = deletePath(phasePath, 1, after.previewBasis);
-  const key = randomUUID();
-  const first = await send('DELETE', operation, undefined, web, key);
-  const repeat = await send('DELETE', operation, undefined, web, key);
-  const writeReplay = await send('PATCH', phasePath + '/info', info, web, infoKey);
+  const first = await send('DELETE', operation, undefined, web);
+  const repeat = await send('DELETE', operation, undefined, web);
+  const writeAfterDeletion = await send('PATCH', phasePath + '/info', info, web);
   const milestoneDeletion = deletePath(milestonePath, 0, ms.previewBasis);
-  const milestoneDeleteKey = randomUUID();
-  const removed = await send('DELETE', milestoneDeletion, undefined, web, milestoneDeleteKey);
-  const removedReplay = await send('DELETE', milestoneDeletion, undefined, web, milestoneDeleteKey);
-  const proposalReplay = await postpone(pendingFirst, proposalKey);
+  const removed = await send('DELETE', milestoneDeletion, undefined, web);
+  const removedAgain = await send('DELETE', milestoneDeletion, undefined, web);
+  const proposalAfterDeletion = await postpone(pendingFirst);
   const proposalGone = await send('GET', terminalPath);
   const routeHistory = await ok(send('GET', routePath));
   const goneRef = routeHistory.routeChange.edits[0].predecessor;
@@ -128,13 +123,13 @@ test('预览与永久删除使用同一依据并清理关联结构、保留无�
     blocked: [blocked.deletable, blocked.blockers.map((b: { kind: string }) => b.kind), responsePair(refused),
       refused.body.deletionBlockers.map((b: { kind: string }) => b.kind)],
     phase: [after.conditionCount, after.removedPrecedences.map((p: { successor: { name: string } }) => p.successor.name),
-      after.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(first), responsePair(repeat), responsePair(writeReplay)],
-    milestone: [ms.conditionCount, ms.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(removed), responsePair(removedReplay)],
+      after.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(first), responsePair(repeat), responsePair(writeAfterDeletion)],
+    milestone: [ms.conditionCount, ms.residue.matches.map((m: { snippet: string }) => m.snippet), responsePair(removed), responsePair(removedAgain)],
     detail: [goal.phases.map((p: { name: string }) => p.name), goal.milestones.map((m: { name: string }) => m.name)],
     decisionIdReturned: typeof decision.decisionId,
     pendingRef: [[pendingPhase.blockers.map((item: { kind: string }) => item.kind), responsePair(pendingPhaseDelete)],
       [pendingMilestone.blockers.map((item: { kind: string }) => item.kind), responsePair(pendingMilestoneDelete)],
-      responsePair(proposalReplay), responsePair(proposalGone), [goneRef.type, goneRef.name, goneRef.deleted]],
+      responsePair(proposalAfterDeletion), responsePair(proposalGone), [goneRef.type, goneRef.name, goneRef.deleted]],
     consultedHistory: historyOf(goal),
     available: [
       detailBefore.phases[0].allowedActions, detailBefore.phases[1].blockedActions,
@@ -157,10 +152,10 @@ test('专属子任务的外部强制依赖阻断删除，处理后重新预览�
   const shared = await createTask({ name: '共享根任务', attributions: [{ goalId: target.goalId }, { goalId: other.goalId }] });
   const sharedChild = await createTask({ name: '共享子任务', parentTaskId: shared });
   const dependent = await createTask({ name: '外部后续任务', attributions: [{ goalId: other.goalId }],
-    dependencies: [{ dependsOnTaskId: sharedChild }] });
+    dependencies: [{ dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] });
   const clean = await preview();
   await data('PATCH', '/tasks/' + dependent, { baseVersion: 0,
-    dependencies: [{ dependsOnTaskId: child }, { dependsOnTaskId: sharedChild }] }, mcp);
+    dependencies: [{ dependsOnTaskId: child, unmetReason: '后续工作需要专属子任务的成果' }, { dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] }, mcp);
   const readCurrent = () => Promise.all([request('GET', path), request('GET', '/tasks/' + root), request('GET', '/tasks/' + child),
     request('GET', '/tasks/' + dependent), request('GET', '/tasks/' + sharedChild)]);
   const before = await readCurrent();
@@ -172,7 +167,7 @@ test('专属子任务的外部强制依赖阻断删除，处理后重新预览�
   const mcpPreview = await request('POST', path + '/deletion-preview', undefined, mcp);
   const mcpDelete = await request('DELETE', operation(blocked.previewBasis), undefined, mcp);
   await data('PATCH', '/tasks/' + dependent, { baseVersion: 1,
-    dependencies: [{ dependsOnTaskId: sharedChild }] }, mcp);
+    dependencies: [{ dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] }, mcp);
   const refreshed = await preview();
   const blockers = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
     row.taskDependencies?.map(({ task, dependentTask }) => [task.name, dependentTask.name])]);
@@ -200,6 +195,7 @@ test('移出正式计划项后，历史仍阻断任务永久删除并保留 AI �
   const preview = () => data('POST', task + '/deletion-preview');
   const before = await preview();
   const aiReason = '优先执行「' + name + '」。';
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
   await data('POST', plan + '/plan', { items: [{
     kind: 'TASK', taskId, activityTagId, aiReason,
     timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' } },
@@ -240,8 +236,9 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
   const sharedChild = await task('D 共享子', { parentTaskId: shared });
   const unrelated = await task('E 无关', { attributions: [{ goalId: other.goalId }] });
   const formerlyAttributed = await task('F 既有独立', { attributions: [{ goalId: target.goalId }] });
-  await data('PUT', '/tasks/' + formerlyAttributed + '/attributions', { baseVersion: 0, attributions: [] }, mcp);
-  const originalIndependent = await task('G 合法独立');
+  const originalIndependent = await task('G 合法独立', { attributions: [{ goalId: target.goalId }] });
+  // 在隔离库模拟旧版遗留归属，随后使用现行的正式删除入口。
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, formerlyAttributed, originalIndependent);
   const path = '/goals/' + target.goalId;
   const preview = () => data('POST', path + '/deletion-preview');
   const remove = (basis: string, headers = web, key?: string) =>
@@ -253,8 +250,8 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
   }, mcp);
   const stale = await remove(before.previewBasis);
   const fresh = await preview();
-  const confirmed = await remove(fresh.previewBasis, web, 'soft-delete-confirm');
-  const replay = await remove(fresh.previewBasis, web, 'soft-delete-confirm');
+  const confirmed = await remove(fresh.previewBasis);
+  const repeated = await remove(fresh.previewBasis);
   const status = (result: Awaited<ReturnType<typeof request>>) => [result.status, result.body.code];
   const after = async (headers = web) => {
     const goals = (await data('GET', '/goals?includeArchived=true', undefined, headers)).items;
@@ -289,7 +286,7 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
   const currentIds = [shared, sharedChild, unrelated, formerlyAttributed, originalIndependent];
   const available = await Promise.all(currentIds.map(taskId => request('GET', '/tasks/' + taskId, undefined, mcp)));
   expect(JSON.stringify({
-    stale: status(stale), confirmed: status(confirmed), replay: status(replay),
+    stale: status(stale), confirmed: status(confirmed), repeated: status(repeated),
     scope: {
       exclusive: fresh.exclusiveTasksToDelete.map((item: { name: string }) => item.name),
       shared: fresh.sharedTaskAttributions.map((item: { task: { name: string }; remainingGoals: { name: string }[] }) =>
@@ -304,7 +301,8 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
 test('目标软删除后，到期复习候选只保留当前任务', async ({ page, service }) => {
   const { createGoal, createTask, request, data, mcp, preview, complete } = await goalTestSession(page, service);
   const goal = (await createGoal({ name: '复习目标' })).goal.goal;
-  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', []]] as const) {
+  const another = (await createGoal({ name: '保留复习的目标' })).goal.goal;
+  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', [{ goalId: another.goalId }]]] as const) {
     const taskId = await createTask({ name, attributions, needsReview: true });
     const taskPath = '/tasks/' + taskId;
     const basis = (await preview(taskPath, 0)).previewBasis;

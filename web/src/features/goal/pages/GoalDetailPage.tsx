@@ -30,7 +30,7 @@ import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
 import type { GoalPendingChange } from '../types/pending-changes';
 import {
-  goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
+  goalNatures, goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
 } from '../types/goal';
 import { readGoalListView } from './goal-list-state';
 import './goal.css';
@@ -216,6 +216,8 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
             <span className="goal-detail-label" data-kind="status">{goalStatuses[goal.status]}</span>
             {goal.archivedAt && <span className="goal-detail-label">已归档</span>}
             <span className="goal-detail-label" data-kind="priority" data-priority={goal.priority}>{priorities[goal.priority]}优先级</span>
+            {goal.nature && <span className="goal-detail-label">{goalNatures[goal.nature]}</span>}
+            {goal.recentFocus && <span className="goal-detail-label">近期重点</span>}
           </div>
         </div>
         <GoalActionsMenu key={goalId} label="目标更多操作" entries={menuEntries} />

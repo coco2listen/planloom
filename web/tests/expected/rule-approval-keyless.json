@@ -1,0 +1,30 @@
+{
+  "pending": [
+    202,
+    "PENDING"
+  ],
+  "denied": 403,
+  "applied": [
+    200,
+    "APPLIED"
+  ],
+  "fromProposal": true,
+  "approvalTarget": true,
+  "observed": [
+    "先复习原有内容",
+    0,
+    "优先完成当天复习",
+    1
+  ],
+  "editStatus": 200,
+  "metadata": [
+    {
+      "channel": "MCP",
+      "operation_type": "CREATE_RULE"
+    },
+    {
+      "channel": "WEB",
+      "operation_type": "CREATE_RULE"
+    }
+  ]
+}

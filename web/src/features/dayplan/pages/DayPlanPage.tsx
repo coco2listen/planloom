@@ -1,3 +1,4 @@
+import { DayNotesSection } from '../../dayreview/components/DayNotesSection';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
@@ -15,11 +16,11 @@ import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetail
 import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, idempotencyHeaders, type DayFields } from '../components/DayDialog';
+import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, type DayFields } from '../components/DayDialog';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { BreakTimer } from '../components/BreakTimer';
 import { DateBar } from '../components/DayFrame';
-import { displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
+import { displayDuration, displayRange, formatLocal, matchesLocalPoint } from '../../../lib/business-time';
 import { dayTimelineEntries, isFixedPlanItem, isScheduleCard, OrderedDayTimeline, scheduleEntryKey, type ScheduleEntry } from '../components/OrderedDayTimeline';
 import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
@@ -297,46 +298,74 @@ export function DayPlanPage({ date }: { date: string }) {
     const neighbors = item ? neighboringItemIds(items, item) : [];
     let savedItemId: string | undefined;
     let committed = false;
-    let prepared: { key: string; write: PlanItemWrite } | undefined;
+    let prepared: { attempt: symbol; write: PlanItemWrite } | undefined;
     const basePlanVersion = formalPlan.planVersion;
     const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
-    function prepare(input: DayFields, key: string) {
+    function prepare(input: DayFields, attempt: symbol) {
       const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
       if (item) {
-        prepared = { key, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ timeRange }) } };
+        prepared = { attempt, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ timeRange }) } };
         return;
       }
       const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
       if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
       const review = input.kind === 'REVIEW' && selected
         ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
-      prepared = { key, write: { body: createPlanItemSchema.parse({
+      prepared = { attempt, write: { body: createPlanItemSchema.parse({
         basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
         kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
       }) } };
     }
-    async function send(key: string, verify: boolean) {
-      if (prepared?.key !== key) throw new Error('缺少本次提交的数据，请重新保存。');
-      const { write } = prepared;
-      const headers = idempotencyHeaders(key);
+    function writeFor(attempt: symbol) {
+      if (prepared?.attempt !== attempt) throw new Error('缺少本次提交的数据，请重新保存。');
+      return prepared.write;
+    }
+
+    async function send(attempt: symbol) {
+      const write = writeFor(attempt);
+      const response = write.itemId !== undefined
+        ? await api.updatePlanItem(write.itemId, write.body)
+        : await api.createPlanItem(date, write.body);
+      savedItemId = response.data.data.planItemId;
+    }
+
+    async function observe(attempt: symbol) {
+      const write = writeFor(attempt);
+      const day = (await api.getDayPlan(date)).data.data;
+      const matchesRange = (row: Pick<DayPlanItemVO, 'timeRange'>) => {
+        const { start, end } = write.body.timeRange;
+        return matchesLocalPoint(row.timeRange.startAt, start, day.day.zoneId)
+          && matchesLocalPoint(row.timeRange.endAt, end, day.day.zoneId);
+      };
       if (write.itemId !== undefined) {
-        const update = api.updatePlanItem(write.itemId);
-        return (await (verify ? update.receipt : update.write)(write.body, headers)).data.data;
+        const current = day.items.find(row => row.planItemId === write.itemId);
+        if (current && matchesRange(current)) return true;
+        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, basePlanVersion, version =>
+          version.changes.some(change => change.kind === 'MOVED' && change.planItemId === write.itemId)
+          && version.items.some(row => row.planItemId === write.itemId && matchesRange(row)));
+        if (entry) return `正式计划第 ${entry.versionNo} 版包含所填时段，当前计划已有其他变更。`;
+        const fact = current ? '当前计划项时段为 ' + displayRange(current.timeRange, day.day.zoneId) + '。' : '当前计划已无此项。';
+        return fact + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
       }
-      const create = api.createPlanItem(date);
-      const saved = (await (verify ? create.receipt : create.write)(write.body, headers)).data.data;
-      savedItemId = saved?.planItemId;
-      return saved;
+      const { kind, taskId, activityTagId, review } = write.body;
+      const candidates = day.items.filter(row => row.kind === kind && (kind !== 'TASK' || row.task?.taskId === taskId)
+        && row.activityTag.activityTagId === activityTagId && row.review?.reviewSequenceId === review?.reviewSequenceId
+        && row.review?.round === review?.round && matchesRange(row));
+      return candidates.length ? `当前计划有 ${candidates.length} 个相符的计划项。请核对现有安排。`
+        : '当前计划未找到相符的计划项，原请求结果待核实。';
     }
     openForm({
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
         ? <RangeFields start={formatLocal(item.timeRange.startAt, zone)} end={formatLocal(item.timeRange.endAt, zone)} />
-        : <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
-          dueRounds={schedulableRounds} />,
+        : undefined,
+      defaultValues: item ? undefined : { kind: planTags.some(tag => tag.category === 'TASK') ? 'TASK' : 'LIFE' },
+      planItemContent: item ? undefined : taskDetail =>
+        <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
+          taskDetail={taskDetail} dueRounds={schedulableRounds} />,
       prepare,
-      submit: (_, key) => send(key, false),
-      readResult: async (_, key) => (await send(key, true)) !== null,
+      submit: (_, attempt) => send(attempt),
+      readResult: (_, attempt) => observe(attempt),
       afterSave: () => { committed = true; },
       restoreFocus: () => {
         const adjacentId = committed && item && !planItemButton(item.planItemId) ? selectAdjacent(neighbors) : undefined;
@@ -360,8 +389,15 @@ export function DayPlanPage({ date }: { date: string }) {
     openForm({
       title: '删除计划项', submitLabel: '确认删除', danger: true,
       content: <p>从正式计划移除「{item.title}」 · {displayRange(item.timeRange, zone)}。</p>,
-      submit: (_, key) => api.deletePlanItem(item.planItemId, item.planVersion, idempotencyHeaders(key)),
-      readResult: async (_, key) => (await api.readDeletePlanItemResult(item.planItemId, item.planVersion, idempotencyHeaders(key))).data.data !== null,
+      submit: () => api.deletePlanItem(item.planItemId, item.planVersion),
+      readResult: async () => {
+        const day = (await api.getDayPlan(date)).data.data;
+        if (day.items.some(row => row.planItemId === item.planItemId)) return '当前计划仍包含该计划项。';
+        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, item.planVersion, version =>
+          version.changes.some(change => change.planItemId === item.planItemId && change.kind === 'REMOVED'));
+        return entry ? true : '当前计划已无此项。原移除操作仍待核实。'
+          + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
+      },
       refreshAfterConflict: true,
       afterSave: () => { committed = true; },
       restoreFocus: () => {
@@ -558,6 +594,7 @@ export function DayPlanPage({ date }: { date: string }) {
       <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
+    <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} />
     {recovery && !forms.length && !commandPending && <DayRecoveryNotice recovery={recovery} resume={resumeRecovery} />}
     {runningTimer && runningOwnerDate && runningOwnerDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>

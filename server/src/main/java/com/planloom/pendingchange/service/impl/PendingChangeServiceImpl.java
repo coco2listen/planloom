@@ -1,6 +1,6 @@
 package com.planloom.pendingchange.service.impl;
 
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.pendingchange.service.PendingChangeService;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
@@ -47,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计与幂等记录。
+ * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计记录。
  *
  * @author silas
  * @since 2026-11-20
@@ -65,7 +65,7 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     private final List<PendingChangeExecutor<?, ?>> executors;
 
     /**
-     * 保存业务模块已计算的提议，必要时原子取代当前提议。调用方负责请求幂等、基础版本与业务校验。
+     * 保存业务模块已计算的提议，必要时原子取代当前提议。调用方负责基础版本与业务校验。
      *
      * @param proposal 新提议的主目标与提交信息
      * @param payload 已验证的类型化业务参数
@@ -77,12 +77,13 @@ public class PendingChangeServiceImpl implements PendingChangeService {
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public PendingChangeVO propose(Proposal proposal, Record payload, Prepared<?> prepared, Instant now) {
-        return proposeWithReceipt(proposal, payload, prepared, now).body();
+        return proposeWithOperation(proposal, payload, prepared, now).body();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public Receipt<PendingChangeVO> proposeWithReceipt(Proposal proposal, Record payload, Prepared<?> prepared,
+    public OperationResult<PendingChangeVO> proposeWithOperation(Proposal proposal, Record payload,
+        Prepared<?> prepared,
         Instant now) {
         Long targetId = proposal.targetId();
         PendingChange current = targetId == null ? null : mapper.pending(proposal.targetType(), targetId);
@@ -111,9 +112,7 @@ public class PendingChangeServiceImpl implements PendingChangeService {
             json.writeValueAsString(prepared.boundVersions()), proposal.aiNote(), PendingChangeStatus.PENDING,
             null, null, current == null ? null : current.id(), operation, null, null, now.toEpochMilli());
         mapper.insert(change);
-        audit.record(proposal.key(), proposal.operationName(), true, proposal.request(), proposal.scope(),
-            HttpStatus.ACCEPTED.value(), RESOURCE, id, operation, now);
-        return new Receipt<>(operation, view(change, display(executor(proposal.type()), stored), false,
+        return new OperationResult<>(operation, view(change, display(executor(proposal.type()), stored), false,
             prepared.blockReason(), true, context(List.of(change))));
     }
 
@@ -202,24 +201,18 @@ public class PendingChangeServiceImpl implements PendingChangeService {
      * @param id 提议标识
      * @param action 用户选择的审核动作
      * @param input 拒绝理由，其他动作不带请求体
-     * @param key 幂等键
      * @return 审核操作结果
      * @throws BusinessException 提议不存在、已结束或暂不可执行
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key) {
+    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input) {
         String operationName = switch (action) {
             case CONFIRM -> "confirmPendingChange";
             case REJECT -> "rejectPendingChange";
             case REVALIDATE -> "revalidatePendingChange";
         };
         Instant now = clock.instant();
-        AuditService.Replay<PendingChangeVO> replay = audit.replay(key, operationName, false, input, id,
-            record -> view(require(record.resourceId(), true), false));
-        if (replay != null) {
-            return replay.body();
-        }
         PendingChange change = require(id, true);
         if (change.status() != PendingChangeStatus.PENDING) {
             throw resolved();
@@ -259,7 +252,6 @@ public class PendingChangeServiceImpl implements PendingChangeService {
             resolve(change, status, reason, targetId, operation, now);
             change = require(id, true);
         }
-        audit.record(key, operationName, false, input, id, HttpStatus.OK.value(), RESOURCE, id, operation, now);
         PendingChangeBlockReason block = prepared == null ? null : prepared.blockReason();
         return view(change, display(executor, preview), false, block, false, context(List.of(change)));
     }
@@ -360,9 +352,12 @@ public class PendingChangeServiceImpl implements PendingChangeService {
             change.resolvedOperationId() == null ? null : context.operations().get(change.resolvedOperationId());
         return new PendingChangeVO(Long.toString(change.id()), change.changeType(), change.status(),
             new PendingChangeTargetVO(change.targetType(), targetId, target.name(), target.deleted()), goalId,
-            context.operations().get(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
+            context.operations().get(change.proposedOperationId()), Long.toString(change.proposedOperationId()),
+            change.aiNote(), stale, change.invalidReason(),
             change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
-            resolvedBy, id(target.supersededById()), id(change.supersedesId()), webPath, actions, blocked,
+            resolvedBy, id(change.resolvedOperationId()), id(target.supersededById()), id(change.supersedesId()),
+            webPath,
+            actions, blocked,
             preview);
     }
 

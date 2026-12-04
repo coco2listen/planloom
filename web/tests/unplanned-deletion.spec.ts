@@ -5,7 +5,7 @@ import { test } from './isolated-server';
 
 test.describe('隔离业务时钟', () => {
   test.use({ initialClock: '2026-11-18T00:00:00Z' })
-test('永久删除计划外活动会重核残留、保留幂等结果', async ({ page, service }) => {
+test('永久删除计划外活动会重核残留并记录删除事实', async ({ page, service }) => {
   await service.setClock('2026-11-18T04:00:00Z');
   const { request, data, web, mcp, createGoal, createTask } = await goalTestSession(page, service, '2026-11-18');
   const schedule = await data('GET', '/schedule');
@@ -27,9 +27,9 @@ test('永久删除计划外活动会重核残留、保留幂等结果', async ({
   });
   const url = '/unplanned-activities/' + record.unplannedActivityId;
   const preview = () => data('POST', url + '/deletion-preview', undefined, web, '');
-  const remove = (basis: string, version: number, key: string) => request('DELETE', url + '?' + new URLSearchParams({
+  const remove = (basis: string, version: number) => request('DELETE', url + '?' + new URLSearchParams({
     previewBasis: basis, baseVersion: String(version),
-  }), undefined, web, key);
+  }), undefined, web);
   const compact = (response: Awaited<ReturnType<typeof request>>) => [response.status, response.body.code];
   const renamed = await data('PATCH', url, { baseVersion: record.version, name });
   const setDisposition = (baseVersion: number, disposition: object | null) =>
@@ -40,7 +40,7 @@ test('永久删除计划外活动会重核残留、保留幂等结果', async ({
   const pass = '/review-sequences/' + reviewSequenceId + '/rounds/1/pass';
   await data('POST', pass, { baseVersion: 0, carrier: { unplannedActivityId: record.unplannedActivityId } });
   const blocked = await preview();
-  const blockedDelete = compact(await remove(blocked.previewBasis, active.version, 'blocked-by-pass'));
+  const blockedDelete = compact(await remove(blocked.previewBasis, active.version));
   const mcpPreview = compact(await request('POST', url + '/deletion-preview', undefined, mcp));
   const mcpDelete = compact(await request('DELETE', url + '?' + new URLSearchParams({
     previewBasis: blocked.previewBasis, baseVersion: String(active.version),
@@ -63,10 +63,10 @@ test('永久删除计划外活动会重核残留、保留幂等结果', async ({
     revisions: db.prepare('SELECT COUNT(*) AS amount FROM field_revision WHERE entity_id IN (?, ?)').get(activityId, segmentId)?.amount,
   });
   const matrixBefore = matrix();
-  const versionConflict = compact(await remove(after.previewBasis, voided.version - 1, 'outdated-version'));
-  const scopeConflict = compact(await remove(before.previewBasis, voided.version, 'outdated-preview'));
-  const deletion = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
-  const replay = compact(await remove(after.previewBasis, voided.version, 'delete-unplanned'));
+  const versionConflict = compact(await remove(after.previewBasis, voided.version - 1));
+  const scopeConflict = compact(await remove(before.previewBasis, voided.version));
+  const deletion = compact(await remove(after.previewBasis, voided.version));
+  const repeated = compact(await remove(after.previewBasis, voided.version));
   const update = compact(await request('PATCH', url, { baseVersion: voided.version, name: '不应复活' }));
   const day = await data('GET', '/days/2026-11-19');
   expect(JSON.stringify({
@@ -74,7 +74,7 @@ test('永久删除计划外活动会重核残留、保留幂等结果', async ({
     voided: [before.deletable, before.segmentCount, before.dispositionCount, before.revokedReviewPassCount],
     textMatches: after.residualTextMatches.map(({ entityType, field, snippet }: { entityType: string; field: string; snippet: string }) =>
       [entityType, field, snippet]),
-    versionConflict, scopeConflict, deletion, replay, update,
+    versionConflict, scopeConflict, deletion, repeated, update,
     matrixBefore, matrixAfter: matrix(),
     audit: db.prepare(`SELECT entity_type, field_name
       FROM deletion_record WHERE operation_id = (SELECT operation_id FROM deletion_record WHERE entity_id = ?)
@@ -144,13 +144,24 @@ test('复盘中的活动删除确认展示残留，恢复作废后只展示阻�
   await confirm.click();
   await confirmation.getByText('新提及' + name, { exact: false }).waitFor();
   const stale = await confirmation.getByRole('alert').innerText();
+  const finalWrites: [number, boolean][] = [];
+  await page.route(requestUrl => requestUrl.pathname === '/api' + url && requestUrl.searchParams.has('previewBasis'), async route => {
+    if (route.request().method() !== 'DELETE') return route.continue();
+    const response = await route.fetch();
+    finalWrites.push([response.status(), !!route.request().headers()['idempotency-key']]);
+    await route.abort('connectionreset');
+  });
+  const deletionRead = page.waitForResponse(response => response.url().includes('/execution-deletions?')
+    && response.request().method() === 'GET');
   await confirm.click();
+  const proof = (await (await deletionRead).json()).data;
   const result = page.getByRole('status').filter({ hasText: '已永久删除计划外活动「' + name + '」' });
   await result.waitFor();
   await page.getByRole('button', { name, exact: true, includeHidden: true }).waitFor({ state: 'detached' });
   statistics.push(await measuredTime());
   observations.push({ state: 'outdated', message: stale }, { state: 'deleted', notice: await result.textContent(),
     focus: await page.evaluate(() => document.activeElement === document.body ? 'BODY' : document.activeElement?.textContent),
+    finalWrites, deletionEvidence: [proof.targetType, proof.targetId === record.unplannedActivityId, proof.operationAffectedBusinessDate],
     statistics });
   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('unplanned-deletion-dialogs.json');
 });

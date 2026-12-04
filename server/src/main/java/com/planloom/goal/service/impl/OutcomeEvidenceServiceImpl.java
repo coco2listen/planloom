@@ -66,11 +66,7 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public OutcomeConditionVO record(long conditionId, RecordEvidenceDTO input, String key) {
-        var replay = replayCondition(key, RECORD, input, conditionId);
-        if (replay != null) {
-            return replay.body();
-        }
+    public OutcomeConditionVO record(long conditionId, RecordEvidenceDTO input) {
         ConditionRow condition = writableCondition(conditionId, input.baseVersion());
         if (condition.retiredAt() != null || condition.referencedMilestoneId() != null) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "此成果条件不能记录证明");
@@ -85,16 +81,12 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
         long id = identifiers.nextId(input).longValue();
         evidence.insert(new OutcomeEvidence(id, conditionId, input.content(), input.linkUrl(), input.localPath(),
             taskId, null, 0, time, time));
-        return finishCondition(condition, id, operation, now, key, RECORD, input);
+        return finishCondition(condition, id, operation, now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public OutcomeConditionVO withdraw(long conditionId, VersionedActionDTO input, String key) {
-        var replay = replayCondition(key, WITHDRAW, input, conditionId);
-        if (replay != null) {
-            return replay.body();
-        }
+    public OutcomeConditionVO withdraw(long conditionId, VersionedActionDTO input) {
         ConditionRow condition = writableCondition(conditionId, input.baseVersion());
         if (condition.retiredAt() != null || condition.evidenceId() == null) {
             throw GoalChangeSupport.invalidTransition("没有可撤回的成果证明");
@@ -102,18 +94,13 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
         Instant now = clock.instant();
         long operation = audit.operation(WITHDRAW, false, now);
         withdrawCurrent(condition.evidenceId(), now.toEpochMilli());
-        return finishCondition(condition, null, operation, now, key, WITHDRAW, input);
+        return finishCondition(condition, null, operation, now);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public MilestoneVO achievement(long milestoneId, VersionedActionDTO input, String key, boolean undo) {
+    public MilestoneVO achievement(long milestoneId, VersionedActionDTO input, boolean undo) {
         String action = undo ? "undoMilestoneAchievement" : "achieveMilestone";
-        var replay = audit.replay(key, action, false, input, milestoneId,
-            row -> milestoneView(support.existingMilestone(row.resourceId())));
-        if (replay != null) {
-            return replay.body();
-        }
         Milestone milestone = support.requireMilestone(milestoneId);
         support.requireGoal(milestone.goalId());
         GoalLifecycleCore.requireVersion(milestone.version(), input.baseVersion(), false);
@@ -130,8 +117,6 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
             audit.revision(operation, MILESTONE, milestoneId, milestone.version() + 1, "acceptedEvidence", null,
                 checks.stream().map(Check::accepted).toList());
         }
-        audit.record(key, action, false, input, milestoneId, HttpStatus.OK.value(), MILESTONE, milestoneId,
-            operation, now);
         return milestoneView(milestone);
     }
 
@@ -149,10 +134,6 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
 
     private MilestoneVO milestoneView(Milestone milestone) {
         return goals.milestone(milestone.goalId(), milestone.id(), false);
-    }
-
-    private AuditService.Replay<OutcomeConditionVO> replayCondition(String key, String action, Object input, long id) {
-        return audit.replay(key, action, false, input, id, row -> conditionView(row.resourceId()));
     }
 
     private ConditionRow writableCondition(long id, long baseVersion) {
@@ -196,13 +177,11 @@ public class OutcomeEvidenceServiceImpl implements OutcomeEvidenceService {
             .set("withdrawn_at", time).set("updated_at", time).setIncrBy("version", 1));
     }
 
-    private OutcomeConditionVO finishCondition(ConditionRow condition, Long evidenceId, long operation, Instant now,
-        String key, String action, Object input) {
+    private OutcomeConditionVO finishCondition(ConditionRow condition, Long evidenceId, long operation, Instant now) {
         long version = condition.version() + 1;
         long id = condition.id();
         mapper.updateConditionEvidenceVersion(id, version, now.toEpochMilli());
         audit.revision(operation, CONDITION, id, version, "evidence", condition.evidenceId(), evidenceId);
-        audit.record(key, action, false, input, id, HttpStatus.OK.value(), CONDITION, id, operation, now);
         return conditionView(id);
     }
 

@@ -96,33 +96,25 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
      * @param id 目标标识
      * @param action 要执行的动作
      * @param request 请求参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP
      * @return 直接执行结果或待确认提议
      */
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, String key, boolean mcp) {
+    public GoalWriteOutcomeVO goal(long id, Action action, MajorActionDTO request, boolean mcp) {
         MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         String operationName = action.operation(true);
-        var replay = audit.replay(key, operationName, mcp, request, id,
-            saved -> mcp ? pendingGoal(pending.get(saved.resourceId(), true))
-                : appliedGoal(header(saved.resourceId())));
-        if (replay != null) {
-            return replay.body();
-        }
         Instant now = clock.instant();
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), !mcp);
         var plan = core.goal(goal, action, now, mcp ? supersedes(request) : null);
         if (mcp) {
-            return pendingGoal(propose(id, action, PendingChangeTargetType.GOAL, request, key, now,
+            return pendingGoal(propose(id, action, PendingChangeTargetType.GOAL, request, now,
                 GoalLifecycleExecutors.goal(plan, action)));
         }
         GoalLifecyclePreviewService.verify(request.previewBasis(), plan.preview().previewBasis());
         long operation = audit.operation(operationName, false, now);
         plan.execution().apply(operation);
-        audit.record(key, operationName, false, request, id, HttpStatus.OK.value(), "GOAL", id, operation, now);
         return appliedGoal(header(id));
     }
 
@@ -130,33 +122,25 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
      * @param id 里程碑标识
      * @param action 要执行的动作
      * @param request 请求参数
-     * @param key 幂等键
      * @param mcp 是否为 MCP
      * @return 直接执行结果或待确认提议
      */
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, String key, boolean mcp) {
+    public MilestoneWriteOutcomeVO milestone(long id, Action action, MajorActionDTO request, boolean mcp) {
         MajorActionFields.validate(mcp, request.previewBasis(), request.aiNote(), request.supersedesPendingChangeId());
         String operationName = action.operation(false);
-        var replay = audit.replay(key, operationName, mcp, request, id,
-            saved -> mcp ? MilestoneWriteOutcomeVO.pending(pending.get(saved.resourceId(), true))
-                : MilestoneWriteOutcomeVO.applied(milestoneView(support.existingMilestone(saved.resourceId()))));
-        if (replay != null) {
-            return replay.body();
-        }
         Instant now = clock.instant();
         Milestone milestone = support.existingMilestone(id);
         GoalLifecycleCore.requireVersion(milestone.version(), request.baseVersion(), !mcp);
         var plan = core.milestone(milestone, action, now, mcp ? supersedes(request) : null);
         if (mcp) {
-            return MilestoneWriteOutcomeVO.pending(propose(id, action, PendingChangeTargetType.MILESTONE, request, key,
+            return MilestoneWriteOutcomeVO.pending(propose(id, action, PendingChangeTargetType.MILESTONE, request,
                 now, GoalLifecycleExecutors.milestone(plan, action)));
         }
         GoalLifecyclePreviewService.verify(request.previewBasis(), plan.preview().previewBasis());
         long operation = audit.operation(operationName, false, now);
         plan.execution().apply(operation);
-        audit.record(key, operationName, false, request, id, HttpStatus.OK.value(), "MILESTONE", id, operation, now);
         return MilestoneWriteOutcomeVO.applied(milestoneView(milestone));
     }
 
@@ -164,17 +148,12 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
      * @param id 目标标识
      * @param archive 是否归档
      * @param request 当前版本
-     * @param key 幂等键
      * @return 写入后的目标
      */
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request, String key) {
+    public GoalHeaderVO archive(long id, boolean archive, VersionedActionDTO request) {
         String name = archiveOperation(archive);
-        GoalHeaderVO replay = archiveResult(id, archive, request, key);
-        if (replay != null) {
-            return replay;
-        }
         Goal goal = support.existingGoal(id);
         GoalLifecycleCore.requireVersion(goal.version(), request.baseVersion(), false);
         boolean terminal = goal.status() == Goal.Status.CANCELLED || goal.status() == Goal.Status.COMPLETED;
@@ -189,16 +168,7 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
         Long archivedAt = archive ? now.toEpochMilli() : null;
         mapper.updateGoalLifecycle(id, goal.status(), archivedAt, version, now.toEpochMilli());
         audit.revision(operation, "GOAL", id, version, "archivedAt", goal.archivedAt(), archivedAt);
-        audit.record(key, name, false, request, id, HttpStatus.OK.value(), "GOAL", id, operation, now);
         return header(id);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public GoalHeaderVO archiveResult(long id, boolean archive, VersionedActionDTO request, String key) {
-        var replay =
-            audit.replay(key, archiveOperation(archive), false, request, id, saved -> header(saved.resourceId()));
-        return replay == null ? null : replay.body();
     }
 
     private static String archiveOperation(boolean archive) {
@@ -206,10 +176,11 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     }
 
     private PendingChangeVO propose(long id, Action action, PendingChangeTargetType target, MajorActionDTO request,
-        String key, Instant now, Prepared<?> prepared) {
+        Instant now, Prepared<?> prepared) {
         boolean goal = target == PendingChangeTargetType.GOAL;
-        return pending.propose(new Proposal(action.type(goal), target, id, request.aiNote(), supersedes(request),
-            action.operation(goal), key, request, id), new GoalLifecycleExecutors.Payload(request.baseVersion()),
+        return pending.propose(
+            new Proposal(action.type(goal), target, id, request.aiNote(), supersedes(request), action.operation(goal)),
+            new GoalLifecycleExecutors.Payload(request.baseVersion()),
             prepared, now);
     }
 

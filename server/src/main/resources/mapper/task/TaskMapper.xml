@@ -112,6 +112,16 @@
     )
     SELECT task.* FROM task JOIN descendants ON task.id = descendants.id ORDER BY task.id
   </select>
+  <select id="todoDescendantsWithoutBlockedBranch" resultType="com.planloom.task.mapper.TaskMapper$TaskReferenceRow">
+    WITH RECURSIVE descendants(id, name, status) AS (
+      SELECT id, name, status FROM task WHERE parent_id = #{taskId} AND deleted_at IS NULL
+      UNION ALL
+      SELECT child.id, child.name, child.status FROM task child
+      JOIN descendants parent ON child.parent_id = parent.id
+      WHERE child.deleted_at IS NULL AND parent.status NOT IN ('PAUSED', 'CANCELLED')
+    )
+    SELECT id, name FROM descendants WHERE status = 'TODO' ORDER BY id
+  </select>
   <select id="rootedTasks" resultType="com.planloom.task.mapper.TaskMapper$RootedTask">
     WITH RECURSIVE descendants(root_id, id, name, version) AS (
       SELECT id, id, name, version FROM task
@@ -169,7 +179,7 @@
   </select>
   <select id="executionActivityRows" resultType="com.planloom.task.mapper.TaskMapper$ActivityHistoryRow">
     SELECT id, business_date, name, estimated_progress, execution_position, issue,
-      CASE WHEN note_voided_at IS NULL THEN note END, review_round, updated_at
+      CASE WHEN note_voided_at IS NULL THEN note END, note_voided_at, review_round, updated_at
     FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
   </select>
   <sql id="executionOwner">
@@ -208,8 +218,9 @@
     SELECT EXISTS(SELECT 1 FROM outcome_evidence WHERE task_id = #{taskId})
       OR EXISTS(SELECT 1 FROM review_sequence WHERE task_id = #{taskId})
   </select>
-  <select id="hasUnplannedActivity" resultType="boolean">
+  <select id="hasUnplannedActivityOrItemProcessing" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM unplanned_activity WHERE task_id = #{taskId})
+      OR EXISTS(SELECT 1 FROM item_processing_record WHERE task_id = #{taskId})
   </select>
   <select id="hasPendingChange" resultType="boolean">
     SELECT EXISTS(SELECT 1 FROM pending_change p WHERE p.status = 'PENDING'

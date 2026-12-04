@@ -4,7 +4,7 @@ import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.task.model.entity.TaskDependency;
 import com.planloom.task.service.TaskGraphService;
 import jakarta.servlet.http.Cookie;
@@ -22,7 +22,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +65,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TaskTransactionTest {
+    /** 事务内已保存的新父任务修订。 */
+    private static final String PARENT_REVISION_OBSERVATION = "修订 parent";
+
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18103";
     /** 规划空间初始化端点。 */
@@ -77,9 +79,6 @@ class TaskTransactionTest {
 
     /** 批量任务数。 */
     private static final int BATCH_SIZE = 24;
-
-    /** 写连接池容量，用于为所有连接安装锁交错观察器。 */
-    private static final int WRITE_POOL_SIZE = 4;
 
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
@@ -98,7 +97,7 @@ class TaskTransactionTest {
     @Autowired
     SqlObservation sql;
     @Autowired
-    RoutingDataSource routing;
+    WorkspaceDataSource workspaceDataSource;
     @Autowired
     PlatformTransactionManager transactions;
     @Autowired
@@ -121,14 +120,17 @@ class TaskTransactionTest {
     }
 
     @Test
-    void taskCreationUsesOneImmediateConnectionAndListUsesFixedQueries() throws Exception {
+    void taskCreationUsesOneConnectionAndListUsesFixedQueries() throws Exception {
         List<String> writeDetails = new ArrayList<>();
-        Sample<MvcResult> created = sql.measure(() -> send(create("tree", """
-            {"name":"树目标","tasks":[
-              {"clientRef":"child","name":"小 子","parentRef":"root","dependencies":[{"taskRef":"other"}]},
-              {"clientRef":"root","name":"小 根","attribution":{}},
-              {"clientRef":"other","name":"小 前置","attribution":{}}]}
-            """)), TaskTransactionTest::graphWrite, statement -> writeDetails.add(operation(statement)));
+        Sample<MvcResult> created = sql.measure(
+            () -> send(create("tree",
+                """
+                    {"name":"树目标","tasks":[
+                      {"clientRef":"child","name":"小 子","parentRef":"root","dependencies":[{"taskRef":"other","unmetReason":"子任务需要前置成果"}]},
+                      {"clientRef":"root","name":"小 根","attribution":{}},
+                      {"clientRef":"other","name":"小 前置","attribution":{}}]}
+                    """)),
+            TaskTransactionTest::graphWrite, statement -> writeDetails.add(operation(statement)));
         String small = measureList("小");
         ObjectNode longInput = json.createObjectNode().put("name", "批量目标");
         ArrayNode definitions = longInput.putArray("tasks");
@@ -144,9 +146,9 @@ class TaskTransactionTest {
             "图及相关写入 " + writeDetails,
             "小列表 " + small, "大列表 " + large) + "\n").isEqualTo("""
                 创建 HTTP 201，连接 1
-                图及相关写入 [图校验:IMMEDIATE/false/false, 父子写入:IMMEDIATE/false/false, 依赖写入:IMMEDIATE/false/false]
-                小列表 3 行，查询 11，连接 1，[DEFERRED/false/true]
-                大列表 24 行，查询 11，连接 1，[DEFERRED/false/true]
+                图及相关写入 [图校验:DEFERRED/false/false, 父子写入:DEFERRED/false/false, 依赖写入:DEFERRED/false/false]
+                小列表 3 行，查询 10，连接 1，[DEFERRED/false/true]
+                大列表 24 行，查询 10，连接 1，[DEFERRED/false/true]
                 """);
     }
 
@@ -160,23 +162,15 @@ class TaskTransactionTest {
             """))).path("idMappings").path(0).path("id").asLong();
 
         CountDownLatch firstHasLock = new CountDownLatch(1);
-        CountDownLatch secondIsBusy = new CountDownLatch(1);
-        CountDownLatch firstCommitted = new CountDownLatch(1);
-        AtomicInteger collisions = new AtomicInteger();
-        installBusyHandler(secondIsBusy, firstCommitted, collisions);
         TransactionTemplate template = new TransactionTemplate(transactions);
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<>(), Thread.ofPlatform().name("task-dependency-race-", 0).factory())) {
             Future<?> winner = workers.submit(() -> {
-                try {
-                    template.executeWithoutResult(status -> {
-                        graphs.apply(List.of(), List.of(edge(first, second)), Set.of(first));
-                        firstHasLock.countDown();
-                        await(secondIsBusy);
-                    });
-                } finally {
-                    firstCommitted.countDown();
-                }
+                template.executeWithoutResult(status -> {
+                    graphs.apply(List.of(), List.of(edge(first, second)), Set.of(first));
+                    firstHasLock.countDown();
+                    IsolatedWorkspace.awaitWaitingConnection(workspaceDataSource);
+                });
             });
             await(firstHasLock);
             Future<String> loser = workers.submit(() -> {
@@ -191,34 +185,41 @@ class TaskTransactionTest {
             winner.get(8, TimeUnit.SECONDS);
             String outcome = loser.get(8, TimeUnit.SECONDS);
             String directions = directions(first, second);
-            assertThat("并发锁交错 " + collisions.get() + "，后提交 " + outcome + "，最终依赖 " + directions)
-                .isEqualTo("并发锁交错 1，后提交 GRAPH_INVALID/CYCLE，最终依赖 [A → B]");
+            assertThat("并发请求，后提交 " + outcome + "，最终依赖 " + directions)
+                .isEqualTo("并发请求，后提交 GRAPH_INVALID/CYCLE，最终依赖 [A → B]");
         }
     }
 
     @Test
     void detailUsesOneReadViewAsRelationshipsGrow() throws Exception {
-        JsonNode mappings = data(send(create("detail-read", """
+        JsonNode created = data(send(create("detail-read", """
             {"name":"详情目标","tasks":[
               {"clientRef":"root","name":"聚合任务","attribution":{}},
               {"clientRef":"child","name":"最初子任务","parentRef":"root"},
-              {"clientRef":"pre","name":"最初前置任务"}]}
-            """))).path("idMappings");
+              {"clientRef":"pre","name":"最初前置任务","attribution":{}}]}
+            """)));
+        JsonNode mappings = created.path("idMappings");
         String rootId = mappings.path(0).path("id").asString();
         String pre = mappings.path(2).path("id").asString();
-        send(write(post(TASKS), "first-successor", """
-            {"name":"最初后续任务","dependencies":[{"dependsOnTaskId":"%s"}]}
-            """.formatted(rootId)));
+        send(write(post(TASKS), "first-successor",
+            """
+                {"name":"最初后续任务","attributions":[{"goalId":"%s"}],"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"需要前置任务的成果"}]}
+                """
+                .formatted(created.at("/goal/goal/goalId").asString(), rootId)));
         send(write(patch(TASKS + "/" + rootId), "first-predecessor", """
-            {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s"}]}
+            {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"需要前置任务的成果"}]}
             """.formatted(pre)));
         String small = measureDetail(rootId);
         ArrayNode candidates = json.createArrayNode();
         for (int index = 0; index < BATCH_SIZE; index++) {
             candidates.addObject().put("clientRef", "detail-child-" + index).put("name", "更多子任务 " + index)
-                .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre);
-            candidates.addObject().put("clientRef", "detail-after-" + index).put("name", "更多后续任务 " + index)
-                .putArray("dependencies").addObject().put("taskId", rootId);
+                .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre)
+                .put("unmetReason", "需要已准备的输入");
+            ObjectNode successor = candidates.addObject().put("clientRef", "detail-after-" + index)
+                .put("name", "更多后续任务 " + index);
+            successor.putObject("attribution");
+            successor.putArray("dependencies").addObject().put("taskId", rootId)
+                .put("unmetReason", "需要聚合任务的结果");
         }
         ObjectNode batch = json.createObjectNode().put("name", "更多关系");
         batch.set("tasks", candidates);
@@ -233,10 +234,10 @@ class TaskTransactionTest {
 
     @Test
     void changeHistoryReadsOneSqliteSnapshotAtDifferentPageSizes() throws Exception {
-        String id = data(send(write(post(TASKS), "task-change-history", """
-            {"name":"分页历史"}
-            """))).path("taskId").asString();
-        try (Connection connection = routing.getResolvedDataSources().get(false).getConnection();
+        String id = data(send(create("task-change-history", """
+            {"name":"分页历史归属","tasks":[{"clientRef":"subject","name":"分页历史","attribution":{}}]}
+            """))).at("/idMappings/0/id").asString();
+        try (Connection connection = workspaceDataSource.getConnection();
             java.sql.Statement statement = connection.createStatement()) {
             statement.executeUpdate("""
                 WITH RECURSIVE sample(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM sample WHERE i < 1000)
@@ -294,7 +295,7 @@ class TaskTransactionTest {
                     }
                 }
             });
-        try (Connection connection = routing.getResolvedDataSources().get(true).getConnection();
+        try (Connection connection = workspaceDataSource.getConnection();
             java.sql.PreparedStatement query = connection.prepareStatement("""
                 EXPLAIN QUERY PLAN
                 SELECT operation_id FROM field_revision
@@ -380,12 +381,16 @@ class TaskTransactionTest {
         List<String> staged = new ArrayList<>();
         Sample<MvcResult> failed = sql.measure(() -> send(write(patch(TASKS + "/" + rootId), "move-fault", """
             {"baseVersion":0,"parentTaskId":"%s","clearOwnAttributions":true}
-            """.formatted(parentId))), statement -> statement.startsWith("insert into idempotency_record"), sample -> {
-            staged.add(mode(sample));
-            staged.addAll(attributionMoveFacts(sample.connection(), rootId));
-            throw new IllegalStateException("在写入幂等记录前模拟失败");
-        });
-        DataSource read = routing.getResolvedDataSources().get(true);
+            """.formatted(parentId))),
+            statement -> statement.contains("with recursive") && statement.contains("from task"), sample -> {
+                List<String> facts = attributionMoveFacts(sample.connection(), rootId);
+                if (facts.contains(PARENT_REVISION_OBSERVATION)) {
+                    staged.add(mode(sample));
+                    staged.addAll(facts);
+                    throw new IllegalStateException("模拟事务内读取结果失败");
+                }
+            });
+        DataSource read = workspaceDataSource;
         List<String> committed;
         try (Connection connection = read.getConnection()) {
             committed = attributionMoveFacts(connection, rootId);
@@ -393,7 +398,7 @@ class TaskTransactionTest {
         assertThat(String.join("\n", "HTTP " + failed.response().getResponse().getStatus()
             + "，连接 " + failed.connections(), "事务内 " + staged, "回滚后 " + committed)).isEqualTo("""
                 HTTP 500，连接 1
-                事务内 [IMMEDIATE/false/false, 任务 移动根:新根:1, 修订 attributions, 修订 parent, 区间 移动子任务:移动目标, 区间 移动根:移动目标]
+                事务内 [DEFERRED/false/false, 任务 移动根:新根:1, 修订 attributions, 修订 parent, 区间 移动子任务:移动目标, 区间 移动根:移动目标]
                 回滚后 [任务 移动根:无:0, 区间 移动子任务:移动源目标, 区间 移动根:移动源目标, 归属 移动源目标]
                 """.strip());
     }
@@ -433,7 +438,7 @@ class TaskTransactionTest {
               "start":{"local":"2026-11-18T10:%02d"},"end":{"local":"2026-11-18T10:%02d"}}}
             """.formatted(index, task, tag, index * 2, index * 2 + 1);
         MvcResult response = send(post("/api/days/2026-11-18/unplanned-activities")
-            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "execution-" + index)
+            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
             .contentType(MediaType.APPLICATION_JSON).content(data));
         if (response.getResponse().getStatus() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException(response.getResponse().getContentAsString());
@@ -469,7 +474,7 @@ class TaskTransactionTest {
     }
 
     private String directions(long first, long second) throws SQLException {
-        DataSource read = routing.getResolvedDataSources().get(true);
+        DataSource read = workspaceDataSource;
         try (Connection connection = read.getConnection();
             var statement = connection.prepareStatement(
                 "SELECT task_id, depends_on_task_id FROM task_dependency WHERE task_id IN (?,?) ORDER BY task_id")) {
@@ -504,16 +509,6 @@ class TaskTransactionTest {
         return operation + ":" + mode(statement);
     }
 
-    private void installBusyHandler(CountDownLatch secondIsBusy, CountDownLatch firstCommitted,
-        AtomicInteger collisions) throws SQLException {
-        DataSource write = routing.getResolvedDataSources().get(false);
-        IsolatedWorkspace.observeWriteLocks(write, WRITE_POOL_SIZE, () -> {
-            collisions.incrementAndGet();
-            secondIsBusy.countDown();
-            await(firstCommitted);
-        });
-    }
-
     private static void await(CountDownLatch latch) {
         try {
             if (latch.await(RACE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -532,7 +527,7 @@ class TaskTransactionTest {
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
         return request.header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)

@@ -1,0 +1,119 @@
+{
+  "dates": [
+    "2026-11-16",
+    "2026-11-17"
+  ],
+  "rules": [
+    "先核对回滚步骤。"
+  ],
+  "decisions": [
+    [
+      "复用发布手册。",
+      true
+    ]
+  ],
+  "workSlots": [
+    [
+      "2026-11-17T08:00",
+      "2026-11-17T11:00"
+    ]
+  ],
+  "goals": [
+    [
+      "版本发布",
+      true,
+      "2026-11-17"
+    ]
+  ],
+  "candidates": [
+    {
+      "sameTask": true,
+      "name": "编写部署手册",
+      "dueDate": "2026-11-17",
+      "estimatedMinutes": 100,
+      "executionScope": "补齐回滚步骤并校对示例",
+      "attributedGoals": [
+        "内部培训",
+        "版本发布"
+      ]
+    }
+  ],
+  "dueReviews": [
+    [
+      true,
+      "部署流程",
+      1,
+      "2026-11-17"
+    ]
+  ],
+  "today": {
+    "actual": 1200,
+    "notes": [
+      "收集了回滚命令。"
+    ]
+  },
+  "tomorrowNote": "留出十分钟整理资料。",
+  "executionHistory": [
+    [
+      "2026-11-16",
+      "收集回滚命令",
+      1200
+    ]
+  ],
+  "before": null,
+  "saved": [
+    "APPLIED",
+    1,
+    [
+      [
+        45,
+        "NOT_STARTED"
+      ],
+      [
+        40,
+        "NOT_STARTED"
+      ]
+    ]
+  ],
+  "history": [
+    1,
+    1,
+    "MCP",
+    "CREATED_DIRECTLY",
+    true,
+    [
+      [
+        true,
+        true,
+        "2026-11-17T00:00:00Z",
+        "2026-11-17T00:45:00Z",
+        "先核对回滚步骤"
+      ],
+      [
+        true,
+        true,
+        "2026-11-17T00:55:00Z",
+        "2026-11-17T01:35:00Z",
+        null
+      ]
+    ]
+  ],
+  "web": {
+    "timeline": {
+      "tasks": [
+        "编写部署手册",
+        "编写部署手册"
+      ],
+      "times": [
+        "08:00",
+        "08:45",
+        "08:55",
+        "09:35"
+      ]
+    },
+    "version": "第 1 版",
+    "reason": "先核对回滚步骤",
+    "viewportWidth": 390,
+    "overflow": 0
+  }
+}

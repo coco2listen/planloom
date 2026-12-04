@@ -1,56 +1,58 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import type { ApiResponse, Problem } from '../../../types/api';
 
 type VersionedFields = FieldValues & { baseVersion: number };
 type Patch<Fields extends VersionedFields> = Partial<Fields> & { baseVersion: number };
 
-export function usePreferenceGroup<Fields extends VersionedFields, Settings, Conflict>({
-  form, fields, toFields, endpoint, readLatest, conflictDetail, onConfirmed,
+export function usePreferenceGroup<Fields extends VersionedFields, Settings, Conflict, Field extends keyof Fields & FieldPath<Fields>>({
+  form, fields, toFields, write, readLatest, conflictDetail,
 }: {
   form: UseFormReturn<Fields>;
-  fields: readonly (keyof Fields & FieldPath<Fields>)[];
+  fields: readonly Field[];
   toFields: (settings: Settings) => Fields;
-  endpoint: {
-    write: (patch: Patch<Fields>, headers: HeadersInit) => Promise<ApiResponse<Settings>>;
-    receipt: (patch: Patch<Fields>, headers: HeadersInit) => Promise<ApiResponse<Settings | null>>;
-  };
+  write: (patch: Patch<Fields>) => Promise<ApiResponse<Settings>>;
   readLatest: () => Promise<Settings>;
   conflictDetail: (problem: Problem) => Conflict;
-  onConfirmed: (settings: Settings) => void;
 }) {
-  const key = useIdempotencyKey();
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
   const [saved, setSaved] = useState(false);
+  const [observation, setObservation] = useState<{ differences: Array<{ field: Field; value: unknown }> }>();
+  const observed = observation && (observation.differences.length ? 'different' : 'matches');
   const recovery = useWriteReadBack(async () => {
-    if (!retry) return;
-    const receipt = (await endpoint.receipt(retry, key.headers(retry).headers)).data.data;
-    const latest = await readLatest().catch(error => {
-      if (!receipt) throw error;
-    });
-    if (receipt) {
-      confirm(latest ?? receipt);
-      onConfirmed(latest ?? receipt);
+    if (!uncertain) return;
+    if (!workspace.current || getWorkspaceAdmission().workspace?.path !== workspace.current) {
+      throw new Error('请切回原规划空间。');
     }
+    const latest = await readLatest();
+    if (getWorkspaceAdmission().workspace?.path !== workspace.current) throw new Error('请切回原规划空间。');
+    const current = toFields(latest);
+    const differences = fields.filter(field => Object.hasOwn(uncertain, field) && uncertain[field] !== current[field])
+      .map(field => ({ field, value: current[field] }));
+    // 一致时保留表单并显示当前事实。有差异时按最新版本重建可提交的修改。
+    if (differences.length) rebase(latest, true);
+    else mutation.reset();
+    setObservation({ differences });
   });
   const mutation = useMutation<ApiResponse<Settings>, Error, Patch<Fields>>({
-    mutationFn: (patch: Patch<Fields>) => endpoint.write(patch, key.headers(patch).headers),
+    mutationFn: write,
     onError: recovery.requireFor,
   });
-  const retry = isUncertainWrite(mutation.error) ? mutation.variables : undefined;
+  const uncertain = isUncertainWrite(mutation.error) ? mutation.variables : undefined;
   const conflict = mutation.error instanceof ProblemError ? conflictDetail(mutation.error.problem) : undefined;
   const { defaultValues, dirtyFields } = form.formState;
   const changed = fields.filter(field => Reflect.get(dirtyFields, field));
-  const attempted = !saved && (changed.length > 0 || !!retry);
+  const attempted = !saved && observed !== 'matches' && changed.length > 0;
 
   function reset(settings: Settings) {
     form.reset(toFields(settings));
     mutation.reset();
     recovery.clear();
-    key.clear();
+    setObservation(undefined);
   }
 
   function rebase(settings: Settings, keepConflictingValues = false) {
@@ -67,19 +69,20 @@ export function usePreferenceGroup<Fields extends VersionedFields, Settings, Con
   }
 
   async function save() {
-    if (!attempted) return undefined;
+    if (!attempted || recovery.required) return undefined;
     const patch = {
       baseVersion: form.getValues().baseVersion,
       ...Object.fromEntries(changed.map(field => [field, form.getValues(field)])),
     } as Patch<Fields>;
-    const response = await mutation.mutateAsync(retry ?? patch).catch(() => undefined);
+    setObservation(undefined);
+    const response = await mutation.mutateAsync(patch).catch(() => undefined);
     if (!response) return undefined;
     const confirmed = response.data.data;
     confirm(confirmed);
     return confirmed;
   }
 
-  return { attempted, conflict, recovery, retry, saved, error: mutation.error, rebase, save,
-    validate: () => !attempted || !!retry || form.trigger(),
-    status: saved ? 'saved' as const : conflict ? 'conflict' as const : retry ? 'uncertain' as const : undefined };
+  return { attempted, conflict, recovery, uncertain, observed, differences: observation?.differences ?? [], saved, error: mutation.error, rebase, save,
+    validate: () => !attempted || form.trigger(),
+    status: saved ? 'saved' as const : conflict ? 'conflict' as const : uncertain || observed ? 'uncertain' as const : undefined };
 }

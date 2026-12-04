@@ -16,8 +16,8 @@ test('目标锁识别整组依赖、共享归属、子任务及其他独立限�
   const prereq = await createTask({ name: '准备接入', attributions: [{ goalId: external }] })
   const review = await createTask({ name: '审核接口', attributions: [{ goalId: external }] })
   const shared = await createTask({ name: '完成联调', attributions: [{ goalId: all }, { goalId: mixed }, { goalId: other }],
-    dependencies: [{ dependsOnTaskId: prereq }] })
-  const child = await createTask({ name: '复核联调', parentTaskId: shared, dependencies: [{ dependsOnTaskId: review }] })
+    dependencies: [{ dependsOnTaskId: prereq, unmetReason: '联调需要已就绪的上游接口' }] })
+  const child = await createTask({ name: '复核联调', parentTaskId: shared, dependencies: [{ dependsOnTaskId: review, unmetReason: '复核需要前置检查的结果' }] })
   await createTask({ name: '继续检查', attributions: [{ goalId: mixed }] })
   const parent = await createTask({ name: '暂缓测试', attributions: [{ goalId: other }] })
   await createTask({ name: '核对快照', parentTaskId: parent })

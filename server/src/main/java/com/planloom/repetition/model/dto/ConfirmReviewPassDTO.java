@@ -1,10 +1,13 @@
 package com.planloom.repetition.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
@@ -19,7 +22,23 @@ import lombok.extern.jackson.Jacksonized;
 public record ConfirmReviewPassDTO(
     @NotNull @Min(0) Long baseVersion,
     @NotNull @Valid ReviewPassCarrierDTO carrier,
-    @JsonInclude(JsonInclude.Include.NON_NULL) @Valid CarrierExecutionDTO execution) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Valid CarrierExecutionDTO execution,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) List<
+        @NotNull @Valid ReviewCoverageDTO> additionalCoverage) {
+
+    /**
+     * 本次实际投入同时覆盖的同一任务的其他复习轮次。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    @Builder
+    @Jacksonized
+    public record ReviewCoverageDTO(
+        @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String reviewSequenceId,
+        @NotNull @Min(1) Integer round,
+        @NotNull @Min(0) Long baseVersion) {
+    }
 
     /**
      * 同时记录本次执行完成时绑定的承载记录版本和计时。

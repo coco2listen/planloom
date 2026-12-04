@@ -29,10 +29,9 @@
   "factsBeforeRetry": 0,
   "sequence": [
     "未发送",
-    false,
     201
   ],
-  "sameKey": true,
+  "noLegacyHeader": true,
   "sameBody": true,
   "day": [
     "跨业务日补录",

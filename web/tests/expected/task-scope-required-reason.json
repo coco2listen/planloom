@@ -1,0 +1,40 @@
+{
+  "single": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "batch": [
+    400,
+    "VALIDATION_FAILED",
+    0
+  ],
+  "update": [
+    400,
+    "VALIDATION_FAILED",
+    "绘图"
+  ],
+  "retain": [
+    200,
+    [
+      "绘图需要定稿表中的基准值。"
+    ]
+  ],
+  "blankReasons": [
+    [
+      "NBSP / 窄 NBSP / BOM",
+      400,
+      "VALIDATION_FAILED",
+      true
+    ],
+    [
+      "C0 / C1 控制符",
+      400,
+      "VALIDATION_FAILED",
+      true
+    ]
+  ],
+  "toolRequiresReason": [
+    "dependsOnTaskId",
+    "unmetReason"
+  ]
+}

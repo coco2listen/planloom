@@ -1,39 +1,23 @@
 {
-  "archiveMessage": "已归档「完成的方案」",
-  "undoMessage": "已撤销归档「完成的方案」",
-  "pendingFocus": "归档操作 · 完成的方案",
-  "finalFocus": "设置",
-  "receiptStatus": [
-    200,
-    200
+  "archived": "归档结果待核实\n\n「完成的方案」当前已归档，版本 2。最近可见的归档变更来自 WEB。当前状态已符合目标。原请求结果仍待核实。",
+  "unarchived": "归档结果待核实\n\n「完成的方案」当前未归档，版本 3。最近可见的归档变更来自 WEB。当前状态已符合目标。原请求结果仍待核实。",
+  "noUndo": 0,
+  "writes": [
+    {
+      "method": "POST",
+      "path": "/api/goals/<目标>/archive",
+      "key": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/goals/<目标>/unarchive",
+      "key": false
+    }
   ],
-  "attempts": [
-    [
-      "archive",
-      1
-    ],
-    [
-      "archive/result",
-      1
-    ],
-    [
-      "unarchive",
-      2
-    ],
-    [
-      "unarchive/result",
-      2
-    ]
-  ],
-  "exactIdentity": [
-    true,
-    true,
-    true
-  ],
+  "historyRead": true,
   "final": {
     "version": 3,
     "archived": false,
     "status": "COMPLETED"
-  },
-  "retries": 0
+  }
 }

@@ -2,12 +2,13 @@ import { z } from "zod/v4";
 import { date, id, reference as ref, text, timestamp, version, type KnownFields } from "./primitives.js";
 
 export const goalStatus = z.enum(["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]);
+export const goalNature = z.enum(["OUTCOME", "ONGOING"]);
 export const priority = z.enum(["HIGH", "MEDIUM", "LOW"]);
 export const phaseStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]);
 export const milestoneStatus = z.enum(["NOT_ACHIEVED", "PAUSED", "ACHIEVED", "CANCELLED"]);
 
 const count = z.int().nonnegative();
-const dueHint = z.looseObject({ kind: z.enum(["OVERDUE", "DUE_TODAY", "DAYS_LEFT"]), days: count });
+export const dueHint = z.looseObject({ kind: z.enum(["OVERDUE", "DUE_TODAY", "DAYS_LEFT"]), days: count });
 const ratio = z.looseObject({ done: count, total: count });
 const evidenceSummary = z.looseObject({ total: count, withEvidence: count, valid: count });
 const actions = {
@@ -46,8 +47,16 @@ export const goal = z.looseObject({
   deadlineDate: date.nullable(),
   resourceLimits: text.nullable(),
   priority,
+  nature: goalNature.nullable().optional(),
+  progressNote: text.nullable().optional(),
+  recentFocus: z.boolean().optional(),
   deadlineHint: dueHint.optional(),
   ...actions,
+});
+
+export const updatedGoalResponse = z.looseObject({
+  goal,
+  impact: z.looseObject({ openMilestoneCount: count, todoTaskCount: count }).optional(),
 });
 
 const investment = {
@@ -64,6 +73,8 @@ export const goalListResponse = z.looseObject({
     archived: z.boolean(),
     hasPendingChange: z.boolean(),
     priority,
+    nature: goalNature.nullable().optional(),
+    recentFocus: z.boolean().optional(),
     deadlineDate: date.nullable(),
     deadlineHint: dueHint.optional(),
     milestones: ratio,

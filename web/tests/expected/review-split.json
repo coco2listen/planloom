@@ -1,0 +1,160 @@
+{
+  "choices": {
+    "split": {
+      "businessDate": "2026-11-17",
+      "round": 1,
+      "estimatedRemainingMinutes": 70,
+      "availableMinutes": 40,
+      "shortfallMinutes": 30,
+      "choices": [
+        {
+          "kind": "DEFER",
+          "plannedMinutes": 0
+        },
+        {
+          "kind": "SPLIT",
+          "plannedMinutes": 40
+        }
+      ]
+    },
+    "defer": {
+      "kind": "DEFER",
+      "plannedMinutes": 0
+    },
+    "applied": "APPLIED"
+  },
+  "afterFirst": {
+    "next": {
+      "businessDate": "2026-11-18",
+      "round": 1,
+      "estimatedRemainingMinutes": 30,
+      "availableMinutes": 40,
+      "shortfallMinutes": 0,
+      "choices": [
+        {
+          "kind": "FULL",
+          "plannedMinutes": 30
+        }
+      ]
+    },
+    "pending": [
+      [
+        "持久化",
+        1,
+        []
+      ],
+      [
+        "整项",
+        1,
+        [
+          [
+            "2026-11-17",
+            "2026-11-17T01:00:00Z",
+            "2026-11-17T01:40:00Z"
+          ]
+        ]
+      ]
+    ],
+    "firstSegmentFound": true,
+    "applied": "APPLIED"
+  },
+  "early": [
+    422,
+    "REVIEW_ROUND_ORDER"
+  ],
+  "history": [
+    "11月17日 · 40 分钟",
+    "11月19日 · 30 分钟"
+  ],
+  "browser": {
+    "optionsCount": 2,
+    "conflict": {
+      "status": 422,
+      "reason": "REVIEW_NOT_DUE",
+      "warning": "承载记录的业务日期早于本轮复习到期日",
+      "selectionRetained": true
+    }
+  },
+  "result": "2026-11-20",
+  "final": {
+    "current": [
+      [
+        "持久化",
+        1
+      ],
+      [
+        "接续日到期",
+        1
+      ]
+    ],
+    "complete": [
+      "2026-11-20",
+      "2026-11-23"
+    ],
+    "investments": [
+      [
+        "2026-11-17",
+        "2026-11-17T01:00:00Z",
+        "2026-11-17T01:40:00Z"
+      ],
+      [
+        "2026-11-19",
+        "2026-11-19T19:50:00Z",
+        "2026-11-19T20:20:00Z"
+      ]
+    ]
+  },
+  "reviewDates": [
+    [
+      "2026-11-17",
+      2400
+    ],
+    [
+      "2026-11-18",
+      0
+    ],
+    [
+      "2026-11-19",
+      1800
+    ],
+    [
+      "2026-11-20",
+      0
+    ]
+  ],
+  "formal": [
+    [
+      [
+        true,
+        1,
+        "2026-11-17"
+      ]
+    ],
+    [
+      [
+        true,
+        1,
+        "2026-11-17"
+      ]
+    ]
+  ],
+  "confirmedCorrection": {
+    "sameDay": "2026-11-19T20:19:00Z",
+    "crossDay": [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    "datesAfterEdit": [
+      "2026-11-20",
+      "2026-11-23"
+    ],
+    "editAfterUndo": [
+      200,
+      "2026-11-19T19:59:00Z"
+    ],
+    "datesAfterReconfirm": [
+      "2026-11-19",
+      "2026-11-22"
+    ]
+  }
+}

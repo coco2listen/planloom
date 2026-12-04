@@ -85,6 +85,12 @@
     "missingBasis": [
       400,
       "VALIDATION_FAILED"
+    ],
+    "staleDependencies": [
+      409,
+      "VERSION_CONFLICT",
+      1,
+      true
     ]
   },
   "schedulabilityWithUnmet": {

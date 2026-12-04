@@ -1,6 +1,6 @@
 package com.planloom.pendingchange.service;
 
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Filter;
@@ -15,14 +15,14 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计与幂等记录。
+ * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计记录。
  *
  * @author silas
  * @since 2026-11-20
  */
 public interface PendingChangeService {
     /**
-     * 保存业务模块已计算的提议，必要时原子取代当前提议。调用方负责请求幂等、基础版本与业务校验。
+     * 保存业务模块已计算的提议，必要时原子取代当前提议。调用方负责基础版本与业务校验。
      *
      * @param proposal 新提议的主目标与提交信息
      * @param payload 已验证的类型化业务参数
@@ -40,9 +40,10 @@ public interface PendingChangeService {
      * @param payload 确认时使用的业务参数
      * @param prepared 按当前状态生成的影响和绑定
      * @param now 操作时间
-     * @return 提议及操作回执
+     * @return 提议及审计操作标识
      */
-    public Receipt<PendingChangeVO> proposeWithReceipt(Proposal proposal, Record payload, Prepared<?> prepared,
+    public OperationResult<PendingChangeVO> proposeWithOperation(Proposal proposal, Record payload,
+        Prepared<?> prepared,
         Instant now);
 
     /**
@@ -105,20 +106,19 @@ public interface PendingChangeService {
      * @param id 提议标识
      * @param action 用户选择的审核动作
      * @param input 拒绝理由，其他动作不带请求体
-     * @param key 幂等键
      * @return 审核操作结果
      * @throws BusinessException 提议不存在、已结束或暂不可执行
      */
-    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key);
+    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input);
 
     /**
-     * 由业务入口提交的主目标与原请求信息。
+     * 由业务入口提交的主目标与审批提交信息。
      *
      * @author silas
      * @since 2026-11-20
      */
-    public record Proposal(PendingChangeType type, PendingChangeTargetType targetType, Long targetId,
-        String aiNote, Long supersedesId, String operationName, String key, Record request, long scope) {
+    public record Proposal(PendingChangeType type, PendingChangeTargetType targetType, Long targetId, String aiNote,
+        Long supersedesId, String operationName) {
     }
 
 }

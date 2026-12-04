@@ -6,7 +6,7 @@
 
 ## 初始化、升级与回退
 
-本发布基线由 `V1` 至 `V13` 组成。空库依次执行全部迁移。已有库先用 Flyway 验证已应用的迁移，再从下一版本继续。保留历史脚本的名称、版本和内容，后续结构变化以新版本追加。
+空库依次执行发行包支持的全部迁移。已有库先用 Flyway 验证已应用的迁移，再从下一版本继续。保留历史脚本的名称、版本和内容，后续结构变化以新版本追加。
 
 | 版本 | 对已有库的影响 |
 |---|---|
@@ -17,18 +17,22 @@
 | `V11` | 保留执行时段及其目标归属，新增作息卡的执行记录。计划项和作息记录允许跨业务日执行。 |
 | `V12` | 保留有效的例外时段，建立到已存在例外修订的复合外键。若历史库有缺失修订引用，自动升级失败并保留原库。 |
 | `V13` | 为新的执行记录永久删除保留受影响的业务日期和审计操作标识。已有删除记录照常保留，业务日期无法可靠判定的历史删除不会回填。 |
+| `V23` | 为任务添加可空的外部等待字段 `waiting_for`。 |
+| `V24` | 添加跨任务共用的集合、条目、任务关联和处理记录。已有任务与资料字段沿用原数据。 |
+| `V25` | 添加必须准点休息的作息偏好，默认关闭。正式计划版本新增可空的工作投入方式和延后休息分钟数，保留原计划和执行历史。 |
+| `V26` | 新增任务、内部阶段和业务日期备注。原任务说明及执行备注留在各自的业务记录。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
 ## 1. 设计原则与统一约束
 
-1. **主键**：需要代理主键的表用 SQLite `INTEGER PRIMARY KEY`（不加 `AUTOINCREMENT`），值为 MyBatis-Plus `IdType.ASSIGN_ID` 生成的雪花 ID，Java `Long`；显式注册内置 `DefaultIdentifierGenerator(1, 1)`。契约中一律为十进制 `string`。保留自然主键：`business_day.business_date`、`idempotency_record.idempotency_key`、`day_review_confirmation.business_date`；单行配置表用固定主键 `CHECK (id = 1)`。
+1. **主键**：需要代理主键的表用 SQLite `INTEGER PRIMARY KEY`（不加 `AUTOINCREMENT`），值为 MyBatis-Plus `IdType.ASSIGN_ID` 生成的雪花 ID，Java `Long`；显式注册内置 `DefaultIdentifierGenerator(1, 1)`。契约中一律为十进制 `string`。保留自然主键：`business_day.business_date`、`day_review_confirmation.business_date`；单行配置表用固定主键 `CHECK (id = 1)`。
 2. **时间**：时刻为 `INTEGER` UTC 毫秒（`*_at`，Java `Instant`）；业务日期为 `TEXT` `YYYY-MM-DD`（Java `LocalDate`，`CHECK (date(col) IS col)` 只防格式错误，日历合法性由 Java 解析校验）；周模板本地时刻为 `TEXT` `HH:MM`（Java `LocalTime`）；作息例外本地日期时刻为 `TEXT` `YYYY-MM-DDTHH:MM`。均用 MyBatis 内置 TypeHandler。
 3. **枚举与状态**：大写 `TEXT` + `CHECK` 约束合法取值；状态转换由 Service 显式方法校验，不引入状态机框架。布尔为 `INTEGER` 0/1。
 4. **版本与审计列**：可变实体带 `version INTEGER NOT NULL DEFAULT 0`，配合 `@Version` 与 `OptimisticLockerInnerInterceptor`，实体字段初始化为 0；`created_at`、`updated_at` 由 `MetaObjectHandler` 填充。
 5. **外键**：全部显式 `ON DELETE RESTRICT`，不使用 `CASCADE`；合法删除范围由 Service 在同一写事务中显式执行。跨表的业务日期、目标、阶段一致性用复合外键表达（父表声明 `UNIQUE (id, business_date)` 等）。
 6. **不使用 `@TableLogic`**：作废是业务状态（`voided_at`），普通清除用 `cleared_at` 等标记，永久删除是物理删除并写 `deletion_record`。
-7. **连接与事务**：每个连接启用 WAL、`foreign_keys`、`busy_timeout`（读池、写池与 Flyway 原始数据源都启用外键）；写事务由写池 `transactionMode=IMMEDIATE` 开启，只读事务路由到 `query_only` 读池（ADR 0005）。Service 与 Mapper 不得在已开启的事务内再执行 `BEGIN IMMEDIATE` 或其他手工事务语句。
+7. **连接与事务**：运行期统一经单一 HikariCP 业务连接池访问，最多一个连接。Spring 管理 SQLite `DEFERRED` 事务，业务连接与 Flyway 数据源均启用 WAL、外键和 `busy_timeout`。Spring 的 `readOnly` 表达事务意图，业务连接仍可写入。提交失败时 Spring 尝试回滚。初始化与迁移可用独立连接。Service 与 Mapper 禁止手工开启事务。见 [ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)。
 8. **约束违例翻译**：经 Spring + MyBatis 后为 `UncategorizedSQLException`；业务错误翻译沿 cause 链找到 `SQLiteException`，按 `getResultCode()`（`SQLITE_CONSTRAINT_TRIGGER`/`UNIQUE`/`FOREIGNKEY`/`CHECK`）与消息标记（如 `SEGMENT_OVERLAP`）映射。数据库约束是兜底，正常路径由 Service 预检返回业务错误与冲突详情。
 9. **命名与归属**：表名单数 snake_case，不加模块前缀；表归属的模块与 [代码结构与复用规范](../../engineering/code-structure.md) 第 2 节的模块清单（即 OpenAPI tag）一致。
 
@@ -36,16 +40,16 @@
 
 | 模块 | 业务范围 | 表 |
 |---|---|---|
-| `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day`、`idempotency_record` |
+| `audit` | 审计：操作记录、字段修订、删除记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day` |
 | `setup` | 初始化与规划空间 | `planning_space` |
-| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
+| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_revision` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
-| `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
+| `task` | 任务、备注、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_note`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |
 | `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
-| `dayreview` | 复盘确认 | `day_review_confirmation` |
+| `dayreview` | 日期备注、旧版复盘确认历史 | `day_note`、`day_review_confirmation` |
 | `rule` | 规则与适用范围 | `rule`、`rule_goal` |
 | `decision` | 决策、关联与依赖 | `decision`、`decision_link`、`decision_dependency` |
 | `pendingchange` | 待确认变更 | `pending_change` |
@@ -71,13 +75,8 @@ erDiagram
         INTEGER id PK
         INTEGER operation_id FK
     }
-    idempotency_record {
-        TEXT idempotency_key PK
-        INTEGER operation_id FK
-    }
     operation_record ||--o{ field_revision : "operation_id"
     operation_record ||--o{ deletion_record : "operation_id"
-    operation_record ||--o{ idempotency_record : "operation_id"
 ```
 
 #### `setup`
@@ -114,6 +113,7 @@ erDiagram
     }
     schedule_setting {
         INTEGER id PK
+        INTEGER require_on_time_rest
     }
     schedule_template_version {
         INTEGER id PK
@@ -192,6 +192,8 @@ erDiagram
 
 #### `task`
 
+V23 加入可空 `waiting_for`，用于保存任务当前等待的外部回复或事件。任务状态、依赖关系沿用各自字段及记录。
+
 ```mermaid
 erDiagram
     task {
@@ -227,6 +229,29 @@ erDiagram
         INTEGER execution_segment_id PK, FK
         INTEGER goal_id PK, FK
     }
+    item_collection {
+        INTEGER id PK
+    }
+    collection_item {
+        INTEGER id PK
+        INTEGER collection_id FK
+    }
+    task_item_collection {
+        INTEGER id PK
+        INTEGER task_id FK
+        INTEGER collection_id FK
+    }
+    item_processing_record {
+        INTEGER id PK
+        INTEGER collection_id FK
+        INTEGER item_id FK
+        INTEGER task_id FK
+    }
+    item_collection ||--o{ collection_item : "collection_id"
+    item_collection ||--o{ task_item_collection : "collection_id"
+    task ||--o{ task_item_collection : "task_id"
+    collection_item ||--o{ item_processing_record : "collection_id, item_id"
+    task_item_collection ||--o{ item_processing_record : "task_id, collection_id"
     business_day |o--o{ task : "completed_business_date"
     activity_tag |o--o{ task : "activity_tag_id"
     task |o--o{ task : "parent_id"
@@ -274,6 +299,9 @@ erDiagram
         INTEGER review_sequence_id FK
         INTEGER activity_tag_id FK
         TEXT ai_reason
+        TEXT work_intent
+        INTEGER rest_delay_minutes
+        INTEGER delayed_rest_minutes
     }
     business_day ||--o{ plan_item : "business_date"
     business_day ||--o{ day_plan : "business_date"
@@ -344,6 +372,8 @@ erDiagram
         INTEGER id PK
         INTEGER task_id FK
         TEXT base_business_date FK
+        TEXT learning_business_date
+        TEXT learning_topic
     }
     review_pass {
         INTEGER id PK
@@ -435,7 +465,7 @@ erDiagram
 - `business_day` 只在日期首次被正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
 - 区间计算：`start_at(D) = end_at(D−1)`；`end_at(D)` 用 D 适用的配置，以 `ZonedDateTime.of(LocalDateTime, ZoneId)` 解析 D+1 的本地日界时刻（Gap 向后调整，Overlap 取较早偏移）。过渡日与夏令时日可以不是 24 小时。
 - 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。在写事务中计算和校验。保存被拒时返回阻止原因，作息例外失效时返回涉及日期。
-- `day_boundary_write` 记录成功请求的配置修订号和原结果。可编辑版本由修订号和待生效配置是否已生效共同决定，旧库未写入新版保存记录时修订号从 0 开始。
+- `day_boundary_revision` 保存单调修订水位，新库从 0 开始。V29 迁移从历史 `day_boundary_write` 的最大修订号回填，再移除旧表。实际调整推进修订号，重复保存同一待生效配置沿用水位。可编辑版本由修订号与待生效状态共同确定。生效历史继续由 `day_boundary_setting` 与已固化业务日保留。
 - 冻结：正式计划的计划层在 `now >= business_day.end_at` 时冻结，由此派生，不另存状态。
 
 ### 4.2 作息例外与锚定时段
@@ -450,8 +480,8 @@ erDiagram
 
 ### 4.3 历史目标归属（ADR 0002）
 
-- `task_goal_link` 是当前归属，只允许根任务；子任务沿用根任务归属。
-- `task_goal_period` 保存每个任务已解析继承后的有效目标区间（前闭后开）。根任务归属或父子关系变化时，Service 在同一事务中为整棵子树关闭旧区间、写入新区间；同一任务与目标的区间互不重叠（触发器）。
+- `task_goal_link` 记录根任务的当前归属。创建任务、修改父子关系或替换归属时，Service 在同一事务内校验最终根任务至少关联一个未删除目标。子任务沿用最终根任务的归属。
+- `task_goal_period` 保存每个任务已解析继承后的有效目标区间（前闭后开）。根任务归属或父子关系变化时，Service 在同一事务中为整棵子树关闭移出目标的区间，为新增目标写入新区间。保留目标的区间延续，含只修改阶段或里程碑的情况。同一任务与目标的区间互不重叠（触发器）。
 - `execution_segment_goal` 是物化结果：时段新建或开始时刻修改时，按 `started_at` 落入的区间计算，再按 `confirmed_at` 顺序应用覆盖其业务日期的 `attribution_correction`（每次只匹配当时的原目标）；补录时段使用当时的归属。目标已存在时不重复插入（主键 `(execution_segment_id, goal_id)`）。
 - 历史归属更正对范围内日期持续有效：以后补录到范围内、原归属匹配的时段同样按更正计入，确认时须向用户说明。更正不修改执行时段、实际耗时或冻结的计划版本。
 - 作废时段的物化行保留（作废可撤销），因此作废时段同样阻止删除其目标。
@@ -462,32 +492,37 @@ erDiagram
 - 计划项类型 `TASK`、`REVIEW`、`LIFE` 与任务、复习序列、轮次的组合由 `CHECK` 约束，复习序列属于该任务由复合外键 `(review_sequence_id, task_id)` 保证；活动标签分类与类型是否匹配、标签是否已停用、任务是否可排程由 Service 校验。
 - 快照行的开始时刻须落在所属业务日内，结束时刻可跨日界（跨午夜计划项按开始日期归属）。
 - 生活计划项的名称固化在快照行的 `life_title`。新增计划项时复制活动标签名称。只调整时间时，之后的计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
-- 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。同一事务保存创建回执。版本来源由首版的操作渠道与正式计划的来源字段确定。
+- 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。写入结果待核实时读取正式计划版本及操作记录。版本来源由首版的操作渠道与正式计划的来源字段确定。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。旧草稿发布的正式首版在 `day_plan` 保留是否由 AI 生成及发布前有无 Web 修改，直接创建的首版留空。
-- 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
+- 工作项的 `work_intent` 区分预期成果与按参与时间推进。休息例外的确认时延后分钟和休息长度随计划项版本固化，休息起点取该版本的原定结束时刻。旧快照三列均为空。多个计划项可关联同一任务，分别保留各自执行记录。
+- 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。Web 和 MCP 的计划版本历史同时返回该业务操作标识。
 - 计划时段的开始与结束组成逻辑字段 `timeRange`，正式时段修改基于最新计划按整个字段提交。计划项移出仍核对基准版本后的时段修订，并校验有效执行事实与复习达标。
-- 正式计划单项变更回执以原幂等记录定位操作和计划项，以计划版本的 `operation_id` 定位该操作实际产生的版本。仅原时段相同的移动不创建计划版本，回执的版本号为空。
+- 正式计划单项变更以计划版本的 `operation_id` 关联实际产生的版本。移动到原时段不创建计划版本，该次写入响应的 `versionNo` 为空。
 - V20 将旧首版来源和安排理由迁入正式数据。V21 删除四张草稿表和草稿收据，并清理曾进入草稿且没有正式历史、执行或复习引用的计划项身份。
+- 重复工作按适用范围将用户确认的固定频率或触发条件存于 `rule.body`，目标范围使用 `rule_goal`。持续工作沿用 `task.id`，每个确认的安排使用所属业务日的 `plan_item.id`。实际发生时按各承载对象保留执行状态和 `execution_segment`，也可由关联同一任务的 `unplanned_activity` 承载。只有具备独立交付价值的期次才需要单独跟踪，并可用 `task.due_date`、`task.completion_criteria` 和任务状态记录。漏期本身不生成计划项、历史执行行或复习序列。
 
 ### 4.5 执行事实、作废与清除
 
 - 执行层与计划层分离：`plan_item_execution` 有独立版本号，修改不产生计划版本。
-- 执行时段：属于计划项或计划外活动二者之一；业务日期等于承载记录的业务日期（复合外键），开始时刻落在该业务日内（触发器）；所有有效时段前闭后开、全局不重叠，同时最多一个运行中计时（触发器 + 部分唯一索引）。Service 在写事务内预检重叠，返回冲突时段。
+- 执行时段属于计划项或计划外活动。时段的业务日期取实际开始时刻所属业务日。普通计划外活动的时段日期还须与活动日期相同，两项规则均由触发器校验。计划项与作息卡可以在原承载日期之外开始计时。时段可以跨业务日结束，耗时计入开始日期。所有有效时段前闭后开、全局不重叠，同时最多一个运行中计时，由触发器和部分唯一索引保证。Service 在写事务内预检重叠，返回冲突时段。
 - 作废计划外活动：同一事务中作废其当时有效的全部时段并标 `void_source = 'ACTIVITY'`；恢复活动时只恢复 `ACTIVITY` 来源的时段，逐段重新经过重叠与运行中计时约束，任一冲突则整体失败；单独作废的时段（`SELF`）不被连带恢复；活动作废期间其时段不能单独恢复（触发器）。承载有效复习达标的活动须先撤销达标。已作废活动承载的处置意愿与执行事实不参与统计与规划。
-- 普通清除与永久删除是不同操作：估计进度、执行位置、问题与执行备注的清除只是普通修改，保留 `field_revision`（普通修改不能绕过作废记录的恢复规则，也不恢复已永久删除的内容）；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。
+- 普通清除与永久删除是不同操作：执行备注的清除只是普通修改，保留 `field_revision`（普通修改不能绕过作废记录的恢复规则，也不恢复已永久删除的内容）；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。按确切类型与 ID 读取 `deletion_record`，并以 `execution_deletion_day` 核对整个操作影响的日期。公开结果包含类型、ID、`operationAffectedBusinessDate` 和操作来源。一次级联删除可以关联多个对象和多个日期。时段的实际日期依赖独立的归属证据。旧记录缺少操作日期时保持未知。
 - 「最近一次有效处置意愿」按承载记录的业务日期取最近、未清除、承载记录未作废的一条，不按修改时间。
 - 执行状态联动：开始计时、为「未开始」的计划项补录或恢复有效时段时，同一事务内改为「进行中」并更新执行层版本与 `field_revision(field_name = 'status')`；「已完成」「未完成」只在用户明确恢复执行时随开始计时改为「进行中」，补录或恢复历史时段不改变它们。停止计时不改变执行状态。
 - 处置意愿的版本域是承载对象：计划项用 `plan_item_execution.version`，计划外活动用 `unplanned_activity.version`。写入、清除或重新设置处置意愿时，同一事务内承载对象版本加 1，并以承载对象为实体写 `field_revision(field_name = 'disposition')`；Web 与 MCP 按服务端成功提交顺序更新，清除后重建 `disposition` 行仍保留修订。两端从最近修订关联的操作记录读回变更来源。`disposition.version` 只用于历次记录。快捷反馈保留独立版本与生命周期。
 
-### 4.6 审计、同字段冲突与幂等（ADR 0011）
+### 4.6 审计、同字段冲突与写入核实（ADR 0011）
 
 - 每次逻辑写入一行 `operation_record`（渠道由服务端依据 MCP 令牌或 Web 同源校验判定；`client_label` 为 MCP 自报名称，只作标签）。与待确认变更的关联由 `pending_change.proposed_operation_id`、`resolved_operation_id` 表达。
 - 实体创建时为需要审计的非空初始业务字段各写一行 `field_revision`（`entity_version = 0`、`old_value = NULL`），之后每次业务字段变化各写一行；不记录 `version`、`created_at` 等内部字段，不写入凭据。系统生成的 JSON 引用其他实体时只存标识。
+- 新建条目集合与首条任务关联共用操作记录。集合历史保存名称和任务 ID，集合条目保存初始标题、正文以及之后的实际字段差异。追加处理的审计仅保存既有处理记录 ID，处理内容由 `item_processing_record` 提供。重复关联或相同字段值没有新业务变更。
 - 逻辑字段：阶段的新增、删除与先后关系变化记为目标的 `field_revision(field_name = 'route')` 并计入 `goal.version`；新建里程碑不计入目标版本；任务的当前归属与依赖整组记为 `attributions`、`dependencies`，父任务记为 `parent`，计入 `task.version`；成果证明的记录、重新记录与撤回计入所属 `outcome_condition.version`（`field_name = 'evidence'`）；决策的关联与依赖记为 `links`、`dependsOn`。
 - 受保护写入的同字段冲突：按对应操作的约定携带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。
 - 变更历史：以 `operation_record` 为条目粒度，直接读取已有业务事实，不另建历史表、不为展示重复保存内容。数据源为范围内实体的 `field_revision`；以对象为主目标的 `pending_change`（提议条目取 `proposed_operation_id`，确认执行的操作经 `resolved_operation_id` 关联原提议）；`attribution_correction.operation_id`（计入该任务、原目标与新目标）；`review_pass.operation_id` 与 `revoked_operation_id`（复习达标的确认与撤销）；`deletion_record` 中所属对象为本对象的记录。同一操作来自多个数据源时按 `operation_id` 合并。`operation_record.operation_type` 为封闭的 Java 枚举；确认待确认变更时记录被执行的业务类型。
 - 任务的 `parent` 修订值为带引号的十进制 ID 字符串（如 `"123"`），无父任务为 JSON `null`；父任务的变更历史按前值或后值等值匹配查找子任务的新增、移入与移出（部分索引 `ix_field_revision_parent_old`、`ix_field_revision_parent_new`）。
-- 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
+- 写入结果待核实时，客户端读取当前业务数据与已有历史。当前字段一致只能证明目的已达成。单凭查询未命中或 SQLite 返回忙碌，无法判断原事务是否提交。
+- V29 移除专用请求键回执存储。原有操作记录、字段修订、删除记录及其关系继续保留。
+- 无键写入延续各领域原有事务和审计语义。目标、任务及归属保存业务操作和对应修订。日计划、执行及复习保存计划版本、执行和复习事实、字段修订与删除记录。作息、偏好、规则、决策及审批保存各自业务事实和修订，业务日界继续保存配置修订。上述无键写入均不查写旧幂等表。
 
 ### 4.7 待确认变更
 
@@ -496,8 +531,9 @@ erDiagram
 - 每个主目标对象最多一条 `PENDING`（部分唯一索引）；取代时旧提议转 `SUPERSEDED` 与新提议创建同一事务。
 - 确认时在同一事务中重新检查 `bound_versions`、目标与相关对象状态及业务约束；实际影响与 `preview` 有实质差异时转 `INVALIDATED` 并记录原因，须重新提议并生成新预览。业务写入与状态更新同一事务。
 - 取消目标或里程碑（同上 ticket 结案后修正，按已定稿画板）：在取消的同一写事务内，以该目标及其里程碑（取消里程碑时为该里程碑）为主目标对象的 `PENDING` 变更逐条校验并转为 `INVALIDATED`，失效原因为目标或里程碑已取消；Web 直接取消与确认 `GOAL_CANCEL` 变更都适用。
-- 确认结果：由 `preview` 与 `bound_versions` 得出提议时的预览依据，确认时重新计算；不一致时 `INVALIDATED`、失效原因、审计与幂等记录在同一事务中提交，接口仍返回 200 并以状态表达结果，不用 `REQUIRES_NEW`；目标非进行中、证明缺失等暂时不满足的条件返回 409、保持 `PENDING`，不残留部分写入；`preview` 只存标识，名称读取时解析，引用对象已被永久删除（以 `deletion_record` 为准）时名称为空并标记已删除，不保存名称快照。
+- 确认结果：由 `preview` 与 `bound_versions` 得出提议时的预览依据，确认时重新计算；不一致时 `INVALIDATED`、失效原因与审计记录在同一事务中提交，接口仍返回 200 并以状态表达结果，不用 `REQUIRES_NEW`；目标非进行中、证明缺失等暂时不满足的条件返回 409、保持 `PENDING`，不残留部分写入；`preview` 只存标识，名称读取时解析，引用对象已被永久删除（以 `deletion_record` 为准）时名称为空并标记已删除，不保存名称快照。
 - 状态与 `resolved_at`、`resolved_operation_id`、失效原因、拒绝原因的一致性由 `CHECK` 约束。
+- 重大路线变更沿用同一提议保存阶段和任务改动。新增任务标识预留在提议中，当前任务及其根任务的版本参与确认重核。Web 确认后在一个事务中创建、修订或取消指定任务，字段修订归同一实际操作。现有任务归属、归属区间及执行事实保持原样。任务永久删除时清理终态路线提议中该任务的结构化内容，保留其他对象的原提议及变更记录。 [#66](https://github.com/coco2listen/planloom/issues/66)
 
 ### 4.8 永久删除
 
@@ -514,12 +550,12 @@ erDiagram
 | 计划外活动 | 未作废；承载有效复习达标 | 其执行时段（连同物化归属）、处置意愿（含已清除）、已撤销的达标行 |
 | 快捷反馈 | 无 | 无 |
 | 执行备注（字段级） | 无 | 清空 `note` 与 `note_voided_at`，删除该字段的修订行，写 `deletion_record(field_name='note')` |
-| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正 | `task_goal_link`、`task_goal_period`、`decision_link`、以其为主目标对象的终态提议 |
-| 目标（含内部结构） | `execution_segment_goal`（含作废时段）、历史归属更正、完成确认历史、成果证明、阶段切换或里程碑达成历史；自身或其阶段、里程碑存在 `PENDING` 提议 | 阶段、阶段先后、里程碑、成果条件；`task_goal_link` 与该目标的 `task_goal_period`（只归属它的任务成为独立任务，任务实体保留）；`rule_goal`（规则失去全部目标时自动停用）；`decision_link`；终态提议 |
+| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正、条目处理记录 | `task_goal_link`、`task_goal_period`、`task_item_collection`、`decision_link`、以其为主目标对象的终态提议 |
+| 目标（含内部结构） | `execution_segment_goal`（含作废时段）、历史归属更正、完成确认历史、成果证明、阶段切换或里程碑达成历史；自身或其阶段、里程碑存在 `PENDING` 提议 | 阶段、阶段先后、里程碑、成果条件；`task_goal_link` 与该目标的 `task_goal_period`（专属任务树随目标软删除退出当前工作，共享任务保留其余归属）；`rule_goal`（规则失去全部目标时自动停用）；`decision_link`；终态提议 |
 | 阶段、里程碑 | 成果证明、任务归属、退出条件引用、`PENDING` 提议、验收历史 | 成果条件、阶段先后、`decision_link`、终态提议 |
 | 自定义活动标签 | 被 `task`、周模板时段、例外时段、正式计划版本快照、计划外活动引用（引用后只能停用） | 无 |
 
-- 无删除路径：业务日、正式计划及其版本、计划项身份、复盘确认、规则、决策、操作记录、删除记录。
+- 无删除路径：业务日、正式计划及其版本、计划项身份、旧版复盘确认、规则、决策、操作记录、删除记录。
 - 删除前检查覆盖全部实际引用，不只看上表列出的外键；正式计划快照引用的对象由删除预览阻断。
 - **自由文本残留提示**：永久删除不自动改写或清理其他记录中的自由文本，以保留正式计划快照、决策等历史的完整性；删除前做有限匹配并提示残留位置：
   - 匹配词：被删对象当前名称，以及删除前从其 `field_revision` 读到的历史名称。
@@ -538,7 +574,7 @@ erDiagram
 - 单条关系新增或修改：检查新边两端的可达性。批量修改：先在同一事务内写入全部变更，再对变更后的完整关系做无环校验，有环则整体回滚；不得对旧图逐条检查。
 - 自环由 `CHECK` 拒绝；任务依赖不得指向自己的祖先或后代；跨目标依赖允许，但同样做环检测。
 - 依赖满足与阶段进入条件只看直接关系，不维护传递闭包；只有前置任务实际为 `COMPLETED` 时依赖才满足，同一计划中前置排在更早时段也不例外（第六轮 Q36）。
-- 校验与写入在同一 Spring 写事务（写池 `IMMEDIATE`）中完成；无法按此实现时须先说明技术阻塞，不得退化为有并发竞态的校验。
+- 校验与写入在同一 Spring 写事务中完成；无法按此实现时须先说明技术阻塞，不得退化为有并发竞态的校验。
 
 参考 SQL（语义已在 `sqlite3` 上验证；Mapper XML 未实现）：
 
@@ -614,14 +650,14 @@ GROUP BY p.business_date;
 | 唯一性 | 主键、`UNIQUE`、部分唯一索引（`PENDING`、未撤回成果证明、有效复习达标、进行中序列、有效处置意愿、有效快捷反馈、开放归属区间、锚定时段、运行中计时） | 冲突时返回具体业务错误 |
 | 引用 | 外键 `RESTRICT`；复合外键保证同目标、同阶段、同业务日期、复习序列属于任务 | 多态引用（`field_revision`、`decision_link`、`pending_change`）的存在性与类型；只有根任务可有归属；里程碑与归属阶段一致；退出条件引用状态 |
 | 时间 | 业务日连续且不可改；执行时段与快照开始时刻落在业务日内；时段不重叠；归属区间不重叠 | 业务日期计算、日界与时区变更生效日期；作息时段覆盖完整业务日；作息例外解析；七类排程冲突 |
-| 历史 | 操作记录、删除记录、字段修订、快照、复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；幂等重放 |
-| 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入同一 `IMMEDIATE` 事务 |
+| 历史 | 操作记录、删除记录、字段修订、快照、旧版复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；按业务事实核实写入 |
+| 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入共享同一 Spring 事务 |
 | 删除 | `RESTRICT` 阻断被引用的删除；业务日、快照、历史表不可删 | 永久删除矩阵的阻断检查与关联清理；`field_revision` 清理；自由文本残留的有限匹配与提示 |
 | 派生 | — | 计划冻结、任务是否已开始、可排程、复习可排程、当前轮次与到期日、证明有效性、「达成后有修改」、规则过期 |
 
 ## 6. 表结构
 
-### `audit`：审计：操作记录、字段修订、删除记录、幂等记录
+### `audit`：审计：操作记录、字段修订、删除记录
 
 #### `operation_record`
 
@@ -688,26 +724,6 @@ GROUP BY p.business_date;
 - 触发器 `trg_deletion_record_append_only`：删除记录只追加
 - 触发器 `trg_deletion_record_no_delete`：删除记录不可删
 
-#### `idempotency_record`
-
-成功提交的写入请求的幂等键、请求指纹与资源引用，不存响应体；保留 30 天。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `idempotency_key` | TEXT | 是 |  | PK |  |
-| `channel` | TEXT | 是 |  | `CHECK channel IN ('WEB', 'MCP')` |  |
-| `request_fingerprint` | TEXT | 是 |  |  | 请求方法、路径与请求体的摘要；同键不同指纹返回 422 |
-| `http_status` | INTEGER | 是 |  |  |  |
-| `resource_type` | TEXT |  |  |  | 被创建或修改的资源类型；重放时返回其当前表示，已删除时返回「资源已删除」 |
-| `resource_id` | INTEGER |  |  |  |  |
-| `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
-| `created_at` | INTEGER | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- 索引 `INDEX ix_idempotency_record_created ON idempotency_record (created_at)`
-
-
 ### `setup`：规划空间
 
 #### `planning_space`
@@ -743,16 +759,16 @@ GROUP BY p.business_date;
 
 - 首次固化业务日之后，`trg_day_boundary_setting_immutable` 拦截 UPDATE。固化业务日的外键禁止删除其引用的配置。服务在同一写事务中检查配置是否仍待生效，并通过删除和插入替换可改的待生效配置。
 
-#### `day_boundary_write`
+#### `day_boundary_revision`
 
-业务日期设置的成功结果，按幂等操作记录关联，配置删除后仍能重放。重复提交相同的待生效配置时保留现有版本。
+日界与业务时区配置写入的单调修订水位。实际调整推进水位，重复提交相同的待生效配置时沿用现有水位。
 
 | 列 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `operation_id` | INTEGER | PK；FK → `operation_record(id)` | 本次保存操作 |
-| `revision` | INTEGER | NOT NULL；非负；索引 | 配置写入后递增的修订号 |
-| `outcome` | TEXT | NOT NULL；`IMMEDIATE`、`SCHEDULED`、`CANCELLED` | 原结果 |
-| `effective_from_date` | TEXT | NOT NULL；合法日期 | 保存的生效日期，取消时为被移除配置的生效日期 |
+| `id` | INTEGER | PK；`CHECK (id = 1)` | 单行配置标识 |
+| `revision` | INTEGER | NOT NULL；`CHECK (revision >= 0)` | 单调修订水位 |
+
+V29 从 V8 创建的历史表 `day_boundary_write` 回填最大修订号，再移除旧表。旧表曾按操作保存修订号、结果类别和生效日期，以支持重放。
 
 #### `business_day`
 
@@ -809,20 +825,21 @@ GROUP BY p.business_date;
 
 #### `schedule_setting`
 
-作息全局配置单行：默认专注、休息时长与研究建议开关。
+作息全局配置单行，保存默认专注和休息时长，以及准点休息和研究建议开关。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
 | `focus_minutes` | INTEGER | 是 |  | `CHECK focus_minutes > 0` |  |
 | `rest_minutes` | INTEGER | 是 |  | `CHECK rest_minutes >= 0` |  |
+| `require_on_time_rest` | INTEGER | 是 | `0` | `CHECK require_on_time_rest IN (0, 1)` | 专注到设定时长须休息 |
 | `research_advice_enabled` | INTEGER | 是 | `0` | `CHECK research_advice_enabled IN (0, 1)` | 允许 AI 参考研究建议 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
 
 #### `schedule_template_version`
 
-基础模板及星期覆盖的一个保存版本。按生效时刻选取未被替代的版本。
+基础模板及星期覆盖的一个保存版本。按生效时刻选取未被替代的版本。未配置时没有生效版本，主动启用空白作息会保存一个没有时段的版本。若当天采用模板且适用的时段都是固定占用或生活类活动，该日的可分配预算同样为零。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -833,7 +850,7 @@ GROUP BY p.business_date;
 | `weekday_mask` | INTEGER | 是 |  | `CHECK weekday_mask BETWEEN 0 AND 127` | 星期覆盖位掩码 |
 | `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
 
-索引 `ix_schedule_template_effective` 按 `(effective_at, id)` 查找生效版本。
+索引 `ix_schedule_template_effective` 按 `(effective_at, id)` 查找生效版本。模板历史按 `id` 倒序分页，在同一只读事务中联读 `schedule_template_slot` 与 `operation_record`。空的星期覆盖由 `weekday_mask` 保留。
 
 #### `schedule_template_slot`
 
@@ -920,6 +937,9 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `name` | TEXT | 是 |  |  |  |
 | `description` | TEXT |  |  |  |  |
+| `nature` | TEXT |  |  | `CHECK nature IN ('OUTCOME', 'ONGOING')` | V22 可选目标性质。旧数据保留空值，不由期限或完成标准推断。 |
+| `progress_note` | TEXT |  |  |  | V22 用户记录的实际成果。 |
+| `recent_focus` | INTEGER | 是 | `0` | `CHECK recent_focus IN (0, 1)` | V22 近期重点，与长期优先级及生命周期独立。 |
 | `current_level` | TEXT |  |  |  |  |
 | `expected_outcome` | TEXT |  |  |  |  |
 | `completion_criteria` | TEXT |  |  |  |  |
@@ -1070,19 +1090,20 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `parent_id` | INTEGER |  |  | FK → `task(id)` |  |
 | `name` | TEXT | 是 |  |  |  |
-| `description` | TEXT |  |  |  |  |
+| `description` | TEXT |  |  |  | 任务说明，可记录建议顺序 |
 | `activity_tag_id` | INTEGER |  |  | FK → `activity_tag(id)` | 任务类型 = 任务类活动标签 |
-| `priority` | TEXT | 是 | `'MEDIUM'` | `CHECK priority IN ('HIGH', 'MEDIUM', 'LOW')` | `HIGH`/`MEDIUM`/`LOW` |
+| `priority` | TEXT | 是 | `'MEDIUM'` | `CHECK priority IN ('HIGH', 'MEDIUM', 'LOW')` | 当前优先级，独立于建议顺序和依赖 |
 | `due_date` | TEXT |  |  | `CHECK date(due_date) IS due_date` |  |
 | `estimated_minutes` | INTEGER |  |  | `CHECK estimated_minutes IS NULL OR estimated_minutes > 0` |  |
-| `completion_criteria` | TEXT |  |  |  |  |
-| `execution_scope` | TEXT |  |  |  | 执行详情：范围（复习须完整覆盖） |
+| `completion_criteria` | TEXT |  |  |  | 用户明确的预期结果或成果要求 |
+| `execution_scope` | TEXT |  |  |  | 工作范围，可附上排程时需核对的开工条件 |
+| `waiting_for` | TEXT |  |  |  | 当前等待的外部回复或事件 |
 | `materials` | TEXT |  |  |  | 执行详情：资料与出处 |
 | `steps` | TEXT |  |  |  | 执行详情：步骤 |
 | `needs_review` | INTEGER | 是 | `0` | `CHECK needs_review IN (0, 1)` | 需要复习；任务完成后锁定 |
 | `status` | TEXT | 是 | `'TODO'` | `CHECK status IN ('TODO', 'PAUSED', 'COMPLETED', 'CANCELLED')` |  |
 | `completed_at` | INTEGER |  |  |  |  |
-| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，复习第一轮基准 |
+| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，用于完成数量统计及确定复习基准 |
 | `archived_at` | INTEGER |  |  |  |  |
 | `deleted_at` | INTEGER |  |  |  | V9 软删除时刻（UTC 毫秒），为空时属于当前工作 |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -1100,15 +1121,34 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_task_status ON task (status)`
 - 索引 `INDEX ix_task_tag ON task (activity_tag_id)`
 
+任务完成数量读取仍处于 `COMPLETED` 的任务行。撤销时清除完成时刻及完成业务日期。目标筛选沿用 `task_goal_period` 按 `completed_at` 解析，当期全局计数按任务行去重。
+
+#### `task_note`
+
+复合主键 `(task_id, stage_name, kind)`。空 `stage_name` 表示任务级，其余为任务内修剪首尾空白后的准确阶段名称，最多 200 字符。子任务使用自己的任务标识。种类为 `FACT` 或 `EXPERIENCE`。正文不超过 4000 字符，清空正文删除该槽位。发生实际变化时记录 UTC 毫秒 `updated_at`，并按真实调用渠道写一条操作记录和任务的 `taskNote` 字段修订。修订值包含阶段名、种类及正文，以当时的任务版本挂接，不更新任务版本；历史按操作时间与操作 ID 排序。任务永久删除时，同事务显式删除所属备注和全部任务修订，删除预览提供备注数量并核验最新备注影响。
+
+#### `item_collection`、`collection_item`、`task_item_collection`、`item_processing_record`
+
+| 表 | 字段与约束 |
+|---|---|
+| `item_collection` | `id` 主键，`name` 非空，`created_at` 为创建时刻。 |
+| `collection_item` | `id` 主键，`collection_id` 指向集合，`title` 非空，`content` 可空，`version` 从 0 开始，`created_at`、`updated_at` 保存写入时刻。 |
+| `task_item_collection` | `id` 主键，`task_id` 和 `collection_id` 各有外键，二者组合唯一。创建集合和关联首个任务在一个事务中完成。 |
+| `item_processing_record` | `id` 主键，`(collection_id, item_id)` 指向该集合中的条目，`(task_id, collection_id)` 指向来源任务的集合关联。 `task_name` 保留录入时的名称，`business_date` 为实际处理业务日期，`recorded_at` 为录入时刻，`result` 可空。 |
+
+按条目读取处理历史时，以 `recorded_at`、`id` 逆序分页，可按来源任务筛选并统计处理次数。编辑条目仅修改共享内容。任务永久删除前检查处理历史，允许删除时在同一事务中移除没有处理历史的集合关联。目标删除造成的任务软删除仍保留关联及历史。
+
 #### `task_dependency`
 
-任务的直接依赖（`task_id` 依赖 `depends_on_task_id`）；无环、不指向祖先或后代由递归 CTE 校验。`unmet_reason` 是 Goal Planning 经 MCP `update_task` 在该依赖上记录的未满足原因，时刻由服务端生成；依赖条目的变化计入任务版本与任务的 `field_revision(field_name = 'dependencies')`。它只是记录，依赖是否满足始终按前置任务当前状态实时判定，依赖已满足时不作为当前原因展示。
+每行都是直接的强制前置（`task_id` 依赖 `depends_on_task_id`），递归 CTE 校验循环以及指向祖先或后代的关系。MCP 创建任务或替换依赖时，应用校验新关联和提交的原因须有非空白内容，记录时刻由服务端生成。既有边省略原因时保留原值和时刻。旧库缺少原因的边仍然有效。
+
+依赖变化计入任务的版本和 `field_revision(field_name = 'dependencies')`。前置任务已完成时关系满足，原因仍保存在该关联上。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
 | `depends_on_task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
-| `unmet_reason` | TEXT |  |  |  | Goal Planning 记录的未满足原因（只由 MCP 写入） |
+| `unmet_reason` | TEXT |  |  |  | 强制前置的业务原因（由 MCP 写入，可为空以兼容旧库） |
 | `unmet_reason_at` | INTEGER |  |  |  | 记录时刻，由服务端生成 |
 | `created_at` | INTEGER | 是 |  |  |  |
 
@@ -1121,7 +1161,7 @@ GROUP BY p.business_date;
 
 #### `task_goal_link`
 
-任务当前的目标归属，只允许根任务；同一目标最多一条；阶段、里程碑用复合外键保证属于该目标。
+任务当前的目标归属，只允许根任务。同一任务可有多个目标，每个目标最多一条归属。各条归属的阶段与里程碑用复合外键保证属于各自的目标。写入当前归属使用任务的归属字段修订校验 `baseVersion`，修改路径同步增加对应关联行的 `version`；修改前后完整路径保存在任务字段修订。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1274,12 +1314,16 @@ GROUP BY p.business_date;
 | `kind` | TEXT | 是 |  | `CHECK kind IN ('TASK', 'REVIEW', 'LIFE')` | `TASK`/`REVIEW`/`LIFE` |
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round BETWEEN 1 AND 5` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 | `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
+| `review_due_date` | TEXT |  |  | 只在 `REVIEW` 时有值 | 正式版本保存时的复习到期日；升级时回填旧首轮，未留快照的旧后续轮沿用原历史读法 |
+| `work_intent` | TEXT |  |  | 空值允许，有值须为 `OUTCOME` 或 `PARTICIPATION` 且不是生活项 | 工作投入方式 |
+| `rest_delay_minutes` | INTEGER |  |  | 空值允许，有值须为正数且不是生活项 | 用户确认的延后分钟数 |
+| `delayed_rest_minutes` | INTEGER |  |  | 与 `rest_delay_minutes` 同时为空或同时为正数 | 确认时的休息分钟数 |
 
 表级约束、索引与触发器：
 
@@ -1302,7 +1346,7 @@ GROUP BY p.business_date;
 
 #### `plan_item_execution`
 
-正式计划项的执行层：执行状态、估计进度、执行位置、问题与执行备注，独立版本号，不产生计划版本。
+正式计划项的执行层保存执行状态和执行备注，版本号独立于计划版本。旧版估计进度、执行位置和问题列保留原值，以供按原执行记录查阅。计划外活动的同名列采用相同规则。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1336,7 +1380,7 @@ GROUP BY p.business_date;
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `is_review` | INTEGER | 是 | `0` | `CHECK is_review IN (0, 1)` | 标记为复习；须关联任务与复习序列、轮次 |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round BETWEEN 1 AND 5` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `estimated_progress` | INTEGER |  |  | `CHECK estimated_progress BETWEEN 0 AND 100` |  |
 | `execution_position` | TEXT |  |  |  |  |
 | `issue` | TEXT |  |  |  |  |
@@ -1483,19 +1527,19 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 
 #### `review_sequence`
 
-一个已完成任务的复习序列；开启时快照默认间隔，未完成轮次可调；每个任务最多一个进行中或已暂停的序列。
+一个学完的整项任务或完整主题对应一条复习序列。系统首次记录学习完成事实时创建序列。旧序列的 ID、任务、日期、达标记录及五轮间隔保留。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
 | `status` | TEXT | 是 | `'ACTIVE'` | `CHECK status IN ('ACTIVE', 'PAUSED', 'ENDED', 'VOIDED')` | `ACTIVE`/`PAUSED`/`ENDED`/`VOIDED` |
-| `base_business_date` | TEXT | 是 |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期 |
-| `interval_days_1` | INTEGER | 是 |  | `CHECK interval_days_1 > 0` | 开启时的默认间隔快照，未完成轮次可调 |
-| `interval_days_2` | INTEGER | 是 |  | `CHECK interval_days_2 > 0` |  |
-| `interval_days_3` | INTEGER | 是 |  | `CHECK interval_days_3 > 0` |  |
-| `interval_days_4` | INTEGER | 是 |  | `CHECK interval_days_4 > 0` |  |
-| `interval_days_5` | INTEGER | 是 |  | `CHECK interval_days_5 > 0` |  |
+| `base_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 通过正式任务完成确认启动的序列沿用此日期 |
+| `learning_business_date` | TEXT |  |  |  | 明确提供的实际学习完成业务日期。允许记录早于规划空间初始化的学习日期 |
+| `interval_days` | TEXT | 是 |  | JSON 数组，至少五项 | 初始采用设置中的五轮默认间隔。未确认轮次可调整，最短为 0 天。追加顺序即轮次顺序 |
+| `learning_topic` | TEXT |  |  |  | 完整主题名称。整项任务为空 |
+| `learning_content` | TEXT |  |  |  | 用户明确报告的学习内容。未补记事实的旧序列为空 |
+| `manually_ended` | INTEGER | 是 | `0` | `CHECK manually_ended IN (0, 1)` | 用户主动结束时为 1，自然达标的结束为 0 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
@@ -1503,20 +1547,24 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 表级约束、索引与触发器：
 
 - `UNIQUE (id, task_id)`
-- 索引 `UNIQUE INDEX uq_review_sequence_live ON review_sequence (task_id) WHERE status IN ('ACTIVE', 'PAUSED')`
+- 至少存在一个基准业务日期。明确学习内容和学习业务日期一起保存，主题只能随学习事实保存。
+- 每个任务至多一个进行中或已暂停的整项序列。显式整项事实和每个主题在原任务内唯一。各主题与整项可同时有各自的待完成轮次。
+- 尚未确认的首轮优先采用显式学习完成业务日期。已确认的旧首轮仍以原基准显示到期日。后续轮次采用上一次有效达标的实际业务日期。
+- V27 重建复习引用相关表。正式版本、计划外活动和达标使用原主键及外键，保留既有约束。
 
 #### `review_pass`
 
-一轮复习达标确认，承载于计划项或计划外活动；同一轮最多一条有效记录，撤销保留原行。
+一轮复习达标确认，承载于计划项或计划外活动。一次确认覆盖多个范围时，各轮达标共用载体及 `operation_id`，同一轮最多一条有效记录。撤销整次确认，保留原行和实际时段。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `review_sequence_id` | INTEGER | 是 |  | FK → `review_sequence(id)` |  |
-| `round_no` | INTEGER | 是 |  | `CHECK round_no BETWEEN 1 AND 5` |  |
+| `round_no` | INTEGER | 是 |  | `32 位正整数` |  |
 | `plan_item_id` | INTEGER |  |  | 复合 FK → `plan_item(id, business_date)` |  |
 | `unplanned_activity_id` | INTEGER |  |  | 复合 FK → `unplanned_activity(id, business_date)` |  |
 | `completion_business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 等于承载记录的业务日期 |
+| `actual_completion_business_date` | TEXT |  |  | FK → `business_day(business_date)` | V28；末段实际结束的业务日期与载体相异时保存；空值沿用载体业务日期，包括 V27 及以前的记录 |
 | `confirmed_at` | INTEGER | 是 |  |  |  |
 | `revoked_at` | INTEGER |  |  |  | 撤销时刻；只允许撤销最近一次达标（服务层） |
 | `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` | 确认达标的操作 |
@@ -1530,18 +1578,23 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 - `CHECK (revoked_at IS NULL OR revoked_at >= confirmed_at)`
 - `CHECK ((revoked_at IS NULL) = (revoked_operation_id IS NULL))`
 - 索引 `INDEX ix_review_pass_sequence ON review_pass (review_sequence_id)`
+- 索引 `INDEX ix_review_pass_operation ON review_pass (operation_id)`
 - 索引 `INDEX ix_review_pass_plan_item ON review_pass (plan_item_id)`
 - 索引 `INDEX ix_review_pass_unplanned ON review_pass (unplanned_activity_id)`
 - 索引 `UNIQUE INDEX uq_review_pass_active ON review_pass (review_sequence_id, round_no) WHERE revoked_at IS NULL`
 
 
-### `dayreview`：复盘确认
+### `dayreview`：旧版复盘确认历史
 
-首次确认后的最新更新时间来自执行事实修订、复习达标及撤销、永久删除执行事实。永久删除在同一事务中将受影响的业务日期写入 `execution_deletion_day`，以 `(business_date, operation_id)` 为联合主键，并引用 `business_day` 与 `operation_record`。同一次删除可能影响执行时段的实际业务日和承载记录的所属业务日。备注、时段起止、反馈值和其他已删除内容仅按永久删除规则清除。
+回顾按业务日期读取实际开始的执行时段，并按原业务日期读取旧版复盘确认历史。永久删除在同一事务中将受影响的业务日期写入审计表 `execution_deletion_day`。同一次删除可能影响时段的实际开始日期和承载记录的所属日期。
+
+#### `day_note`
+
+复合主键 `(business_date, kind)`。业务日期采用 ISO 日期文本，种类为 `FACT`、`DATE_REQUIREMENT` 或 `EXPERIENCE`。正文及更新时间规则与任务备注一致。该表可记录尚未编排计划的未来日期需求，保存时不固化业务日区间。跨日查询以业务日期和字面正文定位。实际修改或清空时写入含真实调用渠道的操作元数据，业务日期备注不进入任务或执行事实的字段修订。
 
 #### `day_review_confirmation`
 
-某业务日期复盘的一次性确认；不可改、不可删。
+旧版复盘的一次性确认记录，只读保留。回顾展示该业务日期已有的确认时刻，执行事实的后续修订独立读取。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|

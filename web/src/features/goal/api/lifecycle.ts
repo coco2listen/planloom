@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { readEntityHistory } from '../../audit/api/history';
 import { ProblemError, request } from '../../../lib/http';
-import type { GoalDetail, GoalHeader, Milestone } from '../types/goal';
+import { goalStatuses, milestoneStatuses, type GoalDetail, type GoalHeader, type Milestone } from '../types/goal';
 import type { ArchiveAction, CompletionAction, GoalCompletionPreview, LifecycleAction, LifecycleImpact, LifecycleTarget } from '../types/lifecycle';
 
 function operationPath(target: LifecycleTarget, action: LifecycleAction | ArchiveAction | CompletionAction) {
@@ -13,6 +14,16 @@ export function useGoalLifecycle(goalId: string) {
 
   async function currentDetail() {
     return (await request<GoalDetail>('/api/goals/' + encodeURIComponent(goalId))).data.data;
+  }
+
+  async function reviewCurrent(target: LifecycleTarget) {
+    const detail = await currentDetail();
+    const object = target.kind === 'goal' ? detail.goal : detail.milestones.find(item => item.milestoneId === target.id);
+    if (!object) throw new Error('未找到里程碑');
+    await readEntityHistory('GOAL', goalId);
+    query.setQueryData(queryKey, detail);
+    const status = 'goalId' in object ? goalStatuses[object.status] : milestoneStatuses[object.status];
+    return '当前状态为' + status + '，版本 ' + object.version + '。原请求结果仍待核实。';
   }
 
   async function currentVersion(target: LifecycleTarget) {
@@ -48,9 +59,9 @@ export function useGoalLifecycle(goalId: string) {
   }
 
   async function apply(target: LifecycleTarget, action: LifecycleAction | CompletionAction, baseVersion: number,
-    headers: HeadersInit, previewBasis?: string) {
+    previewBasis?: string) {
     const result = await submit<GoalHeader | { goal?: GoalHeader; milestone?: Milestone }>(
-      operationPath(target, action), { baseVersion, previewBasis }, { headers });
+      operationPath(target, action), { baseVersion, previewBasis });
     query.setQueryData<GoalDetail>(queryKey, previous => {
       if (!previous) return previous;
       if ('goalId' in result) return { ...previous, goal: result };
@@ -61,5 +72,5 @@ export function useGoalLifecycle(goalId: string) {
     refresh();
   }
 
-  return { currentDetail, currentVersion, preview, previewCompletion, apply };
+  return { currentDetail, reviewCurrent, currentVersion, preview, previewCompletion, apply };
 }

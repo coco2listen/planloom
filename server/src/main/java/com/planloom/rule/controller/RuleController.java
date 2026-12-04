@@ -1,7 +1,7 @@
 package com.planloom.rule.controller;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
@@ -24,7 +24,6 @@ import com.planloom.rule.service.RuleService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -38,7 +37,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -87,25 +85,25 @@ public class RuleController {
         description = "MCP only (ticket 50 Q9). With a date range: a temporary rule is created (201 APPLIED). Without one: a long-term rule needs confirmation, so a RULE_CREATE pending change is created (202) and no rule exists until it is applied.")
     @PostMapping("/rules")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> createRule(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateRuleDTO input) {
 
-        return response(rules.create(input, key));
+        return response(rules.create(input), HttpStatus.CREATED);
     }
 
     @McpTool("update_rule_text")
     @Operation(summary = "修改规则正文",
-        description = "Update the current rule text through either channel. An actual change records a new version and a body field revision.")
+        description = "Update the rule text through either channel. After a lost response, read the current rule and its "
+            + "history. An actual change records a new version and a body field revision.")
     @PatchMapping("/rules/{ruleId}")
     public ResponseEntity<Result<RuleVO>> updateRuleText(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateRuleTextDTO input,
         HttpServletRequest request) {
 
-        Receipt<RuleVO> receipt = rules.update(id(ruleId), input, key, SecurityConfig.isMcp(request));
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<RuleVO> resultWithOperation = rules.update(id(ruleId), input, SecurityConfig.isMcp(request));
+        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
+        response.header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()));
+        return response.body(Result.success(resultWithOperation.body()));
     }
 
     @Operation(summary = "预览调整规则适用范围",
@@ -124,11 +122,10 @@ public class RuleController {
     @PutMapping("/rules/{ruleId}/scope")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> changeRuleScope(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ChangeRuleScopeDTO input,
         HttpServletRequest request) {
 
-        return response(rules.scope(id(ruleId), input, key, SecurityConfig.isMcp(request)));
+        return response(rules.scope(id(ruleId), input, SecurityConfig.isMcp(request)), HttpStatus.OK);
     }
 
     @Operation(summary = "预览停用规则",
@@ -147,11 +144,10 @@ public class RuleController {
     @PostMapping("/rules/{ruleId}/disable")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> disableRule(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RuleMajorActionDTO input,
         HttpServletRequest request) {
 
-        return response(rules.disable(id(ruleId), input, key, SecurityConfig.isMcp(request)));
+        return response(rules.disable(id(ruleId), input, SecurityConfig.isMcp(request)), HttpStatus.OK);
     }
 
     @Operation(summary = "预览恢复规则",
@@ -170,11 +166,10 @@ public class RuleController {
     @PostMapping("/rules/{ruleId}/enable")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> enableRule(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody EnableRuleDTO input,
         HttpServletRequest request) {
 
-        return response(rules.enable(id(ruleId), input, key, SecurityConfig.isMcp(request)));
+        return response(rules.enable(id(ruleId), input, SecurityConfig.isMcp(request)), HttpStatus.OK);
     }
 
     private static long id(String ruleId) {
@@ -207,9 +202,10 @@ public class RuleController {
         throw RuleCoreService.invalid("date", "须提供有效的业务日期");
     }
 
-    private static ResponseEntity<Result<RuleWriteOutcomeVO>> response(AuditService.Replay<RuleWriteOutcomeVO> result) {
-        Result<RuleWriteOutcomeVO> body = result.status() == HttpStatus.ACCEPTED.value() ? Result.pending(result.body())
-            : Result.success(result.body());
-        return ResponseEntity.status(result.status()).body(body);
+    private static ResponseEntity<Result<RuleWriteOutcomeVO>> response(RuleWriteOutcomeVO result, HttpStatus status) {
+        if (result.pendingChange() != null) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result));
+        }
+        return ResponseEntity.status(status).body(Result.success(result));
     }
 }

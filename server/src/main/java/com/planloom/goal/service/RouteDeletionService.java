@@ -32,16 +32,14 @@ public interface RouteDeletionService {
      *
      * @param id 阶段标识
      * @param input 已确认版本与预览依据
-     * @param key 幂等键
      */
-    public void deletePhase(long id, PreviewedActionDTO input, String key);
+    public void deletePhase(long id, PreviewedActionDTO input);
 
     /**
      * 按确认依据永久删除里程碑。
      *
      * @param id 里程碑标识
      * @param input 已确认版本与预览依据
-     * @param key 幂等键
      */
-    public void deleteMilestone(long id, PreviewedActionDTO input, String key);
+    public void deleteMilestone(long id, PreviewedActionDTO input);
 }

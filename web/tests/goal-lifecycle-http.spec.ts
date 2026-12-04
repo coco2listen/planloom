@@ -8,9 +8,8 @@ async function session(page: Page, service: { url: string; workspace: string; mc
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
-  let sequence = 0
-  const send = async (method: string, path: string, data?: object, headers: Record<string, string> = web, key = String(++sequence)) => {
-    const response = await page.request.fetch(service.url + '/api' + path, { method, headers: { ...headers, ...(key ? { 'Idempotency-Key': key } : {}) }, data })
+  const send = async (method: string, path: string, data?: object, headers: Record<string, string> = web) => {
+    const response = await page.request.fetch(service.url + '/api' + path, { method, headers, data })
     return { status: response.status(), body: await response.json() }
   }
   return { send, mcp, web }
@@ -32,22 +31,22 @@ test('打包服务预览并执行目标和里程碑状态转换', async ({ page,
   const milestone = (await send('POST', goalPath + '/milestones', { name: '交付', expectedDate: '2026-12-01' }, mcp)).body.data
   const milestonePath = '/milestones/' + milestone.milestoneId
   const basis = (target: string, action: string, baseVersion: number) => send('POST', target + '/' + action + '/preview', { baseVersion })
-  const act = (target: string, action: string, baseVersion: number, previewBasis: string, key?: string) =>
-    send('POST', target + '/' + action, { baseVersion, previewBasis }, web, key)
+  const act = (target: string, action: string, baseVersion: number, previewBasis: string) =>
+    send('POST', target + '/' + action, { baseVersion, previewBasis }, web)
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
   const audit = () => Number(db.prepare('SELECT count(*) size FROM operation_record').get()!.size)
   const switchProposal = (await send('POST', goalPath + '/phase-switches', { baseVersion: 0, startPhaseIds: [phaseId], completePhaseIds: [] }, mcp)).body.data
-  const review = (item: { pendingChangeId: string }, key: string) => send('POST', '/pending-changes/' + item.pendingChangeId + '/confirm', undefined, web, key)
+  const review = (item: { pendingChangeId: string }) => send('POST', '/pending-changes/' + item.pendingChangeId + '/confirm', undefined, web)
   const before = audit()
   const pause = await basis(goalPath, 'pause', 0)
   await expect(JSON.stringify({ preview: state(pause), writes: audit() - before })).toMatchSnapshot('goal-lifecycle-readonly.json')
   const paused = await act(goalPath, 'pause', 0, pause.body.data.previewBasis)
-  const blocked = await review(switchProposal, 'phase-review')
+  const blocked = await review(switchProposal)
   const pendingBlocked = (await read('/pending-changes/' + switchProposal.pendingChangeId)).status
   const blockedPhase = (await read(goalPath)).phases[0].status
   const resume = await basis(goalPath, 'resume', 1)
   const resumed = await act(goalPath, 'resume', 1, resume.body.data.previewBasis)
-  const applied = await review(switchProposal, 'phase-review')
+  const applied = await review(switchProposal)
   const switchedPhase = (await read(goalPath)).phases[0].status
   const mPause = await basis(milestonePath, 'pause', 0)
   const mPaused = await act(milestonePath, 'pause', 0, mPause.body.data.previewBasis)
@@ -114,7 +113,7 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
     for (const [version, action] of ['pause', 'resume', 'cancel'].entries()) {
       const path = target + '/' + action
       const data = { baseVersion: version }
-      const preview = await send('POST', path + '/preview', data, web, '')
+      const preview = await send('POST', path + '/preview', data, web)
       const previewChecks = await Promise.all([
         send('POST', path + '/preview', data, invalidToken),
         send('POST', path + '/preview', data, missingCsrf),
@@ -125,7 +124,7 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
       const majorChecks = await Promise.all([
         send('POST', path, data, invalidToken),
         send('POST', path, data, missingCsrf),
-        send('POST', path, { ...data, previewBasis }, web, ''),
+        send('POST', path, { ...data, previewBasis }, web),
         send('POST', path, data),
         send('POST', path, { ...data, previewBasis }, mcp),
         send('POST', path, { ...data, previewBasis: null }, mcp),
@@ -137,8 +136,7 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
       const replacement = action === 'cancel' && targetName === 'milestone' ? await delay(milestonePath, version) : null
       const affected = action === 'cancel' && targetName === 'goal' ? await delay(otherPath, 1) : null
       const params = { ...data, aiNote: '审阅生命周期变更', supersedesPendingChangeId: replacement?.pendingChangeId }
-      const key = 'propose-' + targetName + '-' + action
-      const proposed = await send('POST', path, params, mcp, key)
+      const proposed = await send('POST', path, params, mcp)
       if (proposed.status !== 202) throw new Error(JSON.stringify({ action: path, proposed, results }))
       const change = proposed.body.data.pendingChange
       const previewField = targetName + action.charAt(0).toUpperCase() + action.slice(1)
@@ -149,13 +147,13 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
         currentReferenceName = readProposal.goalPause.openMilestones[0].name
       }
       const reviewed = await send('POST', pending + change.pendingChangeId + '/confirm')
-      const replay = await send('POST', path, params, mcp, key)
+      const afterReview = await read(pending + change.pendingChangeId)
       results.push({ path: targetName + '/' + action,
         preview: [preview.status, preview.body.data.fromStatus, preview.body.data.toStatus],
         previewChecks: previewChecks.map(summary), majorChecks: majorChecks.map(summary),
         proposal: [...state(proposed), change.changeType, change.aiNote,
           Boolean(change[previewField]?.previewBasis), change[previewField]?.pendingChangesToInvalidate.map((ref: { name: string }) => ref.name)],
-        reviewed: state(reviewed), replay: state(replay), currentReferenceName,
+        reviewed: state(reviewed), afterReview: afterReview.status, currentReferenceName,
         superseded: replacement ? (await read(pending + replacement.pendingChangeId)).status : null,
         invalidated: affected ? (await read(pending + affected.pendingChangeId)).status : null,
       })
@@ -167,10 +165,10 @@ test('全部生命周期入口校验 Web 与 MCP 渠道并从提议确认六种�
     const data = { baseVersion: index + 3 }
     const checks = await Promise.all([
       send('POST', path, data, invalidToken), send('POST', path, data, missingCsrf),
-      send('POST', path, data, mcp), send('POST', path, data, {}), send('POST', path, data, web, ''),
+      send('POST', path, data, mcp), send('POST', path, data, {}), send('POST', path, { baseVersion: 0 }, web),
       send('POST', path, { ...data, previewBasis }, web),
     ])
-    const response = await send('POST', path, data)
+    const response = await send('POST', path, data, web)
     archives.push([checks.map(summary), state(response)])
   }
   const completeFixture = (await send('POST', '/goals', { name: '已完成的目标' }, mcp)).body.data.goal.goal
@@ -272,7 +270,7 @@ test('取消预览按提议标识和实际只读对象核对影响范围', async
   const readProposal = async (id: string) => (await send('GET', '/pending-changes/' + id)).body.data
   const baseVersion = created.goal.version
   const preview = (path: string, headers?: Record<string, string>) =>
-    send('POST', path + '/cancel/preview', { baseVersion }, headers, '')
+    send('POST', path + '/cancel/preview', { baseVersion }, headers)
   const execute = (previewBasis: string) => send('POST', goalPath + '/cancel', { baseVersion, previewBasis })
   const delay = (await send('PATCH', releasesPath,
     { baseVersion: release.version, expectedDate: '2026-12-08' }, mcp)).body.data.pendingChange

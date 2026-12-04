@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ReviewInvestmentVO } from '../../repetition/types/repetition';
 import type { TaskPredecessor } from '../../task/types/task';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
@@ -10,10 +11,9 @@ import type {
 export type CreatePlanItemDTO = z.output<typeof createPlanItemSchema>;
 export type TimeRangeDTO = z.output<typeof timeRangeSchema>;
 export type UpdatePlanItemDTO = z.output<typeof updatePlanItemSchema>;
-export type PlanItemWriteResultVO = { planItemId: string };
 type PlanItemKind = z.output<typeof planItemKindSchema>;
 
-type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'CONFIRM_REVIEW' | 'ADJUST_SCHEDULE';
+type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'ADJUST_SCHEDULE';
 
 export interface BusinessDayVO {
   businessDate: string;
@@ -26,7 +26,7 @@ export interface BusinessDayVO {
   allowedActions: DayAction[];
   blockedActions: {
     action: DayAction;
-    reason: 'PLAN_LAYER_FROZEN' | 'NO_FORMAL_PLAN' | 'FUTURE_DATE' | 'REVIEW_ALREADY_CONFIRMED';
+    reason: 'PLAN_LAYER_FROZEN' | 'NO_FORMAL_PLAN' | 'FUTURE_DATE';
   }[];
 }
 
@@ -56,9 +56,11 @@ interface ReviewRefVO {
 
 export interface ReviewRoundVO extends ReviewRefVO {
   sourceTaskName: string;
+  topic?: string;
   lockedScope: string;
   completionCriteria: string;
   passedAt: string | null;
+  investments?: ReviewInvestmentVO[];
   roundPlanItems: { planItemId: string; timeRange: TimeRange }[];
 }
 
@@ -72,7 +74,7 @@ export interface SchedulingConflictVO {
   capacity?: { scheduledMinutes: number; allocatableMinutes: number | null; scheduleNotConfigured: boolean };
   dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean };
   occupation?: { activityTag: ActivityTagRefVO; timeRange: TimeRange };
-  missingBreak?: { gapMinutes: number; requiredMinutes: number };
+  missingBreak?: { gapMinutes: number; requiredMinutes: number; focusLimitMinutes?: number; delayedRestUnavailable?: boolean };
   notSchedulable?: {
     taskId: string;
     reason: 'TASK_PAUSED' | 'TASK_CANCELLED' | 'TASK_COMPLETED' | 'ANCESTOR_PAUSED_OR_CANCELLED'
@@ -86,6 +88,8 @@ type PlanItemAction = 'EDIT_TIME_RANGE' | 'DELETE' | 'START_TIMER' | 'STOP_TIMER
   | 'CONFIRM_REVIEW_PASS' | 'UNDO_REVIEW_PASS';
 
 interface PlanItemSummaryVO {
+  workIntent?: 'OUTCOME' | 'PARTICIPATION';
+  delayedRest?: { delayMinutes: number; restMinutes: number };
   planItemId: string;
   kind: PlanItemKind;
   title: string;
@@ -151,6 +155,7 @@ interface HistoryPage<T> {
 
 interface PlanVersionVO {
   versionNo: number;
+  operationId: string;
   isCurrent: boolean;
   isFinal: boolean;
   change: LastChange;

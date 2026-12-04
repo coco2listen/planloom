@@ -16,6 +16,13 @@ const templateSlotSchema = z.object({
   ...slotFields,
 });
 
+export const scheduleTemplateVersionSchema = z.object({
+  versionId: snowflakeIdSchema,
+  effectiveAt: z.iso.datetime(),
+  savedAt: z.iso.datetime(),
+  superseded: z.boolean(),
+});
+
 export const saveScheduleTemplateSchema = z.object({
   baseSlots: z.array(templateSlotSchema),
   weekdayOverrides: z.array(z.object({ weekday: z.int().min(1).max(7), slots: z.array(templateSlotSchema) })).max(7),
@@ -63,5 +70,34 @@ export const updateScheduleSettingsSchema = z.object({
   baseVersion: baseVersionSchema,
   focusMinutes: z.int().min(1).optional(),
   restMinutes: z.int().min(0).optional(),
+  requireOnTimeRest: z.boolean().optional(),
   researchAdviceEnabled: z.boolean().optional(),
+});
+
+export const scheduleSettingsSchema = z.object({
+  version: baseVersionSchema,
+  focusMinutes: z.int().min(1),
+  restMinutes: z.int().min(0),
+  requireOnTimeRest: z.boolean().optional(),
+  researchAdviceEnabled: z.boolean(),
+});
+
+export const activityTagSchema = createActivityTagSchema.extend({
+  activityTagId: snowflakeIdSchema,
+  version: baseVersionSchema,
+  builtinCode: z.string().nullable(),
+  colorKey: colorKeySchema.nullable(),
+  includeInPlan: z.boolean(),
+  disabledAt: z.iso.datetime().nullable(),
+  allowedActions: z.array(z.enum(['UPDATE', 'DISABLE', 'ENABLE'])),
+});
+
+export const scheduleExceptionSchema = z.object({
+  exceptionId: snowflakeIdSchema,
+  version: baseVersionSchema,
+  businessDate: z.iso.date(),
+  changedSlotSummary: z.array(z.string()),
+  effectiveAt: z.iso.datetime({ offset: true }),
+  slots: z.array(z.object({})),
+  editable: z.boolean(),
 });

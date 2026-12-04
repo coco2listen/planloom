@@ -11,11 +11,11 @@ import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { readEntityHistory } from '../../audit/api/history';
 import { editField, startFieldDraft, type FieldDraft, type FieldValues } from '../../../lib/versioned-field-draft';
 import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
-import { priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
+import { goalNatures, priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
 
 const labels = {
   name: '名称',
@@ -26,6 +26,9 @@ const labels = {
   deadlineDate: '截止日期',
   resourceLimits: '资源限制',
   priority: '优先级',
+  nature: '目标性质',
+  recentFocus: '近期重点',
+  progressNote: '实际进展',
 } as const;
 
 type Field = keyof typeof labels;
@@ -33,9 +36,9 @@ type PersistedGoalEdit = { draft: FieldDraft<Field>; focus?: EditorSelection };
 const goalDrafts = new Map<string, PersistedGoalEdit>();
 
 type EditAttempt = {
-  payload: Partial<Record<Field, string | null>>;
+  payload: Partial<Record<Field, string | boolean | null>>;
   versionAtSubmit: number;
-  headers: HeadersInit;
+  space: string;
   fields: Field[];
 };
 type EditFeedback = { message: string; impact?: string };
@@ -72,6 +75,9 @@ function initialValues(data: Props['data']): FieldValues<Field> {
     resourceLimits: data.resourceLimits ?? '',
     deadlineDate: data.deadlineDate ?? '',
     priority: data.priority,
+    nature: data.nature ?? '',
+    recentFocus: String(data.recentFocus ?? false),
+    progressNote: data.progressNote ?? '',
   };
 }
 
@@ -134,21 +140,25 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   const [pending, setPending] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [unverified, setUnverified] = useState<EditAttempt>();
-  const [readBack, setReadBack] = useState<{ version: number; valuesMatch: boolean }>();
+  const [readBack, setReadBack] = useState<{ version: number; valuesMatch: boolean; current: FieldValues<Field> }>();
   const writing = useRef(false);
   const recoveryAction = useRef<HTMLButtonElement>(null);
   const selection = useRef(saved?.focus);
   const restoredSelection = useRef(saved?.focus);
-  const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
+  const currentSpace = useEditorPlanningSpace();
+  const editingSpace = space ?? currentSpace;
   const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
   const recovery = useWriteReadBack(async () => {
     if (!unverified) return;
-    if (space) await checkEditorPlanningSpace(space);
+    await checkEditorPlanningSpace(unverified.space);
     const current = await readLatest(target);
-    const values: Partial<Record<Field, string | null>> = current;
-    setReadBack({ version: current.version, valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
-  });
+    await readEntityHistory('GOAL', goalId);
+    await checkEditorPlanningSpace(unverified.space);
+    const values: Partial<Record<Field, string | boolean | null>> = current;
+    setReadBack({ version: current.version, current: initialValues(current),
+      valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
+  }, { autoRead: true });
   const fields = Object.keys(baseline) as Field[];
   const changed = fields.filter(field => changes[field] !== undefined);
   const dirty = changed.length > 0;
@@ -185,9 +195,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (unverified || !changed.length) return;
-    const payload = Object.fromEntries(changed.map(field => [field, changes[field] || null]));
-    void saveEdit({ payload, versionAtSubmit: data.version, headers: idempotency.headers(payload).headers, fields: changed });
+    if (!editingSpace || unverified || !changed.length) return;
+    const payload = Object.fromEntries(changed.map(field => [
+      field, field === 'recentFocus' ? changes[field] === 'true' : changes[field] || null,
+    ]));
+    void saveEdit({ payload, versionAtSubmit: data.version, fields: changed, space: editingSpace });
   }
 
   async function saveEdit(attempt: EditAttempt) {
@@ -196,8 +208,8 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     setPending(true);
     setError(undefined);
     try {
-      if (space) await checkEditorPlanningSpace(space);
-      const { name, impact, stale } = await save(target, attempt.payload, attempt.headers);
+      await checkEditorPlanningSpace(attempt.space);
+      const { name, impact, stale } = await save(target, attempt.payload);
       const detail = impact ? goalImpactMessage(impact, attempt.fields)
         : stale ? `${stale} 条待确认变更需重新校验。` : undefined;
       onSaved?.({ message: `已保存「${name}」`, impact: detail });
@@ -227,11 +239,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   if (unverified) {
     const unchanged = readBack?.version === unverified.versionAtSubmit;
     const matching = readBack?.valuesMatch === true;
-    const verificationTitle = recovery.required ? '保存结果待核实'
-      : matching ? '保存结果仍待核实' : unchanged ? '改动尚未保存' : '当前值与本次修改不一致';
-    const verificationMessage = recovery.required ? '请读取当前值，再按读回结果继续。'
-      : matching ? '当前值与本次修改一致。可按原请求重试，确认服务是否处理了该请求。'
-        : unchanged ? '你的修改已保留。' : '你的修改已保留。可按原请求重试，核实这次保存。';
+    const verificationTitle = '保存结果待核实';
+    const verificationMessage = recovery.required ? '请读取当前值与变更历史。'
+      : matching ? '当前值已符合本次修改。你的输入已保留。'
+        : unchanged ? '所读版本与提交时相同。你的输入已保留。'
+          : '当前值与本次修改不同。你的输入已保留，继续编辑时请核对后续改动。';
     return <>
       <DialogTitle>{verificationTitle}</DialogTitle>
       <div className="goal-edit-recovery" aria-busy={recovery.reading || pending}>
@@ -241,8 +253,22 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           <Button type="button" variant="outline" disabled={recovery.reading || pending} onClick={requestLeave}>关闭</Button>
           {recovery.required ? <Button key="read" ref={recoveryAction} type="button" autoFocus disabled={recovery.reading}
             onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '读取最新结果'}</Button>
-            : <Button key="retry" ref={recoveryAction} type="button" autoFocus disabled={disconnected || pending}
-              onClick={() => void saveEdit(unverified)}>{pending ? '正在保存…' : '按原请求重试'}</Button>}
+            : <Button key="continue" ref={recoveryAction} type="button" autoFocus disabled={disconnected || pending}
+              onClick={() => {
+                if (!readBack) return;
+                setDraft(previous => {
+                  const next = startFieldDraft(readBack.version, readBack.current);
+                  for (const field of unverified.fields) {
+                    const input = previous.changes[field];
+                    if (input !== undefined && input !== readBack.current[field] && Object.hasOwn(readBack.current, field)) {
+                      next.changes[field] = input;
+                    }
+                  }
+                  return next;
+                });
+                setUnverified(undefined);
+                recovery.clear();
+              }}>继续编辑</Button>}
         </footer>
       </div>
       {leaveConfirmation}
@@ -259,18 +285,26 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           {fields.map(field => {
             const label = labels[field];
             const id = formId + field;
-            const shortField = field === 'deadlineDate' || field === 'priority';
+            const shortField = field === 'deadlineDate' || field === 'priority' || field === 'nature' || field === 'recentFocus';
             const value = changes[field] ?? live[field];
             return <div className="goal-edit-field" key={field} data-half={shortField || undefined}>
               <label htmlFor={id}>{label}</label>
               {field === 'priority' ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
                 {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-              </NativeSelect> : field === 'deadlineDate'
+              </NativeSelect> : field === 'nature'
+                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+                  <NativeSelectOption value="">未设置</NativeSelectOption>
+                  {Object.entries(goalNatures).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
+                </NativeSelect> : field === 'recentFocus'
+                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+                  <NativeSelectOption value="false">否</NativeSelectOption>
+                  <NativeSelectOption value="true">是</NativeSelectOption>
+                </NativeSelect> : field === 'deadlineDate'
                 ? <DateField id={id} editField={field} value={value ?? ''} onChange={next => change(field, next)} />
                 : field === 'name'
                 ? <Input id={id} data-edit-field={field} value={value} type="text" required
                   autoFocus={!saved?.focus} maxLength={200} onChange={event => change(field, event.target.value)} />
-                : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' ? 1 : 3}
+                : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' && field !== 'progressNote' ? 1 : 3}
                   maxLength={4000} onChange={event => change(field, event.target.value)} />}
             </div>;
           })}
@@ -281,7 +315,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           有未保存的修改
         </small>}
         <Button type="button" variant="outline" disabled={pending} onClick={requestLeave}>取消</Button>
-        <Button type="submit" disabled={disconnected || pending || !changed.length}>{pending ? '正在保存…' : '保存'}</Button>
+        <Button type="submit" disabled={!editingSpace || disconnected || pending || !changed.length}>{pending ? '正在保存…' : '保存'}</Button>
       </footer>
     </form>
     {leaveConfirmation}

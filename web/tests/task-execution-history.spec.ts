@@ -57,7 +57,7 @@ test('任务执行历史按完整业务日期分页，补录与浏览器加载�
   await service.setClock('2026-11-17T14:00:00Z')
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const write = await page.request.post(service.url + '/api/days/2026-11-17/unplanned-activities', {
-    headers: { ...web, Origin: service.url, 'X-XSRF-TOKEN': decodeURIComponent(csrf.value), 'Idempotency-Key': 'history-newest' },
+    headers: { ...web, Origin: service.url, 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
     data: { name: '翻页期间补录', taskId, activityTagId: study },
   })
   if (!write.ok()) throw new Error(await write.text())

@@ -1,0 +1,215 @@
+{
+  "denied": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
+  "invalid": [
+    409,
+    "VERSION_CONFLICT"
+  ],
+  "afterInvalid": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
+    [
+      "持久化",
+      null,
+      null
+    ],
+    [
+      "整项",
+      null,
+      null
+    ]
+  ],
+  "confirmed": {
+    "writes": [
+      [
+        201,
+        false
+      ]
+    ],
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。"
+  },
+  "browser": {
+    "defaultChecked": false,
+    "futureOptions": 0,
+    "overflow": 0
+  },
+  "afterConfirmation": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
+    [
+      "持久化",
+      "2026-11-17",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      "2026-11-17",
+      "2026-11-20"
+    ]
+  ],
+  "due": 0,
+  "history": 2,
+  "sameCarrier": true,
+  "statistics": {
+    "global": {
+      "goal": null,
+      "seconds": 2400,
+      "segments": 1
+    },
+    "persistence": {
+      "goal": "掌握 Redis 持久化",
+      "seconds": 2400,
+      "segments": 1
+    },
+    "clustering": {
+      "goal": "掌握 Redis 集群",
+      "seconds": 2400,
+      "segments": 1
+    }
+  },
+  "sharedInvestments": [
+    2,
+    1
+  ],
+  "deletion": [
+    [
+      "NOT_VOIDED",
+      "CARRIES_REVIEW_PASS"
+    ],
+    [
+      "NOT_VOIDED"
+    ],
+    4
+  ],
+  "blocked": [
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ]
+  ],
+  "laterPass": {
+    "blockedUndo": [
+      409,
+      "LATER_ROUND_PASSED"
+    ],
+    "afterBlockedUndo": [
+      [
+        "尚未到期的集群",
+        null,
+        null
+      ],
+      [
+        "持久化",
+        "2026-11-17",
+        "2026-11-20"
+      ],
+      [
+        "整项",
+        "2026-11-17",
+        "2026-11-20"
+      ]
+    ],
+    "continuedPass": "2026-11-20",
+    "relatedSurvives": true
+  },
+  "undone": {
+    "writes": [
+      [
+        200,
+        false
+      ]
+    ],
+    "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。"
+  },
+  "afterUndo": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
+    [
+      "持久化",
+      null,
+      null
+    ],
+    [
+      "整项",
+      null,
+      null
+    ]
+  ],
+  "replacement": {
+    "writes": [
+      200
+    ],
+    "observation": "已读到原确认组的撤销记录。整项学习第 1 轮当前未见有效达标，集群第 1 轮当前于 2026-11-17 达标。 再次操作可能产生重复记录或覆盖后续修改。",
+    "rounds": [
+      [
+        "尚未到期的集群",
+        null,
+        null
+      ],
+      [
+        "持久化",
+        null,
+        null
+      ],
+      [
+        "整项",
+        null,
+        null
+      ],
+      [
+        "集群",
+        "2026-11-17",
+        "2026-11-20"
+      ]
+    ],
+    "subsequentUndoPages": [
+      false,
+      false,
+      true
+    ]
+  },
+  "deleted": [
+    true,
+    [
+      200,
+      "SUCCESS"
+    ]
+  ],
+  "afterTopicOnly": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
+    [
+      "持久化",
+      "2026-11-17",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      null,
+      null
+    ],
+    [
+      "集群",
+      "2026-11-17",
+      "2026-11-20"
+    ]
+  ]
+}

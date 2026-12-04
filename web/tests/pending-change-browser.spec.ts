@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-15T13:40:00Z' })
@@ -52,16 +52,19 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await page.route(api + '/confirm', handler => handler.fulfill({
     status: 500,
     contentType: 'application/problem+json',
-    json: { type: 'urn:planloom:problem:internal-error', title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
+    json: { type: 'urn:planloom:problem:internal-error', title: '服务内部错误', detail: '服务返回错误。', status: 500, code: 'INTERNAL_ERROR' },
   }), { times: 1 })
   await confirm.click()
-  const failed = await card.getByRole('alert').innerText()
+  const serverError = await card.getByRole('alert').innerText()
+  const reread = card.getByRole('button', { name: '重新读取', exact: true })
+  await reread.click()
+  await card.getByText('待确认变更仍待处理，可以重试。', { exact: true }).waitFor()
 
-  const sentKeys: string[] = []
+  const writeKeys: Array<string | null> = []
   let finishFirst!: () => void
   const sendFirst = new Promise<void>(resolve => { finishFirst = resolve })
   await page.route(api + '/confirm', async handler => {
-    sentKeys.push(handler.request().headers()['idempotency-key'])
+    writeKeys.push(handler.request().headers()['idempotency-key'] ?? null)
     await sendFirst
     await handler.abort()
   }, { times: 1 })
@@ -70,7 +73,6 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await executing.waitFor()
   const inFlight = await executing.isDisabled()
   finishFirst()
-  const reread = card.getByRole('button', { name: '重新读取', exact: true })
   await reread.waitFor()
   const uncertain = [await confirm.isDisabled(), await card.getByRole('alert').innerText()]
   await page.route(api, handler => handler.abort(), { times: 1 })
@@ -82,7 +84,7 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   const pendingAfterRead = (await data('GET', secondPath)).status
 
   await page.route(api + '/confirm', async handler => {
-    sentKeys.push(handler.request().headers()['idempotency-key'])
+    writeKeys.push(handler.request().headers()['idempotency-key'] ?? null)
     const response = await handler.fetch()
     if (!response.ok()) throw new Error(await response.text())
     await handler.abort()
@@ -97,12 +99,19 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   const history = await data('GET', '/history/GOAL/' + goal.goalId)
   const executions = history.items.filter((item: { viaPendingChange?: { pendingChangeId: string } }) =>
     item.viaPendingChange?.pendingChangeId === second.pendingChangeId)
+  const resolution = await withGoalMcp(service.home, call =>
+    call('get_pending_change', { pendingChangeId: second.pendingChangeId }))
   expect(JSON.stringify({
-    stale, invalidated, failed, inFlight, uncertain, readFailed, pendingAfterRead,
+    stale, invalidated, serverError, inFlight, uncertain, readFailed, pendingAfterRead,
     recorded: {
       identity: await success.getAttribute('data-pending-change-id') === second.pendingChangeId,
-      keyReused: sentKeys.length === 2 && Boolean(sentKeys[0]) && sentKeys[0] === sentKeys[1],
+      writeKeys,
       executions: executions.length,
+      proposalOperation: Boolean(second.proposedOperationId)
+        && resolution.proposedOperationId === second.proposedOperationId,
+      resolvedOperation: Boolean(resolution.resolvedOperationId)
+        && resolution.resolvedOperationId === executions[0]?.operationId,
+      approvalChannels: [resolution.proposedBy.channel, resolution.resolvedBy.channel],
       result: await success.innerText(),
       date: actual.milestones[0].expectedDate,
     },
@@ -114,30 +123,29 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
     'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function call(method: string, path: string, key: string, data?: object, headers: Record<string, string> = web) {
+  async function call(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...headers, 'Idempotency-Key': key },
+      method, data, headers,
     })
     if (!response.ok()) throw new Error(await response.text())
     return (await response.json()).data
   }
-  const created = await call('POST', '/goals', 'proof-goal', {
+  const created = await call('POST', '/goals', {
     name: '发布流程',
     phases: [{ clientRef: 'release', name: '交付', exitConditions: [{ content: '验收条件' }, { content: '上线条件' }] }],
   }, mcp)
   const { goal, phases: [phase] } = created.goal
   const goalPath = '/goals/' + goal.goalId
   const switchPath = goalPath + '/phase-switches'
-  const start = await call('POST', switchPath, 'start-proof-phase', {
+  const start = await call('POST', switchPath, {
     baseVersion: goal.version, startPhaseIds: [phase.phaseId], completePhaseIds: [],
   }, mcp)
-  await call('POST', '/pending-changes/' + start.pendingChangeId + '/confirm', 'confirm-start-proof-phase')
-  const started = await call('GET', goalPath, 'read-started')
+  await call('POST', '/pending-changes/' + start.pendingChangeId + '/confirm')
+  const started = await call('GET', goalPath)
   const proof = (index: number, baseVersion: number, content: string) => call('PUT',
-    '/outcome-conditions/' + phase.exitConditions[index].conditionId + '/evidence',
-    'proof-' + index + '-' + baseVersion, { baseVersion, content })
+    '/outcome-conditions/' + phase.exitConditions[index].conditionId + '/evidence', { baseVersion, content })
   await proof(0, 0, '初版验收报告')
-  await call('POST', switchPath, 'finish-proof-phase', {
+  await call('POST', switchPath, {
     baseVersion: started.goal.version, startPhaseIds: [], completePhaseIds: [phase.phaseId],
   }, mcp)
   await page.goto(service.url + goalPath + '?review=pending')
@@ -153,7 +161,7 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   const after = { conditions: await lines.allInnerTexts(), confirmBlocked: await confirm.isDisabled() }
   await confirm.click()
   await page.getByRole('status').filter({ hasText: '已执行「发布流程」的阶段切换' }).waitFor()
-  const finished = await call('GET', goalPath, 'read-finished')
+  const finished = await call('GET', goalPath)
   expect(JSON.stringify({ before, after, phase: finished.phases[0].status }, null, 2) + '\n')
     .toMatchSnapshot('pending-phase-evidence.json')
 })

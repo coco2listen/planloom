@@ -1,0 +1,20 @@
+{
+  "keyless": true,
+  "posted": 1,
+  "userMessage": "找到同名任务，请核对其范围和归属。 原请求仍待核实，再新建可能产生重复任务。",
+  "candidate": "完成接口清单（在新标签页打开）",
+  "retained": "完成接口清单",
+  "mayResubmit": false,
+  "mcpRead": [
+    "完成接口清单"
+  ],
+  "overflow": 0,
+  "kept": {
+    "draft": "完成接口清单",
+    "observed": true
+  },
+  "discarded": {
+    "draft": "",
+    "observed": false
+  }
+}

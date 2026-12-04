@@ -1,12 +1,26 @@
 {
   "goal": [
-    200,
     true,
     "新说明",
     3
   ],
+  "upgradedGoals": [
+    {
+      "nature": null,
+      "progressNote": null,
+      "recentFocus": false,
+      "deadlineDate": null,
+      "completionCriteria": null
+    },
+    {
+      "nature": null,
+      "progressNote": null,
+      "recentFocus": false,
+      "deadlineDate": "2026-11-27",
+      "completionCriteria": "提交报告"
+    }
+  ],
   "rule": [
-    200,
     true,
     "新正文",
     3

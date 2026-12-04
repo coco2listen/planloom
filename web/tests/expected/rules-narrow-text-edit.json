@@ -20,10 +20,9 @@
       "body": "我的复习安排。"
     }
   ],
-  "replay": [
-    true,
-    "APPLIED",
-    "我的复习安排。"
+  "mcpRead": [
+    "我的复习安排。",
+    true
   ],
   "history": [
     [

@@ -1,39 +1,23 @@
 {
   "pending": "待核实的修改",
-  "retryDisabled": true,
+  "observation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
   "UI": "待核实的修改",
   "saveVisible": false,
   "writes": [
-    200
-  ],
-  "reads": [
-    null,
-    true
-  ],
-  "sameKey": true,
-  "sameBody": true,
-  "web": "待核实的修改",
-  "independentKey": [
-    200,
-    false
-  ],
-  "rejected": [
     [
-      422,
-      "IDEMPOTENCY_KEY_REUSED"
-    ],
-    [
-      422,
-      "IDEMPOTENCY_KEY_REUSED"
-    ],
-    [
-      403,
-      "CHANNEL_FORBIDDEN"
+      200,
+      false
     ]
   ],
-  "deletedReceipt": [
-    200,
-    true,
-    0
-  ]
+  "reads": [
+    [
+      "GET",
+      null
+    ],
+    [
+      "GET",
+      200
+    ]
+  ],
+  "web": "待核实的修改"
 }

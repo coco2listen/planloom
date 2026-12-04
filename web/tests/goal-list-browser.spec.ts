@@ -27,7 +27,7 @@ test('同时应用状态、归档、优先级与截止草稿，独立移除条�
   ];
   for (const [index, goal] of goals.entries()) {
     const response = await request.post(service.url + '/api/goals', {
-      headers: { ...bearer, 'Idempotency-Key': 'goal-filter-' + index }, data: goal,
+      headers: bearer, data: goal,
     });
     if (!response.ok()) throw new Error(await response.text());
   }
@@ -107,10 +107,9 @@ test.describe('目标卡片的新版排版', () => {
     const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
     if (!csrf) throw new Error('缺少执行记录所需的 CSRF Cookie');
     const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-    let sequence = 0;
     async function write(method: 'POST' | 'PATCH', path: string, data: object, headers: Record<string, string> = bearer): Promise<{ data: unknown }> {
       const response = await page.request.fetch(service.url + '/api/' + path, {
-        method, headers: { ...headers, 'Idempotency-Key': 'goal-board-' + sequence++ }, data,
+        method, headers, data,
       });
       if (!response.ok()) throw new Error(await response.text());
       return response.json();
@@ -162,7 +161,7 @@ test.describe('目标卡片的新版排版', () => {
     await target.waitFor();
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const row = target.locator('xpath=ancestor::li');
-    const progress = row.getByRole('button', { name: '进度：任务完成 8 / 17', exact: true });
+    const progress = row.getByRole('button', { name: '完成计数：任务完成 8 / 17', exact: true });
     const deadline = row.getByRole('button', { name: /截止日期：2027 年 3 月 31 日/ });
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const sizes = [1440, 1366, 1047, 901, 899, 521, 520, 390, 320];
@@ -195,7 +194,7 @@ test.describe('目标卡片的新版排版', () => {
     }
     const visibleCardText = await row.innerText();
     await progress.press('Enter');
-    const progressPanel = page.getByRole('dialog', { name: '进度' });
+    const progressPanel = page.getByRole('dialog', { name: '完成计数' });
     const visibleProgress = await progressPanel.getByText('任务完成 8 / 17', { exact: true }).textContent();
     await page.keyboard.press('Escape');
     await progressPanel.waitFor({ state: 'hidden' });

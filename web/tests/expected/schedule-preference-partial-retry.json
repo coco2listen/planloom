@@ -1,41 +1,41 @@
 {
-  "partial": {
-    "messages": [
-      "作息设置已保存；复习默认间隔结果待核实，读回后只重试这一组。"
-    ],
-    "disabledUntilRead": true,
-    "saved": 1
-  },
-  "receipts": [
-    {
-      "status": 200,
-      "sameKey": true,
-      "samePayload": true,
-      "round1": null
-    }
+  "partial": [
+    "作息设置已保存；复习默认间隔结果待核实。请读回当前设置。"
   ],
+  "observed": {
+    "message": [
+      "当前第 1 轮为 1 天。原请求结果仍待核实，已保留修改供再次保存。"
+    ],
+    "draft": "2",
+    "reads": [
+      "GET /api/schedule"
+    ],
+    "writes": 2
+  },
   "writes": [
-    [
-      "/api/schedule/settings",
-      {
+    {
+      "path": "/api/schedule/settings",
+      "body": {
         "baseVersion": 0,
         "focusMinutes": 55
-      }
-    ],
-    [
-      "/api/repetition/settings",
-      {
+      },
+      "key": null
+    },
+    {
+      "path": "/api/repetition/settings",
+      "body": {
         "baseVersion": 0,
         "round1Days": 2
-      }
-    ],
-    [
-      "/api/repetition/settings",
-      {
+      },
+      "key": null
+    },
+    {
+      "path": "/api/repetition/settings",
+      "body": {
         "baseVersion": 0,
         "round1Days": 2
-      }
-    ]
-  ],
-  "retrySameKey": true
+      },
+      "key": null
+    }
+  ]
 }

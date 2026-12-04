@@ -1,10 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
 import { expect, type Locator } from '@playwright/test';
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { componentEvidence } from './visual-evidence';
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
@@ -15,9 +14,9 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web, key = randomUUID()) {
+  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api/' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     });
     return { status: response.status(), body: await response.json() };
   }
@@ -26,26 +25,25 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     if (response.status >= 300) throw new Error(JSON.stringify(response));
     return response.body.data;
   }
-  const goalCreateKey = randomUUID();
   const goalInput = { name: '旧目标名称', phases: [
     { clientRef: 'phase', name: '要清除的阶段', exitConditions: [{ content: '私有退出条件' }] },
   ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑', expectedDate: '2026-11-21' }],
   tasks: [{ clientRef: 'bundled', name: '随目标保存的任务', attribution: {} }] };
-  const receipt = await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey));
+  const receipt = await ok(send('POST', 'goals', goalInput, mcp));
   const creation = receipt.goal;
   const goal = creation.goal;
   const bundledId = receipt.idMappings.find((item: { clientRef: string }) => item.clientRef === 'bundled').id;
   const bundledPath = 'tasks/' + bundledId;
   const bundledBefore = await ok(send('GET', bundledPath));
-  const taskCreateKey = randomUUID();
-  const taskInput = { name: '删除任务观察', attributions: [] };
-  const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
+  const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
+  const taskInput = { name: '删除任务观察', attributions: [{ goalId: secondGoal.goalId }] };
+  const task = await ok(send('POST', 'tasks', taskInput, mcp));
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   const goalPath = 'goals/' + goal.goalId;
   const taskPath = 'tasks/' + task.taskId;
   const preview = (path: string) => ok(send('POST', path + '/deletion-preview'));
   const firstTaskBasis = await preview(taskPath);
   await ok(send('PATCH', taskPath, { baseVersion: 0, name: '独立任务新名称' }, mcp));
-  const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
   const shared = await ok(send('POST', 'tasks', { name: '共享任务', attributions: [
     { goalId: goal.goalId }, { goalId: secondGoal.goalId },
   ] }, mcp));
@@ -70,18 +68,16 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     { goalId: goal.goalId }, { goalId: secondGoal.goalId }, { goalId: newGoal.goalId },
   ] }, mcp));
   const basis = await preview(goalPath);
-  const remove = (path: string, version: number, token: string, key = randomUUID()) =>
-    send('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(version), previewBasis: token }), undefined, web, key);
+  const remove = (path: string, version: number, token: string) =>
+    send('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(version), previewBasis: token }), undefined, web);
   const code = (r: {status: number; body: {code: string}}) => [r.status, r.body.code];
   const staleVersion = await remove(goalPath, 100, basis.previewBasis);
   const stalePreview = await remove(goalPath, 1, staleBasis.previewBasis);
   const staleAttribution = await remove(goalPath, 1, beforeRetentionChange.previewBasis);
-  const goalKey = randomUUID();
   await service.setClock('2026-11-19T04:00:01Z');
-  const removedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
-  const repeatedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
+  const removedGoal = await remove(goalPath, 1, basis.previewBasis);
+  const repeatedGoal = await remove(goalPath, 1, basis.previewBasis);
   const goalWrite = await send('PATCH', goalPath, { baseVersion: 0, name: '已删除' }, mcp);
-  const goalWriteReplay = await send('POST', 'goals', goalInput, mcp, goalCreateKey);
   const bundledAfter = await send('GET', bundledPath);
   const bundledCandidates = await ok(send('GET', 'tasks?q=' + encodeURIComponent(goalInput.tasks[0].name)));
   const attributeNames = (detail: { attributions: { goal: { name: string } }[] }) =>
@@ -97,11 +93,9 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const childPath = 'tasks/' + child.taskId;
   const childBasis = await preview(childPath);
   await ok(remove(childPath, 0, childBasis.previewBasis));
-  const taskKey = randomUUID();
-  const removedTask = await remove(taskPath, 1, taskBasis.previewBasis, taskKey);
-  const repeatedTask = await remove(taskPath, 1, taskBasis.previewBasis, taskKey);
+  const removedTask = await remove(taskPath, 1, taskBasis.previewBasis);
+  const repeatedTask = await remove(taskPath, 1, taskBasis.previewBasis);
   const taskWrite = await send('PATCH', taskPath, { baseVersion: 1, name: '已删除' }, mcp);
-  const taskWriteReplay = await send('POST', 'tasks', taskInput, mcp, taskCreateKey);
   const goalHistory: HistoryPage = await ok(send('GET', 'history/RULE/' + rule.ruleId));
   const sharedHistory: HistoryPage = await ok(send('GET', 'history/TASK/' + shared.taskId));
   const ruleEntry = goalHistory.items[0];
@@ -125,7 +119,7 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
       basis.tasksKeepingOtherGoals.map((item: { name: string }) => item.name),
       basis.rulesToDisable.length, basis.phases.length, basis.milestones.length, basis.conditionCount,
       basis.residue.matches.map((match: {snippet: string}) => match.snippet),
-      code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite), code(goalWriteReplay)],
+      code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite)],
     bundledTask: {
       before: [bundledBefore.task.name, attributeNames(bundledBefore)],
       after: code(bundledAfter),
@@ -136,7 +130,7 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     }) => [[item.task.type, item.task.name], item.remainingGoals.map(ref => [ref.type, ref.name])]),
     staleAttribution: code(staleAttribution),
     task: [taskBasis.deletable, taskBasis.attributionGoals, code(staleTaskVersion), code(staleTaskPreview),
-      code(removedTask), code(repeatedTask), code(taskWrite), code(taskWriteReplay)],
+      code(removedTask), code(repeatedTask), code(taskWrite)],
     blocked: [blocked.deletable, blocked.blockers.map((row: { kind: string }) => row.kind), code(refused)],
     ruleHistory: [ruleEntry.operationType, ruleEntry.channel, ruleEntry.deletion, ruleEntry.contentVersion],
     childHistory: [childEntry?.subject.deleted, childEntry?.subject.name, childEntry?.deletion,
@@ -159,7 +153,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
   const taskId = await createTask({
     name: '有业务历史的任务', activityTagId, needsReview: true, attributions: [{ goalId }],
   });
-  await createTask({ name: '后续任务', dependencies: [{ dependsOnTaskId: taskId }] });
+  await createTask({ name: '后续任务', dependencies: [{ dependsOnTaskId: taskId, unmetReason: '后续任务需要待删除任务的成果' }] });
   const taskPath = '/tasks/' + taskId;
   const readPreview = (path: string) => data('POST', path + '/deletion-preview');
   const project = (value: { blockers: {
@@ -181,6 +175,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     })),
   };
   await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
   await data('POST', '/days/' + tomorrow + '/plan', { items: [{
     kind: 'TASK', taskId, activityTagId, aiReason: null,
     timeRange: { start: { local: tomorrow + 'T09:00' }, end: { local: tomorrow + 'T10:00' } },
@@ -220,7 +215,7 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(resource: string, payload: object) {
     const response = await page.request.post(service.url + '/api/' + resource, {
-      headers: { ...mcp, 'Idempotency-Key': randomUUID() }, data: payload,
+      headers: mcp, data: payload,
     });
     if (!response.ok()) throw new Error(await response.text());
     return (await response.json()).data;
@@ -250,7 +245,8 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
   await create('tasks', { name: '数据库专项笔记', attributions: [{ goalId: goal.goalId }, { goalId: other.goalId }] });
   const root = await create('tasks', { name: '退出工作的专属任务', attributions: [{ goalId: goal.goalId }] });
   await create('tasks', { name: '继承归属的子任务', parentTaskId: root.taskId });
-  const task = await create('tasks', { name: '待删除任务' });
+  const task = await create('tasks', { name: '待删除任务', attributions: [{ goalId: other.goalId }] });
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   await page.goto(service.url + '/goals?q=数据库&status=active');
   const deletedLink = page.getByRole('link', { name: /^数据库专项/ });
   await deletedLink.waitFor();
@@ -328,7 +324,7 @@ test('窄屏任务删除先核对内容，取消保留任务且可立即重开',
     initialFocus, restoredFocus, reopenedFocus, retained }, null, 2) + '\n').toMatchSnapshot('task-deletion-narrow.json');
 });
 
-test('任务删除遇到新版先重核，回执丢失先读回并按原请求核实', async ({ page, service }) => {
+test('任务删除遇到新版先重核，丢响应后只读取删除记录', async ({ page, service }) => {
   const { createTask, data, mcp, request } = await goalTestSession(page, service);
   const taskId = await createTask({ name: '重核删除范围' });
   const path = '/tasks/' + taskId;
@@ -357,11 +353,9 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   await refresh.press('Enter');
 
   await confirm.press('Enter');
-  const read = dialog.getByRole('button', { name: '重新读取' });
-  await read.waitFor({ timeout: 3_000 });
-  const previousPath = new URL(page.url()).pathname;
-  const uncertainty = { message: await dialog.getByRole('alert').textContent(), canDelete: await confirm.count(),
-    path: previousPath === path ? '原任务详情' : previousPath, writtenRequests: writes.length };
+  const evidence = dialog.getByRole('status').filter({ hasText: '该对象已有删除记录' });
+  const readBack = await evidence.textContent();
+  const uncertainty = { canDelete: await confirm.count(), stayedOnDetail: new URL(page.url()).pathname === path };
   await page.keyboard.press('Escape');
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务' }).click();
   await page.waitForURL('**/tasks');
@@ -369,17 +363,10 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   await page.waitForURL('**' + path);
   await page.getByRole('button', { name: '更多操作' }).press('Enter');
   await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
-  await read.waitFor({ timeout: 3_000 });
-  const resumedBeforeRead = await confirm.count() === 0 && writes.length === 2;
-  await read.press('Enter');
-  const readBack = await dialog.getByRole('status').textContent();
-  await dialog.getByRole('button', { name: '按原请求重试' }).press('Enter');
-  const notice = await page.getByRole('status').filter({ hasText: '已永久删除' }).textContent();
-  await page.waitForURL('**/tasks');
-  const replayed = writes[1]?.key === writes[2]?.key && writes[1]?.query === writes[2]?.query;
-  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, resumedBeforeRead, readBack, notice, statuses: writes.map(write => write.status),
-    newKeyAfterRefresh: writes[0]?.key !== writes[1]?.key, replayed, finalStatus: (await request('GET', path)).status },
-    null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
+  const reopened = await evidence.textContent();
+  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, readBack, reopened, statuses: writes.map(write => write.status),
+    keyless: writes.every(write => write.key === undefined), freshPreview: writes[0]?.query !== writes[1]?.query,
+    finalStatus: (await request('GET', path)).status }, null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
 });
 
 test('任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效', async ({ page, service }) => {
@@ -494,11 +481,11 @@ test('比较表删除最后一项后，焦点落到清除条件或新建入口',
     retainedFilter: await page.getByRole('button', { name: '移除目标 · 删除测试目标' }).isVisible() };
   await page.keyboard.press('Enter');
   await removeFromTable('比较表最后一项');
-  const newTask = page.getByRole('button', { name: '新建独立任务', exact: true });
+  const newTask = page.getByRole('button', { name: '新建任务', exact: true });
   await newTask.and(page.locator(':focus')).waitFor();
   const focused = await page.locator(':focus').allTextContents();
   await page.keyboard.press('Enter');
-  const createDialog = page.getByRole('dialog', { name: '新建独立任务' });
+  const createDialog = page.getByRole('dialog', { name: '新建任务' });
   await createDialog.waitFor();
   const pathname = new URL(page.url()).pathname;
   expect(JSON.stringify({ initialEmpty, filteredEmpty, focused, path: pathname,
@@ -552,6 +539,8 @@ test.describe('正式画板', () => {
   test('任务删除弹窗对照双视口正式画板', { tag: '@formal-task-deletion-visual' }, async ({ page, service }, info) => {
     const { createTask } = await goalTestSession(page, service);
     const taskId = await createTask({ name: '整理电脑文件' });
+    // 既有参考画板对应升级前无归属的任务。
+    clearLegacyTaskAttribution((await service.readWorkspace()).database.path, taskId);
     const visual = [];
 
     async function compare(dialog: Locator) {

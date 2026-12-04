@@ -11,11 +11,25 @@ export const goalStatuses = {
   ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消',
 } as const;
 
+export const goalNatures = { OUTCOME: '结果型', ONGOING: '持续型' } as const;
+
 export const priorities = { HIGH: '高', MEDIUM: '中', LOW: '低' } as const;
 export const deadlines = { OVERDUE: '已逾期', DUE_WITHIN_7_DAYS: '7 天内到期', NONE: '无截止', RANGE: '自定义区间' } as const;
 export const sorts = {
   DEADLINE: '截止日期', PRIORITY: '优先级', CREATED_AT: '创建时间', INVESTMENT: '累计投入', NAME: '名称',
 } as const;
+
+export function distinctGoalLabels(names: Map<string, string>, reserved: readonly string[] = []) {
+  const counts = new Map(reserved.map(name => [name, 1]));
+  for (const name of names.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return new Map(Array.from(names, ([id, name]) => {
+    if (counts.get(name) === 1) return [id, name];
+    const index = (seen.get(name) ?? 0) + 1;
+    seen.set(name, index);
+    return [id, `${name}（目标 ${index}）`];
+  }));
+}
 
 export type GoalStatus = SharedGoalStatus;
 export type Priority = GoalPriority;

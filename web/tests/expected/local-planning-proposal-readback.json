@@ -1,0 +1,22 @@
+{
+  "requests": [
+    [
+      "POST",
+      202
+    ],
+    [
+      "GET",
+      200
+    ]
+  ],
+  "error": "RESULT_UNVERIFIED",
+  "goalReached": false,
+  "states": [
+    [
+      "PENDING",
+      true,
+      "只写安装"
+    ]
+  ],
+  "retainedScope": "安装与更新"
+}

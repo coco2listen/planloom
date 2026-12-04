@@ -6,10 +6,8 @@ import com.planloom.audit.mapper.AuditMapper;
 import com.planloom.audit.mapper.DeletionRecordMapper;
 import com.planloom.audit.model.entity.DeletionRecord;
 import com.planloom.audit.mapper.FieldRevisionMapper;
-import com.planloom.audit.mapper.IdempotencyRecordMapper;
 import com.planloom.audit.mapper.OperationRecordMapper;
 import com.planloom.audit.model.entity.FieldRevision;
-import com.planloom.audit.model.entity.IdempotencyRecord;
 import com.planloom.audit.model.entity.OperationRecord;
 import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.model.enums.OperationChannel;
@@ -29,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Stream;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -39,7 +36,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 通过操作记录、字段修订与请求指纹实现变更追溯和幂等重放。
+ * 通过操作记录与字段修订追溯变更，并为预览生成稳定依据。
  *
  * @author silas
  * @since 2026-11-20
@@ -47,14 +44,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
-    /** 以提议为资源的写入可能因永久删除其主目标而无法读回。 */
-    private static final String PENDING_CHANGE = "PENDING_CHANGE";
-    /** 重放目标、任务或提议写入时，整行删除优先于普通回读。 */
-    private static final Set<String> DELETABLE_REPLAY_RESOURCES = Set.of("GOAL", "TASK", PENDING_CHANGE);
-
     private final AuditMapper mapper;
     private final OperationRecordMapper operations;
-    private final IdempotencyRecordMapper requests;
     private final FieldRevisionMapper revisions;
     private final DeletionRecordMapper deletions;
     private final IdentifierGenerator identifiers;
@@ -75,48 +66,6 @@ public class AuditServiceImpl implements AuditService {
         String type = operationId.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toUpperCase(Locale.ROOT);
         operations.insert(new OperationRecord(id, channel, null, type, now.toEpochMilli()));
         return id;
-    }
-
-    @Override
-    public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
-        Object scope, Function<ReplayRecord, T> readBack) {
-        IdempotencyRecord saved = requests.selectById(key);
-        if (saved == null) {
-            return null;
-        }
-        if (!saved.getChannel().equals(channel(mcp))
-            || !saved.getRequestFingerprint().equals(fingerprint(operationId, request, scope))) {
-            throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.IDEMPOTENCY_KEY_REUSED,
-                "该幂等键已用于其他请求");
-        }
-        String type = saved.getResourceType();
-        if (type != null && saved.getResourceId() != null && DELETABLE_REPLAY_RESOURCES.contains(type)) {
-            DeletionRecord deletion = deletions.selectOne(Wrappers.<DeletionRecord>query().eq("entity_type", type)
-                .eq("entity_id", saved.getResourceId()).isNull("field_name"));
-            if (deletion != null && !Objects.equals(deletion.operationId(), saved.getOperationId())) {
-                String message = PENDING_CHANGE.equals(type) ? "该提议已永久删除" : "该对象已永久删除";
-                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, message);
-            }
-        }
-        ReplayRecord resource = new ReplayRecord(
-            saved.getResourceType(),
-            saved.getResourceId(),
-            saved.getOperationId());
-        return new Replay<>(saved.getHttpStatus(), readBack.apply(resource), false);
-    }
-
-    @Override
-    public void record(String key, String operationId, boolean mcp, Object request, Object scope,
-        int status, String resourceType, long resourceId, long recordId, Instant now) {
-        requests.insert(new IdempotencyRecord(
-            key,
-            channel(mcp),
-            fingerprint(operationId, request, scope),
-            status,
-            resourceType,
-            resourceId,
-            recordId,
-            now.toEpochMilli()));
     }
 
     @Override
@@ -185,7 +134,7 @@ public class AuditServiceImpl implements AuditService {
 
     @Override
     public String previewBasis(String operationId, Object facts) {
-        return "pv1:" + fingerprint(operationId, facts, null);
+        return "pv1:" + previewFingerprint(operationId, facts);
     }
 
     @Override
@@ -198,6 +147,12 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public void recordDeletion(long operation, String type, long id, Long goalId, Instant now) {
         recordOwnedDeletion(operation, type, id, goalId == null ? null : "GOAL", goalId, now);
+    }
+
+    @Override
+    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field,
+        LocalDate operationAffectedBusinessDate) {
+        return Optional.ofNullable(deletions.latestExecutionDeletion(type, id, field, operationAffectedBusinessDate));
     }
 
     @Override
@@ -274,8 +229,8 @@ public class AuditServiceImpl implements AuditService {
         return value == null ? null : json.writeValueAsString(value);
     }
 
-    private String fingerprint(String operationId, Object request, Object scope) {
-        byte[] material = json.writeValueAsBytes(Arrays.asList(operationId, scope, request));
+    private String previewFingerprint(String operationId, Object facts) {
+        byte[] material = json.writeValueAsBytes(Arrays.asList(operationId, null, facts));
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(material));
         } catch (NoSuchAlgorithmException unavailable) {

@@ -1,0 +1,19 @@
+{
+  "keyless": 201,
+  "keyed": 201,
+  "repeated": 201,
+  "distinctGoals": true,
+  "different": [
+    201,
+    "SUCCESS"
+  ],
+  "audit": {
+    "operations": 4
+  },
+  "web": [
+    "不同内容",
+    "无键建立目标",
+    "旧客户端目标",
+    "旧客户端目标"
+  ]
+}

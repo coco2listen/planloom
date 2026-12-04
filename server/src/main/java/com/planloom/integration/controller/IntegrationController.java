@@ -53,12 +53,11 @@ public class IntegrationController {
      * @return 逐项安装结果与安装后检查状态
      * @throws com.planloom.common.exception.BusinessException 请求重复、已有安装执行中或无法取得任何结果
      */
-    @Operation(
-        summary = "安装 AI 集成",
-        description = "Web only; no Idempotency-Key. Validates the project directory again under the installer lock. "
-            + "A same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. "
-            + "Each item reports its own outcome and status is re-read after installing. Records one directory "
-            + "and leaves earlier project files in place. Claude Code compatibility remains UNVERIFIED.")
+    @Operation(summary = "安装 AI 集成",
+        description = "Web only. Validates the project directory again under the installer lock. A same-name MCP server or "
+            + "Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome "
+            + "and status is re-read after installing. Records one directory and leaves earlier project files in "
+            + "place. Claude Code compatibility remains UNVERIFIED.")
     @PostMapping("/integrations/install")
     public Result<IntegrationInstallResultVO> installIntegrations(@Valid @RequestBody InstallIntegrationsDTO body) {
 

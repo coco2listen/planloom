@@ -2,7 +2,7 @@ package com.planloom.goal.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-
+import com.planloom.goal.model.enums.GoalNature;
 import java.time.LocalDate;
 
 /**
@@ -14,7 +14,9 @@ import java.time.LocalDate;
 public record Goal(
     @TableId(type = IdType.INPUT) long id, String name, String description, String currentLevel, String expectedOutcome,
     String completionCriteria, LocalDate deadlineDate, String resourceLimits, Priority priority, Status status,
-    Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt) {
+    Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt, GoalNature nature,
+    String progressNote,
+    boolean recentFocus) {
     /**
      * 目标的优先级。
      *

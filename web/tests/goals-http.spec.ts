@@ -6,8 +6,8 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
   const web = { 'Sec-Fetch-Site': 'same-origin' }
-  const create = (key: string, data: object, headers: Record<string, string> = bearer) =>
-    request.post(service.url + '/api/goals', { headers: { ...headers, 'Idempotency-Key': key }, data })
+  const create = (data: object, headers: Record<string, string> = bearer) =>
+    request.post(service.url + '/api/goals', { headers, data })
   const list = (query = '', headers: Record<string, string> = bearer) =>
     request.get(service.url + '/api/goals' + query, { headers })
   const input = {
@@ -22,7 +22,7 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
       { clientRef: 'notes', name: '整理笔记' },
     ],
   }
-  const result = await create('create-route', input)
+  const result = await create(input)
   const payload = (await result.json()).data
   if (!payload) throw new Error('创建目标路线失败，HTTP ' + result.status())
   const ids = new Map<string, string>(payload.idMappings.map(({ id, clientRef }: { id: string; clientRef: string }) => [id, clientRef]))
@@ -31,9 +31,8 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
     request.get(service.url + '/api/goals/' + payload.goal.goal.goalId, { headers })
   const read = await detail()
   const webRead = await detail(web)
-  const replay = (await (await create('create-route', input)).json()).data
-  const self = await create('self', { name: '不应写入', phases: [{ clientRef: 'a', name: 'a', predecessorRefs: ['a'] }] })
-  const cycle = await create('cycle', { name: '不应写入', phases: [
+  const self = await create({ name: '不应写入', phases: [{ clientRef: 'a', name: 'a', predecessorRefs: ['a'] }] })
+  const cycle = await create({ name: '不应写入', phases: [
     { clientRef: 'a', name: 'a', predecessorRefs: ['c'] },
     { clientRef: 'b', name: 'b', predecessorRefs: ['a'] },
     { clientRef: 'c', name: 'c', predecessorRefs: ['b'] },
@@ -42,10 +41,10 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
     const problem = await response.json()
     return { status: response.status(), code: problem.code, authenticate: response.headers()['www-authenticate'] ?? null }
   }
-  await create('low', { name: 'Java 练习', priority: 'LOW', deadlineDate: '2026-11-20' })
-  await create('medium', { name: '数据库专项', priority: 'MEDIUM' })
-  await create('completed', { name: 'Java 已完成' })
-  await create('archived', { name: 'Java 已归档' })
+  await create({ name: 'Java 练习', priority: 'LOW', deadlineDate: '2026-11-20' })
+  await create({ name: '数据库专项', priority: 'MEDIUM' })
+  await create({ name: 'Java 已完成' })
+  await create({ name: 'Java 已归档' })
   // 本票不包含目标状态写入，在隔离数据库预置已完成与已归档的读取数据。
   const database = new DatabaseSync((await service.readWorkspace()).database.path)
   try {
@@ -71,7 +70,6 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
   const mcpBad = { Authorization: 'Bearer invalid' }
   const observed = {
     create: result.status(),
-    replaySameMapping: JSON.stringify(replay.idMappings) === JSON.stringify(payload.idMappings),
     mapping: payload.idMappings.map(({ clientRef, type }: {clientRef: string; type: string}) => ({ clientRef, type })),
     reads: { mcp: read.status(), web: webRead.status(), webList: (await list('', web)).status(),
       mcpActions: readBack.goal.allowedActions, webActions: (await webRead.json()).data.goal.allowedActions,
@@ -86,12 +84,44 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
     rollback: (await (await list('?q=不应写入&status=ALL')).json()).data,
     lists,
     channelErrors: await Promise.all([
-      await create('invalid', input, mcpBad), await list('', mcpBad), await detail(mcpBad),
+      await create(input, mcpBad), await list('', mcpBad), await detail(mcpBad),
       await page.request.post(service.url + '/api/goals', { headers: {
-        ...web, Origin: service.url, 'Idempotency-Key': 'web-write',
+        ...web, Origin: service.url,
         'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value),
       }, data: input }),
     ].map(observedProblem)),
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goals-http.json')
+})
+
+test('仍带旧头的目标创建独立执行，请先读回再判断是否新建', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
+  const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const write = (name: string, legacyKey?: string) => request.post(service.url + '/api/goals', {
+    headers: legacyKey ? { ...bearer, 'Idempotency-Key': legacyKey } : bearer,
+    data: { name },
+  })
+  const keyless = await write('无键建立目标')
+  const keyed = await write('旧客户端目标', 'existing-client-key')
+  const repeated = await write('旧客户端目标', 'existing-client-key')
+  const different = await write('不同内容', 'existing-client-key')
+  const web = await page.request.get(service.url + '/api/goals?status=ALL', {
+    headers: { 'Sec-Fetch-Site': 'same-origin' },
+  })
+  const { data } = await web.json()
+  const database = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  const audit = database.prepare(`
+    SELECT COUNT(*) AS operations FROM operation_record WHERE operation_type = 'CREATE_GOAL'
+  `).get()
+  database.close()
+  const observed = {
+    keyless: keyless.status(),
+    keyed: keyed.status(),
+    repeated: repeated.status(),
+    distinctGoals: (await keyed.json()).data.goal.goal.goalId !== (await repeated.json()).data.goal.goal.goalId,
+    different: [different.status(), (await different.json()).code],
+    audit,
+    web: data?.items.map(({ name }: { name: string }) => name).sort(),
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-keyless-and-legacy.json')
 })

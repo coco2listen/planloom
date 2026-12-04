@@ -20,12 +20,6 @@
   {
     "status": 200,
     "name": "Java 项目",
-    "version": 3,
-    "description": "每周三次"
-  },
-  {
-    "status": 200,
-    "name": "Java 项目",
     "version": 4,
     "description": null,
     "history": [

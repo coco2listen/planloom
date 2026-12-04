@@ -4,7 +4,7 @@ import { Button } from '../../../components/ui/button';
 import { stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { errorMessage, type DayForm } from './DayDialog';
 import { getDayPlan, playBreakTimerChime } from '../api/dayplan';
-import type { BreakCommand, BreakRound } from '../hooks/break-timer.worker';
+import type { BreakCommand, BreakRound, BreakState } from '../hooks/break-timer.worker';
 
 const sessionKey = 'planloom.break-timer';
 const duration = 10 * 60_000;
@@ -35,7 +35,8 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const changes = new BroadcastChannel(sessionKey);
-    changes.onmessage = ({ data }: MessageEvent<BreakRound | null>) => {
+    changes.onmessage = ({ data: { round: data, storageError } }: MessageEvent<BreakState>) => {
+      if (storageError) setError('未能保存休息计时状态。');
       if (data) sessionStorage.setItem(sessionKey, data.endsAt + '.' + data.key);
       else sessionStorage.removeItem(sessionKey);
       setRound(data);
@@ -43,13 +44,10 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     };
     const worker = new SharedWorker(new URL('../hooks/break-timer.worker.ts', import.meta.url), { type: 'module' });
     port.current = worker.port;
-    let requestedKey: string | undefined;
     worker.port.onmessage = ({ data: key }: MessageEvent<string>) => {
-      if (requestedKey !== key) {
-        requestedKey = key;
-        void playBreakTimerChime(key).catch(() => setError('休息已结束，未能确认提示音已播放。'));
-      }
-      send({ type: 'finish', key });
+      if (sessionStorage.getItem(sessionKey)?.endsWith('.' + key)) sessionStorage.removeItem(sessionKey);
+      void playBreakTimerChime()
+        .catch(() => setError('休息已结束，未能确认提示音已播放。'));
     };
     send({ type: 'join', previous: previousRound() });
     return () => {
@@ -80,10 +78,12 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
   const seconds = round ? Math.max(0, Math.ceil((round.endsAt - now) / 1000)) : 0;
   function start() {
     setError('');
-    send({ type: 'start', round: { endsAt: Date.now() + duration, key: crypto.randomUUID() } });
+    const key = crypto.randomUUID();
+    send({ type: 'start', round: { endsAt: Date.now() + duration, key } });
   }
   function end() {
-    if (round) send({ type: 'finish', key: round.key });
+    if (!round) return;
+    send({ type: 'finish', key: round.key });
   }
   return <BreakContext.Provider value={{ seconds, ready: round !== undefined, error, start, end }}>
     {children}

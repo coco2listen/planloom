@@ -4,6 +4,7 @@ import com.planloom.common.exception.FieldValueType;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -29,6 +30,12 @@ public enum HistoryField {
     RESOURCE_LIMITS("resourceLimits", FieldValueType.TEXT),
     /** 对应 priority 修订。 */
     PRIORITY("priority", FieldValueType.ENUM),
+    /** 对应 nature 修订。 */
+    NATURE("nature", FieldValueType.ENUM),
+    /** 对应 progressNote 修订。 */
+    PROGRESS_NOTE("progressNote", FieldValueType.TEXT),
+    /** 对应 recentFocus 修订。 */
+    RECENT_FOCUS("recentFocus", FieldValueType.BOOLEAN),
     /** 对应 status 修订。 */
     STATUS("status", FieldValueType.ENUM),
     /** 对应 archivedAt 修订。 */
@@ -55,6 +62,14 @@ public enum HistoryField {
     ESTIMATED_MINUTES("estimatedMinutes", FieldValueType.INTEGER),
     /** 对应 executionScope 修订。 */
     EXECUTION_SCOPE("executionScope", FieldValueType.TEXT),
+    /** 对应任务备注修订。 */
+    TASK_NOTE("taskNote", FieldValueType.TASK_NOTE),
+    /** 集合新增的来源任务关联。 */
+    LINKED_TASK("linkedTask", FieldValueType.REFERENCE),
+    /** 条目实际处理记录标识。 */
+    ITEM_PROCESSING("itemProcessing", FieldValueType.TEXT),
+    /** 对应 waitingFor 修订。 */
+    WAITING_FOR("waitingFor", FieldValueType.TEXT),
     /** 对应 materials 修订。 */
     MATERIALS("materials", FieldValueType.TEXT),
     /** 对应 steps 修订。 */
@@ -103,17 +118,30 @@ public enum HistoryField {
     ROUND_4_DAYS("round4Days", FieldValueType.INTEGER),
     /** 对应 round5Days 修订。 */
     ROUND_5_DAYS("round5Days", FieldValueType.INTEGER),
+    /** 对应第六轮及以后轮次的间隔修订。 */
+    ROUND_DAYS("roundDays", FieldValueType.INTEGER),
+    /** 用户实际学完的主题。 */
+    LEARNING_TOPIC("learningTopic", FieldValueType.TEXT),
+    /** 用户提供的学习内容。 */
+    LEARNING_CONTENT("learningContent", FieldValueType.TEXT),
+    /** 当前序列的总轮次。 */
+    REVIEW_ROUND_COUNT("reviewRoundCount", FieldValueType.INTEGER),
     /** 对应 reviewPass 修订。 */
     REVIEW_PASS("reviewPass", FieldValueType.REVIEW_PASS),
     /** 对应 focusMinutes 修订。 */
     FOCUS_MINUTES("focusMinutes", FieldValueType.INTEGER),
     /** 对应 restMinutes 修订。 */
     REST_MINUTES("restMinutes", FieldValueType.INTEGER),
+    /** 对应 requireOnTimeRest 修订。 */
+    REQUIRE_ON_TIME_REST("requireOnTimeRest", FieldValueType.BOOLEAN),
     /** 对应 researchAdviceEnabled 修订。 */
     RESEARCH_ADVICE_ENABLED("researchAdviceEnabled", FieldValueType.BOOLEAN);
 
     private static final Map<String, HistoryField> STORAGE_FIELDS = Arrays.stream(values())
         .collect(Collectors.toUnmodifiableMap(field -> field.storageName, field -> field));
+
+    /** 按实际轮次保存在审计表中的间隔字段。 */
+    private static final Pattern ROUND_INTERVAL = Pattern.compile("round([1-9][0-9]{0,9})Days");
 
     private final String storageName;
     private final FieldValueType valueType;
@@ -124,11 +152,27 @@ public enum HistoryField {
     }
 
     public static HistoryField stored(String field) {
-        return STORAGE_FIELDS.get(field);
+        HistoryField known = STORAGE_FIELDS.get(field);
+        return known == null && extendedRound(field) != null ? ROUND_DAYS : known;
+    }
+
+    /**
+     * 从按轮保存的字段名中读取第六轮或以后的轮次。
+     *
+     * @param field 持久化字段名
+     * @return 扩展轮次，其他字段返回 {@code null}
+     */
+    public static Integer extendedRound(String field) {
+        var match = ROUND_INTERVAL.matcher(field);
+        if (!match.matches()) {
+            return null;
+        }
+        long round = Long.parseLong(match.group(1));
+        return round >= 6 && round <= Integer.MAX_VALUE ? (int)round : null;
     }
 
     public static List<String> storageNames() {
-        return Arrays.stream(values()).map(field -> field.storageName).toList();
+        return Arrays.stream(values()).filter(field -> field != ROUND_DAYS).map(field -> field.storageName).toList();
     }
 
     public FieldValueType valueType() {

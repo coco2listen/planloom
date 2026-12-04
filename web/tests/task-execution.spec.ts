@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { withFixtureGoal } from './goal-detail-fixture'
 import { openDayExecution } from './day-plan-interactions';
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
@@ -7,8 +7,9 @@ import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { AppShellVO } from '../src/features/settings/types/settings'
-import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
+import { fixtureWriteHeaders, prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
+import { withGoalMcp } from './goal-detail-fixture'
 import { taskDetailFixture } from './task-detail-fixture'
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
 import type { TaskDetail, TaskPredecessor } from '../src/features/task/types/task'
@@ -33,7 +34,7 @@ async function session(page: Page, service: {
   async function send(method: string, path: string, data?: object, bearer: boolean | 'invalid' = false) {
     const auth = bearer === 'invalid' ? { Authorization: 'Bearer invalid' } : bearer ? mcp : web
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...auth, 'Idempotency-Key': randomUUID() }, data,
+      method, headers: await fixtureWriteHeaders(page.request, service.url + '/api' + path, method, auth), data,
     })
     const raw = await response.text()
     return { status: response.status(), contentType: response.headers()['content-type'], body: JSON.parse(raw), bytes: Buffer.byteLength(raw) }
@@ -45,8 +46,9 @@ async function session(page: Page, service: {
   }
   const tags = await read<ActivityTagListVO>('GET', '/activity-tags')
   const activityTagId = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
-  const task = (name: string, input: object = {}) =>
-    read<{ taskId: string }>('POST', '/tasks', { name, activityTagId, ...input }, true).then(row => row.taskId)
+  const ownedTask = withFixtureGoal(page, service)
+  const task = async (name: string, input: object = {}) =>
+    read<{ taskId: string }>('POST', '/tasks', await ownedTask({ name, activityTagId, ...input }), true).then(row => row.taskId)
   async function publish(taskId: string, review?: { reviewSequenceId: string; round: number }) {
     const slots = Array.from({ length: 7 }, (_, index) => ({
       start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityTagId,
@@ -54,6 +56,7 @@ async function session(page: Page, service: {
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }
     await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
+    await read('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
     await read('POST', '/days/' + planDate + '/plan', {
       items: [{ kind: review ? 'REVIEW' : 'TASK', taskId, review, activityTagId, aiReason: null,
         timeRange: range(planDate, '09:00', '10:00') }],
@@ -70,7 +73,7 @@ async function dependencyExecutionSession(page: Page, service: Parameters<typeof
   const predecessor = await task('完成简历准备')
   const another = await task('核对岗位要求')
   const successor = await task('模拟面试', {
-    dependencies: [predecessor, another].map(dependsOnTaskId => ({ dependsOnTaskId })),
+    dependencies: [predecessor, another].map(dependsOnTaskId => ({ dependsOnTaskId, unmetReason: '需要前置工作交付后继续执行' })),
   })
   async function changeCompletion(taskId: string, action: 'complete' | 'undo-completion') {
     const path = '/tasks/' + taskId
@@ -283,13 +286,8 @@ test('真实计时和关联活动派生父子开始状态，详情仅返回最�
     read<import('../src/features/execution/types/execution').UnplannedActivityVO>(
       'POST', '/days/' + businessDate + '/unplanned-activities',
       { name: '实际投入', activityTagId, taskId, timeRange: range(businessDate, from, to) })
-  for (const [index, businessDate] of ['10', '11', '12', '13', '14', '15', '16', '17', '18'].entries()) {
-    const record = await activity('2026-11-' + businessDate, '10:00', '10:10', parent)
-    if (index === 0) {
-      await read('PATCH', '/unplanned-activities/' + record.unplannedActivityId, {
-        baseVersion: record.version, estimatedProgress: 40,
-      })
-    }
+  for (const businessDate of ['10', '11', '12', '13', '14', '15', '16', '17', '18']) {
+    await activity('2026-11-' + businessDate, '10:00', '10:10', parent)
   }
   await activity('2026-11-18', '10:20', '10:30', parent)
   const childActivity = await activity('2026-11-15', '11:00', '11:40', child)
@@ -768,6 +766,74 @@ test('历史归属更正重校验时段，顺序重放并保留未选归属与�
   expect(JSON.stringify(observation, null, 2) + '\n').toMatchSnapshot('task-attribution-correction.json')
 })
 
+test('更正写入丢响应后显示指定时段后来归属，保留原范围且不重发', async ({ page, service }, info) => {
+  const { read, send, task, publish } = await session(page, service)
+  const goals = []
+  for (const name of ['核对更正前', '核对更正后', '后来更正到']) {
+    const result = await read<{ goal: { goal: { goalId: string } } }>('POST', '/goals', { name }, true)
+    goals.push({ goalId: result.goal.goal.goalId })
+  }
+  const [a, b, c] = goals.map(goal => goal.goalId)
+  const taskId = await task('核对时段后来归属', { attributions: goals })
+  const taskPath = '/tasks/' + taskId
+  const planId = await publish(taskId)
+  const segment = await read<ExecutionSegmentVO>('POST', '/plan-items/' + planId + '/execution-segments', {
+    baseVersion: 0, timeRange: range(date, '09:00', '09:20'),
+  })
+  await service.setClock('2026-11-20T03:00:00Z')
+  const path = taskPath + '/attribution-corrections'
+  const scope = { baseVersion: 0, dateFrom: date, dateTo: date, fromGoalId: a, toGoalId: b }
+  const frozen = await read<DayPlanVO>('GET', '/days/' + date)
+  const calls: number[] = []
+  let appliedByAnotherChannel = ''
+  await page.route(service.url + '/api' + path, async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const response = await route.fetch()
+    calls.push(response.status())
+    if (!response.ok()) throw new Error(await response.text())
+    await service.setClock('2026-11-20T03:01:00Z')
+    const later = await withGoalMcp(service.home, call =>
+      call('correct_task_attribution_history', { taskId, ...scope, fromGoalId: b, toGoalId: c }))
+    const applied = await read<{ status: string }>('POST', '/pending-changes/' + later.pendingChange.pendingChangeId + '/confirm')
+    appliedByAnotherChannel = applied.status
+    await route.abort('connectionreset')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + taskPath)
+  await page.getByLabel('更多任务信息', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: '排程与历史归属' }).click()
+  await page.getByRole('button', { name: '更正历史归属', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '更正历史归属' })
+  const from = dialog.getByRole('combobox', { name: '原目标', exact: true })
+  const to = dialog.getByRole('combobox', { name: '新目标', exact: true })
+  await from.selectOption(a)
+  await to.selectOption(b)
+  await dialog.getByText('影响预览', { exact: true }).waitFor()
+  const confirm = dialog.getByRole('button', { name: '确认更正', exact: true })
+  await confirm.click()
+  const evidence = dialog.getByRole('status').filter({ hasText: '原请求仍待核实' })
+  await evidence.waitFor()
+  await page.screenshot({ path: info.outputPath('更正结果待核实.png') })
+  const scopedPath = path + '?dateFrom=' + date + '&dateTo=' + date
+  const projected = await send('GET', scopedPath)
+  const mcpAccess = await send('GET', scopedPath, undefined, true)
+  const statistics = await read<import('../../local/src/protocol/stats').StatsResponse>('GET', '/stats?period=DAY&anchor=' + date)
+  const final = await read<DayPlanVO>('GET', '/days/' + date)
+  expect(JSON.stringify({
+    writes: calls, appliedByAnotherChannel, current: await evidence.innerText(),
+    preserved: [await from.inputValue() === a, await to.inputValue() === b],
+    blocked: !(await confirm.isEnabled()),
+    overflow: await dialog.evaluate(node => node.scrollWidth - node.clientWidth),
+    scope: [projected.status, mcpAccess.status, mcpAccess.body.code], segments: projected.body.data?.items.map((row: {
+      segmentId: string; businessDate: string; goals: { name: string }[];
+    }) => ({
+      approvedSegment: row.segmentId === segment.segmentId, date: row.businessDate, goals: row.goals.map(goal => goal.name),
+    })),
+    currentStatistics: statistics.breakdown.items.map(row => [row.category.ref?.name, row.actualSeconds]),
+    frozenUnchanged: JSON.stringify(frozen.formalPlan) === JSON.stringify(final.formalPlan),
+  }, null, 2) + '\n').toMatchSnapshot('task-attribution-uncertain-current-effect.json')
+})
+
 test('任务详情选择新旧目标并先展示实际投入影响，过期提议保留原审核范围', async ({ page, service }, info) => {
   await service.setClock('2026-11-16T14:00:00Z')
   const { taskId, study: activityTagId, fromGoalId, toGoalId } = await taskDetailFixture(page, service)
@@ -778,7 +844,7 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function write<T>(path: string, data: object, headers: Record<string, string> = web): Promise<T> {
     const result = await page.request.post(service.url + '/api' + path,
-      { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data })
+      { headers, data })
     if (!result.ok()) throw new Error('画板操作失败：' + await result.text())
     return (await result.json()).data
   }
@@ -1031,4 +1097,37 @@ test('已删任务的复习记录仍可回看和补录，不能用于新的执�
     seconds: [after.items[0].execution.actualSeconds,
       after.unplannedActivities.find(row => row.unplannedActivityId === linked.unplannedActivityId)?.actualSeconds],
   }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-review-execution.json')
+})
+
+test('外部等待与强制前置独立记录，撤销等待不改变待办状态', async ({ page, service }) => {
+  const { task, read } = await session(page, service)
+  const predecessor = await task('确认交付数据')
+  const successor = await task('提交发布清单', {
+    dependencies: [{ dependsOnTaskId: predecessor, unmetReason: '清单需要最终数据' }],
+  })
+  const taskPath = '/tasks/' + successor
+  const wait = '等待供应商回复'
+  const update = await withGoalMcp(service.home, call => call('update_task', { taskId: successor, waitingFor: wait }))
+  const recorded = await read<TaskDetail>('GET', taskPath)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + taskPath)
+  await page.getByRole('heading', { name: '提交发布清单', exact: true }).waitFor()
+  const visible = await page.getByText(wait, { exact: true }).count()
+  const boundary = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  await page.getByRole('button', { name: '编辑执行详情', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '编辑执行详情', exact: true })
+  await editor.locator('summary').filter({ hasText: /^外部等待/ }).click()
+  await editor.getByRole('textbox', { name: '外部等待', exact: true }).fill('')
+  const saved = page.waitForResponse(response => response.url().endsWith(taskPath + '/details')
+    && response.request().method() === 'PATCH')
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  const clear = await saved
+  await editor.waitFor({ state: 'hidden' })
+  const cleared = await read<TaskDetail>('GET', taskPath)
+  const project = (detail: TaskDetail) => [detail.task.status, detail.task.waitingFor ?? null,
+    detail.predecessors.map(row => [row.task.name, row.satisfied, row.unmetReason?.text])]
+  expect(JSON.stringify({
+    update: [update.outcome, clear.status()], recorded: project(recorded), cleared: project(cleared),
+    visible, overflow: boundary,
+  }, null, 2) + '\n').toMatchSnapshot('task-external-wait.json')
 })

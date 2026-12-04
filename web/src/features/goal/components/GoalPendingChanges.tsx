@@ -256,10 +256,32 @@ function GoalPendingChangeImpact({ change, phases, milestones }: {
       </>;
     }
     case 'ROUTE_CHANGE': {
-      const { edits, successorImpacts, affectedTaskCount, resultingRoute } = change.routeChange;
+      const { edits, successorImpacts, affectedTaskCount, resultingRoute, taskEdits = [] } = change.routeChange;
       return <>
         <p className="font-medium">{targetName(change)}</p>
-        <ul role="list" className="flex flex-col gap-1">{edits.map((edit, index) => <li key={index}>{routeEditText(edit)}</li>)}</ul>
+        {edits.length > 0 && <ul role="list" className="flex flex-col gap-1">
+          {edits.map((edit, index) => <li key={index}>{routeEditText(edit)}</li>)}
+        </ul>}
+        {taskEdits.length > 0 && <ul role="list" aria-label="任务改动" className="flex flex-col gap-2">
+          {taskEdits.map(edit => <li key={edit.task.id} className="min-w-0 break-words">
+            <p className="font-medium">
+              {edit.kind === 'ADD_TASK' ? '新增任务' : edit.kind === 'CANCEL_TASK' ? '取消任务' : '修订任务范围'}
+              {' · '}{edit.task.name ?? '已删除的任务'}
+            </p>
+            {edit.parent && <p>父任务 · {edit.parent.name ?? '已删除的任务'}</p>}
+            {edit.scopeBefore !== edit.scopeAfter && <p className="whitespace-pre-wrap">
+              范围 · {edit.scopeBefore ?? '无'} → {edit.scopeAfter ?? '无'}
+            </p>}
+            {edit.criteriaBefore !== edit.criteriaAfter && <p className="whitespace-pre-wrap">
+              预期结果 · {edit.criteriaBefore ?? '无'} → {edit.criteriaAfter ?? '无'}
+            </p>}
+            <p>关联目标 · {edit.affectedGoals.map(goal => goal.name ?? '已删除的目标').join('、')}</p>
+            {edit.dependentTasks.length > 0 && <p>保留依赖此任务的后项 · {edit.dependentTasks.map(task => task.name
+              ?? '已删除的任务').join('、')}</p>}
+            {!!edit.blockedDescendants?.length && <p>因祖先取消而无法排程的待办后代 · {edit.blockedDescendants
+              .map(task => task.name ?? '已删除的任务').join('、')}</p>}
+          </li>)}
+        </ul>}
         {successorImpacts.map(impact => <p key={impact.phase.id}>{impact.phase.name}
           {' · 跳过 '}{impact.unblockedBy.map(item => item.name).join('、')}
           {impact.stillWaitingFor.length > 0 && ' · 仍等待 ' + impact.stillWaitingFor.map(item => item.name).join('、')}

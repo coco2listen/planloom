@@ -9,7 +9,7 @@ import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 
 /**
- * 依赖目标及 MCP 记录的未满足原因。
+ * 强制前置目标及原因。整组替换中保留既有边时可省略其原因。
  *
  * @author silas
  * @since 2026-11-20

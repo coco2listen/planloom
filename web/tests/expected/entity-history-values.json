@@ -160,6 +160,15 @@
             ],
             [
               "GOAL",
+              "RECENT_FOCUS",
+              null,
+              {
+                "type": "BOOLEAN",
+                "boolean": false
+              }
+            ],
+            [
+              "GOAL",
               "STATUS",
               null,
               {
@@ -879,6 +888,22 @@
               {
                 "type": "BOOLEAN",
                 "boolean": true
+              }
+            ],
+            [
+              "TASK",
+              "ATTRIBUTIONS",
+              null,
+              {
+                "type": "REFERENCE_LIST",
+                "references": [
+                  {
+                    "deleted": false,
+                    "id": "<id>",
+                    "name": "日常工作",
+                    "type": "GOAL"
+                  }
+                ]
               }
             ]
           ]

@@ -28,10 +28,6 @@
       {
         "status": 403,
         "code": "CHANNEL_FORBIDDEN"
-      },
-      {
-        "status": 403,
-        "code": "CHANNEL_FORBIDDEN"
       }
     ],
     "versionedFieldsRequireBase": [
@@ -142,16 +138,7 @@
       "code": "DISPOSITION_REQUIRES_TASK"
     }
   },
-  "webReplay": {
-    "status": 200,
-    "code": "SUCCESS",
-    "committed": true
-  },
-  "mcpReplay": {
-    "status": 200,
-    "code": "SUCCESS",
-    "sameReceipt": true
-  },
+  "originalMcpAudit": true,
   "readBack": {
     "plan": {
       "version": 6,
@@ -180,7 +167,7 @@
         "COMPLETE_TASK",
         "EDIT_DISPOSITION"
       ],
-      "issue": "待继续",
+      "note": "待继续",
       "task": "刷 MySQL 面试题"
     }
   },

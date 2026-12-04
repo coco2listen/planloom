@@ -38,8 +38,8 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
   const object = target.kind === 'goal' ? '目标' : '里程碑';
   const nameFor = (data?: LifecycleImpact) => data && ('goal' in data ? data.goal.name : data.milestone.name) || target.name;
   const { open, toggle: onToggle, loading: refreshing, saving: busy, preview, stale: outdated, error, recovery,
-    disconnected, uncertain, prepare, confirm } = useGoalTransition({
-      target, menu, readLatest: api.currentDetail,
+    disconnected, uncertain, observed, prepare, confirm } = useGoalTransition({
+      target, menu, readLatest: () => api.reviewCurrent(target),
       previewAction: async latest => {
         let version = latest ? await api.currentVersion(target) : target.version;
         let data;
@@ -52,7 +52,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
         }
         return { target: { ...target, version }, data };
       },
-      apply: ({ version, basis }, headers) => api.apply(target, action, version, headers, basis),
+      apply: ({ version, basis }) => api.apply(target, action, version, basis),
       applied: ({ data }) => {
         const label = action === 'RESUME' && target.kind === 'goal' ? '' : object;
         onApplied?.('已' + verb + label + '「' + nameFor(data) + '」');
@@ -89,6 +89,7 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
       </div>}
       {error !== undefined && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
       <Feedback error={recovery.error} />
+        {observed && <p role="status">{observed}</p>}
       {preview && <LifecycleImpactContent data={preview} action={action} />}
     </div>
     <footer className="goal-lifecycle-footer">
@@ -100,8 +101,8 @@ function LifecycleActionButton({ goalId, target, action, menu, onApplied }: Omit
           {outdated ? '刷新预览' : '重新预览'}
         </Button>
         : <Button type="button" variant={destructive ? 'destructive' : 'default'}
-          disabled={disconnected || recovery.required || busy || refreshing || !preview}
-          onClick={() => void confirm()}>{uncertain ? '按原请求重试' : '确认' + verb}</Button>}
+          disabled={disconnected || recovery.required || uncertain || busy || refreshing || !preview}
+          onClick={() => void confirm()}>{'确认' + verb}</Button>}
     </footer>
   </>;
   if (destructive) return <AlertDialog open={open} onOpenChange={onToggle}>

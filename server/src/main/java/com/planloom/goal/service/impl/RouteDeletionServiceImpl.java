@@ -92,21 +92,17 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void deletePhase(long id, PreviewedActionDTO input, String key) {
-        if (audit.replay(key, DELETE_PHASE, false, input, id, ignored -> null) == null) {
-            execute(phase(id), input, key);
-        }
+    public void deletePhase(long id, PreviewedActionDTO input) {
+        execute(phase(id), input);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void deleteMilestone(long id, PreviewedActionDTO input, String key) {
-        if (audit.replay(key, DELETE_MILESTONE, false, input, id, ignored -> null) == null) {
-            execute(milestone(id), input, key);
-        }
+    public void deleteMilestone(long id, PreviewedActionDTO input) {
+        execute(milestone(id), input);
     }
 
-    private void execute(Target target, PreviewedActionDTO input, String key) {
+    private void execute(Target target, PreviewedActionDTO input) {
         if (target.version() != input.baseVersion()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "对象版本已更新",
                 problem -> problem.setVersionConflict(
@@ -136,8 +132,6 @@ public class RouteDeletionServiceImpl implements RouteDeletionService {
             milestoneRows.deleteById(target.id());
         }
         audit.recordDeletion(operation, target.type().name(), target.id(), target.goalId(), now);
-        audit.record(key, target.operation(), false, input, target.id(), HttpStatus.OK.value(),
-            target.type().name(), target.id(), operation, now);
     }
 
     private void removePhase(Target target, long operation, Instant now) {

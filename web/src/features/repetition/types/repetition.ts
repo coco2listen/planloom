@@ -9,6 +9,15 @@ export interface RepetitionSettingsVO {
   round5Days: number;
 }
 
+export interface ReviewInvestmentVO {
+  businessDate: string;
+  segmentId: string;
+  ownerType: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY';
+  ownerId: string;
+  startedAt: string;
+  endedAt: string;
+}
+
 export interface DueReviewRoundVO {
   reviewSequenceId: string;
   task: { type: 'TASK'; id: string; name: string; deleted: false };
@@ -17,8 +26,10 @@ export interface DueReviewRoundVO {
   overdueDays: number | null;
   intervalDays: number;
   reviewSchedulable: TaskDetail['schedulability'];
+  topic?: string;
   lockedScope: string | null;
   completionCriteria: string | null;
+  investments?: ReviewInvestmentVO[];
 }
 
 export interface DueReviewRoundListVO {
@@ -26,13 +37,14 @@ export interface DueReviewRoundListVO {
   total: number;
 }
 
-export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS';
+export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS' | 'APPEND_ROUND' | 'END';
 
 export interface ReviewSequence {
   reviewSequenceId: string;
   version: number;
   status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
   baseBusinessDate: string;
+  learningCompletion?: { topic?: string; content: string };
   voidedAt: string | null;
   allowedActions: ReviewSequenceAction[];
   rounds: {
@@ -42,5 +54,6 @@ export interface ReviewSequence {
     overdueDays: number | null;
     passBusinessDate: string | null;
     passConfirmedAt: string | null;
+    investments?: ReviewInvestmentVO[];
   }[];
 }

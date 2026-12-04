@@ -44,6 +44,18 @@
             <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         ) WHERE rank = 1
     </select>
+    <select id="confirmedTasksByGoal" resultType="long">
+        SELECT count(*)
+        FROM task t
+        WHERE t.status = 'COMPLETED' AND t.completed_business_date BETWEEN #{from} AND #{to}
+        AND <if test="goalId == null">NOT</if> EXISTS (
+            SELECT 1 FROM task_goal_period g
+            WHERE g.task_id = t.id
+            AND g.valid_from_at &lt;= t.completed_at
+            AND (g.valid_to_at IS NULL OR g.valid_to_at &gt; t.completed_at)
+            <if test="goalId != null">AND g.goal_id = #{goalId}</if>
+        )
+    </select>
     <select id="goals" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
         SELECT id, name, NULL AS color_key, deleted_at IS NOT NULL AS deleted FROM goal WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>

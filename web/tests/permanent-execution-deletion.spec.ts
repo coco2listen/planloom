@@ -22,8 +22,8 @@ function result(response: { status: number; body: { code: string; data?: unknown
   return [response.status, response.body.code, response.body.data ?? null]
 }
 
-test('执行时段删除清理归属、修订及实际耗时，同键重放保留原结果', async ({ page, service }) => {
-  const { data, request, createGoal, createTask, web, mcp } = await goalTestSession(page, service, date)
+test('执行时段删除清理归属、修订及实际耗时，已删除状态可读', async ({ page, service }) => {
+  const { data, request, createGoal, createTask, mcp } = await goalTestSession(page, service, date)
   const tags = (await data('GET', '/activity-tags')).items
   const activityTagId = tags.find((row: { builtinCode: string }) => row.builtinCode === 'STUDY').activityTagId
   const goalId = (await createGoal({ name: '测试归属' })).goal.goal.goalId
@@ -34,7 +34,7 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   })
   const setupPath = '/unplanned-activities/' + activity.unplannedActivityId + '/execution-segments'
   const createBody = { timeRange: timeRange('12:10', '12:20') }
-  const segment = await data('POST', setupPath, createBody, web, 'segment-create')
+  const segment = await data('POST', setupPath, createBody)
   const path = '/execution-segments/' + segment.segmentId
   const updated = await data('PATCH', path, { baseVersion: segment.version, timeRange: timeRange('12:10', '12:25') })
   const deletionPath = path + '?baseVersion=' + updated.version
@@ -44,10 +44,9 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
   using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
   const attributions = () => db.prepare('SELECT COUNT(*) AS count FROM execution_segment_goal WHERE execution_segment_id = ?').get(segment.segmentId)
   const priorAttributions = attributions()
-  const deletion = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
+  const deletion = result(await request('DELETE', deletionPath))
   await service.setClock('2026-11-19T05:01:00Z')
-  const replay = result(await request('DELETE', deletionPath, undefined, web, 'segment-delete'))
-  const ordinaryReplay = await request('POST', setupPath, createBody, web, 'segment-create')
+  const repeated = result(await request('DELETE', deletionPath))
   const ordinaryWrite = await request('POST', path + '/void', { baseVersion: updated.version })
   const day = await data('GET', '/days/' + date)
   const matrix = {
@@ -59,8 +58,7 @@ test('执行时段删除清理归属、修订及实际耗时，同键重放保�
     { baseVersion: activity.version })
   const runningDelete = result(await request('DELETE', '/execution-segments/' + running.segmentId + '?baseVersion=' + running.version))
   expect(JSON.stringify({
-    forbidden, withoutCsrf, stale, deletion, replay, runningDelete,
-    ordinaryReplay: [ordinaryReplay.status, ordinaryReplay.body.code],
+    forbidden, withoutCsrf, stale, deletion, repeated, runningDelete,
     ordinaryWrite: [ordinaryWrite.status, ordinaryWrite.body.code],
     remaining: day.unplannedActivities.map((row: { actualSeconds: number | null; segments: unknown[] }) => [row.actualSeconds ?? null, row.segments.length]),
     matrix,
@@ -81,6 +79,7 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
   await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots) })
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
   await data('POST', '/days/' + businessDate + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],
   }, mcp)
@@ -90,12 +89,12 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
 
 test.describe('隔离业务时钟', () => {
   test.use({ initialClock: '2026-11-17T00:00:00Z' })
-test('快捷反馈和两类备注版本校验、内容清理及重放均走真实 HTTP', async ({ page, service }) => {
-  const { data, request, id, activityTagId, web } = await planForDeletion(page, service)
+test('快捷反馈和两类备注版本校验、内容清理及删除后查询均走真实 HTTP', async ({ page, service }) => {
+  const { data, request, id, activityTagId } = await planForDeletion(page, service)
   const item = '/plan-items/' + id
-  const plan = await data('PATCH', item + '/execution', { baseVersion: 0, note: '计划原备注', issue: '保留问题' })
+  const plan = await data('PATCH', item + '/execution', { baseVersion: 0, note: '计划原备注', disposition: { kind: 'CONTINUE' } })
   const feedbackRequest = { kind: 'TIME_LONG', reasonableMinutes: 30 }
-  const feedback = await data('POST', item + '/quick-feedback', feedbackRequest, web, 'feedback-create')
+  const feedback = await data('POST', item + '/quick-feedback', feedbackRequest)
   const feedbackPath = '/quick-feedback/' + feedback.quickFeedbackId
   const feedbackEdited = await data('PATCH', feedbackPath, { baseVersion: feedback.version, reasonableMinutes: 40 })
   const activity = await data('POST', '/days/' + date + '/unplanned-activities', {
@@ -113,22 +112,17 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   const mutations = []
   for (const [index, [path, staleVersion, version]] of baseVersions.entries()) {
     const exact = path + '?baseVersion=' + version
-    const key = 'delete-' + index
     const stale = await request('DELETE', path + '?baseVersion=' + staleVersion)
-    const deleted = await request('DELETE', exact, undefined, web, key)
+    const deleted = await request('DELETE', exact)
     await service.setClock(date + 'T04:0' + (index + 1) + ':00Z')
-    const replay = await request('DELETE', exact, undefined, web, key)
-    const repeatedWithoutKey = await request('DELETE', exact)
-    const reused = await request('DELETE', path + '?baseVersion=' + staleVersion, undefined, web, key)
+    const repeated = await request('DELETE', exact)
     mutations.push({
       stale: conflict(stale),
-      deleted: result(deleted), replay: result(replay),
-      repeatedWithoutKey: result(repeatedWithoutKey), reused: result(reused),
+      deleted: result(deleted), repeated: result(repeated),
     })
   }
 
   const updateRemovedFeedback = result(await request('PATCH', feedbackPath, { baseVersion: 1, reasonableMinutes: 20 }))
-  const replayRemovedFeedback = result(await request('POST', item + '/quick-feedback', feedbackRequest, web, 'feedback-create'))
   const stalePlanNote = await request('PATCH', item + '/execution', { baseVersion: planVoided.execution.version, note: '计划原备注' })
   const staleActivityNote = await request('PATCH', activityPath, { baseVersion: activityVoided.version, note: '活动原备注' })
   const staleNotes = [stalePlanNote, staleActivityNote].map(row => [
@@ -146,7 +140,7 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
 
   const remainingRevisions = [revisions('QUICK_FEEDBACK', feedback.quickFeedbackId), revisions('PLAN_ITEM_EXECUTION', id),
     revisions('UNPLANNED_ACTIVITY', activity.unplannedActivityId)]
-  await data('PATCH', item + '/execution', { baseVersion: execution.version, issue: '其他标签页更新的问题' })
+  await data('PATCH', item + '/execution', { baseVersion: execution.version, disposition: { kind: 'PAUSE' } })
   await data('PATCH', activityPath, { baseVersion: surviving.version, name: '其他标签页更新的名称' })
   const freshNotes = [
     await request('PATCH', item + '/execution', { baseVersion: execution.version, note: '删除后新增计划备注' }),
@@ -155,10 +149,10 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
   const fresh = await data('GET', '/days/' + date)
 
   expect(JSON.stringify({
-    mutations, updateRemovedFeedback, replayRemovedFeedback, staleNotes,
-    latest: [execution.note ?? null, execution.issue, execution.quickFeedback.length, surviving.note ?? null, surviving.name],
+    mutations, updateRemovedFeedback, staleNotes,
+    latest: [execution.note ?? null, execution.disposition?.kind, execution.quickFeedback.length, surviving.note ?? null, surviving.name],
     revisions: remainingRevisions,
-    postDeletionMerge: [freshNotes, [fresh.items[0].execution.note?.text, fresh.items[0].execution.issue,
+    postDeletionMerge: [freshNotes, [fresh.items[0].execution.note?.text, fresh.items[0].execution.disposition?.kind,
       fresh.unplannedActivities[0].note?.text, fresh.unplannedActivities[0].name]],
     deletion: db.prepare(`
       SELECT d.entity_type, d.field_name, d.owner_entity_type, d.owner_entity_id, o.channel, o.operation_type

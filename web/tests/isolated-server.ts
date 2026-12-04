@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
-import { test as base, type Page } from '@playwright/test'
+import { test as base, type APIRequestContext, type Page } from '@playwright/test'
+import type { SchedulePageVO } from '../src/features/schedule/types/schedule'
 import type { HealthVO } from '../src/features/settings/types/health'
 import type { PlanningSpaceVO } from '../src/features/setup/types/setup'
 
@@ -19,6 +20,7 @@ type Service = {
   codexHome: string
   workspace: string
   health: () => Promise<HealthVO>
+  usesLegacyServer: () => boolean
   mcpToken: () => Promise<string>
   setClock: (instant: string) => Promise<void>
   readWorkspace: () => Promise<PlanningSpaceVO>
@@ -157,13 +159,16 @@ export const test = base.extend<{
 
       try {
         let child = await launch(home, initialJar ? resolve(initialJar) : jarPath)
+        let legacy = Boolean(initialJar)
         await use({
+          usesLegacyServer: () => legacy,
           url, pid: child.pid!, home, userHome: directory, codexHome, workspace, health, setClock,
           stopProcess: () => stop(child),
           restartInitialized: async () => {
             await stop(child)
             clockHome = home
             child = await launch(home)
+            legacy = false
           },
           restartUninitialized: async (instant = initialClock) => {
             await stop(child)
@@ -173,6 +178,7 @@ export const test = base.extend<{
             clockHome = empty
             await setClock(instant)
             child = await launch(empty)
+            legacy = false
           },
           withoutDatabase: async (action) => {
             const { database } = await read<PlanningSpaceVO>('/api/settings/planning-space')
@@ -237,4 +243,17 @@ export function templateFromLegacy(slots: { weekday: number; start: string; end:
   const baseSlots = byDay[0]
   return { baseSlots, weekdayOverrides: byDay.flatMap((day, index) =>
     JSON.stringify(day) === JSON.stringify(baseSlots) ? [] : [{ weekday: index + 1, slots: day }]) }
+}
+
+// 作息模板的夹具也经过正式版本校验。先读取最新模板，再提交。
+export async function fixtureWriteHeaders(request: APIRequestContext, url: string, method: string,
+  headers: Record<string, string>) {
+  if (method !== 'PUT' || !url.endsWith('/api/schedule/template') || 'X-Planloom-Template-Version' in headers) {
+    return headers
+  }
+  const base = new URL('/api/schedule', url).toString()
+  const response = await request.get(base, { headers })
+  if (!response.ok()) throw new Error('读取夹具作息失败：' + await response.text())
+  const { data }: { data: Pick<SchedulePageVO, 'template'> } = await response.json()
+  return { ...headers, 'X-Planloom-Template-Version': data.template?.version.versionId ?? 'unconfigured' }
 }

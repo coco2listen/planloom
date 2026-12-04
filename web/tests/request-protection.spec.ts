@@ -14,7 +14,7 @@ async function rejection(response: APIResponse) {
 test('隔离服务按来源、凭据和渠道识别请求', async ({ page, request, service }) => {
   const health = service.url + '/api/health'
   const invalid = await request.get(health, { headers: { Authorization: 'Bearer invalid' } })
-  const noCsrfWithStalePid = await request.post(service.url + '/api/tasks/independent', {
+  const noCsrfWithStalePid = await request.post(service.url + '/api/tasks/root', {
     headers: { Origin: service.url, 'X-Planloom-Service-Pid': '0' }, data: { name: '隔离验证' },
   })
   const noCsrf = await request.post(service.url + '/api/settings/planning-space/relocation', {
@@ -31,8 +31,8 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ page, reque
     headers: { Authorization: 'Bearer ' + await service.mcpToken() },
   })
   const { web } = await goalTestSession(page, service)
-  const stalePid = await page.request.post(service.url + '/api/tasks/independent', {
-    headers: { ...web, 'X-Planloom-Service-Pid': '0', 'Idempotency-Key': 'stale-process' },
+  const stalePid = await page.request.post(service.url + '/api/tasks/root', {
+    headers: { ...web, 'X-Planloom-Service-Pid': '0' },
     data: { name: '隔离验证', priority: 'MEDIUM' },
   })
   expect(JSON.stringify({
@@ -63,7 +63,7 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
   const formalRoutes: { operation: string; channel: string; accepted: boolean }[] = []
 
   for (const [operation, method, route, channel] of cases.values()) {
-    const url = service.url + route.replaceAll('{businessDate}', '2026-11-19')
+    const url = service.url + route.replaceAll(/\{(?:businessDate|operationAffectedBusinessDate)\}/g, '2026-11-19')
       .replace('{entityType}', 'TASK').replace(/\{[^}]+\}/g, '1')
     const send = (headers: Record<string, string>, data?: object) => page.request.fetch(url, { method, headers, data })
 
@@ -95,17 +95,15 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
     // 合法渠道使用诊断用的空请求。业务校验或实体不存在仍证明经过已绑定路由。
     for (const candidate of ['web', 'mcp'] as const) {
       const headers = candidate === 'mcp' ? mcp : web
-      // 省略响铃接口的必填头，在验证路由和渠道时避免播放提示音。
-      const chime = operation === 'playBreakTimerChime'
-      const response = method === 'GET' || chime ? await send(headers)
-        : await send({ ...headers, 'Idempotency-Key': operation + '-' + candidate }, {})
+      // 休息提示音的合法浏览器请求由专项用例验证，矩阵在此覆盖拒绝的 MCP 渠道。
+      if (operation === 'playBreakTimerChime' && candidate === 'web') continue
+      const response = method === 'GET' ? await send(headers) : await send(headers, {})
       const body = await response.json()
       const result = await rejection(response)
       const dispatched = result.status >= 200 && result.status < 500 && result.status !== 405
         && !['REQUEST_REJECTED', 'CHANNEL_FORBIDDEN', 'MCP_TOKEN_INVALID', 'NOT_INITIALIZED'].includes(result.code)
         && body.detail !== '未找到该操作'
-      const accepted = chime ? result.status === 400 && result.code === 'VALIDATION_FAILED' && result.problem
-        : dispatched && (result.status < 300
+      const accepted = dispatched && (result.status < 300
           ? !result.problem && 'code' in body && 'message' in body && 'data' in body
           : result.problem && body.status === result.status)
       const rejected = result.status === 403 && result.code === 'CHANNEL_FORBIDDEN' && result.problem

@@ -18,7 +18,6 @@ test('任务详情在分栏切换点保留投入和执行历史，页面无横�
     await page.getByRole('link', { name: '查看当日', exact: true }).first().waitFor()
     executionSummary ??= {
       investment: (await page.locator('.task-detail-investment > div').allTextContents()),
-      estimate: await page.locator('.task-detail-estimate').innerText(),
       dates: await page.locator('.task-history-day time').allTextContents(),
       facts: await page.locator('.task-history-entry').allTextContents(),
       links: await page.getByRole('link', { name: '查看当日', exact: true }).count(),
@@ -29,9 +28,11 @@ test('任务详情在分栏切换点保留投入和执行历史，页面无横�
       })
     }
     const layout = await page.locator('.task-detail-grid').evaluate(node => {
-      const main = node.firstElementChild!.getBoundingClientRect()
-      const aside = node.lastElementChild!.getBoundingClientRect()
-      return { columns: [Math.round(main.width), Math.round(aside.width)], aligned: main.top === aside.top,
+      const main = node.querySelector<HTMLElement>('.task-detail-main')!
+      const aside = node.querySelector<HTMLElement>('.task-detail-sidebar')!
+      // 点击执行历史可能已滚动页面。按分栏的布局位置判断对齐，排除侧栏跟随滚动的位移。
+      return { columns: [Math.round(main.getBoundingClientRect().width), Math.round(aside.getBoundingClientRect().width)],
+        aligned: main.offsetTop === aside.offsetTop,
         overflow: document.documentElement.scrollWidth - innerWidth }
     })
     viewports.push({ size, layout })

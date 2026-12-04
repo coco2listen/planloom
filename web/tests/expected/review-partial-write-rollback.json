@@ -1,0 +1,84 @@
+{
+  "before": {
+    "execution": null,
+    "running": true,
+    "segments": [
+      [
+        "RUNNING",
+        null
+      ]
+    ],
+    "rounds": [
+      [
+        "事务日志",
+        0,
+        null
+      ],
+      [
+        "整项",
+        0,
+        null
+      ]
+    ],
+    "history": []
+  },
+  "failed": [
+    500,
+    "INTERNAL_ERROR"
+  ],
+  "afterFailure": {
+    "execution": null,
+    "running": true,
+    "segments": [
+      [
+        "RUNNING",
+        null
+      ]
+    ],
+    "rounds": [
+      [
+        "事务日志",
+        0,
+        null
+      ],
+      [
+        "整项",
+        0,
+        null
+      ]
+    ],
+    "history": []
+  },
+  "retried": [
+    201,
+    "SUCCESS"
+  ],
+  "afterRetry": {
+    "execution": "COMPLETED",
+    "running": false,
+    "segments": [
+      [
+        "ENDED",
+        "2026-11-17T05:40:00Z"
+      ]
+    ],
+    "rounds": [
+      [
+        "事务日志",
+        1,
+        "2026-11-17"
+      ],
+      [
+        "整项",
+        1,
+        "2026-11-17"
+      ]
+    ],
+    "history": [
+      [
+        "CONFIRM_REVIEW_PASS",
+        2
+      ]
+    ]
+  }
+}

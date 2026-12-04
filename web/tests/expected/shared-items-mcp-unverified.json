@@ -1,0 +1,134 @@
+{
+  "result": [
+    {
+      "name": "create_item_collection",
+      "isError": true,
+      "code": "RESULT_UNVERIFIED",
+      "causeCode": "SERVICE_UNAVAILABLE",
+      "readBack": {
+        "goalReached": false,
+        "fields": {
+          "submitted": {
+            "taskId": "<来源任务>",
+            "name": "核对范围"
+          },
+          "candidates": [
+            {
+              "collectionId": "<集合>",
+              "name": "核对范围"
+            },
+            {
+              "collectionId": "<候选 1>",
+              "name": "核对范围"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create_collection_item",
+      "isError": true,
+      "code": "RESULT_UNVERIFIED",
+      "causeCode": "SERVICE_UNAVAILABLE",
+      "readBack": {
+        "goalReached": false,
+        "fields": {
+          "submitted": {
+            "collectionId": "<集合>",
+            "title": "核对条目"
+          },
+          "candidates": [
+            {
+              "itemId": "<条目>",
+              "title": "核对条目",
+              "content": null,
+              "version": 0
+            },
+            {
+              "itemId": "<候选 2>",
+              "title": "核对条目",
+              "content": null,
+              "version": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "record_item_processing",
+      "isError": true,
+      "code": "RESULT_UNVERIFIED",
+      "causeCode": "SERVICE_UNAVAILABLE",
+      "readBack": {
+        "goalReached": false,
+        "fields": {
+          "submitted": {
+            "collectionId": "<集合>",
+            "itemId": "<条目>",
+            "taskId": "<来源任务>",
+            "businessDate": "2026-11-19",
+            "result": "已核对"
+          },
+          "candidates": [
+            {
+              "recordId": "<候选 3>",
+              "taskId": "<来源任务>",
+              "taskName": "处理来源",
+              "businessDate": "2026-11-19",
+              "result": "已核对",
+              "recordedAt": "2026-11-19T04:00:00Z"
+            },
+            {
+              "recordId": "<候选 4>",
+              "taskId": "<来源任务>",
+              "taskName": "处理来源",
+              "businessDate": "2026-11-19",
+              "result": "已核对",
+              "recordedAt": "2026-11-19T04:00:00Z"
+            }
+          ],
+          "total": 2,
+          "nextCursor": null
+        }
+      }
+    }
+  ],
+  "requests": [
+    [
+      "POST",
+      "/api/item-collections",
+      201,
+      false
+    ],
+    [
+      "GET",
+      "/api/item-collections?taskId=<来源任务>",
+      200,
+      false
+    ],
+    [
+      "POST",
+      "/api/item-collections/<集合>/items",
+      201,
+      false
+    ],
+    [
+      "GET",
+      "/api/item-collections/<集合>",
+      200,
+      false
+    ],
+    [
+      "POST",
+      "/api/item-collections/<集合>/items/<条目>/processing-records",
+      201,
+      false
+    ],
+    [
+      "GET",
+      "/api/item-collections/<集合>/items/<条目>/processing-records?taskId=<来源任务>",
+      200,
+      false
+    ]
+  ]
+}

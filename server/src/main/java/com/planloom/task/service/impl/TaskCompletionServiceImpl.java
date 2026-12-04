@@ -2,8 +2,6 @@ package com.planloom.task.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.OperationRevision;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
@@ -70,17 +68,11 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskCompletionResultVO complete(long taskId, PreviewedActionDTO input, String key) {
+    public TaskCompletionResultVO complete(long taskId, PreviewedActionDTO input) {
         Instant now = clock.instant();
-        Replay<TaskCompletionResultVO> saved = audit.replay(key, COMPLETE, false, input, taskId,
-            row -> replay(row.operationId(), now));
-        if (saved != null) {
-            return saved.body();
-        }
         Completion plan = verifyCompletion(taskId, input, now, false);
         long operation = audit.operation(COMPLETE, false, now);
         TaskCompletionResultVO result = applyCompletion(plan, operation, now);
-        audit.record(key, COMPLETE, false, input, taskId, HttpStatus.OK.value(), TASK, taskId, operation, now);
         return result;
     }
 
@@ -88,19 +80,6 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
     @Transactional(rollbackFor = RuntimeException.class)
     public TaskCompletionResultVO completeLinked(long taskId, PreviewedActionDTO input, long operation, Instant now) {
         return applyCompletion(verifyCompletion(taskId, input, now, true), operation, now);
-    }
-
-    @Override
-    public TaskCompletionResultVO replay(long operation, Instant now) {
-        OperationRevision status = audit.operationRevision(operation, TASK, STATUS).orElseThrow();
-        requireTask(status.entityId(), true);
-        Instant completedAt = audit.source(operation).changedAt().toInstant();
-        LocalDate date = days.currentDate(completedAt);
-        String sequenceId = audit.operationRevision(operation, TASK, SEQUENCE)
-            .map(OperationRevision::newValue).orElse(null);
-        TaskVO view = queries.view(status.entityId(), days.currentDate(now), false);
-        return new TaskCompletionResultVO(view, view.taskId(), status.entityVersion(), completedAt, date,
-            sequenceId != null, sequenceId);
     }
 
     @Override
@@ -113,13 +92,9 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO undo(long taskId, PreviewedActionDTO input, String key) {
+    public TaskVO undo(long taskId, PreviewedActionDTO input) {
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
-        Replay<TaskVO> saved = replayTask(key, UNDO, input, taskId, today);
-        if (saved != null) {
-            return saved.body();
-        }
         Task task = requireTask(taskId, true);
         checkVersion(task, input.baseVersion(), false);
         requireUndoable(task);
@@ -131,20 +106,15 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         if (plan.sequenceId() != null) {
             repetition.voidSequence(plan.sequenceId(), operation, now);
         }
-        audit.record(key, UNDO, false, input, taskId, HttpStatus.OK.value(), TASK, taskId, operation, now);
         return queries.view(taskId, today, false);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO setArchived(long taskId, VersionedActionDTO input, String key, boolean archive) {
+    public TaskVO setArchived(long taskId, VersionedActionDTO input, boolean archive) {
         String action = archive ? "archiveTask" : "unarchiveTask";
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
-        Replay<TaskVO> saved = replayTask(key, action, input, taskId, today);
-        if (saved != null) {
-            return saved.body();
-        }
         Task task = requireTask(taskId, true);
         checkVersion(task, input.baseVersion(), false);
         boolean terminal = task.status() == TaskStatus.COMPLETED || task.status() == TaskStatus.CANCELLED;
@@ -160,15 +130,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
             .set("version", version).set("updated_at", now.toEpochMilli()));
         audit.revision(operation, TASK, taskId, version, "archivedAt",
             archived ? Instant.ofEpochMilli(task.archivedAt()) : null, archivedAt);
-        audit.record(key, action, false, input, taskId, HttpStatus.OK.value(), TASK, taskId, operation, now);
         return queries.view(taskId, today, false);
-    }
-
-    private Replay<TaskVO> replayTask(String key, String action, Object input, long taskId, LocalDate today) {
-        return audit.replay(key, action, false, input, taskId, saved -> {
-            requireTask(saved.resourceId(), true);
-            return queries.view(saved.resourceId(), today, false);
-        });
     }
 
     private Completion verifyCompletion(long taskId, PreviewedActionDTO input, Instant now, boolean linked) {
@@ -184,11 +146,12 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         List<Descendant> facts = tasks.subtree(task.id()).stream()
             .filter(row -> row.id() != task.id() && row.canComplete())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
-        List<Integer> intervals = task.needsReview() ? repetition.currentIntervals() : List.of();
+        List<Integer> intervals = task.needsReview() && !repetition.hasWholeLearningCompletion(task.id())
+            ? repetition.currentIntervals() : List.of();
         String basis = audit.previewBasis(COMPLETE, List.of(task.id(), task.version(), facts, today, intervals));
         TaskCompletionPreviewVO preview = new TaskCompletionPreviewVO(basis, ref(task.id(), task.name()),
             task.completionCriteria(), facts.stream().map(Descendant::task).toList(),
-            TaskField.lockedAt(TaskStatus.COMPLETED), today, task.needsReview(),
+            TaskField.lockedAt(TaskStatus.COMPLETED), today, !intervals.isEmpty(),
             intervals.isEmpty() ? null : today.plusDays(intervals.getFirst()));
         return new Completion(task, intervals, preview);
     }
@@ -199,7 +162,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         days.fix(today);
         changeStatus(task, TaskStatus.COMPLETED, now, today, now, operation);
         Long sequenceId =
-            task.needsReview() ? repetition.open(task.id(), operation, today, now, plan.intervals()) : null;
+            plan.intervals().isEmpty() ? null : repetition.open(task.id(), operation, today, now, plan.intervals());
         if (sequenceId != null) {
             audit.revision(operation, TASK, task.id(), task.version() + 1, SEQUENCE, null, sequenceId);
         }
@@ -210,7 +173,8 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     private Undo prepareUndo(Task task, LocalDate today) {
         ReviewSequenceVO sequence = repetition.sequences(task.id(), today, false).stream()
-            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED).findFirst().orElse(null);
+            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED && row.learningCompletion() == null).findFirst()
+            .orElse(null);
         List<Descendant> successors = tasks.related(task.id(), false).stream().filter(row -> !row.predecessor())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
         List<TaskEvidence> evidence = outcomeEvidence.supportedByTask(task.id());
