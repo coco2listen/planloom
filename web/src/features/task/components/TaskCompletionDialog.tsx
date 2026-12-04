@@ -6,10 +6,9 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError, TransportError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
 import { readEntityHistory } from '../../audit/api/history';
-import { completePlanItemWithTask, updatePlanItemExecutionStatus } from '../../execution/api/execution';
+import { completePlanItemWithTask, observePlanCompletion, updatePlanItemExecutionStatus } from '../../execution/api/execution';
 import {
   completeTask, previewTaskCompletion, previewTaskCompletionUndo, readTaskDetail, undoTaskCompletion,
 } from '../api/tasks';
@@ -24,7 +23,7 @@ export type TaskCompletionAction = {
   taskName: string;
   taskVersion?: number;
   undo?: boolean;
-  plan?: { itemId: string; version: number; stopRunningSegmentId?: string };
+  plan?: { itemId: string; version: number; businessDate: string; stopRunningSegmentId?: string; stopBusinessDate?: string };
 };
 
 function dateLabel(date: string) {
@@ -106,21 +105,28 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   const [alsoTask, setAlsoTask] = useState(false);
   const [error, setError] = useState<unknown>();
   const [readBackPending, setReadBackPending] = useState(false);
-  const key = useIdempotencyKey();
   const space = useEditorPlanningSpace();
   const originalSpace = useRef<string>(undefined);
+  const planPreview = useRef<TaskCompletionPreview>(undefined);
   const [observed, setObserved] = useState<string>();
+  const [planObserved, setPlanObserved] = useState<Awaited<ReturnType<typeof observePlanCompletion>>>();
   const recovery = useWriteReadBack(async () => {
-    if (!originalSpace.current) throw new Error('无法核实原规划空间。');
-    await checkEditorPlanningSpace(originalSpace.current);
+    const submittedSpace = originalSpace.current;
+    if (!submittedSpace) throw new Error('无法核实原规划空间。');
+    await checkEditorPlanningSpace(submittedSpace);
     await refresh(true);
-    if (!plan) {
+    await checkEditorPlanningSpace(submittedSpace);
+    if (plan) {
+      const result = await observePlanCompletion(plan, alsoTask ? taskId : undefined, planPreview.current);
+      await checkEditorPlanningSpace(submittedSpace);
+      setPlanObserved(result);
+    } else {
       const [detail] = await Promise.all([readTaskDetail(taskId), readEntityHistory('TASK', taskId)]);
-      await checkEditorPlanningSpace(originalSpace.current);
+      await checkEditorPlanningSpace(submittedSpace);
       setObserved('任务当前为' + taskStatuses[detail.task.status] + '，版本 ' + detail.task.version
         + '。现有复习序列 ' + (detail.review?.sequences.length ?? 0) + ' 条。原请求结果仍待核实。');
     }
-  }, { autoRead: true });
+  }, { autoRead: !plan });
   const preview = useQuery({
     queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
     queryFn: async ({ signal }) => {
@@ -151,14 +157,15 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     if (plan && !alsoTask) {
       const body = { baseVersion: plan.version, status: 'COMPLETED' as const,
         stopRunningSegmentId: plan.stopRunningSegmentId };
-      return () => updatePlanItemExecutionStatus(plan.itemId, body, key.headers(body).headers);
+      return () => updatePlanItemExecutionStatus(plan.itemId, body);
     }
     if (!preview.data) return;
     const { version, completion, undo: reversal } = preview.data;
     if (plan && completion) {
+      planPreview.current = completion;
       const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
         stopRunningSegmentId: plan.stopRunningSegmentId };
-      return () => completePlanItemWithTask(plan.itemId, body, key.headers(body).headers);
+      return () => completePlanItemWithTask(plan.itemId, body);
     }
     if (reversal) {
       const body = { baseVersion: version, previewBasis: reversal.previewBasis };
@@ -183,6 +190,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     } catch (cause) {
       recovery.requireFor(cause);
       setError(cause);
+      if (plan && cause instanceof TransportError && cause.uncertain) await recovery.read();
       pending.current = false;
       setBusy(false);
       return;
@@ -276,6 +284,8 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
       retry={readBackPending ? retryReadBack : recovery.required ? () => void recovery.read() : conflict ? () => void readLatest() : undefined} />}
     <Feedback error={recovery.error} />
     {observed && <p role="status">{observed}</p>}
+    {planObserved && <p role="status">{planObserved.observation}
+      {!planObserved.reached && ' 如仍要修改，请核对当前记录后重新打开确认。'}</p>}
     <footer>
       {!isFirstStep && preview.data?.completion && <p className="muted task-completion-footer-note">
         {plan ? '任务完成确认可在任务详情中撤销' : '确认后可以撤销'}
@@ -285,8 +295,8 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
         onClick={() => setShowImpact(true)} disabled={!ready || disconnected}>查看影响</button>}
       {reviewImpactInSteps && showImpact && <button type="button" className="button-secondary"
         onClick={() => { focusNext.current = true; setShowImpact(false); }} disabled={busy || readBackPending || uncertain || recovery.required}>上一步</button>}
-      <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
-        disabled={disconnected || readBackPending || recovery.required || busy || uncertain || !ready || conflict}>{busy ? '提交中…' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>
+      {!(plan && uncertain) && <button type="button" className={undo ? 'button-danger' : 'button-primary'} onClick={() => void submit()}
+        disabled={disconnected || !space || readBackPending || recovery.required || busy || uncertain || !ready || conflict}>{busy ? '提交中…' : undo ? '撤销完成' : plan ? '确认' : '确认完成'}</button>}
     </footer>
   </Dialog>;
 }

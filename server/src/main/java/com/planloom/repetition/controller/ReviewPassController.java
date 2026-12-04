@@ -59,7 +59,7 @@ public class ReviewPassController {
     public Result<ReviewSequenceVO> confirmReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
         @PathVariable @Min(1) int round,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
         return Result.success(passes.confirm(sequenceId(sequenceId), round, key, request));
@@ -125,7 +125,7 @@ public class ReviewPassController {
     public Result<ReviewSequenceVO> undoReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
         @PathVariable @Min(1) int round,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(passes.undo(sequenceId(sequenceId), round, key, request));

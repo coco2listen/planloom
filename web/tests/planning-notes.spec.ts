@@ -227,11 +227,29 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   await page.getByRole('button', { name: '添加每日备注' }).click()
   const dayEditor = page.getByRole('dialog', { name: '添加每日备注' })
   await dayEditor.getByLabel('用途').selectOption('DATE_REQUIREMENT')
-  await dayEditor.getByLabel('备注正文').fill('下午留出时间核对问卷。')
+  const draft = '下午留出时间核对问卷。'
+  await dayEditor.getByLabel('备注正文').fill(draft)
+  const dayWrites: [number, boolean][] = []
+  await page.route(service.url + '/api/days/' + date + '/notes', async route => {
+    if (route.request().method() !== 'PUT') return route.continue()
+    const response = await route.fetch()
+    dayWrites.push([response.status(), !!route.request().headers()['idempotency-key']])
+    await route.abort('connectionreset')
+  })
   await dayEditor.getByRole('button', { name: '保存备注', exact: true }).click()
-  await page.getByText('下午留出时间核对问卷。', { exact: true }).waitFor()
+  const dayRead = await dayEditor.getByText('当前备注与本次输入一致。', { exact: true }).textContent()
+  const dayDraft = await dayEditor.getByLabel('备注正文').inputValue()
+  await page.goto(service.url + '/day/2026-10-09')
+  await page.getByRole('button', { name: '添加每日备注' }).waitFor()
+  const elsewhere = await dayEditor.count()
+  await page.goto(service.url + '/day/' + date + '/review')
+  await dayEditor.getByText('当前备注与本次输入一致。', { exact: true }).waitFor({ timeout: 4_000 })
+  const reopenedDayDraft = await dayEditor.getByLabel('备注正文').inputValue()
+  await dayEditor.getByRole('button', { name: '完成核实', exact: true }).click()
+  await dayEditor.waitFor({ state: 'hidden' })
+  await page.unroute(service.url + '/api/days/' + date + '/notes')
+  await page.getByText(draft, { exact: true }).waitFor()
   const dayOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  await page.getByRole('link', { name: '查看复盘', exact: true }).click()
   const reviewNote = page.getByText('下午留出时间核对问卷。', { exact: true })
   await reviewNote.waitFor()
   await page.getByRole('button', { name: '编辑 当日 指定日期需求' }).click()
@@ -246,6 +264,7 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
     overflow: [dialogOverflow, taskOverflow, dayOverflow, reviewOverflow],
     sent, retained, sameBodyDraft, original, automaticAttempts, invalidRead, automaticDraft, stage: toolTask.items.map(({ stageName, content }: { stageName: string; content: string }) => [stageName, content]),
     legacyNonBreakingSpaces: [legacyText, stillStored.items.find((item: Record<string, any>) => item.kind === 'EXPERIENCE').content],
+    dailyLostResponse: { dayWrites, dayRead, dayDraft, elsewhere, reopenedDayDraft },
     daily: [await updatedDay.textContent(), toolDay.dayNotes[0].kind, toolDay.dayNotes[0].content],
   }, null, 2) + '\n').toMatchSnapshot('planning-notes-browser.json')
 })

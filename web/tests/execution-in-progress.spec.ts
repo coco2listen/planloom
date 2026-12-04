@@ -123,7 +123,7 @@ test('日计划及复盘的计划内外备注按字段裁决，并允许用空�
   expect(JSON.stringify(output, null, 2) + '\n').toMatchSnapshot('execution-note-view-choices.json')
 })
 
-test('复盘备注丢回执后用原请求归因，首次读取失败时保留原稿', async ({ page, service }) => {
+test('复盘备注丢响应后读回当前正文，首次读取失败时保留原稿', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
   const date = '2026-11-19'
   const work = (await session.data('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK')
@@ -132,22 +132,21 @@ test('复盘备注丢回执后用原请求归因，首次读取失败时保留�
   })
   const endpoint = '/unplanned-activities/' + activity.unplannedActivityId
   const url = service.url + '/api' + endpoint
-  const writes: { key: string; body: string | null; status: number }[] = []
-  const reads: { key: string; body: string | null; result: boolean | null }[] = []
+  const writes: [number, boolean][] = []
+  const reads: [string, number | null][] = []
   await page.route(url, async route => {
     const response = await route.fetch()
-    writes.push({ key: route.request().headers()['idempotency-key'], body: route.request().postData(), status: response.status() })
+    writes.push([response.status(), !!route.request().headers()['idempotency-key']])
     await route.abort('failed')
   })
-  await page.route(url + '/result', async route => {
-    const identity = { key: route.request().headers()['idempotency-key'], body: route.request().postData() }
-    if (!reads.length) {
-      reads.push({ ...identity, result: null })
+  await page.route(service.url + '/api/days/' + date, async route => {
+    if (writes.length && !reads.length) {
+      reads.push([route.request().method(), null])
       await route.abort('failed')
       return
     }
-    const response = await route.fetch()
-    reads.push({ ...identity, result: (await response.json()).data?.committed ?? false })
+    const response = await route.fetch({ headers: { ...route.request().headers(), 'Sec-Fetch-Site': 'same-origin' } })
+    if (writes.length) reads.push([route.request().method(), response.status()])
     await route.fulfill({ response })
   })
   await page.goto(service.url + '/day/' + date + '/review')
@@ -157,31 +156,16 @@ test('复盘备注丢回执后用原请求归因，首次读取失败时保留�
   await page.getByRole('button', { name: '保存备注', exact: true }).click()
   await page.getByText('读取失败：连接已中断，请检查本地服务。', { exact: true }).waitFor({ timeout: 8000 })
   const pending = await page.locator('textarea[aria-label="备注"]').inputValue()
-  const retryDisabled = await page.getByRole('button', { name: '按原请求重试', exact: true }).isDisabled()
   await page.getByRole('button', { name: '读取最新结果', exact: true }).click()
+  const observation = await page.getByText(/当前业务状态已达到本次操作的目的/).textContent()
+  await page.getByRole('button', { name: '完成核实', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   const readBack = await session.data('GET', '/days/' + date + '/review')
-  const savedRequest = JSON.parse(writes[0].body!)
-  const unknown = await session.request('POST', endpoint + '/result', savedRequest, session.web, crypto.randomUUID())
-  const wrongBody = await session.request('POST', endpoint + '/result', { ...savedRequest, note: '不同内容' }, session.web, writes[0].key)
-  const wrongOwner = await session.request('POST', '/unplanned-activities/1/result', savedRequest, session.web, writes[0].key)
-  const wrongChannel = await session.request('POST', endpoint + '/result', savedRequest, session.mcp, writes[0].key)
-  const evidence = {
-    pending, retryDisabled, UI: await note.inputValue(), saveVisible: await page.getByRole('button', { name: '保存备注', exact: true }).isVisible(),
-    writes: writes.map(row => row.status), reads: reads.map(row => row.result),
-    sameKey: Boolean(writes[0]?.key) && reads.every(row => row.key === writes[0].key),
-    sameBody: reads.every(row => row.body === writes[0]?.body),
+  expect(JSON.stringify({ pending, observation, UI: await note.inputValue(),
+    saveVisible: await page.getByRole('button', { name: '保存备注', exact: true }).isVisible(), writes, reads: reads.slice(0, 2),
     web: readBack.unplannedActivities[0].note.text,
-    independentKey: [unknown.status, unknown.body.data.committed],
-    rejected: [wrongBody, wrongOwner, wrongChannel].map(response => [response.status, response.body.code]),
-  }
-  const voided = await session.data('POST', endpoint + '/void', { baseVersion: readBack.unplannedActivities[0].version })
-  const preview = await session.data('POST', endpoint + '/deletion-preview')
-  const query = new URLSearchParams({ baseVersion: String(voided.version), previewBasis: preview.previewBasis })
-  await session.data('DELETE', endpoint + '?' + query)
-  const removed = await session.request('POST', endpoint + '/result', savedRequest, session.web, writes[0].key)
-  const latest = await session.data('GET', '/days/' + date + '/review')
-  expect(JSON.stringify({ ...evidence, deletedReceipt: [removed.status, removed.body.data.committed, latest.unplannedActivities.length] }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
+  }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
+
 })
 
 test('旧版执行字段在原活动可读，新写入只保存执行备注', async ({ page, service }) => {
@@ -215,7 +199,7 @@ test('旧版执行字段在原活动可读，新写入只保存执行备注', as
   }, null, 2) + '\n').toMatchSnapshot('execution-feedback-retired.json')
 })
 
-test('跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回', async ({ page, service }) => {
+test('跨业务日的活动草稿保留到新进程，用户可以核实后另行提交', async ({ page, service }) => {
   test.slow()
   const session = await goalTestSession(page, service)
   const date = '2026-11-19'
@@ -272,9 +256,9 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
     overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   }
 
-  const requests: { key: string; body: string | null; result: string | number | boolean }[] = []
+  const requests: { key: boolean; body: string | null; result: string | number }[] = []
   await page.route(service.url + '/api' + endpoint, async route => {
-    const identity = { key: route.request().headers()['idempotency-key'], body: route.request().postData() }
+    const identity = { key: !!route.request().headers()['idempotency-key'], body: route.request().postData() }
     if (!requests.length) {
       requests.push({ ...identity, result: '未发送' })
       await route.abort('failed')
@@ -284,15 +268,11 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
     requests.push({ ...identity, result: response.status() })
     await route.fulfill({ response })
   })
-  await page.route(service.url + '/api' + endpoint + '/result', async route => {
-    const response = await route.fetch()
-    requests.push({ key: route.request().headers()['idempotency-key'], body: route.request().postData(), result: (await response.json()).data.committed })
-    await route.fulfill({ response })
-  })
   await save.click()
-  await dialog.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor()
+  await dialog.getByRole('button', { name: '保留输入，继续编辑', exact: true }).waitFor()
   const factsBeforeRetry = (await session.data('GET', '/days/' + date)).unplannedActivities.length
-  await dialog.getByRole('button', { name: '按原请求重试', exact: true }).click()
+  await dialog.getByRole('button', { name: '保留输入，继续编辑', exact: true }).click()
+  await save.click()
   await dialog.waitFor({ state: 'hidden' })
   await page.getByRole('button', { name, exact: true }).waitFor()
 
@@ -305,7 +285,7 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
   const task = await session.data('GET', '/tasks/' + taskId)
   const logged = task.recentExecutionDays.find((entry: { businessDate: string }) => entry.businessDate === date)
   expect(JSON.stringify({ empty, offline, restored, factsBeforeRetry, sequence: requests.map(request => request.result),
-    sameKey: Boolean(requests[0]?.key) && requests.every(row => row.key === requests[0].key),
+    noLegacyHeader: requests.every(row => !row.key),
     sameBody: requests.every(row => row.body === requests[0]?.body),
     day: [activity.name, activity.segments[0].businessDate, activity.actualSeconds],
     review: [review.unplannedActivityId === activity.unplannedActivityId, review.note.text, review.actualSeconds],
@@ -313,7 +293,7 @@ test('跨业务日的活动草稿经历新进程后按原请求重试，并从�
   }, null, 2) + '\n').toMatchSnapshot('execution-activity-restart.json')
 })
 
-test('计划外活动表单只在原规划空间和日期恢复', async ({ page, service }) => {
+test('丢响应的计划外活动只在原规划空间和日期核实', async ({ page, service }) => {
   const original = await goalTestSession(page, service)
   const originalSpace = await service.readWorkspace()
   const date = '2026-11-19'
@@ -323,7 +303,22 @@ test('计划外活动表单只在原规划空间和日期恢复', async ({ page,
   const name = dialog.getByRole('textbox', { name: '活动名称' })
   await page.goto(dayPage)
   await create.click()
-  await name.fill('原空间的未提交活动')
+  await name.fill('原空间的待核实活动')
+  await dialog.getByLabel('活动标签', { exact: true }).selectOption({ label: '工作' })
+  const pathForDate = service.url + '/api/days/' + date
+  const writes: [number, boolean][] = []
+  await page.route(pathForDate + '/unplanned-activities', async route => {
+    const response = await route.fetch()
+    writes.push([response.status(), !!route.request().headers()['idempotency-key']])
+    await route.abort('connectionreset')
+  }, { times: 1 })
+  await page.route(pathForDate, async route => {
+    if (!writes.length) return route.continue()
+    await route.abort('connectionreset')
+  })
+  await dialog.getByRole('button', { name: '保存', exact: true }).click()
+  await dialog.getByText(/^读取失败：/).waitFor()
+  await page.unroute(pathForDate)
   await original.data('POST', '/settings/planning-space/relocation', {
     mode: 'NEW', directory: join(service.userHome, 'execution-editor-space'), deleteOldDirectory: false,
   })
@@ -351,8 +346,9 @@ test('计划外活动表单只在原规划空间和日期恢复', async ({ page,
   await writeFile(path, JSON.stringify({ ...config, workspace: originalSpace.directory }))
   await service.restartInitialized()
   await dialog.waitFor({ timeout: 25_000 })
-  const originalActivities = (await original.data('GET', '/days/' + date)).unplannedActivities.length
-  expect(JSON.stringify({ differentSpace, oldFormVisibleInNewSpace, newFormValue, otherActivities,
+  const originalActivities = (await original.data('GET', '/days/' + date)).unplannedActivities.map((row: { name: string }) => row.name)
+  const observation = await dialog.getByText(/当前有 1 条相符的活动记录/).textContent()
+  expect(JSON.stringify({ differentSpace, oldFormVisibleInNewSpace, newFormValue, otherActivities, writes, observation,
     returned: new URL(page.url()).pathname, retained: await name.inputValue(), originalActivities,
   }, null, 2) + '\n').toMatchSnapshot('execution-activity-space-isolation.json')
 })

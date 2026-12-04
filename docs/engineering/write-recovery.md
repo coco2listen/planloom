@@ -12,7 +12,7 @@ V28 有 203 项 HTTP operation，比 V27 多两项只读预览，预览合计 20
 - `local/src/mcp/http.ts` 的 `requestPlanloomWrite` 单次发送，区分已知未执行、业务拒绝和 `RESULT_UNVERIFIED`。`write.ts` 仍注入 UUID，若输入有 `requestId` 则覆盖；`plan.ts` 仍有 3 个只读回执工具。`sameConnection` 同时用于显式只读请求的传输重试和写失败后的只读查询保护。保留实有只读重试和同空间保护。退役旧键时保留只读重试和未决读回的连接检查。改变连接后需先核对工作空间，再消费业务事实。
 - Web `lib/http.ts` 分类传输错误。若已分派并遇到 500/超时或非法响应，先按未知处理，结合具体业务契约确认哪些拒绝确实发生于写之前。现有 `useWriteReadBack` 通常在读取成功后清标记，不能据此判定目的已经达成。任务字段编辑有对所提交字段逐一匹配的反馈，MCP 的 `update_task` 有同类读回；其余入口须逐一查。旧 `useIdempotencyKey` 的同载荷缓存和 `write-with-receipt.ts` 的 + `/result` 原载荷查询需按批次处理。
 - 所有批次共用 `GET /api/history/{entityType}/{entityId}` 的业务历史。支持 GOAL、TASK、RULE、ACTIVITY_TAG、SCHEDULE_EXCEPTION、REVIEW_SEQUENCE、DECISION、ITEM_COLLECTION、COLLECTION_ITEM，以及用 `current` 定位的 SCHEDULE_SETTING 和 REPETITION_SETTING。目标历史含阶段、里程碑、成果证明，任务历史含父子迁移和归属更正，详情 `recentHistory` 只是最近两条。历史有限页、永久删除清理字段内容、范围及版本域各异。已知 ID 读到 410 可说明有永久删除记录；该接口不支持用任意类型查询。
-- Web 在业务请求前核对当前规划空间和进程，携带旧进程 PID 被明确拒绝时记为未分派。MCP 使用当前本机工作空间连接及其令牌认证。读取工具从当前已认证空间返回事实。跨空间命中相同的业务日期、对象或正文没有归因价值。
+- Web 在业务请求前核对当前规划空间和进程，携带旧进程 PID 被明确拒绝时记为未分派。MCP 使用本机端口和令牌认证。自动核实前后对照原连接的端口、令牌与配置中的规划空间。旧配置没有规划空间时按仍可观察的连接字段比较。跨空间命中相同的业务日期、对象或正文没有归因价值。
 - 业务操作 ID 有审计与关联价值。计划版本、作息模板版本和审批的操作 ID、归属更正、复习确认与撤销、字段修订、删除记录都应保留。与重放绑定的 HTTP `Operation-Id` 头及工具输出字段逐一检索调用端，公开业务历史中的 ID 应继续可读。预览 `previewBasis` 与旧请求指纹服务于不同的业务约束。
 
 ## #75 目标、任务与归属
@@ -31,6 +31,11 @@ Web 入口位于 `features/goal/api/{goals,lifecycle,archive,outcome-evidence,ro
 
 ## #76 日计划、执行与复习
 
+日计划、计时、执行反馈、日期备注和复习的 Web 与 MCP 写入在 #76 切换。普通写入的旧请求头现在可选，缺省时不查写 `idempotency_record`。旧版 HTTP 回执仍要求真实旧键，匹配调用继续按原规则重放。新 MCP 没有专用计划回执工具。
+
+连接中断时，新客户端只读取当前业务数据和既有的历史。正式计划比较同一业务日、计划项和版本中的整组变化。执行核对已知时段或承载对象，计时停止后仍可查实际起止，永久删除查保留的对象标识。多范围复习确认按任务历史的同一次操作核对所有范围。撤销按原确认操作 ID 和原覆盖组核对，另报之后重新达标的轮次和业务日。联合任务完成核对 TASK 历史中同一操作实际写入的计划项、已结束时段及所开复习序列。证据只说明观察到的状态。相符的新增项和计划外活动是候选，输入继续保留。自动核实沿稳定游标最多检查五页历史。超过范围时，可从正式计划版本或任务历史继续查阅，缺少证据仍待核实。复习间隔、追加及每日备注草稿按原空间和对象保留在当前浏览器会话，用户明确结束核实或完成新保存后清除。
+
+
 | 索引 | 当前业务读回 | 证据限制与后续操作 |
 | --- | --- | --- |
 | D1 正式首版 | `GET /api/days/{businessDate}` 的 formalPlan、当前计划项及业务日期。Web 与 MCP `GET /api/days/{businessDate}/plan-versions`（`list_plan_versions`） 逐页读 `versionNo=1` 的完整项、来源、时间和 diff。正式首版按业务日期唯一。 | 当前版本可能已经更新，只有首版历史可描述初始内容。首版同时提供实际发生渠道和操作 ID。拿不到已知操作 ID 时依日期、项集合、时段、确认过的延后休息、工作意图和保存内容核对业务目的。若已有首版，按最新方案另提授权调整；若未读到，保留确认内容并仅在明确授权下重新判断是否可保存。 |
@@ -41,7 +46,7 @@ Web 入口位于 `features/goal/api/{goals,lifecycle,archive,outcome-evidence,ro
 | D6 复习轮次／序列 | `GET /api/tasks/{taskId}` 的 review 序列、各轮和版本，`GET /api/review-rounds/due` 可读候选，`GET /api/history/REVIEW_SEQUENCE/{id}` 查确认与撤销。 | 到期列表缺席可能由日期／状态过滤或后续复习引起。用序列、轮次及实际日期判断，区分只分段投入及正式达标。独立新操作按最新轮次／状态重验用户确认。学习事实的主题与实际学习日独立可读。跨日分段读取承载同一轮次的执行事实，核实正式确认时同时查询轮次及 (REVIEW_SEQUENCE) 历史。 |
 | D7 休息提示音 | `BreakTimer.tsx` → `dayplan.ts:playBreakTimerChime` → `BreakTimerServiceImpl.playChime`，macOS 音响是一次性外部效果。进程内最近 128 个键的播放结果是旧缓存，没有持久业务历史可查。 | 超时不能证明没响，不能从新 GET 猜出是否出现了提示音。允许未知结果停在该次提醒，须独立的明确操作才能再次播放。#78 清进程内旧键缓存时核对同一到期事件的 Web 自发触发行为。 |
 
-Web 计划入口为 `features/dayplan/pages/DayPlanPage.tsx`、`components/DayDialog.tsx` 及 `api/dayplan.ts`。执行分发为 `features/execution/hooks/useExecutionCommands.ts`、`components/{ExecutionDetails,UnplannedActivityDeletion}.tsx` 与 `api/execution.ts`。复习由 `TaskReviewPanel`、`review-sequences.ts` 和日视图接入。MCP 正式计划、旧计划回执及处置意愿工具集中在 `local/src/mcp/plan.ts`。日回顾、执行删除及到期轮次是 `read-context.ts` 的只读工具。
+Web 计划入口为 `features/dayplan/pages/DayPlanPage.tsx`、`components/DayDialog.tsx` 及 `api/dayplan.ts`。执行分发为 `features/execution/hooks/useExecutionCommands.ts`、`components/{ExecutionDetails,UnplannedActivityDeletion}.tsx` 与 `api/execution.ts`。复习由 `TaskReviewPanel`、`review-sequences.ts` 和日视图接入。MCP 正式计划及处置意愿工具集中在 `local/src/mcp/plan.ts`。日回顾、执行删除及到期轮次是 `read-context.ts` 的只读工具。
 
 ## #77 作息、偏好、规则、决策、审批与接入
 

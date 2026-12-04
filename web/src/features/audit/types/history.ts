@@ -25,6 +25,7 @@ export interface HistoryEntry {
   viaPendingChange: { pendingChangeId: string; changeType: string; proposedAt: string; proposedChannel: Channel; proposedClientLabel: string | null } | null;
   deletion: 'PERMANENT' | null;
   contentVersion: 'CURRENT' | 'SUPERSEDED' | null;
+  planItemCompletion?: { planItemId: string; stoppedSegmentId?: string; reviewSequenceId?: string };
 }
 
 export interface HistoryPage {

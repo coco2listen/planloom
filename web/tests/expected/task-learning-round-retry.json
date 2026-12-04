@@ -1,7 +1,13 @@
 {
   "observed": "当前序列仍为提交时的版本。",
+  "intervalDraft": "8",
+  "beforeSend": "9",
   "retained": "9",
+  "reopenedUnknown": "9",
   "beforeRetry": 1,
+  "reopenedMatching": "9",
+  "cleared": true,
+  "overflow": 0,
   "attempts": [
     {
       "baseVersion": 0,

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -165,7 +164,7 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   await service.setClock('2026-11-22T05:00:00Z')
   const formalMcp = await withGoalMcp(service.home, async call => {
     const due = await call('list_due_review_rounds', { date: businessDate })
-    const response = await call('create_day_plan', { businessDate, requestId: randomUUID(), items: [{
+    const response = await call('create_day_plan', { businessDate, items: [{
       kind: 'REVIEW', taskId, activityTagId: reviewTag, aiReason: null, review: { reviewSequenceId, round: 6 },
       timeRange: { start: { local: businessDate + 'T09:00' }, end: { local: businessDate + 'T09:20' } },
     }] })
@@ -212,35 +211,64 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   }, null, 2) + '\n').toMatchSnapshot('task-learning-rounds.json')
 })
 
-test('读取未变的版本后才允许手动重试原追加请求', async ({ page, service }) => {
+test('核对当前复习轮次后保留输入，由用户另行保存', async ({ page, service }) => {
   const { createTask, data } = await goalTestSession(page, service, '2026-11-16')
   const taskId = await createTask({ name: 'Redis 学习' })
   const taskPath = '/tasks/' + taskId
   const learned = await data('PUT', taskPath + '/learning-completion', { topic: '持久化',
     content: '学完持久化', businessDate: '2026-11-16' })
   const attempts: unknown[] = []
+  let loseCommitted = false;
   await page.route('**/api/review-sequences/' + learned.reviewSequenceId + '/append-round', async route => {
     attempts.push(route.request().postDataJSON())
-    if (attempts.length === 1) await route.abort('connectionreset')
+    if (loseCommitted) {
+      await route.fetch();
+      await route.abort('connectionreset');
+    } else if (attempts.length === 1) await route.abort('connectionreset')
     else await route.continue()
   })
   await page.goto(service.url + taskPath)
   await page.locator('summary').filter({ has: page.getByText('复习', { exact: true }) }).click()
   const topic = page.locator('section.task-review-sequence').filter({ has: page.getByRole('heading', { name: '持久化' }) })
   await topic.getByRole('button', { name: '调整剩余间隔', exact: true }).click()
+  const firstInterval = page.getByRole('spinbutton', { name: '第 1 轮（天）', exact: true });
+  await firstInterval.fill('8');
+  await page.getByRole('link', { name: '任务', exact: true }).click();
+  await page.getByRole('link', { name: 'Redis 学习', exact: true }).click();
+  const intervalDraft = await firstInterval.inputValue();
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await topic.getByRole('button', { name: '调整剩余间隔', exact: true }).click();
   await page.getByRole('button', { name: '追加一轮', exact: true }).click()
   const input = page.getByRole('spinbutton', { name: '新增轮次间隔（天）' })
+  const reviewSummary = page.locator('summary').filter({ has: page.getByText('复习', { exact: true }) });
+  const returnToTask = async () => {
+    await page.goto(service.url + '/');
+    await page.goto(service.url + taskPath);
+    if (await page.locator('.task-review-panel').getAttribute('open') === null) await reviewSummary.click();
+  };
   await input.fill('9')
+  await returnToTask();
+  const beforeSend = await input.inputValue();
   await page.getByRole('button', { name: '保存轮次', exact: true }).click()
   const observed = await topic.getByText('当前序列仍为提交时的版本。').textContent()
   const retained = await input.inputValue()
+  await returnToTask();
+  const reopenedUnknown = await input.inputValue();
   const beforeRetry = attempts.length
-  await topic.getByRole('button', { name: '重试原请求', exact: true }).click()
-  await topic.getByText('第 6 轮', { exact: true }).waitFor()
+  await topic.getByRole('button', { name: '保留输入，继续编辑', exact: true }).click();
+  loseCommitted = true;
+  await page.getByRole('button', { name: '保存轮次', exact: true }).click()
+  await topic.getByText(/已读回第 6 轮，间隔 9 天/).waitFor();
+  await returnToTask();
+  const reopenedMatching = await input.inputValue();
+  await topic.getByRole('button', { name: '完成核实', exact: true }).click();
+  await returnToTask();
+  const cleared = await input.count() === 0;
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const { review } = await data('GET', taskPath)
   const sequence = review.sequences[0]
   expect(JSON.stringify({
-    observed, retained, beforeRetry, attempts, saved: [sequence.version, sequence.rounds.length, sequence.rounds[5].intervalDays],
+    observed, intervalDraft, beforeSend, retained, reopenedUnknown, beforeRetry, reopenedMatching, cleared, overflow, attempts, saved: [sequence.version, sequence.rounds.length, sequence.rounds[5].intervalDays],
   }, null, 2) + '\n').toMatchSnapshot('task-learning-round-retry.json')
 })
 

@@ -3,24 +3,23 @@
     "2026-11-16T15:10",
     "2026-11-16T16:30"
   ],
-  "observed": [
-    {
-      "phase": "新增",
-      "status": 200,
-      "resultMatches": true,
-      "originalKey": true,
-      "originalBody": true
-    },
-    {
-      "phase": "移除",
-      "status": 200,
-      "resultMatches": true,
-      "originalKey": true,
-      "originalBody": true
-    }
+  "writes": [
+    [
+      "新增",
+      201,
+      false
+    ],
+    [
+      "移除",
+      200,
+      false
+    ]
   ],
+  "createObservation": "当前计划有 1 个相符的计划项。请核对现有安排。 再次操作可能产生重复记录或覆盖后续修改。",
+  "retainedTask": true,
+  "removedObservation": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
   "afterCreate": {
-    "active": "回看 JVM 内存模型笔记",
+    "active": "计划项",
     "overflow": 0,
     "visible": true
   },
@@ -31,14 +30,6 @@
     "visible": true
   },
   "selectedAfterRemove": "true",
-  "recordedAfterRemoval": {
-    "status": 200,
-    "originalItem": true
-  },
-  "wrongVersion": {
-    "status": 422,
-    "code": "IDEMPOTENCY_KEY_REUSED"
-  },
   "current": {
     "version": 5,
     "itemCount": 7,

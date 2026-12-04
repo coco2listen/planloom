@@ -5,7 +5,16 @@
   "otherActivities": [
     "新空间已记录活动"
   ],
+  "writes": [
+    [
+      201,
+      false
+    ]
+  ],
+  "observation": "当前有 1 条相符的活动记录。请核对现有记录。 再次操作可能产生重复记录或覆盖后续修改。",
   "returned": "/day/2026-11-19",
-  "retained": "原空间的未提交活动",
-  "originalActivities": 0
+  "retained": "原空间的待核实活动",
+  "originalActivities": [
+    "原空间的待核实活动"
+  ]
 }

@@ -3,7 +3,6 @@ import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { queryClient } from '../app/providers';
 import { publishWorkspaceAdmission } from '../app/workspace-admission';
-import { updatePlanItem } from '../features/dayplan/api/dayplan';
 import { createUnplannedActivity, previewUnplannedActivityDeletion } from '../features/execution/api/execution';
 import { previewTaskCompletion, previewTaskCompletionUndo } from '../features/task/api/tasks';
 import { healthQueryKey, request, TransportError } from './http';
@@ -124,7 +123,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
   }
 });
 
-it('读回和预览 POST 网络失败时保留保护头与只读错误语义', async () => {
+it('预览 POST 网络失败时保留保护头与只读错误语义', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('断开连接'));
   vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fixture' });
   queryClient.setQueryData(healthQueryKey, { data: { data: { pid: 420, status: 'UP' } } });
@@ -133,19 +132,12 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
   try {
     const activity = createUnplannedActivity('2026-11-19');
     const payload = { name: '测试活动', activityTagId: '1' };
-    const headers = { 'Idempotency-Key': 'fixture-key' };
-    const pairs = [
-      [() => activity.readResult(payload, headers), () => activity.write(payload, headers)],
-    ] as const;
     const endpoints = [
-      ...pairs.flatMap(([read, write]) => [{ send: read, writes: false }, { send: write, writes: true }]),
+      { send: () => activity.write(payload), writes: true },
       ...[
         () => previewUnplannedActivityDeletion('22'),
         () => previewTaskCompletion('23', 0),
         () => previewTaskCompletionUndo('23', 0),
-        () => updatePlanItem('25').receipt({ timeRange: {
-          start: { local: '2026-11-19T08:00' }, end: { local: '2026-11-19T09:00' },
-        } }, headers),
       ].map(send => ({ send, writes: false })),
     ];
     const failures = [];
@@ -171,15 +163,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
     expect(counterexamples).toMatchInlineSnapshot(`[]`);
     expect(failures).toMatchInlineSnapshot(`
       [
-        [
-          "/api/days/2026-11-19/unplanned-activities/result",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
         [
           "/api/days/2026-11-19/unplanned-activities",
           "POST",
@@ -209,15 +192,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         ],
         [
           "/api/tasks/23/undo-completion/preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/plan-items/25/update/result",
           "POST",
           "420",
           "fixture",

@@ -126,7 +126,7 @@ public class ExecutionController {
     @PostMapping("/days/{businessDate}/schedule-activities")
     public Result<UnplannedActivityVO> ensureScheduleActivity(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateScheduleActivityDTO request) {
 
         return Result.success(execution.ensureScheduleActivity(date, key, request));
@@ -149,7 +149,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<UnplannedActivityVO> createUnplannedActivity(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateUnplannedActivityDTO request) {
 
         return Result.success(execution.createUnplannedActivity(date, key, request));
@@ -194,7 +194,7 @@ public class ExecutionController {
     @PatchMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<UnplannedActivityVO> updateUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateUnplannedActivityDTO request) {
 
         return Result.success(execution.updateUnplannedActivity(recordId(activityId), key, request));
@@ -214,7 +214,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-result")
     public Result<UnplannedActivityVO> recordActivityResult(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody RecordActivityResultDTO request) {
 
         return Result.success(execution.recordActivityResult(recordId(activityId), key, request));
@@ -276,7 +276,7 @@ public class ExecutionController {
     @PatchMapping("/unplanned-activities/{unplannedActivityId}/disposition")
     public Result<UnplannedActivityVO> updateUnplannedActivityDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateDispositionDTO request,
         HttpServletResponse response) {
 
@@ -302,7 +302,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/void")
     public Result<UnplannedActivityVO> voidUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setActivityVoided(recordId(activityId), key, request, true));
@@ -324,7 +324,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/restore")
     public Result<UnplannedActivityVO> restoreUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setActivityVoided(recordId(activityId), key, request, false));
@@ -343,7 +343,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/void")
     public Result<UnplannedActivityVO> voidUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setActivityNoteVoided(recordId(activityId), key, request, true));
@@ -362,7 +362,7 @@ public class ExecutionController {
     @PostMapping("/unplanned-activities/{unplannedActivityId}/note/restore")
     public Result<UnplannedActivityVO> restoreUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setActivityNoteVoided(recordId(activityId), key, request, false));
@@ -384,7 +384,7 @@ public class ExecutionController {
     @PatchMapping("/plan-items/{planItemId}/execution")
     public Result<DayPlanItemVO> updatePlanItemExecution(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdatePlanItemExecutionDTO request) {
 
         return Result.success(planItemExecution.updateNote(recordId(planItemId), key, request));
@@ -428,7 +428,7 @@ public class ExecutionController {
     @PatchMapping("/plan-items/{planItemId}/disposition")
     public Result<DayPlanItemVO> updatePlanItemDisposition(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateDispositionDTO request,
         HttpServletResponse response) {
 
@@ -459,7 +459,7 @@ public class ExecutionController {
     @PostMapping("/plan-items/{planItemId}/execution/status")
     public Result<DayPlanItemVO> updatePlanItemExecutionStatus(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateExecutionStatusDTO request) {
 
         return Result.success(planItemExecution.updateStatus(recordId(planItemId), key, request));
@@ -501,7 +501,7 @@ public class ExecutionController {
     @PostMapping("/plan-items/{planItemId}/execution/complete-with-task")
     public Result<PlanItemTaskCompletionVO> completePlanItemWithTask(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CompletePlanItemWithTaskDTO request) {
 
         return Result.success(planItemExecution.completeWithTask(recordId(planItemId), key, request));
@@ -539,7 +539,7 @@ public class ExecutionController {
     @PostMapping("/plan-items/{planItemId}/execution/note/void")
     public Result<DayPlanItemVO> voidPlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), key, request, true));
@@ -558,7 +558,7 @@ public class ExecutionController {
     @PostMapping("/plan-items/{planItemId}/execution/note/restore")
     public Result<DayPlanItemVO> restorePlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(planItemExecution.setNoteVoided(recordId(planItemId), key, request, false));
@@ -586,7 +586,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startPlanItemTimer(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody StartPlanItemTimerDTO request) {
 
         return Result.success(execution.startPlanItemTimer(recordId(planItemId), key, request));
@@ -627,7 +627,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> startUnplannedActivityTimer(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody StartUnplannedActivityTimerDTO request) {
 
         return Result.success(execution.startActivityTimer(recordId(activityId), key, request));
@@ -665,7 +665,7 @@ public class ExecutionController {
     @PostMapping("/execution-segments/{segmentId}/stop")
     public Result<ExecutionSegmentVO> stopTimer(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody StopTimerDTO request) {
 
         return Result.success(execution.stopTimer(recordId(segmentId), key, request));
@@ -704,7 +704,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createPlanItemExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreatePlanItemSegmentDTO request) {
 
         return Result.success(execution.createPlanItemSegment(recordId(planItemId), key, request));
@@ -743,7 +743,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createUnplannedActivityExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateUnplannedActivitySegmentDTO request) {
 
         return Result.success(execution.createActivitySegment(recordId(activityId), key, request));
@@ -784,7 +784,7 @@ public class ExecutionController {
     @PatchMapping("/execution-segments/{segmentId}")
     public Result<ExecutionSegmentVO> updateExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateExecutionSegmentDTO request) {
 
         return Result.success(execution.updateSegment(recordId(segmentId), key, request));
@@ -824,7 +824,7 @@ public class ExecutionController {
     @PostMapping("/execution-segments/{segmentId}/void")
     public Result<ExecutionSegmentVO> voidExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setSegmentVoided(recordId(segmentId), key, request, true));
@@ -846,7 +846,7 @@ public class ExecutionController {
     @PostMapping("/execution-segments/{segmentId}/restore")
     public Result<ExecutionSegmentVO> restoreExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(execution.setSegmentVoided(recordId(segmentId), key, request, false));
@@ -865,7 +865,7 @@ public class ExecutionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<QuickFeedbackVO> createQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateQuickFeedbackDTO request) {
         return Result.success(execution.createQuickFeedback(recordId(planItemId), key, request));
     }
@@ -901,7 +901,7 @@ public class ExecutionController {
     @PatchMapping("/quick-feedback/{quickFeedbackId}")
     public Result<QuickFeedbackVO> updateQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
         return Result.success(execution.updateQuickFeedback(recordId(feedbackId), key, request));
     }
@@ -937,7 +937,7 @@ public class ExecutionController {
     @PostMapping("/quick-feedback/{quickFeedbackId}/void")
     public Result<QuickFeedbackVO> voidQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), key, request, true));
     }
@@ -973,7 +973,7 @@ public class ExecutionController {
     @PostMapping("/quick-feedback/{quickFeedbackId}/restore")
     public Result<QuickFeedbackVO> restoreQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String feedbackId,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
         return Result.success(execution.setQuickFeedbackVoided(recordId(feedbackId), key, request, false));
     }
@@ -1030,7 +1030,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
         @NotNull @Size(min = 1, max = 512) @RequestParam("previewBasis") String basis,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
         activityDeletion.delete(recordId(activityId), baseVersion, basis, key);
         return Result.success(null);
     }
@@ -1051,7 +1051,7 @@ public class ExecutionController {
     public Result<Void> deleteExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         execution.deleteSegment(recordId(segmentId), key, baseVersion);
         return Result.success(null);
@@ -1072,7 +1072,7 @@ public class ExecutionController {
     public Result<Void> deleteQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("quickFeedbackId") String quickFeedbackId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         execution.deleteQuickFeedback(recordId(quickFeedbackId), key, baseVersion);
         return Result.success(null);
@@ -1094,7 +1094,7 @@ public class ExecutionController {
     public Result<Void> deletePlanItemNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         execution.deletePlanItemNote(recordId(planItemId), key, baseVersion);
         return Result.success(null);
@@ -1116,7 +1116,7 @@ public class ExecutionController {
     public Result<Void> deleteUnplannedActivityNote(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String unplannedActivityId,
         @NotNull @Min(0) @RequestParam("baseVersion") Long baseVersion,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key) {
+        @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         execution.deleteActivityNote(recordId(unplannedActivityId), key, baseVersion);
         return Result.success(null);

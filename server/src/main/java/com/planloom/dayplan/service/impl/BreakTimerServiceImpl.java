@@ -31,20 +31,24 @@ public class BreakTimerServiceImpl implements BreakTimerService {
 
     @Override
     public void playChime(String key) {
-        boolean played;
+        boolean played = key == null ? playSystemSound() : playLegacyChime(key);
+        if (!played) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法播放休息结束提示音");
+        }
+    }
+
+    private boolean playLegacyChime(String key) {
         synchronized (outcomes) {
             // 把播放和记下结果放在同一个锁内，避免并发重放或播放中断后再响一声。
             Boolean previous = outcomes.get(key);
-            played = previous == null ? playSystemSound() : previous;
+            boolean played = previous == null ? playSystemSound() : previous;
             if (previous == null) {
                 outcomes.put(key, played);
                 if (outcomes.size() > RECENT_OUTCOMES) {
                     outcomes.pollFirstEntry();
                 }
             }
-        }
-        if (!played) {
-            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法播放休息结束提示音");
+            return played;
         }
     }
 

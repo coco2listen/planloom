@@ -10,7 +10,8 @@ const chimePath = '/api/break-timers/chime';
 async function observeChimes(context: BrowserContext) {
   const requests: string[] = [];
   await context.route('**' + chimePath, async route => {
-    requests.push(route.request().method());
+    const request = route.request();
+    requests.push(request.method() + (request.headers()['idempotency-key'] ? '（带旧头）' : ''));
     await route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: null } });
   });
   return requests;

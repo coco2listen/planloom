@@ -1,18 +1,10 @@
 {
-  "parallel": 200,
-  "reads": [
-    {
-      "status": 200,
-      "originalKey": true,
-      "originalBody": true,
-      "result": null
-    }
+  "competingStatus": 200,
+  "writes": [
+    false
   ],
-  "uncertain": true,
-  "retry": 200,
-  "code": "SUCCESS",
-  "sameKey": true,
-  "sameBody": true,
+  "legacy": [],
+  "observed": "当前业务状态已达到本次操作的目的。原请求结果仍待核实。",
   "versions": [
     3,
     4

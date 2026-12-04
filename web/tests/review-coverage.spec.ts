@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { openDayExecution } from './day-plan-interactions'
 import { expect } from '@playwright/test'
@@ -9,7 +8,7 @@ import type { ReviewSequence } from '../src/features/repetition/types/repetition
 test.use({ initialClock: '2026-11-16T04:00:00Z' })
 
 test('确认多个实际覆盖范围共用一次投入，失败和撤销保持整组一致', async ({ page, service }, info) => {
-  const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-11-16')
+  const { createTask, data, mcp, request, web } = await goalTestSession(page, service, '2026-11-16')
   const taskId = await createTask({ name: 'Redis 学习', executionScope: '持久化和集群' })
   const path = '/tasks/' + taskId
   const learning = { businessDate: '2026-11-16', content: '已学完' }
@@ -49,13 +48,16 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
   await selector.check()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   await dialog.screenshot({ path: info.outputPath('review-coverage-390.png') })
-  const submitted = page.waitForResponse(response => response.url().endsWith(wholePath) && response.request().method() === 'POST')
-  await dialog.getByRole('button', { name: '确认达标', exact: true }).click()
-  const response = await submitted
-  const written = await response.json()
-  await dialog.waitFor({ state: 'hidden' })
-  const key = (await response.request().allHeaders())['idempotency-key']
-  const receipt = await data('POST', wholePath + '/result', coverage, undefined, key)
+  const confirmationWrites: [number, boolean][] = [];
+  await page.route('**/api' + wholePath, async route => {
+    const upstream = await route.fetch();
+    confirmationWrites.push([upstream.status(), !!route.request().headers()['idempotency-key']]);
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  await dialog.getByRole('button', { name: '确认达标', exact: true }).click();
+  const confirmationRead = await dialog.getByText(/当前业务状态已达到本次操作的目的/).textContent();
+  await dialog.getByRole('button', { name: '完成核实' }).click();
+  await dialog.waitFor({ state: 'hidden' });
   const afterConfirmation = await outcomes()
   const { stats, due, history, detail } = await withGoalMcp(service.home, async call => ({
     stats: await call('get_stats', { period: 'DAY', anchor: '2026-11-17' }),
@@ -92,11 +94,54 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
   await openDayExecution(page)
   await page.getByRole('button', { name: '撤销达标', exact: true }).click()
   const undoDialog = page.getByRole('dialog', { name: '撤销复习达标' })
-  const undoResponse = page.waitForResponse(response => response.url().endsWith(wholePath + '/undo') && response.request().method() === 'POST')
-  await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click()
-  const undone = await undoResponse
-  await undoDialog.waitFor({ state: 'hidden' })
+  const undoWrites: [number, boolean][] = [];
+  await page.route('**/api' + wholePath + '/undo', async route => {
+    const upstream = await route.fetch();
+    undoWrites.push([upstream.status(), !!route.request().headers()['idempotency-key']]);
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click();
+  const undoRead = await undoDialog.getByText(/当前业务状态已达到本次操作的目的/).textContent();
+  await undoDialog.getByRole('button', { name: '完成核实' }).click();
+  await undoDialog.waitFor({ state: 'hidden' });
   const afterUndo = await outcomes()
+  const otherTopic = await data('PUT', path + '/learning-completion', { ...learning, topic: '集群' }, mcp);
+  const detailAfterUndo = await data('GET', path);
+  const versionOf = (detail: { review: { sequences: ReviewSequence[] } }, id: string) =>
+    detail.review.sequences.find(sequence => sequence.reviewSequenceId === id)!.version;
+  await data('POST', wholePath, { ...body, baseVersion: versionOf(detailAfterUndo, whole.reviewSequenceId),
+    additionalCoverage: [{ reviewSequenceId: otherTopic.reviewSequenceId, round: 1, baseVersion: otherTopic.version }] });
+  const otherCarrier = await data('POST', '/days/2026-11-17/unplanned-activities', {
+    taskId, activityTagId, name: '重做集群题', review: { reviewSequenceId: otherTopic.reviewSequenceId, round: 1 },
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '主动回忆持久化与集群', exact: true }).click();
+  await openDayExecution(page);
+  await page.getByRole('button', { name: '撤销达标', exact: true }).click();
+  const replacementWrites: number[] = [];
+  const subsequentUndoPages: boolean[] = [];
+  await page.route(url => url.pathname === '/api/history/TASK/' + taskId, async route => {
+    const url = new URL(route.request().url());
+    subsequentUndoPages.push(url.searchParams.has('before'));
+    url.searchParams.set('limit', '1');
+    await route.fulfill({ response: await page.request.get(url.toString(), { headers: web }) });
+  });
+  await page.route('**/api' + wholePath + '/undo', async route => {
+    replacementWrites.push((await route.fetch()).status());
+    await service.setClock('2026-11-20T05:10:00Z');
+    const current = await data('GET', path);
+    await data('POST', '/review-sequences/' + otherTopic.reviewSequenceId + '/rounds/1/pass', {
+      baseVersion: versionOf(current, otherTopic.reviewSequenceId),
+      carrier: { unplannedActivityId: otherCarrier.unplannedActivityId },
+    });
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click();
+  const replacementRead = await undoDialog.getByText(/当前业务状态已达到|原确认组的撤销记录/).textContent();
+  await undoDialog.getByRole('button', { name: '保留输入，继续编辑' }).click();
+  await undoDialog.getByRole('button', { name: '取消', exact: true }).click();
+  await undoDialog.waitFor({ state: 'hidden' });
+  const afterReplacement = await outcomes();
   const unlocked = await data('POST', activityPath + '/deletion-preview')
   const beforeDelete = await data('POST', activityPath + '/void', { baseVersion: carrier.version })
   const deleteReady = await data('POST', activityPath + '/deletion-preview')
@@ -112,8 +157,8 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
 
   expect(JSON.stringify({
     denied: [denied.status, denied.body.code], invalid: [invalid.status, invalid.body.code], afterInvalid,
-    confirmed: [response.status(), written.code], browser: { defaultChecked, futureOptions, overflow },
-    receipt: receipt.committed, afterConfirmation,
+    confirmed: { writes: confirmationWrites, observation: confirmationRead }, browser: { defaultChecked, futureOptions, overflow },
+    afterConfirmation,
     due: due.total, history: covered?.length ?? 0,
     sameCarrier: covered?.every((change: { newValue: { reviewPass: { carrier: { id: string } } } }) =>
       change.newValue.reviewPass.carrier.id === carrier.unplannedActivityId) ?? false,
@@ -122,7 +167,8 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
     deletion: [deletePreview.blockedReasons, unlocked.blockedReasons, unlocked.revokedReviewPassCount],
     blocked: [outcome(blocked), outcome(blockedDelete)],
     laterPass: { blockedUndo: outcome(blockedUndo), afterBlockedUndo, continuedPass, relatedSurvives },
-    undone: [undone.status(), (await undone.json()).code], afterUndo,
+    undone: { writes: undoWrites, observation: undoRead }, afterUndo,
+    replacement: { writes: replacementWrites, observation: replacementRead, rounds: afterReplacement, subsequentUndoPages },
     deleted: [deleteReady.deletable, outcome(deleted)], afterTopicOnly,
   }, null, 2) + '\n').toMatchSnapshot('review-coverage.json')
 })
@@ -207,7 +253,7 @@ test('次日受限可暂缓或排一段，分段轮次按末段实际结束的�
       ...planned, estimatedRemainingMinutes: required, availableMinutes: available,
     }).then(projectPlacement)
   const place = (call: Parameters<Parameters<typeof withGoalMcp>[1]>[0], businessDate: string, minutes: number) =>
-    call('create_day_plan', { businessDate, requestId: randomUUID(), items: [{
+    call('create_day_plan', { businessDate, items: [{
       kind: 'REVIEW', taskId, activityTagId, aiReason: null, review,
       timeRange: { start: { local: businessDate + 'T09:00' }, end: { local: businessDate + 'T09:' + minutes } },
     }] })
@@ -314,7 +360,7 @@ test('两个短主题可以共用一个专注周期', async ({ page, service }) 
         timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } },
       })
     }
-    return call('create_day_plan', { businessDate, requestId: randomUUID(), items })
+    return call('create_day_plan', { businessDate, items })
   })
   const plan = await data('GET', '/days/' + businessDate)
   expect(JSON.stringify({

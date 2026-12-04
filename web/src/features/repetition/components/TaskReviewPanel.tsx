@@ -9,8 +9,8 @@ import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
 import { getWorkspaceAdmission, WorkspaceAdmissionContext } from '../../../app/workspace-admission';
+import { readEditorDraft, storeEditorDraft } from '../../../lib/editorDraft';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { EntityHistory } from '../../audit/components/EntityHistory';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
 import { appendReviewRound, endReviewSequence, transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
@@ -27,8 +27,20 @@ function shortDate(date: string) {
 
 type ReviewCommand = { baseVersion: number } & (
   { action: 'append'; round: number; days: number } | { action: 'end' }
+  | { action: 'pause' | 'resume' } | { action: 'intervals'; intervals: ReviewInterval[] }
 );
+type IntervalBaseline = Pick<ReviewSequence, 'version' | 'rounds'>;
+type ReviewDraft = { base: IntervalBaseline; appending: boolean; intervals: Record<number, string>; days: string };
 const pendingCommands = new Map<string, ReviewCommand>();
+
+function reviewStorageKey(kind: 'draft' | 'pending', workspace: string | undefined, sequenceId: string) {
+  return `planloom.review.${kind}:${JSON.stringify([workspace, sequenceId])}`;
+}
+
+function intervalBaseline(sequence: ReviewSequence): IntervalBaseline {
+  return { version: sequence.version, rounds: sequence.rounds.map(({ investments: _investments, ...round }) => round) };
+}
+
 type ReadSequences = () => Promise<ReviewSequence[]>;
 
 export function TaskReviewPanel({ review, taskName, refresh, readSequences }: {
@@ -52,6 +64,14 @@ export function TaskReviewPanel({ review, taskName, refresh, readSequences }: {
     });
     return () => cancelAnimationFrame(frame);
   }, [hash]);
+  useLayoutEffect(() => {
+    if (!workspace || !disclosure.current) return;
+    if (review.sequences.some(({ reviewSequenceId }) =>
+      readEditorDraft(reviewStorageKey('draft', workspace, reviewSequenceId))
+      || readEditorDraft(reviewStorageKey('pending', workspace, reviewSequenceId)))) {
+      disclosure.current.open = true;
+    }
+  }, [workspace, review.sequences]);
   if (!review.needsReview && !review.sequences.length) return null;
   const activeRound = review.sequences.filter(sequence => sequence.status === 'ACTIVE')
     .flatMap(sequence => sequence.rounds.filter(round => !round.passBusinessDate && round.dueDate))
@@ -97,43 +117,27 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   const actions = sequence.allowedActions;
   const current = sequence.rounds.find(round => !round.passBusinessDate);
   const [submitting, setSubmitting] = useState(false);
-  const [edit, setEdit] = useState<ReviewSequence>();
-  const [appending, setAppending] = useState(false);
   const [error, setError] = useState<unknown>();
   const sequenceId = sequence.reviewSequenceId;
   const scope = JSON.stringify([workspace, sequenceId]);
+  const draftKey = reviewStorageKey('draft', workspace, sequenceId);
+  const pendingKey = reviewStorageKey('pending', workspace, sequenceId);
+  const [draft, setDraft] = useState(() => workspace ? readEditorDraft<ReviewDraft>(draftKey) : undefined);
+  const edit = draft?.base;
+  const appending = draft?.appending;
   const queryClient = useQueryClient();
-  const [pending, setPending] = useState(() => pendingCommands.get(scope));
+  const [pending, setPending] = useState(() => {
+    if (!workspace) return undefined;
+    return pendingCommands.get(scope) ?? readEditorDraft<ReviewCommand>(pendingKey);
+  });
+  const [matching, setMatching] = useState(false);
   const [observed, setObserved] = useState<ReviewSequence>();
   const [message, setMessage] = useState<string>();
   const [reading, setReading] = useState(false);
   const readingRef = useRef(false);
   const active = useRef(false);
   const intervalTrigger = useRef<HTMLButtonElement>(null);
-  const key = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
-
-  async function write(save: () => Promise<unknown>) {
-    if (disconnected || active.current || pendingCommands.has(scope)) return;
-    active.current = true;
-    setSubmitting(true);
-    setError(undefined);
-    setMessage(undefined);
-    try {
-      await save();
-      key.clear();
-      setEdit(undefined);
-    } catch (failure) {
-      setError(failure);
-    } finally {
-      try {
-        await refreshAfterWrite();
-      } finally {
-        active.current = false;
-        setSubmitting(false);
-      }
-    }
-  }
 
   async function refreshAfterWrite() {
     await Promise.all([
@@ -142,8 +146,15 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
     ]);
   }
 
+  function updateDraft(next?: ReviewDraft) {
+    if (workspace) storeEditorDraft(draftKey, next);
+    setDraft(next);
+    setError(undefined);
+  }
+
   function resolveCommand() {
     pendingCommands.delete(scope);
+    storeEditorDraft(pendingKey, undefined);
     setPending(undefined);
     setObserved(undefined);
     setError(undefined);
@@ -156,23 +167,31 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
     setReading(true);
     setError(undefined);
     setObserved(undefined);
+    setMatching(false);
     try {
       const latest = (await readSequences()).find(row => row.reviewSequenceId === sequenceId);
       if (pendingCommands.get(scope) !== command || getWorkspaceAdmission().workspace?.path !== workspace) return;
       if (!latest) throw new Error('找不到原复习序列。');
       const round = command.action === 'append' ? latest.rounds.find(row => row.round === command.round) : undefined;
       const manuallyEnded = latest.status === 'ENDED' && !latest.allowedActions.includes('APPEND_ROUND');
-      const matches = latest.version > command.baseVersion
-        && (command.action === 'append' ? round?.intervalDays === command.days : manuallyEnded);
+      const matches = latest.version > command.baseVersion && (() => {
+        switch (command.action) {
+          case 'append': return round?.intervalDays === command.days;
+          case 'end': return manuallyEnded;
+          case 'pause': return latest.status === 'PAUSED';
+          case 'resume': return latest.status === 'ACTIVE';
+          case 'intervals': return command.intervals.every(interval =>
+            latest.rounds.some(row => row.round === interval.round && row.intervalDays === interval.days));
+        }
+      })();
       if (matches) {
-        setMessage(command.action === 'append'
-          ? `已读回第 ${command.round} 轮，间隔 ${command.days} 天。原请求的回执仍未收到。`
-          : '已读回复习已结束，原轮次和达标记录可查。原请求的回执仍未收到。');
-        if (command.action === 'append') setEdit(undefined);
-        resolveCommand();
-      } else {
-        setObserved(latest);
+        const fact = command.action === 'append' ? `已读回第 ${command.round} 轮，间隔 ${command.days} 天。`
+          : command.action === 'end' ? '已读回复习已结束，原轮次和达标记录可查。'
+            : command.action === 'intervals' ? '已读回所填的复习间隔。' : `当前复习状态为「${statuses[latest.status]}」。`;
+        setMessage(fact + '原请求结果仍待核实。');
+        setMatching(true);
       }
+      setObserved(latest);
     } catch (failure) {
       setError(new Error('暂时无法核实复习序列，请重新读取。', { cause: failure }));
     } finally {
@@ -182,7 +201,10 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   }
 
   const resumeRead = useEffectEvent(() => {
-    if (pending && !observed) void readBack(pending);
+    if (pending && !observed) {
+      if (!pendingCommands.has(scope)) pendingCommands.set(scope, pending);
+      void readBack(pending);
+    }
   });
   useEffect(() => { resumeRead(); }, []);
   useOnServiceRecovery(() => { if (!active.current) resumeRead(); });
@@ -190,19 +212,23 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   async function submitCommand(command: ReviewCommand) {
     if (disconnected || active.current || readingRef.current || !workspace
       || getWorkspaceAdmission().workspace?.path !== workspace) return;
-    const original = pendingCommands.get(scope);
-    if (original && (command !== original || observed?.version !== command.baseVersion)) return;
+    if (pendingCommands.has(scope)) return;
     pendingCommands.set(scope, command);
+    storeEditorDraft(pendingKey, command);
     active.current = true;
     setSubmitting(true);
     setError(undefined);
     setMessage(undefined);
     setObserved(undefined);
     try {
-      if (command.action === 'append') await appendReviewRound(sequenceId, command.baseVersion, command.days);
-      else await endReviewSequence(sequenceId, command.baseVersion);
+      switch (command.action) {
+        case 'append': await appendReviewRound(sequenceId, command.baseVersion, command.days); break;
+        case 'end': await endReviewSequence(sequenceId, command.baseVersion); break;
+        case 'intervals': await updateReviewIntervals(sequenceId, command.baseVersion, command.intervals); break;
+        default: await transitionReviewSequence(sequenceId, command.action, command.baseVersion);
+      }
       resolveCommand();
-      setEdit(undefined);
+      updateDraft();
     } catch (failure) {
       if (isUncertainWrite(failure)) {
         setPending(command);
@@ -228,14 +254,11 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   const editingBlocked = disconnected || submitting || commandPending;
 
   function transition(action: 'pause' | 'resume') {
-    const baseVersion = sequence.version;
-    return write(() => transitionReviewSequence(sequenceId, action, baseVersion,
-      key.headers({ action, baseVersion }).headers));
+    return submitCommand({ action, baseVersion: sequence.version });
   }
 
   function saveIntervals(baseVersion: number, intervals: ReviewInterval[]) {
-    return write(() => updateReviewIntervals(sequenceId, baseVersion, intervals,
-      key.headers({ action: 'intervals', baseVersion, intervals }).headers));
+    return submitCommand({ action: 'intervals', baseVersion, intervals });
   }
 
   return <section className="task-review-sequence">
@@ -258,54 +281,61 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
           : null}
     </li>)}</ol>
     {!edit && !pending && error != null && <Feedback error={error} />}
-    {message && <Feedback><p>{message}</p></Feedback>}
+    {message && pending && <Feedback><p>{message}</p></Feedback>}
     {pending && <div className="task-review-recovery">
       <Feedback error={error} retry={reading || disconnected ? undefined : () => void readBack(pending)}>
         <p>{pending.action === 'append'
           ? `追加第 ${pending.round} 轮（${pending.days} 天）的结果待核实。`
-          : '结束复习的结果待核实。'}</p>
-        {observed && <p>{observed.version === pending.baseVersion
+          : '复习变更结果待核实。'}</p>
+        {observed && !matching && <p>{observed.version === pending.baseVersion
           ? '当前序列仍为提交时的版本。'
           : '当前序列已变更。请核对页面中的复习轮次和状态。'}</p>}
       </Feedback>
-      {observed?.version === pending.baseVersion && <Button type="button" variant="outline"
-        disabled={disconnected || reading || submitting} onClick={() => void submitCommand(pending)}>重试原请求</Button>}
-      {observed && observed.version !== pending.baseVersion && <Button type="button" variant="outline"
-        disabled={reading || submitting} onClick={() => { resolveCommand(); setEdit(undefined); }}>关闭核实</Button>}
+      {observed && !matching && <p role="status">再次提交可能覆盖更新后的间隔或追加一轮，请先核对当前复习序列。</p>}
+      {observed && <Button type="button" variant="outline" disabled={reading || submitting} onClick={() => {
+        if (matching) updateDraft();
+        else if (draft) updateDraft({ ...draft, base: intervalBaseline(observed) });
+        resolveCommand();
+      }}>{matching ? '完成核实' : edit ? '保留输入，继续编辑' : '关闭核实'}</Button>}
     </div>}
     {(actions.length > 0 || edit) && <div className="task-review-actions">
       {(adjusting || canAppend || edit) && <Popover open={Boolean(edit)} onOpenChange={next => {
         if (!active.current && !commandPending) {
-          setEdit(next ? sequence : undefined);
-          setAppending(!adjusting);
-          setError(undefined);
+          updateDraft(next ? { base: intervalBaseline(sequence), appending: !adjusting, intervals: {}, days: '' } : undefined);
         }
       }}>
         <PopoverTrigger asChild><button ref={intervalTrigger} type="button" className="task-detail-edit" disabled={submitting || commandPending}>
           {adjusting || (edit && !appending) ? '调整剩余间隔' : '追加一轮'}
         </button></PopoverTrigger>
-        {edit && <PopoverContent align="end" className="task-review-editor"
+        {draft && <PopoverContent align="end" className="task-review-editor"
           aria-label={appending ? '追加复习轮次' : '调整剩余复习间隔'}
+          onInteractOutside={event => {
+            if (commandPending || draft.days !== '' || Object.keys(draft.intervals).length > 0
+              || (event.target instanceof Element && event.target.closest('.task-review-recovery'))) {
+              event.preventDefault();
+            }
+          }}
           onCloseAutoFocus={event => {
             if (document.activeElement === document.body) {
               event.preventDefault();
               intervalTrigger.current?.focus({ preventScroll: true });
             }
           }}>
-          {appending ? <AppendRoundForm round={edit.rounds.length + 1} error={pending ? undefined : error}
-            pending={commandPending} submitting={submitting}
-            close={() => { setEdit(undefined); setError(undefined); }}
-            save={days => void submitCommand({ action: 'append', baseVersion: edit.version, round: edit.rounds.length + 1, days })} />
+          {appending ? <AppendRoundForm round={draft.base.rounds.length + 1} error={pending ? undefined : error}
+            days={draft.days} setDays={days => updateDraft({ ...draft, days })} pending={commandPending} submitting={submitting}
+            close={commandPending ? undefined : () => updateDraft()}
+            save={days => void submitCommand({ action: 'append', baseVersion: draft.base.version, round: draft.base.rounds.length + 1, days })} />
             : <>
-              <IntervalForm sequence={edit} taskName={taskName} error={pending ? undefined : error}
+              <IntervalForm sequence={draft.base} taskName={taskName} error={pending ? undefined : error}
+                values={draft.intervals} setValues={intervals => updateDraft({ ...draft, intervals })}
                 locked={!adjusting || commandPending} submitting={submitting}
-                close={() => { setEdit(undefined); setError(undefined); }}
-                save={intervals => void saveIntervals(edit.version, intervals)} />
+                close={commandPending ? undefined : () => updateDraft()}
+                save={intervals => void saveIntervals(draft.base.version, intervals)} />
               <div className="task-review-actions">
                 {canAppend && <Button type="button" variant="ghost" disabled={editingBlocked}
-                  onClick={() => { setAppending(true); setError(undefined); }}>追加一轮</Button>}
+                  onClick={() => updateDraft({ ...draft, appending: true })}>追加一轮</Button>}
                 {canEnd && <Button type="button" variant="outline" disabled={editingBlocked}
-                  onClick={() => void submitCommand({ action: 'end', baseVersion: edit.version })}>结束复习</Button>}
+                  onClick={() => void submitCommand({ action: 'end', baseVersion: draft.base.version })}>结束复习</Button>}
               </div>
             </>}
         </PopoverContent>}
@@ -319,18 +349,19 @@ function SequenceCard({ sequence, workspace, taskName, refresh, readSequences }:
   </section>;
 }
 
-function IntervalForm({ sequence, taskName, error, locked, submitting, close, save }: {
-  sequence: ReviewSequence;
+function IntervalForm({ sequence, taskName, error, locked, submitting, close, save, values, setValues }: {
+  sequence: IntervalBaseline;
   taskName: string;
   error: unknown;
   locked: boolean;
   submitting: boolean;
-  close: () => void;
+  values: Record<number, string>;
+  setValues: (values: Record<number, string>) => void;
+  close?: () => void;
   save: (intervals: ReviewInterval[]) => void;
 }) {
   const remaining = sequence.rounds.filter(round => !round.passBusinessDate);
   const latest = sequence.rounds.findLast(round => round.passBusinessDate);
-  const [values, setValues] = useState<Record<number, string>>({});
   const changed = remaining.filter(round => values[round.round] !== undefined
     && Number(values[round.round]) !== round.intervalDays);
 
@@ -356,7 +387,7 @@ function IntervalForm({ sequence, taskName, error, locked, submitting, close, sa
     <p className="task-review-editor-note">保存后重新计算剩余轮次的到期日。已完成轮次与默认间隔保持原值。</p>
     <Feedback error={error} />
     <div className="task-review-actions">
-      <button type="button" className="button" disabled={submitting} onClick={close}>取消</button>
+      <button type="button" className="button" disabled={submitting || !close} onClick={close}>取消</button>
       <button type="submit" className="button-primary" disabled={disconnected || submitting || locked || !changed.length}>
         {submitting ? '保存中…' : '保存间隔'}
       </button>
@@ -364,16 +395,17 @@ function IntervalForm({ sequence, taskName, error, locked, submitting, close, sa
   </form>;
 }
 
-function AppendRoundForm({ round, error, pending, submitting, close, save }: {
+function AppendRoundForm({ round, error, pending, submitting, close, save, days, setDays }: {
   round: number;
   error: unknown;
   pending: boolean;
   submitting: boolean;
-  close: () => void;
+  days: string;
+  setDays: (days: string) => void;
+  close?: () => void;
   save: (days: number) => void;
 }) {
   const id = useId();
-  const [days, setDays] = useState('');
   const disconnected = useServiceUnavailable();
   return <form className="task-review-editor-form" onSubmit={event => {
     event.preventDefault();
@@ -389,7 +421,7 @@ function AppendRoundForm({ round, error, pending, submitting, close, save }: {
     <p className="muted">第 {round} 轮从上一轮实际完成的业务日期起算。</p>
     <Feedback error={error} />
     <div className="task-review-actions">
-      <Button type="button" variant="outline" disabled={submitting} onClick={close}>取消</Button>
+      <Button type="button" variant="outline" disabled={submitting || !close} onClick={close}>取消</Button>
       <Button type="submit" disabled={disconnected || submitting || pending || days === ''}>保存轮次</Button>
     </div>
   </form>;

@@ -8,7 +8,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 import { NativeSelect, NativeSelectOption } from '../ui/native-select';
 import { Textarea } from '../ui/textarea';
-import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../lib/editorDraft';
+import { checkEditorPlanningSpace, readEditorDraft, storeEditorDraft, useEditorPlanningSpace } from '../../lib/editorDraft';
 import { isUncertainWrite, useWriteReadBack } from '../../lib/useWriteReadBack';
 import { sameNote, stripNoteWhitespace, type Note, type NoteKind, type NoteTarget } from '../../lib/planning-note';
 
@@ -26,6 +26,9 @@ type NotesSectionProps = {
   renderHeader?: (addButton: ReactNode) => ReactNode;
 };
 
+type NoteAttempt = { selection: NoteTarget; content: string };
+type NoteDraft = { note?: Note; stage: string; kind: NoteKind; content: string; attempt?: NoteAttempt };
+
 export function NotesSection(props: NotesSectionProps) {
   return <ResourceNotes key={props.path} {...props} />;
 }
@@ -38,6 +41,10 @@ function ResourceNotes({ path, label, scopeLabel, stages, keepUnverified, kinds,
   const query = useQuery({ queryKey: [path], queryFn: ({ signal }) => read(signal) });
   const items = query.data ?? [];
   const [editor, setEditor] = useState<{ note?: Note; space: string }>();
+  const draftKey = keepUnverified && space ? `planloom.note.draft:${JSON.stringify([space, path])}` : undefined;
+  const saved = draftKey ? readEditorDraft<NoteDraft>(draftKey) : undefined;
+  const visibleEditor = editor && (!keepUnverified || editor.space === space)
+    ? editor : space && saved ? { note: saved.note, space } : undefined;
   const add = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const disabled = unavailable || !space || !query.data || query.isError;
@@ -82,18 +89,24 @@ function ResourceNotes({ path, label, scopeLabel, stages, keepUnverified, kinds,
         })}
       </ul>}
     </section>}
-    {editor && <NoteEditor stages={stages} keepUnverified={keepUnverified} kinds={kinds} label={label} save={save} items={items} {...editor}
+    {visibleEditor && <NoteEditor key={visibleEditor.space} stages={stages} keepUnverified={keepUnverified}
+      draftKey={draftKey} saved={saved} kinds={kinds} label={label} save={save} items={items} {...visibleEditor}
       refresh={refresh} invalidate={() => {
         void client.invalidateQueries({ queryKey: [path] });
         if (relatedQuery) void client.invalidateQueries({ queryKey: relatedQuery });
-      }} close={() => setEditor(undefined)} restoreFocus={() => {
+      }} close={() => {
+        if (draftKey) storeEditorDraft(draftKey, undefined);
+        setEditor(undefined);
+      }} restoreFocus={() => {
         const button = trigger.current?.isConnected ? trigger.current : add.current;
         button?.focus({ preventScroll: true });
       }} />}
   </>;
 }
 
-function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, space, refresh, invalidate, close, restoreFocus }: {
+function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, space, refresh, invalidate, close, restoreFocus, draftKey, saved }: {
+  draftKey?: string;
+  saved?: NoteDraft;
   stages?: boolean;
   keepUnverified?: boolean;
   kinds: NoteKind[];
@@ -108,9 +121,9 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
   restoreFocus: () => void;
 }) {
   const editorId = useId();
-  const [stage, setStage] = useState(note?.stageName ?? '');
-  const [kind, setKind] = useState<NoteKind>(note?.kind ?? kinds[0]);
-  const [draft, setDraft] = useState(note?.content ?? '');
+  const [stage, setStage] = useState(saved?.stage ?? note?.stageName ?? '');
+  const [kind, setKind] = useState<NoteKind>(saved?.kind ?? note?.kind ?? kinds[0]);
+  const [draft, setDraft] = useState(saved?.content ?? note?.content ?? '');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>();
   const [observation, setObservation] = useState<{ current: string; matches: boolean }>();
@@ -122,7 +135,10 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
   const changed = draft !== (note?.content ?? '');
   const achieved = keepUnverified && observation?.matches && content === observation.current;
   const duplicate = !note && !unmatched && items.some(existing => sameNote(existing, selection));
-  const attempted = useRef<{ selection: typeof selection; content: string }>(undefined);
+  const attempted = useRef(saved?.attempt);
+  function retain(next: Partial<NoteDraft>) {
+    if (draftKey) storeEditorDraft(draftKey, { note, stage, kind, content: draft, attempt: attempted.current, ...next });
+  }
   const recovery = useWriteReadBack(async () => {
     await checkEditorPlanningSpace(space);
     const latest = await refresh();
@@ -132,7 +148,7 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
     await checkEditorPlanningSpace(space);
     if (current === pending.content && !keepUnverified) close();
     else setObservation({ current, matches: current === pending.content });
-  });
+  }, { autoRead: !!saved?.attempt, initiallyRequired: !!saved?.attempt });
 
   async function submit() {
     if (active.current || duplicate || recovery.required || !changed || achieved) return;
@@ -147,6 +163,7 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
     try {
       await checkEditorPlanningSpace(space);
       attempted.current = { selection, content };
+      retain({});
       await save(selection, content);
       invalidate();
       close();
@@ -154,7 +171,11 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
       if (isUncertainWrite(error)) {
         recovery.requireFor(error);
         await recovery.read();
-      } else setFailure(error);
+      } else {
+        attempted.current = undefined;
+        retain({});
+        setFailure(error);
+      }
     } finally {
       active.current = false;
       setBusy(false);
@@ -180,19 +201,23 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
         <FieldGroup>
           {stages && !note && <Field>
             <FieldLabel htmlFor={editorId + '-stage'}>内部阶段（可选）</FieldLabel>
-            <Input id={editorId + '-stage'} value={stage} maxLength={200} onChange={event => setStage(event.target.value)} disabled={disabled} />
+            <Input id={editorId + '-stage'} value={stage} maxLength={200} onChange={event => { setStage(event.target.value); retain({ stage: event.target.value }); }} disabled={disabled} />
           </Field>}
           {note ? <p>{labels[note.kind]}</p> : <Field>
             <FieldLabel htmlFor={editorId + '-kind'}>用途</FieldLabel>
             <NativeSelect id={editorId + '-kind'} value={kind} disabled={disabled}
-              onChange={event => setKind(kinds.find(value => value === event.target.value) ?? kinds[0])}>
+              onChange={event => {
+                const value = kinds.find(option => option === event.target.value) ?? kinds[0];
+                setKind(value);
+                retain({ kind: value });
+              }}>
               {kinds.map(value => <NativeSelectOption key={value} value={value}>{labels[value]}</NativeSelectOption>)}
             </NativeSelect>
           </Field>}
           <Field>
             <FieldLabel htmlFor={editorId + '-content'}>备注正文</FieldLabel>
             <Textarea id={editorId + '-content'} rows={5} maxLength={4000} value={draft}
-              onChange={event => setDraft(event.target.value)} disabled={disabled} onBlur={() => {
+              onChange={event => { setDraft(event.target.value); retain({ content: event.target.value }); }} disabled={disabled} onBlur={() => {
                 if (note && !failure && !unmatched) void submit();
               }} />
             {duplicate && <FieldDescription>该用途已有备注，请从已有备注进入编辑。</FieldDescription>}
@@ -201,6 +226,7 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
         </FieldGroup>
         {observation && <Feedback error={new Error(observation.matches ? '当前备注与本次输入一致。' : '当前备注与本次输入不同。')}>
           <p>{keepUnverified ? '原请求仍待核实。输入已保留，请核对当前正文。' : '已保留输入。确认后可以再次保存。'}</p>
+          {keepUnverified && !observation.matches && <p>再次保存会覆盖当前正文。</p>}
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">当前正文 · {observation.current || '无'}</p>
         </Feedback>}
         {recovery.required && <Feedback error={new Error(recovery.error ? '暂时无法核实当前备注。' : '正在核实当前备注。')}

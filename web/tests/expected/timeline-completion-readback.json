@@ -1,0 +1,53 @@
+{
+  "observations": [
+    "当前计划项已完成，该执行时段已结束，当前任务状态为「已完成」，尚无证据表明这些结果来自同一次联合完成。原请求结果仍待核实。 再次操作可能产生重复记录或覆盖后续修改。",
+    "当前业务状态已达到本次操作的目的。原请求结果仍待核实。"
+  ],
+  "writes": [
+    [
+      null,
+      false
+    ],
+    [
+      200,
+      false
+    ]
+  ],
+  "facts": [
+    [
+      "COMPLETED",
+      [
+        "ENDED"
+      ],
+      "COMPLETED",
+      1,
+      "COMPLETE_TASK",
+      false,
+      false,
+      false
+    ],
+    [
+      "COMPLETED",
+      [
+        "ENDED"
+      ],
+      "COMPLETED",
+      1,
+      "COMPLETE_PLAN_ITEM_WITH_TASK",
+      true,
+      true,
+      true
+    ],
+    [
+      "NOT_STARTED",
+      [],
+      "TODO",
+      0,
+      "CREATE_TASK",
+      false,
+      false,
+      false
+    ]
+  ],
+  "overflow": 0
+}

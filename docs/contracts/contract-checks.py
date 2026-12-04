@@ -49,7 +49,52 @@ OPTIONAL_IDEMPOTENCY_GOAL_TASK = {
 }
 
 # 日计划、执行与复习（#76）。
-OPTIONAL_IDEMPOTENCY_DAY_EXECUTION_REVIEW = set()
+OPTIONAL_IDEMPOTENCY_DAY_EXECUTION_REVIEW = {
+    'applyDayPlanReplan',
+    'applyPlanItemChange',
+    'completePlanItemWithTask',
+    'confirmReviewPass',
+    'createDayPlan',
+    'createPlanItem',
+    'createPlanItemExecutionSegment',
+    'createQuickFeedback',
+    'createUnplannedActivity',
+    'createUnplannedActivityExecutionSegment',
+    'deleteExecutionSegment',
+    'deletePlanItem',
+    'deletePlanItemNote',
+    'deleteQuickFeedback',
+    'deleteUnplannedActivity',
+    'deleteUnplannedActivityNote',
+    'ensureScheduleActivity',
+    'pauseReviewSequence',
+    'playBreakTimerChime',
+    'recordActivityResult',
+    'restoreExecutionSegment',
+    'restorePlanItemNote',
+    'restoreQuickFeedback',
+    'restoreUnplannedActivity',
+    'restoreUnplannedActivityNote',
+    'resumeReviewSequence',
+    'startPlanItemTimer',
+    'startUnplannedActivityTimer',
+    'stopTimer',
+    'undoReviewPass',
+    'updateExecutionSegment',
+    'updatePlanItem',
+    'updatePlanItemDisposition',
+    'updatePlanItemExecution',
+    'updatePlanItemExecutionStatus',
+    'updateQuickFeedback',
+    'updateReviewSequenceIntervals',
+    'updateUnplannedActivity',
+    'updateUnplannedActivityDisposition',
+    'voidExecutionSegment',
+    'voidPlanItemNote',
+    'voidQuickFeedback',
+    'voidUnplannedActivity',
+    'voidUnplannedActivityNote',
+}
 
 # 作息、偏好、规则、决策与待确认变更（#77）。
 OPTIONAL_IDEMPOTENCY_SETTINGS_RULES = {

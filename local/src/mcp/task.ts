@@ -94,6 +94,7 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "record_task_learning_completion", {
+    legacyIdempotency: false,
     description: "Save an explicitly authorized learning completion and its actual business date on the original task. Use a topic only for a whole completed topic. Do not infer completion from a plan or time spent. This does not complete the task, record time, or confirm a review round.",
     inputSchema: z.strictObject({
       taskId: id,

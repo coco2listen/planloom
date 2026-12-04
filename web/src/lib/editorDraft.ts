@@ -37,3 +37,20 @@ export function restoreEditorSelection(id: string, selection: EditorSelection) {
   }
   return true;
 }
+
+export function readEditorDraft<T>(key: string): T | undefined {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storeEditorDraft<T>(key: string, value: T | undefined) {
+  try {
+    if (value === undefined) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // 会话存储不可用时，当前页面仍可继续编辑。
+  }
+}

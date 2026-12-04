@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { withGoalMcp } from './goal-detail-fixture'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import { openDayExecution } from './day-plan-interactions';
@@ -111,7 +110,7 @@ test('同一打包服务联验 MCP 规划、正式首版 Web 读回、计时完�
 
   const planPath = '/day/' + nextDay
   const saved = await withGoalMcp(service.home, call => call('create_day_plan', {
-    businessDate: nextDay, requestId: randomUUID(),
+    businessDate: nextDay,
     items: [{ kind: 'TASK', taskId: ids.parent, activityTagId, aiReason: null,
       timeRange: { start: { local: nextDay + 'T09:00' }, end: { local: nextDay + 'T10:00' } } }],
   }))

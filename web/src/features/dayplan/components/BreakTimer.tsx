@@ -47,9 +47,9 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     worker.port.onmessage = ({ data: key }: MessageEvent<string>) => {
       if (requestedKey !== key) {
         requestedKey = key;
-        void playBreakTimerChime(key).catch(() => setError('休息已结束，未能确认提示音已播放。'));
+        if (sessionStorage.getItem(sessionKey)?.endsWith('.' + key)) sessionStorage.removeItem(sessionKey);
+        void playBreakTimerChime().catch(() => setError('休息已结束，未能确认提示音已播放。'));
       }
-      send({ type: 'finish', key });
     };
     send({ type: 'join', previous: previousRound() });
     return () => {

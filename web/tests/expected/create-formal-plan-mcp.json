@@ -3,7 +3,13 @@
     403,
     "CHANNEL_FORBIDDEN"
   ],
+  "keylessSchedule": [
+    201,
+    "SUCCESS",
+    true
+  ],
   "unchecked": null,
+  "retiredTools": [],
   "invalid": [
     422,
     "SCHEDULING_CONFLICTS",

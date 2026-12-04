@@ -22,6 +22,18 @@
     " ",
     " "
   ],
+  "dailyLostResponse": {
+    "dayWrites": [
+      [
+        200,
+        false
+      ]
+    ],
+    "dayRead": "当前备注与本次输入一致。",
+    "dayDraft": "下午留出时间核对问卷。",
+    "elsewhere": 0,
+    "reopenedDayDraft": "下午留出时间核对问卷。"
+  },
   "daily": [
     "下午核对问卷并留出复查时间。",
     "DATE_REQUIREMENT",

@@ -95,10 +95,10 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
     // 合法渠道使用诊断用的空请求。业务校验或实体不存在仍证明经过已绑定路由。
     for (const candidate of ['web', 'mcp'] as const) {
       const headers = candidate === 'mcp' ? mcp : web
-      // 省略响铃接口的必填头，在验证路由和渠道时避免播放提示音。
+      // 响铃使用超长旧键触发输入校验，避免在渠道矩阵中播放提示音。
       const chime = operation === 'playBreakTimerChime'
-      const response = method === 'GET' || chime ? await send(headers)
-        : await send({ ...headers, 'Idempotency-Key': operation + '-' + candidate }, {})
+      const response = method === 'GET' ? await send(headers)
+        : await send({ ...headers, 'Idempotency-Key': chime ? 'x'.repeat(129) : operation + '-' + candidate }, {})
       const body = await response.json()
       const result = await rejection(response)
       const dispatched = result.status >= 200 && result.status < 500 && result.status !== 405

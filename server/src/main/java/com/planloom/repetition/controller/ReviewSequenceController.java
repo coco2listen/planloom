@@ -82,7 +82,7 @@ public class ReviewSequenceController {
     @PostMapping("/review-sequences/{sequenceId}/pause")
     public Result<ReviewSequenceVO> pauseReviewSequence(
         @PathVariable String sequenceId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(sequences.pause(sequenceId(sequenceId), key, request));
@@ -102,7 +102,7 @@ public class ReviewSequenceController {
     @PostMapping("/review-sequences/{sequenceId}/resume")
     public Result<ReviewSequenceVO> resumeReviewSequence(
         @PathVariable String sequenceId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(sequences.resume(sequenceId(sequenceId), key, request));
@@ -156,7 +156,7 @@ public class ReviewSequenceController {
     @PatchMapping("/review-sequences/{sequenceId}/intervals")
     public Result<ReviewSequenceVO> updateReviewSequenceIntervals(
         @PathVariable String sequenceId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateReviewIntervalsDTO request) {
 
         return Result.success(sequences.updateIntervals(sequenceId(sequenceId), key, request));

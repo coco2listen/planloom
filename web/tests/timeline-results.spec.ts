@@ -177,26 +177,22 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
   const db = new DatabaseSync(join(service.workspace, 'planloom.db'));
   let failedPass;
   try {
-    // 只在达标、执行结果、停表及回执都已写入后中断事务。
+    // 达标、执行结果和停表先写入，再中断同一事务。
     db.exec(`
-      CREATE TRIGGER reject_review_receipt AFTER INSERT ON idempotency_record
+      CREATE TRIGGER reject_review_pass AFTER INSERT ON review_pass
       WHEN EXISTS (
-        SELECT 1 FROM review_pass pass
-        JOIN plan_item_execution execution ON execution.plan_item_id = pass.plan_item_id
-        JOIN execution_segment segment ON segment.plan_item_id = pass.plan_item_id
-        WHERE pass.operation_id = NEW.operation_id AND execution.status = 'COMPLETED'
+        SELECT 1 FROM plan_item_execution execution
+        JOIN execution_segment segment ON segment.plan_item_id = execution.plan_item_id
+        WHERE execution.plan_item_id = NEW.plan_item_id AND execution.status = 'COMPLETED'
           AND segment.id = ${BigInt(reviewTimerId)} AND segment.ended_at IS NOT NULL
       )
-      BEGIN SELECT RAISE(ABORT, '隔离测试中断复习回执'); END;
+      BEGIN SELECT RAISE(ABORT, '隔离测试中断复习达标'); END;
     `);
     const rejectedPass = passResponse();
     await finish.click();
     const rejected = await rejectedPass;
     const problem = await rejected.json();
     await dialog.getByRole('alert').waitFor();
-    const rejectedRequest = rejected.request();
-    const rejectedKey = rejectedRequest.headers()['idempotency-key'];
-    const receipt = await data('POST', passPath + '/result', rejectedRequest.postDataJSON(), undefined, rejectedKey);
     const dayAfterFailure = await data('GET', day);
     const reviewAfterFailure = await readReview();
     failedPass = {
@@ -206,24 +202,21 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
       execution: reviewAfterFailure.execution.status,
       seconds: reviewAfterFailure.execution.actualSeconds,
       passed: !!reviewAfterFailure.review.passedAt,
-      committed: receipt.committed,
+      legacyHeader: !!(await rejected.request().allHeaders())['idempotency-key'],
     };
   } finally {
-    db.exec('DROP TRIGGER IF EXISTS reject_review_receipt');
+    db.exec('DROP TRIGGER IF EXISTS reject_review_pass');
     db.close();
   }
-  await dialog.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor();
+  await dialog.getByRole('button', { name: '保留输入，继续编辑', exact: true }).click();
   const retriedPass = passResponse();
-  await dialog.getByRole('button', { name: '按原请求重试', exact: true }).click();
+  await finish.click();
   await dialog.waitFor({ state: 'hidden' });
   const retried = await retriedPass;
-  const retriedRequest = retried.request();
-  const retriedKey = retriedRequest.headers()['idempotency-key'];
-  const retryReceipt = await data('POST', passPath + '/result', retriedRequest.postDataJSON(), undefined, retriedKey);
   const reviewAfterRetry = await readReview();
   const retriedPassResult = {
     status: retried.status(),
-    committed: retryReceipt.committed,
+    legacyHeader: !!(await retried.request().allHeaders())['idempotency-key'],
     execution: reviewAfterRetry.execution.status,
     passed: !!reviewAfterRetry.review.passedAt,
     running: (await data('GET', day)).runningTimer ?? null,
@@ -391,9 +384,10 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
     await route.fetch();
     await route.abort('failed');
   }, { times: 1 });
-  const receipt = page.waitForResponse(response => response.url() === linkedPath + '/result');
-  await confirm();
-  const receiptConfirmed = (await (await receipt).json()).data.committed;
+  await finish.click();
+  const completionObservation = await dialog.getByText(/当前业务状态已达到本次操作的目的/).textContent();
+  await dialog.getByRole('button', { name: '完成核实' }).click();
+  await dialog.waitFor({ state: 'hidden' });
 
   await page.reload();
   await linked.getByRole('img', { name: '本次已完成', exact: true }).waitFor();
@@ -406,11 +400,91 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
     reviewUnfinished: [reviewUnfinished.execution.status, reviewUnfinished.execution.actualSeconds, !!reviewUnfinished.review.passedAt],
     reviewStandard, reviewWholeTask, backfilledPass, failedPass, retriedPassResult, undonePass, resumedPass, undoneActivityPass, previousActivityResult, lifeWholeTask, scheduleWholeTask, scheduleNotStarted,
     staleStatus, staleCode, scheduleAfterStale, untimedWholeTask, pausedAfterCancel,
-    linkedWholeTaskDefault, rollback, receiptConfirmed, taskStatus, overflow,
+    linkedWholeTaskDefault, rollback, completionObservation, taskStatus, overflow,
     plan: end.items.map((item: { kind: string; execution: { status: string; actualSeconds: number | null }; review?: { passedAt?: string } }) =>
       [item.kind, item.execution.status, item.execution.actualSeconds, !!item.review?.passedAt]),
     schedule: end.scheduleActivities.map(summarize),
     activities: end.unplannedActivities.map((entry: Parameters<typeof summarize>[0] & { name: string }) =>
       [entry.name, ...summarize(entry)]).sort((a: [string], b: [string]) => a[0].localeCompare(b[0], 'zh')),
   }, null, 2) + '\n').toMatchSnapshot('timeline-results-owner-kinds.json');
+});
+
+test('联合完成核对同一次计划执行、停止时段、任务及复习序列', async ({ page, service }) => {
+  const { data, mcp, createTask } = await goalTestSession(page, service);
+  const activityTagId = (await data('GET', '/activity-tags')).items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
+  const date = '2026-11-19';
+  const day = '/days/' + date;
+  const names = ['分开保存的任务', '联合保存的任务', '未触及的任务'];
+  const taskIds = [];
+  for (const name of names) taskIds.push(await createTask({ name, activityTagId, needsReview: true }));
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '08:00', endTime: '12:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  });
+  await data('POST', day + '/plan', {
+    items: taskIds.map((taskId, index) => ({
+      kind: 'TASK', taskId, activityTagId, aiReason: null,
+      timeRange: {
+        start: { local: date + 'T' + String(index + 8).padStart(2, '0') + ':00' },
+        end: { local: date + 'T' + String(index + 8).padStart(2, '0') + ':15' },
+      },
+    })),
+  }, mcp);
+  const setTime = (time: string) => service.setClock(date + 'T' + time + ':00Z');
+  await setTime('04:00');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(service.url + '/day/' + date);
+  const plan = (await data('GET', day)).items as { planItemId: string }[];
+  const writes: [number | null, boolean][] = [];
+  const observations = [];
+  const dialog = page.getByRole('dialog', { name: '记录本次结果' });
+  for (const [index, name] of names.slice(0, 2).entries()) {
+    const tile = page.getByRole('button', { name, exact: true }).locator('xpath=ancestor::article[1]');
+    await tile.getByRole('button', { name: '开始计时', exact: true }).click();
+    await tile.getByRole('button', { name: '结束本次', exact: true }).waitFor();
+    await setTime(index === 0 ? '04:10' : '04:20');
+    const itemPath = '/plan-items/' + plan[index].planItemId + '/execution';
+    await page.route('**/api' + itemPath + '/complete-with-task', async route => {
+      const body = route.request().postDataJSON();
+      const legacy = 'idempotency-key' in route.request().headers();
+      if (index === 0) {
+        await data('POST', itemPath + '/status', {
+          baseVersion: body.baseVersion, stopRunningSegmentId: body.stopRunningSegmentId, status: 'COMPLETED',
+        });
+        await data('POST', '/tasks/' + taskIds[index] + '/complete', {
+          baseVersion: body.taskBaseVersion, previewBasis: body.taskPreviewBasis,
+        });
+        writes.push([null, legacy]);
+      } else {
+        writes.push([(await route.fetch()).status(), legacy]);
+      }
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await tile.getByRole('button', { name: '结束本次', exact: true }).click();
+    await dialog.getByRole('radio', { name: '本次已完成' }).check();
+    await dialog.getByRole('checkbox', { name: '同时完成整个任务' }).check();
+    await dialog.getByRole('button', { name: '确认', exact: true }).click();
+    const result = await dialog.getByText(/当前业务状态已达到|当前计划项已完成|当前计划项状态为/).textContent();
+    observations.push(result);
+    const keep = dialog.getByRole('button', { name: '保留输入，继续编辑' });
+    if (await keep.isVisible()) {
+      await keep.click();
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+    } else {
+      await dialog.getByRole('button', { name: '完成核实', exact: true }).click();
+    }
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  const latest = await data('GET', day);
+  const facts = await Promise.all(taskIds.map(async (id, index) => {
+    const { task, review } = await data('GET', '/tasks/' + id);
+    const history = (await data('GET', '/history/TASK/' + id)).items[0];
+    const execution = latest.items[index].execution;
+    return [execution.status, execution.segments.map((row: { state: string }) => row.state),
+      task.status, review.sequences.length, history.operationType,
+      history.planItemCompletion?.planItemId === latest.items[index].planItemId,
+      history.planItemCompletion?.stoppedSegmentId === execution.segments[0]?.segmentId && Boolean(execution.segments[0]),
+      history.planItemCompletion?.reviewSequenceId === review.sequences[0]?.reviewSequenceId && Boolean(review.sequences[0])];
+  }));
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(JSON.stringify({ observations, writes, facts, overflow }, null, 2) + '\n').toMatchSnapshot('timeline-completion-readback.json');
 });

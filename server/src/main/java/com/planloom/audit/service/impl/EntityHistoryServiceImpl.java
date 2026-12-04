@@ -7,6 +7,7 @@ import com.planloom.audit.mapper.EntityHistoryMapper.Cursor;
 import com.planloom.audit.mapper.EntityHistoryMapper.DeletionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.EvidenceRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.OperationRow;
+import com.planloom.audit.mapper.EntityHistoryMapper.PlanItemCompletionRow;
 import com.planloom.audit.mapper.EntityHistoryMapper.OperationQuery;
 import com.planloom.audit.mapper.EntityHistoryMapper.OperationSource;
 import com.planloom.audit.mapper.EntityHistoryMapper.ProposalRow;
@@ -23,6 +24,7 @@ import com.planloom.audit.model.vo.HistoryEntryVO.Deletion;
 import com.planloom.audit.model.vo.HistoryEntryVO.HistoryChangeVO;
 import com.planloom.audit.model.vo.HistoryEntryVO.HistoryProposalVO;
 import com.planloom.audit.model.vo.HistoryEntryVO.HistoryViaPendingChangeVO;
+import com.planloom.audit.model.vo.HistoryEntryVO.PlanItemCompletionVO;
 import com.planloom.audit.model.vo.HistoryPageVO;
 import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.common.exception.BusinessException;
@@ -174,9 +176,18 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
                 ? mapper.corrections(ids).stream()
                     .collect(Collectors.toMap(CorrectionRow::operationId, Function.identity()))
                 : Map.of();
+        List<Long> completionIds = scope.type() == RefTargetType.TASK ? operations.stream()
+            .filter(row -> row.operationType() == HistoryOperationType.COMPLETE_PLAN_ITEM_WITH_TASK)
+            .map(OperationRow::id).toList() : List.of();
+        Map<Long, PlanItemCompletionVO> completions = completionIds.isEmpty() ? Map.of()
+            : mapper.planItemCompletions(completionIds, scope.id()).stream()
+                .collect(Collectors.toMap(PlanItemCompletionRow::operationId, row -> new PlanItemCompletionVO(
+                    Long.toString(row.planItemId()),
+                    row.stoppedSegmentId() == null ? null : Long.toString(row.stoppedSegmentId()),
+                    row.reviewSequenceId())));
         Entries data = new Entries(revisions.stream().collect(Collectors.groupingBy(RevisionRow::operationId)),
             proposals, applied, deletions, passes, corrections,
-            resolve(scope, revisions, proposals, deletions, passes, corrections), currentContent);
+            resolve(scope, revisions, proposals, deletions, passes, corrections), currentContent, completions);
         return operations.stream().map(operation -> entry(scope, data, operation)).toList();
     }
 
@@ -225,7 +236,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         }
         return new HistoryEntryVO(Long.toString(id), Instant.ofEpochMilli(operation.occurredAt()), operation.channel(),
             operation.clientLabel(), operation.operationType(), data.references().get(subject), changes, via(executed),
-            proposal(proposed), deletion == null ? null : Deletion.PERMANENT, version);
+            proposal(proposed), deletion == null ? null : Deletion.PERMANENT, version, data.completions().get(id));
     }
 
     private static boolean changesRuleContent(RevisionRow row) {
@@ -248,7 +259,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         Key carrier = carrier(pass);
         PreviewRefVO subject = names.get(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
         FieldValue value = FieldValue.reviewPass(
-            new ReviewPassValue(pass.roundNo(), pass.completionBusinessDate(), names.get(carrier)));
+            new ReviewPassValue(pass.roundNo(), pass.completionBusinessDate(), names.get(carrier),
+                undo ? Long.toString(pass.operationId()) : null));
         return new HistoryChangeVO(subject, HistoryField.REVIEW_PASS, undo ? value : null, undo ? null : value, false);
     }
 
@@ -496,7 +508,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
 
     private record Entries(Map<Long, List<RevisionRow>> revisions, Map<Long, ProposalRow> proposals,
         Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, Map<Long, List<ReviewPassRow>> passes,
-        Map<Long, CorrectionRow> corrections, References references, Long currentRuleContent) {
+        Map<Long, CorrectionRow> corrections, References references, Long currentRuleContent,
+        Map<Long, PlanItemCompletionVO> completions) {
     }
 
     private record Key(RefTargetType type, long id) {

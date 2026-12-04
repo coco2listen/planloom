@@ -65,7 +65,7 @@ export function useExecutionCommands(
   function openForm(action: DayForm) {
     changeForms(current => {
       if (action.editorWorkspace && current.workspace && action.editorWorkspace !== current.workspace) return current.forms;
-      const editor = action.content && (action.prepare || action.variant === 'timer-correction');
+      const editor = (action.content || action.planItemContent) && (action.prepare || action.variant === 'timer-correction');
       const form = { ...action, dialogId: crypto.randomUUID(), onTimerSegmentDeleted: reportDeletedTimerSegment };
       return [...current.forms, editor ? {
         ...form, editorWorkspace: action.editorWorkspace ?? current.workspace, editorDraft: action.editorDraft ?? { id: crypto.randomUUID() },
@@ -91,8 +91,8 @@ export function useExecutionCommands(
   }
 
   async function run(form: DayForm) {
-    if (commandRunning.current || (form.readResult && checkingWorkspace)) return;
-    if (form.readResult && recovery) {
+    if (commandRunning.current || checkingWorkspace) return;
+    if (recovery) {
       resumeRecovery();
       return;
     }
@@ -100,7 +100,6 @@ export function useExecutionCommands(
     commandRunning.current = true;
     setPending(true);
     setTimerReadError('');
-    const key = crypto.randomUUID();
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     const heading = trigger?.closest('.day-page')?.querySelector('h1');
     const focusAction = () => {
@@ -113,33 +112,29 @@ export function useExecutionCommands(
       if (target?.isConnected) target.focus({ preventScroll: true });
     };
     const restoreFocus = () => { requestAnimationFrame(focusAction); };
-    async function finish(request: DayRequest, segmentDeleted = false) {
+    async function finish(request: DayRequest) {
       await refresh(false, Boolean(action.readResult));
       clearDayRequest(scope, request);
-      if (segmentDeleted) reportDeletedTimerSegment();
-      else action.afterSave?.();
+      action.afterSave?.();
       if (action.readResult) focusAfterCommand.current = focusAction;
     }
 
     let request: DayRequest | undefined;
     try {
-      request = await prepareDayRequest(action, {}, key);
+      request = await prepareDayRequest(action, {});
       trackDayRequest(scope, action, request, true);
-      await action.submit(request.data, request.key);
+      await action.submit(request.data, request.attempt);
       await finish(request);
     } catch (cause) {
       const uncertain = cause instanceof TransportError && cause.uncertain;
       const retry = { ...action, initialError: cause, initialRequest: uncertain ? request : undefined };
-      if (request && action.readResult && uncertain) {
+      if (request && uncertain) {
         try {
           await checkDayRequestWorkspace(request);
-          const result = await action.readResult(request.data, request.key);
-          if (result) {
-            await finish(request, result === 'segment-deleted');
-            return;
-          }
-          await refresh(false, true);
-          openForm({ ...retry, initialReadBack: true, restoreFocus });
+          const result = await action.readResult?.(request.data, request.attempt);
+          await checkDayRequestWorkspace(request);
+          await refresh(true, true);
+          openForm({ ...retry, initialReadBack: true, initialObservation: result, restoreFocus });
         } catch (readError) {
           openForm({ ...retry, initialReadError: errorMessage(readError), restoreFocus });
         }

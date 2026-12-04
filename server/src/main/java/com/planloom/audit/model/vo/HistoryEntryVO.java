@@ -21,7 +21,13 @@ import java.util.List;
 public record HistoryEntryVO(String operationId, Instant occurredAt, OperationChannel channel,
     String clientLabel, HistoryOperationType operationType, PreviewRefVO subject, List<HistoryChangeVO> changes,
     HistoryViaPendingChangeVO viaPendingChange, HistoryProposalVO proposal, Deletion deletion,
-    ContentVersion contentVersion) {
+    ContentVersion contentVersion,
+    @JsonInclude(JsonInclude.Include.NON_NULL) PlanItemCompletionVO planItemCompletion) {
+    /** 同一联合完成操作保存的计划项、停止时段和新复习序列。 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PlanItemCompletionVO(String planItemId, String stoppedSegmentId, String reviewSequenceId) {
+    }
+
     /**
      * 规则正文或范围的生效版本标识。
      *
