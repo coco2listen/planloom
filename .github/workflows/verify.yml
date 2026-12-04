@@ -75,6 +75,9 @@ jobs:
             "tree=$(git rev-parse 'HEAD^{tree}')" > "$artifact/source.txt"
       - run: npm run verify -- --hosted
       - name: 验证 API 契约
+        env:
+          PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+          PIP_TRUSTED_HOST: mirrors.aliyun.com
         run: |
           npm --prefix docs/contracts ci
           python3 -m venv "$RUNNER_TEMP/planloom-contracts"
