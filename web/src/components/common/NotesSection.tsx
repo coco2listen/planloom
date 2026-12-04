@@ -1,38 +1,40 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
-import { useServiceUnavailable } from '../../../app/service-health';
-import { Feedback } from '../../../components/common/Feedback';
-import { Button } from '../../../components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '../../../components/ui/field';
-import { Input } from '../../../components/ui/input';
-import { NativeSelect, NativeSelectOption } from '../../../components/ui/native-select';
-import { Textarea } from '../../../components/ui/textarea';
-import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { dayReviewQueryKey } from '../../dayreview/api/dayreview';
-import { getNotes, notePath, sameNote, saveNote, type Note, type NoteKind, type NoteResource } from '../api/notes';
+import { useServiceUnavailable } from '../../app/service-health';
+import { Feedback } from './Feedback';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '../ui/field';
+import { Input } from '../ui/input';
+import { NativeSelect, NativeSelectOption } from '../ui/native-select';
+import { Textarea } from '../ui/textarea';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../lib/editorDraft';
+import { isUncertainWrite, useWriteReadBack } from '../../lib/useWriteReadBack';
+import { sameNote, stripNoteWhitespace, type Note, type NoteKind, type NoteTarget } from '../../lib/planning-note';
 
 const labels: Record<NoteKind, string> = { FACT: '一次事实', DATE_REQUIREMENT: '指定日期需求', EXPERIENCE: '参考经验' };
-const taskKinds: NoteKind[] = ['FACT', 'EXPERIENCE'];
-const dayKinds: NoteKind[] = ['FACT', 'DATE_REQUIREMENT', 'EXPERIENCE'];
-const futureKinds: NoteKind[] = ['DATE_REQUIREMENT'];
-
-type NotesSectionProps = { resource: NoteResource; renderHeader?: (addButton: ReactNode) => ReactNode };
+type NotesSectionProps = {
+  path: string;
+  label: string;
+  scopeLabel: string;
+  stages?: boolean;
+  kinds: NoteKind[];
+  read: (signal?: AbortSignal) => Promise<Note[]>;
+  save: (target: NoteTarget, content: string) => Promise<void>;
+  relatedQuery?: QueryKey;
+  renderHeader?: (addButton: ReactNode) => ReactNode;
+};
 
 export function NotesSection(props: NotesSectionProps) {
-  const path = notePath(props.resource);
-  return <ResourceNotes key={path} path={path} {...props} />;
+  return <ResourceNotes key={props.path} {...props} />;
 }
 
-function ResourceNotes({ resource, path, renderHeader }: NotesSectionProps & { path: string }) {
+function ResourceNotes({ path, label, scopeLabel, stages, kinds, read, save, relatedQuery, renderHeader }: NotesSectionProps) {
   const titleId = useId();
-  const task = 'taskId' in resource;
-  const label = task ? '任务备注' : '每日备注';
   const client = useQueryClient();
   const unavailable = useServiceUnavailable();
   const space = useEditorPlanningSpace();
-  const query = useQuery({ queryKey: [path], queryFn: ({ signal }) => getNotes(path, signal) });
+  const query = useQuery({ queryKey: [path], queryFn: ({ signal }) => read(signal) });
   const items = query.data ?? [];
   const [editor, setEditor] = useState<{ note?: Note; space: string }>();
   const add = useRef<HTMLButtonElement>(null);
@@ -47,9 +49,9 @@ function ResourceNotes({ resource, path, renderHeader }: NotesSectionProps & { p
 
   async function refresh() {
     await client.cancelQueries({ queryKey: [path] });
-    const latest = await getNotes(path);
+    const latest = await read();
     client.setQueryData([path], latest);
-    if ('businessDate' in resource) void client.invalidateQueries({ queryKey: dayReviewQueryKey(resource.businessDate) });
+    if (relatedQuery) void client.invalidateQueries({ queryKey: relatedQuery });
     return latest;
   }
 
@@ -67,7 +69,7 @@ function ResourceNotes({ resource, path, renderHeader }: NotesSectionProps & { p
       {query.error && <Feedback error={query.error} retry={() => void query.refetch()} />}
       {!!items.length && <ul className="flex min-w-0 flex-col gap-3">
         {items.map(note => {
-          const scope = note.stageName ?? (task ? '任务' : '当日');
+          const scope = note.stageName ?? scopeLabel;
           return <li key={JSON.stringify([note.stageName, note.kind])} className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="min-w-0 [overflow-wrap:anywhere]">{scope} · {labels[note.kind]}</h3>
@@ -79,10 +81,10 @@ function ResourceNotes({ resource, path, renderHeader }: NotesSectionProps & { p
         })}
       </ul>}
     </section>}
-    {editor && <NoteEditor resource={resource} label={label} path={path} items={items} {...editor}
+    {editor && <NoteEditor stages={stages} kinds={kinds} label={label} save={save} items={items} {...editor}
       refresh={refresh} invalidate={() => {
         void client.invalidateQueries({ queryKey: [path] });
-        if ('businessDate' in resource) void client.invalidateQueries({ queryKey: dayReviewQueryKey(resource.businessDate) });
+        if (relatedQuery) void client.invalidateQueries({ queryKey: relatedQuery });
       }} close={() => setEditor(undefined)} restoreFocus={() => {
         const button = trigger.current?.isConnected ? trigger.current : add.current;
         button?.focus({ preventScroll: true });
@@ -90,10 +92,11 @@ function ResourceNotes({ resource, path, renderHeader }: NotesSectionProps & { p
   </>;
 }
 
-function NoteEditor({ resource, label, path, items, note, space, refresh, invalidate, close, restoreFocus }: {
-  resource: NoteResource;
+function NoteEditor({ stages, kinds, label, save, items, note, space, refresh, invalidate, close, restoreFocus }: {
+  stages?: boolean;
+  kinds: NoteKind[];
   label: string;
-  path: string;
+  save: NotesSectionProps['save'];
   items: Note[];
   note?: Note;
   space: string;
@@ -103,8 +106,6 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
   restoreFocus: () => void;
 }) {
   const editorId = useId();
-  const task = 'taskId' in resource;
-  const kinds = task ? taskKinds : resource.future ? futureKinds : dayKinds;
   const [stage, setStage] = useState(note?.stageName ?? '');
   const [kind, setKind] = useState<NoteKind>(note?.kind ?? kinds[0]);
   const [draft, setDraft] = useState(note?.content ?? '');
@@ -114,8 +115,9 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
   const unmatched = observed !== undefined;
   const unavailable = useServiceUnavailable();
   const active = useRef(false);
-  const selection = { kind, stageName: note ? note.stageName : stage.trim() || null };
-  const content = draft.trim() ? draft : '';
+  const selection = { kind, stageName: note ? note.stageName : stripNoteWhitespace(stage) || null };
+  const content = stripNoteWhitespace(draft) ? draft : '';
+  const changed = draft !== (note?.content ?? '');
   const duplicate = !note && !unmatched && items.some(existing => sameNote(existing, selection));
   const attempted = useRef<{ selection: typeof selection; content: string }>(undefined);
   const recovery = useWriteReadBack(async () => {
@@ -128,9 +130,12 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
     else setObserved(current);
   });
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (active.current || unavailable || duplicate || recovery.required) return;
+  async function submit() {
+    if (active.current || duplicate || recovery.required || !changed) return;
+    if (unavailable) {
+      setFailure(new Error('连接暂不可用。已保留输入，恢复连接后可重试。'));
+      return;
+    }
     active.current = true;
     setBusy(true);
     setObserved(undefined);
@@ -138,7 +143,7 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
     try {
       await checkEditorPlanningSpace(space);
       attempted.current = { selection, content };
-      await saveNote(path, selection, content);
+      await save(selection, content);
       invalidate();
       close();
     } catch (error) {
@@ -153,15 +158,23 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
   }
 
   const disabled = busy || recovery.reading || recovery.required;
-  return <Dialog open onOpenChange={open => { if (!open && !busy) close(); }}>
-    <DialogContent showCloseButton={!busy} aria-describedby={undefined}
+  const preventClose = disabled || unmatched;
+  function submitForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submit();
+  }
+
+  return <Dialog open onOpenChange={open => {
+    if (!open && !active.current && !preventClose && (!note || !changed)) close();
+  }}>
+    <DialogContent showCloseButton={!preventClose && (!note || !changed)} aria-describedby={undefined}
       onCloseAutoFocus={event => { event.preventDefault(); restoreFocus(); }}>
       <DialogHeader><DialogTitle className="pe-8 [overflow-wrap:anywhere]">
         {note ? '编辑' : '添加'}{label}{note?.stageName && ` · ${note.stageName}`}
       </DialogTitle></DialogHeader>
-      <form className="flex min-w-0 flex-col gap-4" onSubmit={event => void submit(event)}>
+      <form className="flex min-w-0 flex-col gap-4" onSubmit={submitForm}>
         <FieldGroup>
-          {task && !note && <Field>
+          {stages && !note && <Field>
             <FieldLabel htmlFor={editorId + '-stage'}>内部阶段（可选）</FieldLabel>
             <Input id={editorId + '-stage'} value={stage} maxLength={200} onChange={event => setStage(event.target.value)} disabled={disabled} />
           </Field>}
@@ -175,9 +188,11 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
           <Field>
             <FieldLabel htmlFor={editorId + '-content'}>备注正文</FieldLabel>
             <Textarea id={editorId + '-content'} rows={5} maxLength={4000} value={draft}
-              onChange={event => setDraft(event.target.value)} disabled={disabled} />
+              onChange={event => setDraft(event.target.value)} disabled={disabled} onBlur={() => {
+                if (note && !failure && !unmatched) void submit();
+              }} />
             {duplicate && <FieldDescription>该用途已有备注，请从已有备注进入编辑。</FieldDescription>}
-            {note && <FieldDescription>清空正文并保存可移除这条备注。</FieldDescription>}
+            {note && <FieldDescription>离开正文时自动保存。清空正文可移除这条备注。</FieldDescription>}
           </Field>
         </FieldGroup>
         {unmatched && <Feedback error={new Error('当前备注与本次输入不同。')}>
@@ -188,9 +203,9 @@ function NoteEditor({ resource, label, path, items, note, space, refresh, invali
           retry={recovery.reading || unavailable ? undefined : () => void recovery.read()} />}
         {failure instanceof Error && <Feedback error={failure} />}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={close} disabled={busy}>取消</Button>
-          <Button type="submit" disabled={disabled || unavailable || duplicate || (!note && !content)}>
-            {busy ? '保存中…' : unmatched ? '再次保存备注' : '保存备注'}
+          <Button type="button" variant="outline" onPointerDown={event => event.preventDefault()} onClick={close} disabled={preventClose}>取消</Button>
+          <Button type="submit" disabled={disabled || unavailable || duplicate || !changed || (!note && !content)}>
+            {busy ? '保存中…' : unmatched || failure ? '再次保存备注' : '保存备注'}
           </Button>
         </DialogFooter>
       </form>

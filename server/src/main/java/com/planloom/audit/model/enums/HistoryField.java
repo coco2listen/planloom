@@ -61,6 +61,8 @@ public enum HistoryField {
     ESTIMATED_MINUTES("estimatedMinutes", FieldValueType.INTEGER),
     /** 对应 executionScope 修订。 */
     EXECUTION_SCOPE("executionScope", FieldValueType.TEXT),
+    /** 对应任务备注修订。 */
+    TASK_NOTE("taskNote", FieldValueType.TASK_NOTE),
     /** 对应 waitingFor 修订。 */
     WAITING_FOR("waitingFor", FieldValueType.TEXT),
     /** 对应 materials 修订。 */

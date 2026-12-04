@@ -1,4 +1,4 @@
-import { NotesSection } from '../../notes/components/NotesSection';
+import { DayNotesSection } from '../../dayreview/components/DayNotesSection';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
@@ -562,7 +562,7 @@ export function DayPlanPage({ date }: { date: string }) {
       <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
-    <NotesSection resource={{ businessDate: date, future: day.relation === 'FUTURE' }} />
+    <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} />
     {recovery && !forms.length && !commandPending && <DayRecoveryNotice recovery={recovery} resume={resumeRecovery} />}
     {runningTimer && runningOwnerDate && runningOwnerDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>

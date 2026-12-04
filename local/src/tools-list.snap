@@ -3089,7 +3089,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^[^\\x00]*$"
         }
       },
       "required": [
@@ -4000,8 +4000,7 @@
         "q": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 200,
-          "pattern": "\\S"
+          "maxLength": 200
         },
         "kind": {
           "type": "string",
@@ -4012,6 +4011,52 @@
           ]
         }
       },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "search_task_execution_facts",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^\\x00]*$"
+        },
+        "dateFrom": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "dateTo": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        }
+      },
+      "required": [
+        "taskId"
+      ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
     }
@@ -4091,6 +4136,7 @@
         "content": {
           "type": "string",
           "maxLength": 4000,
+          "pattern": "^[^\\x00]*$",
           "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
         }
       },
@@ -4869,7 +4915,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "pattern": "\\S"
+          "pattern": "^[^\\x00]*$"
         },
         "kind": {
           "type": "string",
@@ -4881,6 +4927,7 @@
         "content": {
           "type": "string",
           "maxLength": 4000,
+          "pattern": "^[^\\x00]*$",
           "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
         }
       },

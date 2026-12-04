@@ -3,6 +3,9 @@ package com.planloom.dayreview.controller;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
+import com.planloom.config.SecurityConfig;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import com.planloom.dayreview.model.dto.UpdateDayNoteDTO;
 import com.planloom.dayreview.model.enums.DayNoteKind;
 import com.planloom.dayreview.model.vo.DayNoteVO;
@@ -43,9 +46,12 @@ public class DayNoteController {
      * @return 该日期的备注
      */
     @McpTool("get_day_notes")
+    @Operation(summary = "读取业务日期备注",
+        description = "Read all current notes for this business date, including an unpublished date.")
     @GetMapping("/days/{businessDate}/notes")
     public Result<DayNotesVO> read(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
+
         return Result.success(notes.read(day));
     }
 
@@ -54,15 +60,20 @@ public class DayNoteController {
      *
      * @param day 业务日期
      * @param change 备注种类和正文
+     * @param request 用于判定调用渠道的请求
      * @return 该备注的保存结果
      * @throws BusinessException 未来业务日期填写事实或经验
      */
     @McpTool("update_day_note")
+    @Operation(summary = "保存业务日期备注",
+        description = "Replace one authorized note by kind. An empty or whitespace-only content clears it. Only DATE_REQUIREMENT may have new content on a future date.")
     @PutMapping("/days/{businessDate}/notes")
     public Result<DayNoteVO> update(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
-        @Valid @RequestBody UpdateDayNoteDTO change) {
-        return Result.success(notes.update(day, change));
+        @Valid @RequestBody UpdateDayNoteDTO change,
+        HttpServletRequest request) {
+
+        return Result.success(notes.update(day, change, SecurityConfig.isMcp(request)));
     }
 
     /**
@@ -73,8 +84,11 @@ public class DayNoteController {
      * @throws BusinessException 日期范围或正文条件无效
      */
     @McpTool("search_day_notes")
+    @Operation(summary = "查询跨日备注",
+        description = "Read matching notes in descending business-date order. Supply q or a business-date bound. The search has no implicit recent date window.")
     @GetMapping("/day-notes")
     public Result<DayNotesVO> search(@RequestParam MultiValueMap<String, String> query) {
+
         return Result.success(notes.search(date(query, "dateFrom"), date(query, "dateTo"),
             enumValue(query, "kind", DayNoteKind.class, null), scalar(query, "q")));
     }

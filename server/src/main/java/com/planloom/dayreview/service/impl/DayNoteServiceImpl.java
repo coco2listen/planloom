@@ -1,5 +1,6 @@
 package com.planloom.dayreview.service.impl;
 
+import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.dayreview.mapper.DayNoteMapper;
@@ -37,6 +38,7 @@ public class DayNoteServiceImpl implements DayNoteService {
 
     private final DayNoteMapper notes;
     private final BusinessDayService businessDays;
+    private final AuditService audit;
     private final Clock clock;
 
     @Override
@@ -66,18 +68,26 @@ public class DayNoteServiceImpl implements DayNoteService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change) {
+    public DayNoteVO update(LocalDate date, UpdateDayNoteDTO change, boolean mcp) {
         String label = dateLabel(date);
         Instant now = clock.instant();
-        if (change.content().isBlank()) {
-            notes.clear(label, change.kind());
-            return new DayNoteVO(date, change.kind(), null, null);
-        }
-        if (change.kind() != DayNoteKind.DATE_REQUIREMENT && date.isAfter(businessDays.currentDate(now))) {
+        boolean clear = change.content().isBlank();
+        if (!clear && change.kind() != DayNoteKind.DATE_REQUIREMENT && date.isAfter(businessDays.currentDate(now))) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.DATE_NOT_OPEN, "未来业务日期只可记指定日期需求");
         }
 
-        notes.save(new NoteRow(label, change.kind(), change.content(), now.toEpochMilli()));
+        if (clear) {
+            if (notes.clear(label, change.kind()) != 0) {
+                audit.operation("updateDayNote", mcp, now);
+            }
+            return new DayNoteVO(date, change.kind(), null, null);
+        }
+
+        NoteRow row = new NoteRow(label, change.kind(), change.content(), now.toEpochMilli());
+        if (notes.save(row) != 0) {
+            audit.operation("updateDayNote", mcp, now);
+            return view(row);
+        }
         return view(notes.list(label, label, change.kind(), null).getFirst());
     }
 

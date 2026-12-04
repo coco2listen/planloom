@@ -1,11 +1,14 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
+import com.planloom.common.exception.FieldValue.TaskNoteValue;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskNoteMapper;
 import com.planloom.task.mapper.TaskNoteMapper.NoteRow;
 import com.planloom.task.model.dto.UpdateTaskNoteDTO;
+import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.vo.TaskNoteVO;
 import com.planloom.task.model.vo.TaskNotesVO;
 import com.planloom.task.service.TaskNoteService;
@@ -13,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskNoteServiceImpl implements TaskNoteService {
     private final TaskMapper tasks;
     private final TaskNoteMapper notes;
+    private final AuditService audit;
     private final Clock clock;
 
     @Override
@@ -42,18 +47,32 @@ public class TaskNoteServiceImpl implements TaskNoteService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change) {
-        requireTask(taskId, true);
+    public TaskNoteVO update(long taskId, UpdateTaskNoteDTO change, boolean mcp) {
+        Task owner = requireTask(taskId, true);
         String stage = normalizedStage(change.stageName());
         String stageKey = stage == null ? "" : stage;
-        if (change.content().isBlank()) {
+        NoteRow previous = notes.list(taskId, stageKey).stream().filter(row -> row.kind() == change.kind())
+            .findFirst().orElse(null);
+        String before = previous == null ? null : previous.content();
+        String after = change.content().isBlank() ? null : change.content();
+        if (Objects.equals(before, after)) {
+            return previous == null ? new TaskNoteVO(Long.toString(taskId), stage, change.kind(), null, null)
+                : view(taskId, previous);
+        }
+
+        Instant now = clock.instant();
+        long operation = audit.operation("updateTaskNote", mcp, now);
+        audit.revision(operation, "TASK", taskId, owner.version(), "taskNote",
+            before == null ? null : new TaskNoteValue(stage, change.kind(), before),
+            after == null ? null : new TaskNoteValue(stage, change.kind(), after));
+
+        if (after == null) {
             notes.clear(taskId, stageKey, change.kind());
             return new TaskNoteVO(Long.toString(taskId), stage, change.kind(), null, null);
         }
-
-        notes.save(taskId, new NoteRow(stageKey, change.kind(), change.content(), clock.millis()));
-        return notes.list(taskId, stageKey).stream().filter(row -> row.kind() == change.kind())
-            .map(row -> view(taskId, row)).findFirst().orElseThrow();
+        NoteRow stored = new NoteRow(stageKey, change.kind(), after, now.toEpochMilli());
+        notes.save(taskId, stored);
+        return view(taskId, stored);
     }
 
     private static TaskNoteVO view(long taskId, NoteRow row) {
@@ -72,9 +91,10 @@ public class TaskNoteServiceImpl implements TaskNoteService {
         return stage;
     }
 
-    private void requireTask(long taskId, boolean write) {
-        if (tasks.selectActiveById(taskId) != null) {
-            return;
+    private Task requireTask(long taskId, boolean write) {
+        Task task = tasks.selectActiveById(taskId);
+        if (task != null) {
+            return task;
         }
         if (write && tasks.wasDeleted(taskId)) {
             throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已永久删除");

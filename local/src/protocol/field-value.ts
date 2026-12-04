@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { noteContent, stageText, taskNoteKind } from "./notes.js";
 import { date, reference, text, timeRange, timestamp } from "./primitives.js";
 
 const flag = z.boolean();
@@ -9,6 +10,10 @@ export const disposition = z.looseObject({
 
 export const fieldValue = z.discriminatedUnion("type", [
   z.looseObject({ type: z.literal("TEXT"), text }),
+  z.looseObject({
+    type: z.literal("TASK_NOTE"),
+    taskNote: z.object({ stageName: stageText.nullable(), kind: taskNoteKind, content: noteContent }),
+  }),
   z.looseObject({ type: z.literal("INTEGER"), integer: z.int() }),
   z.looseObject({ type: z.literal("BOOLEAN"), boolean: flag }),
   z.looseObject({ type: z.literal("DATE"), date }),

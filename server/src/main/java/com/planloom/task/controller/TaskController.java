@@ -26,6 +26,8 @@ import com.planloom.task.model.enums.TaskStatusFilter;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskCompletionPreviewVO;
 import com.planloom.task.model.vo.TaskCompletionResultVO;
@@ -179,6 +181,25 @@ public class TaskController {
     @GetMapping("/tasks/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId, HttpServletRequest request) {
         return Result.success(tasks.detail(taskId(taskId), SecurityConfig.isMcp(request)));
+    }
+
+    /**
+     * 查询候选任务的真实执行事实及有效备注。
+     *
+     * @param taskId 任务标识
+     * @param query 日期、字面文本及分页条件
+     * @return 匹配的执行载体
+     * @throws BusinessException 任务不存在或查询无效
+     */
+    @McpTool(value = "search_task_execution_facts", mcpOnly = true)
+    @Operation(summary = "查找候选任务的执行事实",
+        description = "Find actual execution records for one task, including records outside its seven recent execution dates. Supply q or a date bound. Filter by a literal substring of the title, effective note, or legacy execution position and issue, or by inclusive carrier business dates. Voided note text cannot match and is never returned. Continue with the same filters and the returned cursor.")
+    @GetMapping("/tasks/{taskId}/execution-facts")
+    public Result<TaskExecutionFactsPageVO> searchTaskExecutionFacts(
+        @PathVariable String taskId,
+        @Valid TaskExecutionFactSearchDTO query) {
+
+        return Result.success(tasks.searchExecutionFacts(taskId(taskId), query));
     }
 
     /**

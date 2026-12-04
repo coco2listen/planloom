@@ -1,4 +1,4 @@
-import { NotesSection } from '../../notes/components/NotesSection';
+import { DayNotesSection } from '../components/DayNotesSection';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
@@ -81,7 +81,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <NotesSection resource={{ businessDate: date }} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
+    <DayNotesSection businessDate={date} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
       badge="复盘"
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>

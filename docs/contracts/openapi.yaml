@@ -3809,7 +3809,7 @@ paths:
       description: Replace one authorized note by kind. An empty or whitespace-only content clears it. Only DATE_REQUIREMENT may have new content on a future date.
       x-mcp-tool: update_day_note
       security:
-      - {}
+      - csrfHeader: []
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
@@ -7051,7 +7051,7 @@ paths:
       description: Replace one authorized note by kind and exact stage name. Omit stageName for the task itself. An empty or whitespace-only content clears this note.
       x-mcp-tool: update_task_note
       security:
-      - {}
+      - csrfHeader: []
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
@@ -7102,6 +7102,57 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/execution-facts:
+    get:
+      tags: [task]
+      operationId: searchTaskExecutionFacts
+      summary: 查找候选任务的执行事实
+      description: Find actual execution records for one task, including records outside its seven recent execution dates. Supply q or a date bound. Filter by a literal substring of the title, effective note, or legacy execution position and issue, or by inclusive carrier business dates. Voided note text cannot match and is never returned. Continue with the same filters and the returned cursor.
+      x-mcp-tool: search_task_execution_facts
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: dateFrom
+        in: query
+        schema: { type: string, format: date }
+      - name: dateTo
+        in: query
+        schema: { type: string, format: date }
+      - name: q
+        in: query
+        schema: { type: string, minLength: 1, maxLength: 200 }
+      - $ref: '#/components/parameters/HistoryBefore'
+      - name: limit
+        in: query
+        description: Maximum number of execution records per page.
+        schema: { type: integer, minimum: 1, maximum: 30, default: 10 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskExecutionFactsPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/tasks/{taskId}/execution-history:
     get:
       tags:
@@ -16900,6 +16951,56 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskExecutionEntryVO'
+    TaskExecutionFactVO:
+      type: object
+      required: [businessDate, kind, id, title, executionStatus, actualSeconds, segments, executionPosition, issue, note, noteVoided]
+      properties:
+        businessDate:
+          type: string
+          format: date
+          description: Business date of the carrier.
+        kind:
+          type: string
+          enum: [PLAN_ITEM, UNPLANNED_ACTIVITY]
+        id:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        title:
+          type: string
+        executionStatus:
+          anyOf:
+          - $ref: '#/components/schemas/ExecutionStatus'
+          - type: 'null'
+        actualSeconds:
+          type: [integer, 'null']
+          minimum: 0
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionSegmentVO'
+        executionPosition:
+          type: [string, 'null']
+        issue:
+          type: [string, 'null']
+        note:
+          type: [string, 'null']
+        noteVoided:
+          type: boolean
+          description: A voided note is distinguished from an empty note, and its text is withheld.
+    TaskExecutionFactsPageVO:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskExecutionFactVO'
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matching execution records across all pages.
+        nextCursor:
+          type: [string, 'null']
     TaskExecutionHistoryPageVO:
       type: object
       required:
@@ -18664,6 +18765,19 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/TaskListVO'
+    TaskExecutionFactsPageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskExecutionFactsPageVO'
     TaskExecutionHistoryPageVOResult:
       type: object
       required:
@@ -20416,6 +20530,7 @@ components:
       - CREATE_INDEPENDENT_TASK
       - UPDATE_TASK
       - UPDATE_TASK_DETAILS
+      - UPDATE_TASK_NOTE
       - UPDATE_TASK_ATTRIBUTIONS
       - PAUSE_TASK
       - RESUME_TASK
@@ -20479,6 +20594,7 @@ components:
       - DUE_DATE
       - ESTIMATED_MINUTES
       - EXECUTION_SCOPE
+      - TASK_NOTE
       - WAITING_FOR
       - MATERIALS
       - STEPS
@@ -21118,7 +21234,7 @@ components:
     FieldValueType:
       type: string
       description: Kind of a typed field value. Module contract tickets append kinds.
-      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE, REFERENCE_LIST, DEPENDENCY_LIST, ROUTE, RULE_SCOPE, EVIDENCE, SCHEDULE_SLOTS, ATTRIBUTION_CORRECTION, REVIEW_PASS]
+      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE, REFERENCE_LIST, DEPENDENCY_LIST, ROUTE, RULE_SCOPE, EVIDENCE, SCHEDULE_SLOTS, ATTRIBUTION_CORRECTION, REVIEW_PASS, TASK_NOTE]
     FieldValue:
       type: object
       description: 'A typed field value for conflict reports and change history; exactly the block of its type is present and no other (ticket 15 Q28), enforced by the backend and contract acceptance tests. Never an untyped JSON value. References are PreviewRefVO, so a permanently deleted object shows name null and deleted true; no permanently deleted structured content is returned (ticket 51 Q19).'
@@ -21126,6 +21242,18 @@ components:
       properties:
         type:
           $ref: '#/components/schemas/FieldValueType'
+        taskNote:
+          type: object
+          required: [stageName, kind, content]
+          properties:
+            stageName:
+              type: [string, 'null']
+              maxLength: 200
+            kind:
+              $ref: '#/components/schemas/TaskNoteKind'
+            content:
+              type: string
+              maxLength: 4000
         text:
           type: string
         integer:

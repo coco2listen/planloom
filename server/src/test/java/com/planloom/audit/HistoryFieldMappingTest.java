@@ -42,6 +42,7 @@ class HistoryFieldMappingTest {
             DUE_DATE DATE
             ESTIMATED_MINUTES INTEGER
             EXECUTION_SCOPE TEXT
+            TASK_NOTE TASK_NOTE
             WAITING_FOR TEXT
             MATERIALS TEXT
             STEPS TEXT

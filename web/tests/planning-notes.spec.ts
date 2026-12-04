@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
+import { DatabaseSync } from 'node:sqlite'
 import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
-import { test } from './isolated-server'
+import { test, templateFromLegacy } from './isolated-server'
 
 test.use({ initialClock: '2026-10-08T14:00:00Z' })
 
@@ -79,6 +80,71 @@ test('跨日只读相关备注，复盘同时读出旧执行事实和当天备�
   }, null, 2) + '\n').toMatchSnapshot('planning-notes-day.json')
 })
 
+test('按候选任务查到最近七个有记录业务日之外的执行与有效备注', async ({ page, service }) => {
+  const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-10-08')
+  const activityTagId = (await data('GET', '/activity-tags?category=TASK')).items
+    .find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId
+  const taskId = await createTask({ name: '整理调研报告', activityTagId })
+  const otherTask = await createTask({ name: '另一份报告', activityTagId })
+  const early = '2026-10-09'
+  const range = (date: string) => ({
+    start: { local: date + 'T15:45' }, end: { local: date + 'T16:00' },
+  })
+  await data('PUT', '/schedule/template', templateFromLegacy(Array.from({ length: 7 }, (_, index) => ({
+    start: '04:00', end: '04:00', weekday: index + 1, fixedOccupied: false, activityTagId,
+  }))))
+  await data('POST', '/days/' + early + '/plan', {
+    items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range(early) }],
+  }, mcp)
+  await service.setClock(early + 'T14:00:00Z')
+  const item = (await data('GET', '/days/' + early)).items[0]
+  await data('PATCH', '/plan-items/' + item.planItemId + '/execution', {
+    baseVersion: item.execution.version, note: '发现原始凭证编号重复。',
+  })
+  async function activity(date: string, owner: string, name: string, note?: string, timed = true) {
+    return data('POST', '/days/' + date + '/unplanned-activities', {
+      taskId: owner, name, activityTagId, note, ...(timed ? { timeRange: range(date) } : {}),
+    })
+  }
+  await activity(early, taskId, '临时核对外部来源', '已保存原始凭证的扫描件。')
+  await activity(early, otherTask, '另一份报告的工作', '不相关的原始凭证。', false)
+  const voided = await activity(early, taskId, '临时确认算式', '已作废的专用词。', false)
+  await data('POST', '/unplanned-activities/' + voided.unplannedActivityId + '/note/void', { baseVersion: voided.version })
+  for (let day = 10; day <= 16; day++) {
+    const date = '2026-10-' + day
+    await service.setClock(date + 'T14:00:00Z')
+    await activity(date, taskId, '补录当天进度')
+  }
+
+  const path = '/tasks/' + taskId
+  const detail = await data('GET', path, undefined, mcp)
+  const first = await request('GET', path + '/execution-facts?q=原始凭证&limit=1', undefined, mcp)
+  const result = first.status === 200 ? await withGoalMcp(service.home, async call => {
+    const query = { taskId, q: '原始凭证', limit: 1 }
+    const firstPage = await call('search_task_execution_facts', query)
+    const nextPage = await call('search_task_execution_facts', { ...query, before: firstPage.nextCursor })
+    const dated = await call('search_task_execution_facts', { taskId, dateTo: early })
+    const excluded = await call('search_task_execution_facts', { taskId, q: '已作废的专用词' })
+    const summary = (page: Record<string, any>) => ({
+      total: page.total, more: !!page.nextCursor, items: page.items.map((item: Record<string, any>) =>
+        [item.businessDate, item.kind, item.title, item.note, item.noteVoided, item.actualSeconds,
+          item.segments.map(({ startedAt, endedAt }: { startedAt: string; endedAt: string }) =>
+            [new Date(startedAt).toISOString(), endedAt ? new Date(endedAt).toISOString() : null])]),
+    })
+    return { first: summary(firstPage), next: summary(nextPage), dated: summary(dated), excluded: summary(excluded),
+      cursorOnDifferentTask: (await request('GET', '/tasks/' + otherTask + '/execution-facts?' + new URLSearchParams({
+        q: '原始凭证', before: firstPage.nextCursor,
+      }), undefined, mcp)).body.code,
+      legacyChannel: (await request('GET', path + '/execution-history', undefined, mcp)).body.code,
+      searchChannel: (await request('GET', path + '/execution-facts?q=原始凭证')).body.code }
+  }) : null
+  expect(JSON.stringify({
+    first: first.status,
+    recent: detail.recentExecutionDays.map(({ businessDate }: { businessDate: string }) => businessDate),
+    separatelyNoted: (await data('GET', '/days/' + early + '/notes')).total, result,
+  }, null, 2) + '\n').toMatchSnapshot('planning-notes-execution-facts.json')
+})
+
 test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正文核实', async ({ page, service }, info) => {
   const { createTask } = await goalTestSession(page, service, '2026-10-08')
   const taskId = await createTask({ name: '浏览器续写报告' })
@@ -113,9 +179,46 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   const original = await existing.getByLabel('备注正文').inputValue()
   const revised = original + '\n继续补核上季度样本。'
   await existing.getByLabel('备注正文').fill(revised)
-  await existing.getByRole('button', { name: '保存备注', exact: true }).click()
+  let automaticAttempts = 0
+  let invalidRead = false
+  await page.route(service.url + '/api/tasks/' + taskId + '/notes', async route => {
+    if (route.request().method() === 'GET' && automaticAttempts === 1 && !invalidRead) {
+      invalidRead = true
+      return route.fulfill({ json: { code: 'SUCCESS', message: '成功', data: {
+        items: [{ taskId: '1', stageName: '核对数据', kind: 'FACT', content: revised, updatedAt: '2026-10-08T14:00:00Z' }], total: 1,
+      } } })
+    }
+    if (route.request().method() !== 'PUT') return route.continue()
+    automaticAttempts++
+    if (automaticAttempts > 1) return route.continue()
+    const invalid = {
+      code: 'SUCCESS', message: '成功',
+      data: { taskId: '1', stageName: '核对数据', kind: 'FACT', content: revised, updatedAt: '2026-10-08T14:00:00Z' },
+    }
+    await route.fulfill({ json: invalid })
+  })
+  await existing.getByLabel('备注正文').press('Tab')
+  await existing.getByText('暂时无法核实当前备注。').waitFor({ timeout: 5000 })
+  await page.keyboard.press('Escape')
+  await existing.getByRole('button', { name: '重新读取' }).click()
+  await existing.getByText('当前备注与本次输入不同。').waitFor({ timeout: 5000 })
+  await page.keyboard.press('Escape')
+  const automaticDraft = await existing.getByLabel('备注正文').inputValue()
+  await existing.getByRole('button', { name: '再次保存备注' }).click()
   await taskNotes.getByText('继续补核上季度样本。', { exact: false }).waitFor()
+  await existing.waitFor({ state: 'hidden' })
+  await page.unroute(service.url + '/api/tasks/' + taskId + '/notes')
   const toolTask = await withGoalMcp(service.home, call => call('list_task_notes', { taskId, stageName: '核对数据' }))
+
+  const nbsp = '\u00a0'
+  await withGoalMcp(service.home, call => call('update_task_note', { taskId, kind: 'EXPERIENCE', content: nbsp }))
+  await page.reload()
+  await page.getByRole('button', { name: '编辑 任务 参考经验' }).click()
+  const legacyNote = page.getByRole('dialog', { name: '编辑任务备注', exact: true })
+  const legacyText = await legacyNote.getByLabel('备注正文').inputValue()
+  await legacyNote.getByLabel('备注正文').press('Tab')
+  await legacyNote.getByRole('button', { name: '取消', exact: true }).click()
+  const stillStored = await withGoalMcp(service.home, call => call('list_task_notes', { taskId }))
 
   const date = '2026-10-08'
   await page.goto(service.url + '/day/' + date)
@@ -129,12 +232,19 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   await page.getByRole('link', { name: '查看复盘', exact: true }).click()
   const reviewNote = page.getByText('下午留出时间核对问卷。', { exact: true })
   await reviewNote.waitFor()
+  await page.getByRole('button', { name: '编辑 当日 指定日期需求' }).click()
+  const existingDay = page.getByRole('dialog', { name: '编辑每日备注' })
+  await existingDay.getByLabel('备注正文').fill('下午核对问卷并留出复查时间。')
+  await existingDay.getByLabel('备注正文').press('Tab')
+  const updatedDay = page.getByText('下午核对问卷并留出复查时间。', { exact: true })
+  await updatedDay.waitFor({ timeout: 5000 })
   const reviewOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   const toolDay = await withGoalMcp(service.home, call => call('get_day_review', { businessDate: date }))
   expect(JSON.stringify({
     overflow: [dialogOverflow, taskOverflow, dayOverflow, reviewOverflow],
-    sent, retained, original, stage: toolTask.items.map(({ stageName, content }: { stageName: string; content: string }) => [stageName, content]),
-    daily: [await reviewNote.textContent(), toolDay.dayNotes[0].kind, toolDay.dayNotes[0].content],
+    sent, retained, original, automaticAttempts, invalidRead, automaticDraft, stage: toolTask.items.map(({ stageName, content }: { stageName: string; content: string }) => [stageName, content]),
+    legacyNonBreakingSpaces: [legacyText, stillStored.items.find((item: Record<string, any>) => item.kind === 'EXPERIENCE').content],
+    daily: [await updatedDay.textContent(), toolDay.dayNotes[0].kind, toolDay.dayNotes[0].content],
   }, null, 2) + '\n').toMatchSnapshot('planning-notes-browser.json')
 })
 
@@ -142,11 +252,24 @@ test('永久删除任务前重新核对新增备注，删除不影响当日备�
   const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-10-08')
   const taskId = await createTask({ name: '待删除的报告草稿' })
   const path = '/tasks/' + taskId
-  const note = { kind: 'FACT', content: '报告草稿暂存。' }
+  const note = { kind: 'FACT', stageName: '复核阶段', content: '报告草稿暂存。' }
   const dailyPath = '/days/2026-10-08/notes'
   await data('PUT', dailyPath, { kind: 'FACT', content: '上午已梳理其他材料。' })
   const before = await data('POST', path + '/deletion-preview')
-  await data('PUT', path + '/notes', note, mcp)
+  const completionBefore = await data('POST', path + '/complete/preview', { baseVersion: 0 })
+  await withGoalMcp(service.home, call => call('update_task_note', { taskId, ...note }))
+  await data('PUT', path + '/notes', { ...note, content: '草稿已移到独立目录。' })
+  await data('PUT', path + '/notes', { ...note, content: '草稿已移到独立目录。' })
+  const detail = await data('GET', path)
+  const completionAfter = await data('POST', path + '/complete/preview', { baseVersion: 0 })
+  const history = await data('GET', '/history/TASK/' + taskId)
+  const revisionHistory = history.items.filter((entry: Record<string, any>) => entry.operationType === 'UPDATE_TASK_NOTE')
+    .map((entry: Record<string, any>) => [entry.channel, entry.changes[0].field,
+      entry.changes[0].oldValue?.taskNote ?? null, entry.changes[0].newValue?.taskNote ?? null])
+  using db = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  const revisions = () => db.prepare("SELECT entity_version FROM field_revision WHERE entity_id = ? AND field_name = 'taskNote' ORDER BY id").all(BigInt(taskId))
+    .map(row => row.entity_version)
+  const revisionsBeforeDeletion = revisions()
   const after = await data('POST', path + '/deletion-preview')
   const deleteTask = (previewBasis: string) => request('DELETE', path + '?' + new URLSearchParams({ baseVersion: '0', previewBasis }))
   const stale = await deleteTask(before.previewBasis)
@@ -156,14 +279,21 @@ test('永久删除任务前重新核对新增备注，删除不影响当日备�
   expect(JSON.stringify({ preview: [before.noteCount ?? null, after.noteCount ?? null],
     stale: [stale.status, stale.body.code], current: current?.status ?? null, gone: [inactive.status, inactive.body.code],
     daily: day.items.map(({ content }: { content: string }) => content),
+    version: detail.task.version, completionBasisPreserved: completionBefore.previewBasis === completionAfter.previewBasis,
+    revisionHistory, revisionsBeforeDeletion, remainingRevisions: revisions(),
+    operations: db.prepare("SELECT operation_type, channel FROM operation_record WHERE operation_type IN ('UPDATE_TASK_NOTE', 'UPDATE_DAY_NOTE') ORDER BY id").all()
+      .map(({ operation_type, channel }) => [operation_type, channel]),
   }, null, 2) + '\n').toMatchSnapshot('planning-notes-delete.json')
 })
 
 test.describe('备注迁移', () => {
-  test.use({ initialJar: process.env.PLANLOOM_TEST_PRE_NOTES_JAR })
+  const preNotesJar = process.env.PLANLOOM_TEST_PRE_NOTES_JAR
+  test.skip(!preNotesJar, '升级测试需要 PLANLOOM_TEST_PRE_NOTES_JAR 指向 V23 包')
+  test.use({ initialJar: preNotesJar })
   test('重启升级后仍能读到原任务说明和执行备注', async ({ page, service }) => {
-    const { createTask, data } = await goalTestSession(page, service, '2026-10-08')
+    const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-10-08')
     const taskId = await createTask({ name: '存量报告', description: '沿用原任务说明。' })
+    const oldEndpoint = await request('GET', '/tasks/' + taskId + '/notes', undefined, mcp)
     const { items: tags } = await data('GET', '/activity-tags?category=TASK')
     const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId
     const early = '2026-10-08'
@@ -181,6 +311,6 @@ test.describe('备注迁移', () => {
       return { original: [before.task.description, day.unplannedActivities[0].note.text],
         before: [notes.total, day.dayNotes ?? null], after: after.items[0].content }
     })
-    expect(JSON.stringify(upgraded, null, 2) + '\n').toMatchSnapshot('planning-notes-upgrade.json')
+    expect(JSON.stringify({ oldEndpoint: oldEndpoint.status, ...upgraded }, null, 2) + '\n').toMatchSnapshot('planning-notes-upgrade.json')
   })
 })

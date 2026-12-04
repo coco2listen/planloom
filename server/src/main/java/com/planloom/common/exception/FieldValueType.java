@@ -40,5 +40,7 @@ public enum FieldValueType {
     /** 历史归属更正。 */
     ATTRIBUTION_CORRECTION,
     /** 复习达标事实。 */
-    REVIEW_PASS
+    REVIEW_PASS,
+    /** 任务或具名内部阶段的备注。 */
+    TASK_NOTE
 }

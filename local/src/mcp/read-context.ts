@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { disposition, fieldValue } from "../protocol/field-value.js";
 import { statsDimension as dimension, statsPeriod as period, statsResponse } from "../protocol/stats.js";
-import { dayNote } from "./notes.js";
+import { dayNote } from "../protocol/notes.js";
 import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
 import { date, id, queryPath, reference, text, timestamp, version } from "./schemas.js";
