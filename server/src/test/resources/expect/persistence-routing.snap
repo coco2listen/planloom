@@ -1,5 +1,6 @@
 pool.max=1
 read.foreign_keys=1
+read.query_only=0
 write.foreign_keys=1
 write.wal=1
 write.busy_timeout=1500

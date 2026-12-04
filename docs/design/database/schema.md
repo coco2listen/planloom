@@ -29,7 +29,7 @@
 4. **版本与审计列**：可变实体带 `version INTEGER NOT NULL DEFAULT 0`，配合 `@Version` 与 `OptimisticLockerInnerInterceptor`，实体字段初始化为 0；`created_at`、`updated_at` 由 `MetaObjectHandler` 填充。
 5. **外键**：全部显式 `ON DELETE RESTRICT`，不使用 `CASCADE`；合法删除范围由 Service 在同一写事务中显式执行。跨表的业务日期、目标、阶段一致性用复合外键表达（父表声明 `UNIQUE (id, business_date)` 等）。
 6. **不使用 `@TableLogic`**：作废是业务状态（`voided_at`），普通清除用 `cleared_at` 等标记，永久删除是物理删除并写 `deletion_record`。
-7. **连接与事务**：运行期统一经单一 HikariCP 业务连接池访问，最多一个连接。Spring 管理 SQLite `DEFERRED` 事务，业务连接与 Flyway 数据源均启用 WAL、外键和 `busy_timeout`。初始化与迁移可用独立连接。Service 与 Mapper 禁止手工开启事务。见 [ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)。
+7. **连接与事务**：运行期统一经单一 HikariCP 业务连接池访问，最多一个连接。Spring 管理 SQLite `DEFERRED` 事务，业务连接与 Flyway 数据源均启用 WAL、外键和 `busy_timeout`。Spring 的 `readOnly` 表达事务意图，业务连接仍可写入。提交失败时 Spring 尝试回滚。初始化与迁移可用独立连接。Service 与 Mapper 禁止手工开启事务。见 [ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)。
 8. **约束违例翻译**：经 Spring + MyBatis 后为 `UncategorizedSQLException`；业务错误翻译沿 cause 链找到 `SQLiteException`，按 `getResultCode()`（`SQLITE_CONSTRAINT_TRIGGER`/`UNIQUE`/`FOREIGNKEY`/`CHECK`）与消息标记（如 `SEGMENT_OVERLAP`）映射。数据库约束是兜底，正常路径由 Service 预检返回业务错误与冲突详情。
 9. **命名与归属**：表名单数 snake_case，不加模块前缀；表归属的模块与 [代码结构与复用规范](../../engineering/code-structure.md) 第 2 节的模块清单（即 OpenAPI tag）一致。
 

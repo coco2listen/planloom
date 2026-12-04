@@ -436,6 +436,61 @@ class PlanningSpaceStartupTest {
     }
 
     @Test
+    void restoresBackupAfterCandidatePreparationFails() throws Exception {
+        Path home = home();
+        Path workspace = Files.createDirectory(home.resolve("restore-upgrade"));
+        int port = config(home, workspace);
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-22T01:00:00Z"}
+            """);
+        Path original = home.resolve("legacy-v19.db");
+        migrate(original, "19");
+        seedLegacyFormalPlan(original);
+        Path database = Files.copy(original, workspace.resolve(DATABASE));
+        UUID id = UUID.randomUUID();
+        Files.writeString(home.resolve("workspace-staging.json"),
+            JsonMapper.shared().writeValueAsString(new StagingFixture(workspace.toString(), fileKey(workspace), id)));
+        Path stage = Files.createDirectory(workspace.resolve(".planloom-workspace-" + id));
+        Path candidate = Files.createDirectory(stage.resolve("candidate"));
+        Files.writeString(candidate.resolve("interrupted"), "上次中断的候选");
+        // 候选目录不可清理，但仍允许在同一暂存目录完成旧库备份。
+        Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("r-x------"));
+        List<String> observed = new ArrayList<>();
+        Path backup;
+        try (Session running = start(home, port)) {
+            JsonNode state = running.data(running.request(get(SPACE)));
+            backup = Path.of(state.path("backupPath").asString());
+            observed.add(running.status() + " " + state.path("reason").asString());
+            observed.add("原库字节未变: " + (Files.mismatch(database, original) == -1));
+            observed.add("备份版本与完整性: " + migrationVersions(backup) + "/" + query(backup, "PRAGMA integrity_check"));
+        } finally {
+            Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("rwx------"));
+        }
+        Files.move(database, home.resolve("interrupted-v19.db"));
+        Files.copy(backup, database);
+        try (Session running = start(home, port)) {
+            observed.add("恢复: " + running.status());
+            observeLegacyDay(running, "/api/days/2026-11-20", observed);
+            observed.add("恢复后读写: " + running.createAndReadTask("备份恢复后创建"));
+        }
+        observed.add("恢复目录: " + workspaceListing(workspace));
+        assertThat(String.join("\n", observed)).isEqualTo("""
+            200 DEGRADED 规划空间数据库升级失败
+            原库字节未变: true
+            备份版本与完整性: 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19/ok
+            恢复: 200 UP
+            日视图: 200/2026-11-20/2026-11-20T10:00:00Z/2
+            当前项: 21/true/COMPLETED/2026-11-20T13:00:00Z
+            执行时段: 3600 秒/81
+            未发布的日期: 0/0
+            版本: 2/PLAN_EDIT/WEB [21=null]
+            版本: 1/PUBLISHED_FROM_DRAFT/WEB/true/true [20="先做准备", 21=null]
+            恢复后读写: 201/备份恢复后创建
+            恢复目录: [planloom.db]
+            """.strip());
+    }
+
+    @Test
     void rollsBackDraftRetirementWhenForeignKeyCheckFails() throws Exception {
         Path home = home();
         Path workspace = Files.createDirectory(home.resolve("broken-draft-retirement"));
