@@ -278,6 +278,8 @@ function GoalPendingChangeImpact({ change, phases, milestones }: {
             <p>关联目标 · {edit.affectedGoals.map(goal => goal.name ?? '已删除的目标').join('、')}</p>
             {edit.dependentTasks.length > 0 && <p>保留依赖此任务的后项 · {edit.dependentTasks.map(task => task.name
               ?? '已删除的任务').join('、')}</p>}
+            {!!edit.blockedDescendants?.length && <p>因祖先取消而无法排程的待办后代 · {edit.blockedDescendants
+              .map(task => task.name ?? '已删除的任务').join('、')}</p>}
           </li>)}
         </ul>}
         {successorImpacts.map(impact => <p key={impact.phase.id}>{impact.phase.name}

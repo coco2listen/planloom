@@ -9,7 +9,6 @@ import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
-import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
@@ -60,15 +59,6 @@ public interface TaskService {
      * @return 每个任务一个条目
      */
     public TaskListVO list(TaskListQueryDTO query);
-
-    /**
-     * 读取任务详情及同一时刻的业务关系。
-     *
-     * @param id 任务标识
-     * @param mcp 是否为 MCP 渠道
-     * @return 任务详情
-     */
-    public TaskDetailVO detail(long id, boolean mcp);
 
     /**
      * 按业务日期倒序分页读取完整的任务执行记录。

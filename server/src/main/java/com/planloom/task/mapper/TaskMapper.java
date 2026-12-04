@@ -158,6 +158,23 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> subtree(long taskId);
 
     /**
+     * 从指定任务的子任务向下读取尚未受中间祖先阻断的待办后代。
+     *
+     * @param taskId 任务标识
+     * @return 按标识排序的待办后代
+     */
+    List<TaskReferenceRow> todoDescendantsWithoutBlockedBranch(long taskId);
+
+    /**
+     * 任务标识及当前名称。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record TaskReferenceRow(long id, String name) {
+    }
+
+    /**
      * 批量读取多个根任务及其现存后代。
      *
      * @param rootIds JSON 数组形式的根任务标识

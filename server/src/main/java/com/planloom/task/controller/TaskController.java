@@ -35,6 +35,7 @@ import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import com.planloom.task.service.TaskAttributionCorrectionService;
+import com.planloom.task.service.TaskDetailService;
 import com.planloom.task.service.TaskService;
 import com.planloom.task.service.TaskCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -89,6 +90,7 @@ public class TaskController {
     private static final String STATUS = "status";
 
     private final TaskService tasks;
+    private final TaskDetailService details;
     private final TaskAttributionCorrectionService attributionCorrections;
     private final TaskCompletionService completion;
 
@@ -181,7 +183,7 @@ public class TaskController {
     @Operation(summary = "读取任务详情页聚合数据")
     @GetMapping("/tasks/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId, HttpServletRequest request) {
-        return Result.success(tasks.detail(taskId(taskId), SecurityConfig.isMcp(request)));
+        return Result.success(details.detail(taskId(taskId), SecurityConfig.isMcp(request)));
     }
 
     /**

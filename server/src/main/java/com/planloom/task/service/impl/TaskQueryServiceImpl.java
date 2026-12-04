@@ -318,10 +318,9 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     private SchedulingFacts scheduling(List<Task> path) {
         Task task = path.getFirst();
         boolean blockedAncestor = path.stream().skip(1)
-            .anyMatch(row -> row.status() == TaskStatus.PAUSED || row.status() == TaskStatus.CANCELLED);
+            .anyMatch(TaskQueryServiceImpl::blocksDescendant);
         HierarchyRow hierarchy = new HierarchyRow(task.id(), path.getLast().id(), blockedAncestor);
-        List<TaskGoalLink> attributions = links.selectList(Wrappers.<TaskGoalLink>query()
-            .eq("task_id", hierarchy.rootId()).orderByAsc("id"));
+        List<TaskGoalLink> attributions = currentLinks(hierarchy.rootId());
         References refs = goalReferences.references(ids(attributions, TaskGoalLink::goalId),
             ids(attributions, TaskGoalLink::phaseId), ids(attributions, TaskGoalLink::milestoneId));
         List<DependencyRow> related = tasks.related(task.id(), false);
@@ -331,6 +330,37 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             attributions.stream().map(link -> detailAttribution(link, refs)).toList(), predecessors,
             related.stream().filter(row -> !row.predecessor())
                 .map(row -> new SuccessorVO(ref(RefTargetType.TASK, row.id(), row.name()), row.status())).toList());
+    }
+
+    @Override
+    public RouteTaskFacts routeTask(long taskId, boolean cancellation) {
+        List<Task> path = requirePath(taskId);
+        Task task = path.getFirst();
+        Task root = path.getLast();
+        Task parent = path.size() > 1 ? path.get(1) : null;
+        List<TaskGoalLink> attributions = currentLinks(root.id());
+        Map<Long, PreviewRefVO> goals = goalReferences.previewReferences(ids(attributions, TaskGoalLink::goalId));
+        List<PreviewRefVO> affectedGoals = attributions.stream().map(link -> goals.get(link.goalId())).toList();
+        List<PreviewRefVO> dependentTasks = cancellation ? tasks.related(taskId, false).stream()
+            .filter(row -> !row.predecessor()).map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
+            : List.of();
+        List<PreviewRefVO> blockedDescendants = cancellation
+            && path.stream().noneMatch(TaskQueryServiceImpl::blocksDescendant)
+                ? tasks.todoDescendantsWithoutBlockedBranch(taskId).stream()
+                    .map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
+                : List.of();
+        boolean cancellable = task.archivedAt() == null && TaskAction.CANCEL.transitionFrom(task.status()) != null;
+        return new RouteTaskFacts(taskRef(task), taskRef(parent), task.version(), root.id(), root.version(),
+            cancellable, task.executionScope(), task.completionCriteria(), affectedGoals, dependentTasks,
+            blockedDescendants);
+    }
+
+    private List<TaskGoalLink> currentLinks(long rootId) {
+        return links.selectList(Wrappers.<TaskGoalLink>query().eq("task_id", rootId).orderByAsc("id"));
+    }
+
+    private static boolean blocksDescendant(Task task) {
+        return task.status() == TaskStatus.PAUSED || task.status() == TaskStatus.CANCELLED;
     }
 
     @Override

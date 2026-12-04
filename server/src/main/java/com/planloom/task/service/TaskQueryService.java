@@ -95,6 +95,27 @@ public interface TaskQueryService {
     public Map<Long, PlanTaskFacts> historicalPlanFacts(Set<Long> taskIds);
 
     /**
+     * 在调用方事务中读取路线审批所需的当前任务、继承归属和取消影响。
+     *
+     * @param taskId 任务标识
+     * @param cancellation 是否读取取消影响
+     * @return 路线审批所需的任务事实
+     * @throws com.planloom.common.exception.BusinessException 任务不存在
+     */
+    public RouteTaskFacts routeTask(long taskId, boolean cancellation);
+
+    /**
+     * 与路线审批有关的任务版本、范围、归属和取消影响。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    record RouteTaskFacts(PreviewRefVO task, PreviewRefVO parent, long version, long rootId, long rootVersion,
+        boolean cancellable, String executionScope, String completionCriteria, List<PreviewRefVO> affectedGoals,
+        List<PreviewRefVO> dependentTasks, List<PreviewRefVO> blockedDescendants) {
+    }
+
+    /**
      * 批量读取目标当前归属的待办任务和未满足的直接前置。
      *
      * @param goalIds 目标标识

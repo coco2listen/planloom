@@ -38,6 +38,7 @@ import com.planloom.goal.model.vo.RouteChangePreviewVO.Kind;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.ProposalVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.RouteEditPreviewVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.RoutePhaseVO;
+import com.planloom.goal.model.vo.RouteChangePreviewVO.RouteTaskEditVO;
 import com.planloom.goal.model.vo.RouteChangePreviewVO.SuccessorImpactVO;
 import com.planloom.pendingchange.model.enums.PendingChangeType;
 import com.planloom.pendingchange.service.PendingChangeExecutor;
@@ -188,7 +189,18 @@ public class GoalRouteExecutor implements PendingChangeExecutor<GoalRouteExecuto
             basisFacts.add(taskChanges.previews().stream().map(edit -> List.of(edit.kind(), edit.task().id(),
                 edit.affectedGoals().stream().map(PreviewRefVO::id).toList(),
                 edit.dependentTasks().stream().map(PreviewRefVO::id).toList())).toList());
-            taskChanges.previews().forEach(edit -> affectedTasks.add(GoalChangeSupport.id(edit.task().id())));
+            List<List<Object>> descendantFacts = new ArrayList<>();
+            for (RouteTaskEditVO edit : taskChanges.previews()) {
+                affectedTasks.add(GoalChangeSupport.id(edit.task().id()));
+                if (!edit.blockedDescendants().isEmpty()) {
+                    List<String> descendants = edit.blockedDescendants().stream().map(PreviewRefVO::id).toList();
+                    descendants.forEach(id -> affectedTasks.add(GoalChangeSupport.id(id)));
+                    descendantFacts.add(List.of(edit.task().id(), descendants));
+                }
+            }
+            if (!descendantFacts.isEmpty()) {
+                basisFacts.add(descendantFacts);
+            }
         }
         String basis = audit.previewBasis(type().name(), basisFacts);
         ProposalVO preview = new ProposalVO(new RouteChangePreviewVO(basis, edits, successors, resulting,

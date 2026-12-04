@@ -1,6 +1,5 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.pendingchange.service.PendingChangeService;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.FieldValue;
@@ -14,7 +13,6 @@ import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.enums.TaskField;
-import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
@@ -103,7 +101,6 @@ public class TaskServiceImpl implements TaskService {
     private final TaskGoalPeriodMapper periods;
     private final TaskGraphService graph;
     private final TaskQueryService queries;
-    private final PendingChangeService pending;
     private final GoalAttributionService goals;
     private final ScheduleService schedule;
     private final AuditService audit;
@@ -189,12 +186,6 @@ public class TaskServiceImpl implements TaskService {
     @Override
     public TaskListVO list(TaskListQueryDTO query) {
         return queries.list(query);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public TaskDetailVO detail(long id, boolean mcp) {
-        return queries.detail(id, mcp, pending.forTask(id, mcp));
     }
 
     @Override
@@ -308,8 +299,9 @@ public class TaskServiceImpl implements TaskService {
         edits.requireSubmitted();
         return operation -> {
             if (edits.changed()) {
-                long version = writeDetails(task, fields, now);
-                edits.revise(audit, operation, TASK, task.id(), version);
+                Task current = requireTask(taskId);
+                long version = writeDetails(current, fields, now);
+                edits.revise(audit, operation, TASK, taskId, version);
             }
         };
     }
@@ -318,7 +310,7 @@ public class TaskServiceImpl implements TaskService {
     public LongConsumer prepareRouteCancellation(long taskId, Instant now) {
         Task task = requireTask(taskId);
         TaskStatus next = requireTransition(task, TaskAction.CANCEL);
-        return operation -> writeStatus(task, next, operation, now);
+        return operation -> writeStatus(requireTask(taskId), next, operation, now);
     }
 
     private static TaskStatus requireTransition(Task task, TaskAction action) {

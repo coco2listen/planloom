@@ -117,12 +117,19 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
     public record RouteTaskEditVO(Kind kind, PreviewRefVO task, @JsonSetter(nulls = Nulls.SET) PreviewRefVO parent,
         List<PreviewRefVO> affectedGoals, List<PreviewRefVO> dependentTasks,
         @JsonSetter(nulls = Nulls.SET) String scopeBefore, @JsonSetter(nulls = Nulls.SET) String scopeAfter,
-        @JsonSetter(nulls = Nulls.SET) String criteriaBefore, @JsonSetter(nulls = Nulls.SET) String criteriaAfter) {
+        @JsonSetter(nulls = Nulls.SET) String criteriaBefore, @JsonSetter(nulls = Nulls.SET) String criteriaAfter,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.SET) List<
+            PreviewRefVO> blockedDescendants) {
+
+        public RouteTaskEditVO {
+            blockedDescendants = blockedDescendants == null ? List.of() : List.copyOf(blockedDescendants);
+        }
 
         private RouteTaskEditVO mapRefs(UnaryOperator<PreviewRefVO> transform) {
             return new RouteTaskEditVO(kind, transform.apply(task), RouteEditPreviewVO.optional(parent, transform),
                 affectedGoals.stream().map(transform).toList(), dependentTasks.stream().map(transform).toList(),
-                scopeBefore, scopeAfter, criteriaBefore, criteriaAfter);
+                scopeBefore, scopeAfter, criteriaBefore, criteriaAfter,
+                blockedDescendants.stream().map(transform).toList());
         }
     }
 

@@ -56,7 +56,11 @@ public class GoalEditController {
     private final GoalChangeService changes;
 
     @McpTool(value = "change_goal_route", mcpOnly = true)
-    @Operation(summary = "提议重大路线变更")
+    @Operation(summary = "提议重大路线变更",
+        description = "MCP only; creates a ROUTE_CHANGE pending change for atomic stage and task edits. "
+            + "Web confirmation rechecks versions and effects against the final graph. "
+            + "Duplicate or conflicting edits are refused. Task history and existing attributions are retained. "
+            + "Cancellation previews include TODO descendants newly blocked by their ancestor.")
     @PostMapping("/goals/{goalId}/route-changes")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<PendingChangeVO> changeGoalRoute(

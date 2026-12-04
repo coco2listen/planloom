@@ -268,3 +268,148 @@ test.describe('升级后接续既有阶段提议', () => {
       .toMatchSnapshot('local-planning-legacy-proposal.json')
   })
 })
+
+test('同一审批移动里程碑并修改关联任务，各自推进版本且失败整组回滚', async ({ page, service }) => {
+  const { createGoal, createTask, data, request } = await goalTestSession(page, service)
+  const { goal: { goal }, idMappings } = await createGoal({
+    name: '发布报告',
+    phases: [{ clientRef: 'draft', name: '撰写' }, { clientRef: 'publish', name: '发布' }],
+    milestones: [{ clientRef: 'proof', name: '确认稿', phaseRef: 'draft' }],
+  })
+  const other = (await createGoal({ name: '内部汇报' })).goal.goal
+  const id = (ref: string) => idMappings.find((item: { clientRef: string }) => item.clientRef === ref).id
+  const attributions = [
+    { goalId: goal.goalId, phaseId: id('draft'), milestoneId: id('proof') }, { goalId: other.goalId },
+  ]
+  const revised = await createTask({ name: '正文', executionScope: '草拟正文', attributions })
+  const cancelled = await createTask({ name: '备份材料', attributions })
+  const activityTagId = (await data('GET', '/activity-tags')).items
+    .find(({ builtinCode }: { builtinCode: string }) => builtinCode === 'STUDY').activityTagId
+  await service.setClock('2026-11-19T05:00:00Z')
+  await data('POST', '/days/2026-11-19/unplanned-activities', {
+    name: '撰写报告', taskId: revised, activityTagId,
+    timeRange: { start: { local: '2026-11-19T12:10' }, end: { local: '2026-11-19T12:30' } },
+  })
+  const proposed = await withGoalMcp(service.home, call => call('change_goal_route', {
+    goalId: goal.goalId, baseVersion: goal.version,
+    edits: [
+      { kind: 'MOVE_MILESTONE', moveMilestone: { milestoneId: id('proof'), phase: { phaseId: id('publish') } } },
+      { kind: 'UPDATE_TASK_SCOPE', updateTaskScope: { taskId: revised, baseVersion: 0, executionScope: '只改结论' } },
+      { kind: 'CANCEL_TASK', cancelTask: { taskId: cancelled, baseVersion: 0 } },
+    ],
+  }))
+  const path = '/pending-changes/' + proposed.pendingChange.pendingChangeId
+  using sqlite = new DatabaseSync((await service.readWorkspace()).database.path)
+  async function observe() {
+    const statsPath = '/stats?period=DAY&anchor=2026-11-19&dimension=GOAL&filter='
+    const [change, report, draft, backup, history, ownGoal, otherGoal, ownStats, otherStats] = await Promise.all([
+      data('GET', path), data('GET', '/goals/' + goal.goalId),
+      data('GET', '/tasks/' + revised), data('GET', '/tasks/' + cancelled),
+      data('GET', '/history/TASK/' + revised), data('GET', '/history/GOAL/' + goal.goalId),
+      data('GET', '/history/GOAL/' + other.goalId),
+      data('GET', statsPath + goal.goalId), data('GET', statsPath + other.goalId),
+    ])
+    const taskState = (detail: typeof draft) => ({
+      version: detail.task.version, scope: detail.task.executionScope, status: detail.task.status,
+      attributions: detail.attributions.map(({ goal, phase }: { goal: { name: string }; phase: { name: string } | null }) =>
+        [goal.name, phase?.name ?? null]).sort((left: string[], right: string[]) => left[0].localeCompare(right[0], 'zh')),
+    })
+    const confirmed = (history: { items: Array<{ viaPendingChange?: { pendingChangeId: string }; channel: string;
+      changes: Array<{ field: string }> }> }) => history.items.filter(item =>
+      item.viaPendingChange?.pendingChangeId === change.pendingChangeId)
+      .map(item => [item.channel, item.changes.map(({ field }) => field).sort()])
+    const revisions = (taskId: string) => sqlite.prepare(`SELECT entity_version, field_name FROM field_revision
+      WHERE entity_type = 'TASK' AND entity_id = ? AND entity_version > 0 ORDER BY field_name`).all(taskId)
+    return { status: change.status, stage: report.phases.find((phase: { phaseId: string }) =>
+      phase.phaseId === report.milestones[0].phaseId).name, draft: taskState(draft), backup: taskState(backup),
+      historicalExecution: [draft.investment.ownActualSeconds, ownStats.measures.totalActualSeconds,
+        otherStats.measures.totalActualSeconds],
+      audit: [confirmed(history), confirmed(ownGoal), confirmed(otherGoal)],
+      revisions: [revisions(revised), revisions(cancelled)] }
+  }
+  sqlite.exec(`CREATE TRIGGER interrupt_mixed_route BEFORE UPDATE OF status ON task
+    WHEN OLD.name = '备份材料' AND NEW.status = 'CANCELLED'
+    BEGIN SELECT RAISE(ABORT, '隔离测试中断混合路线确认'); END;`)
+  const attempt = await request('POST', path + '/confirm')
+  const rolledBack = await observe()
+  sqlite.exec('DROP TRIGGER interrupt_mixed_route')
+  await data('POST', path + '/confirm')
+  const committed = await observe()
+  expect(JSON.stringify({ failed: [attempt.status, attempt.body.code], rolledBack, committed }, null, 2) + '\n')
+    .toMatchSnapshot('local-task-planning-mixed-route.json')
+})
+
+test('取消父任务审核显示受阻后代，新增后代使原审批依据失效', async ({ page, service }) => {
+  const { createGoal, createTask, data } = await goalTestSession(page, service)
+  const goal = (await createGoal({ name: '档案整理' })).goal.goal
+  const attributions = [{ goalId: goal.goalId }]
+  const parent = await createTask({ name: '整理档案', attributions })
+  const child = await createTask({ name: '整理附件', parentTaskId: parent })
+  const grandchild = await createTask({ name: '整理原始凭证', parentTaskId: child })
+  const paused = await createTask({ name: '暂缓旧档', parentTaskId: parent })
+  const alreadyBlocked = await createTask({ name: '校对旧档', parentTaskId: paused })
+  await data('POST', '/tasks/' + paused + '/pause', { baseVersion: 0 })
+  const activityTagId = (await data('GET', '/activity-tags')).items
+    .find(({ builtinCode }: { builtinCode: string }) => builtinCode === 'STUDY').activityTagId
+  await service.setClock('2026-11-19T05:00:00Z')
+  await data('POST', '/days/2026-11-19/unplanned-activities', {
+    name: '已录入原始凭证', taskId: grandchild, activityTagId,
+    timeRange: { start: { local: '2026-11-19T12:10' }, end: { local: '2026-11-19T12:30' } },
+  })
+  await createTask({ name: '交付档案', attributions,
+    dependencies: [{ dependsOnTaskId: parent, unmetReason: '需要整理后的档案' }] })
+  const propose = (addChild = false) => withGoalMcp(service.home, call => call('change_goal_route', {
+    goalId: goal.goalId, baseVersion: goal.version,
+    edits: [
+      { kind: 'CANCEL_TASK', cancelTask: { taskId: parent, baseVersion: 0 } },
+      ...(addChild ? [{ kind: 'ADD_TASK', addTask: { clientRef: 'scans', name: '整理扫描件', parentTaskId: child } }] : []),
+    ],
+  }))
+  const first = await propose()
+  const late = await createTask({ name: '整理纸质档案', parentTaskId: parent })
+  const firstPath = '/pending-changes/' + first.pendingChange.pendingChangeId
+  const confirm = async (path: string) => (await data('POST', path + '/confirm')).status
+  const summary = (proposal: typeof first) => {
+    const { affectedTaskCount, taskEdits: [edit] } = proposal.pendingChange.routeChange
+    const names = (refs: { name: string }[]) => refs.map(ref => ref.name).sort()
+    return { affectedTaskCount, descendants: names(edit.blockedDescendants ?? []), dependencies: names(edit.dependentTasks) }
+  }
+  async function descendants(additionalTaskId?: string) {
+    return await withGoalMcp(service.home, async call => {
+      const rows = []
+      const taskIds = [child, grandchild, late, alreadyBlocked]
+      if (additionalTaskId) taskIds.push(additionalTaskId)
+      for (const taskId of taskIds) {
+        const detail = await call('get_task_detail', { taskId })
+        rows.push([detail.task.name, detail.task.status, detail.task.version, detail.schedulability,
+          detail.attributions.map(({ goal }: { goal: { name: string } }) => goal.name), detail.investment.ownActualSeconds])
+      }
+      return rows
+    })
+  }
+  const before = await descendants()
+  const stale = await confirm(firstPath)
+  const next = stale === 'INVALIDATED' ? await propose(true) : first
+  await page.setViewportSize({ width: 390, height: 844 })
+  let preview: string[] = []
+  let overflow: number | null = null
+  if (stale === 'INVALIDATED') {
+    await page.goto(service.url + next.webPath)
+    await page.getByRole('button', { name: '待确认变更 1' }).click()
+    const review = page.getByRole('region', { name: '待确认变更', exact: true })
+    await review.getByText('取消任务 · 整理档案', { exact: true }).waitFor()
+    preview = await review.getByRole('list', { name: '任务改动' }).getByRole('listitem').allInnerTexts()
+    overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    await page.screenshot({ path: test.info().outputPath('取消父任务审核-390.png'), animations: 'disabled' })
+    await review.getByRole('button', { name: '确认执行', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: /已执行.*档案整理/ }).waitFor()
+  }
+  const after = await descendants(next.pendingChange.routeChange.taskEdits[1]?.task.id)
+  const resolution = await withGoalMcp(service.home, call => call('get_pending_change', {
+    pendingChangeId: next.pendingChange.pendingChangeId,
+  }))
+  expect(JSON.stringify({
+    first: summary(first), stale, before, next: summary(next), preview, overflow, after,
+    resolution: [resolution.status, resolution.resolvedBy.channel],
+  }, null, 2) + '\n').toMatchSnapshot('local-task-planning-cancel-parent.json')
+})

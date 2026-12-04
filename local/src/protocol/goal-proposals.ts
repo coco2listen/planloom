@@ -72,6 +72,7 @@ export const routeChange = z.looseObject({
     parent: ref.nullable(),
     affectedGoals: z.array(ref),
     dependentTasks: z.array(ref),
+    blockedDescendants: z.array(ref).optional(),
     scopeBefore: text.nullable(),
     scopeAfter: text.nullable(),
     criteriaBefore: text.nullable(),
