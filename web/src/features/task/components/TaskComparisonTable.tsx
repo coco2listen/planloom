@@ -265,7 +265,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
       </div>
     </div> : !unavailable && total === 0 && <div className="comparison-empty">
       <p>{libraryEmpty ? '还没有任务' : '没有符合条件的任务'}</p>
-      {libraryEmpty ? <p>新建独立任务，或在 Goal Planning 中规划目标任务。</p>
+      {libraryEmpty ? <p>新建任务，或在 Goal Planning 中规划目标任务。</p>
         : archivedOnly ? <button type="button" className="comparison-control" data-task-focus-fallback onClick={() => {
           change({ ...search, includeArchived: true }); filterTrigger.current?.focus();
         }}>显示已归档任务</button>

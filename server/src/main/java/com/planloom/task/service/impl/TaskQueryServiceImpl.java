@@ -541,10 +541,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     private boolean hasBusinessHistory(long taskId) {
         return tasks.hasTaskRelations(taskId) || tasks.hasEvidenceOrReview(taskId)
-            || corrections.selectOne(Wrappers.<AttributionCorrection>query()
-                .select("id").eq("task_id", taskId).last("LIMIT 1")) != null
-            || planVersionItems.selectOne(Wrappers.<PlanVersionItem>query()
-                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")) != null
+            || !corrections.selectObjs(Wrappers.<AttributionCorrection>query()
+                .select("id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
+            || !planVersionItems.selectObjs(Wrappers.<PlanVersionItem>query()
+                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
             || tasks.hasUnplannedActivity(taskId);
     }
 

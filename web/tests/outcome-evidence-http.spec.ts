@@ -20,8 +20,6 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
   }
   const summary = (response: Awaited<ReturnType<typeof send>>) => [response.status, response.body.code];
   const post = (path: string, data?: object, headers = web) => send('POST', path, data, headers);
-  const task = successful(await send('POST', 'tasks', { name: '发布接口', needsReview: true }, mcp));
-  const taskPath = 'tasks/' + task.taskId;
   const creation = successful(await send('POST', 'goals', {
     name: '交付服务', phases: [
       { clientRef: 'implementation', name: '实现', exitConditions: [
@@ -32,6 +30,8 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
       { content: '接口已可用' },
     ] }],
   }, mcp));
+  const task = successful(await send('POST', 'tasks', { name: '发布接口', needsReview: true, attributions: [{ goalId: creation.goal.goal.goalId }] }, mcp));
+  const taskPath = 'tasks/' + task.taskId;
   const goalPath = 'goals/' + creation.goal.goal.goalId;
   const detail = () => send('GET', goalPath).then(successful);
   const [phase, next] = creation.goal.phases;

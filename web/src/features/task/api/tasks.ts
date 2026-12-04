@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
-import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
+import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type RootTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
 function option<T extends string>(value: unknown, options: Record<T, string>): T | undefined {
   return typeof value === 'string' && Object.hasOwn(options, value) ? value as T : undefined;
@@ -71,8 +71,8 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
   });
 }
 
-export async function createIndependentTask(values: IndependentTaskInput, headers: HeadersInit) {
-  return (await request<{ taskId: string; name: string }>('/api/tasks/independent', {
+export async function createRootTask(values: RootTaskInput, headers: HeadersInit) {
+  return (await request<{ taskId: string; name: string }>('/api/tasks/root', {
     method: 'POST', json: values, headers,
   })).data.data;
 }

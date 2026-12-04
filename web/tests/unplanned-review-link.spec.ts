@@ -1,3 +1,4 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { randomUUID } from 'node:crypto'
 import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises'
@@ -35,10 +36,11 @@ async function session(page: Page, service: {
     if (response.status >= 400) throw new Error(JSON.stringify({ method, path, ...response }))
     return response.body.data
   }
+  const ownedTask = withFixtureGoal(page, service)
   async function task(name: string) {
-    const row = await read<{ taskId: string; version: number }>('POST', '/tasks', {
+    const row = await read<{ taskId: string; version: number }>('POST', '/tasks', await ownedTask({
       name, needsReview: true, executionScope: scope, completionCriteria: criteria,
-    }, true)
+    }), true)
     const path = '/tasks/' + row.taskId
     const { previewBasis } = await read<{ previewBasis: string }>('POST', path + '/complete/preview', { baseVersion: row.version })
     await read('POST', path + '/complete', { baseVersion: row.version, previewBasis })

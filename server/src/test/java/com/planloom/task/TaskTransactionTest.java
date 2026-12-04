@@ -186,17 +186,18 @@ class TaskTransactionTest {
 
     @Test
     void detailUsesOneReadViewAsRelationshipsGrow() throws Exception {
-        JsonNode mappings = data(send(create("detail-read", """
+        JsonNode created = data(send(create("detail-read", """
             {"name":"详情目标","tasks":[
               {"clientRef":"root","name":"聚合任务","attribution":{}},
               {"clientRef":"child","name":"最初子任务","parentRef":"root"},
-              {"clientRef":"pre","name":"最初前置任务"}]}
-            """))).path("idMappings");
+              {"clientRef":"pre","name":"最初前置任务","attribution":{}}]}
+            """)));
+        JsonNode mappings = created.path("idMappings");
         String rootId = mappings.path(0).path("id").asString();
         String pre = mappings.path(2).path("id").asString();
         send(write(post(TASKS), "first-successor", """
-            {"name":"最初后续任务","dependencies":[{"dependsOnTaskId":"%s"}]}
-            """.formatted(rootId)));
+            {"name":"最初后续任务","attributions":[{"goalId":"%s"}],"dependencies":[{"dependsOnTaskId":"%s"}]}
+            """.formatted(created.at("/goal/goal/goalId").asString(), rootId)));
         send(write(patch(TASKS + "/" + rootId), "first-predecessor", """
             {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s"}]}
             """.formatted(pre)));
@@ -205,8 +206,10 @@ class TaskTransactionTest {
         for (int index = 0; index < BATCH_SIZE; index++) {
             candidates.addObject().put("clientRef", "detail-child-" + index).put("name", "更多子任务 " + index)
                 .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre);
-            candidates.addObject().put("clientRef", "detail-after-" + index).put("name", "更多后续任务 " + index)
-                .putArray("dependencies").addObject().put("taskId", rootId);
+            ObjectNode successor = candidates.addObject().put("clientRef", "detail-after-" + index)
+                .put("name", "更多后续任务 " + index);
+            successor.putObject("attribution");
+            successor.putArray("dependencies").addObject().put("taskId", rootId);
         }
         ObjectNode batch = json.createObjectNode().put("name", "更多关系");
         batch.set("tasks", candidates);
@@ -221,9 +224,9 @@ class TaskTransactionTest {
 
     @Test
     void changeHistoryReadsOneSqliteSnapshotAtDifferentPageSizes() throws Exception {
-        String id = data(send(write(post(TASKS), "task-change-history", """
-            {"name":"分页历史"}
-            """))).path("taskId").asString();
+        String id = data(send(create("task-change-history", """
+            {"name":"分页历史归属","tasks":[{"clientRef":"subject","name":"分页历史","attribution":{}}]}
+            """))).at("/idMappings/0/id").asString();
         try (Connection connection = workspaceDataSource.getConnection();
             java.sql.Statement statement = connection.createStatement()) {
             statement.executeUpdate("""

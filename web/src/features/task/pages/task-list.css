@@ -1,7 +1,7 @@
-.task-create-dialog { width: min(560px, calc(100% - 32px)); padding: 20px; font-size: var(--text-sm); }
+.task-create-dialog { width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px; font-size: var(--text-sm); }
 .task-create-dialog h2 { margin-bottom: 8px; font-size: var(--text-xl); line-height: var(--leading-xl); }
-.task-create-dialog fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
-.task-create-dialog label { display: grid; gap: 4px; min-width: 0; }
+.task-create-dialog .task-form-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 8px; }
+.task-create-dialog .task-form-fields > label { display: grid; gap: 4px; min-width: 0; }
 .task-create-dialog select, .task-create-dialog textarea {
   padding: 6px 8px;
   border: 1px solid var(--color-input);
@@ -9,6 +9,9 @@
   background: var(--color-card);
 }
 .task-create-dialog small[role="alert"] { color: var(--color-warning); }
+.task-create-goals { max-height: 132px; overflow-y: auto; padding: 4px; }
+.task-create-goals label { min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.task-create-goals input { accent-color: var(--color-primary); flex: none; }
 .task-form-wide { grid-column: 1 / -1; }
 .task-create-dialog footer { display: flex; justify-content: end; align-items: center; gap: 8px; margin-top: 16px; }
 .task-create-dialog footer small { margin-inline-end: auto; }

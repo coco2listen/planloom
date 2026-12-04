@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import type { DeletionBlocker } from '../src/features/goal/api/route-deletion';
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server'
 
 test('预览与永久删除使用同一依据并清理关联结构、保留无内容历史', async ({ page, service }) => {
@@ -240,8 +240,9 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
   const sharedChild = await task('D 共享子', { parentTaskId: shared });
   const unrelated = await task('E 无关', { attributions: [{ goalId: other.goalId }] });
   const formerlyAttributed = await task('F 既有独立', { attributions: [{ goalId: target.goalId }] });
-  await data('PUT', '/tasks/' + formerlyAttributed + '/attributions', { baseVersion: 0, attributions: [] }, mcp);
-  const originalIndependent = await task('G 合法独立');
+  const originalIndependent = await task('G 合法独立', { attributions: [{ goalId: target.goalId }] });
+  // 在隔离库模拟旧版遗留归属，随后使用现行的正式删除入口。
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, formerlyAttributed, originalIndependent);
   const path = '/goals/' + target.goalId;
   const preview = () => data('POST', path + '/deletion-preview');
   const remove = (basis: string, headers = web, key?: string) =>
@@ -304,7 +305,8 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
 test('目标软删除后，到期复习候选只保留当前任务', async ({ page, service }) => {
   const { createGoal, createTask, request, data, mcp, preview, complete } = await goalTestSession(page, service);
   const goal = (await createGoal({ name: '复习目标' })).goal.goal;
-  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', []]] as const) {
+  const another = (await createGoal({ name: '保留复习的目标' })).goal.goal;
+  for (const [name, attributions] of [['退出复习', [{ goalId: goal.goalId }]], ['继续复习', [{ goalId: another.goalId }]]] as const) {
     const taskId = await createTask({ name, attributions, needsReview: true });
     const taskPath = '/tasks/' + taskId;
     const basis = (await preview(taskPath, 0)).previewBasis;

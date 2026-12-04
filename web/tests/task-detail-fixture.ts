@@ -25,7 +25,7 @@ export async function taskDetailFixture(page: Page, service: {
   })
   const interview: string = java.idMappings[0].id
   const database = await post('goals', 'database', { name: '数据库专项' })
-  const prerequisite = await post('tasks', 'prerequisite', { name: 'MySQL 索引原理', activityTagId: study })
+  const prerequisite = await post('tasks', 'prerequisite', { name: 'MySQL 索引原理', activityTagId: study, attributions: [{ goalId: database.goal.goal.goalId }] })
   const task = await post('tasks', 'mysql', {
     name: '刷 MySQL 面试题', activityTagId: study, priority: 'HIGH', dueDate: '2026-11-30',
     estimatedMinutes: 360, needsReview: true,
@@ -38,7 +38,7 @@ export async function taskDetailFixture(page: Page, service: {
   await post('tasks', 'child-transactions', { name: '事务、锁与 MVCC（第 16–35 题）', parentTaskId: task.taskId })
   await post('tasks', 'child-sql', { name: 'SQL 优化与执行计划（第 36–50 题）', parentTaskId: task.taskId })
   await post('tasks', 'successor', {
-    name: '阅读《高性能 MySQL》第 6 章', dependencies: [{ dependsOnTaskId: task.taskId }],
+    name: '阅读《高性能 MySQL》第 6 章', attributions: [{ goalId: database.goal.goal.goalId }], dependencies: [{ dependsOnTaskId: task.taskId }],
   })
 
   // 历史正式快照和任务完成是画板的前置状态，使用隔离库准备。页面通过正常 HTTP 读取所有记录。

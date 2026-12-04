@@ -84,8 +84,9 @@ export interface TaskList extends Omit<TaskListBase, 'items'> {
   items: TaskListItem[];
 }
 
-export interface IndependentTaskInput {
+export interface RootTaskInput {
   name: string;
+  attributions: { goalId: string }[];
   activityTagId?: string;
   priority: Priority;
   dueDate?: string;

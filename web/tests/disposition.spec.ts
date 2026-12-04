@@ -52,7 +52,7 @@ async function setup(page: Page, service: { url: string; workspace: string; mcpT
   const { taskId } = await read<{ taskId: string }>('POST', '/tasks', {
     name: title, activityTagId: tag, attributions: [{ goalId, phaseId }],
   }, true)
-  const other = await read<{ taskId: string }>('POST', '/tasks', { name: '待移除计划项', activityTagId: tag }, true)
+  const other = await read<{ taskId: string }>('POST', '/tasks', { name: '待移除计划项', activityTagId: tag, attributions: [{ goalId }] }, true)
   const slots = Array.from({ length: 7 }, (_, index) => ({
     weekday: index + 1, start: '04:00', end: '04:00', activityTagId: tag, fixedOccupied: false,
   }))

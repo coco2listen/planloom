@@ -17,6 +17,7 @@ import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.audit.service.FieldEdits;
+import java.util.Collection;
 import java.util.Comparator;
 import org.openapitools.jackson.nullable.JsonNullable;
 
@@ -42,7 +43,7 @@ import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskGoalPeriodMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.HierarchyRow;
-import com.planloom.task.model.dto.CreateIndependentTaskDTO;
+import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.dto.TaskDependencyDTO;
@@ -110,11 +111,11 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO createIndependent(CreateIndependentTaskDTO request, String key) {
+    public TaskVO createRoot(CreateRootTaskDTO request, String key) {
         CreateTaskDTO task = CreateTaskDTO.builder().name(request.name()).activityTagId(request.activityTagId())
             .priority(request.priority()).dueDate(request.dueDate()).estimatedMinutes(request.estimatedMinutes())
-            .completionCriteria(request.completionCriteria()).build();
-        return createOne(task, request, key, "createIndependentTask", false);
+            .completionCriteria(request.completionCriteria()).attributions(request.attributions()).build();
+        return createOne(task, request, key, "createTask", false);
     }
 
     @Override
@@ -232,7 +233,9 @@ public class TaskServiceImpl implements TaskService {
         }
         List<TaskAttributionDTO> previous = current.stream().map(TaskServiceImpl::attributionValue).toList();
         List<TaskAttributionDTO> addedOrChanged = proposed.stream().filter(value -> !previous.contains(value)).toList();
-        validateAttributions(addedOrChanged, attributionReferences(addedOrChanged));
+        References references = attributionReferences(proposed);
+        requireGoalAttribution(references.goals().keySet());
+        validateAttributions(addedOrChanged, references);
         FieldEdits edits = new FieldEdits();
         submitAttributions(edits, previous, proposed);
         edits.check(audit, TASK, id, task.version(), request.baseVersion());
@@ -443,7 +446,9 @@ public class TaskServiceImpl implements TaskService {
             changes.cleared().forEach(link -> links.deleteById(link.id()));
             long root = tasks.ancestors(id).getLast().id();
             Set<Long> inherited = rootLinks(root).stream().map(TaskGoalLink::goalId).collect(Collectors.toSet());
-            updatePeriods(tasks.subtree(id), inherited, time);
+            Set<Long> effective = goals.references(inherited, Set.of(), Set.of()).goals().keySet();
+            requireGoalAttribution(effective);
+            updatePeriods(tasks.subtree(id), effective, time);
         }
     }
 
@@ -646,10 +651,22 @@ public class TaskServiceImpl implements TaskService {
         Set<Long> roots = new HashSet<>(rootIds.values());
         Map<Long, List<TaskGoalLink>> rootLinks = links.selectList(Wrappers.<TaskGoalLink>query()
             .in("task_id", roots)).stream().collect(Collectors.groupingBy(TaskGoalLink::taskId));
+        Set<Long> linkedGoals = rootLinks.values().stream().flatMap(List::stream)
+            .map(TaskGoalLink::goalId).collect(Collectors.toSet());
+        Set<Long> effectiveGoals = goals.references(linkedGoals, Set.of(), Set.of()).goals().keySet();
         for (NestedTask nested : input) {
-            for (TaskGoalLink link : rootLinks.getOrDefault(rootIds.get(nested.taskId()), List.of())) {
+            List<TaskGoalLink> effectiveLinks = rootLinks.getOrDefault(rootIds.get(nested.taskId()), List.of()).stream()
+                .filter(link -> effectiveGoals.contains(link.goalId())).toList();
+            requireGoalAttribution(effectiveLinks);
+            for (TaskGoalLink link : effectiveLinks) {
                 periods.insert(new TaskGoalPeriod(nextId(link), nested.taskId(), link.goalId(), time, null));
             }
+        }
+    }
+
+    private static void requireGoalAttribution(Collection<?> effective) {
+        if (effective.isEmpty()) {
+            throw invalid(ProblemCode.ATTRIBUTION_INVALID, "根任务至少需要一条有效的目标归属");
         }
     }
 

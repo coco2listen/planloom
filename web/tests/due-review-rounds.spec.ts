@@ -1,3 +1,4 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
@@ -18,8 +19,9 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
     if (!response.ok()) throw new Error(path + ' ' + await response.text())
     return (await response.json()).data
   }
+  const ownedTask = withFixtureGoal(page, service)
   async function task(name: string, input: object = {}, review = true) {
-    const row = await post('/tasks', { name, needsReview: review, ...input })
+    const row = await post('/tasks', await ownedTask({ name, needsReview: review, ...input }))
     if (review) {
       const path = '/tasks/' + row.taskId + '/complete'
       const { previewBasis } = await post(path + '/preview', { baseVersion: row.version }, web)

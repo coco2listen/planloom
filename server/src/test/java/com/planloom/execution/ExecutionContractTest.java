@@ -481,9 +481,12 @@ class ExecutionContractTest {
     }
 
     private String createReviewTask() throws Exception {
-        String path = "/api/tasks/independent";
-        Reply created = send(post(path), path, "completion-task", "{\"name\":\"复习事务\"}");
-        String task = "/api/tasks/" + created.body().path("data").path("taskId").asString();
+        String path = "/api/goals";
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        Reply created = send(post(path).header("Authorization", "Bearer " + bearer), path, "completion-task", """
+            {"name":"复习任务归属","tasks":[{"clientRef":"target","name":"复习事务","attribution":{}}]}
+            """);
+        String task = "/api/tasks/" + created.body().at("/data/idMappings/0/id").asString();
         Reply edited = send(patch(task + "/details"), task + "/details", "needs-review",
             "{\"baseVersion\":0,\"needsReview\":true}");
         if (edited.status() != HttpStatus.OK.value()) {
