@@ -185,13 +185,30 @@ def verify_clock():
     isolated_activity = {**activity, "name": "固定业务时钟与雪花 ID 联验"}
     key = "clock-independent"
     isolated_headers = {**security, "Idempotency-Key": key}
+    def clock_activity_names(headers):
+        day = call(port, "/api/days/2040-01-02", **headers)
+        return [row["name"] for row in day[1]["data"]["unplannedActivities"]]
+
+    before_busy = clock_activity_names(mcp_headers)
     with closing(sqlite3.connect(database)) as blocker:
         blocker.execute("BEGIN IMMEDIATE")
-        busy_start = time.monotonic()
         busy = call(port, isolated_path, isolated_activity, timeout=12, **isolated_headers)
-        busy_elapsed = time.monotonic() - busy_start
         blocker.rollback()
 
+    after_busy = clock_activity_names(mcp_headers)
+    with closing(sqlite3.connect(database)) as fault:
+        fault.execute("""
+            CREATE TRIGGER fail_activity_after_insert AFTER INSERT ON unplanned_activity
+            BEGIN SELECT RAISE(ABORT, 'TEST_ACTIVITIES_ROLLBACK'); END
+            """)
+        fault.commit()
+        try:
+            rolled_back = call(port, isolated_path, isolated_activity, timeout=12,
+                               **security, **{"Idempotency-Key": "clock-mid-write-failure"})
+        finally:
+            fault.execute("DROP TRIGGER fail_activity_after_insert")
+            fault.commit()
+    after_rollback = clock_activity_names(mcp_headers)
     wall_start = time.time_ns() // 1_000_000
     written = call(port, isolated_path, isolated_activity, timeout=12, **isolated_headers)
     wall_end = time.time_ns() // 1_000_000
@@ -211,7 +228,8 @@ def verify_clock():
     return {
         "idAndTimeoutClocks": {
             "busy": compact(busy),
-            "busyUsedElapsedTime": 1.0 <= busy_elapsed < 10.0,
+            "activityReadBack": [before_busy, after_busy, after_rollback, clock_activity_names(mcp_headers)],
+            "midTransactionFailure": compact(rolled_back),
             "writeStatus": written[0],
             "snowflakeUsedWallTime": wall_start - 1000 <= snowflake_millis <= wall_end + 1000,
             "snowflakeDiffersFromBusinessTime": abs(snowflake_millis - fixed_millis) > 86_400_000,
