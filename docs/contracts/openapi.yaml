@@ -14216,6 +14216,10 @@ components:
       - CANCELLED
       - ALL
       description: ALL must appear alone; it does not include archived tasks (includeArchived controls them).
+    GoalNature:
+      type: string
+      description: Explicitly recorded goal nature. A missing deadline or completion criterion does not imply an ongoing goal.
+      enum: [OUTCOME, ONGOING]
     Priority:
       type: string
       enum:
@@ -14682,7 +14686,7 @@ components:
           $ref: '#/components/schemas/GoalBlockReason'
     GoalHeaderVO:
       type: object
-      description: Goal header with all seven properties. allowedActions follows the calling channel (for MCP, PAUSE/RESUME/CANCEL create pending changes).
+      description: Goal header with long-term priority, optional goal nature, actual outcome progress and recent focus. allowedActions follows the calling channel (for MCP, PAUSE/RESUME/CANCEL create pending changes).
       required:
       - goalId
       - version
@@ -14697,6 +14701,9 @@ components:
       - deadlineDate
       - resourceLimits
       - priority
+      - nature
+      - recentFocus
+      - progressNote
       - allowedActions
       - blockedActions
       properties:
@@ -14753,6 +14760,19 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        nature:
+          anyOf:
+          - $ref: '#/components/schemas/GoalNature'
+          - type: 'null'
+        recentFocus:
+          type: boolean
+          description: Current focus, independent of long-term priority and lifecycle status. Multiple goals can be in focus.
+        progressNote:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: User-provided actual outcome progress. Include a proportion only when its basis is reliable.
         priority:
           $ref: '#/components/schemas/Priority'
         deadlineHint:
@@ -15130,6 +15150,8 @@ components:
       - archived
       - hasPendingChange
       - priority
+      - nature
+      - recentFocus
       - deadlineDate
       - milestones
       - tasks
@@ -15155,6 +15177,13 @@ components:
           type: boolean
         hasPendingChange:
           type: boolean
+        nature:
+          anyOf:
+          - $ref: '#/components/schemas/GoalNature'
+          - type: 'null'
+        recentFocus:
+          type: boolean
+          description: Current focus, independent of long-term priority and lifecycle status. Multiple goals can be in focus.
         priority:
           $ref: '#/components/schemas/Priority'
         deadlineDate:
@@ -17056,6 +17085,19 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        nature:
+          anyOf:
+          - $ref: '#/components/schemas/GoalNature'
+          - type: 'null'
+        recentFocus:
+          type: boolean
+          description: Current focus, independent of long-term priority and lifecycle status. Multiple goals can be in focus.
+        progressNote:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: User-provided actual outcome progress. Include a proportion only when its basis is reliable.
         priority:
           $ref: '#/components/schemas/Priority'
     PhaseRefDTO:
@@ -17289,6 +17331,20 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        nature:
+          anyOf:
+          - $ref: '#/components/schemas/GoalNature'
+          - type: 'null'
+        recentFocus:
+          type: boolean
+          default: false
+          description: Current focus, independent of long-term priority and lifecycle status. Multiple goals can be in focus.
+        progressNote:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+          description: User-provided actual outcome progress. Include a proportion only when its basis is reliable.
         priority:
           $ref: '#/components/schemas/Priority'
         phases:
@@ -20113,7 +20169,7 @@ components:
       - RESUME_SETUP
     HistoryField:
       type: string
-      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED BOOLEAN; STATUS, PRIORITY, COLOR_KEY ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
       enum:
       - NAME
       - DESCRIPTION
@@ -20123,6 +20179,9 @@ components:
       - DEADLINE_DATE
       - RESOURCE_LIMITS
       - PRIORITY
+      - NATURE
+      - PROGRESS_NOTE
+      - RECENT_FOCUS
       - STATUS
       - ARCHIVED
       - ROUTE

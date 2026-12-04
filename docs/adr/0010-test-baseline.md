@@ -13,7 +13,7 @@
 - 不做 Safari、WebKit 测试，也不宣称兼容；浏览器基线只有 macOS Chrome 与 Playwright Chromium。
 - 像素比对要求基线 PNG 与 Web 截图使用同一字体族（PingFang SC）与已验证字重，见 [ADR 0003](0003-ui-component-layer-and-token-chain.md)。
 - 所有测试使用独立的 `PLANLOOM_HOME`、规划空间、SQLite、端口与令牌，启动前验证配置路径与服务身份，防止误连真实实例。
-- 测试 seam 在 `/to-spec` 确认，持久层的必测项（并发写、`SQLITE_BUSY` 驱逐、读池只读）见 [ADR 0005](0005-backend-runtime-and-persistence.md)。
+- 测试 seam 在 `/to-spec` 确认，持久层的必测项（并发写、外部竞争、回滚及下一笔业务操作）见 [ADR 0005](0005-backend-runtime-and-persistence.md)。
 
 ## Considered Options
 

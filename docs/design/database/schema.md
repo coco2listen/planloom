@@ -28,7 +28,7 @@
 4. **版本与审计列**：可变实体带 `version INTEGER NOT NULL DEFAULT 0`，配合 `@Version` 与 `OptimisticLockerInnerInterceptor`，实体字段初始化为 0；`created_at`、`updated_at` 由 `MetaObjectHandler` 填充。
 5. **外键**：全部显式 `ON DELETE RESTRICT`，不使用 `CASCADE`；合法删除范围由 Service 在同一写事务中显式执行。跨表的业务日期、目标、阶段一致性用复合外键表达（父表声明 `UNIQUE (id, business_date)` 等）。
 6. **不使用 `@TableLogic`**：作废是业务状态（`voided_at`），普通清除用 `cleared_at` 等标记，永久删除是物理删除并写 `deletion_record`。
-7. **连接与事务**：每个连接启用 WAL、`foreign_keys`、`busy_timeout`（读池、写池与 Flyway 原始数据源都启用外键）；写事务由写池 `transactionMode=IMMEDIATE` 开启，只读事务路由到 `query_only` 读池（ADR 0005）。Service 与 Mapper 不得在已开启的事务内再执行 `BEGIN IMMEDIATE` 或其他手工事务语句。
+7. **连接与事务**：运行期统一经单一 HikariCP 业务连接池访问，最多一个连接。Spring 管理 SQLite `DEFERRED` 事务，业务连接与 Flyway 数据源均启用 WAL、外键和 `busy_timeout`。初始化与迁移可用独立连接。Service 与 Mapper 禁止手工开启事务。见 [ADR 0005](../../adr/0005-backend-runtime-and-persistence.md)。
 8. **约束违例翻译**：经 Spring + MyBatis 后为 `UncategorizedSQLException`；业务错误翻译沿 cause 链找到 `SQLiteException`，按 `getResultCode()`（`SQLITE_CONSTRAINT_TRIGGER`/`UNIQUE`/`FOREIGNKEY`/`CHECK`）与消息标记（如 `SEGMENT_OVERLAP`）映射。数据库约束是兜底，正常路径由 Service 预检返回业务错误与冲突详情。
 9. **命名与归属**：表名单数 snake_case，不加模块前缀；表归属的模块与 [代码结构与复用规范](../../engineering/code-structure.md) 第 2 节的模块清单（即 OpenAPI tag）一致。
 
@@ -538,7 +538,7 @@ erDiagram
 - 单条关系新增或修改：检查新边两端的可达性。批量修改：先在同一事务内写入全部变更，再对变更后的完整关系做无环校验，有环则整体回滚；不得对旧图逐条检查。
 - 自环由 `CHECK` 拒绝；任务依赖不得指向自己的祖先或后代；跨目标依赖允许，但同样做环检测。
 - 依赖满足与阶段进入条件只看直接关系，不维护传递闭包；只有前置任务实际为 `COMPLETED` 时依赖才满足，同一计划中前置排在更早时段也不例外（第六轮 Q36）。
-- 校验与写入在同一 Spring 写事务（写池 `IMMEDIATE`）中完成；无法按此实现时须先说明技术阻塞，不得退化为有并发竞态的校验。
+- 校验与写入在同一 Spring 写事务中完成；无法按此实现时须先说明技术阻塞，不得退化为有并发竞态的校验。
 
 参考 SQL（语义已在 `sqlite3` 上验证；Mapper XML 未实现）：
 
@@ -615,7 +615,7 @@ GROUP BY p.business_date;
 | 引用 | 外键 `RESTRICT`；复合外键保证同目标、同阶段、同业务日期、复习序列属于任务 | 多态引用（`field_revision`、`decision_link`、`pending_change`）的存在性与类型；只有根任务可有归属；里程碑与归属阶段一致；退出条件引用状态 |
 | 时间 | 业务日连续且不可改；执行时段与快照开始时刻落在业务日内；时段不重叠；归属区间不重叠 | 业务日期计算、日界与时区变更生效日期；作息时段覆盖完整业务日；作息例外解析；七类排程冲突 |
 | 历史 | 操作记录、删除记录、字段修订、快照、复盘确认、归属更正、日界配置不可改写；发布标记只写一次 | 每次写入同步写 `operation_record` 与 `field_revision`；同字段冲突检测；幂等重放 |
-| 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入同一 `IMMEDIATE` 事务 |
+| 图结构 | 自环 `CHECK` | 递归 CTE 无环与祖先、后代校验（Mapper XML），与写入共享同一 Spring 事务 |
 | 删除 | `RESTRICT` 阻断被引用的删除；业务日、快照、历史表不可删 | 永久删除矩阵的阻断检查与关联清理；`field_revision` 清理；自由文本残留的有限匹配与提示 |
 | 派生 | — | 计划冻结、任务是否已开始、可排程、复习可排程、当前轮次与到期日、证明有效性、「达成后有修改」、规则过期 |
 
@@ -920,6 +920,9 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `name` | TEXT | 是 |  |  |  |
 | `description` | TEXT |  |  |  |  |
+| `nature` | TEXT |  |  | `CHECK nature IN ('OUTCOME', 'ONGOING')` | V22 可选目标性质。旧数据保留空值，不由期限或完成标准推断。 |
+| `progress_note` | TEXT |  |  |  | V22 用户记录的实际成果。 |
+| `recent_focus` | INTEGER | 是 | `0` | `CHECK recent_focus IN (0, 1)` | V22 近期重点，与长期优先级及生命周期独立。 |
 | `current_level` | TEXT |  |  |  |  |
 | `expected_outcome` | TEXT |  |  |  |  |
 | `completion_criteria` | TEXT |  |  |  |  |

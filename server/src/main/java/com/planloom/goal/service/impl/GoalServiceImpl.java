@@ -1,6 +1,5 @@
 package com.planloom.goal.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.AuditService;
@@ -89,7 +88,6 @@ public class GoalServiceImpl implements GoalService {
     /** 分批聚合读取的每批目标数量上限。 */
     private static final int STATS_BATCH_SIZE = 1000;
 
-    private final ReadSnapshotCache<GoalListQueryDTO, GoalListVO> recent;
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final MilestoneMapper milestoneRows;
@@ -130,7 +128,7 @@ public class GoalServiceImpl implements GoalService {
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
             Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
-            time, null);
+            time, null, input.nature(), input.progressNote(), Boolean.TRUE.equals(input.recentFocus()));
         mapper.insert(goal);
         long operation = audit.operation(CREATE, true, now);
         recordGoalFields(operation, goal);
@@ -294,7 +292,7 @@ public class GoalServiceImpl implements GoalService {
     @Override
     public GoalListVO list(GoalListQueryDTO filters) {
         LocalDate today = businessDays.today();
-        return recent.read(today, filters, () -> list(filters, today));
+        return list(filters, today);
     }
 
     private GoalListVO list(GoalListQueryDTO filters, LocalDate today) {
@@ -396,6 +394,9 @@ public class GoalServiceImpl implements GoalService {
         audit.initialRevision(operation, "GOAL", goal.id(), "resourceLimits", goal.resourceLimits());
         audit.initialRevision(operation, "GOAL", goal.id(), "priority", goal.priority());
         audit.initialRevision(operation, "GOAL", goal.id(), "status", goal.status());
+        audit.initialRevision(operation, "GOAL", goal.id(), "nature", goal.nature());
+        audit.initialRevision(operation, "GOAL", goal.id(), "progressNote", goal.progressNote());
+        audit.initialRevision(operation, "GOAL", goal.id(), "recentFocus", goal.recentFocus());
     }
 
     private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {

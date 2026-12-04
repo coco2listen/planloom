@@ -62,7 +62,8 @@ public class GoalReadConverter {
     public GoalListItemVO item(Goal goal, GoalStatsRow stats, LocalDate today,
         List<GoalTaskDependencyVO> dependencyBlockers) {
         return new GoalListItemVO(Long.toString(goal.id()), goal.name(), goal.description(), goal.status(),
-            goal.archivedAt() != null, stats.pending(), goal.priority(), goal.deadlineDate(), deadlineHint(goal, today),
+            goal.archivedAt() != null, stats.pending(), goal.priority(), goal.nature(), goal.recentFocus(),
+            goal.deadlineDate(), deadlineHint(goal, today),
             new ProgressRatioVO(stats.milestonesDone(), stats.milestonesTotal()),
             new ProgressRatioVO(stats.tasksDone(), stats.tasksTotal()), stats.totalInvestment(),
             stats.monthInvestment(),
@@ -194,7 +195,8 @@ public class GoalReadConverter {
             instant(goal.archivedAt()),
             instant(statusChangedAt), goal.description(), goal.currentLevel(), goal.expectedOutcome(),
             goal.completionCriteria(),
-            goal.deadlineDate(), goal.resourceLimits(), goal.priority(), deadlineHint(goal, today),
+            goal.deadlineDate(), goal.resourceLimits(), goal.priority(), goal.nature(), goal.recentFocus(),
+            goal.progressNote(), deadlineHint(goal, today),
             List.copyOf(actions),
             restrictions.stream().map(reason -> new BlockedActionVO(Action.DELETE, reason)).toList());
     }

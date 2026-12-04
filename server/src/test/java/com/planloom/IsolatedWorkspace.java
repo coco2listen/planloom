@@ -6,9 +6,10 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
-import org.sqlite.BusyHandler;
-import org.sqlite.SQLiteConnection;
+import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.HikariPoolMXBean;
 
 /**
  * 为依赖历史时间窗口的测试配置隔离数据库的初始日界。
@@ -20,26 +21,25 @@ public final class IsolatedWorkspace {
     private IsolatedWorkspace() {}
 
     /**
-     * 同时借出各写连接并注册锁竞争观察器，逐层归还并保留关闭异常。
+     * 持有业务连接时等待后续并发请求进入同一连接池。
      *
-     * @param source 夹具的写连接池
-     * @param remaining 待设置的连接数
-     * @param onBusy SQLite 锁竞争时的同步操作
-     * @throws SQLException SQLite 连接或回调注册失败
+     * @param source 业务数据源
      */
-    public static void observeWriteLocks(DataSource source, int remaining, Runnable onBusy) throws SQLException {
-        if (remaining == 0) {
-            return;
-        }
-        try (Connection connection = source.getConnection()) {
-            BusyHandler.setHandler(connection.unwrap(SQLiteConnection.class), new BusyHandler() {
-                @Override
-                protected int callback(int attempts) {
-                    onBusy.run();
-                    return 1;
+    public static void awaitWaitingConnection(DataSource source) {
+        try {
+            HikariPoolMXBean pool = source.unwrap(HikariDataSource.class).getHikariPoolMXBean();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (pool.getThreadsAwaitingConnection() == 0) {
+                if (System.nanoTime() >= deadline) {
+                    throw new IllegalStateException("后续请求未进入业务连接池");
                 }
-            });
-            observeWriteLocks(source, remaining - 1, onBusy);
+                Thread.sleep(1);
+            }
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(failure);
+        } catch (SQLException failure) {
+            throw new IllegalStateException(failure);
         }
     }
 

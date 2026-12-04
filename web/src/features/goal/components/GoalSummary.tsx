@@ -1,8 +1,8 @@
-import { Box, ClipboardCheck, FileText } from 'lucide-react';
+import { NotebookPen, Box, ClipboardCheck, FileText } from 'lucide-react';
 import type { GoalDetail } from '../types/goal';
 
 type Entry = {
-  field: 'description' | 'outcome' | 'criterion' | 'combined';
+  field: 'description' | 'outcome' | 'criterion' | 'combined' | 'progress';
   label: string;
   value: string;
   icon: typeof FileText;
@@ -10,7 +10,7 @@ type Entry = {
 };
 
 export function GoalSummary({ goal }: { goal: GoalDetail['goal'] }) {
-  const { description, expectedOutcome, completionCriteria } = goal;
+  const { description, expectedOutcome, completionCriteria, progressNote } = goal;
   const repeatedOutcome = Boolean(expectedOutcome?.trim() && expectedOutcome.trim() === completionCriteria?.trim());
   const entries: Entry[] = [];
   if (description?.trim()) {
@@ -22,6 +22,9 @@ export function GoalSummary({ goal }: { goal: GoalDetail['goal'] }) {
   if (completionCriteria?.trim()) {
     entries.push({ field: repeatedOutcome ? 'combined' : 'criterion', label: repeatedOutcome ? '成果与验收' : '完成标准', value: completionCriteria,
       icon: ClipboardCheck, locked: goal.status === 'COMPLETED' });
+  }
+  if (progressNote?.trim()) {
+    entries.push({ field: 'progress', label: '实际进展', value: progressNote, icon: NotebookPen });
   }
   if (entries.length === 0) return null;
 

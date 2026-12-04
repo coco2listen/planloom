@@ -1,0 +1,3 @@
+ALTER TABLE goal ADD COLUMN nature TEXT CHECK (nature IN ('OUTCOME', 'ONGOING'));
+ALTER TABLE goal ADD COLUMN progress_note TEXT;
+ALTER TABLE goal ADD COLUMN recent_focus INTEGER NOT NULL DEFAULT 0 CHECK (recent_focus IN (0, 1));

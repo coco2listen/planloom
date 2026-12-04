@@ -3,7 +3,7 @@
 <mapper namespace="com.planloom.goal.mapper.GoalMapper">
   <sql id="goalColumns">
     id, name, description, current_level, expected_outcome, completion_criteria, deadline_date, resource_limits,
-    priority, status, archived_at, version, created_at, updated_at, deleted_at
+    priority, status, archived_at, version, created_at, updated_at, deleted_at, nature, progress_note, recent_focus
   </sql>
   <insert id="insertPrecedence">
     INSERT INTO phase_precedence (goal_id, predecessor_phase_id, successor_phase_id)
@@ -101,6 +101,7 @@
     UPDATE goal SET name = #{name}, description = #{description}, current_level = #{currentLevel},
       expected_outcome = #{expectedOutcome}, completion_criteria = #{completionCriteria},
       deadline_date = #{deadlineDate}, resource_limits = #{resourceLimits}, priority = #{priority},
+      nature = #{nature}, progress_note = #{progressNote}, recent_focus = #{recentFocus},
       version = #{version}, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>

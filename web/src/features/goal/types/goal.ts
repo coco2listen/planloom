@@ -11,6 +11,8 @@ export const goalStatuses = {
   ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消',
 } as const;
 
+export const goalNatures = { OUTCOME: '结果型', ONGOING: '持续型' } as const;
+
 export const priorities = { HIGH: '高', MEDIUM: '中', LOW: '低' } as const;
 export const deadlines = { OVERDUE: '已逾期', DUE_WITHIN_7_DAYS: '7 天内到期', NONE: '无截止', RANGE: '自定义区间' } as const;
 export const sorts = {
