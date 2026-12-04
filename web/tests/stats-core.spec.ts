@@ -187,6 +187,48 @@ test('共享的 120 分钟计一次，正式完成、历史归属和零值各自
   }, null, 2) + '\n').toMatchSnapshot('stats-shared-confirmed.json');
 });
 
+test('没有执行记录时，撤销唯一完成确认后仍能读到零项', async ({ page, service }) => {
+  const date = '2026-11-16';
+  await service.setClock('2026-11-16T03:00:00Z');
+  const { createTask } = await goalTestSession(page, service, date, '04:00');
+  const taskId = await createTask({ name: '确认无需计时的任务' });
+  const taskUrl = service.url + '/tasks/' + taskId;
+  const statsUrl = service.url + '/stats?period=DAY&anchor=' + date;
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const complete = page.getByRole('button', { name: '确认任务完成', exact: true });
+  const undo = page.getByRole('button', { name: '撤销完成', exact: true });
+  const dialog = page.getByRole('dialog');
+  const readEmptyRange = async () => {
+    await page.goto(statsUrl);
+    const empty = page.getByText('所选范围本期没有正式计划或执行记录。', { exact: true });
+    await empty.waitFor();
+    const measure = page.locator('.stats-kpis > div').filter({ hasText: '确认完成任务' });
+    return {
+      empty: await empty.textContent(),
+      confirmed: await measure.locator('dd').allTextContents(),
+      chartCount: await page.locator('.stats-chart').count(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  };
+
+  await page.goto(taskUrl);
+  await complete.click();
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click();
+  await undo.waitFor();
+  const confirmed = await readEmptyRange();
+
+  await page.goto(taskUrl);
+  await undo.click();
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  await dialog.getByRole('button', { name: '撤销完成', exact: true }).click();
+  await complete.waitFor();
+  const revoked = await readEmptyRange();
+
+  expect(JSON.stringify({ confirmed, revoked }, null, 2) + '\n').toMatchSnapshot('stats-confirmation-empty-range.json');
+});
+
 test('统计页面按目标筛选更新指标和主图，保留缺失与零值的区别', async ({ page, service }) => {
   await setupStats(page, service);
   seedStatsBoard((await service.readWorkspace()).database.path, { archivedDevOps: true });

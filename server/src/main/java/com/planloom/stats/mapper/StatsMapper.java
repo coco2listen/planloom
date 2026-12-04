@@ -90,16 +90,14 @@ public interface StatsMapper {
     List<PlanTagRow> latestPlanTags(@Param("ids") Set<Long> ids);
 
     /**
-     * 统计范围内仍有效的任务完成确认。
+     * 统计范围内按确认时目标归属筛选的有效任务完成确认。
      *
      * @param from 业务日期起点
      * @param to 业务日期终点
-     * @param goalFilter 是否按确认时的目标归属筛选
-     * @param filterId 目标或活动标签标识，空值在目标筛选时表示未归属，否则表示全部
+     * @param goalId 目标标识，空值表示确认时未归属
      * @return 确认完成的任务数，每项任务只计一次
      */
-    long confirmedTasks(@Param("from") LocalDate from, @Param("to") LocalDate to,
-        @Param("goalFilter") boolean goalFilter, @Param("filterId") Long filterId);
+    long confirmedTasksByGoal(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("goalId") Long goalId);
 
     /**
      * 读取目标的当前引用信息。

@@ -47,7 +47,9 @@
   },
   "noPlan": {
     "message": "所选范围本期没有正式计划或执行记录。",
-    "kpis": [],
+    "kpis": [
+      "确认完成任务0 项"
+    ],
     "expectedPoints": [
       0,
       0

@@ -102,6 +102,7 @@
   box-shadow: none;
 }
 .stats-page > .stats-kpis { min-height: 92px; }
+.stats-page > .stats-kpis:has(> div:only-child) { min-height: 0; }
 .stats-page .stats-filters { padding-block: 8px; }
 .stats-segmented button[aria-pressed=true] {
   background: var(--color-brand);
