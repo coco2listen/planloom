@@ -112,7 +112,7 @@ test('目标改名后焦点回退到相邻目标或列表标题，保留已经�
   await page.keyboard.press('Tab');
   await previousRow.getByRole('button', { name: /^优先级/ }).and(page.locator(':focus')).waitFor();
   await page.keyboard.press('Tab');
-  await previousRow.getByRole('button', { name: /^进度/ }).and(page.locator(':focus')).waitFor();
+  await previousRow.getByRole('button', { name: /^完成计数/ }).and(page.locator(':focus')).waitFor();
   await page.keyboard.press('Tab');
   await previousRow.getByRole('button', { name: /^截止日期/ }).and(page.locator(':focus')).waitFor();
   await page.keyboard.press('Tab');

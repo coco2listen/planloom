@@ -20,9 +20,9 @@ test('作息首次读取失败显示重试，放弃失败的编辑前确认', as
   await readError.getByRole('button', { name: '重试' }).click();
   await readError.waitFor({ state: 'hidden' });
   await page.route(service.url + '/api/schedule/template', route => route.fulfill({
-    status: 503,
+    status: 403,
     contentType: 'application/problem+json',
-    json: { type: 'urn:planloom:problem:internal-error', code: 'INTERNAL_ERROR', status: 503, title: '作息暂未保存。' },
+    json: { type: 'urn:planloom:problem:request-rejected', code: 'REQUEST_REJECTED', status: 403, title: '作息暂未保存。' },
   }), { times: 1 });
   await page.clock.install();
   await page.getByRole('button', { name: '采用建议' }).click();
