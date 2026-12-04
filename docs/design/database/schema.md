@@ -1334,7 +1334,7 @@ GROUP BY p.business_date;
 | `kind` | TEXT | 是 |  | `CHECK kind IN ('TASK', 'REVIEW', 'LIFE')` | `TASK`/`REVIEW`/`LIFE` |
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round >= 1` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
@@ -1399,7 +1399,7 @@ GROUP BY p.business_date;
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `is_review` | INTEGER | 是 | `0` | `CHECK is_review IN (0, 1)` | 标记为复习；须关联任务与复习序列、轮次 |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round >= 1` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `estimated_progress` | INTEGER |  |  | `CHECK estimated_progress BETWEEN 0 AND 100` |  |
 | `execution_position` | TEXT |  |  |  |  |
 | `issue` | TEXT |  |  |  |  |
@@ -1579,7 +1579,7 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `review_sequence_id` | INTEGER | 是 |  | FK → `review_sequence(id)` |  |
-| `round_no` | INTEGER | 是 |  | `CHECK round_no >= 1` |  |
+| `round_no` | INTEGER | 是 |  | `32 位正整数` |  |
 | `plan_item_id` | INTEGER |  |  | 复合 FK → `plan_item(id, business_date)` |  |
 | `unplanned_activity_id` | INTEGER |  |  | 复合 FK → `unplanned_activity(id, business_date)` |  |
 | `completion_business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 等于承载记录的业务日期 |

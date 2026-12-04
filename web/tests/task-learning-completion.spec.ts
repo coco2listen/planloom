@@ -147,7 +147,9 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
     return { due: due.items.map((row: Record<string, any>) => [row.topic, row.round, row.dueDate]),
       saved: response.outcome }
   })
-  const formal = (await data('GET', '/days/' + businessDate)).items[0]
+  const dayPath = '/days/' + businessDate
+  const formal = (await data('GET', dayPath)).items[0]
+  const planned = (await data('GET', dayPath + '/plan-versions')).items[0].items[0]
   await service.setClock('2026-11-23T05:00:00Z')
   const finished = await finish(6, businessDate, progress.version + 1)
 
@@ -173,6 +175,7 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
     afterComplete: afterComplete.sort(),
     naturallyEnded: progress.status, formalMcp,
     formalWeb: [formal.title, formal.review.topic, formal.review.round, formal.review.dueDate],
+    versionHistory: [planned.title, planned.review.topic, planned.review.round, planned.review.dueDate],
     appendedPass: [finished.status, finished.rounds[5].passBusinessDate],
     ended: [afterEnd.status, afterEnd.rounds.length, undone.status, undone.rounds[4].passBusinessDate, future.total],
     overflow,

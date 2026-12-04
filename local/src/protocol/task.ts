@@ -42,7 +42,7 @@ export const reviewSequence = z.looseObject({
   reviewSequenceId: id, version, baseBusinessDate: date, status: z.enum(["ACTIVE", "PAUSED", "ENDED", "VOIDED"]),
   learningCompletion: z.looseObject({ topic: text.optional(), content: text }).optional(),
   rounds: z.array(z.looseObject({
-    round: z.int32().positive(), intervalDays: version, dueDate: date.nullable(),
+    round: z.int32().positive(), intervalDays: version, dueDate: text.nullable(),
     overdueDays: z.int().positive().nullable(), passBusinessDate: date.nullable(),
     passConfirmedAt: timestamp.nullable(),
   })),

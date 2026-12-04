@@ -14322,7 +14322,7 @@ components:
           $ref: '#/components/schemas/PlanItemKind'
         title:
           type: string
-          description: Task name for TASK and REVIEW. For LIFE, the activity tag name stored when the item was created, regenerated, or assigned a new activity tag. Previously stored titles are retained.
+          description: Task name for TASK, and task name with the topic when applicable for REVIEW. LIFE uses the activity tag name stored when the item was created, regenerated, or assigned a new activity tag.
         task:
           $ref: '#/components/schemas/TaskRefVO'
         activityTag:

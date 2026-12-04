@@ -40,7 +40,8 @@ CREATE TABLE plan_version_item_next (
   kind               TEXT    NOT NULL CHECK (kind IN ('TASK', 'REVIEW', 'LIFE')),
   task_id            INTEGER REFERENCES task (id) ON DELETE RESTRICT,
   review_sequence_id INTEGER,
-  review_round       INTEGER CHECK (review_round >= 1),
+  review_round       INTEGER CHECK (review_round IS NULL
+    OR (typeof(review_round) = 'integer' AND review_round BETWEEN 1 AND 2147483647)),
   activity_tag_id    INTEGER NOT NULL REFERENCES activity_tag (id) ON DELETE RESTRICT,
   start_at           INTEGER NOT NULL,
   end_at             INTEGER NOT NULL,
@@ -75,7 +76,8 @@ CREATE TABLE unplanned_activity_next (
   task_id            INTEGER REFERENCES task (id) ON DELETE RESTRICT,
   is_review          INTEGER NOT NULL DEFAULT 0 CHECK (is_review IN (0, 1)),
   review_sequence_id INTEGER,
-  review_round       INTEGER CHECK (review_round >= 1),
+  review_round       INTEGER CHECK (review_round IS NULL
+    OR (typeof(review_round) = 'integer' AND review_round BETWEEN 1 AND 2147483647)),
   estimated_progress INTEGER CHECK (estimated_progress BETWEEN 0 AND 100),
   execution_position TEXT,
   issue              TEXT,
@@ -105,7 +107,7 @@ INSERT INTO unplanned_activity_next SELECT * FROM unplanned_activity;
 CREATE TABLE review_pass_next (
   id                       INTEGER PRIMARY KEY,
   review_sequence_id       INTEGER NOT NULL REFERENCES review_sequence (id) ON DELETE RESTRICT,
-  round_no                 INTEGER NOT NULL CHECK (round_no >= 1),
+  round_no                 INTEGER NOT NULL CHECK (typeof(round_no) = 'integer' AND round_no BETWEEN 1 AND 2147483647),
   plan_item_id             INTEGER,
   unplanned_activity_id    INTEGER,
   completion_business_date TEXT    NOT NULL REFERENCES business_day (business_date) ON DELETE RESTRICT,  -- 等于承载记录的业务日期
