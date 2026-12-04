@@ -1238,6 +1238,42 @@
     }
   },
   {
+    "name": "create_collection_item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collectionId",
+        "title"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "create_day_plan",
     "inputSchema": {
       "type": "object",
@@ -1920,6 +1956,31 @@
         }
       },
       "required": [
+        "name"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "taskId",
         "name"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2635,6 +2696,24 @@
     }
   },
   {
+    "name": "get_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "collectionId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_pending_change",
     "inputSchema": {
       "type": "object",
@@ -2715,6 +2794,30 @@
       },
       "required": [
         "taskId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "link_task_item_collection",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "required": [
+        "taskId",
+        "collectionId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2954,6 +3057,54 @@
           ]
         }
       },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_item_collections",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_item_processing_records",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "before": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "collectionId",
+        "itemId"
+      ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
     }
@@ -3820,6 +3971,54 @@
     }
   },
   {
+    "name": "record_item_processing",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "result": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collectionId",
+        "itemId",
+        "taskId",
+        "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "restore_task",
     "inputSchema": {
       "type": "object",
@@ -3988,6 +4187,48 @@
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_collection_item",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "collectionId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collectionId",
+        "itemId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "minProperties": 3
     }
   },
   {

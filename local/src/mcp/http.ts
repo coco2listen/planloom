@@ -201,7 +201,7 @@ function sameConnection(first: Connection, second: Connection) {
 export type WriteReadBack = (read: typeof requestPlanloom) => Promise<{
   goalReached: boolean;
   fields: Record<string, unknown>;
-  version: number;
+  version?: number;
 } | undefined>;
 
 function writeOutcome(error: PlanloomError, outcome: "NOT_EXECUTED" | "REJECTED") {

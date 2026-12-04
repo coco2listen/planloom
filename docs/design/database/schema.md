@@ -18,6 +18,7 @@
 | `V12` | 保留有效的例外时段，建立到已存在例外修订的复合外键。若历史库有缺失修订引用，自动升级失败并保留原库。 |
 | `V13` | 为新的执行记录永久删除保留受影响的业务日期和审计操作标识。已有删除记录照常保留，业务日期无法可靠判定的历史删除不会回填。 |
 | `V23` | 为任务添加可空的外部等待字段 `waiting_for`。 |
+| `V24` | 添加跨任务共用的集合、条目、任务关联和处理记录。已有任务与资料字段沿用原数据。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
@@ -42,7 +43,7 @@
 | `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
-| `task` | 任务、依赖、任务归属与历史归属 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
+| `task` | 任务、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |
 | `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
@@ -230,6 +231,29 @@ erDiagram
         INTEGER execution_segment_id PK, FK
         INTEGER goal_id PK, FK
     }
+    item_collection {
+        INTEGER id PK
+    }
+    collection_item {
+        INTEGER id PK
+        INTEGER collection_id FK
+    }
+    task_item_collection {
+        INTEGER id PK
+        INTEGER task_id FK
+        INTEGER collection_id FK
+    }
+    item_processing_record {
+        INTEGER id PK
+        INTEGER collection_id FK
+        INTEGER item_id FK
+        INTEGER task_id FK
+    }
+    item_collection ||--o{ collection_item : "collection_id"
+    item_collection ||--o{ task_item_collection : "collection_id"
+    task ||--o{ task_item_collection : "task_id"
+    collection_item ||--o{ item_processing_record : "collection_id, item_id"
+    task_item_collection ||--o{ item_processing_record : "task_id, collection_id"
     business_day |o--o{ task : "completed_business_date"
     activity_tag |o--o{ task : "activity_tag_id"
     task |o--o{ task : "parent_id"
@@ -518,7 +542,7 @@ erDiagram
 | 计划外活动 | 未作废；承载有效复习达标 | 其执行时段（连同物化归属）、处置意愿（含已清除）、已撤销的达标行 |
 | 快捷反馈 | 无 | 无 |
 | 执行备注（字段级） | 无 | 清空 `note` 与 `note_voided_at`，删除该字段的修订行，写 `deletion_record(field_name='note')` |
-| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正 | `task_goal_link`、`task_goal_period`、`decision_link`、以其为主目标对象的终态提议 |
+| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正、条目处理记录 | `task_goal_link`、`task_goal_period`、`task_item_collection`、`decision_link`、以其为主目标对象的终态提议 |
 | 目标（含内部结构） | `execution_segment_goal`（含作废时段）、历史归属更正、完成确认历史、成果证明、阶段切换或里程碑达成历史；自身或其阶段、里程碑存在 `PENDING` 提议 | 阶段、阶段先后、里程碑、成果条件；`task_goal_link` 与该目标的 `task_goal_period`（专属任务树随目标软删除退出当前工作，共享任务保留其余归属）；`rule_goal`（规则失去全部目标时自动停用）；`decision_link`；终态提议 |
 | 阶段、里程碑 | 成果证明、任务归属、退出条件引用、`PENDING` 提议、验收历史 | 成果条件、阶段先后、`decision_link`、终态提议 |
 | 自定义活动标签 | 被 `task`、周模板时段、例外时段、正式计划版本快照、计划外活动引用（引用后只能停用） | 无 |
@@ -1107,6 +1131,17 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_task_parent ON task (parent_id)`
 - 索引 `INDEX ix_task_status ON task (status)`
 - 索引 `INDEX ix_task_tag ON task (activity_tag_id)`
+
+#### `item_collection`、`collection_item`、`task_item_collection`、`item_processing_record`
+
+| 表 | 字段与约束 |
+|---|---|
+| `item_collection` | `id` 主键，`name` 非空，`created_at` 为创建时刻。 |
+| `collection_item` | `id` 主键，`collection_id` 指向集合，`title` 非空，`content` 可空，`version` 从 0 开始，`created_at`、`updated_at` 保存写入时刻。 |
+| `task_item_collection` | `id` 主键，`task_id` 和 `collection_id` 各有外键，二者组合唯一。创建集合和关联首个任务在一个事务中完成。 |
+| `item_processing_record` | `id` 主键，`(collection_id, item_id)` 指向该集合中的条目，`(task_id, collection_id)` 指向来源任务的集合关联。 `task_name` 保留录入时的名称，`business_date` 为实际处理业务日期，`recorded_at` 为录入时刻，`result` 可空。 |
+
+按条目读取处理历史时，以 `recorded_at`、`id` 逆序分页，可按来源任务筛选并统计处理次数。编辑条目仅修改共享内容。任务永久删除前检查处理历史，允许删除时在同一事务中移除没有处理历史的集合关联。目标删除造成的任务软删除仍保留关联及历史。
 
 #### `task_dependency`
 

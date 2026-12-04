@@ -6447,6 +6447,419 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/item-collections:
+    get:
+      tags:
+      - task
+      operationId: listItemCollections
+      summary: 查找条目集合
+      description: List collection names and IDs. With taskId, return only collections linked to that task.
+      x-mcp-tool: list_item_collections
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: taskId
+        in: query
+        description: Optionally restrict results to the named task.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionListVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    post:
+      tags:
+      - task
+      operationId: createItemCollection
+      summary: 新建条目集合
+      description: Create a collection and link it to the named task in the same transaction.
+      x-mcp-tool: create_item_collection
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateItemCollectionDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}:
+    get:
+      tags:
+      - task
+      operationId: getItemCollection
+      summary: 读取条目集合
+      description: Read the current shared content of a collection. Processing records are available separately per item.
+      x-mcp-tool: get_item_collection
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionDetailVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/item-collections/{collectionId}:
+    put:
+      tags:
+      - task
+      operationId: linkTaskItemCollection
+      summary: 关联已有条目集合
+      description: Link an existing collection to a task. Repeating the same association leaves one link and does not add processing records.
+      x-mcp-tool: link_task_item_collection
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - $ref: '#/components/parameters/CollectionId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items:
+    post:
+      tags:
+      - task
+      operationId: createCollectionItem
+      summary: 新增集合条目
+      description: Add a trackable item to the shared collection.
+      x-mcp-tool: create_collection_item
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionItemDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items/{itemId}:
+    patch:
+      tags:
+      - task
+      operationId: updateCollectionItem
+      summary: 修改集合条目
+      description: Update only supplied shared fields. Null clears content. The item ID and existing processing records are retained.
+      x-mcp-tool: update_collection_item
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCollectionItemDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items/{itemId}/processing-records:
+    get:
+      tags:
+      - task
+      operationId: listItemProcessingRecords
+      summary: 查询条目处理记录
+      description: Read records across source tasks or for one source task, newest recorded first. Total counts the selected scope.
+      x-mcp-tool: list_item_processing_records
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      - name: taskId
+        in: query
+        description: Optionally restrict results to the named task.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      - name: before
+        in: query
+        description: Opaque cursor returned by the previous page for the same item and task filter.
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemProcessingHistoryVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    post:
+      tags:
+      - task
+      operationId: recordItemProcessing
+      summary: 记下实际处理
+      description: Record one confirmed occurrence, with its source task and actual business date. The task must already be linked to the collection.
+      x-mcp-tool: record_item_processing
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordItemProcessingDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemProcessingRecordVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/tasks/{taskId}:
     get:
       tags:
@@ -11132,6 +11545,20 @@ components:
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
+    CollectionId:
+      name: collectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    CollectionItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
     TaskId:
       name: taskId
       in: path
@@ -14312,6 +14739,7 @@ components:
       - EVIDENCE_REFERENCES
       - REVIEW_SEQUENCE
       - ATTRIBUTION_CORRECTIONS
+      - ITEM_PROCESSING_RECORDS
       - COMPLETION_HISTORY
       - OUTCOME_EVIDENCE
       - PHASE_SWITCH_HISTORY
@@ -18244,6 +18672,254 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OutcomeConditionVO'
+    CreateItemCollectionDTO:
+      type: object
+      required:
+      - taskId
+      - name
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+    CreateCollectionItemDTO:
+      type: object
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+        content:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    UpdateCollectionItemDTO:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+        content:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    RecordItemProcessingDTO:
+      type: object
+      required:
+      - taskId
+      - businessDate
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+        result:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    ItemCollectionVO:
+      type: object
+      required:
+      - collectionId
+      - name
+      properties:
+        collectionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+    ItemCollectionListVO:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemCollectionVO'
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+    ItemCollectionDetailVO:
+      type: object
+      required:
+      - collectionId
+      - name
+      - items
+      properties:
+        collectionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItemVO'
+    CollectionItemVO:
+      type: object
+      required:
+      - itemId
+      - title
+      - content
+      - version
+      properties:
+        itemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        title:
+          type: string
+        content:
+          type:
+          - string
+          - 'null'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    ItemProcessingRecordVO:
+      type: object
+      required:
+      - recordId
+      - taskId
+      - taskName
+      - businessDate
+      - result
+      - recordedAt
+      properties:
+        recordId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        taskName:
+          type: string
+          description: Name of the source task when the record was entered.
+        businessDate:
+          type: string
+          format: date
+        result:
+          type:
+          - string
+          - 'null'
+        recordedAt:
+          type: string
+          format: date-time
+    ItemProcessingHistoryVO:
+      type: object
+      required:
+      - items
+      - total
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemProcessingRecordVO'
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    ItemCollectionVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionVO'
+    ItemCollectionListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionListVO'
+    ItemCollectionDetailVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionDetailVO'
+    CollectionItemVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/CollectionItemVO'
+    ItemProcessingRecordVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemProcessingRecordVO'
+    ItemProcessingHistoryVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemProcessingHistoryVO'
     TaskDetailVOResult:
       type: object
       required:

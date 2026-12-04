@@ -16,16 +16,20 @@ import com.planloom.goal.service.GoalAttributionService;
 import com.planloom.goal.service.RouteDeletionResidue;
 import com.planloom.goal.service.RouteDeletionResidue.Matches;
 import com.planloom.pendingchange.service.PendingChangeDeletionService;
+import com.planloom.task.mapper.ItemProcessingRecordMapper;
 import com.planloom.task.mapper.TaskDeletionMapper;
 import com.planloom.task.mapper.TaskDeletionMapper.DatedReference;
 import com.planloom.task.mapper.TaskDeletionMapper.Execution;
 import com.planloom.task.mapper.TaskGoalLinkMapper;
 import com.planloom.task.mapper.TaskGoalPeriodMapper;
+import com.planloom.task.mapper.TaskItemCollectionMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
+import com.planloom.task.model.entity.ItemProcessingRecord;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
 import com.planloom.task.model.entity.TaskGoalPeriod;
+import com.planloom.task.model.entity.TaskItemCollection;
 import com.planloom.task.model.vo.TaskDeletionPreviewVO;
 import com.planloom.task.service.TaskDeletionService;
 import java.time.Clock;
@@ -55,6 +59,8 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
     private static final String OPERATION = "deleteTask";
     private static final String TYPE = "TASK";
     private final TaskMapper tasks;
+    private final ItemProcessingRecordMapper processingRecords;
+    private final TaskItemCollectionMapper itemCollectionLinks;
     private final TaskDeletionMapper facts;
     private final TaskGoalLinkMapper links;
     private final TaskGoalPeriodMapper periods;
@@ -97,6 +103,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         decisions.unlinkDeletedTarget(LinkTargetType.TASK, id, operation, now);
         links.delete(Wrappers.<TaskGoalLink>query().eq("task_id", id));
         periods.delete(Wrappers.<TaskGoalPeriod>query().eq("task_id", id));
+        itemCollectionLinks.delete(Wrappers.<TaskItemCollection>query().eq("task_id", id));
         tasks.deleteById(id);
         audit.recordTaskDeletion(operation, id, task.parentId(), now);
         audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
@@ -146,6 +153,8 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         addCount(items, Kind.EVIDENCE_REFERENCES, evidence.size());
         addCount(items, Kind.REVIEW_SEQUENCE, sequences.size());
         addCount(items, Kind.ATTRIBUTION_CORRECTIONS, corrections.size());
+        addCount(items, Kind.ITEM_PROCESSING_RECORDS, processingRecords.selectCount(
+            Wrappers.<ItemProcessingRecord>query().eq("task_id", id)));
         addCount(items, Kind.PENDING_CHANGES, pendingIds.size());
         return new Blockers(items, planned, unplanned, execution, dependencies,
             evidence, sequences, corrections);
@@ -170,7 +179,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         }
     }
 
-    private static void addCount(List<DeletionBlockerVO> items, Kind kind, int count) {
+    private static void addCount(List<DeletionBlockerVO> items, Kind kind, long count) {
         if (count > 0) {
             items.add(new DeletionBlockerVO(kind, count, null, List.of(), List.of()));
         }

@@ -23,6 +23,7 @@ import { TaskAttributionProposals } from '../components/TaskAttributionProposals
 import { TaskCompletionDialog, type TaskCompletionAction } from '../components/TaskCompletionDialog';
 import { TaskDeletionDialog } from '../components/TaskDeletionDialog';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
+import { TaskItemCollections } from '../components/TaskItemCollections';
 import { TaskEditDialog } from '../components/TaskEditDialog';
 import {
   notSchedulableReasons, taskStatuses, taskTransitionLabels, type TaskDetail, type TaskExecutionDay, type TaskExecutionEntry,
@@ -255,6 +256,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
           </details> : null}
         </section>
         <TaskRelations data={data} />
+        <TaskItemCollections taskId={task.taskId} />
         {data.executionDayCount > 0 && <TaskExecutionHistory taskId={task.taskId} data={data} />}
       </div>
       <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">

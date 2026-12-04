@@ -1,0 +1,48 @@
+{
+  "reference": "https://example.org/reference",
+  "corrected": "解释持久化方式。",
+  "generic": "整改项：补齐边界案例",
+  "rejection": [
+    422,
+    "FIELD_NOT_APPLICABLE"
+  ],
+  "before": [
+    "本任务处理 0 次",
+    [
+      "初学 · 2026-11-19完成初学练习"
+    ]
+  ],
+  "after": [
+    "本任务处理 1 次",
+    [
+      "模拟面试 · 2026-11-19模拟面试时再次解释",
+      "初学 · 2026-11-19完成初学练习"
+    ]
+  ],
+  "deletion": [
+    false,
+    [
+      "ITEM_PROCESSING_RECORDS"
+    ]
+  ],
+  "linkWithoutHistory": [
+    1,
+    true
+  ],
+  "mcp": {
+    "all": [
+      [
+        "模拟面试",
+        "2026-11-19",
+        "模拟面试时再次解释"
+      ],
+      [
+        "初学",
+        "2026-11-19",
+        "完成初学练习"
+      ]
+    ],
+    "inTask": 1
+  },
+  "overflow": 0
+}
