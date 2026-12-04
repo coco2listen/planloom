@@ -212,8 +212,10 @@ test('复习、生活计划、作息和计划外活动按各自条件记录本�
     db.exec('DROP TRIGGER IF EXISTS reject_review_receipt');
     db.close();
   }
+  await dialog.getByRole('button', { name: '已读取，可手动重试', exact: true }).waitFor();
   const retriedPass = passResponse();
-  await confirm();
+  await dialog.getByRole('button', { name: '按原请求重试', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
   const retried = await retriedPass;
   const retriedRequest = retried.request();
   const retriedKey = retriedRequest.headers()['idempotency-key'];
