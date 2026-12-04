@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
-import { attributionCorrection, minutes, status, task, taskDetailCore, taskList } from "../protocol/task.js";
+import { attributionCorrection, minutes, status, task, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
 import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
@@ -37,6 +37,13 @@ const attribution = z.strictObject({
 });
 
 const taskDetail = z.looseObject({ ...taskDetailCore, pendingChanges: z.array(pendingChangeResponse) });
+const taskFieldReadBack = task.extend({
+  activityTag: z.object({ activityTagId: id }).nullable(),
+  completionCriteria: z.string().nullable(),
+  executionScope: z.string().nullable(),
+  materials: z.string().nullable(),
+  steps: z.string().nullable(),
+});
 const correctionProposal = pendingOutcome(pendingChangeResponse.extend({
   changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
   taskAttributionCorrection: attributionCorrection,
@@ -106,10 +113,27 @@ export function registerTaskTools(server: McpServer) {
         ctx.addIssue({ code: "custom", path: ["baseVersion"], message: "Supply baseVersion for a task relationship change." });
       }
     }).meta({ minProperties: 2, dependentRequired: { parentTaskId: ["baseVersion"], dependencies: ["baseVersion"] } }),
+    readBack: async ({ taskId, requestId, baseVersion, parentTaskId, clearOwnAttributions, dependencies, ...fields }, read) => {
+      if (parentTaskId !== undefined || dependencies !== undefined) return;
+      const { data: { task: current } } = await read({
+        path: `/api/tasks/${taskId}`, responses: { 200: z.object({ task: taskFieldReadBack }) },
+      });
+      if (BigInt(current.taskId) !== BigInt(taskId)) return;
+      const requested = { ...fields,
+        activityTagId: fields.activityTagId === undefined ? undefined : BigInt(fields.activityTagId).toString(),
+      };
+      const values: Record<string, unknown> = { ...current, activityTagId: current.activityTag?.activityTagId ?? null };
+      const selected = Object.entries(requested).filter(([, value]) => value !== undefined);
+      return {
+        goalReached: selected.every(([field, value]) => values[field] === value),
+        fields: Object.fromEntries(selected.map(([field]) => [field, values[field]])),
+        version: current.version,
+      };
+    },
     request: ({ taskId, requestId, ...body }) => ({
       path: `/api/tasks/${taskId}`, method: "PATCH", body,
       headers: requestId ? { "Idempotency-Key": requestId } : undefined,
-      responses: { 200: task },
+      responses: { 200: taskWriteResult },
     }),
   });
 

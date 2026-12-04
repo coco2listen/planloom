@@ -142,7 +142,7 @@ export function registerPlanTools(server: McpServer) {
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
   });
   registerWriteTool(server, "create_day_plan", {
-    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Supply a fresh requestId for a new request and reuse it with identical input to retry.",
+    description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Use a fresh requestId for a newly authorized write. Use the receipt lookup to investigate an unknown result.",
     inputSchema: createDayPlanInput,
     request: ({ businessDate, requestId, ...body }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan`, body,
@@ -150,14 +150,14 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "get_create_day_plan_result", {
-    description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. Null data means it has not committed.",
+    description: "Look up a formal first-version save without writing. Send the original businessDate, requestId and items. A missing receipt leaves the result unverified.",
     inputSchema: createDayPlanInput,
   }, true, ({ businessDate, requestId, ...body }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan/result`, body, signal,
+    method: "POST", path: `/api/days/${businessDate}/plan/result`, readOnly: true, body, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: createDayPlanReceipt.nullable() },
   }));
   registerWriteTool(server, "apply_plan_item_change", {
-    description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. Use the same requestId with identical input to replay the original receipt.",
+    description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. Use a fresh requestId for a newly authorized write. Use the receipt lookup to investigate an unknown result.",
     inputSchema: planItemChangeInput,
     request: ({ businessDate, requestId, change }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan-item-changes`, body: change,
@@ -165,14 +165,14 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "read_plan_item_change_result", {
-    description: "Look up a single-item change without writing. Send the original businessDate, change and requestId. Null data means it has not committed.",
+    description: "Look up a single-item change without writing. Send the original businessDate, change and requestId. A missing receipt leaves the result unverified.",
     inputSchema: planItemChangeInput,
   }, true, ({ businessDate, requestId, change }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, body: change, signal,
+    method: "POST", path: `/api/days/${businessDate}/plan-item-changes/result`, readOnly: true, body: change, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: planItemChangeReceipt.nullable() },
   }));
   registerWriteTool(server, "apply_day_plan_replan", {
-    description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. Use a fresh requestId for a new batch and reuse it with identical input to retry.",
+    description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. Use a fresh requestId for a newly authorized batch. Use the receipt lookup to investigate an unknown result.",
     inputSchema: dayPlanReplanInput,
     request: ({ businessDate, requestId, changes }) => ({
       method: "POST", path: `/api/days/${businessDate}/plan-replans`, body: { changes },
@@ -180,10 +180,10 @@ export function registerPlanTools(server: McpServer) {
     }),
   });
   registerPlanloomTool(server, "read_day_plan_replan_result", {
-    description: "Look up the original replan receipt without writing. Send the original businessDate, changes and requestId. Null data means it has not committed.",
+    description: "Look up the original replan receipt without writing. Send the original businessDate, changes and requestId. A missing receipt leaves the result unverified.",
     inputSchema: dayPlanReplanInput,
   }, true, ({ businessDate, requestId, changes }, signal) => writePlanloom({
-    method: "POST", path: `/api/days/${businessDate}/plan-replans/result`, body: { changes }, signal,
+    method: "POST", path: `/api/days/${businessDate}/plan-replans/result`, readOnly: true, body: { changes }, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt.nullable() },
   }));
   registerPlanloomTool(server, "get_effective_schedule", {

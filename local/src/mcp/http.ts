@@ -115,6 +115,7 @@ export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>>
   headers?: Readonly<Record<string, string>>;
   signal?: AbortSignal;
   responses: Schemas;
+  readOnly?: boolean;
 };
 
 async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
@@ -137,7 +138,7 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   const timeout = AbortSignal.timeout(10_000);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
 
-  const reading = request.method === undefined || request.method === "GET";
+  const reading = request.readOnly || request.method === undefined || request.method === "GET";
   let response: Response;
   try {
     response = await fetch(url, { method: request.method ?? "GET", body, headers, signal, redirect: "manual" });
@@ -157,7 +158,8 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
 
   if (!response.ok) {
     const result = problemSchema.safeParse(payload);
-    if (!result.success || result.data.status !== response.status) {
+    if (!response.headers.get("content-type")?.startsWith("application/problem+json")
+      || !result.success || result.data.status !== response.status) {
       throw invalidResponse(response.status);
     }
     throw new PlanloomError("business", result.data);
@@ -175,39 +177,88 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
 
 export async function requestPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>(
   request: PlanloomRequest<Schemas>,
-  retryUncertain = false,
 ): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
   request.signal?.throwIfAborted();
-  const initial = await connection();
+  const target = await connection();
   const body = request.body === undefined ? undefined : JSON.stringify(request.body);
   try {
-    return await sendPlanloom(request, body, initial);
+    return await sendPlanloom(request, body, target);
   } catch (error) {
-    if (!retryUncertain || !(error instanceof PlanloomError) || error.kind !== "uncertain") {
-      throw error;
-    }
+    if (!request.readOnly || !(error instanceof PlanloomError) || error.kind !== "uncertain") throw error;
     request.signal?.throwIfAborted();
-  }
-
-  try {
     const current = await connection();
-    // 令牌随进程轮换，同一幂等键只在原进程所用的规划空间内有效。
-    if (current.origin === initial.origin && current.token === initial.token) {
-      return await sendPlanloom(request, body, initial);
-    }
-  } catch (error) {
-    request.signal?.throwIfAborted();
-    if (error instanceof PlanloomError && error.kind === "business" && error.problem.status !== 401
-      && error.problem.status !== 403) {
-      throw error;
-    }
+    if (!sameConnection(target, current)) throw error;
+    return sendPlanloom(request, body, target);
   }
-  request.signal?.throwIfAborted();
-  throw new PlanloomError("uncertain", {
+}
+
+type Connection = Awaited<ReturnType<typeof connection>>;
+
+function sameConnection(first: Connection, second: Connection) {
+  return first.origin === second.origin && first.token === second.token;
+}
+
+export type WriteReadBack = (read: typeof requestPlanloom) => Promise<{
+  goalReached: boolean;
+  fields: Record<string, unknown>;
+  version: number;
+} | undefined>;
+
+function writeOutcome(error: PlanloomError, outcome: "NOT_EXECUTED" | "REJECTED") {
+  return new PlanloomError(error.kind, { ...error.problem, writeOutcome: outcome });
+}
+
+export function unverifiedWrite(cause: PlanloomError, readBack?: Awaited<ReturnType<WriteReadBack>>) {
+  return new PlanloomError("uncertain", {
     type: "urn:planloom:problem:result-unverified",
     title: "写入结果待核实",
     status: 503,
     code: "RESULT_UNVERIFIED",
-    detail: "无法确认写入结果。请使用读取工具核实当前状态，再决定是否重新提交。",
+    causeCode: cause.problem.code,
+    ...(readBack ? { readBack } : {}),
+    detail: readBack?.goalReached
+      ? "当前字段已符合本次修改。仅凭当前值无法确认原请求。请停止写入。"
+      : "原请求可能已执行。请读取当前业务事实并说明重复或覆盖后续修改的风险。只有用户明确授权时，才按最新状态发起一次独立写入。",
   });
+}
+
+export async function requestPlanloomWrite<Schemas extends Readonly<Record<number, z.ZodType>>>(
+  request: PlanloomRequest<Schemas>,
+  readBack?: WriteReadBack,
+): Promise<{ status: number; data: z.output<Schemas[keyof Schemas]>; headers: Headers }> {
+  request.signal?.throwIfAborted();
+  const initial = await connection().catch(error => {
+    if (error instanceof PlanloomError) throw writeOutcome(error, "NOT_EXECUTED");
+    throw error;
+  });
+  const body = request.body === undefined ? undefined : JSON.stringify(request.body);
+  try {
+    return await sendPlanloom(request, body, initial);
+  } catch (error) {
+    if (!(error instanceof PlanloomError)) throw error;
+    if (error.kind === "unavailable" || (error.kind === "business"
+      && ["SERVICE_PROCESS_CHANGED", "MCP_TOKEN_INVALID", "REQUEST_REJECTED"].includes(error.problem.code))) {
+      throw writeOutcome(error, "NOT_EXECUTED");
+    }
+    const status = error.problem.status;
+    if (error.kind === "business" && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+      throw writeOutcome(error, "REJECTED");
+    }
+    let seen: Awaited<ReturnType<WriteReadBack>> = undefined;
+    if (readBack && !request.signal?.aborted) {
+      try {
+        const current = await connection();
+        // 规划空间可能在服务重启后切换，只在原连接身份下读回。
+        if (sameConnection(initial, current)) {
+          const read: typeof requestPlanloom = query => sendPlanloom({
+            ...query, method: "GET", signal: request.signal,
+          }, undefined, initial);
+          seen = await readBack(read);
+        }
+      } catch {
+        // 无法读回时保留原错误及写入结果待核实。
+      }
+    }
+    throw unverifiedWrite(error, seen);
+  }
 }

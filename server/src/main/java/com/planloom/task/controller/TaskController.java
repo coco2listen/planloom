@@ -212,7 +212,7 @@ public class TaskController {
      */
     @McpTool(value = "update_task", mcpOnly = true)
     @Operation(summary = "修改任务（属性、父子与依赖）",
-        description = "MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent. The destination tree must have an attributed root. Attribution periods are updated atomically. A subtask cannot be detached into a root without attributions.")
+        description = "MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent. The destination tree must have an attributed root. Attribution periods are updated atomically. A subtask cannot be detached into a root without attributions. After an inconclusive response, MCP reads the task for ordinary field updates and reports the observed values and whether they satisfy the requested edit.")
     @PatchMapping("/tasks/{taskId}")
     public ResponseEntity<Result<TaskVO>> updateTask(
         @PathVariable String taskId,
@@ -234,7 +234,7 @@ public class TaskController {
      * @throws BusinessException 字段锁定或写入请求不合法
      */
     @Operation(summary = "修改任务属性与执行详情",
-        description = "Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled.")
+        description = "Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled. After an inconclusive response, Web reads the task and retains outstanding changes. A further save requires user action and a fresh key.")
     @PatchMapping("/tasks/{taskId}/details")
     public ResponseEntity<Result<TaskVO>> updateTaskDetails(
         @PathVariable String taskId,

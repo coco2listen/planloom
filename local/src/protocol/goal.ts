@@ -8,7 +8,7 @@ export const phaseStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "C
 export const milestoneStatus = z.enum(["NOT_ACHIEVED", "PAUSED", "ACHIEVED", "CANCELLED"]);
 
 const count = z.int().nonnegative();
-const dueHint = z.looseObject({ kind: z.enum(["OVERDUE", "DUE_TODAY", "DAYS_LEFT"]), days: count });
+export const dueHint = z.looseObject({ kind: z.enum(["OVERDUE", "DUE_TODAY", "DAYS_LEFT"]), days: count });
 const ratio = z.looseObject({ done: count, total: count });
 const evidenceSummary = z.looseObject({ total: count, withEvidence: count, valid: count });
 const actions = {

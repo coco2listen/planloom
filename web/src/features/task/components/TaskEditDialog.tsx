@@ -1,18 +1,17 @@
 import { ChevronDown, Pencil, X } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
-import { useServiceUnavailable } from '../../../app/service-health';
-import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useOnServiceRecovery, useServiceUnavailable } from '../../../app/service-health';
+import { isUncertainWrite } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { editField, startFieldDraft, type FieldDraft } from '../../../lib/versioned-field-draft';
 import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
-import type { TaskField, TaskView } from '../types/task';
+import type { TaskDetail, TaskField, TaskView } from '../types/task';
 import './task-edit-overrides.css';
 
 const detailsFields = [
@@ -34,12 +33,24 @@ const attributeFields = [
 ] as const;
 
 type Field = keyof TaskDetailsInput;
-type SavedEditor = { open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection };
+type Observation = { matches: boolean; facts: { label: string; value: string }[] };
+type UnknownWrite = { input: TaskDetailsInput; observation?: Observation };
+type SavedEditor = { open: boolean; draft: FieldDraft<Field>; focus?: EditorSelection; unknownWrite?: UnknownWrite };
 const drafts = new Map<string, SavedEditor>();
 
+function taskValue(task: TaskView, name: Field) {
+  return name === 'activityTagId' ? task.activityTag?.activityTagId ?? null : task[name];
+}
+
 function fieldValue(task: TaskView, name: Field) {
-  if (name === 'activityTagId') return task.activityTag?.activityTagId ?? '';
-  return String(task[name] ?? '');
+  return String(taskValue(task, name) ?? '');
+}
+
+function displayValue(task: TaskView, name: Field) {
+  if (name === 'activityTagId') return task.activityTag?.name ?? '未设置';
+  if (name === 'priority') return priorities[task.priority];
+  if (name === 'needsReview') return task.needsReview ? '是' : '否';
+  return fieldValue(task, name) || '未设置';
 }
 
 type Props = {
@@ -47,7 +58,7 @@ type Props = {
   section: 'execution' | 'attributes';
   standalone?: boolean;
   refresh: () => Promise<unknown>;
-  readLatest: () => Promise<unknown>;
+  readLatest: (cancelRefetch?: boolean) => Promise<TaskDetail>;
 };
 
 export function TaskEditDialog(props: Props) {
@@ -70,23 +81,31 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   const restoreSelection = useRef(saved?.open ? saved.focus : undefined);
   const [error, setError] = useState<unknown>();
   const disconnected = useServiceUnavailable();
-  const recovery = useWriteReadBack(readLatest);
-  const uncertain = isUncertainWrite(error);
-  const original = useRef<TaskDetailsInput>(undefined);
+  const [unknownWrite, setUnknownWrite] = useState(saved?.unknownWrite);
+  const [reading, setReading] = useState(false);
+  const readInFlight = useRef(false);
+  const observation = unknownWrite?.observation;
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const idempotency = useIdempotencyKey();
   const tags = useListActivityTags({ category: 'TASK' });
   const tagItems = tags.data?.data.data.items ?? [];
   const locked = (field: TaskField) => task.lockedFields.includes(field);
-  const dirty = Object.keys(draft?.changes ?? {}).length > 0;
+  const dirty = !observation?.matches && Object.keys(draft?.changes ?? {}).length > 0;
 
   const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
   useLayoutEffect(() => {
-    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current });
+    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current, unknownWrite });
     else drafts.delete(draftKey);
-  }, [dirty, draft, draftKey, open]);
+  }, [dirty, draft, draftKey, open, unknownWrite]);
+
+  const resumeRead = useEffectEvent(() => {
+    if (open && unknownWrite && !observation) void readBack(unknownWrite);
+  });
+  useEffect(() => { resumeRead(); }, [open]);
+  useOnServiceRecovery(() => {
+    if (open && unknownWrite && !observation) void readBack(unknownWrite);
+  });
 
   if (!canEdit && !open && !dirty) return null;
 
@@ -105,15 +124,22 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   }
 
   function closeEditor() {
-    if (inFlight.current || recovery.reading) return;
-    if (dirty && !uncertain) setConfirmLeave(true);
-    else setOpen(false);
+    if (inFlight.current || readInFlight.current) return;
+    if (dirty && !unknownWrite) setConfirmLeave(true);
+    else {
+      if (observation?.matches) {
+        setDraft(undefined);
+        setUnknownWrite(undefined);
+      }
+      setOpen(false);
+    }
   }
 
   function discard() {
     drafts.delete(draftKey);
     setConfirmLeave(false);
     setDraft(undefined);
+    setUnknownWrite(undefined);
     setOpen(false);
   }
 
@@ -123,8 +149,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       const baseline = Object.fromEntries(fields.map(([name]) => [name, fieldValue(task, name)]));
       setDraft(startFieldDraft<Field>(task.version, baseline));
       setError(undefined);
-      idempotency.clear();
-      recovery.clear();
+      setUnknownWrite(undefined);
     }
     setOpen(next);
   }
@@ -133,9 +158,41 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     setDraft(current => current && editField(current, name, value, fieldValue(task, name), task.version));
   }
 
+  async function readCurrent(input: TaskDetailsInput) {
+    await checkEditorPlanningSpace(space);
+    const { task: current } = await readLatest(true);
+    const submitted = fields.filter(([name]) => input[name] !== undefined);
+    if (current?.taskId !== task.taskId || submitted.some(([name]) =>
+      !Object.hasOwn(current, name === 'activityTagId' ? 'activityTag' : name))) {
+      throw new Error('服务未返回所需的任务字段。');
+    }
+    const matches = submitted.every(([name]) => taskValue(current, name) === input[name]);
+    const facts = submitted.map(([name, , label]) => ({ label, value: displayValue(current, name) }));
+    return { current, observation: { matches, facts } };
+  }
+
+  async function readBack(write: UnknownWrite) {
+    if (readInFlight.current) return;
+    readInFlight.current = true;
+    setReading(true);
+    setError(undefined);
+    try {
+      const { observation } = await readCurrent(write.input);
+      setUnknownWrite({ ...write, observation });
+    } catch (failure) {
+      const missing = failure instanceof ProblemError && [404, 410].includes(failure.status);
+      setError(new Error(missing ? '当前已找不到任务。原请求的结果仍待核实。' : '暂时无法读取当前任务。', {
+        cause: failure,
+      }));
+    } finally {
+      readInFlight.current = false;
+      setReading(false);
+    }
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (disconnected || recovery.required || !draft || !dirty || (!canEdit && !original.current) || inFlight.current) return;
+    if (disconnected || (unknownWrite && !observation) || !draft || !dirty || !canEdit || inFlight.current) return;
     const input: Record<string, unknown> = {};
     for (const [name] of fields) {
       const value = draft.changes[name];
@@ -144,8 +201,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       else if (name === 'needsReview') input[name] = value === 'true';
       else input[name] = value === '' && name !== 'name' ? null : value;
     }
-    if (!original.current && Object.keys(input).length === 0) return;
-    const checked = taskDetailsSchema.safeParse(original.current ?? input);
+    const checked = taskDetailsSchema.safeParse(input);
     if (!checked.success) {
       setError(new Error('请检查编辑字段。'));
       const name = checked.error.issues[0]?.path[0];
@@ -155,18 +211,47 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     inFlight.current = true;
     setSaving(true);
     setError(undefined);
+    let sent = false;
     try {
-      await checkEditorPlanningSpace(space);
-      await updateTaskDetails(task.taskId, checked.data, idempotency.headers(checked.data).headers);
-      idempotency.clear();
-      original.current = undefined;
+      if (unknownWrite) {
+        const latest = await readCurrent(checked.data);
+        setUnknownWrite({ input: checked.data, observation: latest.observation });
+        if (latest.observation.matches) return;
+        if (!latest.current.allowedActions.includes('UPDATE_DETAILS') || fields.some(([name, field]) =>
+          checked.data[name] !== undefined && latest.current.lockedFields.includes(field)
+          && taskValue(latest.current, name) !== checked.data[name])) {
+          setError(new Error('当前任务已不允许保存这些字段。修改已保留。'));
+          return;
+        }
+      } else {
+        await checkEditorPlanningSpace(space);
+      }
+      // 路由退出时仍保留可能已经发出的请求及其输入。
+      const writing = { input: checked.data };
+      const savedEditor = { open, draft, focus: selection.current };
+      drafts.set(draftKey, { ...savedEditor, unknownWrite: writing });
+      sent = true;
+      try {
+        await updateTaskDetails(task.taskId, checked.data, { 'Idempotency-Key': crypto.randomUUID() });
+      } catch (failure) {
+        if (!isUncertainWrite(failure)) drafts.set(draftKey, { ...savedEditor, unknownWrite });
+        throw failure;
+      }
+      drafts.delete(draftKey);
+      setUnknownWrite(undefined);
       setDraft(undefined);
       setOpen(false);
       await refresh();
     } catch (failure) {
-      original.current = isUncertainWrite(failure) ? checked.data : undefined;
-      setError(failure);
-      recovery.requireFor(failure);
+      if (sent && isUncertainWrite(failure)) {
+        const write = { input: checked.data };
+        setUnknownWrite(write);
+        await readBack(write);
+      } else if (failure instanceof ProblemError && failure.writeOutcome === 'NOT_EXECUTED') {
+        setError(new Error('请求未通过服务校验，写入未执行。修改已保留。', { cause: failure }));
+      } else {
+        setError(failure);
+      }
       if (failure instanceof ProblemError && ['FIELD_LOCKED', 'INVALID_STATUS_TRANSITION']
         .includes(failure.problem.code)) await refresh();
     } finally {
@@ -178,7 +263,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
   function renderField([name, field, label]: typeof fields[number]) {
     if (!draft) return null;
     const value = draft.changes[name] ?? fieldValue(task, name);
-    const unavailable = uncertain || !canEdit || locked(field);
+    const unavailable = (!!unknownWrite && (!observation || observation.matches)) || !canEdit || locked(field);
     const id = formId + name;
     return <div className={section === 'attributes' && (name === 'name' || name === 'description') ? 'task-form-wide' : undefined} key={name}>
       <label htmlFor={id}>{label}</label>
@@ -252,13 +337,25 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
             </> : attributeFields.map(renderField)}
           </fieldset>
           {error != null && <Feedback error={error} />}
-          <Feedback error={recovery.error} />
-          {recovery.required && <button className="button" type="button" disabled={recovery.reading}
-            onClick={() => void recovery.read()}>读取最新结果</button>}
+          {unknownWrite && <Feedback>
+            {observation?.matches ? <p>当前字段已符合本次修改。仅凭当前值无法确认原请求。</p>
+              : <p>写入结果待核实。原请求可能已执行，再次保存可能覆盖后续修改。</p>}
+            {observation && <p className="wrap-anywhere">最新任务中的{observation.facts
+              .map(({ label, value }) => label + '为「' + value + '」').join('，')}。</p>}
+          </Feedback>}
+          {unknownWrite && !observation && <button className="button" type="button" disabled={reading || disconnected}
+            onClick={() => void readBack(unknownWrite)}>{reading ? '正在读取…' : '读取最新结果'}</button>}
         </div>
         <footer>
-          <button type="button" className="button-secondary" disabled={saving} onClick={closeEditor}>取消</button>
-          <button type="submit" className="button-primary" disabled={disconnected || recovery.required || !dirty || (!canEdit && !uncertain) || saving}>{saving ? '保存中…' : uncertain ? '按原请求重试' : '保存'}</button>
+          <button type="button" className="button-secondary" disabled={saving || reading}
+            onClick={() => {
+              if (dirty) setConfirmLeave(true);
+              else closeEditor();
+            }}>{observation?.matches ? '关闭' : '取消'}</button>
+          {!observation?.matches && <button type="submit" className="button-primary"
+            disabled={disconnected || (!!unknownWrite && !observation) || !dirty || !canEdit || saving || reading}>
+            {saving ? '保存中…' : unknownWrite ? '保存为新请求' : '保存'}
+          </button>}
         </footer>
       </form>}
       {confirmLeave && <DesignAlert title="放弃未保存的修改？" action="放弃修改" confirm={discard}

@@ -52,10 +52,13 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await page.route(api + '/confirm', handler => handler.fulfill({
     status: 500,
     contentType: 'application/problem+json',
-    json: { type: 'urn:planloom:problem:internal-error', title: '服务内部错误', detail: '服务返回错误，变更没有执行。', status: 500, code: 'INTERNAL_ERROR' },
+    json: { type: 'urn:planloom:problem:internal-error', title: '服务内部错误', detail: '服务返回错误。', status: 500, code: 'INTERNAL_ERROR' },
   }), { times: 1 })
   await confirm.click()
-  const failed = await card.getByRole('alert').innerText()
+  const serverError = await card.getByRole('alert').innerText()
+  const reread = card.getByRole('button', { name: '重新读取', exact: true })
+  await reread.click()
+  await card.getByText('待确认变更仍待处理，可以重试。', { exact: true }).waitFor()
 
   const sentKeys: string[] = []
   let finishFirst!: () => void
@@ -70,7 +73,6 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await executing.waitFor()
   const inFlight = await executing.isDisabled()
   finishFirst()
-  const reread = card.getByRole('button', { name: '重新读取', exact: true })
   await reread.waitFor()
   const uncertain = [await confirm.isDisabled(), await card.getByRole('alert').innerText()]
   await page.route(api, handler => handler.abort(), { times: 1 })
@@ -98,7 +100,7 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   const executions = history.items.filter((item: { viaPendingChange?: { pendingChangeId: string } }) =>
     item.viaPendingChange?.pendingChangeId === second.pendingChangeId)
   expect(JSON.stringify({
-    stale, invalidated, failed, inFlight, uncertain, readFailed, pendingAfterRead,
+    stale, invalidated, serverError, inFlight, uncertain, readFailed, pendingAfterRead,
     recorded: {
       identity: await success.getAttribute('data-pending-change-id') === second.pendingChangeId,
       keyReused: sentKeys.length === 2 && Boolean(sentKeys[0]) && sentKeys[0] === sentKeys[1],

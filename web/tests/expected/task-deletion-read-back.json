@@ -5,7 +5,7 @@
     "businessStatus": 200
   },
   "uncertainty": {
-    "message": "结果待核实，请刷新读回后再重试。",
+    "message": "写入结果待核实。请先读取当前业务状态。",
     "canDelete": 0,
     "path": "原任务详情",
     "writtenRequests": 2

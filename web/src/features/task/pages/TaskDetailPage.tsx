@@ -99,13 +99,17 @@ export function TaskDetailPage({ taskId }: { taskId: string }) {
     {detail.error && <Feedback error={detail.error} retry={() => void detail.refetch()} />}
     {detail.data ? <TaskContent key={taskId} data={detail.data} refresh={refresh}
       onDeleted={name => void onTaskDeleted(name)}
-      readLatest={() => detail.refetch({ throwOnError: true, cancelRefetch: false })} />
+      readLatest={async (cancelRefetch = false) => {
+        const latest = await detail.refetch({ throwOnError: true, cancelRefetch });
+        if (!latest.data) throw new Error('服务未返回当前任务。');
+        return latest.data;
+      }} />
       : !detail.error && <p role="status" className="muted">正在读取任务…</p>}
   </main>;
 }
 
 function TaskContent({ data, refresh, readLatest, onDeleted }: {
-  data: TaskDetail; refresh: (throwOnError?: boolean) => Promise<unknown>; readLatest: () => Promise<unknown>;
+  data: TaskDetail; refresh: (throwOnError?: boolean) => Promise<unknown>; readLatest: (cancelRefetch?: boolean) => Promise<TaskDetail>;
   onDeleted: (name: string) => void;
 }) {
   const disconnected = useServiceUnavailable();
