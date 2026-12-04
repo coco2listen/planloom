@@ -65,6 +65,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TaskTransactionTest {
+    /** 事务内已保存的新父任务修订。 */
+    private static final String PARENT_REVISION_OBSERVATION = "修订 parent";
+
     /** 事务联验使用的本地服务地址。 */
     private static final String HOST = "127.0.0.1:18103";
     /** 规划空间初始化端点。 */
@@ -378,11 +381,15 @@ class TaskTransactionTest {
         List<String> staged = new ArrayList<>();
         Sample<MvcResult> failed = sql.measure(() -> send(write(patch(TASKS + "/" + rootId), "move-fault", """
             {"baseVersion":0,"parentTaskId":"%s","clearOwnAttributions":true}
-            """.formatted(parentId))), statement -> statement.startsWith("insert into idempotency_record"), sample -> {
-            staged.add(mode(sample));
-            staged.addAll(attributionMoveFacts(sample.connection(), rootId));
-            throw new IllegalStateException("在写入幂等记录前模拟失败");
-        });
+            """.formatted(parentId))),
+            statement -> statement.contains("with recursive") && statement.contains("from task"), sample -> {
+                List<String> facts = attributionMoveFacts(sample.connection(), rootId);
+                if (facts.contains(PARENT_REVISION_OBSERVATION)) {
+                    staged.add(mode(sample));
+                    staged.addAll(facts);
+                    throw new IllegalStateException("模拟事务内读取结果失败");
+                }
+            });
         DataSource read = workspaceDataSource;
         List<String> committed;
         try (Connection connection = read.getConnection()) {
@@ -431,7 +438,7 @@ class TaskTransactionTest {
               "start":{"local":"2026-11-18T10:%02d"},"end":{"local":"2026-11-18T10:%02d"}}}
             """.formatted(index, task, tag, index * 2, index * 2 + 1);
         MvcResult response = send(post("/api/days/2026-11-18/unplanned-activities")
-            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "execution-" + index)
+            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
             .contentType(MediaType.APPLICATION_JSON).content(data));
         if (response.getResponse().getStatus() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException(response.getResponse().getContentAsString());
@@ -520,7 +527,7 @@ class TaskTransactionTest {
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
         return request.header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)

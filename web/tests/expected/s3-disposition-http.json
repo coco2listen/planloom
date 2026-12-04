@@ -138,16 +138,7 @@
       "code": "DISPOSITION_REQUIRES_TASK"
     }
   },
-  "webReplay": {
-    "status": 200,
-    "code": "SUCCESS",
-    "committed": true
-  },
-  "mcpReplay": {
-    "status": 200,
-    "code": "SUCCESS",
-    "sameReceipt": true
-  },
+  "originalMcpAudit": true,
   "readBack": {
     "plan": {
       "version": 6,

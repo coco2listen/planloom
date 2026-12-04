@@ -11,7 +11,7 @@ import jakarta.validation.constraints.Pattern;
  * @author silas
  * @since 2026-12-03
  */
-public record PlanItemChangeReceiptVO(
+public record PlanItemChangeVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planId,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Min(1) Integer versionNo) {

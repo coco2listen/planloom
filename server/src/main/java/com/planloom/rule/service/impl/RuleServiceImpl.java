@@ -1,6 +1,6 @@
 package com.planloom.rule.service.impl;
 
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import static com.planloom.rule.service.RuleCoreService.parseId;
 
 import com.planloom.rule.service.RuleService;
@@ -58,7 +58,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
-import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,13 +99,7 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, @Nullable String key) {
-        long scopeId = 0;
-        AuditService.Replay<RuleWriteOutcomeVO> replay = audit.replay(key, CREATE, true, input, scopeId,
-            record -> readOutcome(record, true));
-        if (replay != null) {
-            return replay;
-        }
+    public RuleWriteOutcomeVO create(CreateRuleDTO input) {
         Scope scope = RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo());
         Create payload = new Create(input.body(), scope);
         Instant now = clock.instant();
@@ -115,22 +108,17 @@ public class RuleServiceImpl implements RuleService {
             Long supersedes = input.supersedesPendingChangeId() == null ? null
                 : parseId(input.supersedesPendingChangeId(), "supersedesPendingChangeId");
             return propose(new Proposal(PendingChangeType.RULE_CREATE, PendingChangeTargetType.RULE, null,
-                input.aiNote(), supersedes, CREATE, key, input, scopeId), payload, prepared, now);
+                input.aiNote(), supersedes, CREATE), payload, prepared, now);
         }
         if (input.supersedesPendingChangeId() != null) {
             throw RuleCoreService.invalid("supersedesPendingChangeId", "临时规则直接建立，不能取代待确认变更");
         }
-        return apply(CREATE, true, input, key, scopeId, prepared, HttpStatus.CREATED, now);
+        return apply(CREATE, true, prepared, now);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, @Nullable String key, boolean mcp) {
-        AuditService.Replay<Receipt<RuleVO>> replay = audit.replay(key, UPDATE, mcp, input, id,
-            record -> new Receipt<>(record.operationId(), readRule(record.resourceId(), mcp)));
-        if (replay != null) {
-            return replay.body();
-        }
+    public OperationResult<RuleVO> update(long id, UpdateRuleTextDTO input, boolean mcp) {
         Rule rule = core.require(id);
         if (rule.status() == Status.DISABLED) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION, "规则已停用，请先恢复");
@@ -146,8 +134,7 @@ public class RuleServiceImpl implements RuleService {
                 version, rule.createdAt(), now.toEpochMilli()));
             fields.revise(audit, operation, RuleCoreService.TYPE, id, version);
         }
-        audit.record(key, UPDATE, mcp, input, id, HttpStatus.OK.value(), RuleCoreService.TYPE, id, operation, now);
-        return new Receipt<>(operation, readRule(id, mcp));
+        return new OperationResult<>(operation, readRule(id, mcp));
     }
 
     @Override
@@ -175,39 +162,31 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, @Nullable String key,
-        boolean mcp) {
+    public RuleWriteOutcomeVO scope(long id, ChangeRuleScopeDTO input, boolean mcp) {
         return major(new Major(id, input.baseVersion(), "changeRuleScope", PendingChangeType.RULE_SCOPE_CHANGE,
-            input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
+            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             () -> RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo()), core::prepareScope);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, @Nullable String key,
-        boolean mcp) {
+    public RuleWriteOutcomeVO disable(long id, RuleMajorActionDTO input, boolean mcp) {
         return major(new Major(id, input.baseVersion(), "disableRule", PendingChangeType.RULE_DISABLE,
-            input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
+            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             Disable::new, (target, payload, now) -> core.prepareDisable(target, now));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, @Nullable String key,
-        boolean mcp) {
+    public RuleWriteOutcomeVO enable(long id, EnableRuleDTO input, boolean mcp) {
         return major(new Major(id, input.baseVersion(), "enableRule", PendingChangeType.RULE_ENABLE,
-            input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
+            mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             () -> new Enable(RuleCoreService.parseIds(input.goalIds())), core::prepareEnable);
     }
 
-    private <T extends Record> AuditService.Replay<RuleWriteOutcomeVO> major(Major action, Supplier<T> request,
+    private <T extends Record> RuleWriteOutcomeVO major(Major action, Supplier<T> request,
         Preparation<T> preparation) {
         String basis = channelBasis(action);
-        AuditService.Replay<RuleWriteOutcomeVO> replay = audit.replay(action.key(), action.operation(), action.mcp(),
-            action.input(), action.id(), record -> readOutcome(record, action.mcp()));
-        if (replay != null) {
-            return replay;
-        }
         core.checkVersion(core.require(action.id()), action.version());
         T payload = request.get();
         Instant now = clock.instant();
@@ -218,13 +197,12 @@ public class RuleServiceImpl implements RuleService {
                     : null;
             String note = present(action.note()) ? action.note().get() : null;
             return propose(new Proposal(action.type(), PendingChangeTargetType.RULE, action.id(), note, replace,
-                action.operation(), action.key(), action.input(), action.id()), payload, prepared, now);
+                action.operation()), payload, prepared, now);
         }
         if (!prepared.preview().previewBasis().equals(basis)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.PREVIEW_OUTDATED, "规则预览已过期，请重新预览");
         }
-        return apply(action.operation(), false, action.input(), action.key(), action.id(), prepared, HttpStatus.OK,
-            now);
+        return apply(action.operation(), false, prepared, now);
     }
 
     private static <T> T scopeReferences(Supplier<T> prepare) {
@@ -268,26 +246,15 @@ public class RuleServiceImpl implements RuleService {
         return value != null && value.isPresent();
     }
 
-    private AuditService.Replay<RuleWriteOutcomeVO> propose(Proposal proposal, Record payload, Prepared<?> prepared,
+    private RuleWriteOutcomeVO propose(Proposal proposal, Record payload, Prepared<?> prepared,
         Instant now) {
-        return new AuditService.Replay<>(HttpStatus.ACCEPTED.value(),
-            RuleWriteOutcomeVO.proposed(pending.propose(proposal, payload, prepared, now)));
+        return RuleWriteOutcomeVO.proposed(pending.propose(proposal, payload, prepared, now));
     }
 
-    private AuditService.Replay<RuleWriteOutcomeVO> apply(String name, boolean mcp, Record input, @Nullable String key,
-        long scope,
-        Prepared<?> prepared, HttpStatus status, Instant now) {
+    private RuleWriteOutcomeVO apply(String name, boolean mcp, Prepared<?> prepared, Instant now) {
         long operation = audit.operation(name, mcp, now);
         long id = prepared.execution().apply(operation);
-        audit.record(key, name, mcp, input, scope, status.value(), RuleCoreService.TYPE, id, operation, now);
-        return new AuditService.Replay<>(status.value(), RuleWriteOutcomeVO.applied(readRule(id, mcp)));
-    }
-
-    private RuleWriteOutcomeVO readOutcome(AuditService.ReplayRecord saved, boolean mcp) {
-        if (RuleCoreService.TYPE.equals(saved.resourceType())) {
-            return RuleWriteOutcomeVO.applied(readRule(saved.resourceId(), mcp));
-        }
-        return RuleWriteOutcomeVO.proposed(pending.get(saved.resourceId(), mcp));
+        return RuleWriteOutcomeVO.applied(readRule(id, mcp));
     }
 
     private RuleVO readRule(long id, boolean mcp) {
@@ -363,9 +330,8 @@ public class RuleServiceImpl implements RuleService {
             new RuleBlockedActionVO(Action.DISABLE, BlockReason.RULE_DISABLED));
     }
 
-    private record Major(long id, long version, String operation, PendingChangeType type, Record input,
-        @Nullable String key,
-        boolean mcp, JsonNullable<String> basis, JsonNullable<String> note, JsonNullable<String> supersedes) {
+    private record Major(long id, long version, String operation, PendingChangeType type, boolean mcp,
+        JsonNullable<String> basis, JsonNullable<String> note, JsonNullable<String> supersedes) {
     }
 
     @FunctionalInterface

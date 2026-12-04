@@ -45,7 +45,6 @@ export function registerDecisionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_decision", {
-    legacyIdempotency: false,
     description: "Save a planning decision with optional links and dependencies. CONFIRMED requires a conclusion.",
     inputSchema: z.strictObject({ question, status, ...optionalFields }),
     readBack: async ({ question }, read) => {
@@ -56,7 +55,6 @@ export function registerDecisionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_decision", {
-    legacyIdempotency: false,
     description: "Update a decision using its current version. Supplied links and dependencies replace existing lists. CONFIRMED requires a conclusion and records the planning decision only.",
     inputSchema: z.strictObject({
       decisionId: id,

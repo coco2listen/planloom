@@ -15,7 +15,7 @@ test('作息例外编辑保留 DST 重复时刻偏移，并可明确切换到第
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          ...(path === '/api/schedule/template' ? { 'X-Planloom-Template-Version': setup.data.template?.version.versionId ?? 'unconfigured' } : {}),
           'X-XSRF-TOKEN': decodeURIComponent(csrf),
         },
         body: JSON.stringify(body),

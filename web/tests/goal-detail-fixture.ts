@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { fileURLToPath } from 'node:url'
-import { prepareWorkspace } from './isolated-server'
+import { fixtureWriteHeaders, prepareWorkspace } from './isolated-server'
 import type { Page } from '@playwright/test'
 
 type GoalTestService = {
   url: string
+  usesLegacyServer?: () => boolean
   workspace: string
   mcpToken(): Promise<string>
   setClock(instant: string): Promise<void>
@@ -20,12 +21,16 @@ type CompletionPreview = {
   todoTasks: { name: string }[]
 }
 
+function historicalRequestHeaders(service: Pick<GoalTestService, 'usesLegacyServer'>, key?: string): Record<string, string> {
+  return service.usesLegacyServer?.() && key !== '' ? { 'Idempotency-Key': key ?? randomUUID() } : {}
+}
+
 // 测试只关心任务行为时，组内根任务共用一个目标，子任务继续继承根任务归属。
-export function withFixtureGoal(page: Page, service: Pick<GoalTestService, 'url' | 'mcpToken'>) {
+export function withFixtureGoal(page: Page, service: Pick<GoalTestService, 'url' | 'mcpToken' | 'usesLegacyServer'>) {
   let goalId: Promise<string> | undefined
   async function createGoal(): Promise<string> {
     const response = await page.request.post(service.url + '/api/goals', {
-      headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': randomUUID() },
+      headers: { Authorization: 'Bearer ' + await service.mcpToken(), ...historicalRequestHeaders(service) },
       data: { name: '日常工作' },
     })
     if (!response.ok()) throw new Error('创建夹具目标失败：' + await response.text())
@@ -44,11 +49,11 @@ export async function goalTestSession(page: Page, service: GoalTestService, setu
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
-  let sequence = 0
-  async function request(method: string, path: string, data?: object, headers: Record<string, string> = web, key = String(++sequence)) {
-    const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...headers, ...(key ? { 'Idempotency-Key': key } : {}) }, data,
-    })
+  async function request(method: string, path: string, data?: object, headers: Record<string, string> = web, legacyKey?: string) {
+    const url = service.url + '/api' + path
+    const historical = historicalRequestHeaders(service, legacyKey)
+    const configured = service.usesLegacyServer?.() ? headers : await fixtureWriteHeaders(page.request, url, method, headers)
+    const response = await page.request.fetch(url, { method, headers: { ...configured, ...historical }, data })
     return { status: response.status(), body: await response.json() }
   }
   async function data(method: string, path: string, body?: object, headers: Record<string, string> = web, key?: string) {

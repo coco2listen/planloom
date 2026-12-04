@@ -28,7 +28,7 @@ AFK agent 在 `server/`、`web/` 中新建目录、文件或类型之前，必�
 | `decision` | 决策、决策关联与决策依赖 |
 | `repetition` | 复习序列与复习达标 |
 | `pendingchange` | 待确认变更 |
-| `audit` | 操作记录、字段修订、删除记录、幂等记录及修订历史读取 |
+| `audit` | 操作记录、字段修订、删除记录及修订历史读取 |
 | `stats` | 统计 |
 | `settings` | 日界、业务时区、启动方式 |
 | `integration` | AI 集成（MCP 与 Skill 安装） |
@@ -74,7 +74,7 @@ server/
 ```
 
 1. **Controller**：负责 HTTP 入参绑定、校验与调用 Service，业务逻辑由 Service 承担。
-   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际写入或幂等重放结果。
+   1. 类上用 `@RequestMapping("/api")` 声明前缀。方法依次使用 `@Operation(summary, description)`、只写路径的专用映射注解（如 `@GetMapping`、`@PatchMapping`），以及固定状态需要的 `@ResponseStatus`。动态状态取自实际业务结果。
    2. `@Operation` 的 `summary` 和 `description` 逐字引用对应 operation 的中文摘要和英文说明。未提供 `description` 时只写 `summary`。依赖锁定版本的 `swagger-annotations`。注解仅用于描述接口，服务端无需 springdoc、`/v3/api-docs` 或 Swagger UI。
    3. 每个参数单独一行，保留绑定与校验注解、必填性及默认值。方法签名结束后空一行再写方法体。成功方法返回具体的 `Result<XxxVO>` 或 `Result<Void>`。
    4. 方法用 `@McpTool("工具名")` 声明 MCP 调用权限，工具名取自对应 operation 的 `x-mcp-tool`。未标注的方法默认仅允许 Web 调用。仅允许 MCP 调用的接口在注解上显式声明。
@@ -113,7 +113,7 @@ server/
 10. **Java 规范**：
     1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集排除与此冲突的规则。
     2. Spotless 与 VS Code 共用官方 Eclipse 格式化配置，使用 4 空格缩进，单行最多 120 列。长调用按完整实参换行，长签名按完整形参换行，Service 接口方法之间留空行，导入使用显式类型。
-    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、幂等一类不直观的业务判断。
+    3. 每个类的中文 Javadoc 写明用途、`@author silas` 和创建日期。日期取文件在 Git 的首次提交日期，新建文件用创建日期。接口方法、Controller 方法和 Mapper 自定义方法写明用途、参数、返回值和可能抛出的异常，枚举和常量也写 Javadoc。保留原有术语和标识符，`@Override` 方法继承文档，私有方法的注释只解释跨日、版本冲突一类不直观的业务判断。
     4. 编译开启 `javac -Xlint:all`。Spotless 与 p3c 检查覆盖生产与测试源码，违规时阻断 `mvn verify`。
 11. **资源**：
    1. Flyway 迁移放 `db/migration/`（编程式执行时显式使用同一位置）。

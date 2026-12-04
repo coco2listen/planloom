@@ -1,6 +1,5 @@
 import { withFixtureGoal } from './goal-detail-fixture'
 import { openDayExecution } from './day-plan-interactions';
-import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
@@ -25,10 +24,13 @@ async function session(page: Page, service: {
     'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
   }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, data?: object, bearer = false, key = randomUUID()) {
-    const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': key }, data,
-    })
+  async function send(method: string, path: string, data?: object, bearer = false) {
+    const headers: Record<string, string> = { ...(bearer ? mcp : web) }
+    if (method === 'PUT' && path === '/schedule/template') {
+      const current = await read<{ template: { version: { versionId: string } } | null }>('GET', '/schedule')
+      headers['X-Planloom-Template-Version'] = current.template?.version.versionId ?? 'unconfigured'
+    }
+    const response = await page.request.fetch(service.url + '/api' + path, { method, headers, data })
     return { status: response.status(), body: await response.json() }
   }
   async function read<T>(method: string, path: string, input?: object, bearer = false): Promise<T> {
@@ -430,7 +432,7 @@ test('混合任务和复习的正式计划在两个视口可读', async ({ page,
   expect(JSON.stringify(records, null, 2) + '\n').toMatchSnapshot('s3-mixed-review-layout.json')
 })
 
-test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实', async ({ page, service }) => {
+test('复习达标以承载业务日逐轮推进，重复确认保持已有事实', async ({ page, service }) => {
   const { send, read, task, item, study, configureSchedule } = await session(page, service)
   await configureSchedule()
   const taskId = await task('MySQL 索引原理', {
@@ -479,13 +481,13 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   gate.resolve()
   const confirmation = await confirming
   await page.unroute(confirmationPattern)
-  const key = (await confirmation.request().allHeaders())['idempotency-key']
+  const legacyKeySent = 'idempotency-key' in await confirmation.request().allHeaders()
   const firstResult = await confirmation.json()
   await dialog.waitFor({ state: 'hidden' })
   await page.getByText(/第 1 轮已于.*确认达标/).waitFor()
   await page.getByText('复习范围与完成标准', { exact: true }).click()
   await capture('本轮已达标')
-  const replay = await send('POST', route(1), first, false, key)
+  const duplicate = await send('POST', route(1), first)
   const repeat = await send('POST', route(1), { ...first, carrier: { planItemId: two.planItemId } })
   const history = await read<import('../src/features/task/types/task').TaskDetail>('GET', taskPath)
   const after = await read<DayPlanVO>('GET', plan)
@@ -550,8 +552,8 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
   expect(JSON.stringify({
     before: [outcome(early), outcome(mcp), now.items.map(row => row.allowedActions.includes('CONFIRM_REVIEW_PASS'))],
     first: [confirmation.status(), sequenceView(firstResult.data), sequenceView(history.review.sequences[0])],
-    submitDisabled,
-    replay: [outcome(replay), sequenceView(replay.body.data)],
+    submitDisabled, legacyKeySent,
+    duplicate: outcome(duplicate),
     repeat: outcome(repeat),
     sameDay: after.items.map(row => [row.review?.passedAt, row.execution.status, row.allowedActions.includes('CONFIRM_REVIEW_PASS')]),
     invalid: [outcome(noCarrier), outcome(nonCurrent), outcome(wrongOrder), outcome(notDue), outcome(paused), outcome(stale)],

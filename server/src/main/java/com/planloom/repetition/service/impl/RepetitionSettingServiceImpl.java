@@ -1,8 +1,6 @@
 package com.planloom.repetition.service.impl;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.WriteReceipt;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.FieldEdits;
 import com.planloom.repetition.model.dto.UpdateRepetitionSettingsDTO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
@@ -12,7 +10,6 @@ import com.planloom.repetition.service.RepetitionSettingService;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,48 +59,32 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
     }
 
     @Override
-    public RepetitionSettingsVO readSettingsResult(String key, UpdateRepetitionSettingsDTO request) {
-        Replay<RepetitionSettingsVO> replay = settingsReceipt(key, request).replay(this::replayedSettings);
-        return replay == null ? null : replay.body();
-    }
-
-    @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public RepetitionSettingsVO updateSettings(@Nullable String key, UpdateRepetitionSettingsDTO request) {
-        WriteReceipt receipt = settingsReceipt(key, request);
-        return receipt.write(this::replayedSettings, () -> {
-            RepetitionSetting row = settings.selectById(1L);
-            FieldEdits fields = new FieldEdits();
-            Integer round1 = fields.submit("round1Days", row.getRound1Days(), request.round1Days());
-            Integer round2 = fields.submit("round2Days", row.getRound2Days(), request.round2Days());
-            Integer round3 = fields.submit("round3Days", row.getRound3Days(), request.round3Days());
-            Integer round4 = fields.submit("round4Days", row.getRound4Days(), request.round4Days());
-            Integer round5 = fields.submit("round5Days", row.getRound5Days(), request.round5Days());
-            fields.check(audit, REPETITION, row.getId(), row.getVersion(), request.baseVersion(),
-                "缺少有效的修改字段或编辑版本");
-            Instant now = clock.instant();
-            long operationId = receipt.operation(now);
-            if (fields.changed()) {
-                row.setRound1Days(round1);
-                row.setRound2Days(round2);
-                row.setRound3Days(round3);
-                row.setRound4Days(round4);
-                row.setRound5Days(round5);
-                row.setUpdatedAt(now.toEpochMilli());
-                if (settings.updateById(row) != 1) {
-                    throw new IllegalStateException("复习设置写事务未更新已锁定的记录");
-                }
-                fields.revise(audit, operationId, REPETITION, row.getId(), row.getVersion());
+    public RepetitionSettingsVO updateSettings(UpdateRepetitionSettingsDTO request) {
+        RepetitionSetting row = settings.selectById(1L);
+        FieldEdits fields = new FieldEdits();
+        Integer round1 = fields.submit("round1Days", row.getRound1Days(), request.round1Days());
+        Integer round2 = fields.submit("round2Days", row.getRound2Days(), request.round2Days());
+        Integer round3 = fields.submit("round3Days", row.getRound3Days(), request.round3Days());
+        Integer round4 = fields.submit("round4Days", row.getRound4Days(), request.round4Days());
+        Integer round5 = fields.submit("round5Days", row.getRound5Days(), request.round5Days());
+        fields.check(audit, REPETITION, row.getId(), row.getVersion(), request.baseVersion(),
+            "缺少有效的修改字段或编辑版本");
+        Instant now = clock.instant();
+        long operationId = audit.operation(UPDATE, false, now);
+        if (fields.changed()) {
+            row.setRound1Days(round1);
+            row.setRound2Days(round2);
+            row.setRound3Days(round3);
+            row.setRound4Days(round4);
+            row.setRound5Days(round5);
+            row.setUpdatedAt(now.toEpochMilli());
+            if (settings.updateById(row) != 1) {
+                throw new IllegalStateException("复习设置写事务未更新已锁定的记录");
             }
-            return receipt.saveAndRead(200, REPETITION, row.getId(), operationId, now, () -> view(row));
-        }).body();
+            fields.revise(audit, operationId, REPETITION, row.getId(), row.getVersion());
+        }
+        return view(row);
     }
 
-    private WriteReceipt settingsReceipt(@Nullable String key, UpdateRepetitionSettingsDTO request) {
-        return new WriteReceipt(audit, key, UPDATE, false, request, null);
-    }
-
-    private RepetitionSettingsVO replayedSettings(AuditService.ReplayRecord saved) {
-        return view(settings.selectById(saved.resourceId()));
-    }
 }

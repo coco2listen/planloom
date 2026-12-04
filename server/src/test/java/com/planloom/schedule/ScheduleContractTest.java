@@ -93,7 +93,7 @@ class ScheduleContractTest {
     @Test
     void templateSaveRejectsTheRemovedTodayRemainingField() throws Exception {
         initialize("UTC", "00:00");
-        Observation obsolete = request(write(put(TEMPLATE), "obsolete-choice", """
+        Observation obsolete = request(write(templateRequest(), "obsolete-choice", """
             {"baseSlots":[],"weekdayOverrides":[],"todayRemaining":"KEEP_OLD"}
             """));
 
@@ -114,9 +114,10 @@ class ScheduleContractTest {
         ObjectNode obsoleteOverride = template.deepCopy();
         obsoleteOverride.withArray("weekdayOverrides").addObject().put("weekday", 1).putArray("slots")
             .add(slot(sleep, "00:00", "00:00").put("activityName", "旧名称"));
-        Observation rejectedBase = request(write(put(TEMPLATE), "obsolete-base", obsoleteBase.toString()));
-        Observation rejectedOverride = request(write(put(TEMPLATE), "obsolete-override", obsoleteOverride.toString()));
-        Observation saved = request(write(put(TEMPLATE), "tag-only-template", template.toString()));
+        Observation rejectedBase = request(write(templateRequest(), "obsolete-base", obsoleteBase.toString()));
+        Observation rejectedOverride =
+            request(write(templateRequest(), "obsolete-override", obsoleteOverride.toString()));
+        Observation saved = request(write(templateRequest(), "tag-only-template", template.toString()));
         Observation page = request(get("/api/schedule"));
         String date = "2026-03-08";
         ObjectNode exceptionSlot = json.createObjectNode().putNull("start").putNull("end")
@@ -196,7 +197,7 @@ class ScheduleContractTest {
     @Test
     void scheduleTemplateHistoryRoutesAreUnavailable() throws Exception {
         initialize("UTC", "00:00");
-        Observation saved = request(write(put(TEMPLATE), "history-template", """
+        Observation saved = request(write(templateRequest(), "history-template", """
             {"baseSlots":[],"weekdayOverrides":[]}
             """));
         Observation list = request(get(TEMPLATE + "/versions"));
@@ -225,19 +226,20 @@ class ScheduleContractTest {
         ObjectNode immediate = template(work, "10:00", "13:00");
         immediate.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots")
             .add(slot(study, "13:00", "16:00"));
-        Observation applied = request(write(put(TEMPLATE), "current", immediate.toString()));
-        Observation replay = request(write(put(TEMPLATE), "current", immediate.toString()));
+        Observation applied = request(write(templateRequest(), "current", immediate.toString()));
+        Observation saved = request(get("/api/schedule"));
+        boolean currentVersionMatches = saved.data().path("template").path("version").equals(applied.data());
         JsonNode web = effective("2026-03-09", "2026-03-11");
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         Observation mcp = request(get(EFFECTIVE).param("from", "2026-03-09").param("to", "2026-03-11")
             .header("Authorization", "Bearer " + bearer));
         ObjectNode invalid = template(work, "23:00", "07:00");
         invalid.withArray("baseSlots").add(slot(study, "06:00", "09:00"));
-        Observation overlap = request(write(put(TEMPLATE), "overlap", invalid.toString()));
+        Observation overlap = request(write(templateRequest(), "overlap", invalid.toString()));
 
         assertThat("""
             first: %d effective=%s
-            switch: %d/%d same=%b effective=%s
+            switch: %d current=%b effective=%s
             today: %s minutes=%d
             tuesday: %s
             wednesday: %s
@@ -245,7 +247,7 @@ class ScheduleContractTest {
             overlap: %d %s %s
             """.formatted(
             first.status(), first.data().path("effectiveAt").asString(),
-            applied.status(), replay.status(), applied.body().equals(replay.body()),
+            applied.status(), currentVersionMatches,
             applied.data().path("effectiveAt").asString(),
             namedSlots(web.path(0)), web.path(0).path("budget").path("allocatableMinutes").asInt(),
             namedSlots(web.path(1)), namedSlots(web.path(2)), mcp.status(), web.equals(mcp.data().path("days")),
@@ -253,7 +255,7 @@ class ScheduleContractTest {
             .isEqualTo(
                 """
                     first: 201 effective=2026-03-08T08:00:00Z
-                    switch: 201/201 same=true effective=2026-03-09T11:00:00Z
+                    switch: 201 current=true effective=2026-03-09T11:00:00Z
                     today: [00:00–09:00 UNSCHEDULED, 09:00–11:00 BASE_TEMPLATE 学习, 11:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED] minutes=240
                     tuesday: [00:00–13:00 UNSCHEDULED, 13:00–16:00 WEEKDAY_OVERRIDE 学习, 16:00–00:00 UNSCHEDULED]
                     wednesday: [00:00–10:00 UNSCHEDULED, 10:00–13:00 BASE_TEMPLATE 工作, 13:00–00:00 UNSCHEDULED]
@@ -263,48 +265,37 @@ class ScheduleContractTest {
     }
 
     @Test
-    void templateResultChecksOriginalKeyAndRejectsStaleWrites() throws Exception {
+    void templateRequiresReviewedVersionAndRejectsStaleWrites() throws Exception {
         initialize("UTC", "00:00");
         String payload = template(builtin("STUDY"), "09:00", "12:00").toString();
-        String resultPath = TEMPLATE + "/result";
         String header = "X-Planloom-Template-Version";
-        Observation absent = request(write(post(resultPath), "local", payload));
-        Observation instance = request(write(put(TEMPLATE).header("X-Planloom-Service-Pid", "0"), "local", payload));
-        Observation concurrent = request(write(put(TEMPLATE), "other", payload));
+        Observation absent = request(write(put(TEMPLATE), null, payload));
+        Observation instance = request(write(templateRequest().header("X-Planloom-Service-Pid", "0"), null, payload));
+        Observation concurrent = request(write(templateRequest(), null, payload));
         String version = concurrent.data().path("versionId").asString();
-        Observation unknown = request(write(post(resultPath), "local", payload));
-        Observation stale = request(write(put(TEMPLATE).header(header, "unconfigured"), "local", payload));
-        Observation confirmed = request(write(post(resultPath), "other", payload));
-        Observation repeated = request(write(put(TEMPLATE).header(header, "unconfigured"), "other", payload));
-        Observation accepted = request(write(put(TEMPLATE).header(header, version), "local", payload));
+        Observation stale = request(write(put(TEMPLATE).header(header, "unconfigured"), null, payload));
+        Observation accepted = request(write(put(TEMPLATE).header(header, version), null, payload));
         Observation latest = request(get("/api/schedule"));
-        Observation mismatched = request(write(post(resultPath), "local",
-            template(builtin("WORK"), "09:00", "12:00").toString()));
+        Observation history = request(get("/api/schedule/template-versions"));
 
         assertThat("""
-            no key: %d %b
+            missing version: %d %s
             stale service: %d %s
-            identical other write: %d; original key lookup: %d %b
+            first write: %d
             stale: %d %s
-            confirmed: %d same=%b; replay: %d same=%b
             accepted: %d different=%b and current=%b
-            mismatched: %d %s
-            """.formatted(absent.status(), absent.data().isNull(), instance.status(), instance.code(),
-            concurrent.status(), unknown.status(), unknown.data().isNull(),
-            stale.status(), stale.code(),
-            confirmed.status(), confirmed.data().equals(concurrent.data()), repeated.status(), repeated.data()
-                .equals(concurrent.data()),
+            history: %d
+            """.formatted(absent.status(), absent.code(), instance.status(), instance.code(),
+            concurrent.status(), stale.status(), stale.code(),
             accepted.status(), !accepted.data().path("versionId").asString().equals(version),
             accepted.data().equals(latest.data().path("template").path("version")),
-            mismatched.status(), mismatched.code()))
-            .isEqualTo("""
-                no key: 200 true
+            history.data().path("items").size())).isEqualTo("""
+                missing version: 400 VALIDATION_FAILED
                 stale service: 409 VERSION_CONFLICT
-                identical other write: 201; original key lookup: 200 true
+                first write: 201
                 stale: 409 VERSION_CONFLICT
-                confirmed: 200 same=true; replay: 201 same=true
                 accepted: 201 different=true and current=true
-                mismatched: 422 IDEMPOTENCY_KEY_REUSED
+                history: 2
                 """);
     }
 
@@ -371,7 +362,7 @@ class ScheduleContractTest {
     }
 
     @Test
-    void replacingAndCancellingPendingSettingsPreservesOriginalWriteOutcomes() throws Exception {
+    void replacingAndCancellingPendingSettingsPreservesVersion() throws Exception {
         initialize("UTC", "00:00");
         ObjectNode initial = json.createObjectNode().put("boundaryTime", "02:00").put("zoneId", "UTC");
         Observation immediate = request(saveBoundary(initial, request(get(SETTINGS)).data(), "initial"));
@@ -387,9 +378,6 @@ class ScheduleContractTest {
         JsonNode revised = request(get(SETTINGS)).data();
         Observation cancelled = request(saveBoundary(initial, revised, "cancel"));
         JsonNode after = request(get(SETTINGS)).data();
-        Observation replay = request(saveBoundary(first, before, "arrange"));
-        Observation cancellationReplay = request(saveBoundary(initial, revised, "cancel"));
-        Observation reused = request(saveBoundary(second, before, "arrange"));
         Observation staleAfterCancellation = request(saveBoundary(second, before, "aba"));
 
         assertThat("""
@@ -400,8 +388,6 @@ class ScheduleContractTest {
             stale: %d/%s version=%b
             replaced: %s saved=%s
             cancelled: %s saved=%s
-            replay: %s / %s
-            reused: %d/%s
             stale after cancellation: %d/%s
             """.formatted(
             boundaryResult(immediate),
@@ -412,7 +398,6 @@ class ScheduleContractTest {
             stale.status(), stale.code(), stale.body().path("currentVersion").equals(pending.path("version")),
             boundaryResult(replaced), revised.path("lastSaved").path("boundaryTime").asString(),
             boundaryResult(cancelled), after.path("lastSaved").path("boundaryTime").asString(),
-            boundaryResult(replay), boundaryResult(cancellationReplay), reused.status(), reused.code(),
             staleAfterCancellation.status(), staleAfterCancellation.code()))
             .isEqualTo("""
                 immediate: 200/IMMEDIATE/2026-03-07
@@ -422,8 +407,6 @@ class ScheduleContractTest {
                 stale: 409/VERSION_CONFLICT version=true
                 replaced: 200/SCHEDULED/2026-03-08 saved=04:00
                 cancelled: 200/CANCELLED/2026-03-08 saved=02:00
-                replay: 200/SCHEDULED/2026-03-08 / 200/CANCELLED/2026-03-08
-                reused: 422/IDEMPOTENCY_KEY_REUSED
                 stale after cancellation: 409/VERSION_CONFLICT
                 """);
     }
@@ -453,14 +436,13 @@ class ScheduleContractTest {
         clock("2026-03-08T11:00:00Z");
         JsonNode activated = request(get(SETTINGS)).data();
         Observation stale = request(saveBoundary(current, pending, "stale-cancellation"));
-        Observation replay = request(saveBoundary(next, before, "future-zone"));
 
         assertThat("""
             geometric transition: %d/%s saved=%s same version=%b
             fixed pending: %d/%s %d/%s %d/%s saved=%s same version=%b day=%d
             activated: %s current=%s new version=%b
             stale cancellation: %d/%s
-            original: %s replay: %s
+            scheduled: %s
             """.formatted(
             rejected.status(), rejected.code(), afterRejection.path("lastSaved").path("boundaryTime").asString(),
             pending.path("version").equals(afterRejection.path("version")),
@@ -471,14 +453,14 @@ class ScheduleContractTest {
             fixed.path("nextBusinessDay").path("durationMinutes").asInt(),
             businessDate(activated), activated.path("current").path("boundaryTime").asString(),
             !activated.path("version").equals(pending.path("version")), stale.status(), stale.code(),
-            boundaryResult(scheduled), boundaryResult(replay)))
+            boundaryResult(scheduled)))
             .isEqualTo(
                 """
                     geometric transition: 409/INVALID_INTERVAL saved=22:00 same version=true
                     fixed pending: 201/2026-03-07 409/INVALID_INTERVAL 409/INVALID_INTERVAL saved=22:00 same version=true day=1380
                     activated: 2026-03-07 current=22:00 new version=true
                     stale cancellation: 409/VERSION_CONFLICT
-                    original: 200/SCHEDULED/2026-03-07 replay: 200/SCHEDULED/2026-03-07
+                    scheduled: 200/SCHEDULED/2026-03-07
                     """);
     }
 
@@ -599,7 +581,7 @@ class ScheduleContractTest {
         initialize("UTC", "00:00");
         ObjectNode base = template(builtin("SLEEP"), "23:00", "07:00");
         base.withArray("weekdayOverrides").addObject().put("weekday", 2).putArray("slots");
-        request(write(put(TEMPLATE), "weekend-gap", base.toString()));
+        request(write(templateRequest(), "weekend-gap", base.toString()));
         JsonNode day = effective("2026-03-09", "2026-03-10");
         JsonNode mondayEnd = day.path(0).path("slots").path(2);
         JsonNode tuesdayStart = day.path(1).path("slots").path(0);
@@ -835,7 +817,7 @@ class ScheduleContractTest {
     private Observation createEmptyPlan(String date, String key) throws Exception {
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         return request(post("/api/days/" + date + "/plan").header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"));
+            .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[]}"));
     }
 
     private static List<String> namedSlots(JsonNode day) {
@@ -864,7 +846,7 @@ class ScheduleContractTest {
     }
 
     private Observation saveTemplate(String key, String tag, String start, String end) throws Exception {
-        return request(write(put(TEMPLATE), key, template(tag, start, end).toString()));
+        return request(write(templateRequest(), key, template(tag, start, end).toString()));
     }
 
     private MockHttpServletRequestBuilder saveBoundary(ObjectNode change, JsonNode settings, String key) {
@@ -904,11 +886,14 @@ class ScheduleContractTest {
         throw new IllegalStateException(code);
     }
 
+    private MockHttpServletRequestBuilder templateRequest() throws Exception {
+        String current = request(get("/api/schedule")).data().path("template").path("version")
+            .path("versionId").asString("unconfigured");
+        return put(TEMPLATE).header("X-Planloom-Template-Version", current);
+    }
+
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
         request.header("Origin", "http://" + HOST).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
-        if (key != null) {
-            request.header("Idempotency-Key", key);
-        }
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(body);
         }

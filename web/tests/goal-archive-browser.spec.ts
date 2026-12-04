@@ -394,8 +394,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768
   }
 }
 
-test('业务读回失败后可重新读取，旧 HTTP 客户端仍可查匹配回执', async ({ page, service }) => {
-  const { cancelled, completed, request, mcp, web, data } = await seedTerminalGoals(page, service)
+test('业务读回失败后可重新读取，并保存一笔新授权的归档', async ({ page, service }) => {
+  const { completed, request, data } = await seedTerminalGoals(page, service)
   await page.goto(service.url + completed)
   const path = completed + '/archive'
   await page.route('**/api' + path, route => route.abort('failed'), { times: 1 })
@@ -408,15 +408,9 @@ test('业务读回失败后可重新读取，旧 HTTP 客户端仍可查匹配�
   await toast(page).getByText(/当前未归档/).waitFor()
   const observation = { message: await toast(page).innerText(), version: (await data('GET', completed)).goal.version,
     keyless: !original.headers()['idempotency-key'] }
-  const key = 'archive-legacy-client'
-  await data('POST', path, { baseVersion: 1 }, web, key)
-  const receipt = await request('POST', path + '/result', { baseVersion: 1 }, web, key)
-  const badVersion = await request('POST', path + '/result', { baseVersion: 0 }, web, key)
-  const badGoal = await request('POST', cancelled + '/archive/result', { baseVersion: 1 }, web, key)
-  const wrongChannel = await request('POST', path + '/result', { baseVersion: 1 }, mcp, key)
+  const saved = await request('POST', path, { baseVersion: observation.version })
   const final = (await data('GET', completed)).goal
-  expect(JSON.stringify({ observation, receipt: [receipt.status, receipt.body.data.version],
-    deniedReads: [badVersion, badGoal, wrongChannel].map(({ status, body }) => [status, body.code]),
+  expect(JSON.stringify({ observation, saved: [saved.status, saved.body.data.version],
     final: { version: final.version, archived: Boolean(final.archivedAt) } }, null, 2) + '\n')
     .toMatchSnapshot('goal-archive-unconfirmed.json')
 })

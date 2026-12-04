@@ -1,6 +1,5 @@
 package com.planloom.schedule.service;
 
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.schedule.model.dto.CreateActivityTagDTO;
 import com.planloom.schedule.model.dto.CreateScheduleExceptionDTO;
@@ -159,106 +158,77 @@ public interface ScheduleService {
     /**
      * 保存基础模板和星期覆盖，并记录本次保存的生效时刻。
      *
-     * @param key 幂等键
      * @param version 已读取的最新模板版本，未配置为 unconfigured，空值不检查
      * @param request 本次保存的基础模板和星期覆盖
      * @return 写入或重放的 HTTP 状态与作息模板版本
-     * @throws com.planloom.common.exception.BusinessException 模板版本已更新、幂等请求冲突、时段重叠或活动标签不可用时
+     * @throws com.planloom.common.exception.BusinessException 模板版本已更新、时段重叠或活动标签不可用时
      */
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(@Nullable String key, @Nullable String version,
-        SaveScheduleTemplateDTO request);
-
-    /**
-     * 查询原保存请求的幂等记录。
-     *
-     * @param key 原幂等键
-     * @param request 原保存请求
-     * @return 原请求保存的版本，原请求尚未提交时为空
-     * @throws com.planloom.common.exception.BusinessException 幂等键已用于其他请求时
-     */
-    public @Nullable Replay<ScheduleTemplateVersionVO> readTemplateResult(String key, SaveScheduleTemplateDTO request);
+    public ScheduleTemplateVersionVO saveTemplate(@Nullable String version, SaveScheduleTemplateDTO request);
 
     /**
      * 创建类别固定的自定义活动标签，并记录字段初始值。
      *
-     * @param key 幂等键
      * @param request 标签名称、类别、颜色及纳入计划设置
      * @return 写入或重放的 HTTP 状态与活动标签详情
-     * @throws com.planloom.common.exception.BusinessException 名称无效、已存在同名启用标签、类别与纳入计划设置不符或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 名称无效、已存在同名启用标签、类别与纳入计划设置不符时
      */
-    public Replay<ActivityTagVO> createTag(@Nullable String key, CreateActivityTagDTO request);
+    public ActivityTagVO createTag(CreateActivityTagDTO request);
 
     /**
      * 局部修改允许编辑的活动标签字段，检查所提交字段的版本冲突。
      *
      * @param id 活动标签标识
-     * @param key 幂等键
      * @param request 编辑版本及待修改字段
      * @return 更新后或重放得到的活动标签详情
-     * @throws com.planloom.common.exception.BusinessException 标签不存在、字段无效或锁定、名称冲突、编辑版本冲突或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 标签不存在、字段无效或锁定、名称冲突、编辑版本冲突时
      */
-    public ActivityTagVO updateTag(String id, @Nullable String key, UpdateActivityTagDTO request);
+    public ActivityTagVO updateTag(String id, UpdateActivityTagDTO request);
 
     /**
      * 切换活动标签的启停状态。停用前检查生效及待生效作息中的引用。
      *
      * @param id 活动标签标识
-     * @param key 幂等键
      * @param request 启停操作的编辑版本
      * @param enabled 是否恢复启用，假值表示停用
      * @return 操作或重放后的活动标签详情
-     * @throws com.planloom.common.exception.BusinessException 标签不存在、状态或版本冲突、标签仍被适用作息引用、名称或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 标签不存在、状态或版本冲突、标签仍被适用作息引用、名称时
      */
-    public ActivityTagVO setTagEnabled(String id, @Nullable String key, VersionedActionDTO request, boolean enabled);
+    public ActivityTagVO setTagEnabled(String id, VersionedActionDTO request, boolean enabled);
 
     /**
      * 局部修改专注、休息及深度研究建议设置，检查所提交字段的版本冲突。
      *
-     * @param key 幂等键
      * @param request 编辑版本及待修改的设置
      * @return 更新后或重放得到的作息设置
-     * @throws com.planloom.common.exception.BusinessException 缺少有效字段、编辑版本无效、版本冲突或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 缺少有效字段、编辑版本无效、版本冲突时
      */
-    public ScheduleSettingsVO updateSettings(@Nullable String key, UpdateScheduleSettingsDTO request);
-
-    /**
-     * 核对原作息设置请求，读回相同规划空间下的设置。
-     *
-     * @param key 原请求幂等键
-     * @param request 原请求的字段及编辑版本
-     * @return 请求已提交时返回当前设置，未提交时返回 null
-     * @throws com.planloom.common.exception.BusinessException 原幂等键已用于其他请求
-     */
-    public ScheduleSettingsVO readSettingsResult(String key, UpdateScheduleSettingsDTO request);
+    public ScheduleSettingsVO updateSettings(UpdateScheduleSettingsDTO request);
 
     /**
      * 为当前或未来业务日期创建覆盖整日的作息例外。
      *
-     * @param key 幂等键
      * @param request 目标业务日期及覆盖整日的时段
      * @return 新建或重放得到的作息例外详情
-     * @throws com.planloom.common.exception.BusinessException 日期不可编辑、已有例外、时段校验失败或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 日期不可编辑、已有例外、时段校验失败时
      */
-    public ScheduleExceptionVO createException(@Nullable String key, CreateScheduleExceptionDTO request);
+    public ScheduleExceptionVO createException(CreateScheduleExceptionDTO request);
 
     /**
      * 整体替换当前或未来业务日期的作息例外时段。
      *
      * @param id 作息例外标识
-     * @param key 幂等键
      * @param request 编辑版本及用于替换的全部时段
      * @return 更新后或重放得到的作息例外详情
-     * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或时段校验失败、版本或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或时段校验失败、版本时
      */
-    public ScheduleExceptionVO updateException(String id, @Nullable String key, UpdateScheduleExceptionDTO request);
+    public ScheduleExceptionVO updateException(String id, UpdateScheduleExceptionDTO request);
 
     /**
      * 删除当前或未来业务日期的作息例外，使该日恢复适用模板。
      *
      * @param id 作息例外标识
-     * @param key 幂等键
      * @param baseVersion 删除操作的编辑版本
-     * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或覆盖校验失败、版本或幂等请求冲突时
+     * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或覆盖校验失败、版本时
      */
-    public void deleteException(String id, @Nullable String key, Long baseVersion);
+    public void deleteException(String id, Long baseVersion);
 }

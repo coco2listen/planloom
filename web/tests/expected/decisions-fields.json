@@ -45,9 +45,9 @@
     422,
     "REFERENCE_INVALID"
   ],
-  "idempotencyConflict": [
-    422,
-    "IDEMPOTENCY_KEY_REUSED"
+  "followingEdit": [
+    200,
+    "SUCCESS"
   ],
   "filters": [
     [
@@ -55,9 +55,9 @@
       "SUCCESS"
     ],
     {
-      "pending": 1,
+      "pending": 0,
       "confirmed": 0,
-      "skipped": 0
+      "skipped": 1
     },
     "如何安排项目实践时间？",
     [

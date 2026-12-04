@@ -1,12 +1,12 @@
 {
-  "operations": 159,
+  "operations": 156,
   "checks": {
-    "invalidBearer": 159,
-    "wrongHost": 159,
-    "foreignOrigin": 158,
-    "crossSite": 158,
+    "invalidBearer": 156,
+    "wrongHost": 156,
+    "foreignOrigin": 155,
+    "crossSite": 155,
     "csrf": 110,
-    "channel": 318
+    "channel": 311
   },
   "mismatches": [],
   "formalRoutes": [

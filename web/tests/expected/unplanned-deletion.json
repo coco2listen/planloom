@@ -48,9 +48,9 @@
     200,
     "SUCCESS"
   ],
-  "replay": [
-    200,
-    "SUCCESS"
+  "repeated": [
+    404,
+    "NOT_FOUND"
   ],
   "update": [
     410,

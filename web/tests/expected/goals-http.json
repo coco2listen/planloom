@@ -1,6 +1,5 @@
 {
   "create": 201,
-  "replaySameMapping": true,
   "mapping": [
     {
       "clientRef": "base",

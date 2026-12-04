@@ -267,11 +267,10 @@ export function registerPlanTools(server: McpServer) {
       limit: z.int().min(1).max(200).optional(),
     }),
     request: ({ businessDate, ...query }) => ({
-      readOnly: true, path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
+      path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
     }),
   });
   registerWriteTool(server, "create_day_plan", {
-    legacyIdempotency: false,
     description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. If the result is unknown, consult the first saved version and the current plan before asking for authorization for any independent change.",
     inputSchema: createDayPlanInput,
     request: ({ businessDate, ...body }) => ({
@@ -281,7 +280,6 @@ export function registerPlanTools(server: McpServer) {
       items.map(item => ({ kind: "ADD", item })), read, true),
   });
   registerWriteTool(server, "apply_plan_item_change", {
-    legacyIdempotency: false,
     description: "Add, move or remove one specified item from the next business date's formal plan. Use the latest planItemId for moves and removals, and the current planVersion as basePlanVersion for a removal. If the result is unknown, consult the current plan and saved versions.",
     inputSchema: planItemChangeInput,
     request: ({ businessDate, change }) => ({
@@ -291,7 +289,6 @@ export function registerPlanTools(server: McpServer) {
     readBack: ({ businessDate, change }, read) => readPlanChanges(businessDate, [change], read),
   });
   registerWriteTool(server, "apply_day_plan_replan", {
-    legacyIdempotency: false,
     description: "After the user confirms the exact additions, moves and removals, apply them together to the next business date's formal plan. Preserve unlisted items. One invalid change rejects the whole batch. If the result is unknown, compare the entire batch with one saved version and consult the current plan.",
     inputSchema: dayPlanReplanInput,
     request: ({ businessDate, changes }) => ({
@@ -324,7 +321,6 @@ export function registerPlanTools(server: McpServer) {
     request: query => ({ path: queryPath("/api/activity-tags", query), responses: { 200: tags } }),
   });
   registerWriteTool(server, "update_plan_item_disposition", {
-    legacyIdempotency: false,
     description: "Save or clear the user's disposition for a formal plan item on the specified business date. If the result is unknown, read the current item's disposition and its last change.",
     inputSchema: z.strictObject({ businessDate: date, planItemId: id, disposition: disposition.nullable() }),
     request: ({ planItemId, disposition }) => ({
@@ -343,7 +339,6 @@ export function registerPlanTools(server: McpServer) {
     },
   });
   registerWriteTool(server, "update_unplanned_activity_disposition", {
-    legacyIdempotency: false,
     description: "Save or clear the user's disposition for a task-linked unplanned activity on the specified business date. If the result is unknown, read the current activity's disposition and its last change.",
     inputSchema: z.strictObject({ businessDate: date, unplannedActivityId: id, disposition: disposition.nullable() }),
     request: ({ unplannedActivityId, disposition }) => ({

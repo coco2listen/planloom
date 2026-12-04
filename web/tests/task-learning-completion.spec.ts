@@ -141,7 +141,8 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   await dropReply('append-round')
   await page.getByRole('button', { name: '保存轮次', exact: true }).click()
   await topic.getByText('第 6 轮', { exact: true }).waitFor()
-  const appendRecovery = await topic.getByText(/已读回第 6 轮/).textContent({ timeout: 3000 })
+  const appendRecovery = await topic.getByText(/已读回第 6 轮/).textContent()
+  await topic.getByRole('button', { name: '完成核实', exact: true }).click()
   await topic.getByRole('button', { name: '调整剩余间隔', exact: true }).click()
   await page.getByRole('spinbutton', { name: '第 6 轮（天）' }).fill('3')
   await page.getByRole('button', { name: '保存间隔', exact: true }).click()
@@ -188,8 +189,9 @@ test('提前和延期后按实际完成日期继续，并将追加轮次保存�
   await dropReply('end')
   await page.getByRole('button', { name: '结束复习', exact: true }).click()
   await topic.getByText(/已结束$/).waitFor()
-  const endRecovery = await topic.getByText(/已读回复习已结束/).textContent({ timeout: 3000 })
+  const endRecovery = await topic.getByText(/已读回复习已结束/).textContent()
   const unsavedInterval = await page.getByRole('spinbutton', { name: '第 7 轮（天）' }).inputValue()
+  await topic.getByRole('button', { name: '完成核实', exact: true }).click()
 
   const afterEnd = (await data('GET', taskPath)).review.sequences.find((sequence: Record<string, any>) =>
     sequence.reviewSequenceId === reviewSequenceId)

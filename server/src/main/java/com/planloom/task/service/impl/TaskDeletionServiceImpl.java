@@ -82,10 +82,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void delete(long id, PreviewedActionDTO input, String key) {
-        if (audit.replay(key, OPERATION, false, input, id, ignored -> null) != null) {
-            return;
-        }
+    public void delete(long id, PreviewedActionDTO input) {
         Task task = require(id, true);
         if (task.version() != input.baseVersion()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "任务版本已更新",
@@ -111,7 +108,6 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         itemCollectionLinks.delete(Wrappers.<TaskItemCollection>query().eq("task_id", id));
         tasks.deleteById(id);
         audit.recordTaskDeletion(operation, id, task.parentId(), now);
-        audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
     }
 
     private Impact inspect(Task task) {

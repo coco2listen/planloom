@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse, type Page, type Response } from '@playwright/test'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import type { ActivityTagListVO, EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
-import { test } from './isolated-server'
+import { fixtureWriteHeaders, test } from './isolated-server'
 import { withGoalMcp } from './goal-detail-fixture'
 
 async function data<T>(response: APIResponse | Response | globalThis.Response): Promise<T> {
@@ -48,12 +47,11 @@ test('在同一服务进程自动建库、保存正式生活计划并读回十�
   const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
   if (!xsrfCookie) throw new Error('缺少隔离浏览器 CSRF Cookie')
   async function write(method: 'PATCH' | 'PUT' | 'POST', path: string, input: object) {
-    const response = await page.request.fetch(service.url + path, {
-      method, data: input, headers: {
-        ...web.headers, Origin: service.url, ...(method === 'POST' ? {} : { 'Idempotency-Key': randomUUID() }),
-        'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie!.value),
-      },
+    const url = service.url + path
+    const headers = await fixtureWriteHeaders(page.request, url, method, {
+      ...web.headers, Origin: service.url, 'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie!.value),
     })
+    const response = await page.request.fetch(url, { method, data: input, headers })
     return data(response)
   }
   const tags = await data<ActivityTagListVO>(await page.request.get(service.url + '/api/activity-tags', web))

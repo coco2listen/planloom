@@ -146,7 +146,7 @@ class ExecutionContractTest {
         assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree("""
             {
               "activities":[201,201,201],
-              "start":[201,201,true],
+              "start":[201,409,"SEGMENT_OVERLAP"],
               "rejectedSwitch":[409,"RUNNING_TIMER_CHANGED",true],
               "missingTarget":[404,"NOT_FOUND"],
               "switchStorageRollback":[409,"SEGMENT_OVERLAP",true,0,1],
@@ -289,7 +289,7 @@ class ExecutionContractTest {
               [[0,1],[%2$d,1],[0,0]],
               [200,"SUCCESS"],
               [[0,1],[0,0],[0,0]],
-              [200,"SUCCESS"],[0,0],
+              [404,"NOT_FOUND"],[0,0],
               [200,"SUCCESS"],[0,1],
               [200,"SUCCESS"],[0,1],
               [200,"SUCCESS"],[0,1],
@@ -342,7 +342,7 @@ class ExecutionContractTest {
     }
 
     @Test
-    void permanentDeletionRollsBackOnIdempotencyWriteFailureAndCanRetry() throws Exception {
+    void permanentDeletionRollsBackOnAuditFailureAndCanRetry() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -365,7 +365,7 @@ class ExecutionContractTest {
 
         executeOnIsolatedDatabase("""
             CREATE TRIGGER test_reject_deletion_before_commit
-            BEFORE INSERT ON idempotency_record WHEN NEW.idempotency_key LIKE 'delete-%'
+            BEFORE INSERT ON deletion_record
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
             """);
         List<List<Object>> failures = List.of(
@@ -377,14 +377,14 @@ class ExecutionContractTest {
         executeOnIsolatedDatabase("DROP TRIGGER test_reject_deletion_before_commit");
 
         List<Object> applied = deleteResult(activityNote, 0, "delete-activity-note");
-        List<Object> replay = deleteResult(activityNote, 0, "delete-activity-note");
+        List<Object> repeated = deleteResult(activityNote, 0, "repeat-deletion");
 
-        Object observation = List.of(failures, initial, rolledBack, applied, replay, deletionFacts());
+        Object observation = List.of(failures, initial, rolledBack, applied, repeated, deletionFacts());
         assertThat(json.readTree(json.writeValueAsString(observation))).isEqualTo(json.readTree("""
             [
               [[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"],[500,"INTERNAL_ERROR"]],
-              [1,1,1,1,0,0,0], [1,1,1,1,0,0,0],
-              [200,"SUCCESS"], [200,"SUCCESS"], [1,1,1,0,1,1,1]
+              [1,1,1,1,0,0], [1,1,1,1,0,0],
+              [200,"SUCCESS"], [404,"NOT_FOUND"], [1,1,1,0,1,1]
             ]
             """));
     }
@@ -404,19 +404,18 @@ class ExecutionContractTest {
                        (SELECT COUNT(*) FROM plan_item_execution WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM unplanned_activity WHERE note IS NOT NULL),
                        (SELECT COUNT(*) FROM deletion_record),
-                       (SELECT COUNT(*) FROM idempotency_record WHERE idempotency_key LIKE 'delete-%'),
                        (SELECT COUNT(*) FROM execution_deletion_day)
                 """)) {
             if (!row.next()) {
                 throw new IllegalStateException("删除事务没有可观察的数据库状态");
             }
             return List.of(row.getInt(1), row.getInt(2), row.getInt(3), row.getInt(4), row.getInt(5),
-                row.getInt(6), row.getInt(7));
+                row.getInt(6));
         }
     }
 
     @Test
-    void activityDeletionRollsBackWhenRecordingIdempotencyFails() throws Exception {
+    void activityDeletionRollsBackWhenRecordingDeletionFails() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -443,9 +442,9 @@ class ExecutionContractTest {
         JsonNode preview = send(post(location), location, "preview", "").body().path("data");
         List<Long> before = activityDeletionStorage();
         executeOnIsolatedDatabase("""
-            CREATE TRIGGER reject_activity_delete_replay BEFORE INSERT ON idempotency_record
-            WHEN NEW.idempotency_key = 'delete-activity'
-            BEGIN SELECT RAISE(ABORT, 'TEST_IDEMPOTENCY_ERROR'); END
+            CREATE TRIGGER reject_activity_deletion_audit BEFORE INSERT ON deletion_record
+            WHEN NEW.entity_type = 'UNPLANNED_ACTIVITY'
+            BEGIN SELECT RAISE(ABORT, 'TEST_DELETION_FAILURE'); END
             """);
         Reply failure = send(delete(path).param("baseVersion", voided.path("version").asString())
             .param("previewBasis", preview.path("previewBasis").asString()), path, "delete-activity", "");
@@ -506,7 +505,8 @@ class ExecutionContractTest {
             {"baseSlots":[{"startTime":"04:00","endTime":"04:00","activityTagId":"%s","fixedOccupied":false}],
              "weekdayOverrides":[]}
             """.formatted(tag);
-        Reply saved = send(put(setting), setting, "schedule", template);
+        Reply saved =
+            send(put(setting).header("X-Planloom-Template-Version", "unconfigured"), setting, "schedule", template);
         if (saved.status() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException("作息保存失败：" + saved.body());
         }
@@ -517,7 +517,7 @@ class ExecutionContractTest {
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
             """.formatted(taskId, tag, range("11:10", "12:00"));
         Reply created = request(post(plan).header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", "plan").contentType(MediaType.APPLICATION_JSON).content(input), plan);
+            .contentType(MediaType.APPLICATION_JSON).content(input), plan);
         if (created.status() != HttpStatus.CREATED.value()) {
             throw new IllegalStateException("正式计划创建失败：" + created.body());
         }
@@ -621,7 +621,7 @@ class ExecutionContractTest {
         Map<String, Object> projection) throws Exception {
         clock("12:00:37");
         Reply started = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
-        Reply startReplay = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
+        Reply duplicateStart = send(post(ACTIVITY + alphaId + "/timer"), ACTIVITY + alphaId + "/timer", "start", ZERO);
         String alphaTimer = started.body().path("data").path("segmentId").asString();
         Reply refused = send(post(ACTIVITY + betaId + "/timer"), ACTIVITY + betaId + "/timer", "stale-switch",
             "{\"baseVersion\":0,\"stopRunningSegmentId\":\"" + earlier + "\"}");
@@ -652,8 +652,8 @@ class ExecutionContractTest {
             }}
             """);
 
-        projection.put("start", List.of(started.status(), startReplay.status(),
-            startReplay.body().path("data").path("segmentId").asString().equals(alphaTimer)));
+        projection.put("start", List.of(started.status(), duplicateStart.status(),
+            duplicateStart.body().path("code").asString()));
         projection.put("rejectedSwitch", List.of(refused.status(), refused.body().path("code").asString(),
             current.path("segmentId").asString().equals(alphaTimer)));
         projection.put("missingTarget", List.of(wrongTarget.status(), wrongTarget.body().path("code").asString()));
@@ -879,7 +879,7 @@ class ExecutionContractTest {
     private Reply send(MockHttpServletRequestBuilder builder, String path, String key, String payload)
         throws Exception {
         return request(builder.contentType(MediaType.APPLICATION_JSON).content(payload)
-            .header("Idempotency-Key", key).header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf), path);
+            .header("X-XSRF-TOKEN", csrf.getValue()).cookie(csrf), path);
     }
 
     private Reply request(MockHttpServletRequestBuilder builder, String path) throws Exception {

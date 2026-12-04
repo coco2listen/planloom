@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
 import type { SchedulePageVO } from '../src/features/schedule/types/schedule';
@@ -14,7 +13,7 @@ const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
 test.use({ initialClock: '2026-11-15T06:20:00Z' });
 
 test('未来日的作息活动可记录备注和计时，正式任务可提前完成', async ({ page, service }) => {
-  const { data, mcp, createTask } = await goalTestSession(page, service, date);
+  const { data, mcp, web, createTask } = await goalTestSession(page, service, date);
   const { items: tags } = await data('GET', '/activity-tags') as { items: SchedulePageVO['activityTags'] };
   const activityTagId = tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId;
   await data('POST', '/days/2026-11-14/unplanned-activities', { name: '已有历史记录', activityTagId });
@@ -79,16 +78,20 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
 
   const taskCard = page.locator('article[data-plan-item]').filter({ hasText: taskName });
   const timerPath = '/api/plan-items/' + before.items[0].planItemId + '/timer';
-  let timerRequests = 0;
+  const timerWrites: [number, boolean][] = [];
   await page.route('**' + timerPath, async route => {
-    timerRequests++;
-    await route.fetch();
+    const upstream = await route.fetch();
+    timerWrites.push([upstream.status(), 'idempotency-key' in route.request().headers()]);
     await route.abort('failed');
   });
-  const checkedTimer = await Promise.all([
-    page.waitForResponse(response => response.url().endsWith(timerPath + '/result')),
+  const [readBack] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/api/days/' + date) && response.request().method() === 'GET'),
     taskCard.getByRole('button', { name: '开始计时' }).click(),
-  ]).then(([response]) => response.status());
+  ]);
+  const recovery = page.getByRole('dialog').filter({ hasText: '当前业务状态已达到本次操作的目的' });
+  const observedTimer = (await readBack.json()).data as DayPlanVO;
+  await recovery.getByRole('button', { name: '完成核实' }).click();
+  await recovery.waitFor({ state: 'hidden' });
   await taskCard.getByRole('button', { name: '暂停计时' }).waitFor();
   await service.setClock('2026-11-15T06:31:00Z');
   await taskCard.getByRole('button', { name: '暂停计时' }).click();
@@ -112,7 +115,7 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
   await data('PUT', '/schedule/template', {
     baseSlots: settings.template!.baseSlots.map(toTemplateSlot).filter(slot => slot.startTime !== '12:00'),
     weekdayOverrides: settings.template!.weekdayOverrides.map(({ weekday, slots }) => ({ weekday, slots: slots.map(toTemplateSlot) })),
-  });
+  }, { ...web, 'X-Planloom-Template-Version': settings.template!.version.versionId }, '');
   await page.reload();
   await meal.getByText('原作息时段', { exact: true }).waitFor();
   await title.click();
@@ -136,7 +139,7 @@ test('未来日的作息活动可记录备注和计时，正式任务可提前�
       originalSegment: retainedMeal.segments[0]?.segmentId === originalMeal.segments[0]?.segmentId,
     },
     formalVersion: [before.formalPlan?.planVersion, after.formalPlan?.planVersion],
-    receipt: { timerRequests, checkedTimer }, unrelatedActivities: after.unplannedActivities.length,
+    recovery: { timerWrites, readStatus: readBack.status(), runningOwner: observedTimer.runningTimer?.ownerName }, unrelatedActivities: after.unplannedActivities.length,
     schedule: after.scheduleActivities?.map(activity => ({
       name: activity.name, note: activity.note?.text, actualSeconds: activity.actualSeconds, segments: facts(activity.segments),
     })),
@@ -178,7 +181,7 @@ async function saveFormalSchedule(page: Page, crossesBoundary = false) {
         method,
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
+          ...(path === '/api/schedule/template' ? { 'X-Planloom-Template-Version': data.template?.version.versionId ?? 'unconfigured' } : {}),
           'X-XSRF-TOKEN': decodeURIComponent(csrf),
         },
         body: JSON.stringify(body),
@@ -256,7 +259,7 @@ test('生活计划项与同标签的剩余作息分开展示，桌面与窄屏�
   const created = await fetch(service.url + '/api/days/' + date + '/plan', {
     method: 'POST',
     headers: {
-      'Authorization': 'Bearer ' + await service.mcpToken(), 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID(),
+      'Authorization': 'Bearer ' + await service.mcpToken(), 'Content-Type': 'application/json',
     },
     body: JSON.stringify(input),
   });
@@ -303,7 +306,7 @@ test('正式计划的时间轴可打开预填时段的表单', async ({ page, se
   const path = service.url + '/api/days/' + date + '/plan';
   const response = await fetch(path, {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': randomUUID(),
+    headers: { Authorization: 'Bearer ' + await service.mcpToken(),
       'Content-Type': 'application/json' },
     body: JSON.stringify({ items: [] }),
   });

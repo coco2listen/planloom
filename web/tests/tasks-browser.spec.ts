@@ -79,7 +79,7 @@ test('Web 新建任务，组合筛选后返回任务列表恢复视图', async (
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const seeded = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-list' },
+    headers: mcp,
     data: { name: '演练用目标', tasks: Array.from({ length: 24 }, (_, index) => ({
       clientRef: 'task-' + index, name: '演练归档资料 ' + String(index).padStart(2, '0'),
       priority: 'HIGH', dueDate: '2026-11-21', attribution: {},
@@ -87,7 +87,7 @@ test('Web 新建任务，组合筛选后返回任务列表恢复视图', async (
   })
   if (!seeded.ok()) throw new Error('准备列表失败，HTTP ' + seeded.status())
   const extra = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-second-task-goal' }, data: { name: '资料管理' },
+    headers: mcp, data: { name: '资料管理' },
   })
   if (!extra.ok()) throw new Error('准备第二个目标失败，HTTP ' + extra.status())
   await page.goto(service.url + '/tasks')
@@ -203,7 +203,7 @@ test('已筛选任务在详情或列表中被取消后，键盘焦点移到相�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const name = (number: number) => '游标 ' + String(number).padStart(2, '0')
   const created = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-list-cursor' },
+    headers: mcp,
     data: { name: '演练列表定位', tasks: Array.from({ length: 36 }, (_, index) => ({
       clientRef: 'task-' + index, name: name(index), priority: 'HIGH', attribution: {},
     })) },
@@ -213,7 +213,7 @@ test('已筛选任务在详情或列表中被取消后，键盘焦点移到相�
   const cancel = async (number: number) => {
     const id = idMappings.find(mapping => mapping.clientRef === 'task-' + number)?.id
     const response = await request.post(service.url + '/api/tasks/' + id + '/cancel', {
-      headers: { ...mcp, 'Idempotency-Key': 'external-cancel-' + number }, data: { baseVersion: 0 },
+      headers: mcp, data: { baseVersion: 0 },
     })
     if (!response.ok()) throw new Error(await response.text())
   }
@@ -250,7 +250,7 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
   await prepareWorkspace(page, service.url)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const created = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-task-restart' },
+    headers: mcp,
     data: { name: '练习保稿', tasks: [
       { clientRef: 'root', name: '父任务', attribution: {} },
       { clientRef: 'child', parentRef: 'root', name: '子任务', materials: '原资料', steps: '原步骤' },
@@ -290,7 +290,7 @@ test('子任务编辑在断线和换进程后保留输入，明确放弃才清�
   await network.filter({ hasText: '服务不可用' }).waitFor({ timeout: 24000 })
   const offline = { ...await fieldState(), saveDisabled: await save.isDisabled() }
   const external = await request.patch(api, {
-    headers: { ...mcp, 'Idempotency-Key': 'change-clean-steps' }, data: { baseVersion: 0, steps: '新的步骤' },
+    headers: mcp, data: { baseVersion: 0, steps: '新的步骤' },
   })
   if (!external.ok()) throw new Error(await external.text())
   const recoveredRead = page.waitForResponse(response => response.url() === api && response.ok())
@@ -347,7 +347,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const seeded = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-detail-flow' },
+    headers: mcp,
     data: {
       name: '详情交互目标',
       tasks: [
@@ -393,7 +393,7 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
   const draftAfterContinuing = await materialsInput.inputValue()
   await dialog.getByLabel(/^步骤/).fill('非冲突步骤')
   const external = await request.patch(service.url + '/api' + new URL(page.url()).pathname, {
-    headers: { ...mcp, 'Idempotency-Key': 'edit-same-task-fields' },
+    headers: mcp,
     data: { baseVersion: 0, materials: '其他渠道资料', executionScope: '其他渠道范围' },
   })
   if (!external.ok()) throw new Error('准备并发修改失败，HTTP ' + external.status())

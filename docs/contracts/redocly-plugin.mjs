@@ -39,14 +39,12 @@ function resultWrapper() {
   return {
     Operation: {
       enter(op, ctx) {
-        const isResultQuery = ctx.location.pointer.endsWith('~1result/post');
         for (const [status, raw] of Object.entries(op.responses ?? {})) {
           if (!SUCCESS.test(status)) continue;
           const response = raw.$ref ? ctx.resolve(raw).node : raw;
           const schema = response?.content?.['application/json']?.schema;
           const location = ctx.location.child('responses').child(status);
-          const branches = isResultQuery && status === '200' && Array.isArray(schema?.oneOf) ? schema.oneOf : [schema];
-          if (!branches.length || !branches.every(branch => /^#\/components\/schemas\/[A-Za-z0-9]+Result$/.test(branch?.$ref))) {
+          if (!/^#\/components\/schemas\/[A-Za-z0-9]+Result$/.test(schema?.$ref)) {
             ctx.report({ message: `${status} response must use application/json with a $ref to a *Result schema.`,
               location: raw.$ref ? location : location.child('content') });
           }
@@ -61,8 +59,7 @@ function nullableRefIdiom() {
   return {
     Schema: {
       enter(schema, ctx) {
-        const resultUnion = /~1result\/post\/responses\/200\/content\/application~1json\/schema$/.test(ctx.location.pointer);
-        for (const kw of resultUnion ? ['not'] : ['oneOf', 'not']) if (schema[kw]) ctx.report({ message: `${kw} is outside the contract subset.`, location: ctx.location.child(kw) });
+        for (const kw of ['oneOf', 'not']) if (schema[kw]) ctx.report({ message: `${kw} is outside the contract subset.`, location: ctx.location.child(kw) });
         if (!schema.anyOf) return;
         const [a, b, ...rest] = schema.anyOf;
         const ok = rest.length === 0 && a?.$ref && Object.keys(a).length === 1 && b?.type === 'null' && Object.keys(b).length === 1;

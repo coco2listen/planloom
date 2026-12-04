@@ -1,14 +1,12 @@
 package com.planloom.settings.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
-import com.planloom.settings.mapper.DayBoundaryWriteMapper;
+import com.planloom.settings.mapper.DayBoundaryRevisionMapper;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.entity.DayBoundarySetting;
-import com.planloom.settings.model.entity.DayBoundaryWrite;
 import com.planloom.settings.model.enums.BusinessDaySettingsAction;
 import com.planloom.settings.model.enums.BusinessDaySettingsOutcome;
 import com.planloom.settings.model.vo.BusinessDayConfigVO;
@@ -28,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,7 +55,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
     private final Clock clock;
     private final BusinessDayServiceImpl businessDays;
     private final DayBoundarySettingMapper settings;
-    private final DayBoundaryWriteMapper writes;
+    private final DayBoundaryRevisionMapper revisions;
     private final ScheduleService schedule;
     private final AuditService audit;
 
@@ -81,31 +78,19 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         DayBoundarySetting lastSaved = configs.getLast();
         return new BusinessDaySettingsVO(mcp ? List.of() : List.of(BusinessDaySettingsAction.CHANGE), List.of(),
             view(current, now), interval(businessDays.day(today)), view(lastSaved, now),
-            interval(businessDays.day(today.plusDays(1))), version(revision(), current != lastSaved));
-    }
-
-    @Override
-    public BusinessDaySettingsOutcomeVO readUpdateResult(String key, UpdateBusinessDaySettingsDTO request) {
-        AuditService.Replay<BusinessDaySettingsOutcomeVO> replay = audit.replay(key, UPDATE, false, request, null,
-            record -> replayOutcome(record.operationId()));
-        return replay == null ? null : replay.body();
+            interval(businessDays.day(today.plusDays(1))), version(revisions.current(), current != lastSaved));
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public BusinessDaySettingsOutcomeVO update(@Nullable String key, UpdateBusinessDaySettingsDTO request) {
+    public BusinessDaySettingsOutcomeVO update(UpdateBusinessDaySettingsDTO request) {
         Instant now = clock.instant();
-        BusinessDaySettingsOutcomeVO replay = key == null ? null : readUpdateResult(key, request);
-        if (replay != null) {
-            return replay;
-        }
-
         LocalDate today = businessDays.currentDate(now);
         List<DayBoundarySetting> configs = businessDays.configurations();
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         DayBoundarySetting lastSaved = configs.getLast();
         boolean pending = current != lastSaved;
-        long revision = revision();
+        long revision = revisions.current();
         long version = version(revision, pending);
         if (request.baseVersion() != version) {
             throw new BusinessException(CONFLICT, VERSION_CONFLICT, "业务日期设置已更新，请读回当前配置",
@@ -122,8 +107,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
         LocalDate pendingDate = pending ? LocalDate.parse(lastSaved.getEffectiveFromDate()) : null;
         if (pending && matches(request, lastSaved)) {
-            return record(key, request, now, revision, lastSaved.getId(), audit.operation(UPDATE, false, now),
-                BusinessDaySettingsOutcome.SCHEDULED, pendingDate);
+            audit.operation(UPDATE, false, now);
+            return new BusinessDaySettingsOutcomeVO(BusinessDaySettingsOutcome.SCHEDULED, pendingDate);
         }
 
         LocalDate lastFixed = businessDays.lastFixedDate();
@@ -145,7 +130,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         validateIntervals(now, initial, effective, pendingDate, proposed);
 
         long operation = audit.operation(UPDATE, false, now);
-        long resourceId = current.getId();
         if (pending) {
             settings.deleteById(lastSaved.getId());
         }
@@ -157,12 +141,13 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
             current.setCreatedAt(now.toEpochMilli());
             settings.updateById(current);
         } else if (!cancelling) {
-            resourceId = insertSetting(effective, request.zoneId(), request.boundaryTime(), operation, now);
+            insertSetting(effective, request.zoneId(), request.boundaryTime(), operation, now);
         }
         schedule.reanchorPendingSchedule(now);
         BusinessDaySettingsOutcome outcome = cancelling ? BusinessDaySettingsOutcome.CANCELLED
             : initial ? BusinessDaySettingsOutcome.IMMEDIATE : BusinessDaySettingsOutcome.SCHEDULED;
-        return record(key, request, now, revision + 1, resourceId, operation, outcome, effective);
+        revisions.advance();
+        return new BusinessDaySettingsOutcomeVO(outcome, effective);
     }
 
     private void validateIntervals(Instant now, boolean initial, LocalDate effective, LocalDate pendingDate,
@@ -187,29 +172,6 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         } catch (BusinessException invalid) {
             throw new BusinessException(CONFLICT, INVALID_INTERVAL, "业务日区间不合法");
         }
-    }
-
-    private BusinessDaySettingsOutcomeVO record(@Nullable String key, UpdateBusinessDaySettingsDTO request, Instant now,
-        long revision, long resourceId, long operationId, BusinessDaySettingsOutcome outcome, LocalDate effective) {
-        DayBoundaryWrite saved = new DayBoundaryWrite();
-        saved.setOperationId(operationId);
-        saved.setRevision(revision);
-        saved.setOutcome(outcome);
-        saved.setEffectiveFromDate(effective.toString());
-        writes.insert(saved);
-        audit.record(key, UPDATE, false, request, null, 200, "DAY_BOUNDARY_SETTING", resourceId, operationId, now);
-        return new BusinessDaySettingsOutcomeVO(outcome, effective);
-    }
-
-    private BusinessDaySettingsOutcomeVO replayOutcome(long operationId) {
-        DayBoundaryWrite saved = writes.selectById(operationId);
-        return new BusinessDaySettingsOutcomeVO(saved.getOutcome(), LocalDate.parse(saved.getEffectiveFromDate()));
-    }
-
-    private long revision() {
-        DayBoundaryWrite latest = writes.selectOne(Wrappers.<DayBoundaryWrite>query().select("revision")
-            .orderByDesc("revision").last("LIMIT 1"));
-        return latest == null ? 0 : latest.getRevision();
     }
 
     private static long version(long revision, boolean pending) {
@@ -239,12 +201,11 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         return now.isBefore(start) ? date.minusDays(1) : date;
     }
 
-    private long insertSetting(LocalDate date, String zoneId, String boundaryTime, long operationId, Instant now) {
+    private void insertSetting(LocalDate date, String zoneId, String boundaryTime, long operationId, Instant now) {
         DayBoundarySetting row = setting(date, zoneId, boundaryTime);
         row.setOperationId(operationId);
         row.setCreatedAt(now.toEpochMilli());
         settings.insert(row);
-        return row.getId();
     }
 
     private static DayBoundarySetting setting(LocalDate date, String zoneId, String boundaryTime) {

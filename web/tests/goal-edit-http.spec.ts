@@ -12,26 +12,26 @@ test('MCP 创建目标可显式将目标性质和实际进展留空', async ({ p
     .toMatchSnapshot('goal-create-nullable-mcp.json')
 })
 
-test('目标普通修改按提交顺序写入并重放旧请求', async ({ page, request, service }) => {
+test('目标普通修改按提交顺序写入并记录操作来源', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const create = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'create' }, data: { name: 'Java 后端' },
+    headers: mcp, data: { name: 'Java 后端' },
   })
   const id = (await create.json()).data.goal.goal.goalId
   const url = service.url + '/api/goals/' + id
-  const patch = (key: string, data: object, headers: Record<string, string> = mcp) =>
-    page.request.patch(url, { headers: { ...headers, 'Idempotency-Key': key }, data })
-  const first = await patch('rename', { baseVersion: 0, name: 'Java 基础' })
-  const second = await patch('description', { description: '每周三次' }, web)
-  const third = await patch('rename-web', { name: 'Java 项目' }, web)
-  const replay = await patch('rename', { baseVersion: 0, name: 'Java 基础' })
-  const clear = await patch('clear', { description: null })
+  const patch = (data: object, headers: Record<string, string> = mcp) =>
+    page.request.patch(url, { headers, data })
+  const first = await patch({ baseVersion: 0, name: 'Java 基础' })
+  const second = await patch({ description: '每周三次' }, web)
+  const third = await patch({ name: 'Java 项目' }, web)
+  const clear = await patch({ description: null })
   expect(JSON.stringify({
-    originalReceipt: Boolean(first.headers()['operation-id']),
-    replayReceipt: replay.headers()['operation-id'] === first.headers()['operation-id'],
+    operationsMatchHistory: (await request.get(service.url + '/api/history/GOAL/' + id, { headers: mcp }).then(r => r.json()))
+      .data.items.slice(0, 4).map((item: { operationId: string }, index: number) =>
+        item.operationId === [clear, third, second, first][index].headers()['operation-id']),
     clearStatus: clear.status(),
   }) + '\n').toMatchSnapshot('goal-edit-receipt.json')
   const read = await request.get(url, { headers: mcp })
@@ -47,13 +47,13 @@ test('目标普通修改按提交顺序写入并重放旧请求', async ({ page,
     }))
     return { status: response.status(), name: goal.name, version: goal.version, description: goal.description, history }
   }
-  expect(JSON.stringify(await Promise.all([first, second, third, replay, read].map(summarize)), null, 2) + '\n').toMatchSnapshot('goal-edit-http.json')
+  expect(JSON.stringify(await Promise.all([first, second, third, read].map(summarize)), null, 2) + '\n').toMatchSnapshot('goal-edit-http.json')
 })
 
 test.describe('兼容含版本的请求', () => {
   test.use({ initialJar: process.env.PLANLOOM_TEST_PRE_GOAL_FIELD_EDIT_JAR })
 
-  test('保留升级前目标和规则正文操作的回执', async ({ page, service }) => {
+  test('升级前目标和规则正文的操作历史在后续写入后仍可读', async ({ page, service }) => {
     const { createGoal, data, mcp, web } = await goalTestSession(page, service)
     const created = await createGoal({ name: '原目标', description: '原说明' })
     const dated = await createGoal({ name: '已有约束', deadlineDate: '2026-11-27', completionCriteria: '提交报告' })
@@ -74,12 +74,6 @@ test.describe('兼容含版本的请求', () => {
     await data('PATCH', goal, { description: '新说明' }, web)
     await data('PATCH', rulePath, { body: '新正文' }, web)
 
-    const token = 'Bearer ' + await service.mcpToken()
-    const replay = async (path: string, payload: object, key: string) => page.request.patch(service.url + '/api' + path, {
-      data: payload, headers: { Authorization: token, 'Idempotency-Key': key },
-    })
-    const goalReplay = await replay(goal, goalEdit, 'legacy-goal')
-    const ruleReplay = await replay(rulePath, ruleEdit, 'legacy-rule')
     const goalHistory = await data('GET', '/history/GOAL/' + goalId)
     const oldGoalProperties = async (id: string) => {
       const { goal: { nature, progressNote, recentFocus, deadlineDate, completionCriteria } } = await data('GET', '/goals/' + id)
@@ -87,11 +81,11 @@ test.describe('兼容含版本的请求', () => {
     }
     const ruleHistory = await data('GET', '/history/RULE/' + ruleId)
     expect(JSON.stringify({
-      goal: [goalReplay.status(), goalReplay.headers()['operation-id'] === originalGoal,
-        (await goalReplay.json()).data?.goal.description, goalHistory.items.length],
+      goal: [goalHistory.items.some((item: { operationId: string }) => item.operationId === originalGoal),
+        (await data('GET', goal)).goal.description, goalHistory.items.length],
       upgradedGoals: await Promise.all([oldGoalProperties(goalId), oldGoalProperties(dated.goal.goal.goalId)]),
-      rule: [ruleReplay.status(), ruleReplay.headers()['operation-id'] === originalRule,
-        (await ruleReplay.json()).data?.body, ruleHistory.items.length],
+      rule: [ruleHistory.items.some((item: { operationId: string }) => item.operationId === originalRule),
+        (await data('GET', '/rules')).items.find((item: { ruleId: string }) => item.ruleId === ruleId)?.body, ruleHistory.items.length],
     }, null, 2) + '\n').toMatchSnapshot('goal-rule-edit-upgrade.json')
   })
 })

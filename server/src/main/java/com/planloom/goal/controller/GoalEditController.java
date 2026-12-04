@@ -1,7 +1,7 @@
 package com.planloom.goal.controller;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
@@ -27,7 +27,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -36,7 +35,6 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -65,9 +63,8 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<PendingChangeVO> changeGoalRoute(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ChangeGoalRouteDTO input) {
-        return Result.pending(changes.route(id(goalId, "goalId"), input, key));
+        return Result.pending(changes.route(id(goalId, "goalId"), input));
     }
 
     @McpTool(value = "switch_phase", mcpOnly = true)
@@ -76,9 +73,8 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<PendingChangeVO> switchPhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody SwitchPhaseDTO input) {
-        return Result.pending(changes.switchPhase(id(goalId, "goalId"), input, key));
+        return Result.pending(changes.switchPhase(id(goalId, "goalId"), input));
     }
 
     @McpTool("update_goal")
@@ -87,14 +83,14 @@ public class GoalEditController {
     @PatchMapping("/goals/{goalId}")
     public ResponseEntity<Result<GoalUpdateResultVO>> updateGoal(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateGoalDTO input,
         HttpServletRequest request) {
 
-        Receipt<GoalUpdateResultVO> receipt =
-            edits.updateGoal(id(goalId, "goalId"), input, key, SecurityConfig.isMcp(request));
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<GoalUpdateResultVO> resultWithOperation =
+            edits.updateGoal(id(goalId, "goalId"), input, SecurityConfig.isMcp(request));
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     @McpTool(value = "create_phase", mcpOnly = true)
@@ -104,10 +100,9 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<PhaseVO> createPhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreatePhaseDTO input) {
 
-        return Result.success(edits.createPhase(id(goalId, "goalId"), input, key));
+        return Result.success(edits.createPhase(id(goalId, "goalId"), input));
     }
 
     @McpTool(value = "update_phase", mcpOnly = true)
@@ -116,12 +111,12 @@ public class GoalEditController {
     @PatchMapping("/phases/{phaseId}")
     public ResponseEntity<Result<PhaseVO>> updatePhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdatePhaseDTO input) {
 
-        Receipt<PhaseVO> receipt = edits.updatePhase(id(phaseId, "phaseId"), input, key);
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<PhaseVO> resultWithOperation = edits.updatePhase(id(phaseId, "phaseId"), input);
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     @Operation(summary = "修改阶段名称与说明",
@@ -129,12 +124,12 @@ public class GoalEditController {
     @PatchMapping("/phases/{phaseId}/info")
     public ResponseEntity<Result<PhaseVO>> updatePhaseInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
-        Receipt<PhaseVO> receipt = edits.updatePhaseInfo(id(phaseId, "phaseId"), input, key);
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<PhaseVO> resultWithOperation = edits.updatePhaseInfo(id(phaseId, "phaseId"), input);
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     @McpTool(value = "create_milestone", mcpOnly = true)
@@ -143,10 +138,9 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<MilestoneVO> createMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateMilestoneDTO input) {
 
-        return Result.success(edits.createMilestone(id(goalId, "goalId"), input, key));
+        return Result.success(edits.createMilestone(id(goalId, "goalId"), input));
     }
 
     @McpTool(value = "update_milestone", mcpOnly = true)
@@ -155,12 +149,12 @@ public class GoalEditController {
     @PatchMapping("/milestones/{milestoneId}")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> updateMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateMilestoneDTO input) {
 
-        Receipt<MilestoneWriteOutcomeVO> receipt = edits.updateMilestone(id(milestoneId, "milestoneId"), input, key);
-        MilestoneWriteOutcomeVO result = receipt.body();
-        String operation = Long.toString(receipt.operationId());
+        OperationResult<MilestoneWriteOutcomeVO> resultWithOperation =
+            edits.updateMilestone(id(milestoneId, "milestoneId"), input);
+        MilestoneWriteOutcomeVO result = resultWithOperation.body();
+        String operation = Long.toString(resultWithOperation.operationId());
         return result.outcome() == MilestoneWriteOutcomeVO.Outcome.PENDING_CHANGE
             ? ResponseEntity.status(HttpStatus.ACCEPTED).header(AuditService.OPERATION_ID_HEADER, operation)
                 .body(Result.pending(result))
@@ -172,12 +166,13 @@ public class GoalEditController {
     @PatchMapping("/milestones/{milestoneId}/info")
     public ResponseEntity<Result<MilestoneVO>> updateMilestoneInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
-        Receipt<MilestoneVO> receipt = edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input, key);
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<MilestoneVO> resultWithOperation =
+            edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input);
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     private static long id(String value, String field) {

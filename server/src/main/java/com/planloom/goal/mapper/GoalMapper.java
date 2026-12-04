@@ -86,14 +86,6 @@ public interface GoalMapper extends BaseMapper<Goal> {
     void updateGoalProperties(Goal goal);
 
     /**
-     * 检查原修改是否包含会产生影响提示的字段。
-     *
-     * @param operationId 操作标识
-     * @return 是否需要影响提示
-     */
-    boolean hasGoalImpact(long operationId);
-
-    /**
      * 统计当前有效归属下的待办任务，包含继承归属。
      *
      * @param goalId 目标标识

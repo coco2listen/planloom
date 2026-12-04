@@ -1,5 +1,4 @@
 import { withFixtureGoal } from './goal-detail-fixture'
-import { randomUUID } from 'node:crypto'
 import { openDayExecution } from './day-plan-interactions';
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
@@ -8,7 +7,7 @@ import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { AppShellVO } from '../src/features/settings/types/settings'
-import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
+import { fixtureWriteHeaders, prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
 import { withGoalMcp } from './goal-detail-fixture'
 import { taskDetailFixture } from './task-detail-fixture'
@@ -35,7 +34,7 @@ async function session(page: Page, service: {
   async function send(method: string, path: string, data?: object, bearer: boolean | 'invalid' = false) {
     const auth = bearer === 'invalid' ? { Authorization: 'Bearer invalid' } : bearer ? mcp : web
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...auth, 'Idempotency-Key': randomUUID() }, data,
+      method, headers: await fixtureWriteHeaders(page.request, service.url + '/api' + path, method, auth), data,
     })
     const raw = await response.text()
     return { status: response.status(), contentType: response.headers()['content-type'], body: JSON.parse(raw), bytes: Buffer.byteLength(raw) }
@@ -845,7 +844,7 @@ test('任务详情选择新旧目标并先展示实际投入影响，过期提�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function write<T>(path: string, data: object, headers: Record<string, string> = web): Promise<T> {
     const result = await page.request.post(service.url + '/api' + path,
-      { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data })
+      { headers, data })
     if (!result.ok()) throw new Error('画板操作失败：' + await result.text())
     return (await result.json()).data
   }

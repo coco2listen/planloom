@@ -1,5 +1,4 @@
 import { withFixtureGoal } from './goal-detail-fixture'
-import { randomUUID } from 'node:crypto'
 import { openDayExecution } from './day-plan-interactions';
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
@@ -7,7 +6,7 @@ import { expect, type Page } from '@playwright/test'
 import type { UnplannedActivityVO } from '../src/features/execution/types/execution'
 import type { DayPlanVO } from '../src/features/dayplan/types/dayplan'
 import type { TaskDetail } from '../src/features/task/types/task'
-import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
+import { fixtureWriteHeaders, prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence } from './visual-evidence'
 
 const date = '2026-11-16'
@@ -27,7 +26,7 @@ async function session(page: Page, service: {
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function send(method: string, path: string, data?: object, bearer = false) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...(bearer ? mcp : web), 'Idempotency-Key': randomUUID() },
+      method, data, headers: await fixtureWriteHeaders(page.request, service.url + '/api' + path, method, bearer ? mcp : web),
     })
     return { status: response.status(), body: await response.json() }
   }

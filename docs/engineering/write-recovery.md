@@ -2,15 +2,15 @@
 
 迁移范围以 #72 已合流的 V28 `220abb6f805beae94dc9a23e4b89024d2e470950` 为组合基线，对账 Spring 路由、OpenAPI、Web 调用和 stdio MCP 注册。#74 实施起点为 V27 `5773abc149f56bdb2a8b713f728630dd424aa99e`。业务规则见 [产品需求](../product/requirements.md) 和 [API 约定](../contracts/conventions.md)。
 
-V28 有 203 项 HTTP operation，比 V27 多两项只读预览，预览合计 20 项。写入范围仍为 122 项，包括 107 项使用旧键的写入、10 项无服务端请求键的业务写入、5 项无键运行操作。另有 29 项旧回执，写入与旧回执合计 151 项。#72 扩展原有复习确认的覆盖范围，继续使用同一写入入口，并保留旧键和回执语义。V28 的 MCP 共有 70 项工具，其中 42 项写入工具和 3 项只读回执仍发送旧头，包含服务端未使用该头的 8 项新写入。#74 新增执行删除和作息模板版本两条只读 HTTP operation，并开放已有计划版本读取的 MCP 渠道，合流后共有 205 项 HTTP operation 和 73 项 MCP 工具。已发布的第三方消费者以 HTTP 契约为兼容边界。
+V28 三批合流基线 `f285779d6f8c071265b43dd9795c13cf08e11707` 有 206 项 HTTP 操作，其中 107 项为已迁移写入，29 项为旧回执。V29 保留 177 项操作和 70 个 MCP 工具。写入范围包含 107 项迁移写入、10 项原无键业务写入和 5 项本机运行操作。20 项只读预览继续用于确认业务影响。
 
 每行记录负责迁移的批次，旧键表沿用表头的批次及末列证据索引。#75–#77 切换各自的客户端和服务调用，#78 在对账后清理使用旧键的基础设施。版本、业务唯一约束、预览、审批、原子提交、删除历史与权限继续适用。
 
 ## 处理边界
 
 - 业务读回分别记录「目前目的已达成」「观察到不同状态或后续改动」「证据不足」。同值、相似对象或有类似历史只说明观察到的事实。没有结果也不足以判定未执行。已知不同渠道的可归因历史可说明渠道与业务事实，两个相同请求仍未必可辨。告知用户当前事实及重复、覆盖风险，保留 Web 草稿。有明确未执行证据时按原因读回并处理。未知结果停止重发，仅获得明确授权后从最新状态发起一个独立操作，沿用预览、渠道、版本、锁及审批。
-- `local/src/mcp/http.ts` 的 `requestPlanloomWrite` 单次发送，区分已知未执行、业务拒绝和 `RESULT_UNVERIFIED`。`write.ts` 仍注入 UUID，若输入有 `requestId` 则覆盖；`plan.ts` 仍有 3 个只读回执工具。`sameConnection` 同时用于显式只读请求的传输重试和写失败后的只读查询保护。保留实有只读重试和同空间保护。退役旧键时保留只读重试和未决读回的连接检查。改变连接后需先核对工作空间，再消费业务事实。
-- Web `lib/http.ts` 分类传输错误。若已分派并遇到 500/超时或非法响应，先按未知处理，结合具体业务契约确认哪些拒绝确实发生于写之前。现有 `useWriteReadBack` 通常在读取成功后清标记，不能据此判定目的已经达成。任务字段编辑有对所提交字段逐一匹配的反馈，MCP 的 `update_task` 有同类读回；其余入口须逐一查。旧 `useIdempotencyKey` 的同载荷缓存和 `write-with-receipt.ts` 的 + `/result` 原载荷查询需按批次处理。
+- MCP 写入只发送一次，并区分已知未执行、业务拒绝和 `RESULT_UNVERIFIED`。只读请求在传输不明确时最多重试一次。请求前后检查服务地址、令牌与 `config.workspace`，写失败后的业务读回也绑定原规划空间。
+- Web 按传输和业务拒绝分类。已分派写入遇到超时、500 或成功响应格式不合法时，先按待核实处理。读取具体字段、业务状态或历史，同时保留用户输入。
 - 所有批次共用 `GET /api/history/{entityType}/{entityId}` 的业务历史。支持 GOAL、TASK、RULE、ACTIVITY_TAG、SCHEDULE_EXCEPTION、REVIEW_SEQUENCE、DECISION、ITEM_COLLECTION、COLLECTION_ITEM，以及用 `current` 定位的 SCHEDULE_SETTING 和 REPETITION_SETTING。目标历史含阶段、里程碑、成果证明，任务历史含父子迁移和归属更正，详情 `recentHistory` 只是最近两条。历史有限页、永久删除清理字段内容、范围及版本域各异。已知 ID 读到 410 可说明有永久删除记录；该接口不支持用任意类型查询。
 - Web 在业务请求前核对当前规划空间和进程，携带旧进程 PID 被明确拒绝时记为未分派。MCP 使用本机端口和令牌认证。自动核实前后对照原连接的端口、令牌与配置中的规划空间。旧配置没有规划空间时按仍可观察的连接字段比较。跨空间命中相同的业务日期、对象或正文没有归因价值。
 - 业务操作 ID 有审计与关联价值。计划版本、作息模板版本和审批的操作 ID、归属更正、复习确认与撤销、字段修订、删除记录都应保留。与重放绑定的 HTTP `Operation-Id` 头及工具输出字段逐一检索调用端，公开业务历史中的 ID 应继续可读。预览 `previewBasis` 与旧请求指纹服务于不同的业务约束。
@@ -25,13 +25,13 @@ V28 有 203 项 HTTP operation，比 V27 多两项只读预览，预览合计 20
 | G4 归属、依赖与父任务、归属更正 | 任务详情的当前归属、父子关系、前置/后继依赖及外部等待，GOAL/TASK 历史，任务执行历史及历史更正后的目标归属／统计。Web 保存预览的受影响时段 ID，按原任务和日期范围从 `GET /api/tasks/{taskId}/attribution-corrections` 读取当前物化归属，并独立展示最近相关更正。MCP 提议可读其候选状态及历史，时段统计归属由 Web 核对。MCP `update_task` 比对所改字段、父任务、完整前置集合及明确提交的原因，并返回当前归属和版本。 | 当前目标归属不能证明过去执行已更正、或更正由本次请求完成。历史更正需核对具体所选时段/日期及目标，跨对象读回失败留待核实。新操作重作预览、保留集合版本和不可解除最后归属约束。 |
 | G5 删除 | 目标删除将目标和专属任务移出当前工作并保留历史，见 `GoalDeletionServiceImpl` 和 V9 的 `deleted_at`；单独删除任务及阶段/里程碑采用相应永久删除规则。查目标/任务详情或所属目标路线、GOAL/TASK 历史的删除证据及所属对象删除条目。Web 按稳定 ID 在原规划空间读取详情和删除历史。目标详情消失时还核对预览中的共享任务、剩余归属，以及规则和决策引用。 | 路线成员消失和普通 404 只能说明查询不到。永久删除所清理的内容无须复原。普通 404 与精确对象已有删除记录的 410 分别展示。已知目标仍存在且有新授权时，重新读版本、影响、阻断与残留再确认。 |
 
-本批 42 个此前要求旧键的写入支持默认无键。客户端提交后只凭业务读取核实，服务端继续允许带旧键的调用和两条归档兼容查询。无键写入继续保存业务操作、字段修订和删除记录。条目集合及任务备注原已接受无键，MCP 同步停止附加旧头。
+本批迁移 42 项写入。写入继续保存业务操作、字段修订和删除记录。条目集合及任务备注沿用各自的业务读取。
 
 Web 入口位于 `features/goal/api/{goals,lifecycle,archive,outcome-evidence,route-deletion}.ts`、`GoalEditDialog`、`useGoalTransition`、`useRouteDeletionSession`，以及 `features/task/api/{tasks,attribution-correction}.ts`、`CreateRootTaskDialog`、`TaskEditDialog`、`TaskCompletionDialog`、`TaskAttributionCorrection`、`TaskDetailPage`。MCP 写入口是 `local/src/mcp/{goal-tools,task}.ts`。动态注册 `${action}_goal`、`${action}_milestone`、`${action}_task` 在这两文件中。没有独立的合并或拆分接口。通过目标路线变更提交继续任务的局部编辑、显式取消、拆分后新增任务和关系变更。共享条目与备注的无键接口单列在后文。
 
 ## #76 日计划、执行与复习
 
-日计划、计时、执行反馈、日期备注和复习的 Web 与 MCP 写入在 #76 切换。普通写入的旧请求头现在可选，缺省时不查写 `idempotency_record`。旧版 HTTP 回执仍要求真实旧键，匹配调用继续按原规则重放。新 MCP 没有专用计划回执工具。
+日计划、计时、执行反馈、日期备注和复习的 Web 与 MCP 写入在 #76 切换到业务事实读回。
 
 连接中断时，新客户端只读取当前业务数据和既有的历史。正式计划比较同一业务日、计划项和版本中的整组变化。执行核对已知时段或承载对象，计时停止后仍可查实际起止，永久删除查保留的对象标识。多范围复习确认按任务历史的同一次操作核对所有范围。撤销按原确认操作 ID 和原覆盖组核对，另报之后重新达标的轮次和业务日。联合任务完成核对 TASK 历史中同一操作实际写入的计划项、已结束时段及所开复习序列。证据只说明观察到的状态。相符的新增项和计划外活动是候选，输入继续保留。自动核实沿稳定游标最多检查五页历史。超过范围时，可从正式计划版本或任务历史继续查阅，缺少证据仍待核实。复习间隔、追加及每日备注草稿按原空间和对象保留在当前浏览器会话，用户明确结束核实或完成新保存后清除。
 
@@ -44,19 +44,19 @@ Web 入口位于 `features/goal/api/{goals,lifecycle,archive,outcome-evidence,ro
 | D4 计时与执行时段 | `GET /api/app-shell`、当天聚合的 runningTimer；日计划、当天 review、任务执行历史内已停止段、时段状态与版本。开始时按承载对象和计划外/作息来源，停止时按原 segment ID 和结束时刻。 | 没有 runningTimer 也可能已经开始后结束、作废、删除。已知时段 ID 时查询具体段及日期；永久删除按 D5 查询。后续新计时检查已存在计时和重叠边界。丢补录响应避免新增疑似重复实体；新操作按当前状态、时间和权限执行。客户端需持有准确业务日期和承载对象 ID。 |
 | D5 计划外、作息活动、快捷反馈、处置、备注 | 业务日期聚合、`getDayReview`、任务执行历史，按活动／反馈 ID、版本、状态、时长、备注和时段对照。作息活动按业务日及 slot 来源识别。处置意愿对照承载对象版本及变更来源。永久删除查询 `GET /api/days/{operationAffectedBusinessDate}/execution-deletions?targetType=…&targetId=…`（MCP `get_execution_deletion`）。查询覆盖活动、时段、快捷反馈及两类备注。 | 新建未知 ID 可能出现相同题名及时间。删除查询证明精确对象的已有永久删除事实，以及整个操作影响该日期的记录。返回 `operationAffectedBusinessDate`、操作 ID 和来源。同一活动的跨日连带删除中，某时段可按另一时段的实际日期找到同一次操作。时段实际日期应由仍有的执行聚合或此前读到的时段归属核对。缺少该归属证据时其日期保持未知。错 ID、日期未命中或旧行缺少操作日期均保留原请求待核实。作废、普通清空、活动与其备注分别判断。执行聚合只给当前事实，通用历史无执行活动、时段及备注类型。保留输入，加载最新数据，重新预览或明确授权一次合法修改。 |
 | D6 复习轮次／序列 | `GET /api/tasks/{taskId}` 的 review 序列、各轮和版本，`GET /api/review-rounds/due` 可读候选，`GET /api/history/REVIEW_SEQUENCE/{id}` 查确认与撤销。 | 到期列表缺席可能由日期／状态过滤或后续复习引起。用序列、轮次及实际日期判断，区分只分段投入及正式达标。独立新操作按最新轮次／状态重验用户确认。学习事实的主题与实际学习日独立可读。跨日分段读取承载同一轮次的执行事实，核实正式确认时同时查询轮次及 (REVIEW_SEQUENCE) 历史。 |
-| D7 休息提示音 | `BreakTimer.tsx` → `dayplan.ts:playBreakTimerChime` → `BreakTimerServiceImpl.playChime`，macOS 音响是一次性外部效果。进程内最近 128 个键的播放结果是旧缓存，没有持久业务历史可查。 | 超时不能证明没响，不能从新 GET 猜出是否出现了提示音。允许未知结果停在该次提醒，须独立的明确操作才能再次播放。#78 清进程内旧键缓存时核对同一到期事件的 Web 自发触发行为。 |
+| D7 休息提示音 | `BreakTimer.tsx` → `dayplan.ts:playBreakTimerChime` → `BreakTimerServiceImpl.playChime`，macOS 音响是一次性外部效果。服务仅尝试即时播放。Web 同一轮只领取一次到期通知，Worker 重建后旧标签页状态也不会重新领取。 | 超时不能证明没响，不能从新 GET 猜出是否出现了提示音。允许未知结果停在该次提醒，须独立的明确操作才能再次播放。下一轮休息仍可产生新的提示。 |
 
 Web 计划入口为 `features/dayplan/pages/DayPlanPage.tsx`、`components/DayDialog.tsx` 及 `api/dayplan.ts`。执行分发为 `features/execution/hooks/useExecutionCommands.ts`、`components/{ExecutionDetails,UnplannedActivityDeletion}.tsx` 与 `api/execution.ts`。复习由 `TaskReviewPanel`、`review-sequences.ts` 和日视图接入。MCP 正式计划及处置意愿工具集中在 `local/src/mcp/plan.ts`。日回顾、执行删除及到期轮次是 `read-context.ts` 的只读工具。
 
 ## #77 作息、偏好、规则、决策、审批与接入
 
-本批 21 项写入共用业务事务、公开版本和审批状态。Web 与默认 MCP 写入不携带旧键，读回调用使用 GET。带旧键的 HTTP 写入和 4 条旧回执暂时保留。`update_rule_text` 的显式旧 `requestId` 过渡入口沿用原语义。真实确认由 Web 完成。规则正文沿用普通编辑，重大规则提交继续按当前版本检查预览依据。旧键清理后需要保留业务日期设置的单调修订号，用于编辑版本与待生效配置转为实际生效时的冲突检测。
+本批 21 项写入沿用业务事务、公开版本和审批。真实确认仍由 Web 完成。规则正文按实际提交字段编辑，重大规则提交按当前版本检查预览依据。业务日期设置的单调修订号参与编辑版本和自然生效时的冲突检测。
 
 | 索引 | 当前业务读回 | 证据限制与后续操作 |
 | --- | --- | --- |
 | S1 作息模板、例外 | `GET /api/schedule/template-versions`（MCP `list_schedule_template_versions`）按最近保存倒序逐页读取完整版本和操作来源。可按已知 `versionId` 精确读回全部基础格、星期覆盖（含空覆盖）、保存和生效时刻、操作 ID 与来源。并看 `GET /api/schedule` 的最新模板和 `GET /api/schedule/effective` 的按日实际适用模板版本、例外与时段。例外有 `SCHEDULE_EXCEPTION` 历史。 | 同正文只构成候选。通过稳定版本 ID 区分先前保存与后来更新，当前生效日也许受例外覆盖。ADR 0017 退役的配置历史路由继续返回 404。历史比较用标签 ID，显示名称取自当前引用。仍待生效的旧版本可能随日界设置重算生效时刻，保存时刻及来源仍可独立核对。#77 在同一规划空间消费历史并切换 Web 读回，保留草稿和后续保存，基于最新版本和授权处理后续差异。 |
 | S2 偏好和标签 | 作息页返回 schedule/repetition settings，设置历史用 `SCHEDULE_SETTING/current`、`REPETITION_SETTING/current`。活动标签列表按需包含停用项，按 ID、版本、类别和历史核对。 | 单个有效值不可证明哪笔设置提交，停用标签从默认列表消失也不证明删除。比较提交字段与当前差异，必要时查询历史后再经明确授权写入。 |
-| S3 业务日设置 | `GET /api/settings/business-day` 返回 `current`、`lastSaved`、`version`、当前和下一业务日；现有保存结果还暴露受影响日期与生效分类。 | 当前配置可能已进入生效、被替换或取消。V8 的旧写入回执 `day_boundary_write` 保存 `outcome`、`effective_from_date` 和 `revision`，关联原操作。长期业务历史来自实际保留的 `day_boundary_setting` 和已固化业务日。用 `current.effectiveFromDate`、`lastSaved.effectiveFromDate` 和计划中的业务日时区区间区分已生效与待生效。如果旧提议被取消或替换，公开业务读取缺少该次提议的完整配置时，其提交和实际配置保持待核实。新提议须保留输入，基于当前日界、revision 与预览。 |
+| S3 业务日设置 | `GET /api/settings/business-day` 返回 `current`、`lastSaved`、`version`、当前和下一业务日；现有保存结果还暴露受影响日期与生效分类。 | 当前配置可能已进入生效、被替换或取消。V29 在 `day_boundary_revision` 保留单调修订水位。长期业务历史来自实际保留的 `day_boundary_setting` 和已固化业务日。用 `current.effectiveFromDate`、`lastSaved.effectiveFromDate` 和计划中的业务日时区区间区分已生效与待生效。如果旧提议被取消或替换，公开业务读取缺少该次提议的完整配置时，其提交和实际配置保持待核实。新提议须保留输入，基于当前日界、revision 与预览。 |
 | S4 规则、决策 | `GET /api/rules` 包含相关范围、状态、时间和版本，按需扩展过滤到停用/过期，从 RULE 历史和 pending 查询重大操作；`GET /api/decisions` 核正文、状态、links、dependsOn 和版本，DECISION 历史。 | 新规则或新决策的类似内容只构成候选。已批准提议与目标规则效果分别读回，如规则后来改变则显示历史批准和当前结果。新指令处理已存在的提议、最新作用域和链路，重大操作沿真实 Web 确认。 |
 | S5 待确认变更 | `GET /api/pending-changes` 依状态、目标和游标定位，`GET /api/pending-changes/{id}` 读状态、提议影响和解决区块，另从目标业务渠道验证最终效果。 | confirm 返回 200 仍可能是 INVALIDATED；revalidate 可以仍是 PENDING，后者可能没有独有可归因效果。根据实际状态和允许操作继续，若影响变化须重作提议/预览，保留拒绝原因及批准、业务提交原子性。MCP 对本批审批只读。读取提议的 `proposedOperationId` 和 `resolvedOperationId`，联合实体历史的 `viaPendingChange` 与目标版本；联系到提议的业务操作可以辨认，但不能从相似提议归因丢失的客户端请求。 |
 | S6 无旧键的接入及运行时操作 | `GET /api/integrations` 查安装目标/配置现状，`GET /api/settings/planning-space` 查可用规划空间和搬迁安排，`GET /api/settings/runtime`、`GET /api/health` 查启动模式和进程。 | 现状只说明诊断时的实际条件。未知外部安装结果时重新核实明确目标，保持 installer 串行化与目标复验。搬迁或重启边界检查进程和规划空间身份。接口原有自然重复条件和权限沿用。 |
@@ -65,9 +65,9 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 
 ## 旧键 HTTP operation 对账
 
-从 OpenAPI 的 `IdempotencyKey` 参数引用和 Spring 控制器参数按 method、path 对账。136 项包括 107 项写入和 29 项旧回执查询。URL 省略 `/api` 前缀，最后一列指向对应的业务读回、证据限制和后续动作。
+下表按 method、path 列出 107 项已迁移写入及业务读回方式。URL 省略 `/api` 前缀。
 
-### #75 目标、任务与归属（42 项写入，2 项回执）
+### #75 目标、任务与归属（42 项写入）
 
 | HTTP 路由 | operationId | Web 入口／MCP 工具 | 控制器 → Service | 证据 |
 | --- | --- | --- | --- | --- |
@@ -113,10 +113,8 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 | `POST /tasks/{taskId}/archive` | `archiveTask` | `TaskDetailPage` | `TaskController` → `completion.setArchived` | G3 |
 | `POST /tasks/{taskId}/unarchive` | `unarchiveTask` | `TaskDetailPage` | `TaskController` → `completion.setArchived` | G3 |
 | `POST /tasks/{taskId}/attribution-corrections` | `correctTaskAttributionHistory` | `TaskAttributionCorrection` · `correct_task_attribution_history` | `TaskController` → `attributionCorrections.correct` | G4 |
-| `POST /goals/{goalId}/archive/result` | `getArchiveGoalResult` | `useGoalArchive` | `GoalLifecycleController` → `lifecycle.archiveResult` | G3（回执） |
-| `POST /goals/{goalId}/unarchive/result` | `getUnarchiveGoalResult` | `useGoalArchive` | `GoalLifecycleController` → `lifecycle.archiveResult` | G3（回执） |
 
-### #76 日计划、执行与复习（44 项写入，23 项回执）
+### #76 日计划、执行与复习（44 项写入）
 
 | HTTP 路由 | operationId | Web 入口／MCP 工具 | 控制器 → Service | 证据 |
 | --- | --- | --- | --- | --- |
@@ -164,31 +162,8 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 | `POST /review-sequences/{sequenceId}/pause` | `pauseReviewSequence` | `TaskReviewPanel` | `ReviewSequenceController` → `sequences.pause` | D6 |
 | `POST /review-sequences/{sequenceId}/resume` | `resumeReviewSequence` | `TaskReviewPanel` | `ReviewSequenceController` → `sequences.resume` | D6 |
 | `PATCH /review-sequences/{sequenceId}/intervals` | `updateReviewSequenceIntervals` | `TaskReviewPanel` | `ReviewSequenceController` → `sequences.updateIntervals` | D6 |
-| `POST /days/{businessDate}/plan/result` | `getCreateDayPlanResult` | `get_create_day_plan_result` | `DayPlanController` → `service.readCreateDayPlanResult` | D1（回执） |
-| `POST /days/{businessDate}/plan-item-changes/result` | `readPlanItemChangeResult` | `read_plan_item_change_result` | `DayPlanController` → `service.readPlanItemChangeResult` | D2（回执） |
-| `POST /days/{businessDate}/plan-replans/result` | `readDayPlanReplanResult` | `read_day_plan_replan_result` | `DayPlanController` → `service.readDayPlanReplanResult` | D2（回执） |
-| `POST /days/{businessDate}/plan-items/result` | `readCreatePlanItemResult` | `DayPlanPage、DayDialog` | `DayPlanController` → `service.readCreatePlanItemResult` | D2（回执） |
-| `POST /plan-items/{planItemId}/update/result` | `readUpdatePlanItemResult` | `DayPlanPage、DayDialog` | `DayPlanController` → `service.readUpdatePlanItemResult` | D2（回执） |
-| `POST /plan-items/{planItemId}/delete/result` | `readDeletePlanItemResult` | `DayPlanPage、DayDialog` | `DayPlanController` → `service.readDeletePlanItemResult` | D2（回执） |
-| `POST /plan-items/{planItemId}/execution/result` | `readUpdatePlanItemExecutionResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D3（回执） |
-| `POST /plan-items/{planItemId}/execution/status/result` | `readUpdatePlanItemExecutionStatusResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D3（回执） |
-| `POST /plan-items/{planItemId}/timer/result` | `readStartPlanItemTimerResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readStartPlanItemTimerResult` | D4（回执） |
-| `POST /unplanned-activities/{unplannedActivityId}/execution-result/result` | `readRecordActivityResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /unplanned-activities/{unplannedActivityId}/timer/result` | `readStartUnplannedActivityTimerResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readStartActivityTimerResult` | D4（回执） |
-| `POST /execution-segments/{segmentId}/stop/result` | `readStopTimerResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readStopTimerResult` | D4（回执） |
-| `POST /plan-items/{planItemId}/execution-segments/result` | `readCreatePlanItemExecutionSegmentResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D4（回执） |
-| `POST /unplanned-activities/{unplannedActivityId}/execution-segments/result` | `readCreateUnplannedActivityExecutionSegmentResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D4（回执） |
-| `POST /execution-segments/{segmentId}/result` | `readUpdateExecutionSegmentResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D4（回执） |
-| `POST /days/{businessDate}/unplanned-activities/result` | `readCreateUnplannedActivityResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /unplanned-activities/{unplannedActivityId}/result` | `readUpdateUnplannedActivityResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /plan-items/{planItemId}/quick-feedback/result` | `readCreateQuickFeedbackResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /quick-feedback/{quickFeedbackId}/result` | `readUpdateQuickFeedbackResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /quick-feedback/{quickFeedbackId}/void/result` | `readVoidQuickFeedbackResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /quick-feedback/{quickFeedbackId}/restore/result` | `readRestoreQuickFeedbackResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D5（回执） |
-| `POST /plan-items/{planItemId}/execution/complete-with-task/result` | `readCompletePlanItemWithTaskResult` | `ExecutionDetails、useExecutionCommands` | `ExecutionController` → `execution.readWriteResult` | D3（回执） |
-| `POST /review-sequences/{sequenceId}/rounds/{round}/pass/result` | `readConfirmReviewPassResult` | `TaskReviewPanel、日视图` | `ReviewPassController` → `execution.readWriteResult` | D6（回执） |
 
-### #77 作息、规则、决策与其余调用方（21 项写入，4 项回执）
+### #77 作息、规则、决策与其余调用方（21 项写入）
 
 | HTTP 路由 | operationId | Web 入口／MCP 工具 | 控制器 → Service | 证据 |
 | --- | --- | --- | --- | --- |
@@ -213,10 +188,6 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 | `POST /rules/{ruleId}/enable` | `enableRule` | `RuleActionDialog` · `enable_rule` | `RuleController` → `rules.enable` | S4 |
 | `PATCH /repetition/settings` | `updateRepetitionSettings` | `usePreferenceGroup` | `RepetitionController` → `repetition.updateSettings` | S2 |
 | `PUT /settings/business-day` | `updateBusinessDaySettings` | `BusinessDayPanel` | `SettingsController` → `settings.update` | S3 |
-| `POST /schedule/template/result` | `readScheduleTemplateResult` | `useScheduleTemplateDraft` | `ScheduleController` → `schedule.readTemplateResult` | S1（回执） |
-| `POST /schedule/settings/result` | `readScheduleSettingsResult` | `usePreferenceGroup` | `ScheduleController` → `schedule.readSettingsResult` | S2（回执） |
-| `POST /repetition/settings/result` | `readRepetitionSettingsResult` | `usePreferenceGroup` | `RepetitionController` → `repetition.readSettingsResult` | S2（回执） |
-| `POST /settings/business-day/result` | `readBusinessDaySettingsResult` | `BusinessDayPanel` | `SettingsController` → `settings.readUpdateResult` | S3（回执） |
 
 ## 无服务端请求键的业务写入（10 项）
 
@@ -282,4 +253,11 @@ V28 的 20 条无键预览属于读取业务影响和确认依据，列入对应
 - #77 使用 S1 的完整模板版本及 S3 的生效配置核实写入。已取消或被替换的中间日界提议没有完整业务事实时保持待核实。
 - 休息声音是一次性系统效果。#76 保留未知的结论，#78 清理旧进程内键缓存时检查单次到期事件仍只触发一次。
 - #75 核对条目和目标任务候选，#76 核对计划历史、执行对象及复习事实，#77 核对审批与设置。受保护动作读回同版本或实际解决状态后仍按最新状态校验。查询不完整时保留输入和已观察到的事实。
-- #78 清理 `Idempotency-Key`、原载荷回执、请求指纹和专用元数据时保留 `operation_record`、`field_revision`、`deletion_record`、受影响业务日、正式计划历史、审批、历史归属和领域事实。通过旧库升级验证留存业务数据、鉴权和只读行为。本次数据库沿用已有表与约束，旧键接口在迁移期间继续提供。
+- #78 移除了全部旧请求键和 29 条专用回执路由。V29 从旧日界保存表回填单调修订水位，保留操作记录、字段修订、删除记录、受影响业务日、正式计划与作息版本、审批、历史归属和领域事实。
+
+
+## 客户端升级
+
+旧安装包发送 `Idempotency-Key` 时，保留的写入路由仍可能执行请求。服务按当前业务状态处理每一笔新写入，重复请求可能重复新增内容。停止依赖旧头重试和 `…/result` 查询，先按上表读回业务事实。仍无法核实时，保留输入并请用户决定是否按最新状态发起一笔独立操作。
+
+新版 MCP 不发送写入键，严格输入模式不接受原来的 `requestId`。三个计划回执工具已退役。使用新版服务、Web、MCP 及对应产品 Skill 的配套发行版本。正常审批、渠道校验、Web CSRF、同规划空间检查和只读重试继续生效。

@@ -238,7 +238,7 @@ class WelcomeContractTest {
     void completionWriteRejectsFractionalVersionAndAllowsCorrectedRetry() throws Exception {
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", "completion-version").contentType(MediaType.APPLICATION_JSON).content("""
+            .contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"确认版本校验目标","tasks":[{"clientRef":"task","name":"确认版本校验任务","attribution":{}}]}
                 """));
         String id = body(created).path("data").path("idMappings").path(0).path("id").asString();
@@ -249,7 +249,7 @@ class WelcomeContractTest {
         List<String> observed = new ArrayList<>();
         List<String> versions = List.of("0.1", "0.5", "0.999", "1e-1", INITIAL_VERSION, "0.0", INITIAL_VERSION);
         for (String version : versions) {
-            MvcResult result = send(post(path).header("Idempotency-Key", "confirm-version")
+            MvcResult result = send(post(path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"baseVersion\":" + version + ",\"previewBasis\":\"" + basis + "\"}"));
             JsonNode body = body(result);
@@ -262,8 +262,8 @@ class WelcomeContractTest {
             0.999 400 MALFORMED_REQUEST -
             1e-1 400 MALFORMED_REQUEST -
             0 200 SUCCESS 1
-            0.0 200 SUCCESS 1
-            0 200 SUCCESS 1
+            0.0 409 VERSION_CONFLICT -
+            0 409 VERSION_CONFLICT -
             """.strip());
     }
 
@@ -278,13 +278,13 @@ class WelcomeContractTest {
             String path = task + "/complete";
             String basis = body(send(post(path + "/preview").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"baseVersion\":" + baseVersion + "}"))).at("/data/previewBasis").asString();
-            String key = "confirm-exact-" + baseVersion;
+
             for (String digit : fractionalDigits) {
                 // 非零分子不能被 10 或 100 整除，两种字面量都带有小数部分。
                 int hundredths = baseVersion * HUNDREDTHS + Integer.parseInt(digit);
                 List<String> fractions = List.of(baseVersion + "." + digit, hundredths + "e-2");
                 for (String literal : fractions) {
-                    observeCompletionVersion(counterexamples, path, key, basis, literal, "400 MALFORMED_REQUEST -");
+                    observeCompletionVersion(counterexamples, path, basis, literal, "400 MALFORMED_REQUEST -");
                     cases++;
                 }
             }
@@ -292,30 +292,34 @@ class WelcomeContractTest {
             List<String> exact =
                 List.of(integer, integer + ".0", integer + ".00", (baseVersion * TENTHS) + "e-1", integer + "e0");
             for (String literal : exact) {
-                observeCompletionVersion(counterexamples, path, key, basis, literal,
+                String exactTask = createCompletionFixture(baseVersion);
+                String exactPath = exactTask + "/complete";
+                String exactBasis = body(send(post(exactPath + "/preview").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"baseVersion\":" + baseVersion + "}"))).at("/data/previewBasis").asString();
+                observeCompletionVersion(counterexamples, exactPath, exactBasis, literal,
                     "200 SUCCESS " + (baseVersion + 1));
                 cases++;
-            }
-            JsonNode current = body(send(get(task))).at("/data/task");
-            String actual = current.path("status").asString() + " " + current.path("version").asString();
-            String expected = "COMPLETED " + (baseVersion + 1);
-            if (!expected.equals(actual)) {
-                counterexamples.add("初始版本 " + baseVersion + " / 最后任务状态 " + actual + " / 预期 " + expected);
+                JsonNode current = body(send(get(exactTask))).at("/data/task");
+                String actual = current.path("status").asString() + " " + current.path("version").asString();
+                String expected = "COMPLETED " + (baseVersion + 1);
+                if (!expected.equals(actual)) {
+                    counterexamples.add(literal + " / 最后任务状态 " + actual + " / 预期 " + expected);
+                }
             }
         }
         assertThat("确认请求 " + cases + " / 反例 " + counterexamples).isEqualTo("确认请求 26 / 反例 []");
     }
 
     private String createCompletionFixture(int baseVersion) throws Exception {
-        String key = "exact-completion-" + baseVersion;
+
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content("""
+            .contentType(MediaType.APPLICATION_JSON).content("""
                 {"name":"版本校验","tasks":[{"clientRef":"target","name":"版本字面量 %d","attribution":{}}]}
                 """.formatted(baseVersion)));
         String task = "/api/tasks/" + body(created).at("/data/idMappings/0/id").asString();
         if (baseVersion != 0) {
-            MvcResult updated = send(patch(task + "/details").header("Idempotency-Key", key + "-rename")
+            MvcResult updated = send(patch(task + "/details")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"baseVersion\":0,\"name\":\"提升版本\"}"));
             if (updated.getResponse().getStatus() != HttpStatus.OK.value()) {
                 throw new IllegalStateException("无法生成非零任务版本：" + body(updated));
@@ -324,15 +328,15 @@ class WelcomeContractTest {
         return task;
     }
 
-    private void observeCompletionVersion(List<String> counterexamples, String path, String key, String basis,
+    private void observeCompletionVersion(List<String> counterexamples, String path, String basis,
         String literal, String expected) throws Exception {
-        MvcResult response = send(post(path).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
+        MvcResult response = send(post(path).contentType(MediaType.APPLICATION_JSON)
             .content("{\"baseVersion\":" + literal + ",\"previewBasis\":\"" + basis + "\"}"));
         JsonNode outcome = body(response);
         String actual = response.getResponse().getStatus() + " " + outcome.path("code").asString() + " "
             + outcome.at("/data/taskVersion").asString("-");
         if (!expected.equals(actual)) {
-            counterexamples.add(literal + " / " + key + " / " + actual + " / 预期 " + expected);
+            counterexamples.add(literal + " / " + actual + " / 预期 " + expected);
         }
     }
 

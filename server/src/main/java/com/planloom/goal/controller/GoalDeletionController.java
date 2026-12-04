@@ -6,13 +6,11 @@ import com.planloom.goal.model.vo.GoalDeletionPreviewVO;
 import com.planloom.goal.service.GoalDeletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,7 +47,6 @@ public class GoalDeletionController {
      * @param id 目标标识
      * @param baseVersion 已确认版本
      * @param previewBasis 已确认的预览依据
-     * @param key 幂等键
      * @return 删除结果
      */
     @Operation(summary = "删除目标及其专属任务",
@@ -58,15 +55,14 @@ public class GoalDeletionController {
             + "remaining goals. Formal plan versions, execution records and historical goal attribution are retained. "
             + "Rules losing all goals are disabled. Rechecks the preview basis and blockers in the "
             + "same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns "
-            + "DELETION_BLOCKED. A replay returns the original 200.")
+            + "DELETION_BLOCKED.")
     @DeleteMapping("/goals/{id}")
     public Result<Void> deleteGoal(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,
         @RequestParam("baseVersion") @Min(0) long baseVersion,
-        @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
+        @RequestParam("previewBasis") @Pattern(regexp = "pv1:[a-f0-9]{64}") String previewBasis) {
 
-        service.delete(recordId(id), new PreviewedActionDTO(baseVersion, previewBasis), key);
+        service.delete(recordId(id), new PreviewedActionDTO(baseVersion, previewBasis));
         return Result.success(null);
     }
 

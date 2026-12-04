@@ -20,11 +20,9 @@ info:
     - 错误一律为 `application/problem+json` 的 `Problem`，保留真实 HTTP 状态码。
       请求通过前置检查后，MVC 层返回 405 `METHOD_NOT_ALLOWED` 或 415 `UNSUPPORTED_MEDIA_TYPE` 时保留协议响应头。
     - 写入：`200` 已生效，`201` 已创建，`202` 已生成待确认变更（`code: PENDING_CHANGE_CREATED`）。
-      写入请求带 `Idempotency-Key` 请求头；乐观并发用请求体中的 `baseVersion`。
-      安排或取消规划空间搬迁、启动方式切换（`updateLaunchMode`）、AI 集成安装（`installIntegrations`）
-      不与数据库事务同时提交，不带 `Idempotency-Key`，以自然幂等、实际状态前置条件与串行化保证重复执行安全。外部操作失败或
-      结果无法确认时重新读取真实状态，不宣称成功。重启本地服务（`restartLocalService`）在同一进程合并重复请求，也不带幂等键。
-      无副作用的 POST 查询（各 `preview*`）同样不带。
+      受保护的写入使用各操作规定的版本或预览依据。写入结果不明确时读取业务事实，再决定是否提交新操作。
+      规划空间搬迁、启动方式切换及 AI 集成操作使用实际状态前置条件与串行化。重启本地服务在同一进程内合并重复请求。
+      无副作用的 POST 查询用于读取预览。
     - 修改用 PATCH：字段缺失不修改，显式 `null` 普通清除；请求中出现的业务字段即本次提交字段。
     - 简单 DELETE 的版本用查询参数 `baseVersion`（或对应版本域的 `basePlanVersion`）。
     - 每个 operation 的 `x-problem-codes` 列出各状态码下可能的错误码；`ProblemCode` 的 `x-status` 规定每个错误码唯一的状态码。
@@ -171,11 +169,9 @@ paths:
       tags: [dayplan]
       operationId: playBreakTimerChime
       summary: 播放休息结束提示音
-      description: Web only. At the end of a break, the open browser requests one immediate sound from the local service. The service does not schedule playback or write planning data. Within the same process, replays of the last 128 completed requests return the original outcome without playing the sound again. Available when the planning space is unavailable.
+      description: Web only. At the end of a break, the open browser requests one immediate sound from the local service. The service does not schedule playback or write planning data. Available when the planning space is unavailable.
       security:
         - csrfHeader: []
-      parameters:
-        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: The sound finished playing.
@@ -248,13 +244,12 @@ paths:
       - dayplan
       operationId: createDayPlan
       summary: 确认并创建正式计划首版
-      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window. Replay returns the original receipt.
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window.
       x-mcp-tool: create_day_plan
       security:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -263,14 +258,14 @@ paths:
               $ref: '#/components/schemas/CreateDayPlanDTO'
       responses:
         '201':
-          description: Created or replayed the original creation receipt.
+          description: Created plan with version 1.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CreateDayPlanReceiptVOResult'
+                $ref: '#/components/schemas/CreateDayPlanVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -298,7 +293,6 @@ paths:
         - SCHEDULE_NOT_CONFIGURED
         - PLAN_ALREADY_PUBLISHED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - TASK_NOT_SCHEDULABLE
         - SCHEDULING_CONFLICTS
@@ -310,79 +304,18 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/plan/result:
-    post:
-      tags:
-      - dayplan
-      operationId: getCreateDayPlanResult
-      deprecated: true
-      summary: 核实正式计划首版创建结果
-      description: MCP only. Looks up the original request by date, key and body without writing. Returns null data when no matching write has committed.
-      x-mcp-tool: get_create_day_plan_result
-      security:
-      - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateDayPlanDTO'
-      responses:
-        '200':
-          description: Lookup result.
-          headers:
-            Operation-Id:
-              description: Identifies the original operation when data is non-null.
-              schema:
-                type: string
-                pattern: ^[0-9]{1,19}$
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CreateDayPlanResultVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/days/{businessDate}/plan-item-changes:
     post:
       tags:
       - dayplan
       operationId: applyPlanItemChange
       summary: 调整明天的正式计划项
-      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass.
       x-mcp-tool: apply_plan_item_change
       security:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -391,14 +324,14 @@ paths:
               $ref: '#/components/schemas/PlanItemChangeDTO'
       responses:
         '200':
-          description: Original receipt, with the committed Operation-Id.
+          description: Applied plan changes with the committed Operation-Id.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanItemChangeReceiptVOResult'
+                $ref: '#/components/schemas/PlanItemChangeVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -421,58 +354,7 @@ paths:
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
         '404': [NOT_FOUND]
         '409': [NO_FORMAL_PLAN, PLAN_LAYER_FROZEN, PLAN_ITEM_NOT_IN_CURRENT_PLAN, PLAN_ITEM_TIME_RANGE_LOCKED, PLAN_ITEM_HAS_EXECUTION_FACTS, VERSION_CONFLICT]
-        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, IDEMPOTENCY_KEY_REUSED, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
-  /api/days/{businessDate}/plan-item-changes/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readPlanItemChangeResult
-      deprecated: true
-      summary: 核实正式计划单项变更结果
-      description: MCP only. Read the original receipt using the same date, change and key. Returns null when no matching request has committed; never applies the change.
-      x-mcp-tool: read_plan_item_change_result
-      security:
-      - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PlanItemChangeDTO'
-      responses:
-        '200':
-          description: The original receipt and Operation-Id, or null without the header.
-          headers:
-            Operation-Id:
-              $ref: '#/components/headers/OperationId'
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/PlanItemChangeReceiptVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
+        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
   /api/days/{businessDate}/plan-replans:
@@ -481,13 +363,12 @@ paths:
       - dayplan
       operationId: applyDayPlanReplan
       summary: 提交已确认的明天整天重排
-      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch.
       x-mcp-tool: apply_day_plan_replan
       security:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -496,14 +377,14 @@ paths:
               $ref: '#/components/schemas/DayPlanReplanDTO'
       responses:
         '200':
-          description: Original receipt, with the committed Operation-Id.
+          description: Applied plan changes with the committed Operation-Id.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DayPlanReplanReceiptVOResult'
+                $ref: '#/components/schemas/DayPlanReplanVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -526,58 +407,7 @@ paths:
         '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
         '404': [NOT_FOUND]
         '409': [NO_FORMAL_PLAN, PLAN_LAYER_FROZEN, PLAN_ITEM_NOT_IN_CURRENT_PLAN, PLAN_ITEM_TIME_RANGE_LOCKED, PLAN_ITEM_HAS_EXECUTION_FACTS, VERSION_CONFLICT]
-        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, IDEMPOTENCY_KEY_REUSED, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
-  /api/days/{businessDate}/plan-replans/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readDayPlanReplanResult
-      deprecated: true
-      summary: 核实明天整天重排结果
-      description: MCP only. Read the original receipt using the same date, changes and key. Returns null when no matching request has committed; never applies the change.
-      x-mcp-tool: read_day_plan_replan_result
-      security:
-      - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DayPlanReplanDTO'
-      responses:
-        '200':
-          description: The original receipt and Operation-Id, or null without the header.
-          headers:
-            Operation-Id:
-              $ref: '#/components/headers/OperationId'
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/DayPlanReplanReceiptVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
+        '422': [DATE_NOT_OPEN, SCHEDULING_CONFLICTS, FIXED_OCCUPATION_OVERLAP, ACTIVITY_TAG_UNAVAILABLE, REFERENCE_INVALID, INVALID_LOCAL_TIME, START_OUTSIDE_BUSINESS_DATE]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
   /api/days/{businessDate}/plan-items:
@@ -591,7 +421,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -634,7 +463,6 @@ paths:
         '422':
         - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
-        - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
         - INVALID_LOCAL_TIME
@@ -654,7 +482,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -703,7 +530,6 @@ paths:
         - REFERENCE_INVALID
         - SCHEDULING_CONFLICTS
         - FIXED_OCCUPATION_OVERLAP
-        - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
         - START_OUTSIDE_BUSINESS_DATE
         '500':
@@ -721,7 +547,6 @@ paths:
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
       - $ref: '#/components/parameters/BasePlanVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -739,8 +564,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -761,8 +584,6 @@ paths:
         - PLAN_LAYER_FROZEN
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -815,160 +636,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/plan-items/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readCreatePlanItemResult
-      deprecated: true
-      summary: 核实新增正式计划项结果
-      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreatePlanItemDTO'
-      responses:
-        '200':
-          description: The committed request's plan item identity, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/update/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readUpdatePlanItemResult
-      deprecated: true
-      summary: 核实修改正式计划项结果
-      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdatePlanItemDTO'
-      responses:
-        '200':
-          description: The committed request's plan item identity, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/delete/result:
-    post:
-      tags:
-      - dayplan
-      operationId: readDeletePlanItemResult
-      deprecated: true
-      summary: 核实移除正式计划项结果
-      description: Web-only lookup by original operation, scope, input and idempotency key. Reads the committed item identity even if the item was subsequently removed. Does not apply or repeat the write.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      - $ref: '#/components/parameters/BasePlanVersionQuery'
-      responses:
-        '200':
-          description: The committed request's plan item identity, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PlanItemWriteResultVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/plan-items/{planItemId}/execution:
     patch:
       tags:
@@ -980,7 +647,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1026,67 +692,24 @@ paths:
         - RECORD_VOIDED
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/execution/result:
-    post:
-      tags:
-      - execution
-      operationId: readUpdatePlanItemExecutionResult
-      deprecated: true
-      summary: 核实编辑计划项执行反馈结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdatePlanItemExecutionDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/disposition:
     patch:
       tags:
       - execution
       operationId: updatePlanItemDisposition
       summary: 写入计划项处置意愿（MCP）
-      description: MCP only; updates a plan item disposition (04 Q8). Updates the current disposition and shares the execution layer version with Web. Replay returns the original operation receipt and null data if the item was subsequently removed.
+      description: MCP only; updates a plan item disposition (04 Q8). Updates the current disposition and shares the execution layer version with Web.
       x-mcp-tool: update_plan_item_disposition
       security:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1095,7 +718,7 @@ paths:
               $ref: '#/components/schemas/UpdateDispositionDTO'
       responses:
         '200':
-          description: Original operation receipt and current resource, or null data if a replayed item was subsequently removed.
+          description: Updated disposition and its Operation-Id.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
@@ -1134,7 +757,6 @@ paths:
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - FIELD_NOT_APPLICABLE
         '500':
@@ -1152,7 +774,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1202,52 +823,10 @@ paths:
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
         - REFERENCE_INVALID
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/execution/status/result:
-    post:
-      tags:
-      - execution
-      operationId: readUpdatePlanItemExecutionStatusResult
-      deprecated: true
-      summary: 核实更新执行状态结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateExecutionStatusDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/execution/complete-with-task:
     post:
       tags:
@@ -1259,7 +838,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1309,7 +887,6 @@ paths:
         - TASK_NOT_COMPLETABLE
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - NOT_LINKED_TO_TASK
         '500':
         - INTERNAL_ERROR
@@ -1326,7 +903,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1380,67 +956,7 @@ paths:
         - RESOURCE_DELETED
         '422':
         - REFERENCE_INVALID
-        - IDEMPOTENCY_KEY_REUSED
         - FIELD_NOT_APPLICABLE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/timer/result:
-    post:
-      tags:
-      - execution
-      operationId: readStartPlanItemTimerResult
-      deprecated: true
-      summary: 核实计划项计时开始结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StartPlanItemTimerDTO'
-      responses:
-        '200':
-          description: The committed request's resource, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -1456,7 +972,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1495,48 +1010,7 @@ paths:
         '404': [NOT_FOUND]
         '409': [VERSION_CONFLICT, TIMER_RUNNING, RUNNING_TIMER_CHANGED, RECORD_VOIDED, PREVIEW_OUTDATED, INVALID_STATUS_TRANSITION, SEGMENT_OVERLAP]
         '410': [RESOURCE_DELETED]
-        '422': [IDEMPOTENCY_KEY_REUSED, FIELD_NOT_APPLICABLE, INVALID_TIME_RANGE]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
-  /api/unplanned-activities/{unplannedActivityId}/execution-result/result:
-    post:
-      tags:
-      - execution
-      operationId: readRecordActivityResult
-      deprecated: true
-      summary: 核实计划外活动本次结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RecordActivityResultDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
+        '422': [FIELD_NOT_APPLICABLE, INVALID_TIME_RANGE]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/timer:
@@ -1550,7 +1024,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1604,67 +1077,7 @@ paths:
         - RESOURCE_DELETED
         '422':
         - REFERENCE_INVALID
-        - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/unplanned-activities/{unplannedActivityId}/timer/result:
-    post:
-      tags:
-      - execution
-      operationId: readStartUnplannedActivityTimerResult
-      deprecated: true
-      summary: 核实计划外活动计时开始结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StartUnplannedActivityTimerDTO'
-      responses:
-        '200':
-          description: The committed request's resource, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -1680,7 +1093,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1730,68 +1142,8 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - INVALID_LOCAL_TIME
         - INVALID_TIME_RANGE
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/execution-segments/{segmentId}/stop/result:
-    post:
-      tags:
-      - execution
-      operationId: readStopTimerResult
-      deprecated: true
-      summary: 核实计时停止结果
-      description: Web-only read of a committed request in the current planning space. Send the original key, target and body. The request never applies or retries the operation; data is null when no matching key has committed. A key bound to another request or channel is rejected. A matching receipt whose execution segment has been permanently deleted returns 410 RESOURCE_DELETED.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StopTimerDTO'
-      responses:
-        '200':
-          description: The committed request's resource, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/ExecutionSegmentVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -1807,7 +1159,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1857,7 +1208,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         - INVALID_LOCAL_TIME
         - INVALID_TIME_RANGE
@@ -1865,47 +1215,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/execution-segments/result:
-    post:
-      tags:
-      - execution
-      operationId: readCreatePlanItemExecutionSegmentResult
-      deprecated: true
-      summary: 核实补录计划项时段结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreatePlanItemSegmentDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/execution-segments:
     post:
       tags:
@@ -1917,7 +1226,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1966,7 +1274,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         - INVALID_LOCAL_TIME
         - INVALID_TIME_RANGE
@@ -1974,47 +1281,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/unplanned-activities/{unplannedActivityId}/execution-segments/result:
-    post:
-      tags:
-      - execution
-      operationId: readCreateUnplannedActivityExecutionSegmentResult
-      deprecated: true
-      summary: 核实补录计划外活动时段结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateUnplannedActivitySegmentDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/execution-segments/{segmentId}:
     patch:
       tags:
@@ -2026,7 +1292,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2077,7 +1342,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - START_OUTSIDE_BUSINESS_DATE
         - INVALID_LOCAL_TIME
         - INVALID_TIME_RANGE
@@ -2090,13 +1354,12 @@ paths:
       - execution
       operationId: deleteExecutionSegment
       summary: 永久删除执行时段
-      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. A replay with the same Idempotency-Key returns the original 200 (ticket 48 Q31).
+      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record.
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -2114,8 +1377,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2134,53 +1395,10 @@ paths:
         '409':
         - TIMER_RUNNING
         - VERSION_CONFLICT
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/execution-segments/{segmentId}/result:
-    post:
-      tags:
-      - execution
-      operationId: readUpdateExecutionSegmentResult
-      deprecated: true
-      summary: 核实修改执行时段结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateExecutionSegmentDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/execution-segments/{segmentId}/void:
     post:
       tags:
@@ -2192,7 +1410,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2218,8 +1435,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2241,8 +1456,6 @@ paths:
         - RECORD_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2258,7 +1471,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SegmentId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2284,8 +1496,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2308,8 +1518,6 @@ paths:
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2387,7 +1595,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2428,7 +1635,6 @@ paths:
         - RESOURCE_DELETED
         '422':
         - INVALID_TIME_RANGE
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2444,7 +1650,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2488,7 +1693,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - START_OUTSIDE_BUSINESS_DATE
         - INVALID_LOCAL_TIME
@@ -2500,47 +1704,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/unplanned-activities/result:
-    post:
-      tags:
-      - execution
-      operationId: readCreateUnplannedActivityResult
-      deprecated: true
-      summary: 核实记录计划外活动结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateUnplannedActivityDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}:
     patch:
       tags:
@@ -2552,7 +1715,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2604,7 +1766,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - NOT_LINKED_TO_TASK
         - ACTIVITY_TAG_UNAVAILABLE
         - REFERENCE_INVALID
@@ -2618,14 +1779,13 @@ paths:
       - execution
       operationId: deleteUnplannedActivity
       summary: 永久删除计划外活动
-      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3). A replay with the same Idempotency-Key returns the original 200.
+      description: Only a voided activity without a valid review pass. Deletes its segments (with attribution), dispositions (including cleared) and revoked review pass rows in one transaction, and recomputes the preview basis in the write transaction (409 PREVIEW_OUTDATED on mismatch, ticket 49 Q3).
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -2643,8 +1803,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2665,53 +1823,10 @@ paths:
         - ACTIVITY_HAS_REVIEW_PASS
         - VERSION_CONFLICT
         - PREVIEW_OUTDATED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/unplanned-activities/{unplannedActivityId}/result:
-    post:
-      tags:
-      - execution
-      operationId: readUpdateUnplannedActivityResult
-      deprecated: true
-      summary: 核实编辑计划外活动结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateUnplannedActivityDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/unplanned-activities/{unplannedActivityId}/deletion-preview:
     post:
       tags:
@@ -2769,7 +1884,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2778,7 +1892,7 @@ paths:
               $ref: '#/components/schemas/UpdateDispositionDTO'
       responses:
         '200':
-          description: Original operation receipt and current resource.
+          description: Updated disposition and its Operation-Id.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
@@ -2821,7 +1935,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - NOT_LINKED_TO_TASK
         '500':
         - INTERNAL_ERROR
@@ -2838,7 +1951,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2864,8 +1976,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2888,8 +1998,6 @@ paths:
         - RECORD_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2905,7 +2013,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2931,8 +2038,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2954,8 +2059,6 @@ paths:
         - RECORD_NOT_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2971,7 +2074,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3023,7 +2125,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         - FIELD_NOT_APPLICABLE
         - REFERENCE_INVALID
@@ -3031,47 +2132,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/plan-items/{planItemId}/quick-feedback/result:
-    post:
-      tags:
-      - execution
-      operationId: readCreateQuickFeedbackResult
-      deprecated: true
-      summary: 核实添加快捷反馈结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateQuickFeedbackDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}:
     patch:
       tags:
@@ -3083,7 +2143,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3132,7 +2191,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
@@ -3143,13 +2201,12 @@ paths:
       - execution
       operationId: deleteQuickFeedback
       summary: 永久删除快捷反馈
-      description: Content-free deletion record; replay returns the original 200.
+      description: Permanently deletes the feedback and keeps a content-free deletion record.
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -3167,8 +2224,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3186,53 +2241,10 @@ paths:
         - NOT_FOUND
         '409':
         - VERSION_CONFLICT
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/quick-feedback/{quickFeedbackId}/result:
-    post:
-      tags:
-      - execution
-      operationId: readUpdateQuickFeedbackResult
-      deprecated: true
-      summary: 核实修改快捷反馈结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateQuickFeedbackDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}/void:
     post:
       tags:
@@ -3244,7 +2256,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3270,8 +2281,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3292,53 +2301,10 @@ paths:
         - RECORD_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/quick-feedback/{quickFeedbackId}/void/result:
-    post:
-      tags:
-      - execution
-      operationId: readVoidQuickFeedbackResult
-      deprecated: true
-      summary: 核实作废快捷反馈结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VersionedActionDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/quick-feedback/{quickFeedbackId}/restore:
     post:
       tags:
@@ -3350,7 +2316,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3376,8 +2341,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3400,94 +2363,10 @@ paths:
         - VERSION_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/quick-feedback/{quickFeedbackId}/restore/result:
-    post:
-      tags:
-      - execution
-      operationId: readRestoreQuickFeedbackResult
-      deprecated: true
-      summary: 核实恢复快捷反馈结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/QuickFeedbackId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VersionedActionDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
-  /api/plan-items/{planItemId}/execution/complete-with-task/result:
-    post:
-      tags:
-      - execution
-      operationId: readCompletePlanItemWithTaskResult
-      deprecated: true
-      summary: 核实计划项与任务组合完成结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CompletePlanItemWithTaskDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/plan-items/{planItemId}/execution/note/void:
     post:
       tags:
@@ -3499,7 +2378,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3523,8 +2401,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3543,8 +2419,6 @@ paths:
         '409':
         - VERSION_CONFLICT
         - RECORD_VOIDED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -3560,7 +2434,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3584,8 +2457,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3604,8 +2475,6 @@ paths:
         '409':
         - VERSION_CONFLICT
         - RECORD_NOT_VOIDED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -3616,13 +2485,12 @@ paths:
       - execution
       operationId: deletePlanItemNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note.'
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PlanItemId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -3640,8 +2508,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3659,8 +2525,6 @@ paths:
         - NOT_FOUND
         '409':
         - VERSION_CONFLICT
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -3676,7 +2540,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3702,8 +2565,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3724,8 +2585,6 @@ paths:
         - RECORD_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -3741,7 +2600,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3767,8 +2625,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3789,8 +2645,6 @@ paths:
         - RECORD_NOT_VOIDED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -3801,13 +2655,12 @@ paths:
       - execution
       operationId: deleteUnplannedActivityNote
       summary: 永久删除执行备注
-      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note. Replay returns the original 200.'
+      description: 'Field-level permanent deletion: clears the note and its revisions and writes deletion_record(field_name = note). 404 when there is no note.'
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/UnplannedActivityId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -3825,8 +2678,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -3844,8 +2695,6 @@ paths:
         - NOT_FOUND
         '409':
         - VERSION_CONFLICT
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4095,7 +2944,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4124,8 +2972,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4144,8 +2990,6 @@ paths:
         - FIELD_LOCKED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4155,14 +2999,13 @@ paths:
       - goal
       operationId: deleteGoal
       summary: 删除目标及其专属任务
-      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Formal plan versions, execution records and historical goal attribution are retained. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED. A replay returns the original 200.
+      description: Web only. Soft-deletes the goal and its exclusive task trees, removes its current task attributions and rule scopes, and hides its route from current work. Shared task trees retain their remaining goals. Formal plan versions, execution records and historical goal attribution are retained. Rules losing all goals are disabled. Rechecks the preview basis and blockers in the same write transaction. A changed basis returns PREVIEW_OUTDATED; a matching blocked preview returns DELETION_BLOCKED.
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -4182,8 +3025,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4205,8 +3046,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4326,12 +3165,10 @@ paths:
       - goal
       operationId: createGoal
       summary: 创建目标及其规划结构
-      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Each batched root task requires an attribution to the new goal. Subtasks inherit the attribution of their final root. Existing tasks may only be referenced as parents or dependency targets. Validation failure rolls back the entire creation. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.
+      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Each batched root task requires an attribution to the new goal. Subtasks inherit the attribution of their final root. Existing tasks may only be referenced as parents or dependency targets. Validation failure rolls back the entire creation.
       x-mcp-tool: create_goal
       security:
       - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4351,8 +3188,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -4368,10 +3203,7 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
         - REFERENCE_INVALID
         - ATTRIBUTION_INVALID
@@ -4449,7 +3281,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4481,8 +3312,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4504,8 +3333,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4579,7 +3406,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4611,8 +3437,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4634,8 +3458,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4709,7 +3531,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4741,8 +3562,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4764,8 +3583,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4837,7 +3654,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4863,8 +3679,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4886,8 +3700,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4903,7 +3715,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4929,8 +3740,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -4951,8 +3760,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -4968,7 +3775,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4994,8 +3800,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5016,68 +3820,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/goals/{goalId}/archive/result:
-    post:
-      tags:
-      - goal
-      operationId: getArchiveGoalResult
-      summary: 核实目标归档结果
-      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VersionedActionDTO'
-      responses:
-        '200':
-          description: The exact request's current goal when committed, or null when the receipt is absent.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -5093,7 +3835,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5119,8 +3860,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5141,68 +3880,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/goals/{goalId}/unarchive/result:
-    post:
-      tags:
-      - goal
-      operationId: getUnarchiveGoalResult
-      summary: 核实目标取消归档结果
-      description: Web-only read-back of the exact request using its original body, goal and idempotency key. This operation never writes.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/VersionedActionDTO'
-      responses:
-        '200':
-          description: The exact request's current goal when committed, or null when the receipt is absent.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NullableGoalHeaderVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '404':
-        - NOT_FOUND
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -5264,7 +3941,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5313,7 +3989,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
         - GRAPH_INVALID
         '500':
@@ -5332,7 +4007,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/PhaseId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5385,7 +4059,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ROUTE_CHANGE_REQUIRED
         - REFERENCE_INVALID
         '500':
@@ -5404,7 +4077,6 @@ paths:
       - $ref: '#/components/parameters/PhaseId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -5424,8 +4096,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5448,8 +4118,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -5465,7 +4133,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PhaseId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5494,8 +4161,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5515,8 +4180,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -5533,7 +4196,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5583,7 +4245,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
         '500':
         - INTERNAL_ERROR
@@ -5601,7 +4262,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5653,7 +4313,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
         - REFERENCE_INVALID
         '500':
@@ -5717,7 +4376,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/GoalId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5765,7 +4423,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
         '500':
         - INTERNAL_ERROR
@@ -5783,7 +4440,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5846,7 +4502,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ROUTE_CHANGE_REQUIRED
         - POSTPONE_NOT_COMBINABLE
         '500':
@@ -5865,7 +4520,6 @@ paths:
       - $ref: '#/components/parameters/MilestoneId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -5885,8 +4539,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5909,8 +4561,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -5926,7 +4576,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -5955,8 +4604,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -5976,8 +4623,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6052,7 +4697,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6084,8 +4728,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6108,8 +4750,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6184,7 +4824,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6216,8 +4855,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6240,8 +4877,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6316,7 +4951,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6348,8 +4982,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6372,8 +5004,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6389,7 +5019,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6415,8 +5044,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6439,8 +5066,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6456,7 +5081,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/MilestoneId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6482,8 +5106,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6505,8 +5127,6 @@ paths:
         - GOAL_STATUS_CONFLICT
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6567,7 +5187,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/OutcomeConditionId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6617,7 +5236,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - EVIDENCE_TASK_NOT_COMPLETED
         '500':
         - INTERNAL_ERROR
@@ -6634,7 +5252,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/OutcomeConditionId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6660,8 +5277,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6683,8 +5298,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -7239,7 +5852,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7248,7 +5860,7 @@ paths:
               $ref: '#/components/schemas/UpdateTaskDTO'
       responses:
         '200':
-          description: Successful write or replay. The response body is the current task.
+          description: Successful write. The response body is the updated task.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
@@ -7291,7 +5903,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
         - ATTRIBUTION_INVALID
         - REFERENCE_INVALID
@@ -7305,14 +5916,13 @@ paths:
       - task
       operationId: deleteTask
       summary: 永久删除任务及其关联数据
-      description: Web only. Deletes attributions, attribution periods, decision links, terminal pending changes, and notes belonging to the task. A replay returns the original 200.
+      description: Web only. Deletes attributions, attribution periods, decision links, terminal pending changes, and notes belonging to the task.
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
       - $ref: '#/components/parameters/BaseVersionQuery'
       - $ref: '#/components/parameters/PreviewBasisQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -7332,8 +5942,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -7355,8 +5963,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -7528,12 +6134,10 @@ paths:
       - task
       operationId: createTask
       summary: 创建任务
-      description: MCP only. Creates a task with attributes and optional dependencies. A root task requires at least one goal attribution. A subtask inherits attributions from its root task. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.
+      description: MCP only. Creates a task with attributes and optional dependencies. A root task requires at least one goal attribution. A subtask inherits attributions from its root task.
       x-mcp-tool: create_task
       security:
       - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7555,8 +6159,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -7574,10 +6176,7 @@ paths:
         - REQUEST_REJECTED
         '409':
         - GOAL_STATUS_CONFLICT
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - GRAPH_INVALID
         - ATTRIBUTION_INVALID
         - REFERENCE_INVALID
@@ -7805,11 +6404,9 @@ paths:
       - task
       operationId: createRootTask
       summary: 新建根任务
-      description: Web only. Creates a root task with one or more goal attributions and optional work scope. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.
+      description: Web only. Creates a root task with one or more goal attributions and optional work scope.
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7831,8 +6428,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -7850,10 +6445,7 @@ paths:
         - REQUEST_REJECTED
         '409':
         - GOAL_STATUS_CONFLICT
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         - ATTRIBUTION_INVALID
         '500':
@@ -7871,7 +6463,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7880,7 +6471,7 @@ paths:
               $ref: '#/components/schemas/UpdateTaskDetailsDTO'
       responses:
         '200':
-          description: Successful write or replay. The response body is the current task.
+          description: Successful write. The response body is the updated task.
           headers:
             Operation-Id:
               $ref: '#/components/headers/OperationId'
@@ -7922,7 +6513,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
         '500':
         - INTERNAL_ERROR
@@ -7940,7 +6530,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7989,7 +6578,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ATTRIBUTION_INVALID
         '500':
         - INTERNAL_ERROR
@@ -8008,7 +6596,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8034,8 +6621,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8055,8 +6640,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8074,7 +6657,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8100,8 +6682,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8121,8 +6701,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8140,7 +6718,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8166,8 +6743,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8187,8 +6762,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8206,7 +6779,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8232,8 +6804,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8253,8 +6823,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8326,7 +6894,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8352,8 +6919,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8375,8 +6940,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8448,7 +7011,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8474,8 +7036,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8497,8 +7057,6 @@ paths:
         - PREVIEW_OUTDATED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8514,7 +7072,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8540,8 +7097,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8562,8 +7117,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8579,7 +7132,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8605,8 +7157,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -8627,8 +7177,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -8800,7 +7348,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/TaskId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -8855,7 +7402,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - ATTRIBUTION_INVALID
         - INVALID_TIME_RANGE
         '500':
@@ -8996,12 +7542,11 @@ paths:
       - pendingchange
       operationId: confirmPendingChange
       summary: 确认执行待确认变更
-      description: 'Web only. Recomputes the impact through the executor of its change type and compares it with the basis at proposal time. Equal: executes the business write and becomes APPLIED. Different: becomes INVALIDATED with a reason, committed with its audit and idempotency records in the same transaction, and still returns 200; the caller must show data.status (ticket 49 Q16). Temporarily blocked (goal not active, missing evidence): 409, stays PENDING, no partial write.'
+      description: 'Web only. Recomputes the impact through the executor of its change type and compares it with the basis at proposal time. Equal: executes the business write and becomes APPLIED. Different: becomes INVALIDATED with a reason, committed with its audit records in the same transaction, and still returns 200; the caller must show data.status (ticket 49 Q16). Temporarily blocked (goal not active, missing evidence): 409, stays PENDING, no partial write.'
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -9021,8 +7566,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -9044,8 +7587,6 @@ paths:
         - EVIDENCE_INCOMPLETE
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -9061,7 +7602,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9087,8 +7627,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -9108,8 +7646,6 @@ paths:
         - PENDING_CHANGE_RESOLVED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -9125,7 +7661,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -9145,8 +7680,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -9166,8 +7699,6 @@ paths:
         - PENDING_CHANGE_RESOLVED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -9247,8 +7778,6 @@ paths:
       x-mcp-tool: create_decision
       security:
       - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9284,7 +7813,6 @@ paths:
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
         - GRAPH_INVALID
         '500':
@@ -9303,7 +7831,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/DecisionId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9351,7 +7878,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - REFERENCE_INVALID
         - GRAPH_INVALID
         '500':
@@ -9525,22 +8051,21 @@ paths:
       tags: [schedule]
       operationId: saveScheduleTemplate
       summary: 保存基础模板和星期覆盖
-      description: Saves one template version with optional whole-day weekday overrides. It takes effect at save time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017). Without the legacy key, supply the reviewed template version. Read the saved template versions and the effective schedule to observe business facts after a lost response.
+      description: Saves one template version with optional whole-day weekday overrides. It takes effect at save time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017). Supply the reviewed template version. Read the saved template versions and the effective schedule to observe business facts after a lost response.
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       - name: X-Planloom-Template-Version
         in: header
-        required: false
-        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save. Required when the legacy key is omitted. A legacy replay of an already committed request wins over this precondition.
+        required: true
+        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save.
         schema:
           type: string
           pattern: '^(unconfigured|[0-9]{1,19})$'
       - name: X-Planloom-Service-Pid
         in: header
         required: false
-        description: Service process that verified the editor's planning space. Rejects a stale submission after a restart before the editor has verified the active space again. Omit for legacy writes.
+        description: Service process that verified the editor's planning space. Rejects a stale submission after a restart before the editor has verified the active space again.
         schema:
           type: string
           pattern: '^[0-9]{1,19}$'
@@ -9581,57 +8106,8 @@ paths:
         '409':
         - VERSION_CONFLICT
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - SCHEDULE_COVERAGE_INVALID
         - ACTIVITY_TAG_UNAVAILABLE
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/schedule/template/result:
-    post:
-      tags: [schedule]
-      operationId: readScheduleTemplateResult
-      summary: 核实作息模板保存结果
-      description: Web-only read of a committed template save in the current planning space using the original key and body. This operation never saves a template. Data is null when the original key has not committed.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SaveScheduleTemplateDTO'
-      responses:
-        '200':
-          description: The version written by the original request, or null when the key has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/ScheduleTemplateVersionVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '503':
         - SERVICE_UNAVAILABLE
   /api/schedule/exceptions:
@@ -9643,8 +8119,6 @@ paths:
       description: Starts at save time today or the business day start on a future date; does not pin the business day. Prefill from getEffectiveSchedule.
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9685,7 +8159,6 @@ paths:
         - SCHEDULE_EXCEPTION_EXISTS
         - SCHEDULE_NOT_CONFIGURED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - SCHEDULE_COVERAGE_INVALID
         - DATE_NOT_OPEN
         - INVALID_LOCAL_TIME
@@ -9706,7 +8179,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ExceptionId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9730,8 +8202,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -9751,10 +8221,7 @@ paths:
         - NOT_FOUND
         '409':
         - VERSION_CONFLICT
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - SCHEDULE_COVERAGE_INVALID
         - DATE_NOT_OPEN
         - INVALID_LOCAL_TIME
@@ -9775,7 +8242,6 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ExceptionId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -9793,8 +8259,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -9814,10 +8278,7 @@ paths:
         - NOT_FOUND
         '409':
         - VERSION_CONFLICT
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - DATE_NOT_OPEN
         '500':
         - INTERNAL_ERROR
@@ -9883,8 +8344,6 @@ paths:
       description: Custom tags only; the category is fixed after creation.
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9924,7 +8383,6 @@ paths:
         '409':
         - ACTIVITY_TAG_NAME_TAKEN
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
@@ -9941,7 +8399,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9965,8 +8422,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -9988,10 +8443,7 @@ paths:
         - VERSION_CONFLICT
         - ACTIVITY_TAG_NAME_TAKEN
         - FIELD_LOCKED
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - FIELD_NOT_APPLICABLE
         '500':
         - INTERNAL_ERROR
@@ -10008,7 +8460,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10032,10 +8483,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -10055,10 +8502,6 @@ paths:
         - VERSION_CONFLICT
         - ACTIVITY_TAG_IN_USE
         - INVALID_STATUS_TRANSITION
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10074,7 +8517,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10098,10 +8540,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -10121,10 +8559,6 @@ paths:
         - VERSION_CONFLICT
         - ACTIVITY_TAG_NAME_TAKEN
         - INVALID_STATUS_TRANSITION
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10138,8 +8572,6 @@ paths:
       description: Updates focus and rest minutes, whether rest must start on time, and the research advice switch. New scheduling uses the saved preferences. Previously confirmed delayed rest remains in its plan version.
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10161,10 +8593,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -10180,63 +8608,6 @@ paths:
         - REQUEST_REJECTED
         '409':
         - VERSION_CONFLICT
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/schedule/settings/result:
-    post:
-      tags:
-      - schedule
-      operationId: readScheduleSettingsResult
-      summary: 核实作息设置结果
-      description: Web only. Matches the original key and request body in the current planning space. Returns the current preferences if the request committed, or null. Does not write preferences.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateScheduleSettingsDTO'
-      responses:
-        '200':
-          description: The current preferences for a committed request, or null when the original request has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/ScheduleSettingsVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10318,8 +8689,6 @@ paths:
       x-mcp-tool: create_rule
       security:
       - mcpBearer: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10365,7 +8734,6 @@ paths:
         '409':
         - PENDING_CHANGE_RESOLVED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - RULE_SCOPE_INVALID
         - REFERENCE_INVALID
         '500':
@@ -10385,7 +8753,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10412,10 +8779,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -10432,10 +8795,6 @@ paths:
         - NOT_FOUND
         '409':
         - INVALID_STATUS_TRANSITION
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10513,7 +8872,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10543,8 +8901,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -10566,10 +8922,7 @@ paths:
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
         - PREVIEW_OUTDATED
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - RULE_SCOPE_INVALID
         '500':
         - INTERNAL_ERROR
@@ -10644,7 +8997,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10674,10 +9026,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -10697,10 +9045,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
         - PREVIEW_OUTDATED
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -10778,7 +9122,6 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10808,8 +9151,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -10831,10 +9172,7 @@ paths:
         - INVALID_STATUS_TRANSITION
         - PENDING_CHANGE_EXISTS
         - PREVIEW_OUTDATED
-        '410':
-        - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - RULE_SCOPE_INVALID
         '500':
         - INTERNAL_ERROR
@@ -10961,13 +9299,12 @@ paths:
       - repetition
       operationId: confirmReviewPass
       summary: 确认复习达标
-      description: Web only. Confirms the carrier round and any explicitly selected current due rounds of the same task in one transaction. The completion date is the business date at the end of the final effective actual segment, or the carrier date when no ended segment exists. It cannot precede a covered round’s due date or later recorded investment. Passing the final configured round ends its sequence naturally. A different key on a passed round is 409; the same key replays the original 201. Optional execution status and timer changes apply once to the shared carrier.
+      description: Web only. Confirms the carrier round and any explicitly selected current due rounds of the same task in one transaction. The completion date is the business date at the end of the final effective actual segment, or the carrier date when no ended segment exists. It cannot precede a covered round’s due date or later recorded investment. Passing the final configured round ends its sequence naturally. Confirming an already passed round returns 409. Optional execution status and timer changes apply once to the shared carrier.
       security:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
       - $ref: '#/components/parameters/Round'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11022,7 +9359,6 @@ paths:
         '410':
         - RESOURCE_DELETED
         '422':
-        - IDEMPOTENCY_KEY_REUSED
         - INVALID_TIME_RANGE
         - REVIEW_NOT_DUE
         - REVIEW_ROUND_ORDER
@@ -11089,48 +9425,6 @@ paths:
         '422': [REFERENCE_INVALID]
         '500': [INTERNAL_ERROR]
         '503': [SERVICE_UNAVAILABLE]
-  /api/review-sequences/{sequenceId}/rounds/{round}/pass/result:
-    post:
-      tags:
-      - repetition
-      operationId: readConfirmReviewPassResult
-      deprecated: true
-      summary: 核实复习达标确认结果
-      description: Web-only receipt lookup. Send the original key, target and body. Returns whether the exact request committed without applying or retrying it.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/Round'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConfirmReviewPassDTO'
-      responses:
-        '200':
-          $ref: '#/components/responses/ExecutionWriteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
-        '401': [MCP_TOKEN_INVALID]
-        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
-        '422': [IDEMPOTENCY_KEY_REUSED]
-        '500': [INTERNAL_ERROR]
-        '503': [SERVICE_UNAVAILABLE]
   /api/review-sequences/{sequenceId}/rounds/{round}/pass/undo:
     post:
       tags:
@@ -11143,7 +9437,6 @@ paths:
       parameters:
       - $ref: '#/components/parameters/SequenceId'
       - $ref: '#/components/parameters/Round'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11169,8 +9462,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11193,8 +9484,6 @@ paths:
         - REVIEW_ROUND_NOT_PASSED
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11210,7 +9499,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11236,8 +9524,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11258,8 +9544,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11275,7 +9559,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11301,8 +9584,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11323,8 +9604,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11462,7 +9741,6 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/SequenceId'
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11488,8 +9766,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '410':
           $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11511,8 +9787,6 @@ paths:
         - INVALID_STATUS_TRANSITION
         '410':
         - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11526,8 +9800,6 @@ paths:
       description: Web only; applies to sequences started later.
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11549,10 +9821,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '410':
-          $ref: '#/components/responses/Gone'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11568,63 +9836,6 @@ paths:
         - REQUEST_REJECTED
         '409':
         - VERSION_CONFLICT
-        '410':
-        - RESOURCE_DELETED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/repetition/settings/result:
-    post:
-      tags:
-      - repetition
-      operationId: readRepetitionSettingsResult
-      summary: 核实复习默认间隔结果
-      description: Web only. Matches the original key and request body in the current planning space. Returns the current intervals if the request committed, or null. Does not write intervals.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateRepetitionSettingsDTO'
-      responses:
-        '200':
-          description: The current intervals for a committed request, or null when the original request has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/RepetitionSettingsVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11834,11 +10045,9 @@ paths:
       - settings
       operationId: updateBusinessDaySettings
       summary: 修改业务日界与业务时区
-      description: 'Web only. Checks the configuration version and recalculates affected intervals and schedule exceptions in one write transaction. Replaces the initial configuration immediately when no business day is fixed; otherwise schedules or replaces a future configuration. Saving the current values cancels a pending configuration. A pending configuration referenced by a fixed business day cannot be replaced or cancelled. An idempotent replay returns the original outcome and date.'
+      description: 'Web only. Checks the configuration version and recalculates affected intervals and schedule exceptions in one write transaction. Replaces the initial configuration immediately when no business day is fixed; otherwise schedules or replaces a future configuration. Saving the current values cancels a pending configuration. A pending configuration referenced by a fixed business day cannot be replaced or cancelled.'
       security:
       - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11860,8 +10069,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -11880,61 +10087,6 @@ paths:
         - NO_CHANGE
         - SCHEDULE_EXCEPTION_INVALID
         - INVALID_INTERVAL
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
-  /api/settings/business-day/result:
-    post:
-      tags:
-      - settings
-      operationId: readBusinessDaySettingsResult
-      summary: 核实业务日期设置结果
-      description: Web only. Reads the outcome of the original key and request body in the current planning space. Does not apply or retry the update. Returns null if the request has not committed.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateBusinessDaySettingsDTO'
-      responses:
-        '200':
-          description: The saved outcome and effective date, or null when the original request has not committed.
-          content:
-            application/json:
-              schema:
-                oneOf:
-                - $ref: '#/components/schemas/BusinessDaySettingsOutcomeVOResult'
-                - $ref: '#/components/schemas/VoidResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -11975,7 +10127,7 @@ paths:
       - settings
       operationId: updateLaunchMode
       summary: 切换启动方式
-      description: 'Web only; no Idempotency-Key (ticket 52 Q4): setting the same target state again is harmless. Only the Planloom LaunchAgent (its own label and plist) is written; other programs and user configuration are never touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom plist after the user chose a mode. The current process is never restarted or stopped. After writing, the real state is read back and returned; a plist write alone is never reported as success. 409 LAUNCH_MODE_CHANGED when the actual mode is neither expectedMode nor the target; 500 LAUNCH_MODE_UPDATE_FAILED with the reason, path and the re-read actual mode (UNKNOWN when it cannot be confirmed). Raw exception output is never returned.'
+      description: 'Web only (ticket 52 Q4). setting the same target state again is harmless. Only the Planloom LaunchAgent (its own label and plist) is written; other programs and user configuration are never touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom plist after the user chose a mode. The current process is never restarted or stopped. After writing, the real state is read back and returned; a plist write alone is never reported as success. 409 LAUNCH_MODE_CHANGED when the actual mode is neither expectedMode nor the target; 500 LAUNCH_MODE_UPDATE_FAILED with the reason, path and the re-read actual mode (UNKNOWN when it cannot be confirmed). Raw exception output is never returned.'
       security:
       - csrfHeader: []
       requestBody:
@@ -12205,7 +10357,7 @@ paths:
       - integration
       operationId: installIntegrations
       summary: 安装 AI 集成
-      description: 'Web only; no Idempotency-Key. Validates the project directory again under the installer lock. A same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome and status is re-read after installing. Records one directory and leaves earlier project files in place. Claude Code compatibility remains UNVERIFIED.'
+      description: 'Web only. Validates the project directory again under the installer lock. A same-name MCP server or Skill pointing elsewhere is a CONFLICT and is never overwritten. Each item reports its own outcome and status is re-read after installing. Records one directory and leaves earlier project files in place. Claude Code compatibility remains UNVERIFIED.'
       security:
       - csrfHeader: []
       requestBody:
@@ -12253,7 +10405,7 @@ components:
   headers:
     OperationId:
       required: true
-      description: Identifies the original successful operation, including on idempotent replay.
+      description: Identifies the successful business operation.
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
@@ -12292,24 +10444,6 @@ components:
       schema:
         type: string
         pattern: '^[0-9]{1,19}$'
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: true
-      description: Client-generated key for a write. After authentication and channel checks, a legal replay is recognized before any existence check and never repeats writes, audit records or side effects (ticket 48 Q31). Same key and same request returns the original status with the current representation; a successful permanent deletion replays as its original 200 Result<Void>. If a non-delete write's resource has since been permanently deleted, the replay returns 410 RESOURCE_DELETED. The same key with a different request returns 422 IDEMPOTENCY_KEY_REUSED. Idempotency metadata kept after a permanent deletion never contains the deleted content.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 128
-    OptionalIdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: false
-      description: Legacy compatibility header. Omit for a new business write. A supplied key retains the existing channel and request matching rules for replay.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 128
     HistoryBefore:
       name: before
       in: query
@@ -12474,12 +10608,6 @@ components:
         format: int32
         minimum: 1
   responses:
-    ExecutionWriteResult:
-      description: Whether the exact execution command committed in this planning space.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ExecutionWriteResultVOResult'
     Unavailable:
       description: Service unavailable.
       content:
@@ -12522,13 +10650,13 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Gone:
-      description: The resource referenced by this idempotency key has been permanently deleted, or (listEntityHistory) the object itself has a whole-row permanent deletion record.
+      description: The resource has been permanently deleted.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     UnprocessableEntity:
-      description: The request is well-formed but violates a business rule, or an idempotency key was reused with a different body.
+      description: The request is well-formed but violates a business rule.
       content:
         application/problem+json:
           schema:
@@ -12540,22 +10668,6 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
-    ExecutionWriteResultVO:
-      type: object
-      required: [committed]
-      properties:
-        committed:
-          type: boolean
-    ExecutionWriteResultVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/ExecutionWriteResultVO'
     ResultCode:
       type: string
       description: Success code of the Result wrapper. Clients decide outcome by HTTP status and typed data, never by message.
@@ -13622,7 +11734,7 @@ components:
           type: integer
           minimum: 1
           description: Minutes of rest immediately following this interval, using the preference at confirmation.
-    CreateDayPlanReceiptVO:
+    CreateDayPlanVO:
       type: object
       required:
       - planId
@@ -13634,7 +11746,7 @@ components:
         versionNo:
           type: integer
           const: 1
-    CreateDayPlanReceiptVOResult:
+    CreateDayPlanVOResult:
       type: object
       required:
       - code
@@ -13646,22 +11758,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/CreateDayPlanReceiptVO'
-    CreateDayPlanResultVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          anyOf:
-          - $ref: '#/components/schemas/CreateDayPlanReceiptVO'
-          - type: 'null'
+          $ref: '#/components/schemas/CreateDayPlanVO'
     CreatePlanItemDTO:
       type: object
       required:
@@ -13711,7 +11808,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-    PlanItemChangeReceiptVO:
+    PlanItemChangeVO:
       type: object
       required: [planId, planItemId, versionNo]
       properties:
@@ -13725,7 +11822,7 @@ components:
           type: [integer, 'null']
           minimum: 1
           description: The version created by this change, or null for a no-op move.
-    PlanItemChangeReceiptVOResult:
+    PlanItemChangeVOResult:
       type: object
       required: [code, message, data]
       properties:
@@ -13734,7 +11831,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/PlanItemChangeReceiptVO'
+          $ref: '#/components/schemas/PlanItemChangeVO'
     DayPlanReplanDTO:
       type: object
       additionalProperties: false
@@ -13746,7 +11843,7 @@ components:
           description: The exact changes confirmed by the user.
           items:
             $ref: '#/components/schemas/PlanItemChangeDTO'
-    DayPlanReplanReceiptVO:
+    DayPlanReplanVO:
       type: object
       required: [planId, affectedPlanItemIds, versionNo]
       properties:
@@ -13763,7 +11860,7 @@ components:
           type: [integer, 'null']
           minimum: 1
           description: The single version created by this batch, or null if no item changed.
-    DayPlanReplanReceiptVOResult:
+    DayPlanReplanVOResult:
       type: object
       required: [code, message, data]
       properties:
@@ -13772,7 +11869,7 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/DayPlanReplanReceiptVO'
+          $ref: '#/components/schemas/DayPlanReplanVO'
     UpdatePlanItemDTO:
       type: object
       description: Adjusts the time range of a formal plan item against its latest state.
@@ -13809,7 +11906,7 @@ components:
           - type: 'null'
     UpdateDispositionDTO:
       type: object
-      description: MCP disposition write. Omit baseVersion. Existing requests may include it for idempotent replay. Explicit null clears the disposition.
+      description: MCP disposition write. Omit baseVersion. Explicit null clears the disposition.
       required:
       - disposition
       additionalProperties: false
@@ -15465,25 +13562,6 @@ components:
           anyOf:
           - $ref: '#/components/schemas/DayPlanItemVO'
           - type: 'null'
-    PlanItemWriteResultVO:
-      type: object
-      required: [planItemId]
-      properties:
-        planItemId:
-          type: string
-          pattern: '^[0-9]{1,19}$'
-    PlanItemWriteResultVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          anyOf:
-          - $ref: '#/components/schemas/PlanItemWriteResultVO'
-          - type: 'null'
     PlanVersionPageVOResult:
       type: object
       required:
@@ -16676,7 +14754,6 @@ components:
           description: Snowflake id as a decimal string.
     GoalCreatedVO:
       type: object
-      description: A replay returns the same id mappings and creates nothing.
       required:
       - goal
       - idMappings
@@ -18666,7 +16743,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Legacy input accepted for compatibility with replayed requests.
+          description: Optional legacy input accepted for compatibility with older clients.
         name:
           type: string
           minLength: 1
@@ -19061,7 +17138,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Legacy input accepted for compatibility with replayed requests.
+          description: Optional legacy input accepted for compatibility with older clients.
         name:
           type: string
           minLength: 1
@@ -19600,7 +17677,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Accepted for compatibility with older clients and exact replay. Ordinary edits ignore the base version.
+          description: Accepted for compatibility with older clients. Ordinary edits ignore the base version.
         name:
           type: string
           minLength: 1
@@ -19891,21 +17968,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/GoalHeaderVO'
-    NullableGoalHeaderVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          anyOf:
-          - $ref: '#/components/schemas/GoalHeaderVO'
-          - type: 'null'
     GoalWriteOutcomeVOResult:
       type: object
       required:
@@ -21384,7 +19446,7 @@ components:
           type: integer
           format: int64
           minimum: 0
-          description: Legacy input accepted for compatibility with replayed requests.
+          description: Optional legacy input accepted for compatibility with older clients.
         body:
           type: string
           minLength: 1
@@ -21605,7 +19667,7 @@ components:
         additionalCoverage:
           type: array
           uniqueItems: true
-          description: Other current due rounds of the same task explicitly covered by this execution. An empty array covers no additional rounds. The idempotency fingerprint distinguishes an omitted field from an empty array.
+          description: Other current due rounds of the same task explicitly covered by this execution. An empty array covers no additional rounds.
           items:
             $ref: '#/components/schemas/ReviewCoverageDTO'
     ReviewCoverageDTO:
@@ -22626,7 +20688,6 @@ components:
       - VERSION_CONFLICT
       - PENDING_CHANGE_EXISTS
       - PLAN_ALREADY_PUBLISHED
-      - IDEMPOTENCY_KEY_REUSED
       - RESOURCE_DELETED
       - SEGMENT_OVERLAP
       - SERVICE_UNAVAILABLE
@@ -22717,7 +20778,6 @@ components:
         VERSION_CONFLICT: 409
         PENDING_CHANGE_EXISTS: 409
         PLAN_ALREADY_PUBLISHED: 409
-        IDEMPOTENCY_KEY_REUSED: 422
         RESOURCE_DELETED: 410
         SEGMENT_OVERLAP: 409
         INTERNAL_ERROR: 500

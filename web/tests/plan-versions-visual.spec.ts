@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { expect, type APIResponse, type Locator, type Page } from '@playwright/test'
 import type { PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
@@ -22,7 +21,7 @@ async function fixture(page: Page, service: {
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')?.value
   if (!csrf) throw new Error('需要已初始化浏览器的 Web CSRF Cookie')
   const headers = () => ({
-    Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'Idempotency-Key': randomUUID(), 'X-XSRF-TOKEN': decodeURIComponent(csrf),
+    Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-Planloom-Template-Version': 'unconfigured', 'X-XSRF-TOKEN': decodeURIComponent(csrf),
   })
   const request = page.request
   const tags = await read<ActivityTagListVO>(await request.get(service.url + '/api/activity-tags', { headers: headers() }))
@@ -49,7 +48,7 @@ async function fixture(page: Page, service: {
     aiReason: '安排已启用的生活活动。',
   }))
   await read(await request.post(service.url + '/api/days/' + date + '/plan', {
-    headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': randomUUID() },
+    headers: { Authorization: 'Bearer ' + await service.mcpToken() },
     data: { items },
   }))
 }

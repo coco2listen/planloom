@@ -81,12 +81,6 @@
     ],
     "里程碑「首次演讲」在 AI 提议后有修改，原确认内容不再成立，本次确认未更改预计时间。需要 AI 重新提议",
     [
-      200,
-      "SUCCESS",
-      "INVALIDATED"
-    ],
-    true,
-    [
       409,
       "PENDING_CHANGE_RESOLVED",
       null
@@ -97,8 +91,7 @@
       "status": "INVALIDATED",
       "invalid_reason": "里程碑「首次演讲」在 AI 提议后有修改，原确认内容不再成立，本次确认未更改预计时间。需要 AI 重新提议",
       "operation_type": "CONFIRM_PENDING_CHANGE",
-      "channel": "WEB",
-      "idempotentWrites": 1
+      "channel": "WEB"
     }
   ],
   "revalidate": [

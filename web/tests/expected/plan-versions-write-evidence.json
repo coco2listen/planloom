@@ -11,7 +11,6 @@
       1
     ]
   ],
-  "storedLegacyRequests": 0,
   "confirmed": [
     {
       "version": 1,
@@ -49,7 +48,6 @@
       2
     ]
   ],
-  "batchLegacyRequests": 0,
   "committedBatch": [
     {
       "version": 2,

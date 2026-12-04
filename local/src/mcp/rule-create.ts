@@ -45,7 +45,6 @@ export const ruleScopeInput = {
 
 export function registerCreateRuleTool(server: McpServer) {
   registerWriteTool(server, "create_rule", {
-    legacyIdempotency: false,
     description: "Create a temporary rule when both dates are set, or propose a long-term rule for Web review when both are null. Use an empty goalIds array for global scope. Use proposal metadata only for a long-term rule.",
     inputSchema: z.strictObject({
       body: ruleText,

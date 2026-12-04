@@ -46,10 +46,9 @@
     "VOIDED",
     true
   ],
-  "replay": [
-    "TODO",
-    2,
-    true
+  "repeated": [
+    409,
+    "VERSION_CONFLICT"
   ],
   "changedDefaults": [
     409,

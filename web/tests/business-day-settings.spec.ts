@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { BusinessDaySettingsVO } from '../src/features/settings/types/settings';
 import { goalTestSession } from './goal-detail-fixture';
@@ -379,33 +378,6 @@ test('另一渠道保存相同日界时，读回展示当前日界且保留未�
   }, null, 2) + '\n').toMatchSnapshot('business-day-settings-same-value-external.json');
 });
 
-test('设置三组的核实只读取当前空间中的原键，拒绝异体与 MCP 渠道', async ({ page, service }) => {
-  const { request, web, mcp } = await goalTestSession(page, service);
-  const day = await request('GET', '/settings/business-day');
-  const setup = [
-    { path: '/settings/business-day', method: 'PUT',
-      original: { baseVersion: day.body.data.version, zoneId: 'Asia/Shanghai', boundaryTime: '06:00' }, different: { boundaryTime: '07:00' } },
-    { path: '/schedule/settings', method: 'PATCH', original: { baseVersion: 0, focusMinutes: 58 }, different: { focusMinutes: 59 } },
-    { path: '/repetition/settings', method: 'PATCH', original: { baseVersion: 0, round1Days: 2 }, different: { round1Days: 3 } },
-  ];
-  const receipts = [];
-  for (const { path, method, original, different } of setup) {
-    const resultPath = path + '/result';
-    const key = path + '/receipt';
-    const absent = await request('POST', resultPath, original, web, key);
-    const written = await request(method, path, original, web, key);
-    const confirmed = await request('POST', resultPath, original, web, key);
-    const reused = await request('POST', resultPath, { ...original, ...different }, web, key);
-    const denied = await request('POST', resultPath, original, mcp, key);
-    receipts.push({
-      path, absent: [absent.status, absent.body.data], written: written.status,
-      confirmed: [confirmed.status, confirmed.body.data], reused: [reused.status, reused.body.code],
-      denied: [denied.status, denied.body.code],
-    });
-  }
-  expect(JSON.stringify(receipts, null, 2) + '\n').toMatchSnapshot('settings-write-results-http.json');
-});
-
 test('作息例外冲突只列日期，历史非整点日界只在取消待生效修改时可选', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:30');
   const { read, write, fixToday } = await webActions(page, service.url);
@@ -472,7 +444,7 @@ async function webActions(page: Page, url: string) {
   };
   const write = async (method: 'PUT' | 'POST', path: string, data: unknown) => {
     const response = await page.request.fetch(url + path, { method, data,
-      headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(cookie.value), 'Idempotency-Key': randomUUID() },
+      headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) },
     });
     if (!response.ok()) throw new Error(await response.text());
   };

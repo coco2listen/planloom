@@ -4,16 +4,18 @@
     "PLAN_ALREADY_PUBLISHED"
   ],
   "changed": [
+    409,
+    "PLAN_ALREADY_PUBLISHED"
+  ],
+  "oldWrite": [
     422,
-    "IDEMPOTENCY_KEY_REUSED"
+    "DATE_NOT_OPEN"
   ],
-  "receipt": [
-    true,
-    400,
-    200,
-    true,
-    true
+  "retired": [
+    404,
+    "NOT_FOUND"
   ],
+  "publishedOperation": true,
   "plan": [
     "2026-11-17",
     1
@@ -51,7 +53,8 @@
     "horizontalOverflow": 0
   },
   "afterWebEdit": {
-    "originalReceipt": true,
+    "sameItem": true,
+    "originalOperation": true,
     "current": 2,
     "versions": [
       [

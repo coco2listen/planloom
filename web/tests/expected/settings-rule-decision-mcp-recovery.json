@@ -9,7 +9,7 @@
     {
       "method": "PATCH",
       "path": "fixture:later",
-      "legacyKey": true,
+      "legacyKey": false,
       "status": 200
     },
     {

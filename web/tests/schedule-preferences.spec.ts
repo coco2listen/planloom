@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server';
 
@@ -51,8 +50,7 @@ test('时长与偏好冲突后采用最新版本，保留自己改过的复习�
   const url = service.url + '/api/repetition/settings';
   const concurrent = await page.request.patch(url, {
     data: { baseVersion: 0, round1Days: 4, round2Days: 5 },
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
-      'Idempotency-Key': randomUUID() },
+    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
   });
   if (!concurrent.ok()) throw new Error(await concurrent.text());
   const save = dialog.getByRole('button', { name: '保存', exact: true });
@@ -86,8 +84,7 @@ test('作息设置冲突可以先保存复习间隔，读回显示其他位置�
   const url = service.url + '/api/schedule/settings';
   const concurrent = await page.request.patch(url, {
     data: { baseVersion: 0, focusMinutes: 58 },
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
-      'Idempotency-Key': randomUUID() },
+    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
   });
   if (!concurrent.ok()) throw new Error(await concurrent.text());
   const save = dialog.getByRole('button', { name: '保存', exact: true });

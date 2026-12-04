@@ -4,8 +4,6 @@ import com.planloom.repetition.model.dto.UpdateRepetitionSettingsDTO;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import java.time.Instant;
 
-import org.jspecify.annotations.Nullable;
-
 /**
  * 初始化和读取规划空间的默认复习间隔。
  *
@@ -30,20 +28,10 @@ public interface RepetitionSettingService {
     /**
      * 保存复习默认间隔及对应操作与修订。
      *
-     * @param key 幂等键
      * @param request 编辑版本及提交字段
      * @return 当前默认间隔及版本
-     * @throws com.planloom.common.exception.BusinessException 版本或幂等键冲突，或缺少有效修改
+     * @throws com.planloom.common.exception.BusinessException 版本冲突或缺少有效修改
      */
-    public RepetitionSettingsVO updateSettings(@Nullable String key, UpdateRepetitionSettingsDTO request);
+    public RepetitionSettingsVO updateSettings(UpdateRepetitionSettingsDTO request);
 
-    /**
-     * 核对原复习默认间隔请求，读回相同规划空间下的设置。
-     *
-     * @param key 原请求幂等键
-     * @param request 原请求的轮次及编辑版本
-     * @return 请求已提交时返回当前默认间隔，未提交时返回 null
-     * @throws com.planloom.common.exception.BusinessException 原幂等键已用于其他请求
-     */
-    public RepetitionSettingsVO readSettingsResult(String key, UpdateRepetitionSettingsDTO request);
 }

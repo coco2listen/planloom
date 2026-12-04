@@ -33,10 +33,6 @@
     0,
     0
   ],
-  "replay": [
-    true,
-    true
-  ],
   "parentAndRoot": [
     "Java 共享任务",
     "Java 共享任务"
@@ -160,10 +156,6 @@
     ]
   ],
   "history": {
-    "existingGoalIdempotency": [
-      true,
-      true
-    ],
     "periods": [
       {
         "task": "Java 共享任务",

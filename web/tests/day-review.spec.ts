@@ -17,7 +17,7 @@ async function data(response: APIResponse) {
   return (await response.json()).data;
 }
 
-async function setupReview(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }) {
+async function setupReview(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string>; usesLegacyServer: () => boolean }) {
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00');
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
@@ -25,7 +25,7 @@ async function setupReview(page: Page, service: { url: string; workspace: string
   const request = (path: string, headers: Record<string, string> = web) =>
     page.request.get(service.url + '/api/' + path, { headers });
   const post = (path: string, payload: unknown) => page.request.post(service.url + '/api/' + path,
-    { data: payload, headers: { ...web, 'Idempotency-Key': randomUUID() } });
+    { data: payload, headers: service.usesLegacyServer() ? { ...web, 'Idempotency-Key': randomUUID() } : web });
   return { web, mcp, request, post };
 }
 

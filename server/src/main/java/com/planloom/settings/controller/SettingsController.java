@@ -16,11 +16,8 @@ import com.planloom.settings.service.RuntimeSettingsService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -69,14 +66,14 @@ public class SettingsController {
      * @return 写入后重读的本地服务运行配置
      */
     @Operation(summary = "切换启动方式",
-        description = "Web only; no Idempotency-Key (ticket 52 Q4): setting the same target state again is harmless. "
-            + "Only the Planloom LaunchAgent (its own label and plist) is written; other programs and user "
-            + "configuration are never touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom "
-            + "plist after the user chose a mode. The current process is never restarted or stopped. After writing, "
-            + "the real state is read back and returned; a plist write alone is never reported as success. "
-            + "409 LAUNCH_MODE_CHANGED when the actual mode is neither expectedMode nor the target; "
-            + "500 LAUNCH_MODE_UPDATE_FAILED with the reason, path and the re-read actual mode "
-            + "(UNKNOWN when it cannot be confirmed). Raw exception output is never returned.")
+        description = "Web only (ticket 52 Q4). setting the same target state again is harmless. Only the Planloom "
+            + "LaunchAgent (its own label and plist) is written; other programs and user configuration are never "
+            + "touched, and UNRECOGNIZED as expectedMode only allows rewriting that Planloom plist after the user "
+            + "chose a mode. The current process is never restarted or stopped. After writing, the real state is "
+            + "read back and returned; a plist write alone is never reported as success. 409 LAUNCH_MODE_CHANGED "
+            + "when the actual mode is neither expectedMode nor the target; 500 LAUNCH_MODE_UPDATE_FAILED with the "
+            + "reason, path and the re-read actual mode (UNKNOWN when it cannot be confirmed). Raw exception output "
+            + "is never returned.")
     @PutMapping("/settings/runtime/launch-mode")
     public Result<RuntimeStatusVO> updateLaunchMode(@Valid @RequestBody UpdateLaunchModeDTO body) {
 
@@ -171,45 +168,21 @@ public class SettingsController {
     /**
      * 校验并保存业务日期设置，或取消一项尚未生效的配置。
      *
-     * @param idempotencyKey 客户端提交的幂等键
      * @param body 拟定配置及编辑所依据的版本
      * @return 本次保存或取消的原始结果
-     * @throws com.planloom.common.exception.BusinessException 版本冲突、日界调整无法应用或幂等键冲突
+     * @throws com.planloom.common.exception.BusinessException 版本冲突、日界调整无法应用
      */
-    @Operation(
-        summary = "修改业务日界与业务时区",
-        description = "Web only. Checks the configuration version and recalculates affected intervals and "
-            + "schedule exceptions in one write transaction. Replaces the initial configuration immediately "
-            + "when no business day is fixed; otherwise schedules or replaces a future configuration. "
-            + "Saving the current values cancels a pending configuration. A pending configuration referenced "
-            + "by a fixed business day cannot be replaced or cancelled. An idempotent replay returns the "
-            + "original outcome and date.")
+    @Operation(summary = "修改业务日界与业务时区",
+        description = "Web only. Checks the configuration version and recalculates affected intervals and schedule "
+            + "exceptions in one write transaction. Replaces the initial configuration immediately when no business "
+            + "day is fixed; otherwise schedules or replaces a future configuration. Saving the current values "
+            + "cancels a pending configuration. A pending configuration referenced by a fixed business day cannot "
+            + "be replaced or cancelled.")
     @PutMapping("/settings/business-day")
     public Result<BusinessDaySettingsOutcomeVO> updateBusinessDaySettings(
-        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key",
-            required = false) String idempotencyKey,
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
 
-        return Result.success(settings.update(idempotencyKey, body));
+        return Result.success(settings.update(body));
     }
 
-    /**
-     * 核实指定业务日期设置请求是否已提交。
-     *
-     * @param key 原请求幂等键
-     * @param body 原写入载荷
-     * @return 已提交的结果或空数据
-     * @throws com.planloom.common.exception.BusinessException 原键与载荷不符
-     */
-    @Operation(
-        summary = "核实业务日期设置结果",
-        description = "Web only. Reads the outcome of the original key and request body in the current planning "
-            + "space. Does not apply or retry the update. Returns null if the request has not committed.")
-    @PostMapping("/settings/business-day/result")
-    public Result<BusinessDaySettingsOutcomeVO> readBusinessDaySettingsResult(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader("Idempotency-Key") String key,
-        @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
-
-        return Result.success(settings.readUpdateResult(key, body));
-    }
 }

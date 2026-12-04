@@ -97,7 +97,7 @@ export const scheduleExceptionSchema = z.object({
   version: baseVersionSchema,
   businessDate: z.iso.date(),
   changedSlotSummary: z.array(z.string()),
-  effectiveAt: z.iso.datetime(),
+  effectiveAt: z.iso.datetime({ offset: true }),
   slots: z.array(z.object({})),
   editable: z.boolean(),
 });

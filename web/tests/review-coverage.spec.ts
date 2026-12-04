@@ -221,15 +221,13 @@ test('同一确认中首轮写入后第二轮失败，回滚时段、轮次和�
       rounds, history }
   }
   const before = await facts()
-  const key = 'multi-range-after-first-write'
-  const failed = await request('POST', passPath, body, undefined, key)
+  const failed = await request('POST', passPath, body)
   const afterFailure = await facts()
-  const receipt = await data('POST', passPath + '/result', body, undefined, key)
   installFault('DROP TRIGGER reject_second_review_pass')
-  const retried = await request('POST', passPath, body, undefined, key)
+  const retried = await request('POST', passPath, body)
   const afterRetry = await facts()
   expect(JSON.stringify({ before, failed: [failed.status, failed.body.code], afterFailure,
-    receipt: receipt.committed, retried: [retried.status, retried.body.code], afterRetry,
+    retried: [retried.status, retried.body.code], afterRetry,
   }, null, 2) + '\n').toMatchSnapshot('review-partial-write-rollback.json')
 })
 
@@ -414,12 +412,10 @@ test.describe('V27 复习升级', () => {
     const before = await facts()
     await service.restartInitialized()
     const after = await facts()
-    const receipt = await data('POST', passPath + '/result', body, undefined, key)
-    const variants = await Promise.all([null, []].map(async additionalCoverage => {
-      const lookup = await request('POST', passPath + '/result', { ...body, additionalCoverage }, undefined, key)
-      const replay = await request('POST', passPath, { ...body, additionalCoverage }, undefined, key)
-      return [additionalCoverage, [lookup.status, lookup.body.code], [replay.status, replay.body.code]]
+      const variants = await Promise.all([null, []].map(async additionalCoverage => {
+      const repeated = await request('POST', passPath, { ...body, additionalCoverage })
+      return [additionalCoverage, [repeated.status, repeated.body.code]]
     }))
-    expect(JSON.stringify({ before, after, receipt: receipt.committed, variants }, null, 2) + '\n').toMatchSnapshot('review-v27-upgrade.json')
+    expect(JSON.stringify({ before, after, variants }, null, 2) + '\n').toMatchSnapshot('review-v27-upgrade.json')
   })
 })

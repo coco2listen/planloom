@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
 import { openDayExecution } from './day-plan-interactions';
 import { prepareWorkspace, test } from './isolated-server'
@@ -88,8 +87,8 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   const cookie = (await page.context().cookies()).find(entry => entry.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const url = service.url + '/api/';
-  const post = (path: string, body: object, headers: Record<string, string> = web, key = randomUUID()) =>
-    page.request.post(url + path, { data: body, headers: { ...headers, 'Idempotency-Key': key } });
+  const post = (path: string, body: object, headers: Record<string, string> = web) =>
+    page.request.post(url + path, { data: body, headers });
   const ownedTask = withFixtureGoal(page, service);
   const create = async (body: object) => (await data(await post('tasks', await ownedTask(body), mcp))).taskId as string;
   const detail = async (id: string) => data(await page.request.get(url + 'tasks/' + id, { headers: web }));
@@ -103,14 +102,13 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   const oldDefaultsPreview = await data(await post('tasks/' + another + '/complete/preview', { baseVersion: 0 }));
   await data(await post(path + '/pause', { baseVersion: 0 }));
   const preview = await data(await post(path + '/complete/preview', { baseVersion: 1 }));
-  const key = randomUUID();
   const payload = { baseVersion: 1, previewBasis: preview.previewBasis };
-  const completion = await data(await post(path + '/complete', payload, web, key));
+  const completion = await data(await post(path + '/complete', payload, web));
   const archived = await data(await post(path + '/archive', { baseVersion: 2 }));
   const unarchived = await data(await post(path + '/unarchive', { baseVersion: 3 }));
   await data(await page.request.patch(url + 'repetition/settings', {
     data: { baseVersion: 0, round1Days: 2, round2Days: 4, round3Days: 8, round4Days: 15, round5Days: 31 },
-    headers: { ...web, 'Idempotency-Key': randomUUID() },
+    headers: web,
   }));
   const changedDefaults = await error(await post('tasks/' + another + '/complete', {
     baseVersion: 0, previewBasis: oldDefaultsPreview.previewBasis,
@@ -120,7 +118,7 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   const successorAfter = (await detail(successor)).predecessors[0].satisfied;
   const undo = await data(await post(path + '/undo-completion/preview', { baseVersion: 4 }));
   const reverted = await data(await post(path + '/undo-completion', { baseVersion: 4, previewBasis: undo.previewBasis }));
-  const replay = await data(await post(path + '/complete', payload, web, key));
+  const repeated = await error(await post(path + '/complete', payload));
   const sequence = ((await detail(parent)).review.sequences)[0];
   const second = ((await detail(another)).review.sequences)[0];
   await data(await post(path + '/cancel', { baseVersion: 5 }));
@@ -144,7 +142,7 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
     undo: [undo.reviewSequenceToVoid.id === sequence.reviewSequenceId, undo.passedRoundCount,
       undo.successorsBecomingUnmet.map((ref: { name: string }) => ref.name), reverted.status,
       reverted.completedAt, sequence.status, Boolean(sequence.voidedAt)],
-    replay: [replay.task.status, replay.taskVersion, replay.reviewSequenceId === sequence.reviewSequenceId],
+    repeated,
     changedDefaults,
     intervals: [sequence, second].map(row => [row.status, row.rounds.map((round: { intervalDays: number }) => round.intervalDays)]),
     channels,
@@ -176,11 +174,11 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
   const activityTagId = tags.items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
   const created = await data(await page.request.post(service.url + '/api/tasks', {
     data: await withFixtureGoal(page, service)({ name: '回看订单接口', needsReview: true, activityTagId }),
-    headers: { ...mcp, 'Idempotency-Key': randomUUID() },
+    headers: mcp,
   }));
   await data(await page.request.post(service.url + '/api/days/2026-11-19/unplanned-activities', {
     data: { name: '排查订单超时', taskId: created.taskId, activityTagId },
-    headers: { ...web, 'Idempotency-Key': randomUUID() },
+    headers: web,
   }));
   await page.getByRole('button', { name: '排查订单超时' }).click();
   await openDayExecution(page);

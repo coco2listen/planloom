@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { APIResponse, Page } from '@playwright/test';
 import { DatabaseSync } from 'node:sqlite';
 import { prepareWorkspace } from './isolated-server';
@@ -17,7 +16,7 @@ export async function setupStats(page: Page, service: {
   const api = service.url + '/api/';
   const read = (path: string, headers: Record<string, string> = web) => page.request.get(api + path, { headers });
   const write = (verb: 'PATCH' | 'POST' | 'PUT', path: string, payload: unknown, headers: Record<string, string> = web) =>
-    page.request.fetch(api + path, { method: verb, data: payload, headers: { ...headers, 'Idempotency-Key': randomUUID() } });
+    page.request.fetch(api + path, { method: verb, data: payload, headers });
   return { read, write, mcp };
 }
 

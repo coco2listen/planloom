@@ -32,7 +32,7 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ page, reque
   })
   const { web } = await goalTestSession(page, service)
   const stalePid = await page.request.post(service.url + '/api/tasks/root', {
-    headers: { ...web, 'X-Planloom-Service-Pid': '0', 'Idempotency-Key': 'stale-process' },
+    headers: { ...web, 'X-Planloom-Service-Pid': '0' },
     data: { name: '隔离验证', priority: 'MEDIUM' },
   })
   expect(JSON.stringify({
@@ -95,17 +95,15 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
     // 合法渠道使用诊断用的空请求。业务校验或实体不存在仍证明经过已绑定路由。
     for (const candidate of ['web', 'mcp'] as const) {
       const headers = candidate === 'mcp' ? mcp : web
-      // 响铃使用超长旧键触发输入校验，避免在渠道矩阵中播放提示音。
-      const chime = operation === 'playBreakTimerChime'
-      const response = method === 'GET' ? await send(headers)
-        : await send({ ...headers, 'Idempotency-Key': chime ? 'x'.repeat(129) : operation + '-' + candidate }, {})
+      // 休息提示音的合法浏览器请求由专项用例验证，矩阵在此覆盖拒绝的 MCP 渠道。
+      if (operation === 'playBreakTimerChime' && candidate === 'web') continue
+      const response = method === 'GET' ? await send(headers) : await send(headers, {})
       const body = await response.json()
       const result = await rejection(response)
       const dispatched = result.status >= 200 && result.status < 500 && result.status !== 405
         && !['REQUEST_REJECTED', 'CHANNEL_FORBIDDEN', 'MCP_TOKEN_INVALID', 'NOT_INITIALIZED'].includes(result.code)
         && body.detail !== '未找到该操作'
-      const accepted = chime ? result.status === 400 && result.code === 'VALIDATION_FAILED' && result.problem
-        : dispatched && (result.status < 300
+      const accepted = dispatched && (result.status < 300
           ? !result.problem && 'code' in body && 'message' in body && 'data' in body
           : result.problem && body.status === result.status)
       const rejected = result.status === 403 && result.code === 'CHANNEL_FORBIDDEN' && result.problem

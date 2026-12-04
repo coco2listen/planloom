@@ -4,6 +4,8 @@ export interface BreakRound {
   endsAt: number;
 }
 
+export type BreakState = { round: BreakRound | null; started?: true };
+
 export type BreakCommand =
   | { type: 'join'; previous: BreakRound | null }
   | { type: 'start'; round: BreakRound }
@@ -15,12 +17,16 @@ const changes = new BroadcastChannel('planloom.break-timer');
 self.addEventListener('connect', event => {
   const port = (event as MessageEvent).ports[0];
   port.onmessage = ({ data }: MessageEvent<BreakCommand>) => {
+    let started: true | undefined;
     switch (data.type) {
       case 'join':
         if (current === undefined) current = data.previous;
         break;
       case 'start':
-        current ??= data.round;
+        if (current == null) {
+          current = data.round;
+          started = true;
+        }
         break;
       case 'expire':
         if (current?.key !== data.key) return;
@@ -33,6 +39,6 @@ self.addEventListener('connect', event => {
         current = null;
         break;
     }
-    changes.postMessage(current);
+    changes.postMessage({ round: current ?? null, started } satisfies BreakState);
   };
 });

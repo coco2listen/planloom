@@ -29,16 +29,14 @@ def body_not_dto(s):
     op(s, 'createGoal')['requestBody']['content']['application/json']['schema'] = {'$ref': '#/components/schemas/GoalDetailVO'}
 
 
-def write_without_idempotency(s):
-    o = op(s, 'updateGoal')
-    o['parameters'] = [p for p in o['parameters'] if p.get('$ref', '').split('/')[-1] not in {'IdempotencyKey', 'OptionalIdempotencyKey'}]
+def write_with_retired_header(s):
+    op(s, 'updateGoal')['parameters'].append({'name': 'Idempotency-Key', 'in': 'header'})
 
 
-def legacy_receipt_with_optional_idempotency(s):
-    receipt = op(s, 'getArchiveGoalResult')
-    for p in receipt['parameters']:
-        if p.get('$ref', '').endswith('/IdempotencyKey'):
-            p['$ref'] = '#/components/parameters/OptionalIdempotencyKey'
+def restored_retired_receipt(s):
+    receipt = copy.deepcopy(op(s, 'archiveGoal'))
+    receipt['operationId'] = 'getArchiveGoalResult'
+    s['paths']['/api/goals/{goalId}/archive/result'] = {'post': receipt}
 
 
 def code_status_mismatch(s):
@@ -66,7 +64,7 @@ def mcp_only_without_tool(s):
     op(s, 'archiveGoal')['security'] = [{'mcpBearer': []}]
 
 
-MUTATIONS = [body_not_dto, write_without_idempotency, legacy_receipt_with_optional_idempotency,
+MUTATIONS = [body_not_dto, write_with_retired_header, restored_retired_receipt,
              code_status_mismatch, untyped_schema,
              object_without_properties, shared_declares_channel_forbidden,
              single_channel_missing_channel_forbidden, mcp_only_without_tool]

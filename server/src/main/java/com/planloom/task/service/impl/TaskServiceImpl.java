@@ -25,8 +25,7 @@ import org.openapitools.jackson.nullable.JsonNullable;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
-import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
@@ -110,18 +109,18 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO create(CreateTaskDTO request, String key) {
-        return createOne(request, request, key, "createTask", true);
+    public TaskVO create(CreateTaskDTO request) {
+        return createOne(request, "createTask", true);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO createRoot(CreateRootTaskDTO request, String key) {
+    public TaskVO createRoot(CreateRootTaskDTO request) {
         CreateTaskDTO task = CreateTaskDTO.builder().name(request.name()).activityTagId(request.activityTagId())
             .priority(request.priority()).dueDate(request.dueDate()).estimatedMinutes(request.estimatedMinutes())
             .completionCriteria(request.completionCriteria()).executionScope(request.executionScope())
             .attributions(request.attributions()).build();
-        return createOne(task, request, key, "createTask", false);
+        return createOne(task, "createTask", false);
     }
 
     @Override
@@ -200,27 +199,22 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public Receipt<TaskVO> update(long id, UpdateTaskDTO request, String key) {
-        return edit(id, request.details(), request, key);
+    public OperationResult<TaskVO> update(long id, UpdateTaskDTO request) {
+        return edit(id, request.details(), request);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public Receipt<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request, String key) {
-        return edit(id, request, null, key);
+    public OperationResult<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request) {
+        return edit(id, request, null);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request, String key) {
+    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request) {
         String operationName = "updateTaskAttributions";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<TaskVO> replay = audit.replay(key, operationName, true, request, id,
-            saved -> queries.view(saved.resourceId(), today, true));
-        if (replay != null) {
-            return replay.body();
-        }
         Task task = requireTask(id);
         if (task.archivedAt() != null) {
             throw locked("status");
@@ -254,13 +248,12 @@ public class TaskServiceImpl implements TaskService {
             tasks.update(Wrappers.<Task>update().eq("id", id).set("version", version).set("updated_at", time));
             edits.revise(audit, operation, TASK, id, version);
         }
-        audit.record(key, operationName, true, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
         return queries.view(id, today, true);
     }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp) {
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, boolean mcp) {
         String operationName = switch (action) {
             case PAUSE -> "pauseTask";
             case RESUME -> "resumeTask";
@@ -270,11 +263,6 @@ public class TaskServiceImpl implements TaskService {
         };
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<TaskVO> replay = audit.replay(key, operationName, mcp, request, id,
-            saved -> queries.view(saved.resourceId(), today, mcp));
-        if (replay != null) {
-            return replay.body();
-        }
         Task task = requireTask(id);
         TaskStatus next = requireTransition(task, action);
         if (request.baseVersion() != task.version()) {
@@ -284,7 +272,6 @@ public class TaskServiceImpl implements TaskService {
         }
         long operation = audit.operation(operationName, mcp, now);
         writeStatus(task, next, operation, now);
-        audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
         return queries.view(id, today, mcp);
     }
 
@@ -335,17 +322,11 @@ public class TaskServiceImpl implements TaskService {
         return version;
     }
 
-    private Receipt<TaskVO> edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations, String key) {
+    private OperationResult<TaskVO> edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations) {
         boolean mcp = relations != null;
         String operationName = mcp ? "updateTask" : "updateTaskDetails";
-        Object request = mcp ? relations : input;
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<Receipt<TaskVO>> replay = audit.replay(key, operationName, mcp, request, id,
-            saved -> new Receipt<>(saved.operationId(), queries.view(saved.resourceId(), today, mcp)));
-        if (replay != null) {
-            return replay.body();
-        }
         Task task = requireTask(id);
         if (task.archivedAt() != null) {
             throw locked("status");
@@ -376,8 +357,7 @@ public class TaskServiceImpl implements TaskService {
             attributes.revise(audit, operation, TASK, id, version);
             structure.revise(audit, operation, TASK, id, version);
         }
-        audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
-        return new Receipt<>(operation, queries.view(id, today, mcp));
+        return new OperationResult<>(operation, queries.view(id, today, mcp));
     }
 
     private UpdateWrapper<Task> editDetails(UpdateTaskDetailsDTO input, Task task, FieldEdits edits) {
@@ -635,18 +615,12 @@ public class TaskServiceImpl implements TaskService {
         List<TaskDependencyDTO> nextEdges) {
     }
 
-    private TaskVO createOne(CreateTaskDTO task, Object request, String key, String operationId, boolean mcp) {
+    private TaskVO createOne(CreateTaskDTO task, String operationId, boolean mcp) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<TaskVO> replay = audit.replay(key, operationId, mcp, request, null,
-            saved -> queries.view(saved.resourceId(), today, mcp));
-        if (replay != null) {
-            return replay.body();
-        }
         long id = nextId(task);
         long operation = audit.operation(operationId, mcp, now);
         createNested(List.of(new NestedTask(id, task)), operation, now);
-        audit.record(key, operationId, mcp, request, null, HttpStatus.CREATED.value(), TASK, id, operation, now);
         return queries.view(id, today, mcp);
     }
 

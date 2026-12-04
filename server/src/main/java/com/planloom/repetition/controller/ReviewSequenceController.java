@@ -16,7 +16,6 @@ import com.planloom.repetition.service.ReviewSequenceService.LearningRecord;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +26,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import static com.planloom.common.web.RecordIds.recordId;
@@ -73,7 +71,6 @@ public class ReviewSequenceController {
      * 暂停进行中的复习序列。
      *
      * @param sequenceId 序列标识
-     * @param key 幂等键
      * @param request 编辑基准版本
      * @return 写入后的序列
      * @throws BusinessException 标识、版本或序列状态不符合请求条件
@@ -82,17 +79,15 @@ public class ReviewSequenceController {
     @PostMapping("/review-sequences/{sequenceId}/pause")
     public Result<ReviewSequenceVO> pauseReviewSequence(
         @PathVariable String sequenceId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(sequences.pause(sequenceId(sequenceId), key, request));
+        return Result.success(sequences.pause(sequenceId(sequenceId), request));
     }
 
     /**
      * 恢复已暂停的复习序列。
      *
      * @param sequenceId 序列标识
-     * @param key 幂等键
      * @param request 编辑基准版本
      * @return 写入后的序列
      * @throws BusinessException 标识、版本或序列状态不符合请求条件
@@ -102,10 +97,9 @@ public class ReviewSequenceController {
     @PostMapping("/review-sequences/{sequenceId}/resume")
     public Result<ReviewSequenceVO> resumeReviewSequence(
         @PathVariable String sequenceId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
-        return Result.success(sequences.resume(sequenceId(sequenceId), key, request));
+        return Result.success(sequences.resume(sequenceId(sequenceId), request));
     }
 
     /**
@@ -146,7 +140,6 @@ public class ReviewSequenceController {
      * 调整尚未达标轮次的复习间隔。
      *
      * @param sequenceId 序列标识
-     * @param key 幂等键
      * @param request 编辑基准版本和提交的间隔
      * @return 写入后的序列
      * @throws BusinessException 标识、版本、序列状态或提交轮次不符合请求条件
@@ -156,10 +149,9 @@ public class ReviewSequenceController {
     @PatchMapping("/review-sequences/{sequenceId}/intervals")
     public Result<ReviewSequenceVO> updateReviewSequenceIntervals(
         @PathVariable String sequenceId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateReviewIntervalsDTO request) {
 
-        return Result.success(sequences.updateIntervals(sequenceId(sequenceId), key, request));
+        return Result.success(sequences.updateIntervals(sequenceId(sequenceId), request));
     }
 
     private static long sequenceId(String value) {

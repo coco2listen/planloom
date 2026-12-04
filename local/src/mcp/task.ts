@@ -94,7 +94,6 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "record_task_learning_completion", {
-    legacyIdempotency: false,
     description: "Save an explicitly authorized learning completion and its actual business date on the original task. Use a topic only for a whole completed topic. Do not infer completion from a plan or time spent. This does not complete the task, record time, or confirm a review round.",
     inputSchema: z.strictObject({
       taskId: id,
@@ -119,7 +118,6 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_task", {
-    legacyIdempotency: false,
     description: "Create a task for work with a clear scope or intended result. Add hard predecessors only when they block the work. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task. Compare the owning and related goals and other drafts in this batch; reuse an existing task for the same deliverable. Similar names and shared materials can describe separate deliverables.",
     inputSchema: z.strictObject({
       name: taskName,
@@ -145,7 +143,6 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_task", {
-    legacyIdempotency: false,
     description: "Update only the supplied task fields. Null clears nullable fields. Before adjusting shared work, read its current attributions and consider the impact on those goals. A parent change or dependency-list replacement requires baseVersion. Success includes the original operationId and the current task.",
     inputSchema: z.strictObject({
       taskId: id,
@@ -216,7 +213,6 @@ export function registerTaskTools(server: McpServer) {
   };
   for (const [action, description] of Object.entries(transitions)) {
     registerWriteTool(server, `${action}_task`, {
-      legacyIdempotency: false,
       description,
       inputSchema: z.strictObject({ taskId: id, baseVersion: version }),
       readBack: async ({ taskId }, read) => {
@@ -238,7 +234,6 @@ export function registerTaskTools(server: McpServer) {
   }
 
   registerWriteTool(server, "update_task_attributions", {
-    legacyIdempotency: false,
     description: "Replace the full set of current goal attributions of a root task, retaining at least one goal. First read get_task_detail and review all affected goals, phases and milestones. Submit its version as baseVersion. Historical attributions and execution stay unchanged.",
     inputSchema: z.strictObject({ taskId: id, baseVersion: version, attributions: z.array(attribution) }),
     readBack: async ({ taskId, attributions }, read) => {
@@ -267,7 +262,6 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "correct_task_attribution_history", {
-    legacyIdempotency: false,
     description: "Propose a historical attribution correction for Web review. The pending change reports the proposed dates and goals. Check the current execution segments and their materialized goal memberships in Planloom Web.",
     inputSchema: z.strictObject({
       taskId: id,

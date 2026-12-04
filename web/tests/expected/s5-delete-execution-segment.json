@@ -37,19 +37,15 @@
     "SUCCESS",
     null
   ],
-  "replay": [
-    200,
-    "SUCCESS",
+  "repeated": [
+    404,
+    "NOT_FOUND",
     null
   ],
   "runningDelete": [
     409,
     "TIMER_RUNNING",
     null
-  ],
-  "ordinaryReplay": [
-    410,
-    "RESOURCE_DELETED"
   ],
   "ordinaryWrite": [
     410,

@@ -387,7 +387,7 @@ test('已提交的时段调整后来被另端移除，业务读回区分历史�
     if (!saved.ok()) throw new Error(await saved.text());
     const updated = (await saved.json()).data;
     const removed = await page.request.delete(resource + '?basePlanVersion=' + updated.planVersion, {
-      headers: { ...headers, 'Idempotency-Key': 'another-window-removed-plan-item' },
+      headers,
     });
     if (!removed.ok()) throw new Error(await removed.text());
     results.push(saved.status(), removed.status());

@@ -1,8 +1,7 @@
 import { withFixtureGoal } from './goal-detail-fixture'
-import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule';
-import { prepareWorkspace, test } from './isolated-server';
+import { fixtureWriteHeaders, prepareWorkspace, test } from './isolated-server';
 import { goalTestSession } from './goal-detail-fixture';
 
 test.use({ initialClock: '2026-10-30T16:00:00Z' });
@@ -18,7 +17,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const mcpHeaders = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function write<T>(path: string, method: 'POST' | 'PUT' | 'PATCH', data: object, mcp = false): Promise<T> {
     const response = await page.request.fetch(service.url + path, {
-      method, data, headers: { ...(mcp ? mcpHeaders : webHeaders), 'Idempotency-Key': randomUUID() },
+      method, data, headers: await fixtureWriteHeaders(page.request, service.url + path, method, mcp ? mcpHeaders : webHeaders),
     });
     if (!response.ok()) throw new Error(path + ' 返回 HTTP ' + response.status() + ' ' + await response.text());
     return (await response.json()).data;

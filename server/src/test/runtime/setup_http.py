@@ -122,7 +122,7 @@ def verify_clock():
     settings = {"zoneId": "UTC", "boundaryTime": "04:00"}
     base_version = call(port, settings_path)[1]["data"]["version"]
     updated = call(port, settings_path, {**settings, "baseVersion": base_version},
-                   method="PUT", **security, **{"Idempotency-Key": "initial-boundary"})
+                   method="PUT", **security)
 
     def business_dates(response):
         data = response[1]["data"]
@@ -137,7 +137,7 @@ def verify_clock():
     tag = next(item for item in tags if item["category"] == "LIFE")
     activity_path = "/api/days/2026-11-20/unplanned-activities"
     activity = {"name": "时钟错误不得落库", "activityTagId": tag["activityTagId"]}
-    write_headers = {**security, "Idempotency-Key": "clock-rejected"}
+    write_headers = security
     set_clock(app_home, {"mode": "RUNNING", "from": "2026-11-20T03:59:58Z"})
     running_initial = call(port, settings_path)
     # 持续轮询能区分保留锚点的 RUNNING 与每次请求重新冻结到 from。
@@ -165,7 +165,7 @@ def verify_clock():
     with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro&readonly_shm=1", uri=True)) as reader:
         persisted = reader.execute("""
           SELECT (SELECT COUNT(*) FROM operation_record), (SELECT COUNT(*) FROM unplanned_activity),
-                 (SELECT COUNT(*) FROM idempotency_record), (SELECT COUNT(*) FROM business_day)
+                 (SELECT COUNT(*) FROM business_day)
           """).fetchone()
     unavailable = workspace / "temporarily-unavailable.db"
     database.rename(unavailable)
@@ -183,8 +183,7 @@ def verify_clock():
     set_clock(app_home, {"mode": "FIXED", "instant": isolated_instant})
     isolated_path = "/api/days/2040-01-02/unplanned-activities"
     isolated_activity = {**activity, "name": "固定业务时钟与雪花 ID 联验"}
-    key = "clock-independent"
-    isolated_headers = {**security, "Idempotency-Key": key}
+    isolated_headers = security
     def clock_activity_names(headers):
         day = call(port, "/api/days/2040-01-02", **headers)
         return [row["name"] for row in day[1]["data"]["unplannedActivities"]]
@@ -204,7 +203,7 @@ def verify_clock():
         fault.commit()
         try:
             rolled_back = call(port, isolated_path, isolated_activity, timeout=12,
-                               **security, **{"Idempotency-Key": "clock-mid-write-failure"})
+                               **security)
         finally:
             fault.execute("DROP TRIGGER fail_activity_after_insert")
             fault.commit()
@@ -220,10 +219,10 @@ def verify_clock():
         persisted_write = reader.execute("""
           SELECT a.business_date, a.created_at, r.occurred_at
           FROM unplanned_activity a
-          JOIN idempotency_record i ON i.resource_id = a.id
-          JOIN operation_record r ON r.id = i.operation_id
-          WHERE a.id = ? AND i.idempotency_key = ?
-          """, (identifier, key)).fetchone()
+          JOIN operation_record r ON r.operation_type = 'CREATE_UNPLANNED_ACTIVITY'
+          WHERE a.id = ?
+          ORDER BY r.id DESC LIMIT 1
+          """, (identifier,)).fetchone()
     activity_date, created_at, occurred_at = persisted_write
     return {
         "idAndTimeoutClocks": {

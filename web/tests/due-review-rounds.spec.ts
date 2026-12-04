@@ -1,5 +1,4 @@
 import { withFixtureGoal } from './goal-detail-fixture'
-import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect } from '@playwright/test'
 import type { DueReviewRoundListVO } from '../src/features/repetition/types/repetition'
@@ -14,7 +13,7 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   async function post(path: string, data: object, headers = mcp) {
     const response = await page.request.post(service.url + '/api' + path, {
-      data, headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data, headers,
     })
     if (!response.ok()) throw new Error(path + ' ' + await response.text())
     return (await response.json()).data
@@ -91,7 +90,7 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
     const date = '2026-11-19'
     await service.setClock('2026-11-18T04:00:00Z')
     const configured = await page.request.put(service.url + '/api/schedule/template', {
-      headers: { ...web, 'Idempotency-Key': randomUUID() },
+      headers: { ...web, 'X-Planloom-Template-Version': 'unconfigured' },
       data: { baseSlots: [], weekdayOverrides: [] },
     })
     if (!configured.ok()) throw new Error(await configured.text())

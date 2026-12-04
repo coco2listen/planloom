@@ -9,8 +9,8 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const invalid = { Authorization: 'Bearer invalid' }
-  const response = (method: string, path: string, key: string, data: object, headers: Record<string, string> = mcp) =>
-    page.request.fetch(service.url + '/api' + path, { method, headers: { ...headers, 'Idempotency-Key': key }, data })
+  const response = (method: string, path: string, data: object, headers: Record<string, string> = mcp) =>
+    page.request.fetch(service.url + '/api' + path, { method, headers, data })
   const read = async (result: APIResponse) => {
     const body = await result.json()
     if (!body.data) throw new Error(JSON.stringify(body))
@@ -20,39 +20,38 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
     const body = await result.json()
     return [result.status(), body.code, result.headers()['www-authenticate'] ?? null]
   }
-  const created = await read(await response('POST', '/goals', 'goal', { name: '语言学习',
+  const created = await read(await response('POST', '/goals', { name: '语言学习',
     phases: [{ clientRef: 'foundation', name: '基础' }],
   }))
   const goalPath = '/goals/' + created.goal.goal.goalId
   const initialId = created.idMappings[0].id
   const append = { baseVersion: 0, name: '实践', predecessorPhaseIds: [initialId],
     exitConditions: [{ content: '提交练习' }] }
-  const phaseResponse = await response('POST', goalPath + '/phases', 'phase', append)
+  const phaseResponse = await response('POST', goalPath + '/phases', append)
   const phase = await read(phaseResponse)
   const phasePath = '/phases/' + phase.phaseId
-  const appendReplay = await read(await response('POST', goalPath + '/phases', 'phase', append))
-  const milestoneResponse = await response('POST', goalPath + '/milestones', 'milestone', {
+  const milestoneResponse = await response('POST', goalPath + '/milestones', {
     phaseId: phase.phaseId, name: '演讲', expectedDate: '2026-12-01', conditions: [{ content: '当众演示' }],
   })
   const milestone = await read(milestoneResponse)
   const milestonePath = '/milestones/' + milestone.milestoneId
-  const mcpPhase = await read(await response('PATCH', phasePath, 'phase-mcp', { baseVersion: 0, name: '课堂实践',
+  const mcpPhase = await read(await response('PATCH', phasePath, { baseVersion: 0, name: '课堂实践',
     exitConditions: [{ content: '完成演讲', referencedMilestoneId: milestone.milestoneId }] }))
-  const webPhase = await read(await response('PATCH', phasePath + '/info', 'phase-web', { description: '每周两次' }, web))
-  const phaseLater = await read(await response('PATCH', phasePath + '/info', 'phase-later', { name: '线下实践' }, web))
-  const mcpMilestone = (await read(await response('PATCH', milestonePath, 'milestone-mcp', {
+  const webPhase = await read(await response('PATCH', phasePath + '/info', { description: '每周两次' }, web))
+  const phaseLater = await read(await response('PATCH', phasePath + '/info', { name: '线下实践' }, web))
+  const mcpMilestone = (await read(await response('PATCH', milestonePath, {
     baseVersion: 0, expectedDate: '2026-11-30', conditions: [{ content: '独立演示' }],
   }))).milestone
-  const webMilestone = await read(await response('PATCH', milestonePath + '/info', 'milestone-web', {
+  const webMilestone = await read(await response('PATCH', milestonePath + '/info', {
     name: '首次演讲', description: '在课堂上',
   }, web))
-  const postpone = await response('PATCH', milestonePath, 'postpone', { baseVersion: 2, name: '不应写入', expectedDate: null })
+  const postpone = await response('PATCH', milestonePath, { baseVersion: 2, name: '不应写入', expectedDate: null })
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
   try {
     // 阶段切换属于后续工单。预置状态以验证正式普通写入的边界。
     db.prepare("UPDATE phase SET status = 'IN_PROGRESS' WHERE id = ?").run(phase.phaseId)
-    const boundary = await response('PATCH', phasePath, 'boundary', { baseVersion: 2, name: '不应写入', exitConditions: [] })
-    const milestoneBoundary = await response('PATCH', milestonePath, 'milestone-boundary', { baseVersion: 2,
+    const boundary = await response('PATCH', phasePath, { baseVersion: 2, name: '不应写入', exitConditions: [] })
+    const milestoneBoundary = await response('PATCH', milestonePath, { baseVersion: 2,
       name: '不应写入', conditions: [] })
     const cases: [string, string, object, Record<string, string>][] = [
       ['POST', goalPath + '/phases', append, web],
@@ -75,11 +74,11 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
     ]
     const errors = []
     for (const [index, [method, path, data, headers]] of cases.entries()) {
-      errors.push(await problem(await response(method, path, 'matrix-' + index, data, headers)))
+      errors.push(await problem(await response(method, path, data, headers)))
     }
     const authentication = []
     for (const [index, [method, path, data]] of [...cases.slice(0, 6), ['PATCH', goalPath, { baseVersion: 1, name: '拒绝' }]].entries()) {
-      authentication.push(await problem(await response(String(method), String(path), 'invalid-' + index, data as object, invalid)))
+      authentication.push(await problem(await response(String(method), String(path), data as object, invalid)))
     }
     const goal = await read(await request.get(service.url + '/api' + goalPath, { headers: mcp }))
     const revisions = db.prepare(`SELECT o.operation_type AS operation, o.channel, f.entity_type AS entity,
@@ -93,7 +92,7 @@ test('普通路线写入保持结构边界、共享版本并按渠道校验 DTO'
       return [result.status(), body.code, body.routeChangeFields]
     }
     const observed = {
-      created: [phaseResponse.status(), milestoneResponse.status(), appendReplay.phaseId === phase.phaseId],
+      created: [phaseResponse.status(), milestoneResponse.status(), goal.phases.some((row: { phaseId: string }) => row.phaseId === phase.phaseId)],
       phase: [fields(mcpPhase), fields(webPhase), fields(phaseLater)],
       milestone: [fields(mcpMilestone), fields(webMilestone), webMilestone.expectedDate],
       boundary: [await observeBoundary(boundary), await observeBoundary(milestoneBoundary), await problem(postpone)],

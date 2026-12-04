@@ -1,7 +1,7 @@
 package com.planloom.task.controller;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.common.model.dto.VersionedActionDTO;
@@ -42,7 +42,6 @@ import com.planloom.task.service.TaskCompletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import java.time.LocalDate;
@@ -61,7 +60,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -98,40 +96,37 @@ public class TaskController {
     /**
      * 通过 MCP 创建具备父子、依赖或归属关系的任务。
      *
-     * @param key 幂等键
      * @param request 任务属性与关系
      * @return 已创建任务
      * @throws BusinessException 引用或图的校验失败时
      */
     @McpTool(value = "create_task", mcpOnly = true)
     @Operation(summary = "创建任务",
-        description = "MCP only. Creates a task with attributes and optional dependencies. A root task requires at least one goal attribution. A subtask inherits attributions from its root task. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.")
+        description = "MCP only. Creates a task with attributes and optional dependencies. A root task requires at least "
+            + "one goal attribution. A subtask inherits attributions from its root task.")
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateTaskDTO request) {
 
-        return Result.success(tasks.create(request, key));
+        return Result.success(tasks.create(request));
     }
 
     /**
      * 从 Web 创建根任务。
      *
-     * @param key 幂等键
      * @param request 根任务字段
      * @return 已创建任务
-     * @throws BusinessException 活动标签不可用或幂等键重复时
+     * @throws BusinessException 活动标签不可用时
      */
     @Operation(summary = "新建根任务",
-        description = "Web only. Creates a root task with one or more goal attributions and optional work scope. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.")
+        description = "Web only. Creates a root task with one or more goal attributions and optional work scope.")
     @PostMapping("/tasks/root")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createRootTask(
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateRootTaskDTO request) {
 
-        return Result.success(tasks.createRoot(request, key));
+        return Result.success(tasks.createRoot(request));
     }
 
     /**
@@ -230,7 +225,6 @@ public class TaskController {
      * 修改任务属性与结构。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 待合并的属性和结构
      * @return 原操作标识及当前任务
      * @throws BusinessException 字段锁定、结构冲突或图不合法
@@ -241,19 +235,18 @@ public class TaskController {
     @PatchMapping("/tasks/{taskId}")
     public ResponseEntity<Result<TaskVO>> updateTask(
         @PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDTO request) {
 
-        Receipt<TaskVO> receipt = tasks.update(taskId(taskId), request, key);
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<TaskVO> resultWithOperation = tasks.update(taskId(taskId), request);
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     /**
      * 修改 Web 可编辑的任务属性与执行详情。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 待合并的属性
      * @return 原操作标识及当前任务
      * @throws BusinessException 字段锁定或写入请求不合法
@@ -263,19 +256,18 @@ public class TaskController {
     @PatchMapping("/tasks/{taskId}/details")
     public ResponseEntity<Result<TaskVO>> updateTaskDetails(
         @PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskDetailsDTO request) {
 
-        Receipt<TaskVO> receipt = tasks.updateDetails(taskId(taskId), request, key);
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        OperationResult<TaskVO> resultWithOperation = tasks.updateDetails(taskId(taskId), request);
+        return ResponseEntity.ok()
+            .header(AuditService.OPERATION_ID_HEADER, Long.toString(resultWithOperation.operationId()))
+            .body(Result.success(resultWithOperation.body()));
     }
 
     /**
      * 替换根任务的当前归属。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 完整归属与版本依据
      * @return 写入后的任务
      * @throws BusinessException 版本冲突、任务状态或归属不合法
@@ -285,17 +277,15 @@ public class TaskController {
         description = "MCP only. Read the task detail for the current paths and baseVersion before replacing the full set of root task attributions. Retain at least one goal. Updates effective goal periods for additions and removals and preserves historical investment.")
     @PutMapping("/tasks/{taskId}/attributions")
     public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateTaskAttributionsDTO request) {
 
-        return Result.success(tasks.updateAttributions(taskId(taskId), request, key));
+        return Result.success(tasks.updateAttributions(taskId(taskId), request));
     }
 
     /**
      * 暂停任务。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param input 版本依据
      * @param request 当前 HTTP 请求
      * @return 写入后的任务
@@ -305,17 +295,14 @@ public class TaskController {
     @Operation(summary = "暂停任务")
     @PostMapping("/tasks/{taskId}/pause")
     public Result<TaskVO> pauseTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input, key,
-            SecurityConfig.isMcp(request)));
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input, SecurityConfig.isMcp(request)));
     }
 
     /**
      * 恢复暂停的任务。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param input 版本依据
      * @param request 当前 HTTP 请求
      * @return 写入后的任务
@@ -325,17 +312,15 @@ public class TaskController {
     @Operation(summary = "恢复任务")
     @PostMapping("/tasks/{taskId}/resume")
     public Result<TaskVO> resumeTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.RESUME, input, key,
-            SecurityConfig.isMcp(request)));
+        return Result
+            .success(tasks.transition(taskId(taskId), TaskAction.RESUME, input, SecurityConfig.isMcp(request)));
     }
 
     /**
      * 取消任务。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param input 版本依据
      * @param request 当前 HTTP 请求
      * @return 写入后的任务
@@ -345,17 +330,15 @@ public class TaskController {
     @Operation(summary = "取消任务")
     @PostMapping("/tasks/{taskId}/cancel")
     public Result<TaskVO> cancelTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input, key,
-            SecurityConfig.isMcp(request)));
+        return Result
+            .success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input, SecurityConfig.isMcp(request)));
     }
 
     /**
      * 将已取消任务恢复为待办。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param input 版本依据
      * @param request 当前 HTTP 请求
      * @return 写入后的任务
@@ -365,10 +348,9 @@ public class TaskController {
     @Operation(summary = "从已取消恢复任务")
     @PostMapping("/tasks/{taskId}/restore")
     public Result<TaskVO> restoreTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input, HttpServletRequest request) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input, key,
-            SecurityConfig.isMcp(request)));
+        return Result
+            .success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input, SecurityConfig.isMcp(request)));
     }
 
     /**
@@ -408,7 +390,6 @@ public class TaskController {
      * 确认历史归属更正或提交待确认变更。
      *
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param input 更正范围与渠道字段
      * @param request 当前 HTTP 请求
      * @return 渠道对应的更正或提议结果
@@ -419,12 +400,11 @@ public class TaskController {
     @PostMapping("/tasks/{taskId}/attribution-corrections")
     public ResponseEntity<Result<TaskAttributionWriteOutcomeVO>> correctTaskAttributionHistory(
         @PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CorrectTaskAttributionDTO input,
         HttpServletRequest request) {
 
         boolean mcp = SecurityConfig.isMcp(request);
-        TaskAttributionWriteOutcomeVO result = attributionCorrections.correct(taskId(taskId), input, key, mcp);
+        TaskAttributionWriteOutcomeVO result = attributionCorrections.correct(taskId(taskId), input, mcp);
         return mcp ? ResponseEntity.status(HttpStatus.ACCEPTED).body(Result.pending(result))
             : ResponseEntity.ok(Result.success(result));
     }
@@ -443,16 +423,14 @@ public class TaskController {
 
     /**
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 版本和预览依据
      * @return 任务完成确认结果
      */
     @Operation(summary = "确认任务完成")
     @PostMapping("/tasks/{taskId}/complete")
     public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO request) {
-        return Result.success(completion.complete(taskId(taskId), request, key));
+        return Result.success(completion.complete(taskId(taskId), request));
     }
 
     /**
@@ -469,44 +447,38 @@ public class TaskController {
 
     /**
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 版本和预览依据
      * @return 恢复待办的任务
      */
     @Operation(summary = "撤销任务完成")
     @PostMapping("/tasks/{taskId}/undo-completion")
     public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody PreviewedActionDTO request) {
-        return Result.success(completion.undo(taskId(taskId), request, key));
+        return Result.success(completion.undo(taskId(taskId), request));
     }
 
     /**
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 当前版本
      * @return 归档后的任务
      */
     @Operation(summary = "归档任务")
     @PostMapping("/tasks/{taskId}/archive")
     public Result<TaskVO> archiveTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, key, true));
+        return Result.success(completion.setArchived(taskId(taskId), request, true));
     }
 
     /**
      * @param taskId 任务标识
-     * @param key 幂等键
      * @param request 当前版本
      * @return 取消归档后的任务
      */
     @Operation(summary = "取消归档任务")
     @PostMapping("/tasks/{taskId}/unarchive")
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, key, false));
+        return Result.success(completion.setArchived(taskId(taskId), request, false));
     }
 
     private static long taskId(String value) {

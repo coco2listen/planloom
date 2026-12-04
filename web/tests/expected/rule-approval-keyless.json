@@ -16,19 +16,15 @@
     "优先完成当天复习",
     1
   ],
-  "old": [
-    200,
-    200,
-    422
-  ],
+  "editStatus": 200,
   "metadata": [
     {
       "channel": "MCP",
-      "legacy_rows": 0
+      "operation_type": "CREATE_RULE"
     },
     {
       "channel": "WEB",
-      "legacy_rows": 0
+      "operation_type": "CREATE_RULE"
     }
   ]
 }

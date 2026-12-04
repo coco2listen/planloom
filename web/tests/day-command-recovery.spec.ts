@@ -278,56 +278,6 @@ test('计时切换只写一个新时段，读取回顾时保持运行并可跨�
   }, null, 2) + '\n').toMatchSnapshot('day-switch-cross-day-review.json')
 })
 
-test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠道', async ({ page, service }) => {
-  const session = await goalTestSession(page, service)
-  await seedPlan(session)
-
-  async function send(path: string, body: object, key: string, headers: Record<string, string> = session.web) {
-    const response = await page.request.post(service.url + '/api' + path, {
-      data: body, headers: { ...headers, 'Idempotency-Key': key },
-    })
-    const json = await response.json()
-    return { status: response.status(), type: response.headers()['content-type'], json }
-  }
-  const outcome = (response: Awaited<ReturnType<typeof send>>) => [
-    response.status, response.type, response.json.code,
-  ]
-  await service.setClock('2026-11-20T04:00:00Z')
-  const planned = (await session.data('GET', target)).items[0]
-  const start = '/plan-items/' + planned.planItemId + '/timer'
-  const startBody = { baseVersion: planned.execution.version }
-  const startKey = 'start-receipt-test'
-  const blockedStart = await send(start, startBody, startKey, session.mcp)
-  const started = await send(start, startBody, startKey)
-  const startResult = await send(start + '/result', startBody, startKey)
-  const wrongStart = await send(start + '/result', { ...startBody, resumeExecution: true }, startKey)
-  const blockedStartResult = await send(start + '/result', startBody, startKey, session.mcp)
-
-  await service.setClock('2026-11-20T04:10:00Z')
-  const segment = started.json.data
-  const stop = '/execution-segments/' + segment.segmentId + '/stop'
-  const stopBody = { baseVersion: segment.version }
-  const stopKey = 'stop-receipt-test'
-  const blockedStop = await send(stop, stopBody, stopKey, session.mcp)
-  const stopped = await send(stop, stopBody, stopKey)
-  const stopResult = await send(stop + '/result', stopBody, stopKey)
-  const wrongStop = await send(stop + '/result', stopBody, startKey)
-  const blockedStopResult = await send(stop + '/result', stopBody, stopKey, session.mcp)
-  const readFromMcp = await session.data('GET', target, undefined, session.mcp)
-
-  expect(JSON.stringify({
-    start: {
-      applied: outcome(started), result: [outcome(startResult), startResult.json.data?.segmentId === segment.segmentId],
-      wrongBody: outcome(wrongStart), forbiddenWrite: outcome(blockedStart), wrongChannel: outcome(blockedStartResult),
-    },
-    stop: {
-      applied: outcome(stopped), result: [outcome(stopResult), stopResult.json.data?.segmentId === segment.segmentId],
-      wrongOperation: outcome(wrongStop), forbiddenWrite: outcome(blockedStop), wrongChannel: outcome(blockedStopResult),
-      visibleFact: readFromMcp.items[0].execution.actualSeconds,
-    },
-  }, null, 2) + '\n').toMatchSnapshot('day-command-http-boundaries.json')
-})
-
 test('执行永久删除证据按业务日和对象读取，作废与未命中保持独立', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
   const { data } = session

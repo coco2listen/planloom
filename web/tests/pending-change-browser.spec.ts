@@ -123,30 +123,29 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
     'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function call(method: string, path: string, key: string, data?: object, headers: Record<string, string> = web) {
+  async function call(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, data, headers: { ...headers, 'Idempotency-Key': key },
+      method, data, headers,
     })
     if (!response.ok()) throw new Error(await response.text())
     return (await response.json()).data
   }
-  const created = await call('POST', '/goals', 'proof-goal', {
+  const created = await call('POST', '/goals', {
     name: '发布流程',
     phases: [{ clientRef: 'release', name: '交付', exitConditions: [{ content: '验收条件' }, { content: '上线条件' }] }],
   }, mcp)
   const { goal, phases: [phase] } = created.goal
   const goalPath = '/goals/' + goal.goalId
   const switchPath = goalPath + '/phase-switches'
-  const start = await call('POST', switchPath, 'start-proof-phase', {
+  const start = await call('POST', switchPath, {
     baseVersion: goal.version, startPhaseIds: [phase.phaseId], completePhaseIds: [],
   }, mcp)
-  await call('POST', '/pending-changes/' + start.pendingChangeId + '/confirm', 'confirm-start-proof-phase')
-  const started = await call('GET', goalPath, 'read-started')
+  await call('POST', '/pending-changes/' + start.pendingChangeId + '/confirm')
+  const started = await call('GET', goalPath)
   const proof = (index: number, baseVersion: number, content: string) => call('PUT',
-    '/outcome-conditions/' + phase.exitConditions[index].conditionId + '/evidence',
-    'proof-' + index + '-' + baseVersion, { baseVersion, content })
+    '/outcome-conditions/' + phase.exitConditions[index].conditionId + '/evidence', { baseVersion, content })
   await proof(0, 0, '初版验收报告')
-  await call('POST', switchPath, 'finish-proof-phase', {
+  await call('POST', switchPath, {
     baseVersion: started.goal.version, startPhaseIds: [], completePhaseIds: [phase.phaseId],
   }, mcp)
   await page.goto(service.url + goalPath + '?review=pending')
@@ -162,7 +161,7 @@ test('阶段切换审核显示每条当前退出条件，补齐证明后可以�
   const after = { conditions: await lines.allInnerTexts(), confirmBlocked: await confirm.isDisabled() }
   await confirm.click()
   await page.getByRole('status').filter({ hasText: '已执行「发布流程」的阶段切换' }).waitFor()
-  const finished = await call('GET', goalPath, 'read-finished')
+  const finished = await call('GET', goalPath)
   expect(JSON.stringify({ before, after, phase: finished.phases[0].status }, null, 2) + '\n')
     .toMatchSnapshot('pending-phase-evidence.json')
 })

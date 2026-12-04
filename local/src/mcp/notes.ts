@@ -47,7 +47,6 @@ export function registerNoteTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_task_note", {
-    legacyIdempotency: false,
     description: "Save only the user's authorized fact or experience for a task, subtask, or named internal stage. Read the existing note before continuing it, and include text the user wants to retain. The note has no effect on task scope, completion, schedules or long-term rules.",
     inputSchema: z.strictObject({ taskId: id, stageName, kind: taskKind, content }),
     request: ({ taskId, ...body }) => ({
@@ -85,7 +84,6 @@ export function registerNoteTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_day_note", {
-    legacyIdempotency: false,
     description: "Save the user's authorized one-time FACT, date-specific DATE_REQUIREMENT, or relevant EXPERIENCE. Use only DATE_REQUIREMENT for a future business date. Confirm inferred ongoing preferences with the user and use existing rule, decision or schedule operations and approvals.",
     inputSchema: z.strictObject({ businessDate: date, kind: dayKind, content }),
     request: ({ businessDate, ...body }) => ({

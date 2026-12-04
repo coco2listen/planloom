@@ -180,7 +180,7 @@ class DecisionTransactionTest {
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
         return request.header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)

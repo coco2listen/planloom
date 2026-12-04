@@ -51,7 +51,6 @@ async function growPlanList(page: Page, activityTagId: string) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': crypto.randomUUID(),
           'X-XSRF-TOKEN': decodeURIComponent(cookie.slice(11)),
         },
         body: JSON.stringify({ name: '附加活动 ' + index, activityTagId: tag }),

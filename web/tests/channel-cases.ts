@@ -2,11 +2,8 @@
 export const s1ChannelCases = [
   ['createActivityTag', 'POST', '/api/activity-tags', 'web'],
   ['createDayPlan', 'POST', '/api/days/{businessDate}/plan', 'mcp'],
-  ['getCreateDayPlanResult', 'POST', '/api/days/{businessDate}/plan/result', 'mcp'],
   ['applyPlanItemChange', 'POST', '/api/days/{businessDate}/plan-item-changes', 'mcp'],
-  ['readPlanItemChangeResult', 'POST', '/api/days/{businessDate}/plan-item-changes/result', 'mcp'],
   ['applyDayPlanReplan', 'POST', '/api/days/{businessDate}/plan-replans', 'mcp'],
-  ['readDayPlanReplanResult', 'POST', '/api/days/{businessDate}/plan-replans/result', 'mcp'],
   ['createPlanItem', 'POST', '/api/days/{businessDate}/plan-items', 'web'],
   ['createPlanItemExecutionSegment', 'POST', '/api/plan-items/{planItemId}/execution-segments', 'web'],
   ['createScheduleException', 'POST', '/api/schedule/exceptions', 'web'],

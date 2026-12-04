@@ -177,10 +177,10 @@ class DayPlanContractTest {
     }
 
     @Test
-    void mcpDispositionCanReplayAfterWebClearsItAndRemovesFormalItem() throws Exception {
+    void mcpDispositionReadsBusinessHistoryAfterWebClearsItAndRemovesFormalItem() throws Exception {
         String tag = tagId("STUDY");
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        String task = createTask("原处置意愿回执", tag);
+        String task = createTask("处置意愿历史", tag);
         write(post(DAY + "/plan"), "plan-for-disposition", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
             """.formatted(task, tag, range("10:00", "10:40")), true);
@@ -196,20 +196,16 @@ class DayPlanContractTest {
             {"disposition":null}
             """, false);
         Reply removed = write(delete(itemPath).param("basePlanVersion", "0"), "remove-after-clear", "", false);
-        Reply replayed = write(patch(itemPath + "/disposition"), "pause", input, true);
         Reply fresh = write(patch(itemPath + "/disposition"), "pause-after-remove", input, true);
 
         assertThat(String.join("\n",
             "committed: " + outcome(committed) + "/" + (committed.operationId() != null),
             "cleared: " + outcome(cleared),
             "removed: " + outcome(removed),
-            "replay: " + outcome(replayed) + "/" + replayed.data() + "/"
-                + Objects.equals(committed.operationId(), replayed.operationId()),
             "fresh: " + outcome(fresh))).isEqualTo("""
                 committed: 200/SUCCESS/true
                 cleared: 200/SUCCESS
                 removed: 200/SUCCESS
-                replay: 200/SUCCESS/null/true
                 fresh: 409/PLAN_ITEM_NOT_IN_CURRENT_PLAN
                 """.strip());
     }
@@ -375,19 +371,18 @@ class DayPlanContractTest {
                 DriverManager.getConnection("jdbc:sqlite:" + caseHome().resolve("space/planloom.db"));
             PreparedStatement statement = connection.prepareStatement("""
                 SELECT (SELECT count(*) FROM review_pass),
-                       (SELECT count(*) FROM operation_record WHERE operation_type = 'CONFIRM_REVIEW_PASS'),
-                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'index-conflict-pass')
+                       (SELECT count(*) FROM operation_record WHERE operation_type = 'CONFIRM_REVIEW_PASS')
                 """);
             ResultSet result = statement.executeQuery()) {
             result.next();
             assertThat("""
                 索引冲突 HTTP %d %s
-                序列版本 %s，达标行 %d，确认操作 %d，失败幂等记录 %d
+                序列版本 %s，达标行 %d，确认操作 %d
                 """.formatted(rejected.status(), rejected.body().path("code").asString(),
-                sequenceView.path("version").asString(), result.getLong(1), result.getLong(2), result.getLong(3)))
+                sequenceView.path("version").asString(), result.getLong(1), result.getLong(2)))
                 .isEqualTo("""
                     索引冲突 HTTP 409 REVIEW_ROUND_ALREADY_PASSED
-                    序列版本 1，达标行 1，确认操作 1，失败幂等记录 0
+                    序列版本 1，达标行 1，确认操作 1
                     """);
         }
     }
@@ -914,7 +909,7 @@ class DayPlanContractTest {
     }
 
     @Test
-    void failedPlanCreationRollsBackAndConcurrentSameKeyCommitsOnlyOnce() throws Exception {
+    void failedPlanCreationRollsBackAndConcurrentCreatesCommitOnlyOnce() throws Exception {
         String tag = enableAndConfigure();
         String planPath = DAY + "/plan";
         String input = """
@@ -932,7 +927,7 @@ class DayPlanContractTest {
         List<Long> initialFacts = planCreationFacts();
         String exceptionPath = "/api/schedule/exceptions/" + exception.path("exceptionId").asString();
         send(delete(exceptionPath).param("baseVersion", exception.path("version").asString())
-            .header("Idempotency-Key", "restore-effective-schedule").cookie(csrf)
+            .cookie(csrf)
             .header("X-XSRF-TOKEN", csrf.getValue()));
 
         Reply failed;
@@ -974,22 +969,23 @@ class DayPlanContractTest {
             "plan after failure: " + afterFailure.path("formalPlan").isMissingNode()
                 + "/" + afterFailure.path(ITEMS).size(),
             "formal plan rows after failure: " + failedRows,
-            "concurrent: " + concurrent.stream().map(Reply::status).toList()
-                + " versions=" + concurrent.stream().map(reply -> reply.data().path("versionNo").asInt()).toList(),
+            "concurrent: " + concurrent.stream().map(Reply::status).sorted().toList()
+                + " versions=" + concurrent.stream().filter(reply -> reply.status() == 201)
+                    .map(reply -> reply.data().path("versionNo").asInt()).toList(),
             "formal plan rows after retry: " + planCreationFacts(),
             "origin: " + history.path("origin").asString()) + "\n").isEqualTo("""
-                latest schedule: 422/SCHEDULING_CONFLICTS rows=[0, 0, 0, 0, 0, 0, 0]
+                latest schedule: 422/SCHEDULING_CONFLICTS rows=[0, 0, 0, 0, 0, 0]
                 failed: 500/INTERNAL_ERROR
                 plan after failure: true/0
-                formal plan rows after failure: [0, 0, 0, 0, 0, 0, 0]
-                concurrent: [201, 201] versions=[1, 1]
-                formal plan rows after retry: [1, 1, 1, 2, 1, 1, 2]
+                formal plan rows after failure: [0, 0, 0, 0, 0, 0]
+                concurrent: [201, 409] versions=[1]
+                formal plan rows after retry: [1, 1, 1, 2, 1, 2]
                 origin: CREATED_DIRECTLY
                 """);
     }
 
     @Test
-    void mcpMoveAndWebMovesUseLatestPlanAndReplayOriginalReceipt() throws Exception {
+    void mcpMoveAndWebMovesUseLatestPlanAndKeepVersions() throws Exception {
         String tag = enableAndConfigure();
         write(post(DAY + "/plan"), "formal-reading", """
             {"items":[{"kind":"LIFE","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
@@ -1003,38 +999,30 @@ class DayPlanContractTest {
         String move = """
             {"kind":"MOVE","planItemId":"%s","timeRange":%s}
             """.formatted(reading, range("10:00", "11:00"));
-        Reply pending = write(post(changes + "/result"), "move-reading", move, true);
         Reply moved = write(post(changes), "move-reading", move, true);
         Reply movedOther = write(patch("/api/plan-items/" + walking), "move-walk",
             "{\"timeRange\":" + range("17:00", "18:00") + "}", false);
         JsonNode both = read(get(DAY)).data().path(ITEMS);
         Reply movedAgain = write(patch("/api/plan-items/" + reading), "move-reading-web",
             "{\"basePlanVersion\":1,\"timeRange\":" + range("12:00", "13:00") + "}", false);
-        Reply replay = write(post(changes), "move-reading", move, true);
-        Reply checked = write(post(changes + "/result"), "move-reading", move, true);
         Reply noChange = write(post(changes), "move-reading-same", """
             {"kind":"MOVE","planItemId":"%s","timeRange":%s}
             """.formatted(reading, range("12:00", "13:00")), true);
         JsonNode versions = read(get(DAY + "/plan-versions")).data();
         JsonNode current = read(get(DAY)).data().path(ITEMS);
         assertThat(String.join("\n",
-            "uncommitted: " + pending.status() + "/" + pending.data(),
             "MCP: " + moved.status() + "/v" + moved.data().path("versionNo").asInt(),
             "Web: " + movedOther.status() + "/" + movedAgain.status(),
             "both: " + itemStarts(both),
-            "replay: " + replay.status() + "/" + replay.data().equals(moved.data()) + "/"
-                + java.util.Objects.equals(replay.operationId(), moved.operationId()),
-            "receipt: " + checked.status() + "/" + checked.data().equals(moved.data()) + "/"
-                + java.util.Objects.equals(checked.operationId(), moved.operationId()),
+            "history contains MCP operation: " + versions.path(ITEMS).valueStream()
+                .anyMatch(version -> version.path("operationId").asString().equals(moved.operationId())),
             "no-op: " + noChange.status() + "/" + noChange.data().path("versionNo"),
             "versions: " + versions.path("total").asInt(),
             "latest: " + itemStarts(current)) + "\n").isEqualTo("""
-                uncommitted: 200/null
                 MCP: 200/v3
                 Web: 200/200
                 both: [10:00, 17:00]
-                replay: 200/true/true
-                receipt: 200/true/true
+                history contains MCP operation: true
                 no-op: 200/null
                 versions: 5
                 latest: [12:00, 17:00]
@@ -1191,10 +1179,10 @@ class DayPlanContractTest {
         Reply note = write(patch(itemPath + "/execution"), "execution-note",
             "{\"baseVersion\":0,\"note\":\"保留原记录\"}", false);
         Reply refused = send(delete(itemPath).param("basePlanVersion", "2")
-            .header("Idempotency-Key", "refused-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
         Reply voided = write(post(itemPath + "/execution/note/void"), "void-note", "{\"baseVersion\":1}", false);
         Reply removed = send(delete(itemPath).param("basePlanVersion", "2")
-            .header("Idempotency-Key", "allowed-remove").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
+            .cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()));
         JsonNode history = read(get(DAY + "/plan-versions")).data();
         JsonNode latest = history.path(ITEMS).path(0);
         JsonNode removedChange = latest.path("changes").path(0);
@@ -1629,12 +1617,11 @@ class DayPlanContractTest {
                        (SELECT count(*) FROM plan_version),
                        (SELECT count(*) FROM plan_item_execution),
                        (SELECT count(*) FROM operation_record WHERE operation_type = 'CREATE_DAY_PLAN'),
-                       (SELECT count(*) FROM idempotency_record WHERE idempotency_key = 'create'),
                        (SELECT count(*) FROM plan_version_item)
                 """)) {
             result.next();
             return List.of(result.getLong(1), result.getLong(2), result.getLong(3),
-                result.getLong(4), result.getLong(5), result.getLong(6), result.getLong(7));
+                result.getLong(4), result.getLong(5), result.getLong(6));
         }
     }
 
@@ -1678,7 +1665,10 @@ class DayPlanContractTest {
 
     private void saveTemplate(List<Map<String, Object>> slots) throws Exception {
         String body = json.writeValueAsString(Map.of("baseSlots", slots, "weekdayOverrides", List.of()));
-        Reply reply = write(put("/api/schedule/template"), "template", body, false);
+        Reply reply = write(put("/api/schedule/template").header("X-Planloom-Template-Version",
+            read(get("/api/schedule")).data().path("template").path("version").path("versionId")
+                .asString("unconfigured")),
+            "template", body, false);
         if (!HttpStatus.valueOf(reply.status()).is2xxSuccessful()) {
             throw new IllegalStateException("测试作息保存失败：" + reply.body());
         }
@@ -1689,7 +1679,7 @@ class DayPlanContractTest {
     }
 
     private Reply write(MockHttpServletRequestBuilder request, String key, String body, boolean mcp) throws Exception {
-        request.header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
+        request.contentType(MediaType.APPLICATION_JSON).content(body);
         if (mcp) {
             request.header("Authorization", "Bearer " + bearer);
         } else {

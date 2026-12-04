@@ -5,7 +5,6 @@ import { mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, EffectiveScheduleVO, SchedulePageVO } from '../src/features/schedule/types/schedule'
 import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
@@ -105,7 +104,7 @@ test('下一业务日使用当日例外，并按拟排起点报告连续容量',
   })
 })
 
-test('MCP 首版入口无请求键，旧 HTTP 首版及其配套回执仍兼容', async ({ page, service }) => {
+test('MCP 创建正式首版，业务历史可核实，旧回执已退役', async ({ page, service }) => {
   const { createTask, data, mcp, web, request } = await goalTestSession(page, service)
   const tags: ActivityTagListVO = await data('GET', '/activity-tags')
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
@@ -138,38 +137,30 @@ test('MCP 首版入口无请求键，旧 HTTP 首版及其配套回执仍兼容'
     const webWrite = await request('POST', path + '/plan', { items: [item] }, web, '')
     const legacyBody = { items: [item] };
     const tools = await client.listTools();
-    const unchecked = await request('POST', path + '/plan/result', legacyBody, mcp, requestId);
     const invalid = await call('create_day_plan', { ...payload, items: [item, item] })
     const wrongDate = await call('create_day_plan', { ...payload, businessDate: '2026-11-16' })
     const before: DayPlanVO = await data('GET', path)
-    const legacy = await page.request.post(service.url + '/api' + path + '/plan', {
-      headers: { ...mcp, 'Idempotency-Key': requestId }, data: legacyBody,
-    });
-    const created = { outcome: legacy.ok() ? 'APPLIED' : 'REJECTED', data: (await legacy.json()).data as { planId: string; versionNo: number },
-      operationId: legacy.headers()['operation-id'] };
+    const created = await call('create_day_plan');
     expect(JSON.stringify({
       webWrite: [webWrite.status, webWrite.body.code],
       keylessSchedule: [schedule.status, schedule.body.code,
         readBack.template?.version.versionId === schedule.body.data?.versionId],
-      unchecked: unchecked.body.data,
       retiredTools: tools.tools.filter(tool => /^(get_create_day_plan_result|read_(plan_item_change|day_plan_replan)_result)$/.test(tool.name)).map(tool => tool.name),
       invalid: [invalid?.status, invalid?.code, invalid?.schedulingConflicts?.map(conflict => conflict.type)],
       wrongDate: [wrongDate?.status, wrongDate?.code],
       before: before.formalPlan ?? null,
       created: [created?.outcome, created?.data?.versionNo, Boolean(created?.operationId)],
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-mcp.json')
-    if (!created?.data) throw new Error('MCP 未返回正式计划回执')
+    if (!created?.data) throw new Error('MCP 未返回正式计划')
     const duplicate = await call('create_day_plan', payload)
-    const changed = await request('POST', path + '/plan', { items: [] }, mcp, requestId)
+    const changed = await request('POST', path + '/plan', { items: [] }, mcp)
     await service.setClock('2026-11-17T13:10:00Z')
-    const replayed = await page.request.post(service.url + '/api' + path + '/plan', {
+    const oldWrite = await page.request.post(service.url + '/api' + path + '/plan', {
       headers: { ...mcp, 'Idempotency-Key': requestId }, data: legacyBody,
     });
-    const queried = await request('POST', path + '/plan/result', legacyBody, mcp, '');
-    const http = await page.request.post(service.url + '/api' + path + '/plan/result', {
-      headers: { ...mcp, 'Idempotency-Key': requestId }, data: { items: [item] },
-    })
-    const check = await http.json()
+    const retired = await page.request.post(service.url + '/api' + path + '/plan/result', {
+      headers: { ...mcp, 'Idempotency-Key': requestId }, data: legacyBody,
+    });
     const formal: DayPlanVO = await data('GET', path)
     const versions: PlanVersionPageVO = await data('GET', path + '/plan-versions')
     await page.goto(service.url + '/day/' + businessDate)
@@ -185,14 +176,13 @@ test('MCP 首版入口无请求键，旧 HTTP 首版及其配套回执仍兼容'
       basePlanVersion: originalItem.planVersion,
       timeRange: { start: { local: businessDate + 'T11:00' }, end: { local: businessDate + 'T11:50' } },
     })
-    const retained = await request('POST', path + '/plan/result', legacyBody, mcp, requestId)
     const edited: DayPlanVO = await data('GET', path)
     const editedHistory: PlanVersionPageVO = await data('GET', path + '/plan-versions')
     expect(JSON.stringify({
       duplicate: [duplicate?.status, duplicate?.code],
       changed: [changed.status, changed.body.code],
-      receipt: [replayed.headers()['operation-id'] === created.operationId, queried.status,
-        http.status(), http.headers()['operation-id'] === created.operationId, check.data?.planId === created.data.planId],
+      oldWrite: [oldWrite.status(), (await oldWrite.json()).code], retired: [retired.status(), (await retired.json()).code],
+      publishedOperation: versions.items[0]?.operationId === created.operationId,
       plan: [formal.day.businessDate, formal.formalPlan?.versionNo],
       item: formal.items.map(row => [row.title, row.plannedMinutes, row.execution.status, row.execution.version]),
       history: versions.items.map(version => [
@@ -201,7 +191,8 @@ test('MCP 首版入口无请求键，旧 HTTP 首版及其配套回执仍兼容'
       ]),
       rendered: { visibleTask, visibleVersion, visibleReason, horizontalOverflow },
       afterWebEdit: {
-        originalReceipt: retained.body.data?.planId === created.data.planId,
+        sameItem: edited.items[0].planItemId === originalItem.planItemId,
+        originalOperation: editedHistory.items.find(version => version.versionNo === 1)?.operationId === created.operationId,
         current: edited.formalPlan?.versionNo,
         versions: editedHistory.items.map(version => [version.versionNo, version.items[0].aiReason]),
       },
@@ -575,7 +566,7 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
   test.skip(!previousJar, '需要包含 V23 的升级前打包服务')
 
   test('升级保留生活快照、原任务、执行时段及首版核实结果', async ({ page, service }) => {
-    const { mcp, createTask, data, request } = await goalTestSession(page, service)
+    const { mcp, createTask, data } = await goalTestSession(page, service)
     const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
     const work = tags.find(tag => tag.builtinCode === 'WORK')!
     const meal = tags.find(tag => tag.builtinCode === 'MEAL')!
@@ -600,7 +591,7 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
     const created = await page.request.post(service.url + '/api' + dayPath + '/plan', {
       headers: { ...mcp, 'Idempotency-Key': originalKey }, data: original,
     })
-    const createdPlan = (await created.json()).data
+    if (!created.ok()) throw new Error(await created.text())
     const publishedOperationId = created.headers()['operation-id']
     await service.setClock(businessDate + 'T01:00:00Z')
     const current: DayPlanVO = await data('GET', dayPath)
@@ -613,14 +604,12 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
     const before = await readPlan()
     await service.restartInitialized()
     const latest = await readPlan()
-    const newMcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-    const replay = await request('POST', dayPath + '/plan/result', original, newMcp, originalKey)
     const schedule: SchedulePageVO = await data('GET', '/schedule')
     // V23 的计划历史未公开操作 ID，但首版保存的回执已返回该标识。
     const historyContents = ({ items, ...page }: PlanVersionPageVO) => ({
       ...page, items: items.map(({ operationId: _operationId, ...fields }) => fields),
     })
-    expect(JSON.stringify({ receipt: [replay.status, replay.body.data?.planId === createdPlan.planId],
+    expect(JSON.stringify({ sameVersion: latest.day.formalPlan?.versionNo === before.day.formalPlan?.versionNo,
       sameItems: JSON.stringify(before.day.items) === JSON.stringify(latest.day.items),
       sameHistory: JSON.stringify(historyContents(before.history)) === JSON.stringify(historyContents(latest.history)),
       publishedOperationPreserved: Boolean(publishedOperationId) && latest.history.items[0]?.operationId === publishedOperationId,
@@ -707,11 +696,6 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       const readBack = response.structuredContent?.readBack as { goalReached: boolean; fields: { matchingVersions: { versionNo: number }[] } };
       const automatic = [readBack?.goalReached, readBack?.fields.matchingVersions.map(version => version.versionNo)];
       const confirmed = await read({ businessDate });
-      const { database } = await service.readWorkspace();
-      const db = new DatabaseSync(database.path, { readOnly: true });
-      const storedLegacyRequests = db.prepare('SELECT count(*) AS count FROM idempotency_record WHERE operation_id = ?')
-        .get(BigInt(confirmed.items[0].operationId))!.count;
-      db.close();
       const duplicate = await call('create_day_plan', payload)
       const initial: DayPlanVO = await data('GET', path)
       const [planned] = initial.items
@@ -730,10 +714,6 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       const lostBatch = [lostBatchReply.structuredContent?.code, observedBatch?.goalReached,
         observedBatch?.fields.matchingVersions.map(version => version.versionNo)];
       const committedBatch = await read({ businessDate });
-      const readAudit = new DatabaseSync(database.path, { readOnly: true });
-      const batchLegacyRequests = readAudit.prepare('SELECT count(*) AS count FROM idempotency_record WHERE operation_id = ?')
-        .get(BigInt(committedBatch.items[0].operationId))!.count;
-      readAudit.close();
       const extraItem = (await read({ businessDate })).items[0].items.find(row => row.task?.taskId === extraId)!;
       const proposed = { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:10', '09:30') };
       const concurrent = { kind: 'MOVE', planItemId: extraItem.planItemId, timeRange: range('11:00', '11:20') };
@@ -770,8 +750,8 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
         changes: row.changes.map(entry => [entry.kind, entry.before?.startAt, entry.after?.startAt]),
       }))
       expect(JSON.stringify({
-        initiallyEmpty, lost, automatic, storedLegacyRequests, confirmed: snapshot(confirmed), duplicate, failedBatch,
-        afterFailure: snapshot(afterFailure), lostBatch, batchLegacyRequests, committedBatch: snapshot(committedBatch),
+        initiallyEmpty, lost, automatic, confirmed: snapshot(confirmed), duplicate, failedBatch,
+        afterFailure: snapshot(afterFailure), lostBatch, committedBatch: snapshot(committedBatch),
         webMove: moved.status, latest: snapshot(latest), older: snapshot(prior),
         linkedOperations: [Boolean(confirmed.items[0]?.operationId),
           confirmed.items[0]?.operationId === prior.items.at(-1)?.operationId,

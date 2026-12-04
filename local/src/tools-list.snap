@@ -4579,12 +4579,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "requestId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
-        },
         "baseVersion": {
           "type": "integer",
           "minimum": 0,

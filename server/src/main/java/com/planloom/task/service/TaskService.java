@@ -1,6 +1,6 @@
 package com.planloom.task.service;
 
-import com.planloom.audit.service.AuditService.Receipt;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
@@ -29,19 +29,17 @@ public interface TaskService {
      * 在当前规划空间创建任务，支持既有目标与任务引用。
      *
      * @param request 创建内容
-     * @param key 幂等键
      * @return 当前任务及版本
      */
-    public TaskVO create(CreateTaskDTO request, String key);
+    public TaskVO create(CreateTaskDTO request);
 
     /**
      * 从 Web 创建根任务。
      *
      * @param request 根任务内容
-     * @param key 幂等键
      * @return 当前任务及版本
      */
-    public TaskVO createRoot(CreateRootTaskDTO request, String key);
+    public TaskVO createRoot(CreateRootTaskDTO request);
 
     /**
      * 在创建目标的事务中以正式标识写入所有嵌套任务。
@@ -85,31 +83,28 @@ public interface TaskService {
      *
      * @param id 任务标识
      * @param request 待合并的属性及结构
-     * @param key 幂等键
      * @return 原操作标识及当前任务
      */
-    public Receipt<TaskVO> update(long id, UpdateTaskDTO request, String key);
+    public OperationResult<TaskVO> update(long id, UpdateTaskDTO request);
 
     /**
      * 从 Web 修改任务属性和执行详情。
      *
      * @param id 任务标识
      * @param request 待合并的属性
-     * @param key 幂等键
      * @return 原操作标识及当前任务
      */
-    public Receipt<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request, String key);
+    public OperationResult<TaskVO> updateDetails(long id, UpdateTaskDetailsDTO request);
 
     /**
      * 替换根任务当前归属，并在同一生效时刻更新整棵子树的有效归属区间。
      *
      * @param id 根任务标识
      * @param request 完整归属与版本依据
-     * @param key 幂等键
      * @return 写入后的任务
      * @throws com.planloom.common.exception.BusinessException 版本冲突、任务状态或归属不合法
      */
-    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request, String key);
+    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request);
 
     /**
      * 暂停、恢复、取消任务或将已取消任务恢复为待办。
@@ -117,11 +112,10 @@ public interface TaskService {
      * @param id 任务标识
      * @param action 生命周期动作
      * @param request 版本依据
-     * @param key 幂等键
      * @param mcp 是否为 MCP 渠道
      * @return 当前任务
      */
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp);
+    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, boolean mcp);
 
     /**
      * 验证任务范围修改。

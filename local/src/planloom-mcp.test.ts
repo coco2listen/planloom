@@ -380,3 +380,82 @@ test("MCP 在转发前校验规则筛选和历史实体标识组合", async () =
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test("stdio 只重试读取，写入断线后读事实并接受下一笔独立写入", async () => {
+  const home = await mkdtemp(join(tmpdir(), "planloom-mcp-transport-"));
+  const requests: string[] = [];
+  const decisions = [];
+  let droppedRead = false;
+  const server = createServer((request, response) => {
+    requests.push(request.method + " " + request.url +
+      (request.headers["idempotency-key"] ? " 带旧头" : ""));
+    if (request.method === "GET" && !droppedRead) {
+      droppedRead = true;
+      request.socket.destroy();
+      return;
+    }
+    const send = (status: number, data: unknown) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ code: "SUCCESS", message: "", data }));
+    };
+    if (request.method === "GET") {
+      send(200, { items: decisions, total: decisions.length,
+        statusCounts: { pending: decisions.length, confirmed: 0, skipped: 0 } });
+      return;
+    }
+    const decision = {
+      decisionId: String(decisions.length + 1), version: 0, question: "读取业务决策",
+      status: "PENDING", conclusion: null, links: [], dependsOn: [], updatedAt: "2026-11-19T04:00:00Z",
+    };
+    decisions.push(decision);
+    if (decisions.length === 1) request.socket.destroy();
+    else send(201, decision);
+  });
+  const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
+  try {
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    const { port } = server.address() as AddressInfo;
+    await writeFile(join(home, "config.json"), JSON.stringify({ port, workspace: join(home, "space") }));
+    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../dist/planloom-mcp.js", import.meta.url))],
+      env: { PLANLOOM_HOME: home },
+    }));
+    const oldArgs = await client.callTool({
+      name: "update_rule_text",
+      arguments: { ruleId: "1", body: "旧参数", requestId: "91a0c24f-f44a-4a7a-a5a0-07fd7d4d93a3" },
+    });
+    const initial = await client.callTool({ name: "list_decisions", arguments: {} });
+    const body = { question: "读取业务决策", status: "PENDING" };
+    const unknown = await client.callTool({ name: "create_decision", arguments: body });
+    const fresh = await client.callTool({ name: "create_decision", arguments: body });
+    expect({
+      requests, legacyRejected: oldArgs.isError, initialCount: initial.structuredContent?.total,
+      unknownCode: unknown.structuredContent?.code, observedCandidate: JSON.stringify(unknown.structuredContent?.readBack).includes('"decisionId":"1"'),
+      next: fresh.structuredContent?.outcome, totalWrites: decisions.length,
+    }).toMatchInlineSnapshot(`
+      {
+        "initialCount": 0,
+        "legacyRejected": true,
+        "next": "APPLIED",
+        "observedCandidate": true,
+        "requests": [
+          "GET /api/decisions",
+          "GET /api/decisions",
+          "POST /api/decisions",
+          "GET /api/decisions",
+          "POST /api/decisions",
+        ],
+        "totalWrites": 2,
+        "unknownCode": "RESULT_UNVERIFIED",
+      }
+    `);
+  } finally {
+    await client.close();
+    server.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});

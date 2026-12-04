@@ -24,13 +24,11 @@ import jakarta.validation.constraints.Size;
 import java.util.HashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,7 +44,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PendingChangeController {
     private static final String ID = "[0-9]{1,19}";
-    private static final String KEY = "Idempotency-Key";
     private final PendingChangeService changes;
 
     @McpTool("list_pending_changes")
@@ -86,14 +83,13 @@ public class PendingChangeController {
     @Operation(summary = "确认执行待确认变更",
         description = "Web only. Recomputes the impact through the executor of its change type and compares it with the "
             + "basis at proposal time. Equal: executes the business write and becomes APPLIED. Different: becomes "
-            + "INVALIDATED with a reason, committed with its audit and idempotency records in the same "
-            + "transaction, and still returns 200; the caller must show data.status (ticket 49 Q16). Temporarily "
-            + "blocked (goal not active, missing evidence): 409, stays PENDING, no partial write.")
+            + "INVALIDATED with a reason, committed with its audit records in the same transaction, and still "
+            + "returns 200; the caller must show data.status (ticket 49 Q16). Temporarily blocked (goal not active, "
+            + "missing evidence): 409, stays PENDING, no partial write.")
     @PostMapping("/pending-changes/{pendingChangeId}/confirm")
     public Result<PendingChangeVO> confirmPendingChange(
-        @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key) {
-        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.CONFIRM, null, key));
+        @PathVariable @Pattern(regexp = ID) String pendingChangeId) {
+        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.CONFIRM, null));
     }
 
     @Operation(summary = "拒绝待确认变更",
@@ -101,9 +97,8 @@ public class PendingChangeController {
     @PostMapping("/pending-changes/{pendingChangeId}/reject")
     public Result<PendingChangeVO> rejectPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RejectPendingChangeDTO input) {
-        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REJECT, input, key));
+        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REJECT, input));
     }
 
     @Operation(summary = "重新校验待确认变更",
@@ -111,9 +106,8 @@ public class PendingChangeController {
             + "INVALIDATED (02 Q12.4).")
     @PostMapping("/pending-changes/{pendingChangeId}/revalidate")
     public Result<PendingChangeVO> revalidatePendingChange(
-        @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key) {
-        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REVALIDATE, null, key));
+        @PathVariable @Pattern(regexp = ID) String pendingChangeId) {
+        return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REVALIDATE, null));
     }
 
     private static boolean invalidStatuses(List<PendingChangeStatus> status) {

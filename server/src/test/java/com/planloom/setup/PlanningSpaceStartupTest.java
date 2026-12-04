@@ -240,7 +240,7 @@ class PlanningSpaceStartupTest {
         observed.add("旧外键: " + query(database,
             "SELECT count(*) FROM pragma_foreign_key_list('day_plan') WHERE \"table\" != 'business_day'"));
         observed.add("剩余身份: " + query(database, "SELECT group_concat(id) FROM (SELECT id FROM plan_item ORDER BY id)"));
-        observed.add("剩余收据: " + query(database, "SELECT group_concat(resource_type) FROM idempotency_record"));
+        observed.add("回执表: " + query(database, "SELECT count(*) FROM sqlite_schema WHERE name = 'idempotency_record'"));
         observed.add("发布审计: " + query(database, "SELECT operation_type FROM operation_record WHERE id = 4"));
         observed.add("升级后: " + query(database, planIdentity));
         observed.add("外键: " + query(database, "SELECT count(*) FROM pragma_foreign_key_check"));
@@ -273,7 +273,7 @@ class PlanningSpaceStartupTest {
             草稿对象: 0
             旧外键: 0
             剩余身份: 20,21,25
-            剩余收据: PLAN
+            回执表: 0
             发布审计: PUBLISH_DRAFT
             升级后: 60/2026-11-20/1795168800000
             外键: 0
@@ -1029,11 +1029,11 @@ class PlanningSpaceStartupTest {
             Path home = Path.of(context.getEnvironment().getRequiredProperty("PLANLOOM_HOME"));
             String bearer = Files.readString(home.resolve("mcp-token")).strip();
             MvcResult goal = request(post("/api/goals").header("Authorization", "Bearer " + bearer)
-                .header("Idempotency-Key", "restart-goal").contentType(MediaType.APPLICATION_JSON)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"启动恢复核对\"}"));
             ObjectNode input = json.createObjectNode().put("name", name);
             input.putArray("attributions").addObject().put("goalId", data(goal).at("/goal/goal/goalId").asString());
-            MvcResult created = write(post("/api/tasks/root").header("Idempotency-Key", "restart-write"),
+            MvcResult created = write(post("/api/tasks/root"),
                 json.writeValueAsString(input));
             String taskId = data(created).required("taskId").asString();
             JsonNode task = data(request(get("/api/tasks/" + taskId))).path("task");

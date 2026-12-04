@@ -19,11 +19,10 @@ public interface GoalService {
      * 原子创建初始目标路线并记录请求标识映射。
      *
      * @param input 创建内容
-     * @param key 幂等键
      * @return 目标详情和正式标识映射
-     * @throws com.planloom.common.exception.BusinessException 幂等、引用或阶段图约束失败时
+     * @throws com.planloom.common.exception.BusinessException 引用或阶段图约束失败时
      */
-    public GoalCreatedVO create(CreateGoalDTO input, String key);
+    public GoalCreatedVO create(CreateGoalDTO input);
 
     /**
      * 在同一只读事务中聚合目标详情。

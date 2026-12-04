@@ -7,9 +7,9 @@
     200,
     "SUCCESS"
   ],
-  "replay": [
-    200,
-    "SUCCESS"
+  "repeated": [
+    410,
+    "RESOURCE_DELETED"
   ],
   "scope": {
     "exclusive": [

@@ -14,28 +14,28 @@ async function decisionSession(page: Page, service: { url: string; workspace: st
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  async function send(method: string, path: string, key: string, data?: object, headers: Record<string, string> = mcp) {
+  async function send(method: string, path: string, data?: object, headers: Record<string, string> = mcp) {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     })
     const contentType = response.headers()['content-type'] ?? ''
     const body = contentType.includes('json') ? await response.json() : { code: 'NON_JSON' }
     return { status: response.status(), code: body.code, data: body.data, problem: body,
       challenge: response.headers()['www-authenticate'] }
   }
-  async function create(path: string, key: string, data: object) {
-    const response = await send('POST', path, key, data)
+  async function create(path: string, data: object) {
+    const response = await send('POST', path, data)
     if (response.status !== 201) throw new Error(JSON.stringify(response))
     return response.data
   }
   async function fixtures() {
-    const goal = await create('/goals', 'goal', {
+    const goal = await create('/goals', {
       name: 'Java 后端', phases: [{ clientRef: 'phase', name: '项目实践' }],
       milestones: [{ clientRef: 'milestone', name: '第一版' }],
       tasks: [{ clientRef: 'task', name: '实现事务', attribution: {} }],
     })
     const targetTypes = { phase: 'PHASE', milestone: 'MILESTONE', task: 'TASK' }
-    const rule = await create('/rules', 'rule', {
+    const rule = await create('/rules', {
       body: '上午安排项目实践。', goalIds: [], dateFrom: '2026-11-19', dateTo: '2026-11-21',
     })
     return { rule: rule.rule, links: [
@@ -54,35 +54,35 @@ test('决策依赖、对象关联和分组通过打包服务保存并读回', as
   const { send, create, fixtures, web } = await decisionSession(page, service)
   const { rule, links } = await fixtures()
   const original = { question: '如何安排项目实践？', status: 'PENDING', links }
-  const a = await create('/decisions', 'a', original)
-  const b = await create('/decisions', 'b', { question: '是否需要准备环境？', status: 'PENDING' })
-  const c = await create('/decisions', 'c', { question: '是否更换框架？', status: 'SKIPPED', conclusion: '继续使用 Spring。' })
+  const a = await create('/decisions', original)
+  const b = await create('/decisions', { question: '是否需要准备环境？', status: 'PENDING' })
+  const c = await create('/decisions', { question: '是否更换框架？', status: 'SKIPPED', conclusion: '继续使用 Spring。' })
   const path = (decision: { decisionId: string }) => '/decisions/' + decision.decisionId
-  const patch = (decision: { decisionId: string }, key: string, data: object) => send('PATCH', path(decision), key, data)
+  const patch = (decision: { decisionId: string }, data: object) => send('PATCH', path(decision), data)
   await service.setClock('2026-11-19T04:10:00Z')
-  const done = await patch(a, 'done', { baseVersion: 0, status: 'CONFIRMED', conclusion: '上午做。', dependsOnDecisionIds: [b.decisionId] })
-  const bDepends = await patch(b, 'b-depends', { baseVersion: 0, dependsOnDecisionIds: [c.decisionId] })
-  const self = await patch(a, 'self', { baseVersion: 1, question: '不应写入', dependsOnDecisionIds: [a.decisionId] })
-  const cycle = await patch(c, 'cycle', { baseVersion: 0, question: '不应写入', dependsOnDecisionIds: [a.decisionId] })
-  const unknown = await patch(c, 'unknown', { baseVersion: 0, links: [{ targetType: 'TASK', targetId: '42' }] })
-  const replay = await send('POST', '/decisions', 'a', original)
-  const mcp = await send('GET', '/decisions', 'list')
-  const browser = await send('GET', '/decisions', 'list-web', undefined, web)
-  const filtered = await send('GET', '/decisions?status=CONFIRMED&targetType=RULE&targetId=' + rule.ruleId, 'filtered')
+  const done = await patch(a, { baseVersion: 0, status: 'CONFIRMED', conclusion: '上午做。', dependsOnDecisionIds: [b.decisionId] })
+  const bDepends = await patch(b, { baseVersion: 0, dependsOnDecisionIds: [c.decisionId] })
+  const self = await patch(a, { baseVersion: 1, question: '不应写入', dependsOnDecisionIds: [a.decisionId] })
+  const cycle = await patch(c, { baseVersion: 0, question: '不应写入', dependsOnDecisionIds: [a.decisionId] })
+  const unknown = await patch(c, { baseVersion: 0, links: [{ targetType: 'TASK', targetId: '42' }] })
+  const mcp = await send('GET', '/decisions')
+  const currentDecision = mcp.data.items.find((item: typeof a) => item.decisionId === a.decisionId)
+  const browser = await send('GET', '/decisions', undefined, web)
+  const filtered = await send('GET', '/decisions?status=CONFIRMED&targetType=RULE&targetId=' + rule.ruleId)
   const forbidden = [
-    await send('POST', '/decisions', 'web-create', original, web),
-    await send('PATCH', path(a), 'web-update', { baseVersion: 1, status: 'SKIPPED' }, web),
+    await send('POST', '/decisions', original, web),
+    await send('PATCH', path(a), { baseVersion: 1, status: 'SKIPPED' }, web),
   ]
   const unauthorized = { Authorization: 'Bearer invalid-test-token' }
   const invalidToken = [
-    await send('GET', '/decisions', 'bad-token-list', undefined, unauthorized),
-    await send('POST', '/decisions', 'bad-token-create', original, unauthorized),
-    await send('PATCH', path(a), 'bad-token-update', { baseVersion: 1, status: 'SKIPPED' }, unauthorized),
+    await send('GET', '/decisions', undefined, unauthorized),
+    await send('POST', '/decisions', original, unauthorized),
+    await send('PATCH', path(a), { baseVersion: 1, status: 'SKIPPED' }, unauthorized),
   ]
   const pendingPath = '/rules/' + rule.ruleId + '/disable'
-  const requirePreview = await send('POST', pendingPath, 'web-disable', { baseVersion: 0 }, web)
-  const requireConfirmation = await send('POST', pendingPath, 'mcp-disable', { baseVersion: 0 })
-  const current = await send('GET', '/rules', 'current')
+  const requirePreview = await send('POST', pendingPath, { baseVersion: 0 }, web)
+  const requireConfirmation = await send('POST', pendingPath, { baseVersion: 0 })
+  const current = await send('GET', '/rules')
   const rows = (mcp.data?.items ?? []).map((item: typeof a) => ({
     question: item.question, status: item.status, version: item.version, conclusion: item.conclusion,
     links: item.links.map(({ type, name }: { type: string; name: string }) => [type, name]).sort(),
@@ -96,7 +96,7 @@ test('决策依赖、对象关联和分组通过打包服务保存并读回', as
   })
   expect(JSON.stringify({
     writes: [done, bDepends].map(outcome), self: graph(self), cycle: graph(cycle), invalidReference: outcome(unknown),
-    replay: [...outcome(replay), replay.data?.version, replay.data?.decisionId === a.decisionId],
+    detail: [currentDecision?.version, currentDecision?.conclusion],
     list: [outcome(mcp), outcome(browser), JSON.stringify(mcp.data) === JSON.stringify(browser.data), mcp.data?.statusCounts, rows],
     filtered: [outcome(filtered), filtered.data?.total, filtered.data?.items.map((item: typeof a) => item.question)],
     forbidden: forbidden.map(outcome), invalidToken: invalidToken.map(response => [...outcome(response), response.challenge]),
@@ -108,21 +108,21 @@ test('决策依赖、对象关联和分组通过打包服务保存并读回', as
 test('决策更新按照字段修订合并，保留结论的清空语义', async ({ page, service }) => {
   const { send, create, fixtures } = await decisionSession(page, service)
   const { links } = await fixtures()
-  const decision = await create('/decisions', 'field-edits', { question: '如何分配时间？', status: 'PENDING', conclusion: null })
-  const patch = (key: string, data: object) => send('PATCH', '/decisions/' + decision.decisionId, key, data)
-  const confirmedWithoutConclusion = await patch('must-have-conclusion', { baseVersion: 0, status: 'CONFIRMED' })
-  const changed = await patch('link-and-confirm', {
+  const decision = await create('/decisions', { question: '如何分配时间？', status: 'PENDING', conclusion: null })
+  const patch = ( data: object) => send('PATCH', '/decisions/' + decision.decisionId, data)
+  const confirmedWithoutConclusion = await patch( { baseVersion: 0, status: 'CONFIRMED' })
+  const changed = await patch( {
     baseVersion: 0, status: 'CONFIRMED', conclusion: '每天两小时。', links,
   })
-  const merged = await patch('stale-disjoint', { baseVersion: 0, question: '如何安排项目实践时间？' })
-  const conflict = await patch('stale-links', { baseVersion: 0, links: [links[0]] })
-  const stillConfirmed = await patch('invalid-clear', { baseVersion: 2, conclusion: null })
-  const cleared = await patch('valid-clear', { baseVersion: 2, status: 'PENDING', conclusion: null, links: [] })
-  const missingDependency = await patch('missing-dependency', { baseVersion: 3, dependsOnDecisionIds: ['42'] })
-  const idempotencyConflict = await patch('valid-clear', { baseVersion: 3, status: 'SKIPPED' })
-  const results = await send('GET', '/decisions?status=PENDING&status=SKIPPED', 'read-states')
-  const malformed = await send('GET', '/decisions?targetType=TASK', 'missing-target')
-  const duplicate = await send('GET', '/decisions?status=PENDING&status=PENDING', 'duplicate-status')
+  const merged = await patch( { baseVersion: 0, question: '如何安排项目实践时间？' })
+  const conflict = await patch( { baseVersion: 0, links: [links[0]] })
+  const stillConfirmed = await patch( { baseVersion: 2, conclusion: null })
+  const cleared = await patch( { baseVersion: 2, status: 'PENDING', conclusion: null, links: [] })
+  const missingDependency = await patch( { baseVersion: 3, dependsOnDecisionIds: ['42'] })
+  const followingEdit = await patch( { baseVersion: 3, status: 'SKIPPED' })
+  const results = await send('GET', '/decisions?status=PENDING&status=SKIPPED')
+  const malformed = await send('GET', '/decisions?targetType=TASK')
+  const duplicate = await send('GET', '/decisions?status=PENDING&status=PENDING')
   const conflictInfo = conflict.problem.versionConflict
   expect(JSON.stringify({
     requiredConclusion: outcome(confirmedWithoutConclusion),
@@ -133,7 +133,7 @@ test('决策更新按照字段修订合并，保留结论的清空语义', async
         [field, currentValue.type, proposedValue.references.map(({ name }) => name), lastChange.channel])],
     stillConfirmed: outcome(stillConfirmed),
     cleared: [...outcome(cleared), cleared.data?.status, cleared.data?.conclusion, cleared.data?.links],
-    missingDependency: outcome(missingDependency), idempotencyConflict: outcome(idempotencyConflict),
+    missingDependency: outcome(missingDependency), followingEdit: outcome(followingEdit),
     filters: [outcome(results), results.data?.statusCounts, results.data?.items[0]?.question, outcome(malformed), outcome(duplicate)],
   }, null, 2)).toMatchSnapshot('decisions-fields.json')
 })
@@ -146,36 +146,36 @@ test.describe('决策定稿', () => {
   test.use({ initialClock: '2026-10-18T04:00:00Z' })
   test('决策列表只显示问题，详情展示状态并可定位依赖', async ({ page, service }, info) => {
     const { create } = await decisionSession(page, service, '2026-10-18')
-    const goal = async (key: string, name: string) => {
-      const result = await create('/goals', key, { name })
+    const goal = async ( name: string) => {
+      const result = await create('/goals', { name })
       return { targetType: 'GOAL', targetId: result.goal.goal.goalId }
     }
-    const java = await goal('java', 'Java 后端')
-    const database = await goal('database', '数据库专项')
-    const english = await goal('english', '英语阅读（已归档）')
-    const devops = await goal('devops', 'DevOps')
-    const rule = (await create('/rules', 'rule-for-decisions', {
+    const java = await goal( 'Java 后端')
+    const database = await goal( '数据库专项')
+    const english = await goal( '英语阅读（已归档）')
+    const devops = await goal( 'DevOps')
+    const rule = (await create('/rules', {
       body: '每天至少安排 2 小时学习', goalIds: [], dateFrom: '2026-11-16', dateTo: '2026-11-16',
     })).rule
     const ruleLink = { targetType: 'RULE', targetId: rule.ruleId }
-    const decision = async (key: string, date: string, question: string, status: string, link: typeof java,
+    const decision = async ( date: string, question: string, status: string, link: typeof java,
       conclusion?: string, dependsOnDecisionIds?: string[]) => {
       await service.setClock(date + 'T04:00:00Z')
-      return create('/decisions', key, { question, status, links: [link], conclusion, dependsOnDecisionIds })
+      return create('/decisions', { question, status, links: [link], conclusion, dependsOnDecisionIds })
     }
-    await decision('d5', '2026-10-18', '是否为 DevOps 目标单独设置周末作息例外？', 'SKIPPED', devops,
+    await decision( '2026-10-18', '是否为 DevOps 目标单独设置周末作息例外？', 'SKIPPED', devops,
       '不单独设置，周末沿用周模板。')
-    await decision('d4', '2026-10-22', '是否为英语技术阅读单独建目标？', 'CONFIRMED', english,
+    await decision( '2026-10-22', '是否为英语技术阅读单独建目标？', 'CONFIRMED', english,
       '保持归档，不单独建目标；需要时在已有目标下安排阅读任务。')
-    await decision('d3', '2026-10-28', '每天学习时长下限是否提高？', 'CONFIRMED', ruleLink,
+    await decision( '2026-10-28', '每天学习时长下限是否提高？', 'CONFIRMED', ruleLink,
       '保持至少 2 小时；周末不降低，并写入长期规则。')
-    const theory = await decision('d2', '2026-11-01', '数据库专项先补原理还是先刷题？', 'CONFIRMED', database,
+    const theory = await decision( '2026-11-01', '数据库专项先补原理还是先刷题？', 'CONFIRMED', database,
       '先补 MySQL 与索引原理，再集中刷题。')
-    const practice = await decision('d1', '2026-11-02', 'Java 后端采用项目实践先行路线。', 'CONFIRMED', java,
+    const practice = await decision( '2026-11-02', 'Java 后端采用项目实践先行路线。', 'CONFIRMED', java,
       '阶段路线：基础 → 项目实践 + 面试准备（并行）→ 求职冲刺。')
-    await decision('d6', '2026-11-14', '数据库专项是否延长到 2027 年 1 月？', 'PENDING', database, undefined,
+    await decision( '2026-11-14', '数据库专项是否延长到 2027 年 1 月？', 'PENDING', database, undefined,
       [theory.decisionId])
-    await decision('d7', '2026-11-15', '项目实践与理论学习的先后顺序是否固定？', 'PENDING', java, undefined,
+    await decision( '2026-11-15', '项目实践与理论学习的先后顺序是否固定？', 'PENDING', java, undefined,
       [practice.decisionId])
     await service.setClock('2026-11-16T14:00:00Z')
 
@@ -253,10 +253,10 @@ test('决策读取失败后可原地重读，引用目标退出后仍可回看�
   const { links } = await fixtures()
   const task = links.find((link: { targetType: string }) => link.targetType === 'TASK')
   const taskPath = '/tasks/' + task.targetId
-  const target = (await create('/goals', 'decision-target', { name: '将移除的目标' })).goal.goal
+  const target = (await create('/goals', { name: '将移除的目标' })).goal.goal
   const targetPath = '/goals/' + target.goalId
-  const dependency = await create('/decisions', 'decision-dependency', { question: '下次查阅原始记录？', status: 'PENDING' })
-  await create('/decisions', 'decision-kept', { question: '如何续接规划？', status: 'CONFIRMED',
+  const dependency = await create('/decisions', { question: '下次查阅原始记录？', status: 'PENDING' })
+  await create('/decisions', { question: '如何续接规划？', status: 'CONFIRMED',
     conclusion: '保留已经商定的范围。', dependsOnDecisionIds: [dependency.decisionId],
     links: [{ targetType: 'GOAL', targetId: target.goalId }, task],
   })
@@ -283,9 +283,9 @@ test('决策读取失败后可原地重读，引用目标退出后仍可回看�
   await record.press('Enter')
   const targetLink = dialog.getByRole('link', { name: '目标 将移除的目标' })
   await targetLink.waitFor()
-  const preview = await send('POST', targetPath + '/deletion-preview', 'preview-missing-decision-target', undefined, web)
+  const preview = await send('POST', targetPath + '/deletion-preview', undefined, web)
   const deleteQuery = new URLSearchParams({ baseVersion: '0', previewBasis: preview.data.previewBasis })
-  const deleted = await send('DELETE', targetPath + '?' + deleteQuery, 'remove-decision-target', undefined, web)
+  const deleted = await send('DELETE', targetPath + '?' + deleteQuery, undefined, web)
   const missing = page.waitForResponse(response => response.request().method() === 'GET' && response.url().endsWith('/api' + targetPath))
   await targetLink.press('Enter')
   const response = await missing
@@ -296,7 +296,7 @@ test('决策读取失败后可原地重读，引用目标退出后仍可回看�
   await page.goBack()
   await record.press('Enter')
   const returnedConclusion = await conclusion.textContent()
-  const after = await send('GET', '/decisions', 'decision-read-after-removal')
+  const after = await send('GET', '/decisions')
   const confirmed = after.data.items.find((item: { status: string }) => item.status === 'CONFIRMED')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(JSON.stringify({ empty, message, focusAfterRetry, shownConclusion, taskVisit, returnedConclusion, deleted: deleted.status, recovery,
@@ -346,7 +346,7 @@ test('读取决策期间显示使用主题背景的三个骨架', async ({ page,
 
 test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的业务事实', async ({ page, service }) => {
   const { create, send } = await decisionSession(page, service)
-  const original = await create('/decisions', 'pending-decision', { question: '何时测试？', status: 'PENDING' })
+  const original = await create('/decisions', { question: '何时测试？', status: 'PENDING' })
   const requests: Array<{ method?: string; path?: string; legacyKey: boolean; status: number }> = []
   const proxy = createServer(async (request, response) => {
     try {
@@ -364,10 +364,10 @@ test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的�
       requests.push({ method: request.method, path: request.url?.replace(original.decisionId, ':decisionId'),
         legacyKey: headers.has('idempotency-key'), status: upstream.status })
       if (request.method === 'PATCH' && upstream.ok) {
-        const later = await send('PATCH', '/decisions/' + original.decisionId, 'later', {
+        const later = await send('PATCH', '/decisions/' + original.decisionId, {
           baseVersion: 1, conclusion: '改用集成检查。',
         })
-        requests.push({ method: 'PATCH', path: 'fixture:later', legacyKey: true, status: later.status })
+        requests.push({ method: 'PATCH', path: 'fixture:later', legacyKey: false, status: later.status })
       }
       if (writing && upstream.ok) return request.socket.destroy()
       response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
@@ -396,7 +396,7 @@ test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的�
         code: string; readBack?: { goalReached: boolean; fields: { candidates: unknown[]; proposals: Array<{ status: string; pendingChangeId: string }> } },
       }
       const pendingId = ruleResult?.readBack?.fields.proposals[0]?.pendingChangeId
-      const detail = pendingId ? (await send('GET', '/pending-changes/' + pendingId, 'read')).data : null
+      const detail = pendingId ? (await send('GET', '/pending-changes/' + pendingId)).data : null
       return {
         decision: [updateResult?.code, updateResult?.readBack?.goalReached, updateResult?.readBack?.version,
           updateResult?.readBack?.fields.conclusion],

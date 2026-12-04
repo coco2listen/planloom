@@ -4,15 +4,13 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.dayplan.service.BreakTimerService;
 import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.SequencedMap;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * 用 macOS 系统音响铃，并在当前服务进程内合并重复请求。
+ * 用 macOS 系统音播放一次休息结束提示音。
  *
  * @author silas
  * @since 2026-12-02
@@ -24,31 +22,12 @@ public class BreakTimerServiceImpl implements BreakTimerService {
     private static final String CHIME_FILE = "/System/Library/Sounds/Glass.aiff";
     /** 包含调用开销的最长播放时间。 */
     private static final long PLAY_TIMEOUT_SECONDS = 4;
-    /** 最多保留的近期请求结果数。 */
-    private static final int RECENT_OUTCOMES = 128;
-
-    private final SequencedMap<String, Boolean> outcomes = new LinkedHashMap<>();
 
     @Override
-    public void playChime(String key) {
-        boolean played = key == null ? playSystemSound() : playLegacyChime(key);
+    public void playChime() {
+        boolean played = playSystemSound();
         if (!played) {
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "无法播放休息结束提示音");
-        }
-    }
-
-    private boolean playLegacyChime(String key) {
-        synchronized (outcomes) {
-            // 把播放和记下结果放在同一个锁内，避免并发重放或播放中断后再响一声。
-            Boolean previous = outcomes.get(key);
-            boolean played = previous == null ? playSystemSound() : previous;
-            if (previous == null) {
-                outcomes.put(key, played);
-                if (outcomes.size() > RECENT_OUTCOMES) {
-                    outcomes.pollFirstEntry();
-                }
-            }
-            return played;
         }
     }
 

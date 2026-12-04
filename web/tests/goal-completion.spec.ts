@@ -76,7 +76,7 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
   const unarchived = await data('POST', path + '/unarchive', { baseVersion: archived.version })
   const undone = await data('POST', path + '/undo-completion', { baseVersion: unarchived.version })
   const corrected = await data('PATCH', path, { baseVersion: undone.version, completionCriteria: '录用通知已书面确认' })
-  const replay = await complete(path, current, valid.previewBasis, 'confirm-goal')
+  const repeated = await complete(path, current, valid.previewBasis)
   const revisions = db.prepare(`SELECT o.operation_type AS operation, f.old_value AS before, f.new_value AS after
     FROM field_revision f JOIN operation_record o ON o.id = f.operation_id
     WHERE o.operation_type IN ('COMPLETE_GOAL','UNDO_GOAL_COMPLETION') ORDER BY o.id`).all()
@@ -103,7 +103,7 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
     progress: [completed.progress.tasks, (await data('GET', '/goals/' + secondGoal)).progress.tasks],
     archived: [archived.allowedActions, outcome(blocked)],
     undo: [undone.status, (await readGoal()).goal.status],
-    replay: outcome(replay),
+    repeated: outcome(repeated),
     revisions,
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-completion-http.json')

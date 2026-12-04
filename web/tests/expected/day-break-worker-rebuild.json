@@ -1,0 +1,10 @@
+{
+  "rebuilt": true,
+  "afterReload": [
+    "POST"
+  ],
+  "requests": [
+    "POST",
+    "POST"
+  ]
+}

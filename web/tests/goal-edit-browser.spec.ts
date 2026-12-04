@@ -7,7 +7,7 @@ test('换进程后目标属性保稿、更新干净字段并保持编辑焦点',
   await prepareWorkspace(page, service.url)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const created = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'prepare-goal-restart' },
+    headers: mcp,
     data: { name: '待编辑目标', description: '原说明' },
   })
   if (!created.ok()) throw new Error(await created.text())
@@ -23,7 +23,7 @@ test('换进程后目标属性保稿、更新干净字段并保持编辑焦点',
   await name.press('Shift+ArrowLeft')
   await name.press('Shift+ArrowLeft')
   const external = await request.patch(api, {
-    headers: { ...mcp, 'Idempotency-Key': 'update-goal-description' },
+    headers: mcp,
     data: { baseVersion: 0, description: '另一端的新说明' },
   })
   if (!external.ok()) throw new Error(await external.text())
@@ -57,7 +57,7 @@ test('换进程后目标属性保稿、更新干净字段并保持编辑焦点',
 test('阶段编辑在原面板保存并返回同一阶段', async ({ page, request, service }, info) => {
   await prepareWorkspace(page, service.url)
   const created = await request.post(service.url + '/api/goals', {
-    headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': 'create' },
+    headers: { Authorization: 'Bearer ' + await service.mcpToken() },
     data: { name: '练习演讲', phases: [{ clientRef: 'practice', name: '准备', description: '列出演讲主题' }] },
   })
   if (!created.ok()) throw new Error(await created.text())
@@ -103,7 +103,7 @@ test('目标详情提示影响，交错编辑后仍能直接保存并阻止重�
   await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
   const create = await request.post(service.url + '/api/goals', {
-    headers: { ...bearer, 'Idempotency-Key': 'create' }, data: { name: '练习演讲',
+    headers: bearer, data: { name: '练习演讲',
       deadlineDate: '2026-11-29', milestones: [{ clientRef: 'practice', name: '模拟演讲' }] },
   })
   const seed = (await create.json()).data
@@ -209,7 +209,7 @@ test('读到他端改名后，Web 可以明确写回初始名称', async ({ page
   await prepareWorkspace(page, service.url)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
   const created = await request.post(service.url + '/api/goals', {
-    headers: { ...mcp, 'Idempotency-Key': 'create' }, data: { name: '原目标名称' },
+    headers: mcp, data: { name: '原目标名称' },
   })
   if (!created.ok()) throw new Error(await created.text())
   const goalId = (await created.json()).data.goal.goal.goalId
@@ -220,7 +220,7 @@ test('读到他端改名后，Web 可以明确写回初始名称', async ({ page
   const name = editor.getByLabel('名称', { exact: true })
   await name.fill('在途名称')
   const external = await request.patch(api, {
-    headers: { ...mcp, 'Idempotency-Key': 'rename' },
+    headers: mcp,
     data: { name: '另一端的名称', description: '他端的新说明' },
   })
   if (!external.ok()) throw new Error(await external.text())

@@ -1,5 +1,4 @@
 import { clearLegacyTaskAttribution, withFixtureGoal } from './goal-detail-fixture'
-import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
 import { expect, type APIResponse, type Page } from '@playwright/test';
@@ -26,8 +25,8 @@ async function reviewFixture(page: Page, service: { url: string; workspace: stri
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  const post = (path: string, body: object, headers: Record<string, string> = web, key = randomUUID()) =>
-    page.request.post(url + path, { data: body, headers: { ...headers, 'Idempotency-Key': key } });
+  const post = (path: string, body: object, headers: Record<string, string> = web) =>
+    page.request.post(url + path, { data: body, headers });
   const ownedTask = withFixtureGoal(page, service);
   const task = await data(await post('tasks', await ownedTask({
     name: 'MySQL 索引原理', needsReview: true, completionCriteria: '独立讲清索引原理',
@@ -41,7 +40,7 @@ async function reviewFixture(page: Page, service: { url: string; workspace: stri
   const completed = await data(await post(path + '/complete', { baseVersion: 0, previewBasis: preview.previewBasis }));
   const sequence = 'review-sequences/' + completed.reviewSequenceId;
   const patch = (body: object, headers: Record<string, string> = web) =>
-    page.request.patch(url + sequence + '/intervals', { data: body, headers: { ...headers, 'Idempotency-Key': randomUUID() } });
+    page.request.patch(url + sequence + '/intervals', { data: body, headers });
   return { taskId: task.taskId as string, sequenceId: completed.reviewSequenceId as string, path, sequence,
     detail, post, patch, web, mcp };
 }
@@ -54,9 +53,7 @@ test('复习序列修改按同一版本串行，Web 读回轮次且 MCP 只读',
     const { reviewSequenceId, ...value } = review.sequences[0];
     return value;
   };
-  const key = randomUUID();
-  const paused = await post(sequence + '/pause', { baseVersion: 0 }, web, key);
-  const replay = await post(sequence + '/pause', { baseVersion: 0 }, web, key);
+  const paused = await post(sequence + '/pause', { baseVersion: 0 }, web);
   const pausedRead = await project();
   const repeatPause = await projectError(await post(sequence + '/pause', { baseVersion: 1 }));
   const adjusted = await patch({ baseVersion: 1, intervals: [{ round: 1, days: 8 }, { round: 3, days: 12 }] });
@@ -85,8 +82,7 @@ test('复习序列修改按同一版本串行，Web 读回轮次且 MCP 只读',
   ];
   const afterVoidWrites = await project();
   expect(JSON.stringify({
-    statuses: [paused.status(), replay.status(), adjusted.status(), resumed.status()],
-    replayedVersion: (await replay.json()).data?.version,
+    statuses: [paused.status(), adjusted.status(), resumed.status()],
     paused: [pausedRead.status, pausedRead.version, pausedRead.allowedActions],
     repeatPause, staleIntervals: [staleIntervals.status(), conflict?.currentVersion, staleFields], stale, repeatResume, channelErrors, active, readByMcp,
     voided: [voided.status, voided.version, voided.voidedAt, voided.allowedActions],

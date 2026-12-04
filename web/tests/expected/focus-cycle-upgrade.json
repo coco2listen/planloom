@@ -1,8 +1,5 @@
 {
-  "receipt": [
-    200,
-    true
-  ],
+  "sameVersion": true,
   "sameItems": true,
   "sameHistory": true,
   "publishedOperationPreserved": true,

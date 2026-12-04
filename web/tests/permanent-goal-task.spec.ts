@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
@@ -15,9 +14,9 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(cookie.value) };
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
-  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web, key = randomUUID()) {
+  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api/' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     });
     return { status: response.status(), body: await response.json() };
   }
@@ -26,21 +25,19 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     if (response.status >= 300) throw new Error(JSON.stringify(response));
     return response.body.data;
   }
-  const goalCreateKey = randomUUID();
   const goalInput = { name: '旧目标名称', phases: [
     { clientRef: 'phase', name: '要清除的阶段', exitConditions: [{ content: '私有退出条件' }] },
   ], milestones: [{ clientRef: 'milestone', phaseRef: 'phase', name: '要清除的里程碑', expectedDate: '2026-11-21' }],
   tasks: [{ clientRef: 'bundled', name: '随目标保存的任务', attribution: {} }] };
-  const receipt = await ok(send('POST', 'goals', goalInput, mcp, goalCreateKey));
+  const receipt = await ok(send('POST', 'goals', goalInput, mcp));
   const creation = receipt.goal;
   const goal = creation.goal;
   const bundledId = receipt.idMappings.find((item: { clientRef: string }) => item.clientRef === 'bundled').id;
   const bundledPath = 'tasks/' + bundledId;
   const bundledBefore = await ok(send('GET', bundledPath));
   const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
-  const taskCreateKey = randomUUID();
   const taskInput = { name: '删除任务观察', attributions: [{ goalId: secondGoal.goalId }] };
-  const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
+  const task = await ok(send('POST', 'tasks', taskInput, mcp));
   clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   const goalPath = 'goals/' + goal.goalId;
   const taskPath = 'tasks/' + task.taskId;
@@ -71,18 +68,16 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     { goalId: goal.goalId }, { goalId: secondGoal.goalId }, { goalId: newGoal.goalId },
   ] }, mcp));
   const basis = await preview(goalPath);
-  const remove = (path: string, version: number, token: string, key = randomUUID()) =>
-    send('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(version), previewBasis: token }), undefined, web, key);
+  const remove = (path: string, version: number, token: string) =>
+    send('DELETE', path + '?' + new URLSearchParams({ baseVersion: String(version), previewBasis: token }), undefined, web);
   const code = (r: {status: number; body: {code: string}}) => [r.status, r.body.code];
   const staleVersion = await remove(goalPath, 100, basis.previewBasis);
   const stalePreview = await remove(goalPath, 1, staleBasis.previewBasis);
   const staleAttribution = await remove(goalPath, 1, beforeRetentionChange.previewBasis);
-  const goalKey = randomUUID();
   await service.setClock('2026-11-19T04:00:01Z');
-  const removedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
-  const repeatedGoal = await remove(goalPath, 1, basis.previewBasis, goalKey);
+  const removedGoal = await remove(goalPath, 1, basis.previewBasis);
+  const repeatedGoal = await remove(goalPath, 1, basis.previewBasis);
   const goalWrite = await send('PATCH', goalPath, { baseVersion: 0, name: '已删除' }, mcp);
-  const goalWriteReplay = await send('POST', 'goals', goalInput, mcp, goalCreateKey);
   const bundledAfter = await send('GET', bundledPath);
   const bundledCandidates = await ok(send('GET', 'tasks?q=' + encodeURIComponent(goalInput.tasks[0].name)));
   const attributeNames = (detail: { attributions: { goal: { name: string } }[] }) =>
@@ -98,11 +93,9 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const childPath = 'tasks/' + child.taskId;
   const childBasis = await preview(childPath);
   await ok(remove(childPath, 0, childBasis.previewBasis));
-  const taskKey = randomUUID();
-  const removedTask = await remove(taskPath, 1, taskBasis.previewBasis, taskKey);
-  const repeatedTask = await remove(taskPath, 1, taskBasis.previewBasis, taskKey);
+  const removedTask = await remove(taskPath, 1, taskBasis.previewBasis);
+  const repeatedTask = await remove(taskPath, 1, taskBasis.previewBasis);
   const taskWrite = await send('PATCH', taskPath, { baseVersion: 1, name: '已删除' }, mcp);
-  const taskWriteReplay = await send('POST', 'tasks', taskInput, mcp, taskCreateKey);
   const goalHistory: HistoryPage = await ok(send('GET', 'history/RULE/' + rule.ruleId));
   const sharedHistory: HistoryPage = await ok(send('GET', 'history/TASK/' + shared.taskId));
   const ruleEntry = goalHistory.items[0];
@@ -126,7 +119,7 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
       basis.tasksKeepingOtherGoals.map((item: { name: string }) => item.name),
       basis.rulesToDisable.length, basis.phases.length, basis.milestones.length, basis.conditionCount,
       basis.residue.matches.map((match: {snippet: string}) => match.snippet),
-      code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite), code(goalWriteReplay)],
+      code(staleVersion), code(stalePreview), code(removedGoal), code(repeatedGoal), code(goalWrite)],
     bundledTask: {
       before: [bundledBefore.task.name, attributeNames(bundledBefore)],
       after: code(bundledAfter),
@@ -137,7 +130,7 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
     }) => [[item.task.type, item.task.name], item.remainingGoals.map(ref => [ref.type, ref.name])]),
     staleAttribution: code(staleAttribution),
     task: [taskBasis.deletable, taskBasis.attributionGoals, code(staleTaskVersion), code(staleTaskPreview),
-      code(removedTask), code(repeatedTask), code(taskWrite), code(taskWriteReplay)],
+      code(removedTask), code(repeatedTask), code(taskWrite)],
     blocked: [blocked.deletable, blocked.blockers.map((row: { kind: string }) => row.kind), code(refused)],
     ruleHistory: [ruleEntry.operationType, ruleEntry.channel, ruleEntry.deletion, ruleEntry.contentVersion],
     childHistory: [childEntry?.subject.deleted, childEntry?.subject.name, childEntry?.deletion,
@@ -222,7 +215,7 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(resource: string, payload: object) {
     const response = await page.request.post(service.url + '/api/' + resource, {
-      headers: { ...mcp, 'Idempotency-Key': randomUUID() }, data: payload,
+      headers: mcp, data: payload,
     });
     if (!response.ok()) throw new Error(await response.text());
     return (await response.json()).data;

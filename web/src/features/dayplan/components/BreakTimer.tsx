@@ -4,9 +4,10 @@ import { Button } from '../../../components/ui/button';
 import { stopTimerAction } from '../../execution/components/ExecutionDetails';
 import { errorMessage, type DayForm } from './DayDialog';
 import { getDayPlan, playBreakTimerChime } from '../api/dayplan';
-import type { BreakCommand, BreakRound } from '../hooks/break-timer.worker';
+import type { BreakCommand, BreakRound, BreakState } from '../hooks/break-timer.worker';
 
 const sessionKey = 'planloom.break-timer';
+const chimeKey = 'planloom.break-timer-chime';
 const duration = 10 * 60_000;
 
 function previousRound(): BreakRound | null {
@@ -15,7 +16,7 @@ function previousRound(): BreakRound | null {
   if (navigation === 'traverse') return null;
   const [end, key] = (sessionStorage.getItem(sessionKey) ?? '').split('.');
   const endsAt = Number(end);
-  return key && Number.isSafeInteger(endsAt) && (endsAt > Date.now() || navigation === 'reload')
+  return key && localStorage.getItem(chimeKey) === key && Number.isSafeInteger(endsAt) && (endsAt > Date.now() || navigation === 'reload')
     ? { key, endsAt } : null;
 }
 
@@ -25,6 +26,7 @@ const BreakContext = createContext<{
 
 export function BreakTimerProvider({ children }: { children: ReactNode }) {
   const port = useRef<MessagePort | null>(null);
+  const pendingStart = useRef<string | null>(null);
   const [round, setRound] = useState<BreakRound | null>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
@@ -35,7 +37,11 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const changes = new BroadcastChannel(sessionKey);
-    changes.onmessage = ({ data }: MessageEvent<BreakRound | null>) => {
+    changes.onmessage = ({ data: { round: data, started } }: MessageEvent<BreakState>) => {
+      if (started && data?.key === pendingStart.current) {
+        pendingStart.current = null;
+        localStorage.setItem(chimeKey, data.key);
+      }
       if (data) sessionStorage.setItem(sessionKey, data.endsAt + '.' + data.key);
       else sessionStorage.removeItem(sessionKey);
       setRound(data);
@@ -43,13 +49,15 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     };
     const worker = new SharedWorker(new URL('../hooks/break-timer.worker.ts', import.meta.url), { type: 'module' });
     port.current = worker.port;
-    let requestedKey: string | undefined;
     worker.port.onmessage = ({ data: key }: MessageEvent<string>) => {
-      if (requestedKey !== key) {
-        requestedKey = key;
-        if (sessionStorage.getItem(sessionKey)?.endsWith('.' + key)) sessionStorage.removeItem(sessionKey);
-        void playBreakTimerChime().catch(() => setError('休息已结束，未能确认提示音已播放。'));
-      }
+      if (sessionStorage.getItem(sessionKey)?.endsWith('.' + key)) sessionStorage.removeItem(sessionKey);
+      // Worker 可能重建并接收旧标签页状态。只允许当前轮次领取一次提示音。
+      void navigator.locks.request(chimeKey, () => {
+        if (localStorage.getItem(chimeKey) !== key) return false;
+        localStorage.removeItem(chimeKey);
+        return true;
+      }).then(allowed => allowed ? playBreakTimerChime() : undefined)
+        .catch(() => setError('休息已结束，未能确认提示音已播放。'));
     };
     send({ type: 'join', previous: previousRound() });
     return () => {
@@ -80,10 +88,14 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
   const seconds = round ? Math.max(0, Math.ceil((round.endsAt - now) / 1000)) : 0;
   function start() {
     setError('');
-    send({ type: 'start', round: { endsAt: Date.now() + duration, key: crypto.randomUUID() } });
+    const key = crypto.randomUUID();
+    pendingStart.current = key;
+    send({ type: 'start', round: { endsAt: Date.now() + duration, key } });
   }
   function end() {
-    if (round) send({ type: 'finish', key: round.key });
+    if (!round) return;
+    if (localStorage.getItem(chimeKey) === round.key) localStorage.removeItem(chimeKey);
+    send({ type: 'finish', key: round.key });
   }
   return <BreakContext.Provider value={{ seconds, ready: round !== undefined, error, start, end }}>
     {children}

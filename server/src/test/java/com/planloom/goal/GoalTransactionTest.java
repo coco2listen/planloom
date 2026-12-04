@@ -533,7 +533,7 @@ class GoalTransactionTest {
 
     private MockHttpServletRequestBuilder webPost(String path, String key) throws Exception {
         Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key);
+        return post(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue());
     }
 
     @Test
@@ -600,7 +600,7 @@ class GoalTransactionTest {
             .path("previewBasis").asString();
         Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder request = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "cascade-delete")
+            .header("X-XSRF-TOKEN", csrf.getValue())
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
             CREATE TRIGGER abort_route_deletion BEFORE DELETE ON phase WHEN OLD.id = %s
@@ -635,7 +635,7 @@ class GoalTransactionTest {
     }
 
     @Test
-    void softGoalDeletionRollsBackTaskAndRuleChangesWhenIdempotencyWriteFails() throws Exception {
+    void softGoalDeletionRollsBackTaskAndRuleChangesWhenAuditWriteFails() throws Exception {
         String goalId = data(send(create("rollback-delete-goal", "{\"name\":\"跨模块删除回滚\"}")))
             .path("goal").path("goal").path("goalId").asString();
         String taskId = data(send(write(post("/api/tasks"), "rollback-delete-task", """
@@ -657,11 +657,11 @@ class GoalTransactionTest {
             .path("previewBasis").asString();
         Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-deletion")
+            .header("X-XSRF-TOKEN", csrf.getValue())
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
-            CREATE TRIGGER abort_goal_idempotency BEFORE INSERT ON idempotency_record
-            WHEN NEW.idempotency_key = 'rollback-deletion'
+            CREATE TRIGGER abort_goal_audit BEFORE INSERT ON deletion_record
+            WHEN NEW.entity_type = 'GOAL'
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_GOAL_FAILURE'); END
             """);
         int operationCount = goalDeletionOperations();
@@ -669,7 +669,7 @@ class GoalTransactionTest {
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_goal_idempotency");
+            sqlite("DROP TRIGGER abort_goal_audit");
         }
         JsonNode rolledBack = data(send(get(path)));
         JsonNode taskBefore = data(send(get("/api/tasks/" + taskId)));
@@ -690,7 +690,7 @@ class GoalTransactionTest {
                 + taskBefore.path("attributions").size() + "/" + childBefore.path("attributions").size()
                 + "，共享 " + sharedBefore.path("attributions").size() + "，规则 " + ruleBefore.path("status").asString()
                 + "，操作 " + rolledBackOperations,
-            "同键重试 " + applied.getResponse().getStatus() + "/" + repeated.getResponse().getStatus()
+            "再次提交 " + applied.getResponse().getStatus() + "/" + repeated.getResponse().getStatus()
                 + "，读回 " + goneGoal.getResponse().getStatus() + "/" + goneRoot.getResponse().getStatus()
                 + "/" + goneChild.getResponse().getStatus() + "，共享 " + sharedAfter.path("attributions").size()
                 + "，规则 " + ruleAfter.path("status").asString()
@@ -698,7 +698,7 @@ class GoalTransactionTest {
             + "\n").isEqualTo("""
                 故障 500 INTERNAL_ERROR
                 回滚 跨模块删除回滚 1/1，共享 2，规则 ACTIVE，操作 0
-                同键重试 200/200，读回 404/404/404，共享 1，规则 DISABLED，操作 1
+                再次提交 200/410，读回 404/404/404，共享 1，规则 DISABLED，操作 1
                 """);
     }
 
@@ -713,7 +713,7 @@ class GoalTransactionTest {
     }
 
     @Test
-    void permanentTaskDeletionRollsBackItsDecisionLinkWhenIdempotencyWriteFails() throws Exception {
+    void permanentTaskDeletionRollsBackItsDecisionLinkWhenAuditWriteFails() throws Exception {
         String taskId = data(send(create("rollback-direct-task", """
             {"name":"任务归属","tasks":[{"clientRef":"target","name":"删除回滚的任务","attribution":{}}]}
             """))).at("/idMappings/0/id").asString();
@@ -726,18 +726,18 @@ class GoalTransactionTest {
             .path("previewBasis").asString();
         Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
         MockHttpServletRequestBuilder removal = delete(path).cookie(csrf)
-            .header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", "rollback-direct-task-delete")
+            .header("X-XSRF-TOKEN", csrf.getValue())
             .param("baseVersion", "0").param("previewBasis", basis);
         sqlite("""
-            CREATE TRIGGER abort_task_idempotency BEFORE INSERT ON idempotency_record
-            WHEN NEW.idempotency_key = 'rollback-direct-task-delete'
+            CREATE TRIGGER abort_task_audit BEFORE INSERT ON deletion_record
+            WHEN NEW.entity_type = 'TASK'
             BEGIN SELECT RAISE(ABORT, 'TEST_DELETE_TASK_FAILURE'); END
             """);
         MvcResult failed;
         try {
             failed = send(removal);
         } finally {
-            sqlite("DROP TRIGGER abort_task_idempotency");
+            sqlite("DROP TRIGGER abort_task_audit");
         }
         MvcResult before = send(get(path));
         int linksBefore = taskDecisions(taskId);
@@ -747,12 +747,12 @@ class GoalTransactionTest {
         assertThat(String.join("\n",
             "故障 " + failed.getResponse().getStatus() + " " + code(failed),
             "回滚 " + before.getResponse().getStatus() + "，决策关联 " + linksBefore,
-            "同键重试 " + applied.getResponse().getStatus() + "，读回 " + after.getResponse().getStatus()
+            "再次提交 " + applied.getResponse().getStatus() + "，读回 " + after.getResponse().getStatus()
                 + "，决策关联 " + linksAfter)
             + "\n").isEqualTo("""
                 故障 500 INTERNAL_ERROR
                 回滚 200，决策关联 1
-                同键重试 200，读回 404，决策关联 0
+                再次提交 200，读回 404，决策关联 0
                 """);
     }
 
@@ -795,7 +795,7 @@ class GoalTransactionTest {
 
     private MockHttpServletRequestBuilder webPut(String path, String key, String body) throws Exception {
         Cookie csrf = send(get(HEALTH)).getResponse().getCookie("XSRF-TOKEN");
-        return put(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue()).header("Idempotency-Key", key)
+        return put(path).cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
             .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
@@ -878,7 +878,7 @@ class GoalTransactionTest {
 
     private MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String key, String body) {
         return request.header("Authorization", "Bearer " + bearer)
-            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content(body);
+            .contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private MvcResult send(MockHttpServletRequestBuilder request)

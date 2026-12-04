@@ -13,8 +13,7 @@ public interface BreakTimerService {
     /**
      * 立即播放一声，近期同一请求的重放只返回原结果。
      *
-     * @param key 浏览器为本轮休息生成的幂等键
      * @throws BusinessException 无法完成播放
      */
-    public void playChime(String key);
+    public void playChime();
 }

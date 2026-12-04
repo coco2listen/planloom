@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import { prepareWorkspace, test } from './isolated-server'
@@ -8,9 +7,9 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!;
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web, key = randomUUID()) {
+  async function send(method: string, path: string, data?: object, headers: Record<string, string> = web) {
     const response = await page.request.fetch(service.url + '/api/' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     });
     return { status: response.status(), body: await response.json() };
   }
@@ -65,8 +64,7 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
     baseVersion: opened.goal.version, startPhaseIds: [next.phaseId], completePhaseIds: [phase.phaseId],
   }, mcp));
   const reviewPath = 'pending-changes/' + pending.pendingChangeId;
-  const reviewKey = randomUUID();
-  const blocked = await send('POST', reviewPath + '/confirm', undefined, web, reviewKey);
+  const blocked = await send('POST', reviewPath + '/confirm', undefined, web);
   const readPending = () => send('GET', reviewPath).then(successful);
   const stillPending = await readPending();
   const undoBefore = successful(await post(taskPath + '/undo-completion/preview', { baseVersion: 1 }));
@@ -78,7 +76,7 @@ test('成果证明替换与撤回、里程碑达成和阶段退出校验遵循�
     baseVersion: 0, content: '部署并核对通过', taskId: task.taskId,
   }));
   const ready = await readPending();
-  const applied = successful(await send('POST', reviewPath + '/confirm', undefined, web, reviewKey));
+  const applied = successful(await send('POST', reviewPath + '/confirm', undefined, web));
   const plan = successful(await post(taskPath + '/undo-completion/preview', { baseVersion: 1 }));
   successful(await post(taskPath + '/undo-completion', { baseVersion: 1, previewBasis: plan.previewBasis }));
   const afterUndo = await detail();

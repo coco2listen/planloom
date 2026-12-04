@@ -176,7 +176,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_goal", {
-    legacyIdempotency: false,
     description: "Create a goal with optional phases, milestones and tasks in one transaction. For a plan composed by the assistant, first show the complete proposal and obtain explicit confirmation and permission to save that version. A user-authorized goal can be saved before its nature, deadline, completion criteria or route are settled. Use unique clientRef values and corresponding reference fields to link new objects, including forward references.",
     inputSchema: z.strictObject({
       name,
@@ -199,7 +198,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_goal", {
-    legacyIdempotency: false,
     description: "Update only supplied goal properties against the latest goal. Null clears nullable fields.",
     inputSchema: z.strictObject({ goalId: id, baseVersion: baseVersion.optional(), name: name.optional(), ...goalProperties })
       .refine(({ goalId, baseVersion, ...changes }) => Object.keys(changes).length > 0, "Supply a goal property to change.")
@@ -221,7 +219,6 @@ export function registerGoalTools(server: McpServer) {
   for (const { action, description, schema } of goalLifecycle) {
     const response = pendingOutcome(schema);
     registerWriteTool(server, `${action}_goal`, {
-      legacyIdempotency: false,
       description,
       inputSchema: z.strictObject({ goalId: id, baseVersion, ...proposalMetadata }),
       readBack: ({ goalId }, read) => readProposalCandidates(read, "GOAL", goalId, "GOAL_" + action.toUpperCase()),
@@ -233,7 +230,6 @@ export function registerGoalTools(server: McpServer) {
   }
 
   registerWriteTool(server, "change_goal_route", {
-    legacyIdempotency: false,
     description: "Propose atomic stage or task edits for Web confirmation. For a merge, revise the task that will continue and explicitly cancel obsolete work. For a split, revise the original scope and add the new work. Existing history and goal links stay on their original tasks. Read each shared task's affected goals before proposing. New subtasks inherit the existing parent's links; new root tasks belong to this goal.",
     readBack: async ({ goalId }, read) => {
       const candidates = await readProposalCandidates(read, "GOAL", goalId, "ROUTE_CHANGE");
@@ -246,7 +242,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_phase", {
-    legacyIdempotency: false,
     description: "Append a not-started phase to the goal. baseVersion is the goal's version.",
     inputSchema: z.strictObject({
       goalId: id, baseVersion, name, description, predecessorPhaseIds: z.array(id).optional(),
@@ -263,7 +258,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_phase", {
-    legacyIdempotency: false,
     description: "Update only supplied phase properties. Supply baseVersion when replacing exit conditions of a not-started phase. Null clears the description.",
     inputSchema: z.strictObject({
       phaseId: id, baseVersion: baseVersion.optional(), name: name.optional(), description, exitConditions: z.array(phaseCondition).optional(),
@@ -279,7 +273,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "switch_phase", {
-    legacyIdempotency: false,
     description: "Propose completion and/or start of phases for Web review. Supply both ID lists (one may be empty) and the goal's baseVersion.",
     inputSchema: z.strictObject({
       goalId: id, baseVersion, completePhaseIds: z.array(id), startPhaseIds: z.array(id), ...proposalMetadata,
@@ -291,7 +284,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_milestone", {
-    legacyIdempotency: false,
     description: "Create a milestone in a goal, optionally attached to a phase of the goal.",
     inputSchema: z.strictObject({ goalId: id, phaseId: id.optional(), ...milestoneFields, expectedDate: date.optional() }),
     readBack: async ({ goalId }, read) => {
@@ -305,7 +297,6 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_milestone", {
-    legacyIdempotency: false,
     description: "Update only supplied milestone properties. Supply baseVersion when replacing outcome conditions. The service compares against the current expected date. Postponing or clearing it must be the only business change and requires Web review. Use proposal metadata only for postponement.",
     inputSchema: z.strictObject({
       milestoneId: id, baseVersion: baseVersion.optional(), ...milestoneFields, name: name.optional(), expectedDate: optionalDate, ...proposalMetadata,
@@ -337,7 +328,6 @@ export function registerGoalTools(server: McpServer) {
   for (const { action, description, schema } of milestoneLifecycle) {
     const response = pendingOutcome(schema);
     registerWriteTool(server, `${action}_milestone`, {
-      legacyIdempotency: false,
       description,
       inputSchema: z.strictObject({ milestoneId: id, baseVersion, ...proposalMetadata }),
       readBack: ({ milestoneId }, read) => readProposalCandidates(read, "MILESTONE", milestoneId, "MILESTONE_" + action.toUpperCase()),

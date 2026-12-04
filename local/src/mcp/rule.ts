@@ -9,7 +9,7 @@ import { pendingChangeResponse, pendingChangeStatus, pendingOutcome, proposalMet
 import { ruleScopePreview, ruleStatusPreview } from "./rule-preview.js";
 import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
-import { registerWriteTool, requestId } from "./write.js";
+import { registerWriteTool } from "./write.js";
 
 const scopeProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_SCOPE_CHANGE"),
@@ -54,23 +54,20 @@ export function registerRuleTools(server: McpServer) {
   registerCreateRuleTool(server);
 
   registerWriteTool(server, "update_rule_text", {
-    legacyIdempotency: false,
     description: "Replace the current rule text.",
     readBack: async ({ ruleId, body }, read) => {
       const { data } = await read({ path: "/api/rules?includeDisabled=true", responses: { 200: ruleList } });
       const current = data.items.find(item => item.ruleId === ruleId);
       return current && { goalReached: current.body === body, fields: { body: current.body, status: current.status }, version: current.version };
     },
-    inputSchema: z.strictObject({ ruleId: id, requestId: requestId.optional(), baseVersion: version.optional(), body: ruleText }),
-    request: ({ ruleId, requestId, ...body }) => ({
+    inputSchema: z.strictObject({ ruleId: id, baseVersion: version.optional(), body: ruleText }),
+    request: ({ ruleId, ...body }) => ({
       path: `/api/rules/${ruleId}`, method: "PATCH", body,
-      headers: requestId ? { "Idempotency-Key": requestId } : undefined,
       responses: { 200: ruleResponse },
     }),
   });
 
   registerWriteTool(server, "change_rule_scope", {
-    legacyIdempotency: false,
     description: "Propose replacing the goal set and business date range of an active rule for Web review. Use both dates as null for no date limit, and an empty goalIds array for global scope.",
     inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleScopeInput, ...proposalMetadata }),
     readBack: ({ ruleId }, read) => readRuleProposal(ruleId, "RULE_SCOPE_CHANGE", read),
@@ -81,7 +78,6 @@ export function registerRuleTools(server: McpServer) {
   });
 
   registerWriteTool(server, "disable_rule", {
-    legacyIdempotency: false,
     description: "Propose disabling an active rule for Web review.",
     inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...proposalMetadata }),
     readBack: ({ ruleId }, read) => readRuleProposal(ruleId, "RULE_DISABLE", read),
@@ -92,7 +88,6 @@ export function registerRuleTools(server: McpServer) {
   });
 
   registerWriteTool(server, "enable_rule", {
-    legacyIdempotency: false,
     description: "Propose restoring a disabled rule for Web review. Supply replacement goal IDs only if the rule was disabled because its goal scope became empty.",
     inputSchema: z.strictObject({
       ruleId: id,

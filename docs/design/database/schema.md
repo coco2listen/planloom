@@ -26,7 +26,7 @@
 
 ## 1. 设计原则与统一约束
 
-1. **主键**：需要代理主键的表用 SQLite `INTEGER PRIMARY KEY`（不加 `AUTOINCREMENT`），值为 MyBatis-Plus `IdType.ASSIGN_ID` 生成的雪花 ID，Java `Long`；显式注册内置 `DefaultIdentifierGenerator(1, 1)`。契约中一律为十进制 `string`。保留自然主键：`business_day.business_date`、`idempotency_record.idempotency_key`、`day_review_confirmation.business_date`；单行配置表用固定主键 `CHECK (id = 1)`。
+1. **主键**：需要代理主键的表用 SQLite `INTEGER PRIMARY KEY`（不加 `AUTOINCREMENT`），值为 MyBatis-Plus `IdType.ASSIGN_ID` 生成的雪花 ID，Java `Long`；显式注册内置 `DefaultIdentifierGenerator(1, 1)`。契约中一律为十进制 `string`。保留自然主键：`business_day.business_date`、`day_review_confirmation.business_date`；单行配置表用固定主键 `CHECK (id = 1)`。
 2. **时间**：时刻为 `INTEGER` UTC 毫秒（`*_at`，Java `Instant`）；业务日期为 `TEXT` `YYYY-MM-DD`（Java `LocalDate`，`CHECK (date(col) IS col)` 只防格式错误，日历合法性由 Java 解析校验）；周模板本地时刻为 `TEXT` `HH:MM`（Java `LocalTime`）；作息例外本地日期时刻为 `TEXT` `YYYY-MM-DDTHH:MM`。均用 MyBatis 内置 TypeHandler。
 3. **枚举与状态**：大写 `TEXT` + `CHECK` 约束合法取值；状态转换由 Service 显式方法校验，不引入状态机框架。布尔为 `INTEGER` 0/1。
 4. **版本与审计列**：可变实体带 `version INTEGER NOT NULL DEFAULT 0`，配合 `@Version` 与 `OptimisticLockerInnerInterceptor`，实体字段初始化为 0；`created_at`、`updated_at` 由 `MetaObjectHandler` 填充。
@@ -40,7 +40,7 @@
 
 | 模块 | 业务范围 | 表 |
 |---|---|---|
-| `audit` | 审计：操作记录、字段修订、删除记录、幂等记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day`、`idempotency_record` |
+| `audit` | 审计：操作记录、字段修订、删除记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day` |
 | `setup` | 初始化与规划空间 | `planning_space` |
 | `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
@@ -75,13 +75,8 @@ erDiagram
         INTEGER id PK
         INTEGER operation_id FK
     }
-    idempotency_record {
-        TEXT idempotency_key PK
-        INTEGER operation_id FK
-    }
     operation_record ||--o{ field_revision : "operation_id"
     operation_record ||--o{ deletion_record : "operation_id"
-    operation_record ||--o{ idempotency_record : "operation_id"
 ```
 
 #### `setup`
@@ -470,7 +465,7 @@ erDiagram
 - `business_day` 只在日期首次被正式计划、执行时段、计划外活动或复习达标引用时固化，之后区间不可改、不可删。固化行从最早日期起连续：固化日期 D 时先固化 D 与已有区间之间的所有日期；可以向未来、也可以向初始化之前的过去扩展（补录），向过去补建时使用最早已确定的配置，不宣称它等于用户过去实际所在的时区。触发器 `trg_business_day_contiguous` 要求新行与相邻行首尾相接。
 - 区间计算：`start_at(D) = end_at(D−1)`；`end_at(D)` 用 D 适用的配置，以 `ZonedDateTime.of(LocalDateTime, ZoneId)` 解析 D+1 的本地日界时刻（Gap 向后调整，Overlap 取较早偏移）。过渡日与夏令时日可以不是 24 小时。
 - 配置变更的生效日期 E：E 及之后没有已固化日期；E 的开始时刻晚于当前时刻；按新配置算出的 E 区间 `end_at > start_at`；生效日期及之后的作息例外按新配置重新解析全部合法（4.2）。在写事务中计算和校验。保存被拒时返回阻止原因，作息例外失效时返回涉及日期。
-- `day_boundary_write` 记录成功保存的修订号。过渡期同时保留原结果分类与生效日期，供仍带旧键的回执读取。新调用不创建 `idempotency_record`。长期业务配置见 `day_boundary_setting` 中保留的行及已固化日期的区间。可编辑版本由修订号和待生效配置是否已生效共同决定，旧库未写入新版保存记录时修订号从 0 开始。
+- `day_boundary_revision` 保存单调修订水位，新库从 0 开始。V29 迁移从历史 `day_boundary_write` 的最大修订号回填，再移除旧表。实际调整推进修订号，重复保存同一待生效配置沿用水位。可编辑版本由修订号与待生效状态共同确定。生效历史继续由 `day_boundary_setting` 与已固化业务日保留。
 - 冻结：正式计划的计划层在 `now >= business_day.end_at` 时冻结，由此派生，不另存状态。
 
 ### 4.2 作息例外与锚定时段
@@ -526,7 +521,7 @@ erDiagram
 - 变更历史：以 `operation_record` 为条目粒度，直接读取已有业务事实，不另建历史表、不为展示重复保存内容。数据源为范围内实体的 `field_revision`；以对象为主目标的 `pending_change`（提议条目取 `proposed_operation_id`，确认执行的操作经 `resolved_operation_id` 关联原提议）；`attribution_correction.operation_id`（计入该任务、原目标与新目标）；`review_pass.operation_id` 与 `revoked_operation_id`（复习达标的确认与撤销）；`deletion_record` 中所属对象为本对象的记录。同一操作来自多个数据源时按 `operation_id` 合并。`operation_record.operation_type` 为封闭的 Java 枚举；确认待确认变更时记录被执行的业务类型。
 - 任务的 `parent` 修订值为带引号的十进制 ID 字符串（如 `"123"`），无父任务为 JSON `null`；父任务的变更历史按前值或后值等值匹配查找子任务的新增、移入与移出（部分索引 `ix_field_revision_parent_old`、`ix_field_revision_parent_new`）。
 - 写入结果待核实时，客户端读取当前业务数据与已有历史。当前字段一致只能证明目的已达成。单凭查询未命中或 SQLite 返回忙碌，无法判断原事务是否提交。
-- 旧键兼容：仍使用显式旧键的请求在业务写入同一事务插入 `idempotency_record`，只记录成功提交。同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验。重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示。永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」。永久删除后保留的幂等元数据不含被删内容。保留 30 天，服务启动时清理。
+- V29 移除专用请求键回执存储。原有操作记录、字段修订、删除记录及其关系继续保留。
 - 无键写入延续各领域原有事务和审计语义。目标、任务及归属保存业务操作和对应修订。日计划、执行及复习保存计划版本、执行和复习事实、字段修订与删除记录。作息、偏好、规则、决策及审批保存各自业务事实和修订，业务日界继续保存配置修订。上述无键写入均不查写旧幂等表。
 
 ### 4.7 待确认变更
@@ -662,7 +657,7 @@ GROUP BY p.business_date;
 
 ## 6. 表结构
 
-### `audit`：审计：操作记录、字段修订、删除记录、幂等记录
+### `audit`：审计：操作记录、字段修订、删除记录
 
 #### `operation_record`
 
@@ -728,26 +723,6 @@ GROUP BY p.business_date;
 - 索引 `UNIQUE INDEX uq_deletion_record_entity ON deletion_record (entity_type, entity_id) WHERE field_name IS NULL`
 - 触发器 `trg_deletion_record_append_only`：删除记录只追加
 - 触发器 `trg_deletion_record_no_delete`：删除记录不可删
-
-#### `idempotency_record`
-
-成功提交的写入请求的幂等键、请求指纹与资源引用，不存响应体；保留 30 天。
-
-| 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
-|---|---|---|---|---|---|
-| `idempotency_key` | TEXT | 是 |  | PK |  |
-| `channel` | TEXT | 是 |  | `CHECK channel IN ('WEB', 'MCP')` |  |
-| `request_fingerprint` | TEXT | 是 |  |  | 请求方法、路径与请求体的摘要；同键不同指纹返回 422 |
-| `http_status` | INTEGER | 是 |  |  |  |
-| `resource_type` | TEXT |  |  |  | 被创建或修改的资源类型；重放时返回其当前表示，已删除时返回「资源已删除」 |
-| `resource_id` | INTEGER |  |  |  |  |
-| `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` |  |
-| `created_at` | INTEGER | 是 |  |  |  |
-
-表级约束、索引与触发器：
-
-- 索引 `INDEX ix_idempotency_record_created ON idempotency_record (created_at)`
-
 
 ### `setup`：规划空间
 

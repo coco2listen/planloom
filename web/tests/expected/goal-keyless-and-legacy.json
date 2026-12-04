@@ -1,18 +1,19 @@
 {
   "keyless": 201,
   "keyed": 201,
-  "replay": 201,
-  "sameGoal": true,
-  "mismatch": [
-    422,
-    "IDEMPOTENCY_KEY_REUSED"
+  "repeated": 201,
+  "distinctGoals": true,
+  "different": [
+    201,
+    "SUCCESS"
   ],
   "audit": {
-    "operations": 2,
-    "legacy": 1
+    "operations": 4
   },
   "web": [
+    "不同内容",
     "无键建立目标",
+    "旧客户端目标",
     "旧客户端目标"
   ]
 }

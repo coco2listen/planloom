@@ -27,10 +27,6 @@
       "SUCCESS"
     ],
     [
-      200,
-      "SUCCESS"
-    ],
-    [
       410,
       "RESOURCE_DELETED"
     ],
@@ -84,10 +80,6 @@
     [
       409,
       "PREVIEW_OUTDATED"
-    ],
-    [
-      200,
-      "SUCCESS"
     ],
     [
       200,

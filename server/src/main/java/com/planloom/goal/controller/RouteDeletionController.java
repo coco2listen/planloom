@@ -9,13 +9,11 @@ import com.planloom.goal.service.RouteDeletionService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -60,7 +58,6 @@ public class RouteDeletionController {
     /**
      * @param phaseId 阶段标识
      * @param input 确认参数
-     * @param key 幂等键
      * @return 已删除
      */
     @Operation(summary = "永久删除阶段及其关联数据",
@@ -68,27 +65,24 @@ public class RouteDeletionController {
     @DeleteMapping("/phases/{phaseId}")
     public Result<Void> deletePhase(
         @PathVariable @Pattern(regexp = ID_PATTERN) String phaseId,
-        @Valid @ModelAttribute PreviewedActionDTO input,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
+        @Valid @ModelAttribute PreviewedActionDTO input) {
 
-        deletion.deletePhase(GoalChangeSupport.id(phaseId), input, key);
+        deletion.deletePhase(GoalChangeSupport.id(phaseId), input);
         return Result.success(null);
     }
 
     /**
      * @param milestoneId 里程碑标识
      * @param input 确认参数
-     * @param key 幂等键
      * @return 已删除
      */
     @Operation(summary = "永久删除里程碑及其关联数据", description = "Web only (05 Q14.3, schema.md 4.8).")
     @DeleteMapping("/milestones/{milestoneId}")
     public Result<Void> deleteMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @Valid @ModelAttribute PreviewedActionDTO input,
-        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key) {
+        @Valid @ModelAttribute PreviewedActionDTO input) {
 
-        deletion.deleteMilestone(GoalChangeSupport.id(milestoneId), input, key);
+        deletion.deleteMilestone(GoalChangeSupport.id(milestoneId), input);
         return Result.success(null);
     }
 }

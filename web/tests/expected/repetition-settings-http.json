@@ -30,21 +30,6 @@
       ]
     ]
   },
-  "replay": [
-    200,
-    {
-      "round1Days": 2,
-      "round2Days": 4,
-      "round3Days": 8,
-      "round4Days": 15,
-      "round5Days": 31,
-      "version": 1
-    }
-  ],
-  "reused": [
-    422,
-    "IDEMPOTENCY_KEY_REUSED"
-  ],
   "channels": {
     "invalidBearer": {
       "status": 401,

@@ -8,18 +8,18 @@ async function settle(page: Page) {
 test('从详情返回、浏览器后退和刷新都恢复原列表的查询、滚动和目标焦点', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url);
   const bearer = { Authorization: 'Bearer ' + await service.mcpToken() };
-  const create = async (key: string, data: object) => {
-    const response = await request.post(service.url + '/api/goals', { headers: { ...bearer, 'Idempotency-Key': key }, data });
+  const create = async ( data: object) => {
+    const response = await request.post(service.url + '/api/goals', { headers: bearer, data });
     if (!response.ok()) throw new Error(await response.text());
     return (await response.json()).data.goal.goal.goalId as string;
   };
-  const selected = await create('selected', { name: 'Java 目标 99', priority: 'HIGH', deadlineDate: '2026-12-24' });
+  const selected = await create( { name: 'Java 目标 99', priority: 'HIGH', deadlineDate: '2026-12-24' });
   for (let index = 1; index <= 22; index++) {
     const day = String(index).padStart(2, '0');
-    await create('row-' + index, { name: 'Java 目标 ' + day, priority: 'HIGH', deadlineDate: '2026-12-' + day });
+    await create( { name: 'Java 目标 ' + day, priority: 'HIGH', deadlineDate: '2026-12-' + day });
   }
-  await create('other', { name: 'Java 补充资料', priority: 'LOW' });
-  await create('not-java', { name: '数据库专项', priority: 'HIGH' });
+  await create( { name: 'Java 补充资料', priority: 'LOW' });
+  await create( { name: '数据库专项', priority: 'HIGH' });
 
   await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '目标', exact: true }).click();
   const searchbox = page.getByRole('searchbox', { name: '搜索名称' });
@@ -85,14 +85,14 @@ test('目标改名后焦点回退到相邻目标或列表标题，保留已经�
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   async function create(name: string, due: string) {
     const response = await request.post(service.url + '/api/goals', {
-      headers: { ...mcp, 'Idempotency-Key': due }, data: { name, deadlineDate: due, priority: 'HIGH' },
+      headers: mcp, data: { name, deadlineDate: due, priority: 'HIGH' },
     });
     if (!response.ok()) throw new Error(await response.text());
     return (await response.json()).data.goal.goal.goalId as string;
   }
   async function rename(id: string, name: string) {
     const response = await request.patch(service.url + '/api/goals/' + id, {
-      headers: { ...mcp, 'Idempotency-Key': 'rename-' + id }, data: { baseVersion: 0, name },
+      headers: mcp, data: { baseVersion: 0, name },
     });
     if (!response.ok()) throw new Error(await response.text());
   }

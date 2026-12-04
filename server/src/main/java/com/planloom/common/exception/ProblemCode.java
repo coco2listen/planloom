@@ -29,8 +29,6 @@ public enum ProblemCode {
     PENDING_CHANGE_EXISTS,
     /** 该业务日期已有正式计划的发布记录。 */
     PLAN_ALREADY_PUBLISHED,
-    /** 幂等键与已记录请求的渠道或指纹不一致。 */
-    IDEMPOTENCY_KEY_REUSED,
     /** 引用的资源已被永久删除。 */
     RESOURCE_DELETED,
     /** 执行时段与现有有效时段重叠。 */

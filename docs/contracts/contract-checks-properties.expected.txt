@@ -1,13 +1,13 @@
-Redocly exit 1, error count 20
-f018-forward-all-results: accepted
-f018-forward-bad-1: planloom/result-wrapper post/responses/200/content
-f018-forward-bad-2: planloom/result-wrapper post/responses/200/content
+Redocly exit 1, error count 28
+f018-forward-all-results: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
+f018-forward-bad-1: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
+f018-forward-bad-2: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
 f018-ordinary-path: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
 f018-other-method: planloom/nullable-ref-idiom get/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper get/responses/200/content
 f018-other-status: planloom/nullable-ref-idiom post/responses/201/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/201/content
-f018-reverse-all-results: accepted
-f018-reverse-bad-1: planloom/result-wrapper post/responses/200/content
-f018-reverse-bad-2: planloom/result-wrapper post/responses/200/content
+f018-reverse-all-results: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
+f018-reverse-bad-1: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
+f018-reverse-bad-2: planloom/nullable-ref-idiom post/responses/200/content/application~1json/schema/oneOf; planloom/result-wrapper post/responses/200/content
 f019-200-inline-result: accepted
 f019-200-inline-vo: planloom/result-wrapper post/responses/200/content
 f019-200-shared-result: accepted
@@ -29,8 +29,8 @@ f073-shared-sibling: planloom/nullable-ref-idiom properties/data/anyOf
 F074 contract-checks.py: exits 0/0
 F074 contract-checks-mutations.py: exits 0/0
 == body_not_dto (exit 1)
-== write_without_idempotency (exit 1)
-== legacy_receipt_with_optional_idempotency (exit 1)
+== write_with_retired_header (exit 1)
+== restored_retired_receipt (exit 1)
 == code_status_mismatch (exit 1)
 == untyped_schema (exit 1)
 == object_without_properties (exit 1)

@@ -8,38 +8,38 @@ async function connect(page: Page, service: { url: string; workspace: string; mc
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const send = async (method: string, path: string, key: string | null, data?: object, headers: Record<string, string> = mcp) => {
+  const send = async (method: string, path: string, data?: object, headers: Record<string, string> = mcp) => {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: key === null ? headers : { ...headers, 'Idempotency-Key': key }, data,
+      method, headers, data,
     })
     const contentType = response.headers()['content-type'] ?? ''
     return { status: response.status(), data: contentType.includes('json') ? await response.json() : {} }
   }
   const read = async (path: string, headers: Record<string, string> = mcp) => {
-    const response = await send('GET', path, 'read', undefined, headers)
+    const response = await send('GET', path, undefined, headers)
     if (!response.data.data) throw new Error('无法读取后续步骤所需的数据：' + JSON.stringify(response))
     return response.data.data
   }
   const goal = async (name: string) => {
-    const response = await send('POST', '/goals', 'goal-' + encodeURIComponent(name), { name })
+    const response = await send('POST', '/goals', { name })
     return response.data.data.goal.goal.goalId as string
   }
-  const confirm = (id: string, key: string) => send('POST', '/pending-changes/' + id + '/confirm', key, undefined, web)
+  const confirm = (id: string) => send('POST', '/pending-changes/' + id + '/confirm', undefined, web)
   return { send, read, goal, confirm, web }
 }
 
 test('长期规则在 Web 确认后才进入规划匹配', async ({ page, service }) => {
   const { send, web } = await connect(page, service)
   const input = { body: '在上午完成最重要的任务。', goalIds: [], dateFrom: null, dateTo: null, aiNote: '验证长期规划习惯' }
-  const create = await send('POST', '/rules', 'long', input)
-  const early = await send('GET', '/rules?date=2026-11-19', 'list')
+  const create = await send('POST', '/rules', input)
+  const early = await send('GET', '/rules?date=2026-11-19')
   const pending = create.data.data?.pendingChange
-  const countBefore = await send('GET', '/app-shell', 'count', undefined, web)
-  const confirm = pending && await send('POST', '/pending-changes/' + pending.pendingChangeId + '/confirm', 'confirm', undefined, web)
-  const latest = await send('GET', '/rules?date=2026-11-19', 'list')
-  const countAfter = await send('GET', '/app-shell', 'count', undefined, web)
+  const countBefore = await send('GET', '/app-shell', undefined, web)
+  const confirm = pending && await send('POST', '/pending-changes/' + pending.pendingChangeId + '/confirm', undefined, web)
+  const latest = await send('GET', '/rules?date=2026-11-19')
+  const countAfter = await send('GET', '/app-shell', undefined, web)
   const rule = latest.data.data?.items[0]
-  const rejected = await send('POST', '/rules', 'web-create', input, web)
+  const rejected = await send('POST', '/rules', input, web)
   const observed = {
     create: [create.status, create.data.code, pending?.target.id, pending?.target.name],
     early: [early.status, early.data.data?.items.length, early.data.data?.newRuleProposals.length, countBefore.data.data?.pendingRuleChangeCount],
@@ -56,19 +56,19 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
   const database = await goal('数据库专项')
   const devops = await goal('DevOps')
   const creationStatuses: number[] = []
-  async function create(key: string, body: string, goalIds: string[], from: string, to: string) {
-    const result = await send('POST', '/rules', key, { body, goalIds, dateFrom: from, dateTo: to })
+  async function create( body: string, goalIds: string[], from: string, to: string) {
+    const result = await send('POST', '/rules', { body, goalIds, dateFrom: from, dateTo: to })
     creationStatuses.push(result.status)
     return result.data.data.rule
   }
 
-  const current = await create('temporary', '分配专项实践', [java, database], '2026-11-19', '2026-11-21')
-  await create('expired', '复习已过期', [], '2026-11-15', '2026-11-18')
-  await create('disabled', '已停用候选', [], '2026-11-19', '2026-11-19')
+  const current = await create( '分配专项实践', [java, database], '2026-11-19', '2026-11-21')
+  await create( '复习已过期', [], '2026-11-15', '2026-11-18')
+  await create( '已停用候选', [], '2026-11-19', '2026-11-19')
   const disabledRule = (await read('/rules')).items.find((item: { body: string }) => item.body === '已停用候选')
   const disabledPath = '/rules/' + disabledRule.ruleId
-  const makeDisable = await send('POST', disabledPath + '/disable/preview', 'preview', { baseVersion: 0 }, web)
-  const disabled = await send('POST', disabledPath + '/disable', 'disable', {
+  const makeDisable = await send('POST', disabledPath + '/disable/preview', { baseVersion: 0 }, web)
+  const disabled = await send('POST', disabledPath + '/disable', {
     baseVersion: 0, previewBasis: makeDisable.data.data?.previewBasis,
   }, web)
   const matches = async (date: string, ids: string[] = []) => {
@@ -86,20 +86,20 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
   }
   const path = '/rules/' + current.ruleId
   const scope = { baseVersion: 0, goalIds: [java], dateFrom: null, dateTo: null }
-  const scopePreview = await send('POST', path + '/scope/preview', 'preview', scope, web)
-  const oldPreview = await send('PUT', path + '/scope', 'stale', { ...scope, previewBasis: 'pv1:' + '0'.repeat(64) }, web)
-  const changedScope = await send('PUT', path + '/scope', 'scope', {
+  const scopePreview = await send('POST', path + '/scope/preview', scope, web)
+  const oldPreview = await send('PUT', path + '/scope', { ...scope, previewBasis: 'pv1:' + '0'.repeat(64) }, web)
+  const changedScope = await send('PUT', path + '/scope', {
     ...scope, previewBasis: scopePreview.data.data?.previewBasis,
   }, web)
-  const edit = await send('PATCH', path, 'edit', { baseVersion: 0, body: '安排项目实践' }, web)
-  const later = await send('PATCH', path, 'later', { body: '安排复习实践' })
-  const newScope = await send('PUT', path + '/scope', 'scope-mcp', { ...scope, baseVersion: 3, goalIds: [database] })
+  const edit = await send('PATCH', path, { baseVersion: 0, body: '安排项目实践' }, web)
+  const later = await send('PATCH', path, { body: '安排复习实践' })
+  const newScope = await send('PUT', path + '/scope', { ...scope, baseVersion: 3, goalIds: [database] })
   const pending = newScope.data.data?.pendingChange
-  const appliedScope = pending && await confirm(pending.pendingChangeId, 'scope-review')
-  const disable = await send('POST', path + '/disable', 'disable-mcp', { baseVersion: 4 })
-  const disabledOnReview = disable.data.data?.pendingChange && await confirm(disable.data.data.pendingChange.pendingChangeId, 'disable-review')
-  const enable = await send('POST', path + '/enable', 'enable-mcp', { baseVersion: 5 })
-  const enabledOnReview = enable.data.data?.pendingChange && await confirm(enable.data.data.pendingChange.pendingChangeId, 'enable-review')
+  const appliedScope = pending && await confirm(pending.pendingChangeId)
+  const disable = await send('POST', path + '/disable', { baseVersion: 4 })
+  const disabledOnReview = disable.data.data?.pendingChange && await confirm(disable.data.data.pendingChange.pendingChangeId)
+  const enable = await send('POST', path + '/enable', { baseVersion: 5 })
+  const enabledOnReview = enable.data.data?.pendingChange && await confirm(enable.data.data.pendingChange.pendingChangeId)
   const after = (await read('/rules?date=2026-11-21&goalIds=' + database)).items[0]
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
   const history = db.prepare(`SELECT entity_version AS version, field_name AS field, old_value AS previous, new_value AS current
@@ -128,7 +128,7 @@ test('规则的日期、目标交集、启停状态和字段修订均来自正�
 test('范围清空的规则仅可带新目标恢复，提议不会成为生效版本', async ({ page, service }) => {
   const { send, read, goal, web } = await connect(page, service)
   const target = await goal('新的实践目标')
-  const temporary = await send('POST', '/rules', 'existing', {
+  const temporary = await send('POST', '/rules', {
     body: '每周安排两次实践', goalIds: [target], dateFrom: '2026-11-19', dateTo: '2026-11-30',
   })
   const ruleId = temporary.data.data.rule.ruleId
@@ -141,13 +141,13 @@ test('范围清空的规则仅可带新目标恢复，提议不会成为生效�
   db.exec('COMMIT')
   const pageBefore = (await read('/rules?includeDisabled=true', web)).items[0]
   const planBefore = await read('/rules?date=2026-11-19')
-  const missing = await send('POST', path + '/enable/preview', 'missing', { baseVersion: 1 }, web)
+  const missing = await send('POST', path + '/enable/preview', { baseVersion: 1 }, web)
   const input = { baseVersion: 1, goalIds: [target] }
-  const preview = await send('POST', path + '/enable/preview', 'preview', input, web)
-  const restored = await send('POST', path + '/enable', 'restore', {
+  const preview = await send('POST', path + '/enable/preview', input, web)
+  const restored = await send('POST', path + '/enable', {
     ...input, previewBasis: preview.data.data?.previewBasis,
   }, web)
-  const proposal = await send('PUT', path + '/scope', 'next', {
+  const proposal = await send('PUT', path + '/scope', {
     baseVersion: 2, goalIds: [], dateFrom: null, dateTo: null,
   })
   const planning = (await read('/rules?date=2026-11-19')).items[0]
@@ -169,7 +169,7 @@ test('范围清空的规则仅可带新目标恢复，提议不会成为生效�
 test('规则 operation 区分认证、渠道与重大操作必填字段', async ({ page, service }) => {
   const { send, web } = await connect(page, service)
   const temporary = { body: '只在当日应用', goalIds: [], dateFrom: '2026-11-19', dateTo: '2026-11-19' }
-  const created = await send('POST', '/rules', 'create', temporary)
+  const created = await send('POST', '/rules', temporary)
   const path = '/rules/' + created.data.data.rule.ruleId
   const versioned = { baseVersion: 0 }
   const scope = { ...versioned, goalIds: [], dateFrom: null, dateTo: null }
@@ -180,19 +180,19 @@ test('规则 operation 区分认证、渠道与重大操作必填字段', async 
     ['POST', path + '/enable/preview', versioned], ['POST', path + '/enable', versioned],
   ] as const
   const auth = await Promise.all(calls.map(async ([method, requestPath, data], index) => {
-    const result = await send(method, requestPath, 'bad-' + index, data, { Authorization: 'Bearer invalid' })
+    const result = await send(method, requestPath, data, { Authorization: 'Bearer invalid' })
     return [result.status, result.data.code]
   }))
   const previewMcp = await Promise.all(calls.filter(([, uri]) => uri.endsWith('/preview')).map(async ([method, uri, data], index) => {
-    const result = await send(method, uri, 'mcp-preview-' + index, data)
+    const result = await send(method, uri, data)
     return [result.status, result.data.code]
   }))
   const mixed = await Promise.all([
-    send('PUT', path + '/scope', 'null-preview', { ...scope, previewBasis: null }),
-    send('PUT', path + '/scope', 'no-preview', scope, web),
-    send('POST', path + '/disable', 'null-note', { ...versioned, aiNote: null, previewBasis: 'pv1:' + '0'.repeat(64) }, web),
-    send('GET', '/rules?date=2026-11-19&includeDisabled=false', 'mixed-read'),
-    send('GET', '/rules?goalIds=1', 'missing-date'),
+    send('PUT', path + '/scope', { ...scope, previewBasis: null }),
+    send('PUT', path + '/scope', scope, web),
+    send('POST', path + '/disable', { ...versioned, aiNote: null, previewBasis: 'pv1:' + '0'.repeat(64) }, web),
+    send('GET', '/rules?date=2026-11-19&includeDisabled=false'),
+    send('GET', '/rules?goalIds=1'),
   ])
   expect(JSON.stringify({ auth, previewMcp, mixed: mixed.map(result => [result.status, result.data.code]) }, null, 2))
     .toMatchSnapshot('rule-channels.json')
@@ -203,29 +203,29 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
   const target = await goal('目标原名')
   const targetPath = '/goals/' + target
   const proposalStatuses: number[] = []
-  const create = async (key: string, body: string, goalIds: string[], supersedesPendingChangeId?: string) => {
-    const result = await send('POST', '/rules', key, { body, goalIds, dateFrom: null, dateTo: null, supersedesPendingChangeId })
+  const create = async ( body: string, goalIds: string[], supersedesPendingChangeId?: string) => {
+    const result = await send('POST', '/rules', { body, goalIds, dateFrom: null, dateTo: null, supersedesPendingChangeId })
     proposalStatuses.push(result.status)
     return result.data.data.pendingChange
   }
-  const first = await create('first', '旧提议', [target])
-  const independent = await create('independent', '独立提议', [])
-  const replacement = await create('replacement', '更新后的提议', [target], first.pendingChangeId)
+  const first = await create( '旧提议', [target])
+  const independent = await create( '独立提议', [])
+  const replacement = await create( '更新后的提议', [target], first.pendingChangeId)
   const readProposal = (id: string) => read('/pending-changes/' + id, web)
   const replaced = await readProposal(first.pendingChangeId)
   const before = await read('/app-shell', web)
-  const renamed = await send('PATCH', targetPath, 'rename', { baseVersion: 0, name: '目标新名' }, web)
+  const renamed = await send('PATCH', targetPath, { baseVersion: 0, name: '目标新名' }, web)
   const reference = await readProposal(replacement.pendingChangeId)
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
   const persisted = db.prepare("SELECT json_extract(preview, '$.ruleCreate.scope.goals[0].goal.name') AS name FROM pending_change WHERE id=?")
     .get(replacement.pendingChangeId)
   db.close()
-  const preview = await send('POST', targetPath + '/cancel/preview', 'cancel-preview', { baseVersion: 1 }, web)
-  const cancelled = await send('POST', targetPath + '/cancel', 'cancel', {
+  const preview = await send('POST', targetPath + '/cancel/preview', { baseVersion: 1 }, web)
+  const cancelled = await send('POST', targetPath + '/cancel', {
     baseVersion: 1, previewBasis: preview.data.data?.previewBasis,
   }, web)
   const stale = await readProposal(replacement.pendingChangeId)
-  const invalid = await confirm(replacement.pendingChangeId, 'confirm')
+  const invalid = await confirm(replacement.pendingChangeId)
   const ignored = await readProposal(independent.pendingChangeId)
   const after = await read('/app-shell', web)
   const plan = await read('/rules?date=2026-11-19')
@@ -239,28 +239,25 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
   }, null, 2) + '\n').toMatchSnapshot('rule-proposal-revalidation.json')
 })
 
-test('无键规则提议和审核保留业务历史，旧写入可继续重放', async ({ page, service }) => {
+test('规则提议和审核保留业务历史，正文编辑保存新的操作', async ({ page, service }) => {
   const { send, read, web } = await connect(page, service)
   const input = { body: '先复习原有内容', goalIds: [], dateFrom: null, dateTo: null }
-  const proposed = await send('POST', '/rules', null, input)
+  const proposed = await send('POST', '/rules', input)
   const pending = proposed.data.data.pendingChange
   const pendingPath = '/pending-changes/' + pending.pendingChangeId
   const before = await read(pendingPath)
-  const denied = await send('POST', pendingPath + '/confirm', null)
-  const applied = await send('POST', pendingPath + '/confirm', null, undefined, web)
+  const denied = await send('POST', pendingPath + '/confirm')
+  const applied = await send('POST', pendingPath + '/confirm', undefined, web)
   const rule = (await read('/rules')).items[0]
   const path = '/rules/' + rule.ruleId
   const body = { body: '优先完成当天复习' }
-  const changed = await send('PATCH', path, 'edit-rule', body)
-  const replay = await send('PATCH', path, 'edit-rule', body)
-  const reused = await send('PATCH', path, 'edit-rule', { body: '另一项改动' })
+  const changed = await send('PATCH', path, body)
   const after = await read(pendingPath)
   const current = (await read('/rules')).items[0]
   const history = await read('/history/RULE/' + rule.ruleId)
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
-  const metadata = db.prepare(`SELECT o.channel, count(i.operation_id) AS legacy_rows
-    FROM operation_record o LEFT JOIN idempotency_record i ON o.id = i.operation_id
-    WHERE o.id IN (?, ?) GROUP BY o.channel ORDER BY o.channel`)
+  const metadata = db.prepare(`SELECT channel, operation_type FROM operation_record
+    WHERE id IN (?, ?) ORDER BY channel`)
     .all(after.proposedOperationId, after.resolvedOperationId)
   db.close()
   expect(JSON.stringify({
@@ -269,7 +266,7 @@ test('无键规则提议和审核保留业务历史，旧写入可继续重放',
       item.operationId === after.resolvedOperationId && item.viaPendingChange?.pendingChangeId === after.pendingChangeId),
     approvalTarget: after.target.id === rule.ruleId,
     observed: [rule.body, rule.version, current.body, current.version],
-    old: [changed.status, replay.status, reused.status],
+    editStatus: changed.status,
     metadata,
   }, null, 2)).toMatchSnapshot('rule-approval-keyless.json')
 })

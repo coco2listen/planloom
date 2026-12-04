@@ -37,8 +37,7 @@ test('日计划备注遇到另一端同字段更新时保留本地文字、选�
     await note.fill('正在编辑的本地备注')
     await note.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(2, 5))
     const update = await otherPage.request.patch(service.url + '/api' + path, {
-      headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value),
-        'Idempotency-Key': crypto.randomUUID() },
+      headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) },
       data: { baseVersion: initial.version, note: '另一个窗口已保存的备注' },
     })
     if (!update.ok()) throw new Error(await update.text())

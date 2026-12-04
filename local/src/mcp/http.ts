@@ -114,7 +114,6 @@ export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>>
   path: string;
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
-  headers?: Readonly<Record<string, string>>;
   signal?: AbortSignal;
   responses: Schemas;
   readOnly?: boolean;
@@ -131,7 +130,7 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
     throw new Error("Planloom 请求必须使用本机 API 路径。");
   }
 
-  const headers = new Headers(request.headers);
+  const headers = new Headers();
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Accept", "application/json, application/problem+json");
   if (body !== undefined) {

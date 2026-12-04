@@ -1,7 +1,6 @@
 package com.planloom.goal.service.impl;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
-import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.AuditService;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
@@ -68,7 +67,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -81,7 +79,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class GoalServiceImpl implements GoalService {
-    /** 创建目标的幂等操作标识。 */
+    /** 创建目标的审计操作标识。 */
     private static final String CREATE = "createGoal";
     /** 审计中保存正式标识映射的字段。 */
     private static final String MAPPING_FIELD = "creationMappings";
@@ -107,16 +105,9 @@ public class GoalServiceImpl implements GoalService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public GoalCreatedVO create(CreateGoalDTO input, String key) {
+    public GoalCreatedVO create(CreateGoalDTO input) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        Replay<GoalCreatedVO> replay = audit.replay(key, CREATE, true, input, null,
-            record -> new GoalCreatedVO(detailAt(record.resourceId(), true, today), json.readValue(
-                mapper.creationMappings(record.operationId()), new TypeReference<List<IdMappingVO>>() {})));
-        if (replay != null) {
-            return replay.body();
-        }
-
         long goalId = nextId(input);
         long time = now.toEpochMilli();
         Map<String, IdMappingVO> refs = new LinkedHashMap<>();
@@ -145,7 +136,6 @@ public class GoalServiceImpl implements GoalService {
 
         List<IdMappingVO> mappings = List.copyOf(refs.values());
         audit.initialRevision(operation, "GOAL", goalId, MAPPING_FIELD, mappings);
-        audit.record(key, CREATE, true, input, null, 201, "GOAL", goalId, operation, now);
         return new GoalCreatedVO(detailAt(goalId, true, today), mappings);
     }
 

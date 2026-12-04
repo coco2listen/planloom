@@ -95,10 +95,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void delete(long id, PreviewedActionDTO input, String key) {
-        if (audit.replay(key, OPERATION, false, input, id, ignored -> null) != null) {
-            return;
-        }
+    public void delete(long id, PreviewedActionDTO input) {
         Goal goal = require(id, true);
         if (goal.version() != input.baseVersion()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "目标版本已更新",
@@ -127,7 +124,6 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
         goals.update(Wrappers.<Goal>update().eq("id", id).set("deleted_at", now.toEpochMilli())
             .set("updated_at", now.toEpochMilli()).set("version", goal.version() + 1));
         audit.recordSoftDeletion(operation, TYPE, id, null, now);
-        audit.record(key, OPERATION, false, input, id, 200, TYPE, id, operation, now);
     }
 
     private Impact inspect(Goal goal) {

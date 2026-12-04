@@ -1,19 +1,17 @@
 package com.planloom.dayplan.service;
 
-import com.planloom.audit.service.AuditService.Receipt;
-import com.planloom.audit.service.AuditService.Replay;
+import com.planloom.audit.service.AuditService.OperationResult;
 import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.UpdatePlanItemDTO;
-import com.planloom.dayplan.model.vo.DayPlanReplanReceiptVO;
-import com.planloom.dayplan.model.vo.CreateDayPlanReceiptVO;
+import com.planloom.dayplan.model.vo.DayPlanReplanVO;
+import com.planloom.dayplan.model.vo.CreateDayPlanVO;
 import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
 import com.planloom.dayplan.model.vo.FormalPlanSummaryVO;
-import com.planloom.dayplan.model.vo.PlanItemChangeReceiptVO;
-import com.planloom.dayplan.model.vo.PlanItemWriteResultVO;
+import com.planloom.dayplan.model.vo.PlanItemChangeVO;
 import com.planloom.dayplan.model.vo.PlanVersionPageVO;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,23 +27,11 @@ public interface DayPlanService {
      * 创建下一业务日的正式计划首版。
      *
      * @param date 目标业务日期
-     * @param key 幂等键
      * @param request 已确认的完整计划项
-     * @return 正式首版的回执
+     * @return 新建的正式首版结果
      * @throws com.planloom.common.exception.BusinessException 日期、作息或排程不合法，或正式计划已存在
      */
-    public Replay<CreateDayPlanReceiptVO> createDayPlan(LocalDate date, String key, CreateDayPlanDTO request);
-
-    /**
-     * 按原写入请求核实正式首版创建。
-     *
-     * @param date 原业务日期
-     * @param key 原幂等键
-     * @param request 原请求体
-     * @return 已提交的回执，或未提交时的空值
-     * @throws com.planloom.common.exception.BusinessException 幂等键已用于其他请求
-     */
-    public Replay<CreateDayPlanReceiptVO> readCreateDayPlanResult(LocalDate date, String key, CreateDayPlanDTO request);
+    public CreateDayPlanVO createDayPlan(LocalDate date, CreateDayPlanDTO request);
 
     /**
      * 读取同一业务日期的作息、正式计划和执行情况。
@@ -93,7 +79,7 @@ public interface DayPlanService {
      * @return 当前项，已移出时为 {@code null}
      * @throws com.planloom.common.exception.BusinessException 计划项标识不存在或没有对应正式计划时
      */
-    public DayPlanItemVO itemForMcpReceipt(long id, Instant now);
+    public DayPlanItemVO itemForMcpWrite(long id, Instant now);
 
     /**
      * 按版本号倒序读取相邻版本差异和完整计划快照。
@@ -110,107 +96,48 @@ public interface DayPlanService {
      * 新增正式计划项、初始化执行层并保存新的计划版本。
      *
      * @param date 目标业务日期
-     * @param key 客户端提交的幂等键
      * @param request 计划基准版本、新计划项类型、活动标签和时段
-     * @return 含状态码和新增计划项的幂等结果
+     * @return 新增计划项
      * @throws com.planloom.common.exception.BusinessException 计划不存在、已冻结、基准版本不存在或计划项数据无效时
      */
-    public Replay<DayPlanItemVO> createPlanItem(LocalDate date, String key, CreatePlanItemDTO request);
+    public DayPlanItemVO createPlanItem(LocalDate date, CreatePlanItemDTO request);
 
     /**
      * 向下一个业务日期的正式计划提交单项变更。
      *
      * @param date 目标业务日期
-     * @param key 请求的幂等键
      * @param request 计划项的排入、移动或移出
-     * @return 原始操作标识及正式计划项回执
+     * @return 操作标识及正式计划项
      */
-    public Receipt<PlanItemChangeReceiptVO> applyPlanItemChange(LocalDate date, String key, PlanItemChangeDTO request);
-
-    /**
-     * 核实原幂等请求是否已经提交并读回原版本。
-     *
-     * @param date 原请求的业务日期
-     * @param key 原请求的幂等键
-     * @param request 原请求的计划项变更
-     * @return 已提交回执，尚未提交时为 {@code null}
-     */
-    public Receipt<PlanItemChangeReceiptVO> readPlanItemChangeResult(
-        LocalDate date, String key, PlanItemChangeDTO request);
+    public OperationResult<PlanItemChangeVO> applyPlanItemChange(LocalDate date, PlanItemChangeDTO request);
 
     /**
      * 在一次写事务中提交用户确认的明天整天重排。
      *
      * @param date 目标业务日期
-     * @param key 幂等键
      * @param request 已确认的新增、移动和移出
-     * @return 原始提交回执
+     * @return 变更结果
      */
-    public Receipt<DayPlanReplanReceiptVO> applyDayPlanReplan(LocalDate date, String key, DayPlanReplanDTO request);
-
-    /**
-     * 核实整天重排是否已经提交。
-     *
-     * @param date 原目标业务日期
-     * @param key 原幂等键
-     * @param request 原变更列表
-     * @return 原始回执，尚未提交时为空
-     */
-    public Receipt<DayPlanReplanReceiptVO> readDayPlanReplanResult(LocalDate date, String key,
-        DayPlanReplanDTO request);
+    public OperationResult<DayPlanReplanVO> applyDayPlanReplan(LocalDate date, DayPlanReplanDTO request);
 
     /**
      * 根据最新正式计划修改计划项时段，实际修改时保存新版本。
      *
      * @param item 计划项标识
-     * @param key 客户端提交的幂等键
      * @param request 新时段及可选的旧客户端基准版本
-     * @return 含状态码和计划项的幂等结果
+     * @return 更新后的计划项
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、时段已锁定或无效时
      */
-    public Replay<DayPlanItemVO> updatePlanItem(long item, String key, UpdatePlanItemDTO request);
+    public DayPlanItemVO updatePlanItem(long item, UpdatePlanItemDTO request);
 
     /**
      * 从正式计划移除计划项并保存新版本，保留已有历史与执行记录。
      *
      * @param item 计划项标识
      * @param base 计划层基准版本
-     * @param key 客户端提交的幂等键
-     * @return 含状态码和正式计划概要的幂等结果
+     * @return 更新后的正式计划概要
      * @throws com.planloom.common.exception.BusinessException 计划项不存在、计划已冻结、版本冲突或该项已有有效执行事实时
      */
-    public Replay<FormalPlanSummaryVO> deletePlanItem(long item, long base, String key);
+    public FormalPlanSummaryVO deletePlanItem(long item, long base);
 
-    /**
-     * 按原请求核实新增正式计划项。
-     *
-     * @param date 原请求指定的业务日期
-     * @param key 原请求的幂等键
-     * @param request 原计划项内容与基准版本
-     * @return 已提交的计划项标识，仅在幂等键无记录时为空
-     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
-     */
-    public PlanItemWriteResultVO readCreatePlanItemResult(LocalDate date, String key, CreatePlanItemDTO request);
-
-    /**
-     * 按原请求核实正式计划项的时段调整。
-     *
-     * @param item 原请求的计划项标识
-     * @param key 原请求的幂等键
-     * @param request 原时段内容与基准版本
-     * @return 已提交的计划项标识，仅在幂等键无记录时为空
-     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
-     */
-    public PlanItemWriteResultVO readUpdatePlanItemResult(long item, String key, UpdatePlanItemDTO request);
-
-    /**
-     * 按原请求核实正式计划项移除。
-     *
-     * @param item 原请求移除的计划项标识
-     * @param base 原请求的计划基准版本
-     * @param key 原请求的幂等键
-     * @return 已确认移除的计划项标识，仅在幂等键无记录时为空
-     * @throws com.planloom.common.exception.BusinessException 该键已有记录但渠道、目标或请求指纹不匹配时
-     */
-    public PlanItemWriteResultVO readDeletePlanItemResult(long item, long base, String key);
 }

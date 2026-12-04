@@ -27,7 +27,7 @@ test('同时应用状态、归档、优先级与截止草稿，独立移除条�
   ];
   for (const [index, goal] of goals.entries()) {
     const response = await request.post(service.url + '/api/goals', {
-      headers: { ...bearer, 'Idempotency-Key': 'goal-filter-' + index }, data: goal,
+      headers: bearer, data: goal,
     });
     if (!response.ok()) throw new Error(await response.text());
   }
@@ -107,10 +107,9 @@ test.describe('目标卡片的新版排版', () => {
     const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN');
     if (!csrf) throw new Error('缺少执行记录所需的 CSRF Cookie');
     const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) };
-    let sequence = 0;
     async function write(method: 'POST' | 'PATCH', path: string, data: object, headers: Record<string, string> = bearer): Promise<{ data: unknown }> {
       const response = await page.request.fetch(service.url + '/api/' + path, {
-        method, headers: { ...headers, 'Idempotency-Key': 'goal-board-' + sequence++ }, data,
+        method, headers, data,
       });
       if (!response.ok()) throw new Error(await response.text());
       return response.json();

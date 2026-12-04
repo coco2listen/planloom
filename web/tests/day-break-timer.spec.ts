@@ -203,6 +203,54 @@ test('刷新加载期间到点，页面恢复后只提醒一次', async ({ page,
   expect([await idle.innerText(), ...chimes].join(' · ') + '\n').toMatchSnapshot('day-break-reload-due.txt');
 });
 
+test('提示音响应丢失后重建 Worker，旧标签页不重复播放且下一轮仍提示', async ({ page, context, service }) => {
+  const requests: string[] = [];
+  await context.route('**' + chimePath, async route => {
+    requests.push(route.request().method() + (route.request().headers()['idempotency-key'] ? '（带旧头）' : ''));
+    await route.abort('failed');
+  });
+  const zero = Date.parse('2026-11-19T04:00:00Z');
+  const day = service.url + '/day/2026-11-19';
+  const idle = { name: '休息 10 分钟', exact: true };
+  const active = { name: '剩余 10:00', exact: true };
+  const tabs = await context.newPage();
+  await context.clock.setFixedTime(zero);
+  await Promise.all([page.goto(day), tabs.goto(day)]);
+  const cdp = await context.newCDPSession(page);
+  const workerTargets = async () => (await cdp.send('Target.getTargets')).targetInfos
+    .filter(target => target.type === 'shared_worker' && target.url.startsWith(service.url));
+  await page.getByRole('button', idle).click();
+  await tabs.getByRole('button', active).waitFor();
+  const previous = await tabs.evaluate(() => sessionStorage.getItem('planloom.break-timer'));
+  const [original] = await workerTargets();
+  await Promise.all([
+    context.waitForEvent('requestfailed', request => request.url().endsWith(chimePath)),
+    context.clock.setFixedTime(zero + 600_000),
+  ]);
+  await page.getByRole('button', idle).waitFor();
+  await tabs.getByRole('button', idle).waitFor();
+  if (!original || !previous) throw new Error('休息轮次或初始 Worker 未就绪');
+  await cdp.send('Target.closeTarget', { targetId: original.targetId });
+  // 还原未收到广播的标签页在同一轮次留下的会话状态。
+  await tabs.evaluate(saved => sessionStorage.setItem('planloom.break-timer', saved), previous);
+  await tabs.reload();
+  await tabs.getByRole('button', idle).and(tabs.locator(':enabled')).waitFor();
+  await page.reload();
+  await page.getByRole('button', idle).and(page.locator(':enabled')).waitFor();
+  const [replacement] = await workerTargets();
+  const afterReload = [...requests];
+
+  await tabs.getByRole('button', idle).click();
+  await page.getByRole('button', active).waitFor();
+  await Promise.all([
+    context.waitForEvent('requestfailed', request => request.url().endsWith(chimePath)),
+    context.clock.setFixedTime(zero + 1_200_000),
+  ]);
+  await tabs.getByRole('button', idle).waitFor();
+  expect(JSON.stringify({ rebuilt: !!replacement && original.targetId !== replacement.targetId, afterReload, requests }, null, 2) + '\n')
+    .toMatchSnapshot('day-break-worker-rebuild.json');
+});
+
 test('计划外活动也须暂停确认，过期确认不会暂停另一条活动', async ({ page, context, service }) => {
   await observeChimes(context);
   const { data } = await goalTestSession(page, service);
