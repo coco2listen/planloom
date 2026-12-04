@@ -4,9 +4,10 @@
     "message": "请输入任务名称。",
     "name": " "
   },
-  "hidden": "已新建独立任务，不在当前筛选结果中",
+  "dialogOverflow": 0,
+  "hidden": "已新建任务，不在当前筛选结果中",
   "visible": {
-    "status": "已新建独立任务",
+    "status": "已新建任务",
     "actions": 0,
     "highlighted": "true",
     "focus": true

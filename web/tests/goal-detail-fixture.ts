@@ -157,8 +157,7 @@ export async function seedGoalDetailBoard(page: Page, service: GoalTestService, 
 
 }
 
-export async function withGoalMcp<T>(home: string,
-  action: (call: (name: string, args: Record<string, unknown>) => Promise<Record<string, any>>) => Promise<T>) {
+export async function withGoalMcpClient<T>(home: string, action: (client: Client) => Promise<T>) {
   const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
   try {
     await client.connect(new StdioClientTransport({
@@ -166,12 +165,17 @@ export async function withGoalMcp<T>(home: string,
       args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
       env: { PLANLOOM_HOME: home },
     }))
-    return await action(async (name, args) => {
-      const result = await client.callTool({ name, arguments: args })
-      if (result.isError || !result.structuredContent) throw new Error(JSON.stringify(result))
-      return result.structuredContent
-    })
+    return await action(client)
   } finally {
     await client.close()
   }
+}
+
+export async function withGoalMcp<T>(home: string,
+  action: (call: (name: string, args: Record<string, unknown>) => Promise<Record<string, any>>) => Promise<T>) {
+  return withGoalMcpClient(home, client => action(async (name, args) => {
+    const result = await client.callTool({ name, arguments: args })
+    if (result.isError || !result.structuredContent) throw new Error(JSON.stringify(result))
+    return result.structuredContent
+  }))
 }

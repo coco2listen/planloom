@@ -56,7 +56,7 @@ const newTask = z.strictObject({
   parentTaskId: id.optional(),
   dependencies: z.array(newGoalTaskDependency(clientRef)).optional(),
   attribution: z.strictObject({ phaseRef: clientRef.optional(), milestoneRef: clientRef.optional() }).optional()
-    .describe("For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution."),
+    .describe("Required for a root task. Send an empty object for attribution to the new goal, or include a phase or milestone reference. Omit for a child task, which inherits its root attribution."),
 }).refine(({ parentRef, parentTaskId, attribution }) =>
   !(parentRef && parentTaskId) && !(attribution && (parentRef || parentTaskId)),
   "Use at most one parent reference. Only root tasks can carry an attribution.");

@@ -12,7 +12,7 @@ import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.task.model.dto.AttributionCorrectionScopeDTO;
 import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
-import com.planloom.task.model.dto.CreateIndependentTaskDTO;
+import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
@@ -100,7 +100,7 @@ public class TaskController {
      */
     @McpTool(value = "create_task", mcpOnly = true)
     @Operation(summary = "创建任务",
-        description = "MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.")
+        description = "MCP only. Creates a task with attributes and optional dependencies. A root task requires at least one goal attribution. A subtask inherits attributions from its root task. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.")
     @PostMapping("/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createTask(
@@ -111,22 +111,22 @@ public class TaskController {
     }
 
     /**
-     * 从 Web 创建独立任务。
+     * 从 Web 创建根任务。
      *
      * @param key 幂等键
-     * @param request 独立任务字段
+     * @param request 根任务字段
      * @return 已创建任务
      * @throws BusinessException 活动标签不可用或幂等键重复时
      */
-    @Operation(summary = "新建独立任务",
-        description = "Web only (05 Q7; ticket 15 Q30 split). A retry with the same Idempotency-Key never creates twice.")
-    @PostMapping("/tasks/independent")
+    @Operation(summary = "新建根任务",
+        description = "Web only. Creates a root task with one or more goal attributions. A retry with the same Idempotency-Key never creates twice.")
+    @PostMapping("/tasks/root")
     @ResponseStatus(HttpStatus.CREATED)
-    public Result<TaskVO> createIndependentTask(
+    public Result<TaskVO> createRootTask(
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
-        @Valid @RequestBody CreateIndependentTaskDTO request) {
+        @Valid @RequestBody CreateRootTaskDTO request) {
 
-        return Result.success(tasks.createIndependent(request, key));
+        return Result.success(tasks.createRoot(request, key));
     }
 
     /**
@@ -212,7 +212,7 @@ public class TaskController {
      */
     @McpTool(value = "update_task", mcpOnly = true)
     @Operation(summary = "修改任务（属性、父子与依赖）",
-        description = "MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically.")
+        description = "MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent. The destination tree must have an attributed root. Attribution periods are updated atomically. A subtask cannot be detached into a root without attributions.")
     @PatchMapping("/tasks/{taskId}")
     public ResponseEntity<Result<TaskVO>> updateTask(
         @PathVariable String taskId,
@@ -257,7 +257,7 @@ public class TaskController {
      */
     @McpTool(value = "update_task_attributions", mcpOnly = true)
     @Operation(summary = "修改任务当前归属",
-        description = "MCP only. Root tasks only; closes and opens attribution periods; historical investment is unchanged (05 Q9).")
+        description = "MCP only. Replaces the full set of current root task attributions. Retain at least one goal. Closes and opens attribution periods and preserves historical investment.")
     @PutMapping("/tasks/{taskId}/attributions")
     public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
