@@ -134,7 +134,8 @@ async function install(release: string, javaPath: string, codex?: string, claude
   try {
     const config = join(app, 'config.json');
     const hasConfig = lstatSync(config, { throwIfNoEntry: false });
-    const port = hasConfig ? JSON.parse(readFileSync(config, 'utf8')).port : 18080;
+    const defaultPort = Number(process.env.PLANLOOM_RELEASE_PORT ?? 18080);
+    const port = hasConfig ? JSON.parse(readFileSync(config, 'utf8')).port : defaultPort;
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       fail('INVALID_CONFIG', '应用配置的监听端口无效。');
     }

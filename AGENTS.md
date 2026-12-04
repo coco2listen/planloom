@@ -43,3 +43,13 @@ Mandatory and non-negotiable (`docs/adr/0012-result-wrapper-and-api-model-naming
 - Write every test as an Expect Test. Capture deterministic, observable output and compare it with a version-controlled expectation, such as an inline snapshot, a snapshot file, or a reference image. Inspect baseline changes before accepting them.
 - Explicit per-value and predicate assertions are prohibited, including when written with `expect(...)`. This rule also covers the browser layout check in ADR 0010. Snapshot the horizontal overflow measurement with an expected value of `0`.
 - Redundant tests are prohibited. Each test must cover a distinct behavior or failure mode. Skip duplicate cases and tests that only restate implementation details or increase coverage counts.
+
+## CI and release runners
+
+- Run `dev` PR verification on the `planloom-macos` runner. Run `main` release verification only on the dedicated `planloomci` candidate runner with the `planloom-release`, `planloom-visual-macos`, and exact `planloom-candidate-<sha>` labels.
+- The release runner is on demand. Never install a LaunchAgent or daemon, enable autostart, or leave it running after the candidate's two jobs finish.
+- Read the candidate label from the queued `macOS 完整视觉与仓库验证` job. Never guess the SHA or reuse a label after `dev` or `main` moves.
+- Run `.github/scripts/reset-release-user.sh` only as `planloomci`; it refuses root, `silas`, symlinked paths, and unknown targets. Never bypass its guards or clean personal account data.
+- Keep the release install smoke on port 18089. Do not point it at 18080 or require the personal Planloom instance to stop.
+- Preserve the `verify-visual` trigger, visual snapshots, and both release checks. Do not weaken tests or merge `dev` into `main` unless both checks pass.
+- Do not grant `planloomci` admin or sudo, copy personal credentials, forward SSH agents, or expose OrbStack/Docker sockets. See `docs/engineering/ci-runner.md` for operations.
