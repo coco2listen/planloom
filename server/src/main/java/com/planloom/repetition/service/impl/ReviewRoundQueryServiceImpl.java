@@ -51,7 +51,8 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
     @Override
     public DueReviewRoundListVO dueRounds(LocalDate date) {
         List<ReviewSequence> candidates = sequences.selectList(Wrappers.<ReviewSequence>query()
-            .eq("status", ReviewSequenceStatus.ACTIVE.name()).le("base_business_date", date).orderByAsc("id"));
+            .eq("status", ReviewSequenceStatus.ACTIVE.name())
+            .apply("COALESCE(learning_business_date, base_business_date) <= {0}", date.toString()).orderByAsc("id"));
         if (candidates.isEmpty()) {
             return new DueReviewRoundListVO(List.of(), 0);
         }
@@ -107,7 +108,8 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
                     LocalDate due = round.dueDate();
                     LocalDate display = due == null ? historicalDueDate(round, history) : due;
                     ReviewRefVO ref =
-                        display == null ? null : new ReviewRefVO(Long.toString(row.id()), round.round(), display);
+                        display == null ? null
+                            : new ReviewRefVO(Long.toString(row.id()), round.round(), display, row.learningTopic());
                     boolean activeCurrent = active && due != null && round.passBusinessDate() == null;
                     boolean currentAndDue = activeCurrent && !due.isAfter(date);
                     result.put(key, new PlanningRoundFacts(ref, row.taskId(), currentAndDue,

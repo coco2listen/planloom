@@ -16,8 +16,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public record ReviewSequence(
     @TableId(type = IdType.INPUT) long id, long taskId, ReviewSequenceStatus status, LocalDate baseBusinessDate,
-    String intervalDays, String learningTopic, String learningContent, boolean manuallyEnded,
+    LocalDate learningBusinessDate, String intervalDays, String learningTopic, String learningContent,
+    boolean manuallyEnded,
     long version, long createdAt, long updatedAt) {
+
+    /** 显式学习事实优先，旧序列继续沿用正式完成确认的业务日期。 */
+    public LocalDate reviewBaseDate() {
+        return learningBusinessDate == null ? baseBusinessDate : learningBusinessDate;
+    }
 
     /** 按轮次读取已保存的间隔。 */
     public List<Integer> intervals() {

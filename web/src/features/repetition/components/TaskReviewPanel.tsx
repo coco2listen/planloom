@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Feedback } from '../../../components/common/Feedback';
+import { Button } from '../../../components/ui/button';
+import { Field, FieldGroup, FieldLabel } from '../../../components/ui/field';
 import { Input } from '../../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { getSchedulePage, schedulePageQueryKey } from '../../schedule/api/schedule';
-import { transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
+import { appendReviewRound, endReviewSequence, transitionReviewSequence, updateReviewIntervals, type ReviewInterval } from '../api/review-sequences';
 import type { ReviewSequence } from '../types/repetition';
 import { reviewRoundAnchor } from './ReviewRoundDetails';
 import './task-review.css';
@@ -83,21 +85,20 @@ function SequenceCard({ sequence, taskName, refresh }: {
   const current = sequence.rounds.find(round => !round.passBusinessDate);
   const [submitting, setSubmitting] = useState(false);
   const [edit, setEdit] = useState<ReviewSequence>();
+  const [appending, setAppending] = useState(false);
   const [error, setError] = useState<unknown>();
   const active = useRef(false);
   const intervalTrigger = useRef<HTMLButtonElement>(null);
   const key = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
 
-  async function write(action: 'pause' | 'resume' | 'intervals', baseVersion: number, intervals: ReviewInterval[] = []) {
+  async function write(save: () => Promise<unknown>) {
     if (disconnected || active.current) return;
     active.current = true;
     setSubmitting(true);
     setError(undefined);
     try {
-      const headers = key.headers({ action, baseVersion, intervals }).headers;
-      if (action === 'intervals') await updateReviewIntervals(sequence.reviewSequenceId, baseVersion, intervals, headers);
-      else await transitionReviewSequence(sequence.reviewSequenceId, action, baseVersion, headers);
+      await save();
       key.clear();
       setEdit(undefined);
     } catch (failure) {
@@ -109,12 +110,28 @@ function SequenceCard({ sequence, taskName, refresh }: {
     }
   }
 
+  const sequenceId = sequence.reviewSequenceId;
+  const adjusting = actions.includes('ADJUST_INTERVALS');
+  const canAppend = actions.includes('APPEND_ROUND');
+  const canEnd = actions.includes('END');
+
+  function transition(action: 'pause' | 'resume') {
+    const baseVersion = sequence.version;
+    return write(() => transitionReviewSequence(sequenceId, action, baseVersion,
+      key.headers({ action, baseVersion }).headers));
+  }
+
+  function saveIntervals(baseVersion: number, intervals: ReviewInterval[]) {
+    return write(() => updateReviewIntervals(sequenceId, baseVersion, intervals,
+      key.headers({ action: 'intervals', baseVersion, intervals }).headers));
+  }
+
   return <section className="task-review-sequence">
     <div className="task-review-sequence-head">
       <h3>{sequence.learningCompletion?.topic ?? (sequence.learningCompletion ? '整项学习' : '复习序列')}</h3>
       <p className="muted">{shortDate(sequence.baseBusinessDate)}{sequence.learningCompletion ? '学完' : '开始'} · {statuses[sequence.status]}</p>
-      {sequence.learningCompletion && <p>{sequence.learningCompletion.content}</p>}
     </div>
+    {sequence.learningCompletion && <p className="task-review-learning-content">{sequence.learningCompletion.content}</p>}
     <ol>{sequence.rounds.map(round => <li key={round.round}
       id={reviewRoundAnchor({ reviewSequenceId: sequence.reviewSequenceId, round: round.round })} tabIndex={-1}>
       <strong>第 {round.round} 轮</strong>
@@ -124,37 +141,50 @@ function SequenceCard({ sequence, taskName, refresh }: {
         {round.overdueDays && ` · 逾期 ${round.overdueDays} 天`}</span>
       {round.passBusinessDate
         ? <span>{shortDate(round.passBusinessDate)} 达标</span>
-        : current?.round === round.round && sequence.status !== 'VOIDED'
+        : current?.round === round.round && (sequence.status === 'ACTIVE' || sequence.status === 'PAUSED')
           ? <span>{sequence.status === 'PAUSED' ? '未达标' : '待确认达标'}</span>
           : null}
     </li>)}</ol>
     {!edit && error != null && <Feedback error={error} />}
     {actions.length > 0 && <div className="task-review-actions">
-      {actions.includes('ADJUST_INTERVALS') && <Popover open={Boolean(edit)} onOpenChange={next => {
+      {(adjusting || canAppend) && <Popover open={Boolean(edit)} onOpenChange={next => {
         if (!active.current) {
           setEdit(next ? sequence : undefined);
+          setAppending(!adjusting);
           setError(undefined);
         }
       }}>
         <PopoverTrigger asChild><button ref={intervalTrigger} type="button" className="task-detail-edit" disabled={submitting}>
-          调整剩余间隔
+          {adjusting ? '调整剩余间隔' : '追加一轮'}
         </button></PopoverTrigger>
-        {edit && <PopoverContent align="end" className="task-review-editor" aria-label="调整剩余复习间隔"
+        {edit && <PopoverContent align="end" className="task-review-editor"
+          aria-label={appending ? '追加复习轮次' : '调整剩余复习间隔'}
           onCloseAutoFocus={event => {
             if (document.activeElement === document.body) {
               event.preventDefault();
               intervalTrigger.current?.focus({ preventScroll: true });
             }
           }}>
-          <IntervalForm sequence={edit} taskName={taskName} error={error} submitting={submitting}
+          {appending ? <AppendRoundForm round={edit.rounds.length + 1} error={error} submitting={submitting}
             close={() => { setEdit(undefined); setError(undefined); }}
-            save={intervals => void write('intervals', edit.version, intervals)} />
+            save={days => void write(() => appendReviewRound(sequenceId, edit.version, days))} />
+            : <>
+              <IntervalForm sequence={edit} taskName={taskName} error={error} submitting={submitting}
+                close={() => { setEdit(undefined); setError(undefined); }}
+                save={intervals => void saveIntervals(edit.version, intervals)} />
+              <div className="task-review-actions">
+                {canAppend && <Button type="button" variant="ghost" disabled={disconnected || submitting}
+                  onClick={() => { setAppending(true); setError(undefined); }}>追加一轮</Button>}
+                {canEnd && <Button type="button" variant="outline" disabled={disconnected || submitting}
+                  onClick={() => void write(() => endReviewSequence(sequenceId, edit.version))}>结束复习</Button>}
+              </div>
+            </>}
         </PopoverContent>}
       </Popover>}
       {actions.includes('PAUSE') && <button type="button" className="button" disabled={disconnected || submitting}
-        onClick={() => void write('pause', sequence.version)}>暂停复习</button>}
+        onClick={() => void transition('pause')}>暂停复习</button>}
       {actions.includes('RESUME') && <button type="button" className="button-secondary" disabled={disconnected || submitting}
-        onClick={() => void write('resume', sequence.version)}>恢复复习</button>}
+        onClick={() => void transition('resume')}>恢复复习</button>}
     </div>}
   </section>;
 }
@@ -185,7 +215,7 @@ function IntervalForm({ sequence, taskName, error, submitting, close, save }: {
       && ` · 第 ${latest.round} 轮已于 ${shortDate(latest.passBusinessDate)} 达标，间隔 ${latest.intervalDays} 天不再修改`}</p>
     {remaining.map(round => <label className="task-review-editor-row" key={round.round}>
       <span>第 {round.round} 轮</span>
-      <Input type="number" min="1" max="2147483647" step="1" required disabled={submitting}
+      <Input type="number" min="0" max="2147483647" step="1" required disabled={submitting}
         aria-label={`第 ${round.round} 轮（天）`} value={values[round.round] ?? String(round.intervalDays)}
         onChange={event => setValues({ ...values, [round.round]: event.target.value })} />
       <span>天</span>
@@ -199,6 +229,36 @@ function IntervalForm({ sequence, taskName, error, submitting, close, save }: {
       <button type="submit" className="button-primary" disabled={disconnected || submitting || !changed.length}>
         {submitting ? '保存中…' : '保存间隔'}
       </button>
+    </div>
+  </form>;
+}
+
+function AppendRoundForm({ round, error, submitting, close, save }: {
+  round: number;
+  error: unknown;
+  submitting: boolean;
+  close: () => void;
+  save: (days: number) => void;
+}) {
+  const id = useId();
+  const [days, setDays] = useState('');
+  const disconnected = useServiceUnavailable();
+  return <form className="task-review-editor-form" onSubmit={event => {
+    event.preventDefault();
+    save(Number(days));
+  }}>
+    <FieldGroup>
+      <Field data-disabled={submitting}>
+        <FieldLabel htmlFor={id}>新增轮次间隔（天）</FieldLabel>
+        <Input id={id} type="number" min="0" max="2147483647" step="1" required disabled={submitting}
+          value={days} onChange={event => setDays(event.target.value)} />
+      </Field>
+    </FieldGroup>
+    <p className="muted">第 {round} 轮从上一轮实际完成的业务日期起算。</p>
+    <Feedback error={error} />
+    <div className="task-review-actions">
+      <Button type="button" variant="outline" disabled={submitting} onClick={close}>取消</Button>
+      <Button type="submit" disabled={disconnected || submitting || days === ''}>保存轮次</Button>
     </div>
   </form>;
 }

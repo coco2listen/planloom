@@ -23,7 +23,7 @@ const activityTag = z.looseObject({
   colorKey: text.nullable(), builtinCode: text.nullable(),
 });
 const freeSlot = z.looseObject({ ...timestampRange, activityTag: activityTag.nullable() });
-const review = z.strictObject({ reviewSequenceId: id, round: z.int().min(1).max(5) });
+const review = z.strictObject({ reviewSequenceId: id, round: z.int32().positive() });
 const disposition = z.strictObject({ kind: dispositionKind, notBeforeDate: date.nullable().optional() });
 const localTime = z.strictObject({
   local: text.regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/),

@@ -57,8 +57,6 @@ public class ReviewPassServiceImpl implements ReviewPassService {
     private static final String UNDO = "undoReviewPass";
     /** 审计中的序列资源类型。 */
     private static final String SEQUENCE = "REVIEW_SEQUENCE";
-    /** 序列包含的轮次数。 */
-    private static final int LAST_ROUND = 5;
 
     private final ReviewSequenceMapper sequences;
     private final ReviewPassMapper passes;
@@ -113,7 +111,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             insertPass(pass);
             long version = sequence.version() + 1;
             ReviewSequenceStatus status =
-                round == LAST_ROUND ? ReviewSequenceStatus.ENDED : ReviewSequenceStatus.ACTIVE;
+                round == rounds.size() ? ReviewSequenceStatus.ENDED : ReviewSequenceStatus.ACTIVE;
             sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
                 .set("status", status.name()).set("updated_at", now.toEpochMilli()));
             if (status == ReviewSequenceStatus.ENDED) {
@@ -155,7 +153,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             passes.update(Wrappers.<ReviewPass>update().eq("id", pass.getId())
                 .set("revoked_at", now.toEpochMilli()).set("revoked_operation_id", operation));
             long version = sequence.version() + 1;
-            ReviewSequenceStatus status = sequence.status() == ReviewSequenceStatus.ENDED
+            ReviewSequenceStatus status = sequence.status() == ReviewSequenceStatus.ENDED && !sequence.manuallyEnded()
                 ? ReviewSequenceStatus.ACTIVE : sequence.status();
             sequences.update(Wrappers.<ReviewSequence>update().eq("id", sequenceId).set("version", version)
                 .set("status", status.name()).set("updated_at", now.toEpochMilli()));

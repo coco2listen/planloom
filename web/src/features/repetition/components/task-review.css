@@ -42,3 +42,8 @@
 @media (max-width: 380px) {
   .task-review-sequence li { grid-template-columns: max-content minmax(0, 1fr); padding-block: 4px; }
 }
+
+.task-review-sequence-head h3 { display: block; min-width: 0; overflow-wrap: anywhere; }
+.task-review-learning-content { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); }
+.task-review-editor { max-height: var(--radix-popover-content-available-height); overflow-y: auto; }
+.task-review-editor-form { display: grid; gap: 12px; }

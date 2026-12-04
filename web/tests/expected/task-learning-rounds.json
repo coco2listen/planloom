@@ -1,0 +1,58 @@
+{
+  "moved": [
+    "2026-11-16",
+    1,
+    "2026-11-19",
+    0
+  ],
+  "actual": [
+    "2026-11-20",
+    "2026-11-21"
+  ],
+  "completion": [
+    false,
+    "COMPLETED",
+    false
+  ],
+  "afterComplete": [
+    [
+      "持久化",
+      "2026-11-16",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      "2026-11-20",
+      null
+    ]
+  ],
+  "naturallyEnded": "ENDED",
+  "formalMcp": {
+    "due": [
+      [
+        "持久化",
+        6,
+        "2026-11-23"
+      ]
+    ],
+    "saved": "APPLIED"
+  },
+  "formalWeb": [
+    "Redis 学习 · 持久化",
+    "持久化",
+    6,
+    "2026-11-23"
+  ],
+  "appendedPass": [
+    "ENDED",
+    "2026-11-23"
+  ],
+  "ended": [
+    "ENDED",
+    7,
+    "ENDED",
+    "2026-11-21",
+    0
+  ],
+  "overflow": 0
+}

@@ -111,6 +111,12 @@ public enum HistoryField {
     ROUND_4_DAYS("round4Days", FieldValueType.INTEGER),
     /** 对应 round5Days 修订。 */
     ROUND_5_DAYS("round5Days", FieldValueType.INTEGER),
+    /** 用户实际学完的主题。 */
+    LEARNING_TOPIC("learningTopic", FieldValueType.TEXT),
+    /** 用户提供的学习内容。 */
+    LEARNING_CONTENT("learningContent", FieldValueType.TEXT),
+    /** 当前序列的总轮次。 */
+    REVIEW_ROUND_COUNT("reviewRoundCount", FieldValueType.INTEGER),
     /** 对应 reviewPass 修订。 */
     REVIEW_PASS("reviewPass", FieldValueType.REVIEW_PASS),
     /** 对应 focusMinutes 修订。 */

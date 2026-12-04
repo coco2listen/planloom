@@ -51,7 +51,7 @@ test('到期复习轮次按原任务与完整归属路径判定，Web 和 MCP �
     db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE')
     db.prepare("UPDATE task SET status = 'PAUSED' WHERE id = ?").run(parent)
     db.prepare("UPDATE review_sequence SET status = 'PAUSED' WHERE task_id = ?").run(pausedSequence)
-    db.prepare("UPDATE review_sequence SET interval_days_1 = 3 WHERE task_id = ?").run(independent)
+    db.prepare(`UPDATE review_sequence SET interval_days = json_set(interval_days, '$[0]', 3) WHERE task_id = ?`).run(independent)
     db.prepare('INSERT INTO task_dependency (task_id, depends_on_task_id, created_at) VALUES (?, ?, 0)')
       .run(noDependencyCheck, predecessor)
     for (const [taskId, milestoneId, phase, status] of [

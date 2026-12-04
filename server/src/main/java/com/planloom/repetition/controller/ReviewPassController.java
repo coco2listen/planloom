@@ -13,7 +13,6 @@ import com.planloom.repetition.service.ReviewPassService;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -56,7 +55,7 @@ public class ReviewPassController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
-        @PathVariable @Min(1) @Max(5) int round,
+        @PathVariable @Min(1) int round,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
@@ -77,7 +76,7 @@ public class ReviewPassController {
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/result")
     public Result<ExecutionWriteResultVO> readConfirmReviewPassResult(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
-        @PathVariable @Min(1) @Max(5) int round,
+        @PathVariable @Min(1) int round,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
@@ -100,7 +99,7 @@ public class ReviewPassController {
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/undo")
     public Result<ReviewSequenceVO> undoReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
-        @PathVariable @Min(1) @Max(5) int round,
+        @PathVariable @Min(1) int round,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 

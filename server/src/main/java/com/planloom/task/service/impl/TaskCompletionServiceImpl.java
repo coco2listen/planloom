@@ -211,7 +211,8 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     private Undo prepareUndo(Task task, LocalDate today) {
         ReviewSequenceVO sequence = repetition.sequences(task.id(), today, false).stream()
-            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED && row.learningCompletion() == null).findFirst().orElse(null);
+            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED && row.learningCompletion() == null).findFirst()
+            .orElse(null);
         List<Descendant> successors = tasks.related(task.id(), false).stream().filter(row -> !row.predecessor())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
         List<TaskEvidence> evidence = outcomeEvidence.supportedByTask(task.id());

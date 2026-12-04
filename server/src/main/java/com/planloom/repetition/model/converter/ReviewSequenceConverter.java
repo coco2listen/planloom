@@ -36,13 +36,14 @@ public final class ReviewSequenceConverter {
     public static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts, boolean web) {
         Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
         List<String> actions = web ? switch (row.status()) {
-            case ACTIVE -> List.of("PAUSE", "ADJUST_INTERVALS");
-            case PAUSED -> List.of("RESUME", "ADJUST_INTERVALS");
-            case ENDED, VOIDED -> List.of();
+            case ACTIVE -> List.of("PAUSE", "ADJUST_INTERVALS", "APPEND_ROUND", "END");
+            case PAUSED -> List.of("RESUME", "ADJUST_INTERVALS", "APPEND_ROUND", "END");
+            case ENDED -> row.manuallyEnded() ? List.of() : List.of("APPEND_ROUND");
+            case VOIDED -> List.of();
         } : List.of();
         LearningCompletionVO learning = row.learningContent() == null ? null
             : new LearningCompletionVO(row.learningTopic(), row.learningContent());
-        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
+        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.reviewBaseDate(),
             learning, rounds(row, today, facts), voidedAt, actions);
     }
 
@@ -59,7 +60,9 @@ public final class ReviewSequenceConverter {
             .collect(Collectors.toMap(ReviewPass::getRoundNo, Function.identity()));
         List<Integer> intervals = row.intervals();
         List<ReviewRoundStateVO> rounds = new ArrayList<>(intervals.size());
-        LocalDate baseline = row.baseBusinessDate();
+        // 已确认的旧首轮仍按原基准显示。追记实际学习日会调整尚未确认的首轮。
+        LocalDate baseline = byRound.containsKey(1) && row.baseBusinessDate() != null
+            ? row.baseBusinessDate() : row.reviewBaseDate();
         for (int index = 0; index < intervals.size(); index++) {
             int round = index + 1;
             int days = intervals.get(index);

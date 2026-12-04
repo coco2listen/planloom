@@ -816,11 +816,12 @@ public class DayPlanServiceImpl implements DayPlanService {
                     origin = PlanVersionOrigin.CREATED_DIRECTLY;
                 }
             }
-            List<PlanVersionItemVO> versionItems = items.stream().map(item -> new PlanVersionItemVO(
-                tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()), range(item),
-                itemTitle(item, taskFacts), taskRef(item, taskFacts), reviewRef(item, reviews), item.aiReason(),
-                item.workIntent(), item.delayedRest()))
-                .toList();
+            List<PlanVersionItemVO> versionItems = items.stream().map(item -> {
+                ReviewRefVO review = reviewRef(item, reviews);
+                return new PlanVersionItemVO(tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()),
+                    range(item), topicTitle(itemTitle(item, taskFacts), review == null ? null : review.topic()),
+                    taskRef(item, taskFacts), review, item.aiReason(), item.workIntent(), item.delayedRest());
+            }).toList();
             history.add(new PlanVersionVO(sources.get(version.getOperationId()),
                 first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
                 isCurrent && frozen,
@@ -910,7 +911,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state,
             executionDependencies, hints,
             item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, timeRange,
-            task == null ? item.lifeTitle() : task.name(), task, review, item.workIntent(), item.delayedRest());
+            topicTitle(task == null ? item.lifeTitle() : task.name(), review == null ? null : review.topic()),
+            task, review, item.workIntent(), item.delayedRest());
     }
 
     private static Optional<ExecutionSegmentVO> running(PlanItemExecutionVO state) {
@@ -1502,6 +1504,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         PlanTaskFacts task = taskFacts.get(item.taskId());
         return new TaskRefVO(text(item.taskId()), task.name(), task.goalPath());
+    }
+
+    private static String topicTitle(String title, String topic) {
+        return topic == null ? title : title + " · " + topic;
     }
 
     private static String itemTitle(Item item, Map<Long, PlanTaskFacts> taskFacts) {

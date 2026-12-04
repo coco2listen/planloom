@@ -6,4 +6,5 @@ package com.planloom.repetition.model.vo;
  * @author silas
  * @since 2026-12-03
  */
-public record LearningCompletionVO(String topic, String content) {}
+public record LearningCompletionVO(String topic, String content) {
+}

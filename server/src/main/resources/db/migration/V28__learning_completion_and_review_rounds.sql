@@ -11,7 +11,8 @@ CREATE TABLE review_sequence_next (
   id                 INTEGER PRIMARY KEY,
   task_id            INTEGER NOT NULL REFERENCES task (id) ON DELETE RESTRICT,
   status             TEXT    NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'PAUSED', 'ENDED', 'VOIDED')),
-  base_business_date TEXT    NOT NULL,  -- 实际学习业务日期；旧序列沿用任务完成确认的业务日期
+  base_business_date TEXT    REFERENCES business_day (business_date) ON DELETE RESTRICT,
+  learning_business_date TEXT,
   interval_days      TEXT    NOT NULL CHECK (json_valid(interval_days)
     AND json_type(interval_days) = 'array' AND json_array_length(interval_days) >= 5),
   learning_topic     TEXT,
@@ -21,6 +22,8 @@ CREATE TABLE review_sequence_next (
   created_at         INTEGER NOT NULL,
   updated_at         INTEGER NOT NULL,
   UNIQUE (id, task_id),
+  CHECK (base_business_date IS NOT NULL OR learning_business_date IS NOT NULL),
+  CHECK ((learning_content IS NULL) = (learning_business_date IS NULL)),
   CHECK (learning_topic IS NULL OR learning_content IS NOT NULL),
   CHECK (manually_ended = 0 OR status = 'ENDED')
 );

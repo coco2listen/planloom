@@ -1,7 +1,7 @@
 {
   "incomplete": [
     400,
-    "MALFORMED_REQUEST"
+    "VALIDATION_FAILED"
   ],
   "future": [
     422,
@@ -12,8 +12,8 @@
   "sameSequence": true,
   "task": [
     "TODO",
-    false,
-    null
+    true,
+    1800
   ],
   "readBack": [
     [

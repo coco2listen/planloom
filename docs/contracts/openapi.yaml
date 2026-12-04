@@ -10789,7 +10789,7 @@ paths:
       - repetition
       operationId: updateReviewSequenceIntervals
       summary: 调整剩余复习间隔
-      description: Web only; rounds without a valid pass of ACTIVE or PAUSED sequences. Later due dates are recomputed.
+      description: Web only. Adjust rounds without a valid pass in an active or paused sequence. An interval of zero makes the round due on the date learning or the preceding review actually completed.
       security:
       - csrfHeader: []
       parameters:
@@ -11794,6 +11794,7 @@ components:
       required: true
       schema:
         type: integer
+        format: int32
         minimum: 1
   responses:
     ExecutionWriteResult:
@@ -12823,6 +12824,7 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
     DispositionDTO:
       type: object
@@ -13448,7 +13450,11 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
+        topic:
+          type: string
+          maxLength: 200
         dueDate:
           type: string
           format: date
@@ -13483,6 +13489,7 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
         dueDate:
           type: string
@@ -16970,6 +16977,7 @@ components:
       properties:
         round:
           type: integer
+          format: int32
           minimum: 1
         intervalDays:
           type: integer
@@ -17039,7 +17047,7 @@ components:
           maximum: 2147483647
     ReviewSequenceVO:
       type: object
-      description: Review sequence for the whole task or a completed topic. The first interval is relative to the actual learning date or the legacy task completion date. Later rounds follow the last actual pass.
+      description: Review sequence for the whole task or a completed topic. The first interval is relative to the actual learning date or the legacy task completion date. An already confirmed legacy first round retains its original due date. Later rounds follow the last actual pass.
       required:
       - reviewSequenceId
       - version
@@ -20325,6 +20333,7 @@ components:
           $ref: '#/components/schemas/PreviewRefVO'
         round:
           type: integer
+          format: int32
           minimum: 1
         dueDate:
           type: string
@@ -20416,10 +20425,12 @@ components:
       properties:
         round:
           type: integer
+          format: int32
           minimum: 1
         days:
           type: integer
           minimum: 0
+          maximum: 2147483647
     UpdateReviewIntervalsDTO:
       type: object
       description: Only rounds without a valid pass.
@@ -21013,12 +21024,15 @@ components:
       - PAUSE_REVIEW_SEQUENCE
       - RESUME_REVIEW_SEQUENCE
       - UPDATE_REVIEW_SEQUENCE_INTERVALS
+      - RECORD_TASK_LEARNING_COMPLETION
+      - APPEND_REVIEW_ROUND
+      - END_REVIEW_SEQUENCE
       - UPDATE_REPETITION_SETTINGS
       - START_SETUP
       - RESUME_SETUP
     HistoryField:
       type: string
-      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
       enum:
       - NAME
       - DESCRIPTION
@@ -21069,6 +21083,9 @@ components:
       - ROUND_3_DAYS
       - ROUND_4_DAYS
       - ROUND_5_DAYS
+      - LEARNING_TOPIC
+      - LEARNING_CONTENT
+      - REVIEW_ROUND_COUNT
       - REVIEW_PASS
       - FOCUS_MINUTES
       - REST_MINUTES
@@ -21300,6 +21317,7 @@ components:
       properties:
         roundNo:
           type: integer
+          format: int32
           minimum: 1
         completionBusinessDate:
           type: string

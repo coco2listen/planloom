@@ -7,6 +7,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
 import com.planloom.config.SecurityConfig;
+import com.planloom.repetition.model.dto.AppendReviewRoundDTO;
 import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
@@ -103,6 +104,36 @@ public class ReviewSequenceController {
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(sequences.resume(sequenceId(sequenceId), key, request));
+    }
+
+    /**
+     * 追加下一轮，保留既有日期与确认。
+     *
+     * @param sequenceId 序列标识
+     * @param input 当前版本和新轮次间隔
+     * @return 追加后的序列
+     */
+    @Operation(summary = "追加复习轮次")
+    @PostMapping("/review-sequences/{sequenceId}/append-round")
+    public Result<ReviewSequenceVO> appendReviewRound(@PathVariable String sequenceId,
+        @Valid @RequestBody AppendReviewRoundDTO input) {
+
+        return Result.success(sequences.appendRound(sequenceId(sequenceId), input));
+    }
+
+    /**
+     * 按用户选择结束序列。
+     *
+     * @param sequenceId 序列标识
+     * @param input 当前版本
+     * @return 保留历史的已结束序列
+     */
+    @Operation(summary = "结束复习")
+    @PostMapping("/review-sequences/{sequenceId}/end")
+    public Result<ReviewSequenceVO> endReviewSequence(@PathVariable String sequenceId,
+        @Valid @RequestBody VersionedActionDTO input) {
+
+        return Result.success(sequences.end(sequenceId(sequenceId), input));
     }
 
     /**

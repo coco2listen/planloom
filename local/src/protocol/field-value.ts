@@ -2,7 +2,7 @@ import { z } from "zod/v4";
 import { date, reference, text, timeRange, timestamp } from "./primitives.js";
 
 const flag = z.boolean();
-const round = z.int().positive().max(5);
+const round = z.int32().positive();
 export const disposition = z.looseObject({
   kind: z.enum(["CONTINUE", "DEFER", "PAUSE", "CANCEL"]), notBeforeDate: date.nullable(),
 });

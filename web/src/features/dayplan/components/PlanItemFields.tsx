@@ -63,7 +63,7 @@ export function PlanItemFields({ freeSlot, tags, zone, nextPlanVersion, taskDeta
         <NativeSelect className="w-full" aria-invalid={!!formState.errors.reviewSequenceId} {...register('reviewSequenceId')} required defaultValue="">
           <NativeSelectOption value="" disabled>请选择轮次</NativeSelectOption>
           {dueRounds.map(round => <NativeSelectOption key={round.reviewSequenceId} value={round.reviewSequenceId}>
-            {round.task.name} · 第 {round.round} 轮
+            {round.task.name}{round.topic ? ` · ${round.topic}` : ''} · 第 {round.round} 轮
           </NativeSelectOption>)}
         </NativeSelect>
       </label>}

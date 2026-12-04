@@ -28,6 +28,8 @@
 
 在 `/tasks/$taskId` 的「条目集合」可新建或关联集合，编辑共享条目，并查询该条目在各任务中的处理记录。处理记录展示实际来源任务、日期和可选结果，「本任务处理」统计当前任务的次数。普通资料仍展示于「资料与执行步骤」。 [跨任务共用条目集合 #64](https://github.com/coco2listen/planloom/issues/64)
 
+同一任务的「复习」显示经 MCP 记下的整项或主题、实际学习业务日期及复习轮次。可以在「调整剩余间隔」中提前、延期、追加或结束序列。日计划的复习轮次选项及详情展示关联主题，轮次完成仍由用户确认。 [学习事实与到期复习 #71](https://github.com/coco2listen/planloom/issues/71)
+
 ## 共享规范与历史资料
 
 - [页面布局与滚动](page-layout.md)、[状态徽标](status-badge.md)、[执行时段冲突](execution-segment-conflict.md)

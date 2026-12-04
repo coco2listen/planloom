@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { priority } from "../protocol/goal.js";
-import { attributionCorrection, minutes, status, task, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
+import { attributionCorrection, minutes, reviewSequence, status, task, taskDetailCore, taskList, taskWriteResult } from "../protocol/task.js";
 import { date, id, queryPath, text, uniqueFilter, version } from "./schemas.js";
 import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
 import { registerReadTool } from "./tools.js";
@@ -79,9 +79,33 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerReadTool(server, "get_task_detail", {
-    description: "Read a task with its version, relationships, current goal attributions, recent execution days and pending changes.",
+    description: "Read a task with its version, relationships, current goal attributions, recent execution days, recorded learning and review sequences, and pending changes.",
     inputSchema: z.strictObject({ taskId: id }),
     request: ({ taskId }) => ({ path: `/api/tasks/${taskId}`, responses: { 200: taskDetail } }),
+  });
+
+  registerWriteTool(server, "record_task_learning_completion", {
+    description: "Save an explicitly authorized learning completion and its actual business date on the original task. Use a topic only for a whole completed topic. Do not infer completion from a plan or time spent. This does not complete the task, record time, or confirm a review round.",
+    inputSchema: z.strictObject({
+      taskId: id,
+      businessDate: date.describe("Actual business date the user finished learning this scope."),
+      topic: text.min(1).max(200).regex(/\S/).optional().describe("Completed topic name. Omit only when the whole task was learned."),
+      content: text.min(1).max(4000).regex(/\S/).describe("What the user explicitly reported learning."),
+    }),
+    request: ({ taskId, ...body }) => ({
+      path: `/api/tasks/${taskId}/learning-completion`, method: "PUT", body,
+      responses: { 200: reviewSequence, 201: reviewSequence },
+    }),
+    readBack: async ({ taskId, topic, businessDate, content }, read) => {
+      const { data } = await read({ path: `/api/tasks/${taskId}`, responses: { 200: taskDetail } });
+      const actual = data.review?.sequences.find(sequence => sequence.learningCompletion
+        && sequence.learningCompletion.topic === topic?.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, ""));
+      return {
+        goalReached: actual?.baseBusinessDate === businessDate && actual.learningCompletion?.content === content,
+        fields: { learningCompletion: actual?.learningCompletion ?? null, businessDate: actual?.baseBusinessDate ?? null },
+        version: actual?.version,
+      };
+    },
   });
 
   registerWriteTool(server, "create_task", {

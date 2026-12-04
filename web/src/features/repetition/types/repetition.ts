@@ -27,7 +27,7 @@ export interface DueReviewRoundListVO {
   total: number;
 }
 
-export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS';
+export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS' | 'APPEND_ROUND' | 'END';
 
 export interface ReviewSequence {
   reviewSequenceId: string;

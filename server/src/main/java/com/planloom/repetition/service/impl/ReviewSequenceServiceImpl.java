@@ -16,6 +16,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
 import com.planloom.repetition.model.converter.ReviewSequenceConverter;
+import com.planloom.repetition.model.dto.AppendReviewRoundDTO;
 import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.ReviewIntervalDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
@@ -36,6 +37,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -57,6 +59,8 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
     private static final String SEQUENCE = "REVIEW_SEQUENCE";
     /** 调整间隔的 operationId。 */
     private static final String UPDATE = "updateReviewSequenceIntervals";
+    /** 同一任务的主题按去除 Unicode 首尾空白后的名称辨识。 */
+    private static final Pattern TOPIC_EDGE_SPACE = Pattern.compile("(?U)^\\s+|\\s+$");
 
     private final ReviewSequenceMapper sequences;
     private final ReviewPassMapper passes;
@@ -82,7 +86,7 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
             throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
                 "已取消任务或未来业务日不能记录学习完成");
         }
-        String topic = request.topic() == null ? null : request.topic().strip();
+        String topic = request.topic() == null ? null : TOPIC_EDGE_SPACE.matcher(request.topic()).replaceAll("");
         QueryWrapper<ReviewSequence> scope = Wrappers.<ReviewSequence>query().eq("task_id", taskId);
         if (topic == null) {
             scope.isNull("learning_topic");
@@ -94,14 +98,14 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         List<ReviewPass> facts = existing == null ? List.of() : validPasses(existing.id());
         if (existing != null && existing.learningContent() != null) {
             if (!existing.learningContent().equals(request.content())
-                || !existing.baseBusinessDate().equals(request.businessDate())) {
+                || !existing.reviewBaseDate().equals(request.businessDate())) {
                 throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "该学习范围已有完成记录",
                     problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
             }
             return new LearningRecord(ReviewSequenceConverter.view(existing, today, facts, !mcp), false);
         }
-        if (facts.stream().anyMatch(pass ->
-            LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
+        if (facts.stream()
+            .anyMatch(pass -> LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
             throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
                 "学习完成日期晚于已有复习完成日期");
         }
@@ -110,15 +114,15 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         long id = created ? ids.nextId(taskId).longValue() : existing.id();
         long version = created ? 0 : existing.version() + 1;
         if (created) {
-            sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, request.businessDate(),
+            sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, null, request.businessDate(),
                 ReviewSequence.encodeIntervals(completion.currentIntervals()), topic, request.content(), false,
                 version, now.toEpochMilli(), now.toEpochMilli()));
         } else {
-            sequences.update(update(id, version, now).set("base_business_date", request.businessDate().toString())
+            sequences.update(update(id, version, now).set("learning_business_date", request.businessDate().toString())
                 .set("learning_content", request.content()));
         }
         audit.revision(operation, SEQUENCE, id, version, "baseBusinessDate",
-            created ? null : existing.baseBusinessDate(), request.businessDate());
+            created ? null : existing.reviewBaseDate(), request.businessDate());
         if (topic != null) {
             audit.revision(operation, SEQUENCE, id, version, "learningTopic", null, topic);
         }
@@ -191,12 +195,59 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
                     audit.revision(operation, SEQUENCE, id, version, intervalField(round),
                         previous.get(round - 1), change.days());
                 }
-                sequences.update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
+                sequences
+                    .update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
             }
             ReviewSequence saved = changes.isEmpty() ? row : requireSequence(id);
             return receipt.saveAndRead(HttpStatus.OK.value(), SEQUENCE, id, operation, now,
                 () -> ReviewSequenceConverter.view(saved, today, facts, true));
         }).body();
+    }
+
+    @Override
+    public ReviewSequenceVO appendRound(long id, AppendReviewRoundDTO request) {
+        ReviewSequence row = requireSequence(id);
+        checkVersion(row, request.baseVersion());
+        if (row.status() == ReviewSequenceStatus.VOIDED || row.manuallyEnded()) {
+            throw invalidTransition(row.status());
+        }
+        Instant now = clock.instant();
+        long operation = audit.operation("appendReviewRound", false, now);
+        long version = row.version() + 1;
+        List<Integer> intervals = new ArrayList<>(row.intervals());
+        intervals.add(request.days());
+        ReviewSequenceStatus status = row.status() == ReviewSequenceStatus.ENDED
+            ? ReviewSequenceStatus.ACTIVE : row.status();
+        sequences.update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(intervals))
+            .set("status", status.name()));
+        audit.revision(operation, SEQUENCE, id, version, intervalField(intervals.size()), null, request.days());
+        audit.revision(operation, SEQUENCE, id, version, "reviewRoundCount", intervals.size() - 1, intervals.size());
+        if (row.status() != status) {
+            audit.revision(operation, SEQUENCE, id, version, "status", row.status(), status);
+        }
+        return sequenceView(id, days.currentDate(now));
+    }
+
+    @Override
+    public ReviewSequenceVO end(long id, VersionedActionDTO request) {
+        ReviewSequence row = requireSequence(id);
+        checkVersion(row, request.baseVersion());
+        if (row.status() != ReviewSequenceStatus.ACTIVE && row.status() != ReviewSequenceStatus.PAUSED) {
+            throw invalidTransition(row.status());
+        }
+        Instant now = clock.instant();
+        long operation = audit.operation("endReviewSequence", false, now);
+        long version = row.version() + 1;
+        sequences.update(update(id, version, now).set("status", ReviewSequenceStatus.ENDED.name())
+            .set("manually_ended", true));
+        audit.revision(operation, SEQUENCE, id, version, "status", row.status(), ReviewSequenceStatus.ENDED);
+        return sequenceView(id, days.currentDate(now));
+    }
+
+    private static void checkVersion(ReviewSequence sequence, long version) {
+        if (sequence.version() != version) {
+            throw versionConflict(sequence, List.of());
+        }
     }
 
     private static void validateRoundNumbers(UpdateReviewIntervalsDTO request, int lastRound) {
@@ -213,9 +264,7 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         WriteReceipt receipt = new WriteReceipt(audit, key, action, false, request, id);
         return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
             ReviewSequence row = requireSequence(id);
-            if (row.version() != request.baseVersion()) {
-                throw versionConflict(row, List.of());
-            }
+            checkVersion(row, request.baseVersion());
             if (row.status() != expected) {
                 throw invalidTransition(row.status());
             }

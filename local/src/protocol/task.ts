@@ -38,8 +38,19 @@ export const taskWriteResult = task.extend({
   blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL"), deleted: z.boolean() });
+export const reviewSequence = z.looseObject({
+  reviewSequenceId: id, version, baseBusinessDate: date, status: z.enum(["ACTIVE", "PAUSED", "ENDED", "VOIDED"]),
+  learningCompletion: z.looseObject({ topic: text.optional(), content: text }).optional(),
+  rounds: z.array(z.looseObject({
+    round: z.int32().positive(), intervalDays: version, dueDate: date.nullable(),
+    overdueDays: z.int().positive().nullable(), passBusinessDate: date.nullable(),
+    passConfirmedAt: timestamp.nullable(),
+  })),
+});
+
 export const taskDetailCore = {
   task,
+  review: z.looseObject({ sequences: z.array(reviewSequence) }).optional(),
   started: z.looseObject({ started: z.boolean(), firstExecutedDate: date.nullable() }),
   attributions: z.array(z.looseObject({ goal: goalRef, pathValid: z.boolean() })),
   investment: z.looseObject({

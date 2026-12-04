@@ -1,6 +1,7 @@
 package com.planloom.repetition.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.repetition.model.dto.AppendReviewRoundDTO;
 import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
@@ -23,7 +24,8 @@ public interface ReviewSequenceService {
     public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request, boolean mcp);
 
     /** 保存的学习事实与是否新建复习序列。 */
-    record LearningRecord(ReviewSequenceVO sequence, boolean created) {}
+    record LearningRecord(ReviewSequenceVO sequence, boolean created) {
+    }
 
     /**
      * 暂停进行中的复习序列。
@@ -46,6 +48,24 @@ public interface ReviewSequenceService {
      * @throws com.planloom.common.exception.BusinessException 序列不存在、版本过期或不能恢复
      */
     public ReviewSequenceVO resume(long id, String key, VersionedActionDTO request);
+
+    /**
+     * 在同一序列中追加用户决定的一轮，允许自然结束的序列继续。
+     *
+     * @param id 序列标识
+     * @param request 当前序列版本与新一轮间隔
+     * @return 追加后的序列
+     */
+    public ReviewSequenceVO appendRound(long id, AppendReviewRoundDTO request);
+
+    /**
+     * 按用户选择结束复习并保留已完成轮次。
+     *
+     * @param id 序列标识
+     * @param request 当前序列版本
+     * @return 已结束的序列
+     */
+    public ReviewSequenceVO end(long id, VersionedActionDTO request);
 
     /**
      * 修改尚未达标的轮次间隔。
