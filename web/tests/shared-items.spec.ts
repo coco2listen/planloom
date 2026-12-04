@@ -162,15 +162,6 @@ test('处理记录的响应丢失后先读回原任务的历史', async ({ page,
   const kept = await page.getByLabel('处理结果', { exact: true }).inputValue()
   await page.getByRole('button', { name: '取消', exact: true }).click()
   const record = await page.getByText('验证日期已写入', { exact: true }).textContent()
-  expect({ before, observation, kept, record, writes }).toMatchInlineSnapshot(`
-    {
-      "before": true,
-      "kept": "验证日期已写入",
-      "observation": "本任务现有 1 次处理记录。关闭表单可查看完整记录。 原请求仍待核实。再次提交可能重复写入或覆盖当前内容。",
-      "record": "验证日期已写入",
-      "writes": [
-        201,
-      ],
-    }
-  `)
+  expect(JSON.stringify({ before, observation, kept, record, writes }, null, 2) + '\n')
+    .toMatchSnapshot('shared-items-unverified.json')
 })

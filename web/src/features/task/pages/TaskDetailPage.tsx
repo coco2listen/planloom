@@ -256,8 +256,8 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
           </details> : null}
         </section>
         <TaskRelations data={data} />
-        <TaskItemCollections taskId={task.taskId} />
         {data.executionDayCount > 0 && <TaskExecutionHistory taskId={task.taskId} data={data} />}
+        <TaskItemCollections taskId={task.taskId} />
       </div>
       <StickySidebar className="task-detail-sidebar" label="投入、目标归属及任务属性">
         <section className="panel task-detail-section task-investment-panel">
