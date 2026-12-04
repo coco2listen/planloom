@@ -735,9 +735,9 @@ class GoalTransactionTest {
 
     @Test
     void permanentTaskDeletionRollsBackItsDecisionLinkWhenIdempotencyWriteFails() throws Exception {
-        String taskId = data(send(write(post("/api/tasks"), "rollback-direct-task", """
-            {"name":"删除回滚的任务"}
-            """))).path("taskId").asString();
+        String taskId = data(send(create("rollback-direct-task", """
+            {"name":"任务归属","tasks":[{"clientRef":"target","name":"删除回滚的任务","attribution":{}}]}
+            """))).at("/idMappings/0/id").asString();
         send(write(post("/api/decisions"), "rollback-direct-task-decision", """
             {"question":"保留任务关联","conclusion":"先确认删除","status":"CONFIRMED",
                 "links":[{"targetType":"TASK","targetId":"%s"}]}

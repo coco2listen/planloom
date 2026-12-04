@@ -1,3 +1,4 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { openDayExecution } from './day-plan-interactions';
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
@@ -38,9 +39,9 @@ async function session(page: Page, service: {
   const tags = await read<ActivityTagListVO>('GET', '/activity-tags')
   const study = tags.items.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
   const practice = tags.items.find(tag => tag.builtinCode === 'PRACTICE')!.activityTagId
-  const task = (name: string, input: object = {}) => read<{ taskId: string }>('POST', '/tasks', {
-    name, activityTagId: study, ...input,
-  }, true).then(row => row.taskId)
+  const ownedTask = withFixtureGoal(page, service)
+  const task = async (name: string, input: object = {}) => read<{ taskId: string }>('POST', '/tasks',
+    await ownedTask({ name, activityTagId: study, ...input }), true).then(row => row.taskId)
   const item = (taskId: string, start = '09:30', end = '11:00') => ({
     kind: 'TASK', taskId, activityTagId: study, aiReason: null, timeRange: range(start, end),
   })

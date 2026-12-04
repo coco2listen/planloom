@@ -33,7 +33,8 @@ if (spawnSync('/bin/launchctl', ['print', label], { timeout: 5000 }).status === 
 const release = realpathSync(process.argv[2]);
 const version = basename(release).match(/^Planloom-([0-9]+\.[0-9]+\.[0-9]+(?:[.-][a-zA-Z0-9.-]+)?)$/u)?.[1];
 if (!version) throw new Error('解包目录名必须包含发行版本。');
-const taskName = '发行验收独立任务';
+const taskName = '发行验收任务';
+const goalName = '发行验收目标';
 const address = 'http://127.0.0.1:18080';
 
 async function service() {
@@ -49,7 +50,7 @@ async function service() {
   };
 }
 
-async function mcpHealth(pid) {
+async function preparePlanningSpace(pid) {
   const client = new Client({ name: 'planloom-release-verification', version: '1.0.0' });
   try {
     await client.connect(new StdioClientTransport({
@@ -59,6 +60,8 @@ async function mcpHealth(pid) {
     const identity = client.getServerVersion();
     const health = await client.callTool({ name: 'get_health', arguments: {} }, { timeout: 15_000 });
     const data = health.structuredContent;
+    const created = await client.callTool({ name: 'create_goal', arguments: { name: goalName } }, { timeout: 15_000 });
+    if (created.isError) throw new Error('无法创建发行验证用目标');
     return {
       name: identity?.name,
       version: identity?.version,
@@ -80,7 +83,7 @@ try {
   };
   run(cli, ['start']);
   const before = await service();
-  const mcp = await mcpHealth(before.pid);
+  const mcp = await preparePlanningSpace(before.pid);
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ locale: 'zh-CN' });
@@ -90,11 +93,12 @@ try {
     await schedule.waitFor();
     const initialPath = new URL(page.url()).pathname.replace(/\d{4}-\d{2}-\d{2}$/u, ':date');
     await page.getByRole('navigation', { name: '主导航', exact: true }).getByRole('link', { name: '任务', exact: true }).click();
-    await page.getByRole('button', { name: '新建独立任务' }).click();
-    const dialog = page.getByRole('dialog', { name: '新建独立任务' });
+    await page.getByRole('button', { name: '新建任务' }).click();
+    const dialog = page.getByRole('dialog', { name: '新建任务' });
     await dialog.getByRole('textbox', { name: '名称（必填）' }).fill(taskName);
+    await dialog.getByRole('checkbox', { name: goalName, exact: true }).check();
     const [created] = await Promise.all([
-      page.waitForResponse(response => response.request().method() === 'POST' && response.url() === address + '/api/tasks/independent'),
+      page.waitForResponse(response => response.request().method() === 'POST' && response.url() === address + '/api/tasks/root'),
       dialog.getByRole('button', { name: '新建', exact: true }).click(),
     ]);
     const task = page.getByRole('link', { name: taskName, exact: true });
@@ -130,7 +134,7 @@ try {
       managed: [true, true],
       restarted: true,
       created: 201,
-      readBack: '发行验收独立任务',
+      readBack: '发行验收任务',
       database: 'ok\n19',
     });
   } finally {

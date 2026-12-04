@@ -92,7 +92,13 @@
       "name": "整理电脑文件",
       "parent": null,
       "started": false,
-      "attributions": []
+      "attributions": [
+        [
+          "数据库专项",
+          null,
+          null
+        ]
+      ]
     }
   ],
   "graphErrors": [
@@ -190,6 +196,18 @@
         "open": 1
       },
       {
+        "task": "可见的取消",
+        "goal": "数据库专项",
+        "fromCreation": 1,
+        "open": 1
+      },
+      {
+        "task": "归档的取消",
+        "goal": "数据库专项",
+        "fromCreation": 1,
+        "open": 1
+      },
+      {
         "task": "数据库子任务",
         "goal": "Java 后端",
         "fromCreation": 1,
@@ -197,6 +215,18 @@
       },
       {
         "task": "数据库子任务",
+        "goal": "数据库专项",
+        "fromCreation": 1,
+        "open": 1
+      },
+      {
+        "task": "整理电脑文件",
+        "goal": "数据库专项",
+        "fromCreation": 1,
+        "open": 1
+      },
+      {
+        "task": "暂缓整理",
         "goal": "数据库专项",
         "fromCreation": 1,
         "open": 1
@@ -291,11 +321,8 @@
       ]
     },
     "independent": {
-      "total": 2,
-      "items": [
-        "整理电脑文件",
-        "暂缓整理"
-      ]
+      "total": 0,
+      "items": []
     },
     "dueRange": {
       "total": 2,

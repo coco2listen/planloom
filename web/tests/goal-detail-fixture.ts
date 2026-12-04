@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +18,24 @@ type CompletionPreview = {
   openMilestones: { name: string }[]
   activePhases: { name: string }[]
   todoTasks: { name: string }[]
+}
+
+// 测试只关心任务行为时，组内根任务共用一个目标，子任务继续继承根任务归属。
+export function withFixtureGoal(page: Page, service: Pick<GoalTestService, 'url' | 'mcpToken'>) {
+  let goalId: Promise<string> | undefined
+  async function createGoal(): Promise<string> {
+    const response = await page.request.post(service.url + '/api/goals', {
+      headers: { Authorization: 'Bearer ' + await service.mcpToken(), 'Idempotency-Key': randomUUID() },
+      data: { name: '日常工作' },
+    })
+    if (!response.ok()) throw new Error('创建夹具目标失败：' + await response.text())
+    return (await response.json()).data.goal.goal.goalId
+  }
+  return async (input: object) => {
+    if ('attributions' in input || 'parentTaskId' in input) return input
+    goalId ??= createGoal()
+    return { ...input, attributions: [{ goalId: await goalId }] }
+  }
 }
 
 export async function goalTestSession(page: Page, service: GoalTestService, setupDate = '2026-11-19', boundary?: string,
@@ -37,7 +57,8 @@ export async function goalTestSession(page: Page, service: GoalTestService, setu
     return response.body.data
   }
   const createGoal = async (body: object) => data('POST', '/goals', body, mcp)
-  const createTask = async (body: object) => (await data('POST', '/tasks', body, mcp)).taskId as string
+  const ownedTask = withFixtureGoal(page, service)
+  const createTask = async (body: object) => (await data('POST', '/tasks', await ownedTask(body), mcp)).taskId as string
   const preview = async (path: string, baseVersion: number): Promise<CompletionPreview> =>
     data('POST', path + '/complete/preview', { baseVersion }, web, '')
   const complete = (path: string, baseVersion: number, previewBasis: string, key?: string) =>
@@ -178,4 +199,16 @@ export async function withGoalMcp<T>(home: string,
     if (result.isError || !result.structuredContent) throw new Error(JSON.stringify(result))
     return result.structuredContent
   }))
+}
+
+export function clearLegacyTaskAttribution(database: string, taskId: string) {
+  const legacy = new DatabaseSync(database)
+  try {
+    legacy.exec('BEGIN');
+    legacy.prepare('DELETE FROM task_goal_link WHERE task_id = ?').run(taskId);
+    legacy.prepare('DELETE FROM task_goal_period WHERE task_id = ?').run(taskId);
+    legacy.exec('COMMIT');
+  } finally {
+    legacy.close();
+  }
 }

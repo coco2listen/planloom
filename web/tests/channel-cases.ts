@@ -68,7 +68,7 @@ export const s2ChannelCases = [
   ['correctTaskAttributionHistory', 'POST', '/api/tasks/{taskId}/attribution-corrections', 'shared'],
   ['createDecision', 'POST', '/api/decisions', 'mcp'],
   ['createGoal', 'POST', '/api/goals', 'mcp'],
-  ['createIndependentTask', 'POST', '/api/tasks/independent', 'web'],
+  ['createRootTask', 'POST', '/api/tasks/root', 'web'],
   ['createMilestone', 'POST', '/api/goals/{goalId}/milestones', 'mcp'],
   ['createPhase', 'POST', '/api/goals/{goalId}/phases', 'mcp'],
   ['createQuickFeedback', 'POST', '/api/plan-items/{planItemId}/quick-feedback', 'web'],

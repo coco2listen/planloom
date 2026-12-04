@@ -1,3 +1,4 @@
+import { clearLegacyTaskAttribution, withFixtureGoal } from './goal-detail-fixture'
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
@@ -27,10 +28,11 @@ async function reviewFixture(page: Page, service: { url: string; workspace: stri
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() };
   const post = (path: string, body: object, headers: Record<string, string> = web, key = randomUUID()) =>
     page.request.post(url + path, { data: body, headers: { ...headers, 'Idempotency-Key': key } });
-  const task = await data(await post('tasks', {
+  const ownedTask = withFixtureGoal(page, service);
+  const task = await data(await post('tasks', await ownedTask({
     name: 'MySQL 索引原理', needsReview: true, completionCriteria: '独立讲清索引原理',
     executionScope: 'B+ 树与复合索引',
-  }, mcp));
+  }), mcp));
   await beforeComplete?.(task.taskId);
   const path = 'tasks/' + task.taskId;
   const detail = async (headers: Record<string, string> = web) =>
@@ -165,6 +167,8 @@ test('任务详情显示复习间隔、按轮保留达标，并禁用在途操�
   const widths = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
   const results: Record<string, unknown> = {};
   const { taskId, sequenceId, detail } = await reviewFixture(page, service, async id => {
+    // 旧画板使用升级保留的无归属任务。
+    clearLegacyTaskAttribution((await service.readWorkspace()).database.path, id);
     await page.goto(service.url + '/tasks/' + id);
     await page.locator('.task-review-panel > summary').click();
     await page.getByText('复习间隔', { exact: true }).click();

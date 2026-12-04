@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { HistoryPage } from '../src/features/audit/types/history';
 import { expect, type Locator } from '@playwright/test';
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { componentEvidence } from './visual-evidence';
 
 const viewports = [{ width: 1440, height: 900 }, { width: 1366, height: 768 }];
@@ -37,15 +37,16 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const bundledId = receipt.idMappings.find((item: { clientRef: string }) => item.clientRef === 'bundled').id;
   const bundledPath = 'tasks/' + bundledId;
   const bundledBefore = await ok(send('GET', bundledPath));
+  const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
   const taskCreateKey = randomUUID();
-  const taskInput = { name: '删除任务观察', attributions: [] };
+  const taskInput = { name: '删除任务观察', attributions: [{ goalId: secondGoal.goalId }] };
   const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
+  await clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   const goalPath = 'goals/' + goal.goalId;
   const taskPath = 'tasks/' + task.taskId;
   const preview = (path: string) => ok(send('POST', path + '/deletion-preview'));
   const firstTaskBasis = await preview(taskPath);
   await ok(send('PATCH', taskPath, { baseVersion: 0, name: '独立任务新名称' }, mcp));
-  const secondGoal = (await ok(send('POST', 'goals', { name: '保留目标' }, mcp))).goal.goal;
   const shared = await ok(send('POST', 'tasks', { name: '共享任务', attributions: [
     { goalId: goal.goalId }, { goalId: secondGoal.goalId },
   ] }, mcp));
@@ -250,7 +251,8 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
   await create('tasks', { name: '数据库专项笔记', attributions: [{ goalId: goal.goalId }, { goalId: other.goalId }] });
   const root = await create('tasks', { name: '退出工作的专属任务', attributions: [{ goalId: goal.goalId }] });
   await create('tasks', { name: '继承归属的子任务', parentTaskId: root.taskId });
-  const task = await create('tasks', { name: '待删除任务' });
+  const task = await create('tasks', { name: '待删除任务', attributions: [{ goalId: other.goalId }] });
+  await clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   await page.goto(service.url + '/goals?q=数据库&status=active');
   const deletedLink = page.getByRole('link', { name: /^数据库专项/ });
   await deletedLink.waitFor();
@@ -494,11 +496,11 @@ test('比较表删除最后一项后，焦点落到清除条件或新建入口',
     retainedFilter: await page.getByRole('button', { name: '移除目标 · 删除测试目标' }).isVisible() };
   await page.keyboard.press('Enter');
   await removeFromTable('比较表最后一项');
-  const newTask = page.getByRole('button', { name: '新建独立任务', exact: true });
+  const newTask = page.getByRole('button', { name: '新建任务', exact: true });
   await newTask.and(page.locator(':focus')).waitFor();
   const focused = await page.locator(':focus').allTextContents();
   await page.keyboard.press('Enter');
-  const createDialog = page.getByRole('dialog', { name: '新建独立任务' });
+  const createDialog = page.getByRole('dialog', { name: '新建任务' });
   await createDialog.waitFor();
   const pathname = new URL(page.url()).pathname;
   expect(JSON.stringify({ initialEmpty, filteredEmpty, focused, path: pathname,
