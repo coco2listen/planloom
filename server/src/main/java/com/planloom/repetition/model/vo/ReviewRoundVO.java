@@ -25,7 +25,8 @@ public record ReviewRoundVO(
     @NotNull String lockedScope,
     @NotNull String completionCriteria,
     @JsonInclude(JsonInclude.Include.ALWAYS) Instant passedAt,
-    @NotNull List<@Valid RoundPlanItemVO> roundPlanItems) {
+    @NotNull List<@Valid RoundPlanItemVO> roundPlanItems,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ReviewInvestmentVO> investments) {
     /**
      * 同一业务日期内的同轮计划项。
      *

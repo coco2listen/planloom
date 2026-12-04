@@ -1,7 +1,7 @@
 import { ChevronDown, CircleCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ReviewRoundVO } from '../../dayplan/types/dayplan';
-import { displayBusinessTime, displayRange } from '../../../lib/business-time';
+import { displayBusinessTime, displayDuration, displayMonthDay, displayRange } from '../../../lib/business-time';
 
 export function reviewRoundAnchor(review: { reviewSequenceId: string; round: number }) {
   return `review-round-${review.reviewSequenceId}-${review.round}`;
@@ -23,6 +23,15 @@ export function ReviewRoundDetails({ review, zone, action }: { review: ReviewRou
       第 {review.round} 轮共 {review.roundPlanItems.length} 个计划项：
       {review.roundPlanItems.map(item => displayRange(item.timeRange, zone)).join('、')}
     </p>}
+    {!!review.investments?.length && <details className="day-plan-review-scope">
+      <summary>实际投入（{review.investments.length} 段） <ChevronDown size={16} aria-hidden /></summary>
+      <ul className="day-panel-note">
+        {review.investments.map(segment => <li key={segment.segmentId}>
+          {displayMonthDay(segment.businessDate)} · {displayDuration(
+            Math.floor((Date.parse(segment.endedAt) - Date.parse(segment.startedAt)) / 1000))}
+        </li>)}
+      </ul>
+    </details>}
     {passed ? <div className="day-row day-review-passed-row">
       <span className="day-review-passed"><CircleCheck size={15} aria-hidden />第 {review.round} 轮已于 {passed} 确认达标</span>
       {action}

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { disposition, fieldValue } from "../protocol/field-value.js";
 import { statsDimension as dimension, statsPeriod as period, statsResponse } from "../protocol/stats.js";
 import { dayNote } from "../protocol/notes.js";
+import { reviewInvestment } from "../protocol/task.js";
 import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
 import { date, id, queryPath, reference, text, timestamp, version } from "./schemas.js";
@@ -52,7 +53,7 @@ export const dueRounds = z.looseObject({
       result: z.enum(["SCHEDULABLE", "REVIEW_SCHEDULABLE", "NOT_PARTICIPATING", "NOT_SCHEDULABLE"]),
       reasons: z.array(text),
     }),
-    lockedScope: text.nullable(), completionCriteria: text.nullable(),
+    lockedScope: text.nullable(), completionCriteria: text.nullable(), investments: z.array(reviewInvestment).optional(),
   })),
   total: count,
 });
@@ -94,9 +95,26 @@ export function registerReadContextTools(server: McpServer) {
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });
   registerReadTool(server, "list_due_review_rounds", {
-    description: "List active sequences' current rounds due by date, including completed topic when present, review scope, completion criteria and schedulability.",
+    description: "List active sequences' current rounds due by date, with scope, criteria, schedulability, and recorded investment when available.",
     inputSchema: z.strictObject({ date }),
     request: args => ({ path: queryPath("/api/review-rounds/due", args), responses: { 200: dueRounds } }),
+  });
+  registerReadTool(server, "preview_review_round_placement", {
+    description: "Calculate next-business-day placement choices for a due review round using estimated remaining minutes and available focus minutes. The result includes the shortfall, full placement when it fits, or defer and any feasible split. This read does not create a plan.",
+    inputSchema: z.strictObject({
+      reviewSequenceId: id,
+      round,
+      estimatedRemainingMinutes: round,
+      availableMinutes: z.int32().nonnegative(),
+    }),
+    request: ({ reviewSequenceId, round, ...args }) => ({
+      path: queryPath(`/api/review-sequences/${reviewSequenceId}/rounds/${round}/placement-preview`, args),
+      responses: { 200: z.looseObject({
+        businessDate: date, reviewSequenceId: id, round: positive, estimatedRemainingMinutes: positive,
+        availableMinutes: count, shortfallMinutes: count,
+        choices: z.array(z.looseObject({ kind: z.enum(["FULL", "DEFER", "SPLIT"]), plannedMinutes: count })),
+      }) },
+    }),
   });
   registerReadTool(server, "get_stats", {
     description: "Read investment statistics by business date, including incomplete periods, recorded versus absent data, overlapping goal shares and user-confirmed task completions. For the current month, omit anchor so Planloom selects its own business date.",

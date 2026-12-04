@@ -8,6 +8,8 @@ import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.execution.service.ExecutionWriteOperation;
 import com.planloom.repetition.model.dto.ConfirmReviewPassDTO;
+import com.planloom.repetition.model.dto.ConfirmReviewPassDTO.ReviewPassCarrierDTO;
+import com.planloom.repetition.model.vo.ReviewPassDateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewPassService;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,7 +53,7 @@ public class ReviewPassController {
      * @throws BusinessException 不满足达标或幂等约束
      */
     @Operation(summary = "确认复习达标",
-        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.")
+        description = "Web only. Confirms the carrier round and any explicitly selected current due rounds of the same task in one transaction. The completion date is the business date at the end of the final effective actual segment, or the carrier date when no ended segment exists. It cannot precede a covered round’s due date or later recorded investment. Passing the final configured round ends its sequence naturally. A different key on a passed round is 409; the same key replays the original 201. Optional execution status and timer changes apply once to the shared carrier.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(
@@ -60,6 +63,28 @@ public class ReviewPassController {
         @Valid @RequestBody ConfirmReviewPassDTO request) {
 
         return Result.success(passes.confirm(sequenceId(sequenceId), round, key, request));
+    }
+
+    /**
+     * 读取选择额外复习范围时使用的完成业务日期。
+     *
+     * @param sequenceId 序列标识
+     * @param round 复习轮次
+     * @param stopRunningSegmentId 提交时将结束的载体计时标识
+     * @param carrier 关联本轮的载体
+     * @return 试算的完成业务日期
+     * @throws BusinessException 承载记录无效
+     */
+    @Operation(summary = "试算复习完成业务日期",
+        description = "Web-only read. Resolves the carrier's completion business date using the end of its latest effective actual segment or its business date when there is no ended segment. If the supplied timer still runs on that carrier, uses the current business date as the prospective end. Does not write facts or confirm eligibility.")
+    @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/preview")
+    public Result<ReviewPassDateVO> previewReviewPassDate(
+        @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,
+        @PathVariable @Min(1) int round,
+        @RequestParam(required = false) @Pattern(regexp = "^[0-9]{1,19}$") String stopRunningSegmentId,
+        @Valid @RequestBody ReviewPassCarrierDTO carrier) {
+
+        return Result.success(passes.previewDate(sequenceId(sequenceId), round, stopRunningSegmentId, carrier));
     }
 
     /**
@@ -95,7 +120,7 @@ public class ReviewPassController {
      * @throws BusinessException 当前状态或轮次不允许撤销
      */
     @Operation(summary = "撤销复习达标",
-        description = "Web only. Only the latest valid pass; allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. PAUSED stays PAUSED; ENDED becomes ACTIVE. Keeps the pass row (revoked_at) and recomputes later due dates in the same transaction.")
+        description = "Web only. Revokes all passes from the same confirmation when each is the latest valid pass of its sequence. Allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. Naturally ended sequences become ACTIVE. Keeps pass rows and recomputes due dates in the same transaction.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/undo")
     public Result<ReviewSequenceVO> undoReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,

@@ -41,9 +41,24 @@ const passCarrierSchema = z.union([
   z.strictObject({ planItemId: z.string().regex(/^\d{1,19}$/) }),
   z.strictObject({ unplannedActivityId: z.string().regex(/^\d{1,19}$/) }),
 ]);
+export type ReviewPassCarrier = z.output<typeof passCarrierSchema>;
+
+export function previewReviewPassDate(id: string, round: number, carrier: ReviewPassCarrier,
+  stopRunningSegmentId: string | undefined, signal: AbortSignal) {
+  const query = stopRunningSegmentId ? `?stopRunningSegmentId=${encodeURIComponent(stopRunningSegmentId)}` : '';
+  return request<{ completionBusinessDate: string }>(`/api/review-sequences/${id}/rounds/${round}/pass/preview${query}`, {
+    method: 'POST', json: passCarrierSchema.parse(carrier), readOnly: true, signal,
+  });
+}
+
 const confirmReviewPassSchema = z.object({
   baseVersion: z.int().nonnegative(),
   carrier: passCarrierSchema,
+  additionalCoverage: z.array(z.object({
+    reviewSequenceId: z.string().regex(/^\d{1,19}$/),
+    round: z.int32().positive(),
+    baseVersion: z.int().nonnegative(),
+  })).optional(),
   execution: z.object({
     baseVersion: z.int().nonnegative(),
     stopRunningSegmentId: z.string().regex(/^\d{1,19}$/).optional(),
@@ -59,10 +74,6 @@ export function confirmReviewPassWrite(id: string, round: number) {
     receipt: (value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) =>
       endpoint.receipt(confirmReviewPassSchema.parse(value), headers),
   };
-}
-
-export function confirmReviewPass(id: string, round: number, value: z.input<typeof confirmReviewPassSchema>, headers: HeadersInit) {
-  return confirmReviewPassWrite(id, round).write(value, headers);
 }
 
 export function undoReviewPass(id: string, round: number, baseVersion: number, headers: HeadersInit) {

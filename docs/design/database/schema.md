@@ -1577,7 +1577,7 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 
 #### `review_pass`
 
-一轮复习达标确认，承载于计划项或计划外活动；同一轮最多一条有效记录，撤销保留原行。
+一轮复习达标确认，承载于计划项或计划外活动。一次确认覆盖多个范围时，各轮达标共用载体及 `operation_id`，同一轮最多一条有效记录。撤销整次确认，保留原行和实际时段。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1587,6 +1587,7 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 | `plan_item_id` | INTEGER |  |  | 复合 FK → `plan_item(id, business_date)` |  |
 | `unplanned_activity_id` | INTEGER |  |  | 复合 FK → `unplanned_activity(id, business_date)` |  |
 | `completion_business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 等于承载记录的业务日期 |
+| `actual_completion_business_date` | TEXT |  |  | FK → `business_day(business_date)` | V28；末段实际结束的业务日期与载体相异时保存；空值沿用载体业务日期，包括 V27 及以前的记录 |
 | `confirmed_at` | INTEGER | 是 |  |  |  |
 | `revoked_at` | INTEGER |  |  |  | 撤销时刻；只允许撤销最近一次达标（服务层） |
 | `operation_id` | INTEGER | 是 |  | FK → `operation_record(id)` | 确认达标的操作 |
@@ -1600,6 +1601,7 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 - `CHECK (revoked_at IS NULL OR revoked_at >= confirmed_at)`
 - `CHECK ((revoked_at IS NULL) = (revoked_operation_id IS NULL))`
 - 索引 `INDEX ix_review_pass_sequence ON review_pass (review_sequence_id)`
+- 索引 `INDEX ix_review_pass_operation ON review_pass (operation_id)`
 - 索引 `INDEX ix_review_pass_plan_item ON review_pass (plan_item_id)`
 - 索引 `INDEX ix_review_pass_unplanned ON review_pass (unplanned_activity_id)`
 - 索引 `UNIQUE INDEX uq_review_pass_active ON review_pass (review_sequence_id, round_no) WHERE revoked_at IS NULL`

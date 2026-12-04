@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ReviewInvestmentVO } from '../../repetition/types/repetition';
 import type { TaskPredecessor } from '../../task/types/task';
 import type { TimeRange } from '../../../types/business-time';
 import type { ExecutionFact, ExecutionSegmentVO, ExecutionStatusCountsVO, PlanItemExecutionVO, UnplannedActivityVO } from '../../execution/types/execution';
@@ -60,6 +61,7 @@ export interface ReviewRoundVO extends ReviewRefVO {
   lockedScope: string;
   completionCriteria: string;
   passedAt: string | null;
+  investments?: ReviewInvestmentVO[];
   roundPlanItems: { planItemId: string; timeRange: TimeRange }[];
 }
 

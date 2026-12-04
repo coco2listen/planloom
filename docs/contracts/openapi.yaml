@@ -10666,13 +10666,80 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/rounds/{round}/placement-preview:
+    get:
+      tags:
+      - repetition
+      operationId: previewReviewRoundPlacement
+      summary: 试算次日复习安排
+      description: Preview placement of the current due review round on the next business date. The estimate and available minutes come from the caller; recorded effort is context and does not confirm coverage. This operation makes no changes.
+      x-mcp-tool: preview_review_round_placement
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - name: estimatedRemainingMinutes
+        in: query
+        required: true
+        description: Estimated minutes still needed, informed by scope and actual progress.
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: availableMinutes
+        in: query
+        required: true
+        description: Available minutes in the relevant focus slots on the next business date.
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPlacementVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - VALIDATION_FAILED
+        - MALFORMED_REQUEST
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '409':
+        - REVIEW_ROUND_NOT_CURRENT
+        '422':
+        - TASK_NOT_SCHEDULABLE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/review-sequences/{sequenceId}/rounds/{round}/pass:
     post:
       tags:
       - repetition
       operationId: confirmReviewPass
       summary: 确认复习达标
-      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
+      description: Web only. Confirms the carrier round and any explicitly selected current due rounds of the same task in one transaction. The completion date is the business date at the end of the final effective actual segment, or the carrier date when no ended segment exists. It cannot precede a covered round’s due date or later recorded investment. Passing the final configured round ends its sequence naturally. A different key on a passed round is 409; the same key replays the original 201. Optional execution status and timer changes apply once to the shared carrier.
       security:
       - csrfHeader: []
       parameters:
@@ -10742,6 +10809,64 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/rounds/{round}/pass/preview:
+    post:
+      tags:
+      - repetition
+      operationId: previewReviewPassDate
+      summary: 试算复习完成业务日期
+      description: Web-only read. Resolves the carrier's completion business date using the end of its latest effective actual segment or its business date when there is no ended segment. If the supplied timer still runs on that carrier, uses the current business date as the prospective end. Does not write facts or confirm eligibility.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - name: stopRunningSegmentId
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewPassCarrierDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPassDateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [RECORD_VOIDED]
+        '410': [RESOURCE_DELETED]
+        '422': [REFERENCE_INVALID]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/review-sequences/{sequenceId}/rounds/{round}/pass/result:
     post:
       tags:
@@ -10789,7 +10914,7 @@ paths:
       - repetition
       operationId: undoReviewPass
       summary: 撤销复习达标
-      description: Web only. Only the latest valid pass; allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. PAUSED stays PAUSED; ENDED becomes ACTIVE. Keeps the pass row (revoked_at) and recomputes later due dates in the same transaction.
+      description: Web only. Revokes all passes from the same confirmation when each is the latest valid pass of its sequence. Allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. Naturally ended sequences become ACTIVE. Keeps pass rows and recomputes due dates in the same transaction.
       security:
       - csrfHeader: []
       parameters:
@@ -13801,6 +13926,11 @@ components:
       - passedAt
       - roundPlanItems
       properties:
+        investments:
+          type: array
+          description: Finished effective actual segments for this round. Shared segments retain the same segmentId.
+          items:
+            $ref: '#/components/schemas/ReviewInvestmentVO'
         reviewSequenceId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -17472,6 +17602,11 @@ components:
       - passBusinessDate
       - passConfirmedAt
       properties:
+        investments:
+          type: array
+          description: Finished effective actual segments for this round. Shared segments retain the same segmentId.
+          items:
+            $ref: '#/components/schemas/ReviewInvestmentVO'
         round:
           type: integer
           format: int32
@@ -20943,6 +21078,75 @@ components:
           type: string
           pattern: ^[0-9]{1,19}$
           description: Snowflake id as a decimal string.
+    ReviewInvestmentVO:
+      type: object
+      required: [businessDate, segmentId, ownerType, ownerId, startedAt, endedAt]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        segmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        ownerType:
+          type: string
+          enum: [PLAN_ITEM, UNPLANNED_ACTIVITY]
+        ownerId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+    ReviewPlacementVO:
+      type: object
+      required: [businessDate, reviewSequenceId, round, estimatedRemainingMinutes, availableMinutes, shortfallMinutes, choices]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        round:
+          type: integer
+          format: int32
+          minimum: 1
+        estimatedRemainingMinutes:
+          type: integer
+          minimum: 1
+        availableMinutes:
+          type: integer
+          minimum: 0
+        shortfallMinutes:
+          type: integer
+          minimum: 0
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewPlacementChoiceVO'
+    ReviewPlacementChoiceVO:
+      type: object
+      required: [kind, plannedMinutes]
+      properties:
+        kind:
+          type: string
+          enum: [FULL, DEFER, SPLIT]
+        plannedMinutes:
+          type: integer
+          minimum: 0
+    ReviewPlacementVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReviewPlacementVO'
     DueReviewRoundVO:
       type: object
       required:
@@ -20956,6 +21160,11 @@ components:
       - lockedScope
       - completionCriteria
       properties:
+        investments:
+          type: array
+          description: Finished effective actual segments for this round. Shared segments retain the same segmentId.
+          items:
+            $ref: '#/components/schemas/ReviewInvestmentVO'
         reviewSequenceId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -21034,6 +21243,28 @@ components:
           $ref: '#/components/schemas/ReviewPassCarrierDTO'
         execution:
           $ref: '#/components/schemas/CarrierExecutionDTO'
+        additionalCoverage:
+          type: array
+          uniqueItems: true
+          description: Other current due rounds of the same task explicitly covered by this execution. An empty array covers no additional rounds. The idempotency fingerprint distinguishes an omitted field from an empty array.
+          items:
+            $ref: '#/components/schemas/ReviewCoverageDTO'
+    ReviewCoverageDTO:
+      type: object
+      required: [reviewSequenceId, round, baseVersion]
+      additionalProperties: false
+      properties:
+        reviewSequenceId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        round:
+          type: integer
+          format: int32
+          minimum: 1
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
     CarrierExecutionDTO:
       type: object
       additionalProperties: false
@@ -21235,6 +21466,23 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DueReviewRoundListVO'
+    ReviewPassDateVO:
+      type: object
+      required: [completionBusinessDate]
+      properties:
+        completionBusinessDate:
+          type: string
+          format: date
+    ReviewPassDateVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReviewPassDateVO'
     ReviewSequenceVOResult:
       type: object
       required:

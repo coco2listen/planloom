@@ -270,8 +270,8 @@ class DayPlanContractTest {
         String many = measureDueReviews();
 
         assertThat("单轮 " + one + "\n多轮 " + many + "\n").isEqualTo("""
-            单轮 HTTP 200，1 轮，查询 6，连接 1，[DEFERRED/false/true]
-            多轮 HTTP 200，24 轮，查询 6，连接 1，[DEFERRED/false/true]
+            单轮 HTTP 200，1 轮，查询 9，连接 1，[DEFERRED/false/true]
+            多轮 HTTP 200，24 轮，查询 9，连接 1，[DEFERRED/false/true]
             """);
     }
 

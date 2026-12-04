@@ -9,7 +9,10 @@ import com.planloom.repetition.model.converter.ReviewSequenceConverter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
+import com.planloom.repetition.model.vo.ReviewInvestmentVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
+import com.planloom.repetition.service.ReviewInvestmentService;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.repetition.model.vo.RepetitionSettingsVO;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.task.service.TaskCompletionParticipant;
@@ -35,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskCompletionParticipantServiceImpl implements TaskCompletionParticipant {
     private final ReviewSequenceMapper sequences;
     private final ReviewPassMapper passes;
+    private final ReviewInvestmentService investments;
     private final RepetitionSettingService settings;
     private final IdentifierGenerator ids;
     private final AuditService audit;
@@ -86,8 +90,11 @@ public class TaskCompletionParticipantServiceImpl implements TaskCompletionParti
         Map<Long, List<ReviewPass>> bySequence = passes.selectList(Wrappers.<ReviewPass>query()
             .in("review_sequence_id", rows.stream().map(ReviewSequence::id).toList()).isNull("revoked_at")).stream()
             .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
+        Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual =
+            investments.investments(rows.stream().map(ReviewSequence::id).collect(Collectors.toSet()));
         return rows.stream().sorted(Comparator.comparing(ReviewSequence::status))
-            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web))
+            .map(row -> ReviewSequenceConverter.view(row, today, bySequence.getOrDefault(row.id(), List.of()), web,
+                actual))
             .toList();
     }
 }

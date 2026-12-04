@@ -79,11 +79,13 @@ import com.planloom.execution.model.vo.UnplannedActivityVO;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
+import com.planloom.repetition.model.vo.ReviewInvestmentVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO.RoundPlanItemVO;
 import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
 import com.planloom.repetition.service.ReviewPassLookupService;
 import com.planloom.repetition.service.ReviewPassLookupService.CarrierPass;
+import com.planloom.repetition.service.ReviewInvestmentService;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.PlanningRoundFacts;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
@@ -188,6 +190,7 @@ public class DayPlanServiceImpl implements DayPlanService {
     private final ExecutionService execution;
     private final TaskQueryService taskQuery;
     private final ReviewRoundQueryService reviewRounds;
+    private final ReviewInvestmentService reviewInvestments;
     private final ReviewPassLookupService reviewPasses;
     private final Clock clock;
     private final IdentifierGenerator identifiers;
@@ -952,11 +955,13 @@ public class DayPlanServiceImpl implements DayPlanService {
         return facts != null && date.equals(facts.state().passBusinessDate());
     }
 
-    private static Map<ReviewRoundKey, ReviewRoundVO> formalReviews(List<Item> items,
+    private Map<ReviewRoundKey, ReviewRoundVO> formalReviews(List<Item> items,
         Map<ReviewRoundKey, PlanningRoundFacts> reviews) {
         Map<ReviewRoundKey, List<RoundPlanItemVO>> groups = items.stream().filter(item -> item.review() != null)
             .collect(Collectors.groupingBy(Item::review, Collectors
                 .mapping(item -> new RoundPlanItemVO(text(item.planItemId()), range(item)), Collectors.toList())));
+        Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual = reviewInvestments.investments(
+            groups.keySet().stream().map(ReviewRoundKey::sequenceId).collect(Collectors.toSet()));
         Map<ReviewRoundKey, ReviewRoundVO> views = HashMap.newHashMap(groups.size());
         groups.forEach((key, group) -> {
             PlanningRoundFacts facts = reviews.get(key);
@@ -966,7 +971,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 views.put(key, new ReviewRoundVO(ref.reviewSequenceId(), ref.round(), ref.dueDate(),
                     source.task().name(), facts.topic(), Objects.requireNonNullElse(facts.scope(), ""),
                     Objects.requireNonNullElse(facts.completionCriteria(), ""), facts.state().passConfirmedAt(),
-                    group));
+                    group, actual.getOrDefault(key, List.of())));
             }
         });
         return views;

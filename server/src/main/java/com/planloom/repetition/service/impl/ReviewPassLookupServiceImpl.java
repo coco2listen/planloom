@@ -82,7 +82,7 @@ public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
             Long sequenceId = pass.getReviewSequenceId();
             CarrierPass state = voided.contains(sequenceId) ? CarrierPass.SEQUENCE_VOIDED
                 : pass.getRoundNo().equals(latest.get(sequenceId)) ? CarrierPass.CAN_UNDO : CarrierPass.LATER_PASSED;
-            states.put(owner.apply(pass), state);
+            states.merge(owner.apply(pass), state, (first, next) -> first.compareTo(next) >= 0 ? first : next);
         }
         return states;
     }

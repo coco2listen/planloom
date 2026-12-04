@@ -151,6 +151,7 @@ export const s3ChannelCases = [
   ...s2ChannelCases.filter(([operation]) => s3ExtendedOperations.some(target => target === operation)),
   ['listDueReviewRounds', 'GET', '/api/review-rounds/due', 'shared'],
   ['confirmReviewPass', 'POST', '/api/review-sequences/{sequenceId}/rounds/{round}/pass', 'web'],
+  ['previewReviewPassDate', 'POST', '/api/review-sequences/{sequenceId}/rounds/{round}/pass/preview', 'web'],
   ['undoReviewPass', 'POST', '/api/review-sequences/{sequenceId}/rounds/{round}/pass/undo', 'web'],
   ['pauseReviewSequence', 'POST', '/api/review-sequences/{sequenceId}/pause', 'web'],
   ['resumeReviewSequence', 'POST', '/api/review-sequences/{sequenceId}/resume', 'web'],

@@ -3786,6 +3786,42 @@
     }
   },
   {
+    "name": "preview_review_round_placement",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "reviewSequenceId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "round": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "estimatedRemainingMinutes": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "availableMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "reviewSequenceId",
+        "round",
+        "estimatedRemainingMinutes",
+        "availableMinutes"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "read_day_plan_replan_result",
     "inputSchema": {
       "type": "object",
