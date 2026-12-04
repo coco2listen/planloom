@@ -162,7 +162,7 @@ test('目标关联任务仅在受阻行显示当前未满足的直接前置任�
   const externalId = (await createGoal({ name: '外部协作' })).goal.goal.goalId
   const currentGoal = [{ goalId: mainId }]
   const a = await createTask({ name: '刷 MySQL 面试题', attributions: currentGoal })
-  const b = await createTask({ name: '复盘索引误区', attributions: currentGoal, dependencies: [{ dependsOnTaskId: a }] })
+  const b = await createTask({ name: '复盘索引误区', attributions: currentGoal, dependencies: [{ dependsOnTaskId: a, unmetReason: '复盘需要已完成的索引题记录' }] })
   const listPath = `/tasks?goalIds=${mainId}&status=ALL&includeArchived=true`
   const ordinary: TaskList = await data('GET', listPath)
   const area = page.getByRole('region', { name: '关联任务', exact: true })
@@ -221,10 +221,11 @@ test('目标关联任务仅在受阻行显示当前未满足的直接前置任�
   const cancelled = await createTask({ name: '核对旧服务规范', attributions: outsidePath })
   const external = await createTask({
     name: '确认跨目标测试环境的访问凭证和联调窗口',
-    attributions: outsidePath, dependencies: [{ dependsOnTaskId: indirect }],
+    attributions: outsidePath, dependencies: [{ dependsOnTaskId: indirect, unmetReason: '联调凭证申请需要外部材料' }],
   })
   await data('PATCH', '/tasks/' + b, {
-    baseVersion: 1, dependencies: [a, cancelled, external].map(dependsOnTaskId => ({ dependsOnTaskId })),
+    baseVersion: 1, dependencies: [{ dependsOnTaskId: a }, { dependsOnTaskId: cancelled, unmetReason: '需要既有业务规范' },
+      { dependsOnTaskId: external, unmetReason: '需要测试环境凭证和联调窗口' }],
   }, mcp)
   await data('POST', `/tasks/${cancelled}/cancel`, { baseVersion: 0 }, mcp)
   await data('POST', `/tasks/${cancelled}/archive`, { baseVersion: 1 })

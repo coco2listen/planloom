@@ -160,7 +160,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
   const taskId = await createTask({
     name: '有业务历史的任务', activityTagId, needsReview: true, attributions: [{ goalId }],
   });
-  await createTask({ name: '后续任务', dependencies: [{ dependsOnTaskId: taskId }] });
+  await createTask({ name: '后续任务', dependencies: [{ dependsOnTaskId: taskId, unmetReason: '后续任务需要待删除任务的成果' }] });
   const taskPath = '/tasks/' + taskId;
   const readPreview = (path: string) => data('POST', path + '/deletion-preview');
   const project = (value: { blockers: {

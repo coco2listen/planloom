@@ -73,7 +73,7 @@ async function dependencyExecutionSession(page: Page, service: Parameters<typeof
   const predecessor = await task('完成简历准备')
   const another = await task('核对岗位要求')
   const successor = await task('模拟面试', {
-    dependencies: [predecessor, another].map(dependsOnTaskId => ({ dependsOnTaskId })),
+    dependencies: [predecessor, another].map(dependsOnTaskId => ({ dependsOnTaskId, unmetReason: '需要前置工作交付后继续执行' })),
   })
   async function changeCompletion(taskId: string, action: 'complete' | 'undo-completion') {
     const path = '/tasks/' + taskId

@@ -107,8 +107,8 @@ test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({
   const { read, send, task, item, configureSchedule } = await session(page, service)
   await configureSchedule()
   const prerequisite = await task('准备简历')
-  const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite }] })
-  const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite }] })
+  const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
+  const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
   await completeTask(read, prerequisite, 0)
   await read('POST', createPath, { items: [item(placed)] }, true)
   const plan = '/days/' + date

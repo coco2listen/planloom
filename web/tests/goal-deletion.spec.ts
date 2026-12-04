@@ -157,10 +157,10 @@ test('专属子任务的外部强制依赖阻断删除，处理后重新预览�
   const shared = await createTask({ name: '共享根任务', attributions: [{ goalId: target.goalId }, { goalId: other.goalId }] });
   const sharedChild = await createTask({ name: '共享子任务', parentTaskId: shared });
   const dependent = await createTask({ name: '外部后续任务', attributions: [{ goalId: other.goalId }],
-    dependencies: [{ dependsOnTaskId: sharedChild }] });
+    dependencies: [{ dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] });
   const clean = await preview();
   await data('PATCH', '/tasks/' + dependent, { baseVersion: 0,
-    dependencies: [{ dependsOnTaskId: child }, { dependsOnTaskId: sharedChild }] }, mcp);
+    dependencies: [{ dependsOnTaskId: child, unmetReason: '后续工作需要专属子任务的成果' }, { dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] }, mcp);
   const readCurrent = () => Promise.all([request('GET', path), request('GET', '/tasks/' + root), request('GET', '/tasks/' + child),
     request('GET', '/tasks/' + dependent), request('GET', '/tasks/' + sharedChild)]);
   const before = await readCurrent();
@@ -172,7 +172,7 @@ test('专属子任务的外部强制依赖阻断删除，处理后重新预览�
   const mcpPreview = await request('POST', path + '/deletion-preview', undefined, mcp);
   const mcpDelete = await request('DELETE', operation(blocked.previewBasis), undefined, mcp);
   await data('PATCH', '/tasks/' + dependent, { baseVersion: 1,
-    dependencies: [{ dependsOnTaskId: sharedChild }] }, mcp);
+    dependencies: [{ dependsOnTaskId: sharedChild, unmetReason: '后续工作需要共享子任务交付的结果' }] }, mcp);
   const refreshed = await preview();
   const blockers = (rows: DeletionBlocker[] = []) => rows.map(row => [row.kind, row.count,
     row.taskDependencies?.map(({ task, dependentTask }) => [task.name, dependentTask.name])]);

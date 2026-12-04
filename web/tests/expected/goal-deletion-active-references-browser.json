@@ -28,7 +28,7 @@
     }
   ],
   "taskPath": true,
-  "referencedChild": "实验子任务",
+  "referencedChild": "实验子任务外部验证需要实验子任务的成果",
   "afterDependency": 0,
   "confirmation": "确认删除"
 }

@@ -60,7 +60,7 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
   const repeatedGoal = await data<Created>(await post('goals', 'create-db', { name: '数据库专项', tasks: [] }))
   const goalTask = await post('tasks', 'existing-attribution', {
     name: 'Java 共享任务', activityTagId, priority: 'HIGH', dueDate: '2026-11-21',
-    dependencies: [{ dependsOnTaskId: refs.get('prerequisite') }],
+    dependencies: [{ dependsOnTaskId: refs.get('prerequisite'), unmetReason: '共享任务需要可调用的接口' }],
     attributions: [{ goalId: java }, { goalId: second }],
   })
   const shared = await data<CreatedTask>(goalTask)
@@ -74,17 +74,17 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
   await data<CreatedTask>(await post('tasks', 'archived', { name: '归档的取消', attributions: [{ goalId: second }] }))
 
   const graphCases = [
-    { key: 'self', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a' }] }] },
+    { key: 'self', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a', unmetReason: '需要前置成果才能继续' }] }] },
     { key: 'ancestor', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {} },
-      { clientRef: 'b', name: '回滚任务', parentRef: 'a', dependencies: [{ taskRef: 'a' }] }] },
-    { key: 'descendant', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b' }] },
+      { clientRef: 'b', name: '回滚任务', parentRef: 'a', dependencies: [{ taskRef: 'a', unmetReason: '需要前置成果才能继续' }] }] },
+    { key: 'descendant', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b', unmetReason: '需要前置成果才能继续' }] },
       { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
     { key: 'parent-cycle', tasks: [{ clientRef: 'a', name: '回滚任务', parentRef: 'b' },
       { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
     { key: 'dependency-cycle', tasks: [
-      { clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b' }] },
-      { clientRef: 'b', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'c' }] },
-      { clientRef: 'c', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a' }] },
+      { clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b', unmetReason: '需要前置成果才能继续' }] },
+      { clientRef: 'b', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'c', unmetReason: '需要前置成果才能继续' }] },
+      { clientRef: 'c', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a', unmetReason: '需要前置成果才能继续' }] },
     ] },
   ]
   const graphErrors = []
@@ -100,7 +100,7 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
     name: '回滚任务', attributions: [{ goalId: second, phaseId: refs.get('phase') }],
   })
   const forbiddenType = await post('tasks', 'invalid-ref-type', {
-    name: '回滚任务', attributions: [{ goalId: second }], dependencies: [{ dependsOnTaskId: refs.get('phase') }],
+    name: '回滚任务', attributions: [{ goalId: second }], dependencies: [{ dependsOnTaskId: refs.get('phase'), unmetReason: '后续需要已交付的前置成果' }],
   })
 
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
@@ -280,7 +280,7 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
     baseVersion: 0, name: '应保留现名', dependencies: [],
   })
   const rejectedAsAncestor = await write('patch', '/tasks/' + child.taskId, 'child-depends-on-root', {
-    baseVersion: 0, name: '应回滚的子任务名称', dependencies: [{ dependsOnTaskId: root.taskId }],
+    baseVersion: 0, name: '应回滚的子任务名称', dependencies: [{ dependsOnTaskId: root.taskId, unmetReason: '子任务需要读取前置成果' }],
   })
   const rejectedParent = await write('patch', '/tasks/' + child.taskId, 'parent-cycle', {
     baseVersion: 0, name: '应回滚的父子变更', parentTaskId: child.taskId,

@@ -1058,7 +1058,7 @@ class DayPlanContractTest {
         String paused = createTask("已暂停", study);
         write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
         String dependent = createGoalTask("dependent", """
-            {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s"}]}
+            {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s","unmetReason":"需要拿到前置任务的输出"}]}
             """.formatted(study, task));
         String reviewTask = createGoalTask("review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}");
         String sequence = completeForReview(reviewTask);

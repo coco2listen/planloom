@@ -236,6 +236,10 @@
       {
         "reason": "待接口就绪",
         "recordedAtCreation": 1
+      },
+      {
+        "reason": "共享任务需要可调用的接口",
+        "recordedAtCreation": 1
       }
     ],
     "invalidWrites": {

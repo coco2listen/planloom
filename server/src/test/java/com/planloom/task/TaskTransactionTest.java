@@ -119,12 +119,15 @@ class TaskTransactionTest {
     @Test
     void taskCreationUsesOneConnectionAndListUsesFixedQueries() throws Exception {
         List<String> writeDetails = new ArrayList<>();
-        Sample<MvcResult> created = sql.measure(() -> send(create("tree", """
-            {"name":"树目标","tasks":[
-              {"clientRef":"child","name":"小 子","parentRef":"root","dependencies":[{"taskRef":"other"}]},
-              {"clientRef":"root","name":"小 根","attribution":{}},
-              {"clientRef":"other","name":"小 前置","attribution":{}}]}
-            """)), TaskTransactionTest::graphWrite, statement -> writeDetails.add(operation(statement)));
+        Sample<MvcResult> created = sql.measure(
+            () -> send(create("tree",
+                """
+                    {"name":"树目标","tasks":[
+                      {"clientRef":"child","name":"小 子","parentRef":"root","dependencies":[{"taskRef":"other","unmetReason":"子任务需要前置成果"}]},
+                      {"clientRef":"root","name":"小 根","attribution":{}},
+                      {"clientRef":"other","name":"小 前置","attribution":{}}]}
+                    """)),
+            TaskTransactionTest::graphWrite, statement -> writeDetails.add(operation(statement)));
         String small = measureList("小");
         ObjectNode longInput = json.createObjectNode().put("name", "批量目标");
         ArrayNode definitions = longInput.putArray("tasks");
@@ -195,21 +198,25 @@ class TaskTransactionTest {
         JsonNode mappings = created.path("idMappings");
         String rootId = mappings.path(0).path("id").asString();
         String pre = mappings.path(2).path("id").asString();
-        send(write(post(TASKS), "first-successor", """
-            {"name":"最初后续任务","attributions":[{"goalId":"%s"}],"dependencies":[{"dependsOnTaskId":"%s"}]}
-            """.formatted(created.at("/goal/goal/goalId").asString(), rootId)));
+        send(write(post(TASKS), "first-successor",
+            """
+                {"name":"最初后续任务","attributions":[{"goalId":"%s"}],"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"需要前置任务的成果"}]}
+                """
+                .formatted(created.at("/goal/goal/goalId").asString(), rootId)));
         send(write(patch(TASKS + "/" + rootId), "first-predecessor", """
-            {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s"}]}
+            {"baseVersion":0,"dependencies":[{"dependsOnTaskId":"%s","unmetReason":"需要前置任务的成果"}]}
             """.formatted(pre)));
         String small = measureDetail(rootId);
         ArrayNode candidates = json.createArrayNode();
         for (int index = 0; index < BATCH_SIZE; index++) {
             candidates.addObject().put("clientRef", "detail-child-" + index).put("name", "更多子任务 " + index)
-                .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre);
+                .put("parentTaskId", rootId).putArray("dependencies").addObject().put("taskId", pre)
+                .put("unmetReason", "需要已准备的输入");
             ObjectNode successor = candidates.addObject().put("clientRef", "detail-after-" + index)
                 .put("name", "更多后续任务 " + index);
             successor.putObject("attribution");
-            successor.putArray("dependencies").addObject().put("taskId", rootId);
+            successor.putArray("dependencies").addObject().put("taskId", rootId)
+                .put("unmetReason", "需要聚合任务的结果");
         }
         ObjectNode batch = json.createObjectNode().put("name", "更多关系");
         batch.set("tasks", candidates);

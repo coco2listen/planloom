@@ -95,7 +95,7 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   const detail = async (id: string) => data(await page.request.get(url + 'tasks/' + id, { headers: web }));
   const parent = await create({ name: '实现订单接口', completionCriteria: '主要分支有单元测试', needsReview: true });
   const child = await create({ name: '编写订单服务单元测试', parentTaskId: parent });
-  const successor = await create({ name: '部署订单服务', dependencies: [{ dependsOnTaskId: parent }] });
+  const successor = await create({ name: '部署订单服务', dependencies: [{ dependsOnTaskId: parent, unmetReason: '部署需要已经实现的订单接口' }] });
   const another = await create({ name: '整理面试笔记', needsReview: true });
   const path = 'tasks/' + parent;
   const error = async (response: APIResponse) => [response.status(), (await response.json()).code];
@@ -218,8 +218,8 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
 test('前置任务未完成时仍可手动完成，后续任务随之满足依赖', async ({ page, service }, info) => {
   const { createTask, data } = await goalTestSession(page, service);
   const prerequisite = await createTask({ name: '复核原始资料' });
-  const taskId = await createTask({ name: '提交汇总', dependencies: [{ dependsOnTaskId: prerequisite }] });
-  const successor = await createTask({ name: '分发汇总', dependencies: [{ dependsOnTaskId: taskId }] });
+  const taskId = await createTask({ name: '提交汇总', dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '汇总需要前置材料齐备' }] });
+  const successor = await createTask({ name: '分发汇总', dependencies: [{ dependsOnTaskId: taskId, unmetReason: '分发需要已经提交的汇总' }] });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(service.url + '/tasks/' + taskId);
   const scope = page.getByText('前置未完成 · 暂不可排程或开始执行', { exact: true });

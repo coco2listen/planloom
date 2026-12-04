@@ -31,14 +31,14 @@ export async function taskDetailFixture(page: Page, service: {
     estimatedMinutes: 360, needsReview: true,
     completionCriteria: '50 道题全部独立作答，每题能讲清原理并写出示例 SQL；错题隔天重做全部正确',
     executionScope: '《MySQL 面试题精选》第 1–50 题（保留原题、编号与完整回答要求）：索引与 B+ 树 1–15、事务锁与 MVCC 16–35、SQL 优化与执行计划 36–50',
-    dependencies: [{ dependsOnTaskId: prerequisite.taskId }],
+    dependencies: [{ dependsOnTaskId: prerequisite.taskId, unmetReason: '面试题需要已掌握的索引原理' }],
     attributions: [{ goalId: java.goal.goal.goalId, phaseId: interview }, { goalId: database.goal.goal.goalId }],
   })
   const finished = await post('tasks', 'child-indexes', { name: '索引与 B+ 树（第 1–15 题）', parentTaskId: task.taskId })
   await post('tasks', 'child-transactions', { name: '事务、锁与 MVCC（第 16–35 题）', parentTaskId: task.taskId })
   await post('tasks', 'child-sql', { name: 'SQL 优化与执行计划（第 36–50 题）', parentTaskId: task.taskId })
   await post('tasks', 'successor', {
-    name: '阅读《高性能 MySQL》第 6 章', attributions: [{ goalId: database.goal.goal.goalId }], dependencies: [{ dependsOnTaskId: task.taskId }],
+    name: '阅读《高性能 MySQL》第 6 章', attributions: [{ goalId: database.goal.goal.goalId }], dependencies: [{ dependsOnTaskId: task.taskId, unmetReason: '续读需要先完成并归纳面试题' }],
   })
 
   // 历史正式快照和任务完成是画板的前置状态，使用隔离库准备。页面通过正常 HTTP 读取所有记录。

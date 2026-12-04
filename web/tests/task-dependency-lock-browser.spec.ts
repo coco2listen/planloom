@@ -25,7 +25,7 @@ test('任务列表、详情和 MCP 从当前前置状态读取依赖锁', async 
   await data('POST', '/tasks/' + paused + '/pause', { baseVersion: 0 })
   await data('POST', '/tasks/' + cancelled + '/cancel', { baseVersion: 0 }, mcp)
   const interview = await createTask({ name: '模拟面试', attributions,
-    dependencies: [resume, paused, cancelled, done].map(dependsOnTaskId => ({ dependsOnTaskId })) })
+    dependencies: [resume, paused, cancelled, done].map(dependsOnTaskId => ({ dependsOnTaskId, unmetReason: '需要前置任务产出的可用材料' })) })
   const practice = await createTask({ name: '独立练习', attributions })
 
   const detail: TaskDetail = await data('GET', '/tasks/' + interview)
@@ -97,7 +97,7 @@ test('完成与撤销前置会刷新任务行并保留独立的不可排程原�
   const parent = await createTask({ name: '暂缓的父任务' })
   await data('POST', '/tasks/' + parent + '/pause', { baseVersion: 0 })
   const dependent = await createTask({ name: '模拟面试', parentTaskId: parent,
-    dependencies: [{ dependsOnTaskId: first }] })
+    dependencies: [{ dependsOnTaskId: first, unmetReason: '后续工作需要首项成果' }] })
   const getActions = () => data('GET', '/tasks/' + dependent) as Promise<TaskDetail>
   const row = taskRow(page, '模拟面试')
   const lock = dependencyMarker(page)
@@ -141,7 +141,7 @@ test('正在查看的任务列表自动反映另一客户端完成和撤销前�
   const sourceId = await createTask({ name: '整理简历' })
   const source = '/tasks/' + sourceId
   await createTask({ name: '模拟面试', attributions: [{ goalId: goal.goalId }],
-    dependencies: [{ dependsOnTaskId: sourceId }] })
+    dependencies: [{ dependsOnTaskId: sourceId, unmetReason: '执行需要来源任务的成果' }] })
   const { previewBasis } = await preview(source, 0)
   await page.goto(service.url + '/tasks')
   const taskLock = dependencyMarker(page)
