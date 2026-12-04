@@ -72,6 +72,7 @@ test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期'
   await api('PUT', '/schedule/template', { baseSlots: [
     { startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false },
   ], weekdayOverrides: [] });
+  await api('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
   await api('POST', `/days/${ownerDate}/plan`, {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null,
       timeRange: { start: { local: `${ownerDate}T09:00` }, end: { local: `${ownerDate}T10:00` } } }],

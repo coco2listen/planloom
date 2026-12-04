@@ -38,7 +38,7 @@ public class DayReviewController {
      */
     @McpTool("get_day_review")
     @Operation(summary = "读取复盘页聚合数据",
-        description = "Review aggregate for today or a past business date, read in one read-only transaction with a single \"now\".")
+        description = "Review aggregate for today or a past business date, including any day notes in the same read-only snapshot.")
     @GetMapping("/days/{businessDate}/review")
     public Result<DayReviewVO> getDayReview(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,

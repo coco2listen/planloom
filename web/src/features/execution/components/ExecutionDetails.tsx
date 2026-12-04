@@ -29,6 +29,7 @@ import { quickFeedbackLabels, statusLabels, type ExecutionSegmentVO, type Execut
   type QuickFeedbackVO, type UnplannedActivityVO } from '../types/execution';
 import { DayInput, DayTextarea, RangeFields, TemporalInput, readRange, idempotencyHeaders, TagField, errorMessage,
   isDeletedResource, type DayFields, type DayForm } from '../../dayplan/components/DayDialog';
+import { PlanWorkArrangement } from '../../dayplan/components/PlanWorkArrangement';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, displayTimelineRange, formatLocal } from '../../../lib/business-time';
 import type { ApiResponse, Problem } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
@@ -1145,6 +1146,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           {item && planActions && actions.includes('EDIT_TIME_RANGE') && <Button variant="ghost" size="sm" type="button"
             aria-label="修改计划时段" disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}>修改时段</Button>}
         </div>}
+        {item && <PlanWorkArrangement item={item} zone={zone} />}
         {noteField}
         <RecordedExecution segments={execution.segments} actualSeconds={execution.actualSeconds} zone={zone} />
         <footer className="day-compact-actions">
@@ -1237,6 +1239,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         {planActions && actions.includes('EDIT_TIME_RANGE') && <button type="button" className="day-item-icon"
           aria-label="修改计划时段" title="修改计划时段" disabled={commandsDisabled || planActions.disabled} onClick={planActions.editTime}><Pencil size={16} aria-hidden /></button>}
       </div></div>
+      <PlanWorkArrangement item={item} zone={zone} />
       {planActions && (canDelete || deleteBlock) && <div className="day-row">
         <button type="button" className="day-link day-detail-action" disabled={commandsDisabled || planActions.disabled || !canDelete}
           onClick={planActions.remove}>删除计划项</button>

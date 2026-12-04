@@ -1,0 +1,123 @@
+{
+  "unconfirmed": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 0,
+          "requiredMinutes": 10,
+          "focusLimitMinutes": 50
+        }
+      ]
+    ]
+  },
+  "restOccupied": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 5,
+          "requiredMinutes": 10,
+          "delayedRestUnavailable": true
+        }
+      ]
+    ]
+  },
+  "workOccupied": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "FIXED_OCCUPATION",
+        null
+      ],
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 0,
+          "requiredMinutes": 10,
+          "delayedRestUnavailable": true
+        }
+      ]
+    ]
+  },
+  "strictPreference": true,
+  "strict": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 0,
+          "requiredMinutes": 10,
+          "focusLimitMinutes": 50
+        }
+      ]
+    ]
+  },
+  "changedPreference": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 0,
+          "requiredMinutes": 10,
+          "focusLimitMinutes": 55
+        }
+      ]
+    ]
+  },
+  "saved": {
+    "outcome": "APPLIED"
+  },
+  "relaxedPreference": false,
+  "current": [
+    [
+      "连续面试",
+      "OUTCOME",
+      {
+        "delayMinutes": 20,
+        "restMinutes": 10
+      }
+    ]
+  ],
+  "history": [
+    [
+      "连续面试",
+      "OUTCOME",
+      {
+        "delayMinutes": 20,
+        "restMinutes": 10
+      }
+    ]
+  ],
+  "reportedFreeSlots": [],
+  "visibleRest": "10:10–10:20 休息 · 休息晚 20 分钟",
+  "moved": {
+    "withoutNewConfirmation": [
+      "SCHEDULING_CONFLICTS",
+      null
+    ],
+    "shortened": [
+      "APPLIED",
+      2
+    ],
+    "sameItem": true,
+    "restByVersion": [
+      [
+        2,
+        null
+      ],
+      [
+        1,
+        {
+          "delayMinutes": 20,
+          "restMinutes": 10
+        }
+      ]
+    ]
+  },
+  "horizontalOverflow": 0
+}

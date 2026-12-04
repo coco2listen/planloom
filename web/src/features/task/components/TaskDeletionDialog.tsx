@@ -104,7 +104,9 @@ function DeletionImpact({ preview, name }: { preview: DeletionPreview; name: str
   return <div className="goal-deletion-impact">
     {preview.deletable ? <div className="goal-deletion-group">
       <h3>将删除 <span>1</span></h3>
-      <ul><li>任务「{name}」及其完成标准和执行详情</li></ul>
+      <ul><li>任务「{name}」及其完成标准和执行详情</li>
+        {preview.noteCount && <li>{preview.noteCount} 条任务或内部阶段备注</li>}
+      </ul>
     </div> : preview.blockers.map(blocker => <div className="goal-deletion-group" key={blocker.kind}>
       <h3>{deletionBlockerLabels[blocker.kind]} <span>{blocker.count}</span></h3>
       <ul>

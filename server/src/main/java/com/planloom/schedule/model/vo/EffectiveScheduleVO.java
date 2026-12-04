@@ -1,5 +1,6 @@
 package com.planloom.schedule.model.vo;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -12,10 +13,11 @@ import java.util.List;
  * @author silas
  * @since 2026-11-20
  */
-@JsonPropertyOrder({"days", "focusMinutes", "researchAdviceEnabled", "restMinutes"})
+@JsonPropertyOrder({"days", "focusMinutes", "requireOnTimeRest", "researchAdviceEnabled", "restMinutes"})
 public record EffectiveScheduleVO(
     @NotNull List<@Valid EffectiveScheduleDayVO> days,
     @NotNull @Min(1) Integer focusMinutes,
     @NotNull @Min(0) Integer restMinutes,
-    @NotNull Boolean researchAdviceEnabled) {
+    @NotNull Boolean researchAdviceEnabled,
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean requireOnTimeRest) {
 }

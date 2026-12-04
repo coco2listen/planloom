@@ -248,7 +248,7 @@ paths:
       - dayplan
       operationId: createDayPlan
       summary: 确认并创建正式计划首版
-      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Replay returns the original receipt.
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window. Replay returns the original receipt.
       x-mcp-tool: create_day_plan
       security:
       - mcpBearer: []
@@ -375,7 +375,7 @@ paths:
       - dayplan
       operationId: applyPlanItemChange
       summary: 调整明天的正式计划项
-      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
       x-mcp-tool: apply_plan_item_change
       security:
       - mcpBearer: []
@@ -479,7 +479,7 @@ paths:
       - dayplan
       operationId: applyDayPlanReplan
       summary: 提交已确认的明天整天重排
-      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
       x-mcp-tool: apply_day_plan_replan
       security:
       - mcpBearer: []
@@ -583,7 +583,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor or any item that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -646,7 +646,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. Once an execution segment is recorded, the planned range is locked.
+      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. A move that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Once an execution segment is recorded, the planned range is locked.
       security:
       - csrfHeader: []
       parameters:
@@ -3761,13 +3761,164 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/notes:
+    get:
+      tags: [dayreview]
+      operationId: getDayNotes
+      summary: 读取业务日期备注
+      description: Read all current notes for this business date, including an unpublished date.
+      x-mcp-tool: get_day_notes
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayNotesVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    put:
+      tags: [dayreview]
+      operationId: updateDayNote
+      summary: 保存业务日期备注
+      description: Replace one authorized note by kind. An empty or whitespace-only content clears it. Only DATE_REQUIREMENT may have new content on a future date.
+      x-mcp-tool: update_day_note
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDayNoteDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayNoteVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '409':
+        - SERVICE_PROCESS_CHANGED
+        '422':
+        - DATE_NOT_OPEN
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/day-notes:
+    get:
+      tags: [dayreview]
+      operationId: searchDayNotes
+      summary: 查询跨日备注
+      description: Read matching notes in descending business-date order. Supply q or a business-date bound. The search has no implicit recent date window.
+      x-mcp-tool: search_day_notes
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: dateFrom
+        in: query
+        description: Inclusive first business date.
+        schema: { type: string, format: date }
+      - name: dateTo
+        in: query
+        description: Inclusive last business date.
+        schema: { type: string, format: date }
+      - name: q
+        in: query
+        description: Literal substring of the note content.
+        schema: { type: string, minLength: 1, maxLength: 200 }
+      - name: kind
+        in: query
+        description: Kind of day note.
+        schema: { $ref: '#/components/schemas/DayNoteKind' }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayNotesVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/days/{businessDate}/review:
     get:
       tags:
       - dayreview
       operationId: getDayReview
       summary: 读取复盘页聚合数据
-      description: Review aggregate for today or a past business date, read in one read-only transaction with a single "now".
+      description: Review aggregate for today or a past business date, including any day notes in the same read-only snapshot.
       x-mcp-tool: get_day_review
       security:
       - {}
@@ -6983,7 +7134,7 @@ paths:
       - task
       operationId: deleteTask
       summary: 永久删除任务及其关联数据
-      description: Web only. Deletes attributions, attribution periods, decision links and terminal pending changes targeting the task. A replay returns the original 200.
+      description: Web only. Deletes attributions, attribution periods, decision links, terminal pending changes, and notes belonging to the task. A replay returns the original 200.
       security:
       - csrfHeader: []
       parameters:
@@ -7264,6 +7415,164 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/notes:
+    get:
+      tags: [task]
+      operationId: listTaskNotes
+      summary: 读取任务和内部阶段备注
+      description: Read current notes for a candidate task or subtask. Supply stageName to read only that exact internal stage.
+      x-mcp-tool: list_task_notes
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: stageName
+        in: query
+        description: Exact internal stage name within this task.
+        schema: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskNotesVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    put:
+      tags: [task]
+      operationId: updateTaskNote
+      summary: 保存任务或内部阶段备注
+      description: Replace one authorized note by kind and exact stage name. Omit stageName for the task itself. An empty or whitespace-only content clears this note.
+      x-mcp-tool: update_task_note
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskNoteDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskNoteVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/execution-facts:
+    get:
+      tags: [task]
+      operationId: searchTaskExecutionFacts
+      summary: 查找候选任务的执行事实
+      description: Find actual execution records for one task, including records outside its seven recent execution dates. Supply q or a date bound. Filter by a literal substring of the title, effective note, or legacy execution position and issue, or by inclusive carrier business dates. Voided note text cannot match and is never returned. Continue with the same filters and the returned cursor.
+      x-mcp-tool: search_task_execution_facts
+      security:
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: dateFrom
+        in: query
+        schema: { type: string, format: date }
+      - name: dateTo
+        in: query
+        schema: { type: string, format: date }
+      - name: q
+        in: query
+        schema: { type: string, minLength: 1, maxLength: 200 }
+      - $ref: '#/components/parameters/HistoryBefore'
+      - name: limit
+        in: query
+        description: Maximum number of execution records per page.
+        schema: { type: integer, minimum: 1, maximum: 30, default: 10 }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskExecutionFactsPageVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/tasks/{taskId}/execution-history:
     get:
       tags:
@@ -9542,7 +9851,7 @@ paths:
       - schedule
       operationId: updateScheduleSettings
       summary: 修改作息设置
-      description: Focus and rest minutes and the research advice switch; effective immediately, conflicts re-judged when read (06 Q15.5).
+      description: Updates focus and rest minutes, whether rest must start on time, and the research advice switch. New scheduling uses the saved preferences. Previously confirmed delayed rest remains in its plan version.
       security:
       - csrfHeader: []
       parameters:
@@ -12686,6 +12995,10 @@ components:
       - aiReason
       additionalProperties: false
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           $ref: '#/components/schemas/PlanItemKind'
         taskId:
@@ -12705,6 +13018,34 @@ components:
           - string
           - 'null'
           maxLength: 2000
+    PlanWorkIntent:
+      type: string
+      enum: [OUTCOME, PARTICIPATION]
+      description: Whether the work interval aims to finish an outcome or make progress through the user's own participation. Background and waiting time are not scheduled work intervals.
+    DelayedRestDTO:
+      type: object
+      additionalProperties: false
+      required: [delayMinutes, restMinutes]
+      description: Exact one-off delay and immediately following rest confirmed by the user for this uninterrupted work interval. The values must match current focus and rest preferences. Fixed occupations and mandatory on-time rest remain enforced.
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 1
+    DelayedRestVO:
+      type: object
+      required: [delayMinutes, restMinutes]
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes beyond the usual focus limit, as confirmed for this interval.
+        restMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes of rest immediately following this interval, using the preference at confirmation.
     CreateDayPlanReceiptVO:
       type: object
       required:
@@ -12774,10 +13115,12 @@ components:
           $ref: '#/components/schemas/TimeRangeDTO'
     PlanItemChangeDTO:
       type: object
-      description: ADD takes only item, MOVE takes planItemId and timeRange, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
+      description: ADD takes only item, MOVE takes planItemId, timeRange and optional confirmedDelayedRest, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
       additionalProperties: false
       required: [kind]
       properties:
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           type: string
           enum: [ADD, MOVE, REMOVE]
@@ -13582,6 +13925,13 @@ components:
       - gapMinutes
       - requiredMinutes
       properties:
+        focusLimitMinutes:
+          type: integer
+          minimum: 1
+          description: Present when an uninterrupted work interval needs to fit this focus limit.
+        delayedRestUnavailable:
+          type: boolean
+          description: Present and true when the confirmed rest immediately after longer work would be occupied or outside the business day.
         gapMinutes:
           type: integer
           minimum: 0
@@ -13770,6 +14120,10 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         executionDependencies:
           type: array
           minItems: 1
@@ -14028,6 +14382,10 @@ components:
       - timeRange
       - aiReason
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         planItemId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -14264,6 +14622,133 @@ components:
           type:
           - integer
           - 'null'
+    TaskNoteKind:
+      type: string
+      enum: [FACT, EXPERIENCE]
+      description: A one-time fact or experience for relevant estimates.
+    DayNoteKind:
+      type: string
+      enum: [FACT, DATE_REQUIREMENT, EXPERIENCE]
+      description: A one-time fact, a request limited to this business date, or experience for relevant estimates.
+    UpdateTaskNoteDTO:
+      type: object
+      additionalProperties: false
+      required: [kind, content]
+      properties:
+        stageName:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The exact name of the internal stage within this task.
+        kind:
+          $ref: '#/components/schemas/TaskNoteKind'
+        content:
+          type: string
+          maxLength: 4000
+    UpdateDayNoteDTO:
+      type: object
+      additionalProperties: false
+      required: [kind, content]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DayNoteKind'
+        content:
+          type: string
+          maxLength: 4000
+    TaskNoteVO:
+      type: object
+      required: [taskId, stageName, kind, content, updatedAt]
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        stageName:
+          type: [string, 'null']
+        kind:
+          $ref: '#/components/schemas/TaskNoteKind'
+        content:
+          type: [string, 'null']
+          description: Null after clearing a note. Lists contain only notes with content.
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+    DayNoteVO:
+      type: object
+      required: [businessDate, kind, content, updatedAt]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/DayNoteKind'
+        content:
+          type: [string, 'null']
+          description: Null after clearing a note. Lists contain only notes with content.
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+    TaskNotesVO:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskNoteVO'
+        total:
+          type: integer
+          minimum: 0
+    DayNotesVO:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DayNoteVO'
+        total:
+          type: integer
+          minimum: 0
+    TaskNoteVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskNoteVO'
+    TaskNotesVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskNotesVO'
+    DayNoteVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayNoteVO'
+    DayNotesVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DayNotesVO'
     DayReviewVO:
       type: object
       description: Current execution facts and the formal plan for the business date.
@@ -14278,6 +14763,11 @@ components:
           $ref: '#/components/schemas/BusinessDayVO'
         formalPlan:
           $ref: '#/components/schemas/FormalPlanSummaryVO'
+        dayNotes:
+          type: array
+          description: Present when the business date has notes.
+          items:
+            $ref: '#/components/schemas/DayNoteVO'
         historicalConfirmedAt:
           type: string
           format: date-time
@@ -16142,6 +16632,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PreviewRefVO'
+        noteCount:
+          type: integer
+          minimum: 1
+          description: Number of existing task and internal-stage notes included in permanent deletion. Omitted when there are none.
         residue:
           $ref: '#/components/schemas/ResidualNoticeVO'
     AttributionDeltaVO:
@@ -16941,6 +17435,56 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskExecutionEntryVO'
+    TaskExecutionFactVO:
+      type: object
+      required: [businessDate, kind, id, title, executionStatus, actualSeconds, segments, executionPosition, issue, note, noteVoided]
+      properties:
+        businessDate:
+          type: string
+          format: date
+          description: Business date of the carrier.
+        kind:
+          type: string
+          enum: [PLAN_ITEM, UNPLANNED_ACTIVITY]
+        id:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        title:
+          type: string
+        executionStatus:
+          anyOf:
+          - $ref: '#/components/schemas/ExecutionStatus'
+          - type: 'null'
+        actualSeconds:
+          type: [integer, 'null']
+          minimum: 0
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExecutionSegmentVO'
+        executionPosition:
+          type: [string, 'null']
+        issue:
+          type: [string, 'null']
+        note:
+          type: [string, 'null']
+        noteVoided:
+          type: boolean
+          description: A voided note is distinguished from an empty note, and its text is withheld.
+    TaskExecutionFactsPageVO:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskExecutionFactVO'
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matching execution records across all pages.
+        nextCursor:
+          type: [string, 'null']
     TaskExecutionHistoryPageVO:
       type: object
       required:
@@ -18969,6 +19513,19 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/TaskListVO'
+    TaskExecutionFactsPageVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskExecutionFactsPageVO'
     TaskExecutionHistoryPageVOResult:
       type: object
       required:
@@ -19279,6 +19836,10 @@ components:
       minProperties: 2
       additionalProperties: false
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         baseVersion:
           type: integer
           format: int64
@@ -19460,6 +20021,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         days:
           type: array
           items:
@@ -19467,11 +20032,11 @@ components:
         focusMinutes:
           type: integer
           minimum: 1
-          description: Current default focus duration in minutes for task plan items. Initialized to 50.
+          description: Current default focused work duration in minutes for a cycle. Initialized to 50.
         restMinutes:
           type: integer
           minimum: 0
-          description: Current required rest duration in minutes between adjacent task plan items. Initialized to 10.
+          description: Current rest duration in minutes between focus cycles. Initialized to 10.
         researchAdviceEnabled:
           type: boolean
           description: Whether Plan Tomorrow may propose research-based advice. Initialized to false. The user still decides whether to adopt the advice.
@@ -19575,6 +20140,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         version:
           type: integer
           format: int64
@@ -20721,6 +21290,7 @@ components:
       - CREATE_INDEPENDENT_TASK
       - UPDATE_TASK
       - UPDATE_TASK_DETAILS
+      - UPDATE_TASK_NOTE
       - UPDATE_TASK_ATTRIBUTIONS
       - PAUSE_TASK
       - RESUME_TASK
@@ -20784,6 +21354,7 @@ components:
       - DUE_DATE
       - ESTIMATED_MINUTES
       - EXECUTION_SCOPE
+      - TASK_NOTE
       - WAITING_FOR
       - MATERIALS
       - STEPS
@@ -21423,7 +21994,7 @@ components:
     FieldValueType:
       type: string
       description: Kind of a typed field value. Module contract tickets append kinds.
-      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE, REFERENCE_LIST, DEPENDENCY_LIST, ROUTE, RULE_SCOPE, EVIDENCE, SCHEDULE_SLOTS, ATTRIBUTION_CORRECTION, REVIEW_PASS]
+      enum: [TEXT, INTEGER, BOOLEAN, DATE, INSTANT, ENUM, TIME_RANGE, DISPOSITION, REFERENCE, REFERENCE_LIST, DEPENDENCY_LIST, ROUTE, RULE_SCOPE, EVIDENCE, SCHEDULE_SLOTS, ATTRIBUTION_CORRECTION, REVIEW_PASS, TASK_NOTE]
     FieldValue:
       type: object
       description: 'A typed field value for conflict reports and change history; exactly the block of its type is present and no other (ticket 15 Q28), enforced by the backend and contract acceptance tests. Never an untyped JSON value. References are PreviewRefVO, so a permanently deleted object shows name null and deleted true; no permanently deleted structured content is returned (ticket 51 Q19).'
@@ -21431,6 +22002,18 @@ components:
       properties:
         type:
           $ref: '#/components/schemas/FieldValueType'
+        taskNote:
+          type: object
+          required: [stageName, kind, content]
+          properties:
+            stageName:
+              type: [string, 'null']
+              maxLength: 200
+            kind:
+              $ref: '#/components/schemas/TaskNoteKind'
+            content:
+              type: string
+              maxLength: 4000
         text:
           type: string
         integer:

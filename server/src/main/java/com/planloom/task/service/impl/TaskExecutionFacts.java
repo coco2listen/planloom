@@ -1,5 +1,6 @@
 package com.planloom.task.service.impl;
 
+import com.planloom.common.web.ListQueryParameters;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.enums.ExecutionStatus;
@@ -15,9 +16,13 @@ import com.planloom.task.mapper.TaskMapper.ExecutionRow;
 import com.planloom.task.mapper.TaskMapper.PausedPlanItemRow;
 import com.planloom.task.mapper.TaskMapper.PlanSnapshotRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.entity.Task;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -40,6 +45,19 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 class TaskExecutionFacts {
+    /** 按业务日期和执行载体确定稳定的顺序，同日先列计划项。 */
+    private static final Comparator<FactPosition> FACT_ORDER =
+        Comparator.comparing(FactPosition::date).reversed().thenComparing(FactPosition::kind)
+            .thenComparing(Comparator.comparingLong(FactPosition::id).reversed());
+
+    /** 规划查询默认每页的执行载体数量。 */
+    private static final int DEFAULT_SEARCH_LIMIT = 10;
+
+    /** 当前规划查询游标格式。 */
+    private static final String FACT_CURSOR_PREFIX = "f1";
+
+    /** 游标包含格式、任务、业务日期、范围种类和载体标识。 */
+    private static final int FACT_CURSOR_PARTS = 5;
     private final TaskMapper tasks;
     private final BusinessDayMapper days;
     private final ReviewPassLookupService reviewPasses;
@@ -81,6 +99,79 @@ class TaskExecutionFacts {
     }
 
     HistoryPage page(Task task, LocalDate before, int limit) {
+        ExecutionEntries source = entries(task, false);
+        List<Entry> entries = source.entries();
+        List<LocalDate> dates = entries.stream().map(Entry::date).distinct().sorted(Comparator.reverseOrder()).toList();
+        List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
+            .limit((long)limit + 1).toList();
+        if (window.isEmpty()) {
+            return new HistoryPage(List.of(), dates.size(), null);
+        }
+        Set<LocalDate> selected = Set.copyOf(window.subList(0, Math.min(limit, window.size())));
+        LocalDate nextBefore = window.size() > limit ? window.get(limit - 1) : null;
+        List<Entry> visible = entries.stream().filter(row -> selected.contains(row.date()))
+            .sorted(Comparator.comparing(Entry::date).reversed()
+                .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparingLong(row -> row.owner().id()))
+            .toList();
+        return new HistoryPage(historyRows(visible, source.dispositions()), dates.size(), nextBefore);
+    }
+
+    SearchPage search(Task task, TaskExecutionFactSearchDTO query) {
+        LocalDate from = query.dateFrom();
+        LocalDate to = query.dateTo();
+        String text = query.q();
+        boolean noCriteria = text == null && from == null && to == null;
+        boolean blankText = text != null && text.isBlank();
+        if (noCriteria || blankText) {
+            throw ListQueryParameters.invalid("q");
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw ListQueryParameters.invalid("dateTo");
+        }
+        FactPosition before = parseCursor(task.id(), query.before());
+        int limit = query.limit() == null ? DEFAULT_SEARCH_LIMIT : query.limit();
+        ExecutionEntries source = entries(task, true);
+        List<Entry> matches = source.entries().stream()
+            .filter(entry -> (from == null || !entry.date().isBefore(from))
+                && (to == null || !entry.date().isAfter(to)) && entry.contains(text))
+            .toList();
+        List<Entry> window = matches.stream()
+            .filter(entry -> before == null || FACT_ORDER.compare(entry.factPosition(), before) > 0)
+            .sorted(Comparator.comparing(Entry::factPosition, FACT_ORDER))
+            .limit((long)limit + 1).toList();
+        boolean more = window.size() > limit;
+        List<Entry> selected = more ? window.subList(0, limit) : window;
+        String next = more ? cursor(task.id(), selected.getLast().factPosition()) : null;
+        return new SearchPage(historyRows(selected, source.dispositions()), matches.size(), next);
+    }
+
+    private static String cursor(long taskId, FactPosition position) {
+        String data = String.join(":", FACT_CURSOR_PREFIX, Long.toString(taskId), position.date().toString(),
+            position.kind().name(), Long.toString(position.id()));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(data.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static FactPosition parseCursor(long taskId, String before) {
+        if (before == null) {
+            return null;
+        }
+        try {
+            String[] parts = new String(Base64.getUrlDecoder().decode(before), StandardCharsets.UTF_8).split(":");
+            if (parts.length == FACT_CURSOR_PARTS) {
+                FactPosition position = new FactPosition(LocalDate.parse(parts[2]),
+                    SegmentOwnerType.valueOf(parts[3]), Long.parseLong(parts[4]));
+                if (before.equals(cursor(taskId, position))) {
+                    return position;
+                }
+            }
+        } catch (IllegalArgumentException | DateTimeParseException exception) {
+            throw ListQueryParameters.invalid("before");
+        }
+        throw ListQueryParameters.invalid("before");
+    }
+
+    private ExecutionEntries entries(Task task, boolean includeVoidedNotes) {
         List<PlanSnapshotRow> snapshots = tasks.executionPlanSnapshots(task.id());
         List<ActivityHistoryRow> activities = tasks.executionActivityRows(task.id());
         List<Long> planIds = snapshots.stream().map(PlanSnapshotRow::id).toList();
@@ -107,42 +198,33 @@ class TaskExecutionFacts {
             }
             String note = state.getNoteVoidedAt() == null ? state.getNote() : null;
             Long confirmedAt = confirmations.planItems().get(plan.id());
-            if (confirmedAt != null || state.getStatus() != ExecutionStatus.NOT_STARTED
-                || state.getEstimatedProgress() != null
-                || state.getExecutionPosition() != null || state.getIssue() != null || note != null
-                || dispositions.containsKey(key) || withSegment.contains(plan.id()) || feedback.contains(plan.id())) {
+            boolean hasExecution = withSegment.contains(plan.id()) || state.getStatus() != ExecutionStatus.NOT_STARTED
+                || state.getEstimatedProgress() != null || confirmedAt != null;
+            boolean hasAnnotation = state.getExecutionPosition() != null || state.getIssue() != null || note != null
+                || (includeVoidedNotes && state.getNoteVoidedAt() != null);
+            if (hasExecution || hasAnnotation || dispositions.containsKey(key) || feedback.contains(plan.id())) {
                 entries.add(new Entry(key, plan.date(), task.name(), plan.startAt(), plan.endAt(), state.getStatus(),
                     state.getEstimatedProgress(), state.getExecutionPosition(), state.getIssue(), note,
-                    plan.reviewRound(), confirmedAt));
+                    state.getNoteVoidedAt() != null, plan.reviewRound(), confirmedAt));
             }
         }
         for (ActivityHistoryRow activity : activities) {
             entries.add(new Entry(new Owner(SegmentOwnerType.UNPLANNED_ACTIVITY, activity.id()), activity.date(),
                 activity.name(), null, null, null, activity.progress(), activity.position(), activity.issue(),
-                activity.note(), activity.reviewRound(),
+                activity.note(), activity.noteVoidedAt() != null, activity.reviewRound(),
                 confirmations.activities().get(activity.id())));
         }
-
-        List<LocalDate> dates = entries.stream().map(Entry::date).distinct().sorted(Comparator.reverseOrder()).toList();
-        List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
-            .limit((long)limit + 1).toList();
-        if (window.isEmpty()) {
-            return new HistoryPage(List.of(), dates.size(), null);
-        }
-        Set<LocalDate> selected = Set.copyOf(window.subList(0, Math.min(limit, window.size())));
-        LocalDate nextBefore = window.size() > limit ? window.get(limit - 1) : null;
-        Map<String, String> zones = days.selectByIds(selected.stream().map(LocalDate::toString).toList()).stream()
-            .collect(Collectors.toMap(BusinessDay::getBusinessDate, BusinessDay::getZoneId));
-        List<Entry> visible = entries.stream().filter(row -> selected.contains(row.date()))
-            .sorted(Comparator.comparing(Entry::date).reversed()
-                .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparingLong(row -> row.owner().id()))
-            .toList();
-        return new HistoryPage(historyRows(visible, zones, dispositions), dates.size(), nextBefore);
+        return new ExecutionEntries(entries, dispositions);
     }
 
-    private List<RecentExecutionRow> historyRows(List<Entry> visible, Map<String, String> zones,
+    private List<RecentExecutionRow> historyRows(List<Entry> visible,
         Map<Owner, ExecutionDispositionRow> dispositions) {
+        if (visible.isEmpty()) {
+            return List.of();
+        }
+        List<String> dates = visible.stream().map(row -> row.date().toString()).distinct().toList();
+        Map<String, String> zones = days.selectByIds(dates).stream()
+            .collect(Collectors.toMap(BusinessDay::getBusinessDate, BusinessDay::getZoneId));
         List<Long> visiblePlanIds = new ArrayList<>();
         List<Long> visibleActivityIds = new ArrayList<>();
         for (Entry row : visible) {
@@ -169,7 +251,8 @@ class TaskExecutionFacts {
             return new RecentExecutionRow(row.owner().kind(), row.owner().id(), row.date(), row.name(),
                 zones.get(row.date().toString()), row.startAt(), row.endAt(), row.status(),
                 durations.get(row.owner()), row.progress(), row.position(), row.issue(), row.note(),
-                row.round(), row.reviewPassConfirmedAt(), disposition == null ? null : disposition.kind(),
+                row.noteVoided(), row.round(), row.reviewPassConfirmedAt(),
+                disposition == null ? null : disposition.kind(),
                 disposition == null ? null : disposition.notBeforeDate(),
                 dayTotals.get(row.date()), segments.getOrDefault(row.owner(), List.of()));
         }).toList();
@@ -184,6 +267,16 @@ class TaskExecutionFacts {
     record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
     }
 
+    /** 候选任务的匹配执行载体及下一页。 */
+    record SearchPage(List<RecentExecutionRow> rows, int total, String nextCursor) {
+    }
+
+    private record ExecutionEntries(List<Entry> entries, Map<Owner, ExecutionDispositionRow> dispositions) {
+    }
+
+    private record FactPosition(LocalDate date, SegmentOwnerType kind, long id) {
+    }
+
     private record Owner(SegmentOwnerType kind, long id) {
         static Owner of(Long plan, Long activity) {
             return plan != null ? new Owner(SegmentOwnerType.PLAN_ITEM, plan)
@@ -192,6 +285,15 @@ class TaskExecutionFacts {
     }
 
     private record Entry(Owner owner, LocalDate date, String name, Long startAt, Long endAt, ExecutionStatus status,
-        Integer progress, String position, String issue, String note, Integer round, Long reviewPassConfirmedAt) {
+        Integer progress, String position, String issue, String note, boolean noteVoided, Integer round,
+        Long reviewPassConfirmedAt) {
+        FactPosition factPosition() {
+            return new FactPosition(date, owner.kind(), owner.id());
+        }
+
+        boolean contains(String text) {
+            return text == null || name.contains(text) || note != null && note.contains(text)
+                || position != null && position.contains(text) || issue != null && issue.contains(text);
+        }
     }
 }

@@ -1,3 +1,4 @@
+import { DayNotesSection } from '../components/DayNotesSection';
 import { DeletionNoticeContext } from '../../../components/common/DesignFeedback';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
@@ -80,7 +81,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     onClick={() => commands.openForm(createUnplannedForm(date, enabledTags))}>记录计划外活动</button>;
 
   return <main className="day-page day-plan-page day-review-page page-frame">
-    <DateBar day={day} view="review" headingRef={heading}
+    <DayNotesSection businessDate={date} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
       badge="复盘"
       summary={formalPlan ? <>
         <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
@@ -93,7 +94,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
             <span data-status={status} key={status}>{statusLabels[status]} {count}</span>)}</span>;
         })()}
       </> : '无正式计划'}
-      controls={<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link>} />
+      controls={<>{addNote}<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link></>} />} />
     <ConnectionReadStatus time={readAt} />
     {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}

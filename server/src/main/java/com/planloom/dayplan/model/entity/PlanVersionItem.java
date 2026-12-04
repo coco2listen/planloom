@@ -1,5 +1,6 @@
 package com.planloom.dayplan.model.entity;
 
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,4 +15,7 @@ import lombok.Setter;
 public class PlanVersionItem extends BasePlanItemSnapshot {
     private Long planVersionId;
     private String aiReason;
+    private PlanWorkIntent workIntent;
+    private Integer restDelayMinutes;
+    private Integer delayedRestMinutes;
 }

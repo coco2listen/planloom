@@ -57,6 +57,7 @@ async function session(page: Page, service: {
     const template = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
       effectiveFromDate: planDate, slots }
     await read('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
+    await read('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
     await read('POST', '/days/' + planDate + '/plan', {
       items: [{ kind: review ? 'REVIEW' : 'TASK', taskId, review, activityTagId, aiReason: null,
         timeRange: range(planDate, '09:00', '10:00') }],

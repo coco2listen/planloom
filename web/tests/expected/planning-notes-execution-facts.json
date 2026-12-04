@@ -1,0 +1,96 @@
+{
+  "first": 200,
+  "recent": [
+    "2026-10-16",
+    "2026-10-15",
+    "2026-10-14",
+    "2026-10-13",
+    "2026-10-12",
+    "2026-10-11",
+    "2026-10-10"
+  ],
+  "separatelyNoted": 0,
+  "result": {
+    "first": {
+      "total": 2,
+      "more": true,
+      "items": [
+        [
+          "2026-10-09",
+          "PLAN_ITEM",
+          "整理调研报告",
+          "发现原始凭证编号重复。",
+          false,
+          null,
+          []
+        ]
+      ]
+    },
+    "next": {
+      "total": 2,
+      "more": false,
+      "items": [
+        [
+          "2026-10-09",
+          "UNPLANNED_ACTIVITY",
+          "临时核对外部来源",
+          "已保存原始凭证的扫描件。",
+          false,
+          900,
+          [
+            [
+              "2026-10-09T07:45:00.000Z",
+              "2026-10-09T08:00:00.000Z"
+            ]
+          ]
+        ]
+      ]
+    },
+    "dated": {
+      "total": 3,
+      "more": false,
+      "items": [
+        [
+          "2026-10-09",
+          "PLAN_ITEM",
+          "整理调研报告",
+          "发现原始凭证编号重复。",
+          false,
+          null,
+          []
+        ],
+        [
+          "2026-10-09",
+          "UNPLANNED_ACTIVITY",
+          "临时确认算式",
+          null,
+          true,
+          null,
+          []
+        ],
+        [
+          "2026-10-09",
+          "UNPLANNED_ACTIVITY",
+          "临时核对外部来源",
+          "已保存原始凭证的扫描件。",
+          false,
+          900,
+          [
+            [
+              "2026-10-09T07:45:00.000Z",
+              "2026-10-09T08:00:00.000Z"
+            ]
+          ]
+        ]
+      ]
+    },
+    "excluded": {
+      "total": 0,
+      "more": false,
+      "items": []
+    },
+    "cursorOnDifferentTask": "VALIDATION_FAILED",
+    "legacyChannel": "CHANNEL_FORBIDDEN",
+    "searchChannel": "CHANNEL_FORBIDDEN"
+  }
+}

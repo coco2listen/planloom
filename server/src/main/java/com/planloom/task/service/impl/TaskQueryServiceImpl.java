@@ -77,6 +77,9 @@ import com.planloom.task.model.vo.TaskListAttributionVO;
 import com.planloom.task.model.vo.TaskListItemVO;
 import com.planloom.task.model.vo.TaskPlanningScopeVO;
 import com.planloom.task.model.vo.TaskListVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactVO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskUnmetPredecessorVO;
 import com.planloom.task.model.vo.TaskVO;
@@ -206,6 +209,20 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             historyCursor(taskId, page.nextBefore()));
     }
 
+    @Override
+    public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query) {
+        Task task = tasks.selectActiveById(taskId);
+        if (task == null) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        TaskExecutionFacts.SearchPage page = executionFacts.search(task, query);
+        List<TaskExecutionFactVO> items = page.rows().stream().map(row -> new TaskExecutionFactVO(
+            row.businessDate(), row.kind(), Long.toString(row.id()), row.title(), row.executionStatus(),
+            seconds(row.durationMillis()), executionSegments(row), row.executionPosition(), row.issue(),
+            row.note(), row.noteVoided())).toList();
+        return new TaskExecutionFactsPageVO(items, page.total(), page.nextCursor());
+    }
+
     private static String historyCursor(long taskId, LocalDate date) {
         if (date == null) {
             return null;
@@ -263,20 +280,26 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             : new TimeRange(at(row.plannedStartAt(), zone), at(row.plannedEndAt(), zone));
         return new TaskExecutionEntryVO(row.kind(), id, row.title(), planned, row.executionStatus(),
             seconds(row.durationMillis()), row.estimatedProgress(),
-            row.segments().stream()
-                .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
-                    row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
-                    at(segment.getEndedAt(), zone), id,
-                    row.title(),
-                    row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
-                    segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
-                    segment.getVersion(), null, false))
-                .toList(),
+            executionSegments(row),
             row.kind() == SegmentOwnerType.PLAN_ITEM ? feedback.getOrDefault(row.id(), List.of()) : List.of(),
             row.executionPosition(), row.issue(),
             row.disposition() == null ? null : new DispositionVO(row.disposition(), row.notBeforeDate()),
             row.note(), row.reviewRound(),
             row.reviewPassConfirmedAt() == null ? null : Instant.ofEpochMilli(row.reviewPassConfirmedAt()));
+    }
+
+    private static List<ExecutionSegmentVO> executionSegments(RecentExecutionRow row) {
+        String id = Long.toString(row.id());
+        ZoneId zone = ZoneId.of(row.zoneId());
+        return row.segments().stream()
+            .map(segment -> new ExecutionSegmentVO(LocalDate.parse(segment.getBusinessDate()),
+                row.businessDate().toString().equals(segment.getBusinessDate()) ? null : row.businessDate(),
+                at(segment.getEndedAt(), zone), id,
+                row.title(),
+                row.kind(), Long.toString(segment.getId()), at(segment.getStartedAt(), zone),
+                segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
+                segment.getVersion(), null, false))
+            .toList();
     }
 
     private static OffsetDateTime at(Long millis, ZoneId zone) {

@@ -25,6 +25,8 @@ import com.planloom.task.mapper.TaskGoalPeriodMapper;
 import com.planloom.task.mapper.TaskItemCollectionMapper;
 import com.planloom.task.mapper.TaskMapper;
 import com.planloom.task.mapper.TaskMapper.DependencyRow;
+import com.planloom.task.mapper.TaskNoteMapper;
+import com.planloom.task.mapper.TaskNoteMapper.NoteRow;
 import com.planloom.task.model.entity.ItemProcessingRecord;
 import com.planloom.task.model.entity.Task;
 import com.planloom.task.model.entity.TaskGoalLink;
@@ -59,6 +61,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
     private static final String OPERATION = "deleteTask";
     private static final String TYPE = "TASK";
     private final TaskMapper tasks;
+    private final TaskNoteMapper notes;
     private final ItemProcessingRecordMapper processingRecords;
     private final TaskItemCollectionMapper itemCollectionLinks;
     private final TaskDeletionMapper facts;
@@ -103,6 +106,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         decisions.unlinkDeletedTarget(LinkTargetType.TASK, id, operation, now);
         links.delete(Wrappers.<TaskGoalLink>query().eq("task_id", id));
         periods.delete(Wrappers.<TaskGoalPeriod>query().eq("task_id", id));
+        notes.deleteForTask(id);
         itemCollectionLinks.delete(Wrappers.<TaskItemCollection>query().eq("task_id", id));
         tasks.deleteById(id);
         audit.recordTaskDeletion(operation, id, task.parentId(), now);
@@ -122,11 +126,16 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         List<PreviewRefVO> goalRefs = goals.previewReferences(Set.copyOf(goalIds)).values().stream()
             .sorted(Comparator.comparingLong(goal -> Long.parseLong(goal.id()))).toList();
         Matches mentions = residue.find(RefTargetType.TASK, id, task.name(), List.of(), terminal);
-        String basis = audit.previewBasis(OPERATION,
-            List.of(id, task.version(), attributions, attributionPeriods, goalRefs, pendingIds,
-                terminal, blockers, decisions.linkedDecisions(LinkTargetType.TASK, id), mentions.facts()));
+        List<NoteRow> ownedNotes = notes.list(id, null);
+        List<Object> basisFacts = new ArrayList<>(List.of(id, task.version(), attributions, attributionPeriods,
+            goalRefs, pendingIds, terminal, blockers, decisions.linkedDecisions(LinkTargetType.TASK, id),
+            mentions.facts()));
+        if (!ownedNotes.isEmpty()) {
+            basisFacts.add(ownedNotes);
+        }
+        String basis = audit.previewBasis(OPERATION, basisFacts);
         return new Impact(new TaskDeletionPreviewVO(basis, blockers.items().isEmpty(), blockers.items(), goalRefs,
-            mentions.notice()), terminal);
+            mentions.notice(), ownedNotes.isEmpty() ? null : ownedNotes.size()), terminal);
     }
 
     private Blockers blockers(long id, List<Long> pendingIds) {

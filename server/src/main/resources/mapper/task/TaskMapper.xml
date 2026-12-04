@@ -169,7 +169,7 @@
   </select>
   <select id="executionActivityRows" resultType="com.planloom.task.mapper.TaskMapper$ActivityHistoryRow">
     SELECT id, business_date, name, estimated_progress, execution_position, issue,
-      CASE WHEN note_voided_at IS NULL THEN note END, review_round, updated_at
+      CASE WHEN note_voided_at IS NULL THEN note END, note_voided_at, review_round, updated_at
     FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
   </select>
   <sql id="executionOwner">

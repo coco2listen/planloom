@@ -322,7 +322,7 @@ public interface TaskMapper extends BaseMapper<Task> {
 
     /** 任务关联的有效计划外活动及记录内容。 */
     record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
-        String note, Integer reviewRound, long updatedAt) {
+        String note, Long noteVoidedAt, Integer reviewRound, long updatedAt) {
     }
 
     /** 执行条目的有效处置。 */
@@ -354,7 +354,8 @@ public interface TaskMapper extends BaseMapper<Task> {
      */
     record RecentExecutionRow(SegmentOwnerType kind, long id, LocalDate businessDate, String title, String zoneId,
         Long plannedStartAt, Long plannedEndAt, ExecutionStatus executionStatus, Long durationMillis,
-        Integer estimatedProgress, String executionPosition, String issue, String note, Integer reviewRound,
+        Integer estimatedProgress, String executionPosition, String issue, String note, boolean noteVoided,
+        Integer reviewRound,
         Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
         Long dayMillis, List<ExecutionSegment> segments) {
     }

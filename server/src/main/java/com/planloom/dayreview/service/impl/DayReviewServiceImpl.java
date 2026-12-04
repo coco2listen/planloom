@@ -7,6 +7,7 @@ import com.planloom.dayreview.mapper.DayReviewMapper;
 import com.planloom.dayreview.model.vo.DayReviewItemVO;
 import com.planloom.dayreview.model.vo.DayReviewSummaryVO;
 import com.planloom.dayreview.model.vo.DayReviewVO;
+import com.planloom.dayreview.service.DayNoteService;
 import com.planloom.dayreview.service.DayReviewService;
 import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.execution.model.enums.SegmentState;
@@ -40,6 +41,7 @@ public class DayReviewServiceImpl implements DayReviewService {
     private final DayPlanService plans;
     private final ExecutionService execution;
     private final DayReviewMapper reviews;
+    private final DayNoteService notes;
     private final Clock clock;
 
     @Override
@@ -79,7 +81,8 @@ public class DayReviewServiceImpl implements DayReviewService {
         Long confirmedAt = reviews.historicalConfirmedAt(date.toString());
         return new DayReviewVO(dayView(plan.day(), mcp), plan.formalPlan(), summary, items,
             plan.unplannedActivities(), timer, segments,
-            confirmedAt == null ? null : Instant.ofEpochMilli(confirmedAt).atOffset(ZoneOffset.UTC));
+            confirmedAt == null ? null : Instant.ofEpochMilli(confirmedAt).atOffset(ZoneOffset.UTC),
+            notes.read(date).items());
     }
 
     private static BusinessDayVO dayView(BusinessDayVO day, boolean mcp) {

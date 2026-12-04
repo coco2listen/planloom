@@ -3,6 +3,8 @@ package com.planloom.audit.converter;
 import com.planloom.audit.mapper.EntityHistoryMapper.EvidenceRow;
 import com.planloom.audit.model.enums.HistoryField;
 import com.planloom.common.exception.FieldValue;
+import com.planloom.common.exception.FieldValue.TaskNoteValue;
+import com.planloom.task.model.enums.TaskNoteKind;
 import com.planloom.common.exception.FieldValue.DependencyValue;
 import com.planloom.common.exception.FieldValue.EvidenceValue;
 import com.planloom.common.exception.FieldValue.RoutePrecedenceValue;
@@ -57,6 +59,8 @@ public class HistoryValueConverter {
         }
         return switch (field.valueType()) {
             case TEXT -> FieldValue.text(stored.asString());
+            case TASK_NOTE -> FieldValue.taskNote(new TaskNoteValue(textOrNull(stored.path("stageName")),
+                TaskNoteKind.valueOf(stored.path("kind").asString()), stored.path("content").asString()));
             case INTEGER -> FieldValue.integer(stored.asLong());
             case BOOLEAN -> FieldValue.bool(stored.asBoolean());
             case DATE -> FieldValue.date(LocalDate.parse(stored.asString()));

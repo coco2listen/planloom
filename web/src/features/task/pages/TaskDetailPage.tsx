@@ -1,3 +1,5 @@
+import { NotesSection } from '../../../components/common/NotesSection';
+import { getTaskNotes, saveTaskNote, taskNotesPath } from '../api/task-notes';
 import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
@@ -255,6 +257,9 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             </dl>
           </details> : null}
         </section>
+        <NotesSection path={taskNotesPath(task.taskId)} label="任务备注" scopeLabel="任务" stages
+          kinds={['FACT', 'EXPERIENCE']} read={signal => getTaskNotes(task.taskId, signal)}
+          save={(target, content) => saveTaskNote(task.taskId, target, content)} />
         <TaskRelations data={data} />
         {data.executionDayCount > 0 && <TaskExecutionHistory taskId={task.taskId} data={data} />}
         <TaskItemCollections taskId={task.taskId} />

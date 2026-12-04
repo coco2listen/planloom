@@ -1,0 +1,97 @@
+{
+  "beforeEdit": [
+    1,
+    [
+      [
+        "分析回归样本",
+        "2026-11-17T01:00:00Z",
+        50,
+        "INCOMPLETE",
+        3300
+      ],
+      [
+        "分析回归样本",
+        "2026-11-17T02:00:00Z",
+        40,
+        "NOT_STARTED",
+        null
+      ],
+      [
+        "提交测试报告",
+        "2026-11-17T03:00:00Z",
+        30,
+        "NOT_STARTED",
+        null
+      ]
+    ]
+  ],
+  "final": [
+    2,
+    [
+      [
+        "分析回归样本",
+        "2026-11-17T01:00:00Z",
+        50,
+        "INCOMPLETE",
+        3300
+      ],
+      [
+        "分析回归样本",
+        "2026-11-17T02:10:00Z",
+        40,
+        "COMPLETED",
+        900
+      ],
+      [
+        "提交测试报告",
+        "2026-11-17T03:00:00Z",
+        30,
+        "NOT_STARTED",
+        null
+      ]
+    ]
+  ],
+  "proposedWork": "按参与时间推进",
+  "identity": [
+    true,
+    true,
+    2
+  ],
+  "originalExecution": true,
+  "task": [
+    "TODO",
+    "等待后台分析生成剩余样本"
+  ],
+  "versions": [
+    [
+      2,
+      "WEB",
+      [
+        [
+          "2026-11-17T01:00:00Z",
+          "PARTICIPATION"
+        ],
+        [
+          "2026-11-17T02:10:00Z",
+          "PARTICIPATION"
+        ]
+      ]
+    ],
+    [
+      1,
+      "MCP",
+      [
+        [
+          "2026-11-17T01:00:00Z",
+          "PARTICIPATION"
+        ],
+        [
+          "2026-11-17T02:00:00Z",
+          "PARTICIPATION"
+        ]
+      ]
+    ]
+  ],
+  "sameSchedule": true,
+  "horizontalOverflow": 0
+}

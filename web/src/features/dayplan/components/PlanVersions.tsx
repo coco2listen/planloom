@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { ChevronDown, X } from 'lucide-react';
 import { usePlanVersions } from '../api/dayplan';
+import { PlanWorkArrangement } from './PlanWorkArrangement';
 import { displayRange, formatLocal } from '../../../lib/business-time';
 import './plan-versions.css';
 
@@ -81,6 +82,7 @@ export function PlanVersions({ date, zone, close, select, inDrawer = false }: {
               <summary><span>查看完整计划{!publication && `（${version.itemCount} 项）`}</span><ChevronDown size={16} aria-hidden /></summary>
               <ul>{version.items.map((item) => <li key={item.planItemId}>
                 {displayRange(item.timeRange, zone)} · {item.title}
+                <PlanWorkArrangement item={item} zone={zone} />
                 {item.aiReason && <small className="day-panel-note">{item.aiReason}</small>}
               </li>)}</ul>
             </details>

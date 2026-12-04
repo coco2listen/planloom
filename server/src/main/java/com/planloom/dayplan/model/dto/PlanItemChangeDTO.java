@@ -7,6 +7,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import lombok.Builder;
+import lombok.extern.jackson.Jacksonized;
 
 /**
  * 对已有正式计划中的一个计划项执行的变更。
@@ -38,10 +40,14 @@ public sealed interface PlanItemChangeDTO {
      * @since 2026-12-03
      * @param planItemId 计划项标识
      * @param timeRange 新时段
+     * @param confirmedDelayedRest 用户确认在新时段后一次性延后休息
      */
+    @Builder
+    @Jacksonized
     public record MovePlanItemChangeDTO(
         @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
-        @NotNull @Valid TimeRangeDTO timeRange) implements PlanItemChangeDTO {
+        @NotNull @Valid TimeRangeDTO timeRange,
+        @Valid DelayedRestDTO confirmedDelayedRest) implements PlanItemChangeDTO {
     }
 
     /**
