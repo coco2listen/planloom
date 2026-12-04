@@ -56,6 +56,19 @@
       ]
     ]
   },
+  "changedPreference": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      [
+        "MISSING_BREAK",
+        {
+          "gapMinutes": 0,
+          "requiredMinutes": 10,
+          "focusLimitMinutes": 55
+        }
+      ]
+    ]
+  },
   "saved": {
     "outcome": "APPLIED"
   },

@@ -26,6 +26,7 @@ import com.planloom.dayplan.mapper.PlanVersionMapper;
 import com.planloom.dayplan.model.dto.DayPlanReplanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanDTO;
 import com.planloom.dayplan.model.dto.CreateDayPlanItemDTO;
+import com.planloom.dayplan.model.dto.DelayedRestDTO;
 import com.planloom.dayplan.model.dto.CreatePlanItemDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO;
 import com.planloom.dayplan.model.dto.PlanItemChangeDTO.AddPlanItemChangeDTO;
@@ -389,7 +390,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             ActivityTagVO tag = availableTag(tags.get(id(input.activityTagId())), input.kind());
             Item item = newItem(newIdentity(day.date(), now), tag, input.timeRange(), reason,
                 day, input.kind(), taskId, review);
-            items.add(withWorkArrangement(item, input.workIntent(), input.allowDelayedRest()));
+            items.add(withWorkArrangement(item, input.workIntent(), input.confirmedDelayedRest()));
         }
         return items;
     }
@@ -511,7 +512,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 Item item = placeItem(date, nextId(), input.kind(), input.activityTagId(),
                     input.taskId(), input.review(), input.timeRange(), arrangementReason(input));
                 yield new PlannedItemChange(null,
-                    withWorkArrangement(item, input.workIntent(), input.allowDelayedRest()));
+                    withWorkArrangement(item, input.workIntent(), input.confirmedDelayedRest()));
             }
             case MovePlanItemChangeDTO move -> {
                 long itemId = id(move.planItemId());
@@ -519,7 +520,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 Item moved = moveItem(old, requireItemIdentity(itemId), move.timeRange(), days.day(date));
                 if (!old.equals(moved)) {
                     requireActiveTaskReference(moved);
-                    moved = withWorkArrangement(moved, old.workIntent(), move.allowDelayedRest());
+                    moved = withWorkArrangement(moved, old.workIntent(), move.confirmedDelayedRest());
                 }
                 yield new PlannedItemChange(old, moved);
             }
@@ -1285,25 +1286,22 @@ public class DayPlanServiceImpl implements DayPlanService {
         return conflicts;
     }
 
-    private Item withWorkArrangement(Item item, PlanWorkIntent intent, Boolean allowDelayedRest) {
-        boolean confirmed = Boolean.TRUE.equals(allowDelayedRest);
-        if (!taskCategory(item) && (intent != null || confirmed)) {
+    private Item withWorkArrangement(Item item, PlanWorkIntent intent, DelayedRestDTO confirmed) {
+        if (!taskCategory(item) && (intent != null || confirmed != null)) {
             throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "只有任务或复习计划项可设置工作安排");
         }
-        if (!confirmed) {
+        if (confirmed == null) {
             return item.withWorkArrangement(intent, null);
         }
         ScheduleSettingsVO settings = schedule.focusSettings();
         int delayedMinutes = minutes(item) - settings.focusMinutes();
-        if (settings.requireOnTimeRest()) {
+        if (settings.requireOnTimeRest() || confirmed.delayMinutes() != delayedMinutes
+            || !confirmed.restMinutes().equals(settings.restMinutes())) {
             SchedulingConflictVO conflict = breakConflict(item.startAt(), List.of(text(item.planItemId())), 0,
                 settings.restMinutes(), settings.focusMinutes(), false);
             throw conflicts(HttpStatus.UNPROCESSABLE_CONTENT, SCHEDULING_CONFLICTS, List.of(conflict));
         }
-        if (delayedMinutes <= 0 || settings.restMinutes() == 0) {
-            throw error(HttpStatus.BAD_REQUEST, VALIDATION_FAILED, "该时段无需延后休息");
-        }
-        return item.withWorkArrangement(intent, new DelayedRestVO(delayedMinutes, settings.restMinutes()));
+        return item.withWorkArrangement(intent, new DelayedRestVO(confirmed.delayMinutes(), confirmed.restMinutes()));
     }
 
     private static List<SchedulingConflictVO> delayedRestConflicts(List<Item> sorted, EffectiveScheduleDayVO day,

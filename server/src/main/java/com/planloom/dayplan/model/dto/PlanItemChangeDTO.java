@@ -40,14 +40,14 @@ public sealed interface PlanItemChangeDTO {
      * @since 2026-12-03
      * @param planItemId 计划项标识
      * @param timeRange 新时段
-     * @param allowDelayedRest 用户确认在新时段后一次性延后休息
+     * @param confirmedDelayedRest 用户确认在新时段后一次性延后休息
      */
     @Builder
     @Jacksonized
     public record MovePlanItemChangeDTO(
         @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
         @NotNull @Valid TimeRangeDTO timeRange,
-        Boolean allowDelayedRest) implements PlanItemChangeDTO {
+        @Valid DelayedRestDTO confirmedDelayedRest) implements PlanItemChangeDTO {
     }
 
     /**

@@ -240,9 +240,10 @@ test('一次延后的休息占用确定的时段，受准点休息与固定安�
   const item = { kind: 'TASK', taskId, activityTagId, workIntent: 'OUTCOME', aiReason: null,
     timeRange: range('09:00', '10:10') }
   await withGoalMcpClient(service.home, async client => {
-    const write = async (allowDelayedRest: boolean, timeRange = item.timeRange) => {
+    const write = async (confirmed: boolean, timeRange = item.timeRange) => {
+      const confirmedDelayedRest = { delayMinutes: 20, restMinutes: 10 }
       const { structuredContent: response } = await client.callTool({ name: 'create_day_plan',
-        arguments: { businessDate, requestId: randomUUID(), items: [{ ...item, allowDelayedRest, timeRange }] } })
+        arguments: { businessDate, requestId: randomUUID(), items: [{ ...item, ...(confirmed ? { confirmedDelayedRest } : {}), timeRange }] } })
       const result = response as { code?: string; outcome?: string; schedulingConflicts?: DayPlanVO['items'][number]['schedulingConflicts'] }
       return { outcome: result?.outcome, code: result?.code,
         conflicts: result?.schedulingConflicts?.map(row => [row.type, row.missingBreak]) }
@@ -269,6 +270,13 @@ test('一次延后的休息占用确定的时段，受准点休息与固定安�
     const strictPreference = await onTimePreference()
     const strict = await write(true)
     await setOnTime()
+    const setFocus = async (focusMinutes: number) => {
+      const { settings }: SchedulePageVO = await data('GET', '/schedule')
+      await data('PATCH', '/schedule/settings', { baseVersion: settings.version, focusMinutes })
+    }
+    await setFocus(55)
+    const changedPreference = await write(true)
+    await setFocus(50)
     const saved = await write(true)
     const relaxedPreference = await onTimePreference()
     const current: DayPlanVO = await data('GET', dayPath)
@@ -291,7 +299,7 @@ test('一次延后的休息占用确定的时段，受准点休息与固定安�
     const movedHistory: PlanVersionPageVO = await data('GET', dayPath + '/plan-versions')
     const project = (row: DayPlanVO['items'][number] | PlanVersionPageVO['items'][number]['items'][number]) =>
       [row.title, row.workIntent, row.delayedRest]
-    expect(JSON.stringify({ unconfirmed, restOccupied, workOccupied, strictPreference, strict, saved, relaxedPreference,
+    expect(JSON.stringify({ unconfirmed, restOccupied, workOccupied, strictPreference, strict, changedPreference, saved, relaxedPreference,
       current: current.items.map(project), history: versions.items[0]?.items.map(project),
       reportedFreeSlots: current.freeSlots.filter(slot => slot.activityTag?.activityTagId === activityTagId)
         .map(slot => [slot.startAt, slot.endAt]), visibleRest,

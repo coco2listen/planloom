@@ -12254,9 +12254,8 @@ components:
       properties:
         workIntent:
           $ref: '#/components/schemas/PlanWorkIntent'
-        allowDelayedRest:
-          type: boolean
-          description: The user confirmed a one-off delay for this uninterrupted work interval. The usual rest must immediately follow in available time. Cannot override a fixed occupation or the on-time rest preference.
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           $ref: '#/components/schemas/PlanItemKind'
         taskId:
@@ -12280,6 +12279,18 @@ components:
       type: string
       enum: [OUTCOME, PARTICIPATION]
       description: Whether the work interval aims to finish an outcome or make progress through the user's own participation. Background and waiting time are not scheduled work intervals.
+    DelayedRestDTO:
+      type: object
+      additionalProperties: false
+      required: [delayMinutes, restMinutes]
+      description: Exact one-off delay and immediately following rest confirmed by the user for this uninterrupted work interval. The values must match current focus and rest preferences. Fixed occupations and mandatory on-time rest remain enforced.
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 1
     DelayedRestVO:
       type: object
       required: [delayMinutes, restMinutes]
@@ -12361,13 +12372,12 @@ components:
           $ref: '#/components/schemas/TimeRangeDTO'
     PlanItemChangeDTO:
       type: object
-      description: ADD takes only item, MOVE takes planItemId, timeRange and optional allowDelayedRest, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
+      description: ADD takes only item, MOVE takes planItemId, timeRange and optional confirmedDelayedRest, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
       additionalProperties: false
       required: [kind]
       properties:
-        allowDelayedRest:
-          type: boolean
-          description: The user confirmed delayed rest for the newly moved work interval. The prior confirmation applies to its original interval.
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           type: string
           enum: [ADD, MOVE, REMOVE]

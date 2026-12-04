@@ -31,16 +31,17 @@ const localTime = z.strictObject({
 });
 const plannedTime = z.strictObject({ start: localTime, end: localTime });
 const workIntent = z.enum(["OUTCOME", "PARTICIPATION"]);
-const allowDelayedRest = z.boolean().optional().describe("The user confirmed delayed rest after this exact uninterrupted interval.");
+const confirmedDelayedRest = z.strictObject({ delayMinutes: z.int().positive(), restMinutes: z.int().positive() })
+  .optional().describe("The exact delayed rest approved by the user for this uninterrupted interval.");
 const scheduledItemInput = {
   kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
   timeRange: plannedTime, aiReason: text.max(2000).nullable(),
   workIntent: workIntent.optional().describe("Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work."),
-  allowDelayedRest,
+  confirmedDelayedRest,
 };
 const planItemChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
-  z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime, allowDelayedRest }),
+  z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime, confirmedDelayedRest }),
   z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
 ]);
 const planItemChangeInput = z.strictObject({ businessDate: date, requestId, change: planItemChange });
