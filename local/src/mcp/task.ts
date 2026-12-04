@@ -50,7 +50,7 @@ const taskFieldReadBack = task.extend({
   materials: z.string().nullable(),
   steps: z.string().nullable(),
 });
-const correctionProposal = pendingOutcome(pendingChangeResponse.extend({
+const correctionProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
   taskAttributionCorrection: attributionCorrection,
 }));

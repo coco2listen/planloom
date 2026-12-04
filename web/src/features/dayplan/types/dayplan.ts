@@ -156,6 +156,7 @@ interface HistoryPage<T> {
 
 interface PlanVersionVO {
   versionNo: number;
+  operationId: string;
   isCurrent: boolean;
   isFinal: boolean;
   change: LastChange;

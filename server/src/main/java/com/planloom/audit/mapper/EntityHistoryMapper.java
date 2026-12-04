@@ -219,7 +219,11 @@ public interface EntityHistoryMapper {
         /** 计划项。 */
         PLAN_ITEM("plan_item", "NULL"),
         /** 计划外活动。 */
-        UNPLANNED_ACTIVITY("unplanned_activity", "name");
+        UNPLANNED_ACTIVITY("unplanned_activity", "name"),
+        /** 条目集合。 */
+        ITEM_COLLECTION("item_collection", "name"),
+        /** 集合条目。 */
+        COLLECTION_ITEM("collection_item", "title");
 
         private final String tableName;
         private final String nameColumn;

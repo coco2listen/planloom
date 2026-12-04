@@ -63,7 +63,7 @@ test('全部契约 operation 在已自动建库的打包服务上校验来源、
   const formalRoutes: { operation: string; channel: string; accepted: boolean }[] = []
 
   for (const [operation, method, route, channel] of cases.values()) {
-    const url = service.url + route.replaceAll('{businessDate}', '2026-11-19')
+    const url = service.url + route.replaceAll(/\{(?:businessDate|operationAffectedBusinessDate)\}/g, '2026-11-19')
       .replace('{entityType}', 'TASK').replace(/\{[^}]+\}/g, '1')
     const send = (headers: Record<string, string>, data?: object) => page.request.fetch(url, { method, headers, data })
 

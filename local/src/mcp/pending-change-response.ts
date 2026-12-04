@@ -11,7 +11,9 @@ export const pendingChangeResponse = z.looseObject({
   ruleScopeChange: ruleScopePreview.optional(),
   ruleDisable: ruleStatusPreview.optional(),
   ruleEnable: ruleStatusPreview.optional(),
-});
+}).refine(({ proposedOperationId, resolvedOperationId }) =>
+  (proposedOperationId === undefined) === (resolvedOperationId === undefined),
+  "Operation IDs must both be present or both be absent for a legacy response.");
 
 export const proposalMetadata = { aiNote: text.min(1).max(2000).optional(), supersedesPendingChangeId: id.optional() };
 

@@ -64,7 +64,7 @@ const channel = z.enum(["WEB", "MCP", "SYSTEM"]);
 const settingTypes = ["SCHEDULE_SETTING", "REPETITION_SETTING"] as const;
 const historyEntityType = z.enum([
   "GOAL", "TASK", "RULE", "ACTIVITY_TAG", "SCHEDULE_EXCEPTION", "REVIEW_SEQUENCE",
-  "DECISION", ...settingTypes,
+  "DECISION", "ITEM_COLLECTION", "COLLECTION_ITEM", ...settingTypes,
 ]);
 export const history = z.looseObject({
   total: count, nextCursor: text.nullable(),
@@ -88,7 +88,26 @@ export const history = z.looseObject({
   })),
 });
 
+const executionDeletionTarget = z.enum([
+  "EXECUTION_SEGMENT", "UNPLANNED_ACTIVITY", "QUICK_FEEDBACK", "PLAN_ITEM_NOTE", "UNPLANNED_ACTIVITY_NOTE",
+]);
+const executionDeletion = z.looseObject({
+  targetType: executionDeletionTarget, targetId: id, operationAffectedBusinessDate: date, operationId: id,
+  change: z.looseObject({ changedAt: timestamp, channel, clientLabel: text.nullable() }),
+});
+
 export function registerReadContextTools(server: McpServer) {
+  registerReadTool(server, "get_execution_deletion", {
+    description: "Read a recorded permanent execution deletion for the exact target on a date affected by the operation. The date may belong to another object in the cascade. Use the carrier ID for a note. Null leaves the request outcome unknown.",
+    inputSchema: z.strictObject({
+      operationAffectedBusinessDate: date.describe("Business date affected by the operation, possibly for another object in the cascade."),
+      targetType: executionDeletionTarget, targetId: id,
+    }),
+    request: ({ operationAffectedBusinessDate, ...query }) => ({
+      path: queryPath(`/api/days/${operationAffectedBusinessDate}/execution-deletions`, query),
+      responses: { 200: executionDeletion.nullable() },
+    }),
+  });
   registerReadTool(server, "get_day_review", {
     description: "Read today's or a past business date's review, including day notes, current execution facts, actual segments, and any running timer. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
     inputSchema: z.strictObject({ businessDate: date }),

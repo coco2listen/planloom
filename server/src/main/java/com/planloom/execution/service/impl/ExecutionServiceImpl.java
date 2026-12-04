@@ -64,6 +64,8 @@ import com.planloom.execution.model.enums.UnplannedActivityAction;
 import com.planloom.execution.model.enums.UnplannedActivityBlockReason;
 import com.planloom.execution.model.vo.DispositionVO;
 import com.planloom.execution.model.vo.ExecutionNoteVO;
+import com.planloom.execution.model.enums.ExecutionDeletionTarget;
+import com.planloom.execution.model.vo.ExecutionDeletionVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
@@ -218,6 +220,17 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final TaskCompletionService taskCompletion;
     private final ReviewRoundQueryService reviewRounds;
     private final ReviewPassLookupService reviewPasses;
+
+    @Override
+    public ExecutionDeletionVO deletion(LocalDate operationAffectedBusinessDate, ExecutionDeletionTarget type,
+        long id) {
+        return audit
+            .latestExecutionDeletion(type.getEntityType(), id, type.getFieldName(), operationAffectedBusinessDate)
+            .map(row -> new ExecutionDeletionVO(type, Long.toString(id), operationAffectedBusinessDate,
+                Long.toString(row.operationId()),
+                audit.source(row.operationId())))
+            .orElse(null);
+    }
 
     @Override
     @Transactional(readOnly = true)

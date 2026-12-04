@@ -828,7 +828,7 @@ public class DayPlanServiceImpl implements DayPlanService {
                 first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
                 isCurrent && frozen,
                 items.size(), versionItems,
-                origin, number));
+                origin, number, text(version.getOperationId())));
         }
         String next = page.size() > limit ? cursor(page.get(limit - 1).getVersionNo()) : null;
         return new PlanVersionPageVO(history, next, plan.getCurrentVersionNo());

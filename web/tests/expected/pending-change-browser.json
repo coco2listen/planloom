@@ -25,6 +25,12 @@
     "identity": true,
     "keyReused": true,
     "executions": 1,
+    "proposalOperation": true,
+    "resolvedOperation": true,
+    "approvalChannels": [
+      "MCP",
+      "WEB"
+    ],
     "result": "已执行「完成订单服务」的里程碑延期",
     "date": "2026-12-15"
   }

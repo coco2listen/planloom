@@ -17,6 +17,7 @@ import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateHistoryVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.settings.service.BusinessDayService.Day;
 import java.time.Instant;
@@ -143,6 +144,17 @@ public interface ScheduleService {
      * @return 匹配的活动标签及总数
      */
     public ActivityTagListVO listTags(ActivityTagCategory category, boolean includeDisabled);
+
+    /**
+     * 读取按保存顺序倒序排列的作息模板历史，包含每个版本的基础格、星期覆盖与操作来源。
+     *
+     * @param versionId 精确模板版本，空值表示不按版本筛选
+     * @param before 上一页的续页游标，空值表示从最新版本开始
+     * @param limit 最大版本数
+     * @return 符合过滤条件的模板历史页
+     * @throws com.planloom.common.exception.BusinessException 版本标识或游标无效时
+     */
+    public ScheduleTemplateHistoryVO templateHistory(@Nullable String versionId, @Nullable String before, int limit);
 
     /**
      * 保存基础模板和星期覆盖，并记录本次保存的生效时刻。

@@ -1,8 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, type Page, type Request } from '@playwright/test'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
 import { test } from './isolated-server'
+import type { ExecutionSegmentVO } from '../src/features/execution/types/execution'
+import type { EffectiveScheduleVO } from '../src/features/schedule/types/schedule'
 
 const date = '2026-11-20'
 const target = '/days/' + date
@@ -541,4 +543,122 @@ test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠
       visibleFact: readFromMcp.items[0].execution.actualSeconds,
     },
   }, null, 2) + '\n').toMatchSnapshot('day-command-http-boundaries.json')
+})
+
+test('执行永久删除证据按业务日和对象读取，作废与未命中保持独立', async ({ page, service }) => {
+  const session = await goalTestSession(page, service)
+  const { data } = session
+  await seedPlan(session)
+  await service.setClock('2026-11-20T04:00:00Z')
+  const item = (await data('GET', target)).items[0]
+  const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
+  await service.setClock('2026-11-20T04:10:00Z')
+  const path = '/execution-segments/' + segment.segmentId
+  const ended = await data('POST', path + '/stop', { baseVersion: segment.version })
+  await data('POST', path + '/void', { baseVersion: ended.version })
+  const args = { targetType: 'EXECUTION_SEGMENT', targetId: segment.segmentId }
+  const query = '?' + new URLSearchParams(args)
+  const before = await data('GET', target + '/execution-deletions' + query, undefined, session.web, '')
+  const voided = (await data('GET', target)).items[0].execution.segments[0].voided
+  const version = (await data('GET', target)).items[0].execution.segments[0].version
+  await data('DELETE', path + '?baseVersion=' + version)
+  const web = await data('GET', target + '/execution-deletions' + query, undefined, session.web, '')
+  await withGoalMcpClient(service.home, async client => {
+    const read = async (businessDate: string) => {
+      const result = await client.callTool({
+        name: 'get_execution_deletion', arguments: { operationAffectedBusinessDate: businessDate, ...args },
+      })
+      const content = result.content[0]
+      if (result.isError || content?.type !== 'text') throw new Error(JSON.stringify(result))
+      return JSON.parse(content.text)
+    }
+    const known = await read(date)
+    const otherDate = await read('2026-11-19')
+    const otherType = await data('GET', target + '/execution-deletions?' + new URLSearchParams({
+      ...args, targetType: 'QUICK_FEEDBACK',
+    }))
+    const review = await data('GET', target + '/review')
+    expect(JSON.stringify({
+      before, voided, afterSegments: review.actualSegments.length,
+      evidence: { ...web, targetId: web.targetId === segment.segmentId, operationId: /^\d+$/.test(web.operationId) },
+      sameFact: JSON.stringify(web) === JSON.stringify(known),
+      otherDate, otherType,
+    }, null, 2) + '\n').toMatchSnapshot('execution-deletion-business-evidence.json')
+  })
+})
+
+test('跨日级联删除按同一次操作的受影响日期定位每个对象', async ({ page, service }) => {
+  const session = await goalTestSession(page, service)
+  const { data } = session
+  await preparePlan(session)
+  const nextDate = '2026-11-21'
+  const activityDate = '2026-11-20'
+  await service.setClock('2026-11-20T04:00:00Z')
+  const schedule: EffectiveScheduleVO = await data('GET', '/schedule/effective?from=' + activityDate + '&to=' + activityDate)
+  const meal = schedule.days[0].slots.find(slot => slot.activityTag?.builtinCode === 'MEAL')
+  if (!meal?.activityTag) throw new Error('缺少测试日期的作息用餐时段')
+  const activity = await data('POST', '/days/' + activityDate + '/schedule-activities', {
+    activityTagId: meal.activityTag.activityTagId, timeRange: meal.timeRange,
+  })
+  const activityPath = '/unplanned-activities/' + activity.unplannedActivityId
+  const startAndStop = async (end: string) => {
+    const segment = await data('POST', activityPath + '/timer', { baseVersion: activity.version })
+    await service.setClock(end)
+    return data('POST', '/execution-segments/' + segment.segmentId + '/stop', { baseVersion: segment.version })
+  }
+  const first = await startAndStop('2026-11-20T04:05:00Z')
+  await service.setClock('2026-11-21T04:00:00Z')
+  const second = await startAndStop('2026-11-21T04:05:00Z')
+  const voided = await data('POST', activityPath + '/void', { baseVersion: activity.version })
+  const reviewDates = [activityDate, nextDate]
+  const reviewSegments = (businessDate: string): Promise<ExecutionSegmentVO[]> =>
+    data('GET', '/days/' + businessDate + '/review').then(review => review.actualSegments)
+  const before = await Promise.all(reviewDates.map(reviewSegments))
+  const { previewBasis } = await data('POST', activityPath + '/deletion-preview', undefined, session.web, '')
+  await data('DELETE', activityPath + '?' + new URLSearchParams({ baseVersion: String(voided.version), previewBasis }))
+
+  await withGoalMcpClient(service.home, async client => {
+    const read = async (operationAffectedBusinessDate: string, targetId: string, targetType = 'EXECUTION_SEGMENT') => {
+      const result = await client.callTool({
+        name: 'get_execution_deletion', arguments: { operationAffectedBusinessDate, targetType, targetId },
+      })
+      const content = result.content[0]
+      if (result.isError || content?.type !== 'text') throw new Error(JSON.stringify(result))
+      return JSON.parse(content.text)
+    }
+    const activityDeletion = await read(nextDate, activity.unplannedActivityId, 'UNPLANNED_ACTIVITY')
+    const firstOnOwnDate = await read(activityDate, first.segmentId)
+    const firstOnSecondDate = await read(nextDate, first.segmentId)
+    const secondOnFirstDate = await read(activityDate, second.segmentId)
+    const secondOnOwnDate = await read(nextDate, second.segmentId)
+    const web = await data('GET', '/days/' + nextDate + '/execution-deletions?' + new URLSearchParams({
+      targetType: 'EXECUTION_SEGMENT', targetId: first.segmentId,
+    }), undefined, session.web, '')
+    const after = await Promise.all(reviewDates.map(reviewSegments))
+    const describeDeletion = (deletion: {
+      targetType: string
+      targetId: string
+      operationAffectedBusinessDate: string
+      operationId: string
+      change: { channel: string }
+    }, id: string) => ({
+      type: deletion.targetType, exactTarget: deletion.targetId === id,
+      operationAffectedBusinessDate: deletion.operationAffectedBusinessDate,
+      sameOperation: deletion.operationId === activityDeletion.operationId,
+      channel: deletion.change.channel,
+    })
+    expect(JSON.stringify({
+      activityDate,
+      actualSegmentDatesBeforeDeletion: [first.businessDate, second.businessDate],
+      reviewHadEachActualSegment: [before[0].some(segment => segment.segmentId === first.segmentId),
+        before[1].some(segment => segment.segmentId === second.segmentId)],
+      reviewSegmentsAfterDeletion: after.map(segments => segments.length),
+      activity: describeDeletion(activityDeletion, activity.unplannedActivityId),
+      firstSegment: [firstOnOwnDate, firstOnSecondDate].map(deletion => describeDeletion(deletion, first.segmentId)),
+      secondSegment: [secondOnFirstDate, secondOnOwnDate].map(deletion => describeDeletion(deletion, second.segmentId)),
+      firstSegmentWebResult: describeDeletion(web, first.segmentId),
+      outsideOperationDates: await read('2026-11-19', first.segmentId),
+      unknownSegmentId: await read(nextDate, '1'),
+    }, null, 2) + '\n').toMatchSnapshot('execution-cascade-deletion-business-evidence.json')
+  })
 })

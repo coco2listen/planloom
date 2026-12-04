@@ -24,7 +24,7 @@ export const ruleResponse = z.looseObject({
 });
 
 const applied = z.looseObject({ outcome: z.literal("APPLIED"), rule: ruleResponse });
-const pending = pendingOutcome(pendingChangeResponse.extend({
+const pending = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_CREATE"),
   ruleCreate: ruleCreatePreview,
 }));

@@ -71,6 +71,16 @@ public enum HistoryOperationType {
     UPDATE_TASK_DETAILS,
     /** UPDATE_TASK_NOTE 操作。 */
     UPDATE_TASK_NOTE,
+    /** 新建并关联集合。 */
+    CREATE_ITEM_COLLECTION,
+    /** 建立任务与集合的关联。 */
+    LINK_TASK_ITEM_COLLECTION,
+    /** 新增集合条目。 */
+    CREATE_COLLECTION_ITEM,
+    /** 修订集合条目。 */
+    UPDATE_COLLECTION_ITEM,
+    /** 记录实际处理。 */
+    RECORD_ITEM_PROCESSING,
     /** UPDATE_TASK_ATTRIBUTIONS 操作。 */
     UPDATE_TASK_ATTRIBUTIONS,
     /** PAUSE_TASK 操作。 */

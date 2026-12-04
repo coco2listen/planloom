@@ -116,7 +116,7 @@ public class HistoryValueConverter {
 
     private static RefTargetType referenceType(HistoryField field) {
         return switch (field) {
-            case PARENT -> RefTargetType.TASK;
+            case PARENT, LINKED_TASK -> RefTargetType.TASK;
             case PHASE -> RefTargetType.PHASE;
             case REFERENCED_MILESTONE -> RefTargetType.MILESTONE;
             case ACTIVITY_TAG -> RefTargetType.ACTIVITY_TAG;

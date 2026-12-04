@@ -19,11 +19,13 @@ import com.planloom.schedule.model.vo.EffectiveScheduleVO;
 import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateHistoryVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
 import com.planloom.schedule.service.ScheduleService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -118,6 +120,29 @@ public class ScheduleController {
             defaultValue = "false") Boolean includeDisabled) {
 
         return Result.success(schedule.listTags(category, Boolean.TRUE.equals(includeDisabled)));
+    }
+
+    /**
+     * 按保存顺序分页读取当前规划空间的作息模板版本及其格配置。
+     *
+     * @param versionId 精确模板版本，省略时读取各版本
+     * @param before 上一页响应中的游标，省略时从最新版本开始
+     * @param limit 返回的最大版本数
+     * @return 完整模板、来源和续页游标
+     * @throws BusinessException 版本标识或游标无效时
+     */
+    @McpTool("list_schedule_template_versions")
+    @Operation(summary = "读取已保存的作息模板历史",
+        description = "Read saved template versions in the current planning space, newest first, including full slots "
+            + "and weekday overrides with their recorded operation. Uses current activity tag display names. "
+            + "Matching content or an empty result cannot establish the outcome of an individual request.")
+    @GetMapping("/schedule/template-versions")
+    public Result<ScheduleTemplateHistoryVO> listScheduleTemplateVersions(
+        @Nullable @Pattern(regexp = "^[1-9][0-9]{0,18}$") @RequestParam(required = false) String versionId,
+        @Nullable @Size(min = 1, max = 32) @RequestParam(required = false) String before,
+        @Min(1) @Max(50) @RequestParam(defaultValue = "20") int limit) {
+
+        return Result.success(schedule.templateHistory(versionId, before, limit));
     }
 
     /**

@@ -15,15 +15,15 @@ const ruleList = z.looseObject({
   statusCounts: z.looseObject({ active: version, expired: version, disabled: version }),
   newRuleProposals: z.array(pendingChangeResponse),
 });
-const scopeProposal = pendingOutcome(pendingChangeResponse.extend({
+const scopeProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_SCOPE_CHANGE"),
   ruleScopeChange: ruleScopePreview,
 }));
-const disableProposal = pendingOutcome(pendingChangeResponse.extend({
+const disableProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_DISABLE"),
   ruleDisable: ruleStatusPreview,
 }));
-const enableProposal = pendingOutcome(pendingChangeResponse.extend({
+const enableProposal = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_ENABLE"),
   ruleEnable: ruleStatusPreview,
 }));

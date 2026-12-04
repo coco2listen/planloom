@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 /**
  * 保存永久删除的无内容元数据。
@@ -15,6 +16,26 @@ import org.apache.ibatis.annotations.Param;
  */
 @Mapper
 public interface DeletionRecordMapper extends BaseMapper<DeletionRecord> {
+    /**
+     * 读取指定对象的最新永久删除，按该操作记录的受影响业务日期匹配。
+     *
+     * @param type 实体类型
+     * @param id 实体标识
+     * @param field 指定字段，空值表示整行删除
+     * @param operationAffectedBusinessDate 已记录的操作受影响业务日期
+     * @return 最新的删除记录，找不到时为空
+     */
+    @Select("""
+        SELECT d.* FROM deletion_record d
+        JOIN execution_deletion_day e ON e.operation_id = d.operation_id
+        WHERE d.entity_type = #{type} AND d.entity_id = #{id}
+            AND d.field_name IS #{field} AND e.business_date = #{operationAffectedBusinessDate}
+        ORDER BY d.deleted_at DESC, d.id DESC
+        LIMIT 1
+        """)
+    public DeletionRecord latestExecutionDeletion(@Param("type") String type, @Param("id") long id,
+        @Param("field") String field, @Param("operationAffectedBusinessDate") LocalDate operationAffectedBusinessDate);
+
     /**
      * 记录永久删除执行事实所影响的业务日。
      *
