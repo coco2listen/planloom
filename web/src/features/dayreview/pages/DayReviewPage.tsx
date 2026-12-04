@@ -58,10 +58,14 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const timerOrigin = useGetDayPlan(timerDate, { enabled: timerDate !== date });
   const timerZone = timerDate === date ? zone : timerOrigin.data?.day.zoneId;
   const past = day.relation === 'PAST';
-  const crossDateSegments = actualSegments.filter(segment => segment.ownerBusinessDate != null
-    && segment.ownerBusinessDate !== date
-    && !items.some(row => row.item.planItemId === segment.ownerId)
-    && !unplannedActivities.some(row => row.unplannedActivityId === segment.ownerId));
+  const crossDateSegments = actualSegments.flatMap(segment => {
+    const origin = segment.ownerBusinessDate;
+    if (!origin || origin === date) return [];
+    const shown = segment.ownerType === 'PLAN_ITEM'
+      ? items.some(row => row.item.planItemId === segment.ownerId)
+      : unplannedActivities.some(row => row.unplannedActivityId === segment.ownerId);
+    return shown ? [] : [{ segment, origin }];
+  });
   const now = Date.now();
 
   function locate(target: ReviewSelection) {
@@ -95,7 +99,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="review-priorities">
       <ReviewOverview data={data} />
-      {runningTimer && <section className="panel review-overview" aria-label="运行中计时">
+      {runningTimer && <section className="panel review-overview review-running-timer" aria-label="运行中计时">
         <header><h2>运行中计时</h2></header>
         <p>「{runningTimer.ownerName}」的计时仍在运行，开始于 {timerZone
           ? displayBusinessTime(runningTimer.startedAt, timerZone) : runningTimer.startedAt}</p>
@@ -122,9 +126,9 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
         {crossDateSegments.length > 0 && <section className="panel day-plan-card">
           <div className="day-panel-title"><h2>其他日期安排的实际投入</h2></div>
           <ul className="day-item-list">
-            {crossDateSegments.map(segment => <li key={segment.segmentId} className="review-cross-date">
-              <Link to="/day/$date" params={{ date: segment.ownerBusinessDate! }} className="day-link">
-                {segment.ownerName} · {segment.ownerBusinessDate}
+            {crossDateSegments.map(({ segment, origin }) => <li key={segment.segmentId} className="review-cross-date">
+              <Link to="/day/$date" params={{ date: origin }} className="day-link">
+                {segment.ownerName} · {origin}
               </Link>
               <span>{segment.endedAt ? displayRange({ startAt: segment.startedAt, endAt: segment.endedAt }, zone)
                 : displayTime(segment.startedAt, zone) + '—计时中'}

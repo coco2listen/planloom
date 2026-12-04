@@ -93,6 +93,7 @@ export function registerTaskTools(server: McpServer) {
       baseVersion: version.optional().describe("Required when changing parentTaskId or replacing dependencies."),
       name: taskName.optional(),
       ...taskFields,
+      waitingFor: text.min(1).max(2000).nullable().optional().describe("External reply or event the task is waiting for. Null clears it."),
       parentTaskId: id.nullable().optional(),
       clearOwnAttributions: z.literal(true).optional()
         .describe("Required when assigning a parent to a root task that has its own attributions."),

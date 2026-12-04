@@ -1027,3 +1027,28 @@ test('已删任务的复习记录仍可回看和补录，不能用于新的执�
       after.unplannedActivities.find(row => row.unplannedActivityId === linked.unplannedActivityId)?.actualSeconds],
   }, null, 2) + '\n').toMatchSnapshot('goal-soft-deletion-review-execution.json')
 })
+
+test('外部等待与强制前置独立记录，撤销等待不改变待办状态', async ({ page, service }) => {
+  const { task, read, send } = await session(page, service)
+  const predecessor = await task('确认交付数据')
+  const successor = await task('提交发布清单', {
+    dependencies: [{ dependsOnTaskId: predecessor, unmetReason: '清单需要最终数据' }],
+  })
+  const taskPath = '/tasks/' + successor
+  const wait = '等待供应商回复'
+  const update = await send('PATCH', taskPath, { waitingFor: wait }, true)
+  const recorded = await read<TaskDetail>('GET', taskPath)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + taskPath)
+  await page.getByRole('heading', { name: '提交发布清单', exact: true }).waitFor()
+  const visible = await page.getByText(wait, { exact: true }).count()
+  const boundary = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  const clear = await send('PATCH', taskPath, { waitingFor: null }, true)
+  const cleared = await read<TaskDetail>('GET', taskPath)
+  const project = (detail: TaskDetail) => [detail.task.status, detail.task.waitingFor ?? null,
+    detail.predecessors.map(row => [row.task.name, row.satisfied, row.unmetReason?.text])]
+  expect(JSON.stringify({
+    update: [update.status, clear.status], recorded: project(recorded), cleared: project(cleared),
+    visible, overflow: boundary,
+  }, null, 2) + '\n').toMatchSnapshot('task-external-wait.json')
+})

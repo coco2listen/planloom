@@ -94,11 +94,7 @@
   "investment": {
     "estimatedMinutes": 240,
     "ownActualSeconds": 6000,
-    "includingSubtasksSeconds": 6600,
-    "latestEstimatedProgress": {
-      "percent": 40,
-      "businessDate": "2026-11-10"
-    }
+    "includingSubtasksSeconds": 6600
   },
   "dates": [
     [

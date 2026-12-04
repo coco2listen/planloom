@@ -114,6 +114,7 @@ export const taskDetailsSchema = z.object({
   description: z.string().max(4000).nullable().optional(),
   completionCriteria: z.string().max(4000).nullable().optional(),
   executionScope: z.string().max(4000).nullable().optional(),
+  waitingFor: z.string().trim().min(1).max(2000).nullable().optional(),
   materials: z.string().max(4000).nullable().optional(),
   steps: z.string().max(4000).nullable().optional(),
   needsReview: z.boolean().optional(),

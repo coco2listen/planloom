@@ -354,6 +354,8 @@ public class TaskServiceImpl implements TaskService {
                 input.completionCriteria());
         String scope = edits.submitNullable(TaskField.EXECUTION_SCOPE.getEditName(), task.executionScope(),
             input.executionScope());
+        String waitingFor = edits.submitNullable(TaskField.WAITING_FOR.getEditName(), task.waitingFor(),
+            input.waitingFor());
         String materials = edits.submitNullable(TaskField.MATERIALS.getEditName(), task.materials(), input.materials());
         String steps = edits.submitNullable(TaskField.STEPS.getEditName(), task.steps(), input.steps());
         boolean needsReview =
@@ -372,6 +374,7 @@ public class TaskServiceImpl implements TaskService {
             .set(edits.changed(TaskField.ESTIMATED_MINUTES.getEditName()), "estimated_minutes", estimate)
             .set(edits.changed(TaskField.COMPLETION_CRITERIA.getEditName()), "completion_criteria", criteria)
             .set(edits.changed(TaskField.EXECUTION_SCOPE.getEditName()), "execution_scope", scope)
+            .set(edits.changed(TaskField.WAITING_FOR.getEditName()), "waiting_for", waitingFor)
             .set(edits.changed(TaskField.MATERIALS.getEditName()), "materials", materials)
             .set(edits.changed(TaskField.STEPS.getEditName()), "steps", steps)
             .set(edits.changed(TaskField.NEEDS_REVIEW.getEditName()), "needs_review", needsReview);
@@ -588,7 +591,7 @@ public class TaskServiceImpl implements TaskService {
             input.activityTagId() == null ? null : id(input.activityTagId(), ProblemCode.ACTIVITY_TAG_UNAVAILABLE),
             Objects.requireNonNullElse(input.priority(), Priority.MEDIUM), input.dueDate(), input.estimatedMinutes(),
             input.completionCriteria(), input.executionScope(), input.materials(), input.steps(), input.needsReview(),
-            TaskStatus.TODO, null, null, null, 0, time, time, null);
+            TaskStatus.TODO, null, null, null, 0, time, time, null, null);
     }
 
     private void validateActivityTags(Set<Long> ids) {

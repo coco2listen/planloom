@@ -92,7 +92,7 @@ function project(item?: DayPlanItemVO, activity?: UnplannedActivityVO) {
     deleteBlock: item.blockedActions.find(row => row.action === 'DELETE')?.facts,
   }, activity: activity && {
     version: activity.version, disposition: activity.disposition ?? null, allowed: activity.allowedActions,
-    issue: activity.issue, task: activity.task?.name,
+    note: activity.note?.text ?? null, task: activity.task?.name,
   } }
 }
 
@@ -153,7 +153,7 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
     planCleared: result(await write(planMcp, 3, null, true)),
     planRecreated: result(await write(planMcp, 4, cancel, true)),
     activityMcp: result(oldMcpSave),
-    activityMerged: result(await send('PATCH', activityWeb, { baseVersion: 0, issue: '待继续' })),
+    activityMerged: result(await send('PATCH', activityWeb, { baseVersion: 0, note: '待继续' })),
     activityWebStale: result(await write(activityWeb, 0, cancel)),
     activityWeb: result(await send('PATCH', activityWeb, { disposition: defer })),
     unlink: result(await send('PATCH', activityWeb, { baseVersion: 4, taskId: null })),
@@ -202,7 +202,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
   const sidebar = page.locator('.day-selected-item')
   const openDisposition = async (plan = false) => {
     await openDayExecution(page)
-    if (plan) await sidebar.getByText('处置意愿', { exact: true }).click()
+    if (plan) await sidebar.locator('summary').filter({ hasText: /^处置意愿/ }).click()
   }
   const control = sidebar.getByRole('combobox', { name: '处置意愿', exact: true })
   const webSave = async (path: string) => {

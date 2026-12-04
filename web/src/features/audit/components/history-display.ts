@@ -37,7 +37,7 @@ const fields: Record<string, string> = {
   COMPLETION_CRITERIA: '完成标准', DEADLINE_DATE: '截止日期', RESOURCE_LIMITS: '资源限制', PRIORITY: '优先级',
   STATUS: '状态', ARCHIVED: '归档', ROUTE: '阶段路线', PHASE: '所属阶段', EXPECTED_DATE: '预计日期',
   CONTENT: '内容', REFERENCED_MILESTONE: '引用里程碑', RETIRED: '移出条件', EVIDENCE: '成果证明',
-  ACTIVITY_TAG: '活动标签', DUE_DATE: '期限', ESTIMATED_MINUTES: '预计耗时', EXECUTION_SCOPE: '范围',
+  ACTIVITY_TAG: '活动标签', DUE_DATE: '期限', ESTIMATED_MINUTES: '预计耗时', EXECUTION_SCOPE: '范围', WAITING_FOR: '外部等待',
   MATERIALS: '资料与出处', STEPS: '步骤', NEEDS_REVIEW: '需要复习', PARENT: '父任务',
   ATTRIBUTIONS: '目标归属', DEPENDENCIES: '前置任务', ATTRIBUTION_CORRECTION: '历史归属',
   BODY: '正文', SCOPE: '适用范围', QUESTION: '问题', CONCLUSION: '结论', LINKS: '关联对象',

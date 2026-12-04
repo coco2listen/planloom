@@ -137,8 +137,9 @@ export function seedHistoricalReviewConfirmation(database: string, date: string)
   try {
     db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;');
     const confirmedAt = at(date, '21:00');
-    const operationId = db.prepare(`INSERT INTO operation_record (channel, operation_type, occurred_at)
-      VALUES ('WEB', 'confirmDayReview', ?)`).run(confirmedAt).lastInsertRowid;
+    const operationId = 300;
+    db.prepare(`INSERT INTO operation_record (id, channel, operation_type, occurred_at)
+      VALUES (?, 'WEB', 'confirmDayReview', ?)`).run(operationId, confirmedAt);
     db.prepare(`INSERT INTO day_review_confirmation (business_date, confirmed_at, operation_id)
       VALUES (?, ?, ?)`).run(date, confirmedAt, operationId);
     db.exec('COMMIT;');

@@ -227,7 +227,7 @@ class ExecutionContractTest {
 
     @ParameterizedTest(name = "计划日后 {0} 天执行 {1} 分钟")
     @MethodSource("reviewDeletionTraces")
-    void permanentExecutionDeletesUpdateOnlyTheAffectedConfirmedReviews(int daysLater, int durationMinutes)
+    void permanentExecutionDeletesUpdateOnlyTheAffectedBusinessDates(int daysLater, int durationMinutes)
         throws Exception {
         initializeWorkspace("UTC");
         String task = createReviewTask();
@@ -286,13 +286,13 @@ class ExecutionContractTest {
 
         assertThat(json.readTree(json.writeValueAsString(observed))).isEqualTo(json.readTree("""
             [
-              [[0,0],[%2$d,1],[0,0]],
+              [[0,1],[%2$d,1],[0,0]],
               [200,"SUCCESS"],
-              [[0,0],[0,0],[0,0]],
+              [[0,1],[0,0],[0,0]],
               [200,"SUCCESS"],[0,0],
-              [200,"SUCCESS"],[0,0],
-              [200,"SUCCESS"],[0,0],
-              [200,"SUCCESS"],[0,0],
+              [200,"SUCCESS"],[0,1],
+              [200,"SUCCESS"],[0,1],
+              [200,"SUCCESS"],[0,1],
               200,[[0,0],[0,0],[0,0]],
               ["2026-11-19 DELETE_EXECUTION_SEGMENT","2026-11-19 DELETE_QUICK_FEEDBACK",
                "2026-11-19 DELETE_PLAN_ITEM_NOTE","2026-11-19 DELETE_UNPLANNED_ACTIVITY_NOTE",

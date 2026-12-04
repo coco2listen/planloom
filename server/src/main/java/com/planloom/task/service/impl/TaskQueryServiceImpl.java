@@ -10,7 +10,6 @@ import com.planloom.task.mapper.TaskMapper.StatusChangeRow;
 import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
 import com.planloom.execution.converter.QuickFeedbackConverter;
 import com.planloom.execution.model.vo.DispositionVO;
-import com.planloom.task.model.vo.TaskDetailVO.EstimatedProgressVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionDayVO;
 import com.planloom.task.model.vo.TaskDetailVO.TaskExecutionEntryVO;
 import com.planloom.common.model.enums.TimeRange;
@@ -159,7 +158,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             instant(task.archivedAt()), instant(task.completedAt()), task.completedBusinessDate(),
             instant(tasks.statusChangedAt(taskId)), taskRef(parent), taskRef(root),
             dueHint(task.status(), task.dueDate(), today),
-            TaskField.lockedAt(task.status()), List.copyOf(available), restrictions);
+            TaskField.lockedAt(task.status()), List.copyOf(available), restrictions, task.waitingFor());
     }
 
     @Override
@@ -182,13 +181,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         TaskVO view = view(path, today, mcp, !pendingChanges.isEmpty());
         TaskExecutionFacts.HistoryPage recent = executionFacts.page(task, null, RECENT_EXECUTION_DAYS);
         List<RecentExecutionRow> history = recent.rows();
-        EstimatedProgressVO estimate = recent.latestProgress() == null ? null
-            : new EstimatedProgressVO(recent.latestProgress(), recent.latestProgressDate());
         return new TaskDetailVO(view, new TaskStartedVO(first != null, first), subtasks,
             new SubtaskCountsVO(done, total),
             scheduling.predecessors(), scheduling.successors(), scheduling.attributions(), path.size() > 1,
             scheduling.schedulability(), new TaskInvestmentVO(task.estimatedMinutes(), actualSeconds(own),
-                seconds(subtreeMillis), estimate),
+                seconds(subtreeMillis)),
             new TaskReviewVO(task.needsReview(), task.status() == TaskStatus.COMPLETED,
                 repetition.sequences(taskId, today, !mcp)),
             recentExecutionDays(history), recent.total(),

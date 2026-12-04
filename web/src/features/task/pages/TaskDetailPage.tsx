@@ -110,8 +110,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
 }) {
   const disconnected = useServiceUnavailable();
   const { task, started } = data;
-  const estimate = data.investment.latestEstimatedProgress;
-  const hasExecution = [task.completionCriteria, task.executionScope, task.materials, task.steps].some(value => value?.trim());
+  const hasExecution = [task.completionCriteria, task.executionScope, task.waitingFor, task.materials, task.steps].some(value => value?.trim());
   const hasAttributes = task.activityTag || task.description?.trim() || started.firstExecutedDate || task.completedBusinessDate;
   const unmetPredecessors = data.predecessors.filter(row => !row.satisfied);
   const [message, setMessage] = useState<unknown>();
@@ -239,8 +238,9 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             <TaskEditDialog task={task} section="execution" refresh={refresh} readLatest={readLatest} standalone={!hasExecution} />
           </div>
           {task.completionCriteria && <p className="task-completion-criteria">{task.completionCriteria}</p>}
-          {task.executionScope && <dl className="task-detail-facts">
-            <Fact label="范围" value={task.executionScope} />
+          {(task.executionScope || task.waitingFor) && <dl className="task-detail-facts">
+            {task.executionScope && <Fact label="范围" value={task.executionScope} />}
+            {task.waitingFor && <Fact label="外部等待" value={task.waitingFor} />}
           </dl>}
           {task.materials || task.steps ? <details className="task-detail-collapse">
             <summary>资料与执行步骤 <ChevronRight size={16} aria-hidden="true" /></summary>
@@ -261,10 +261,6 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             <Fact label={data.subtasks.length ? '本身已用' : '已用'} value={actual(data.investment.ownActualSeconds)} />
             {data.subtasks.length > 0 && <Fact label="含子任务已用" value={actual(data.investment.includingSubtasksSeconds)} />}
           </dl>
-          {estimate && <div className="task-detail-estimate">
-            <div><span>自评进度</span> <strong>{estimate.percent}%</strong>
-              <time dateTime={estimate.businessDate}>{monthDay(estimate.businessDate)}</time></div>
-          </div>}
         </section>
         <TaskAttributions attributions={data.attributions} />
         <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />

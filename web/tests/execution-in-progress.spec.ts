@@ -108,14 +108,14 @@ test('日计划及复盘的计划内外备注按字段裁决，并允许用空�
       await note.fill('  ')
       const unrelatedRead = page.waitForResponse(async response => new URL(response.url()).pathname === '/api' + day + scenario.view
         && response.request().method() === 'GET' && response.ok() && (await response.text()).includes('其他字段的执行事实'))
-      await data('PATCH', scenario.path, { baseVersion: chosen.version, issue: '其他字段的执行事实' })
+      await data('PATCH', scenario.path, { baseVersion: chosen.version, name: '其他字段的执行事实' })
       await unrelatedRead
       await nextPaint(page)
       const conflictVisible = await page.getByRole('button', { name: '使用当前值', exact: true }).isVisible()
       await save.click()
       await save.waitFor({ state: 'hidden' })
       const latest = await owner()
-      Object.assign(snapshot, { clear: { conflictVisible, note: latest.note ?? null, unrelated: latest.issue } })
+      Object.assign(snapshot, { clear: { conflictVisible, note: latest.note ?? null, unrelated: latest.name } })
     }
     output.push(snapshot)
   }

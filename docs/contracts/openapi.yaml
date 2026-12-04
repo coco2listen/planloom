@@ -14273,6 +14273,7 @@ components:
       - ESTIMATED_MINUTES
       - COMPLETION_CRITERIA
       - EXECUTION_SCOPE
+      - WAITING_FOR
       - MATERIALS
       - STEPS
       - NEEDS_REVIEW
@@ -16119,6 +16120,13 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        waitingFor:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 2000
+          description: External response or event the task is waiting for. This field is independent of lifecycle status and hard predecessors.
         materials:
           type:
           - string
@@ -16259,22 +16267,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NotSchedulableReason'
-    EstimatedProgressVO:
-      type: object
-      required:
-      - percent
-      - businessDate
-      properties:
-        percent:
-          type: integer
-          minimum: 0
-          maximum: 100
-        businessDate:
-          type: string
-          format: date
     TaskInvestmentVO:
       type: object
-      description: Computed over all valid facts, independent of history paging. latestEstimatedProgress is the latest by business date; it never means completion.
+      description: Computed over all valid facts, independent of history paging.
       required:
       - estimatedMinutes
       - ownActualSeconds
@@ -16297,8 +16292,6 @@ components:
           - 'null'
           minimum: 0
           description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
-        latestEstimatedProgress:
-          $ref: '#/components/schemas/EstimatedProgressVO'
     ReviewRoundStateVO:
       type: object
       required:
@@ -17709,6 +17702,13 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        waitingFor:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 2000
+          description: External response or event the task is waiting for. Null clears the recorded wait. This field is independent of lifecycle status and hard predecessors.
         materials:
           type:
           - string
@@ -17780,6 +17780,13 @@ components:
           - string
           - 'null'
           maxLength: 4000
+        waitingFor:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          maxLength: 2000
+          description: External response or event the task is waiting for. Null clears the recorded wait. This field is independent of lifecycle status and hard predecessors.
         materials:
           type:
           - string
@@ -20039,6 +20046,7 @@ components:
       - DUE_DATE
       - ESTIMATED_MINUTES
       - EXECUTION_SCOPE
+      - WAITING_FOR
       - MATERIALS
       - STEPS
       - NEEDS_REVIEW

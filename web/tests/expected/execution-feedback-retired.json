@@ -1,7 +1,7 @@
 {
   "retired": [
     400,
-    "MALFORMED_REQUEST"
+    "VALIDATION_FAILED"
   ],
   "original": [
     0,

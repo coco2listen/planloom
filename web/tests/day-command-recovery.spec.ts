@@ -454,7 +454,7 @@ test('计时切换只写一个新时段，读取回顾时保持运行并可跨�
   await modal.waitFor({ state: 'hidden' })
   const switched = await read()
   await service.setClock('2026-11-20T19:57:00Z')
-  await page.getByRole('link', { name: '开始复盘', exact: true }).click()
+  await page.getByRole('link', { name: '查看复盘', exact: true }).click()
   const beforeReview = await review()
   const beforeStats = await session.data('GET', '/stats?period=DAY&anchor=' + date)
   await page.getByRole('region', { name: '运行中计时' }).waitFor()

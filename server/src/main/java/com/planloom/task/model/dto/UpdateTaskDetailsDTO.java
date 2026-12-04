@@ -29,6 +29,7 @@ public record UpdateTaskDetailsDTO(
     JsonNullable<@Min(1) Integer> estimatedMinutes,
     JsonNullable<@Size(max = 4000) String> completionCriteria,
     JsonNullable<@Size(max = 4000) String> executionScope,
+    JsonNullable<@Size(min = 1, max = 2000) String> waitingFor,
     JsonNullable<@Size(max = 4000) String> materials,
     JsonNullable<@Size(max = 4000) String> steps,
     Boolean needsReview) {

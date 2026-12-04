@@ -219,7 +219,7 @@ function PlanHeaderActions({ date, schedule, versions, review, create, controls 
 
   const actions = <div className="day-plan-header-actions" role="group" aria-label="当日操作" ref={row}>
     {review && <Button asChild variant="outline" className="day-plan-action-priority">
-      <Link to="/day/$date/review" params={{ date }}>开始复盘</Link>
+      <Link to="/day/$date/review" params={{ date }}>查看复盘</Link>
     </Button>}
     {useMenu ? <DropdownMenu.Root modal={false} onOpenChange={open => { if (open) selectedAction.current = false; }}>
       <DropdownMenu.Trigger asChild>
@@ -251,7 +251,7 @@ function PlanHeaderActions({ date, schedule, versions, review, create, controls 
     {create && <Button type="button" variant="outline" className="day-plan-add" disabled={create.disabled}
       onClick={event => activate(event.currentTarget, create.onClick)}>新增计划项</Button>}
     <div className="day-plan-actions-measurement" aria-hidden="true"><div ref={fullWidth}>
-      {review && <span className="button-secondary day-plan-action-priority">开始复盘</span>}
+      {review && <span className="button-secondary day-plan-action-priority">查看复盘</span>}
       {schedule && <span className="button-secondary">调整当日作息</span>}
       {versions && <span className="button-secondary">版本历史</span>}
       {create && <span className="button-secondary day-plan-add">新增计划项</span>}

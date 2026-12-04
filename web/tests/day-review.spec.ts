@@ -5,7 +5,7 @@ import { expect, type APIResponse, type Page, type TestInfo } from '@playwright/
 import type { DayReviewVO } from '../src/features/dayreview/types/dayreview';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import { seedHistoricalReviewConfirmation, seedConfirmableReviewActivity, seedReviewBoards } from './day-review-fixture';
-import { goalTestSession } from './goal-detail-fixture';
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture';
 import { componentEvidence, designEvidence, variantEvidence } from './visual-evidence';
 import { prepareWorkspace, test } from './isolated-server';
 
@@ -62,7 +62,7 @@ test('复盘读取保留有效事实，未来日期返回可供页面跳转的�
   }, null, 2) + '\n').toMatchSnapshot('day-review-http.json');
 });
 
-test('提前执行在实际日期计入复盘，完成状态留在原计划', async ({ page, service }) => {
+test('提前执行 40 分钟仍可隔日继续，实际投入留在开表日期', async ({ page, service }) => {
   const { data: api, mcp, createTask } = await goalTestSession(page, service, '2026-11-16', '04:00');
   const actualDate = '2026-11-16';
   const ownerDate = '2026-11-17';
@@ -81,10 +81,8 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
   const read = (date: string): Promise<DayReviewVO> => api('GET', `/days/${date}/review`);
   const timer: ExecutionSegmentVO = await api('POST', itemPath + '/timer', { baseVersion: 0 });
   const running = await read(actualDate);
-  await service.setClock('2026-11-16T14:30:00Z');
-  const tomorrow = await api('GET', `/days/${ownerDate}`);
-  await api('POST', itemPath + '/execution/status', { status: 'COMPLETED',
-    baseVersion: tomorrow.items[0].execution.version, stopRunningSegmentId: timer.segmentId });
+  await service.setClock('2026-11-16T15:05:00Z');
+  await api('POST', `/execution-segments/${timer.segmentId}/stop`, { baseVersion: timer.version });
   const actual = await read(actualDate);
 
   await page.goto(`${service.url}/day/${actualDate}/review`);
@@ -95,7 +93,12 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
 
   const visibleCrossDate = await page.getByRole('link', { name: '提前核对计划任务 · ' + ownerDate, exact: true }).count();
   await service.setClock('2026-11-16T21:00:00Z');
+  const ownerBefore = await read(ownerDate);
+  const task = await api('GET', '/tasks/' + taskId);
+  await api('POST', itemPath + '/execution/status', { status: 'COMPLETED',
+    baseVersion: ownerBefore.items[0].item.execution.version });
   const owner = await read(ownerDate);
+  const protocol = await withGoalMcp(service.home, call => call('get_day_review', { businessDate: actualDate }));
   await page.goto(`${service.url}/day/${ownerDate}/review`);
   await page.getByRole('button', { name: '提前核对计划任务', exact: true }).waitFor();
   const ownerTimeline = await page.getByRole('button', { name: '实际：提前核对计划任务', exact: true }).count();
@@ -112,7 +115,9 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
     actual: project(actual), actualOverview,
     actualSegments: actual.actualSegments.map(segment =>
       [segment.ownerName, segment.ownerBusinessDate, segment.startedAt, segment.endedAt]),
-    visibleCrossDate,
+    visibleCrossDate, task: [task.task.status, task.started.started, task.investment.ownActualSeconds],
+    protocol: [protocol.summary.plannedActualSeconds, protocol.actualSegments.length,
+      protocol.actualSegments[0].ownerBusinessDate],
     owner: project(owner), ownerTimeline,
   }, null, 2) + '\n').toMatchSnapshot('day-review-cross-date.json');
 });
@@ -228,7 +233,7 @@ test('复盘正式画板：当日实际计时、过去版本、未来回跳与�
   expect(JSON.stringify({ current: project(current), frozen: project(frozen) }, null, 2) + '\n')
     .toMatchSnapshot('day-review-plan-http.json');
 
-  await page.getByRole('link', { name: '开始复盘', exact: true }).click();
+  await page.getByRole('link', { name: '查看复盘', exact: true }).click();
   await page.waitForURL(`**/day/${reviewDate}/review`);
   await selectBoardItem(page);
   const running = await page.getByRole('region', { name: '运行中计时' }).getByText('的计时仍在运行', { exact: false }).innerText();
@@ -447,51 +452,61 @@ test('复盘修正运行计时并重试补录，跨页读回同一执行事实',
   }
 });
 
-test('旧版确认可按原日期查阅，复习达标和撤销仍跨页同步', async ({ page, service }, info) => {
-  await page.clock.setFixedTime(new Date(exampleNow));
-  const { request } = await setupReview(page, service);
-  const database = (await service.readWorkspace()).database.path;
-  seedReviewBoards(database);
-  seedConfirmableReviewActivity(database);
-  seedHistoricalReviewConfirmation(database, reviewDate);
-  const target = service.url + '/day/' + reviewDate;
-  await page.goto(target + '/review');
-  await selectBoardItem(page);
-  const history = page.getByText('旧版确认记录', { exact: false });
-  const historical = { visible: await history.innerText(),
-    editable: await page.getByRole('button', { name: '确认今日复盘', exact: true }).count() };
+const preReviewJar = process.env.PLANLOOM_TEST_PRE_FACT_REVIEW_JAR;
+test.describe('旧版复盘历史', () => {
+  test.use({ initialJar: preReviewJar, initialClock: '2026-11-16T13:00:00Z' });
+  test('旧版确认可按原日期查阅，复习达标和撤销仍跨页同步', async ({ page, service }, info) => {
+    await page.clock.setFixedTime(new Date(exampleNow));
+    const { request, post } = await setupReview(page, service);
+    const database = (await service.readWorkspace()).database.path;
+    seedReviewBoards(database);
+    seedConfirmableReviewActivity(database);
+    if (preReviewJar) {
+      await data(await post(`days/${reviewDate}/review/confirmation`, undefined));
+      await service.restartInitialized();
+    } else {
+      seedHistoricalReviewConfirmation(database, reviewDate);
+    }
+    await service.setClock(confirmationNow);
+    const target = service.url + '/day/' + reviewDate;
+    await page.goto(target + '/review');
+    await selectBoardItem(page);
+    const history = page.getByText('旧版确认记录', { exact: false });
+    const historical = { visible: await history.innerText(),
+      editable: await page.getByRole('button', { name: '确认今日复盘', exact: true }).count() };
 
-  const activityName = '回看 JVM 内存模型笔记';
-  const chooseCarrier = () => page.getByRole('button', { name: activityName, exact: true }).click();
-  const details = page.locator('.day-sidebar');
-  const taskRound = async () => {
-    const round = (await request('tasks/8').then(data)).review.sequences[0].rounds[0];
-    return [round.passBusinessDate, round.passConfirmedAt];
-  };
-  const planRound = async () => (await request('days/' + reviewDate).then(data)).unplannedActivities
-    .find((entry: { name: string }) => entry.name === activityName).review.passedAt ?? null;
-  await chooseCarrier();
-  await details.getByRole('button', { name: '确认复习达标', exact: true }).click();
-  await page.getByRole('dialog', { name: '确认复习达标', exact: true })
-    .getByRole('button', { name: '确认达标', exact: true }).click();
-  const undo = details.getByRole('button', { name: '撤销达标', exact: true });
-  await undo.waitFor();
-  const passed = { task: await taskRound(), passTime: await planRound(), status: await details.locator('.day-review-passed').innerText() };
-  const samples = await compareReviewPass(page, info);
-  await undo.click();
-  await page.getByRole('dialog', { name: '撤销复习达标', exact: true })
-    .getByRole('button', { name: '确认撤销', exact: true }).click();
-  await details.getByRole('button', { name: '确认复习达标', exact: true }).waitFor();
-  const undone = { task: await taskRound(), passTime: await planRound() };
-  await page.getByRole('link', { name: '返回日计划', exact: true }).click();
-  await page.waitForURL(target);
-  await chooseCarrier();
-  await openDayExecution(page);
-  const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
+    const activityName = '回看 JVM 内存模型笔记';
+    const chooseCarrier = () => page.getByRole('button', { name: activityName, exact: true }).click();
+    const details = page.locator('.day-sidebar');
+    const taskRound = async () => {
+      const round = (await request('tasks/8').then(data)).review.sequences[0].rounds[0];
+      return [round.passBusinessDate, round.passConfirmedAt];
+    };
+    const planRound = async () => (await request('days/' + reviewDate).then(data)).unplannedActivities
+      .find((entry: { name: string }) => entry.name === activityName).review.passedAt ?? null;
+    await chooseCarrier();
+    await details.getByRole('button', { name: '确认复习达标', exact: true }).click();
+    await page.getByRole('dialog', { name: '确认复习达标', exact: true })
+      .getByRole('button', { name: '确认达标', exact: true }).click();
+    const undo = details.getByRole('button', { name: '撤销达标', exact: true });
+    await undo.waitFor();
+    const passed = { task: await taskRound(), passTime: await planRound(), status: await details.locator('.day-review-passed').innerText() };
+    const samples = await compareReviewPass(page, info);
+    await undo.click();
+    await page.getByRole('dialog', { name: '撤销复习达标', exact: true })
+      .getByRole('button', { name: '确认撤销', exact: true }).click();
+    await details.getByRole('button', { name: '确认复习达标', exact: true }).waitFor();
+    const undone = { task: await taskRound(), passTime: await planRound() };
+    await page.getByRole('link', { name: '返回日计划', exact: true }).click();
+    await page.waitForURL(target);
+    await chooseCarrier();
+    await openDayExecution(page);
+    const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
-  expect(JSON.stringify({
-    historical, passed, undone, dayPlanCanPass, overflow: samples,
-  }, null, 2) + '\n').toMatchSnapshot('day-review-legacy-confirmation.json');
+    expect(JSON.stringify({
+      historical, passed, undone, dayPlanCanPass, overflow: samples,
+    }, null, 2) + '\n').toMatchSnapshot('day-review-legacy-confirmation.json');
+  });
 });
 
 async function compareReviewPass(page: Page, info: TestInfo) {

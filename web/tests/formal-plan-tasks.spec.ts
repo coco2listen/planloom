@@ -321,7 +321,7 @@ for (const state of ['future', 'today'] as const) {
     }
     expect(JSON.stringify({
       ordinary,
-      grouped: await right.getByText('处置意愿', { exact: true }).count(),
+      grouped: await right.locator('summary').filter({ hasText: /^处置意愿/ }).count(),
       noteFields: await right.getByRole('textbox', { name: '备注', exact: true }).count(),
     }, null, 2) + '\n').toMatchSnapshot('formal-task-details.json')
   })
@@ -685,7 +685,7 @@ test('撤销有效复习达标才释放承载记录，合法撤销只影响序�
   }, null, 2) + '\n').toMatchSnapshot('s3-undo-review-pass.json')
 })
 
-test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯', async ({ page, service }) => {
+test('隔离打包 JAR 从完成任务走到回顾、统计与变更追溯', async ({ page, service }) => {
   const preflight = await service.health()
   const { send, read, task, item, configureSchedule } = await session(page, service)
   const [health, space] = await Promise.all([service.health(), service.readWorkspace()])
@@ -733,7 +733,7 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   await backfill.getByLabel('结束时刻').fill(date + 'T09:05')
   await backfill.getByRole('button', { name: '保存', exact: true }).click()
   await backfill.waitFor({ state: 'hidden' })
-  await page.getByText('处置意愿', { exact: true }).click()
+  await page.locator('summary').filter({ hasText: /^处置意愿/ }).click()
   await page.getByRole('combobox', { name: '处置意愿', exact: true }).selectOption('CONTINUE')
   const dispositionSaved = page.waitForResponse(response => response.url().endsWith(planRow + '/execution')
     && response.request().method() === 'PATCH')

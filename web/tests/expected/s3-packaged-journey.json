@@ -25,16 +25,8 @@
     30,
     900,
     900,
-    {
-      "firstConfirmedAt": "2026-11-17T01:40:00Z",
-      "updatedAfterConfirmation": false,
-      "lastUpdatedAt": null
-    },
-    {
-      "firstConfirmedAt": "2026-11-17T01:40:00Z",
-      "updatedAfterConfirmation": false,
-      "lastUpdatedAt": null
-    }
+    2,
+    2
   ],
   "channels": {
     "web": [
@@ -45,11 +37,7 @@
       "EDIT_EXECUTION",
       "ADD_QUICK_FEEDBACK"
     ],
-    "mcp": [],
-    "noCsrf": [
-      403,
-      "REQUEST_REJECTED"
-    ]
+    "mcp": []
   },
   "stats": [
     30,
@@ -81,13 +69,5 @@
         "MCP"
       ]
     ]
-  },
-  "confirmationAudit": [
-    {
-      "date": "2026-11-17",
-      "channel": "WEB",
-      "operation": "CONFIRM_DAY_REVIEW",
-      "sameTime": 1
-    }
-  ]
+  }
 }

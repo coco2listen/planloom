@@ -4589,6 +4589,19 @@
         "needsReview": {
           "type": "boolean"
         },
+        "waitingFor": {
+          "description": "External reply or event the task is waiting for. Null clears it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "parentTaskId": {
           "anyOf": [
             {

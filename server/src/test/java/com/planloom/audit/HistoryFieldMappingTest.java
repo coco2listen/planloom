@@ -42,6 +42,7 @@ class HistoryFieldMappingTest {
             DUE_DATE DATE
             ESTIMATED_MINUTES INTEGER
             EXECUTION_SCOPE TEXT
+            WAITING_FOR TEXT
             MATERIALS TEXT
             STEPS TEXT
             NEEDS_REVIEW BOOLEAN

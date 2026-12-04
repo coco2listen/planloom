@@ -18,7 +18,6 @@ test('任务详情在分栏切换点保留投入和执行历史，页面无横�
     await page.getByRole('link', { name: '查看当日', exact: true }).first().waitFor()
     executionSummary ??= {
       investment: (await page.locator('.task-detail-investment > div').allTextContents()),
-      estimate: await page.locator('.task-detail-estimate').innerText(),
       dates: await page.locator('.task-history-day time').allTextContents(),
       facts: await page.locator('.task-history-entry').allTextContents(),
       links: await page.getByRole('link', { name: '查看当日', exact: true }).count(),

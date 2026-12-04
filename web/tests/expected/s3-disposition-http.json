@@ -28,10 +28,6 @@
       {
         "status": 403,
         "code": "CHANNEL_FORBIDDEN"
-      },
-      {
-        "status": 403,
-        "code": "CHANNEL_FORBIDDEN"
       }
     ],
     "versionedFieldsRequireBase": [
@@ -180,7 +176,7 @@
         "COMPLETE_TASK",
         "EDIT_DISPOSITION"
       ],
-      "issue": "待继续",
+      "note": "待继续",
       "task": "刷 MySQL 面试题"
     }
   },

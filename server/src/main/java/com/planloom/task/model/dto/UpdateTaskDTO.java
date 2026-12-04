@@ -33,6 +33,7 @@ public record UpdateTaskDTO(
     JsonNullable<@Min(1) Integer> estimatedMinutes,
     JsonNullable<@Size(max = 4000) String> completionCriteria,
     JsonNullable<@Size(max = 4000) String> executionScope,
+    JsonNullable<@Size(min = 1, max = 2000) String> waitingFor,
     JsonNullable<@Size(max = 4000) String> materials,
     JsonNullable<@Size(max = 4000) String> steps,
     Boolean needsReview,
@@ -47,6 +48,6 @@ public record UpdateTaskDTO(
      */
     public UpdateTaskDetailsDTO details() {
         return new UpdateTaskDetailsDTO(baseVersion, name, description, activityTagId, priority, dueDate,
-            estimatedMinutes, completionCriteria, executionScope, materials, steps, needsReview);
+            estimatedMinutes, completionCriteria, executionScope, waitingFor, materials, steps, needsReview);
     }
 }

@@ -113,37 +113,32 @@ class TaskExecutionFacts {
                 || dispositions.containsKey(key) || withSegment.contains(plan.id()) || feedback.contains(plan.id())) {
                 entries.add(new Entry(key, plan.date(), task.name(), plan.startAt(), plan.endAt(), state.getStatus(),
                     state.getEstimatedProgress(), state.getExecutionPosition(), state.getIssue(), note,
-                    plan.reviewRound(), confirmedAt, state.getUpdatedAt()));
+                    plan.reviewRound(), confirmedAt));
             }
         }
         for (ActivityHistoryRow activity : activities) {
             entries.add(new Entry(new Owner(SegmentOwnerType.UNPLANNED_ACTIVITY, activity.id()), activity.date(),
                 activity.name(), null, null, null, activity.progress(), activity.position(), activity.issue(),
                 activity.note(), activity.reviewRound(),
-                confirmations.activities().get(activity.id()), activity.updatedAt()));
+                confirmations.activities().get(activity.id())));
         }
 
         List<LocalDate> dates = entries.stream().map(Entry::date).distinct().sorted(Comparator.reverseOrder()).toList();
         List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
             .limit((long)limit + 1).toList();
         if (window.isEmpty()) {
-            return new HistoryPage(List.of(), dates.size(), null, null, null);
+            return new HistoryPage(List.of(), dates.size(), null);
         }
         Set<LocalDate> selected = Set.copyOf(window.subList(0, Math.min(limit, window.size())));
         LocalDate nextBefore = window.size() > limit ? window.get(limit - 1) : null;
         Map<String, String> zones = days.selectByIds(selected.stream().map(LocalDate::toString).toList()).stream()
             .collect(Collectors.toMap(BusinessDay::getBusinessDate, BusinessDay::getZoneId));
-        Entry latest = entries.stream().filter(row -> row.progress() != null)
-            .max(Comparator.comparing(Entry::date).thenComparingLong(Entry::updatedAt)
-                .thenComparingLong(row -> row.owner().id()))
-            .orElse(null);
         List<Entry> visible = entries.stream().filter(row -> selected.contains(row.date()))
             .sorted(Comparator.comparing(Entry::date).reversed()
                 .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparingLong(row -> row.owner().id()))
             .toList();
-        return new HistoryPage(historyRows(visible, zones, dispositions), dates.size(), nextBefore,
-            latest == null ? null : latest.progress(), latest == null ? null : latest.date());
+        return new HistoryPage(historyRows(visible, zones, dispositions), dates.size(), nextBefore);
     }
 
     private List<RecentExecutionRow> historyRows(List<Entry> visible, Map<String, String> zones,
@@ -186,8 +181,7 @@ class TaskExecutionFacts {
      * @author silas
      * @since 2026-11-21
      */
-    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore,
-        Integer latestProgress, LocalDate latestProgressDate) {
+    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
     }
 
     private record Owner(SegmentOwnerType kind, long id) {
@@ -198,7 +192,6 @@ class TaskExecutionFacts {
     }
 
     private record Entry(Owner owner, LocalDate date, String name, Long startAt, Long endAt, ExecutionStatus status,
-        Integer progress, String position, String issue, String note, Integer round, Long reviewPassConfirmedAt,
-        long updatedAt) {
+        Integer progress, String position, String issue, String note, Integer round, Long reviewPassConfirmedAt) {
     }
 }

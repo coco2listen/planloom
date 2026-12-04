@@ -72,10 +72,6 @@
   .task-relation-group li a { column-gap: 6px; }
 }
 
-.task-detail-estimate { display: grid; gap: 2px; padding: 8px 12px; background: var(--color-secondary); border-radius: var(--radius-md); color: var(--color-muted-foreground); font-size: var(--text-sm); line-height: var(--leading-sm); }
-.task-detail-estimate > div { display: flex; gap: 8px; align-items: baseline; }
-.task-detail-estimate strong { color: var(--color-foreground); font-weight: 600; }
-.task-detail-estimate time { margin-inline-start: auto; color: var(--color-muted-foreground); }
 .task-history-panel { gap: 4px; padding-block-end: 7px; }
 .task-history-panel .task-section-heading { min-height: 32px; }
 .task-history-day { display: grid; grid-template-columns: minmax(57px, 10%) minmax(0, 1fr) auto; gap: 16px; padding-block: 14px 10px; border-top: 1px solid var(--color-divider); }

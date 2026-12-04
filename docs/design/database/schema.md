@@ -192,6 +192,8 @@ erDiagram
 
 #### `task`
 
+V23 加入可空 `waiting_for`，用于保存任务当前等待的外部回复或事件。任务状态、依赖关系沿用各自字段及记录。
+
 ```mermaid
 erDiagram
     task {

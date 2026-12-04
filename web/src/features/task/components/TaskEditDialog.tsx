@@ -18,6 +18,7 @@ import './task-edit-overrides.css';
 const detailsFields = [
   ['completionCriteria', 'COMPLETION_CRITERIA', '完成标准'],
   ['executionScope', 'EXECUTION_SCOPE', '范围'],
+  ['waitingFor', 'WAITING_FOR', '外部等待'],
   ['materials', 'MATERIALS', '资料与出处'],
   ['steps', 'STEPS', '步骤'],
 ] as const;
@@ -190,7 +191,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
         {Object.entries(priorities).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select> : name === 'needsReview' ? <select id={id} value={value} disabled={unavailable} onChange={event => change(name, event.target.value)}>
         <option value="false">否</option><option value="true">是</option>
-      </select> : section === 'execution' || name === 'description' ? <textarea id={id} data-edit-field={name} rows={3} maxLength={4000} value={value} disabled={unavailable}
+      </select> : section === 'execution' || name === 'description' ? <textarea id={id} data-edit-field={name} rows={3} maxLength={name === 'waitingFor' ? 2000 : 4000} value={value} disabled={unavailable}
         onChange={event => change(name, event.target.value)} />
         : <input id={id} data-edit-field={name} className="form-input" type={name === 'dueDate' ? 'date' : name === 'estimatedMinutes' ? 'number' : 'text'}
           min={name === 'estimatedMinutes' ? 1 : undefined} maxLength={name === 'name' ? 200 : undefined}
@@ -241,8 +242,12 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
                 <div className="task-edit-fields">{detailsFields.slice(0, 2).map(renderField)}</div>
               </details>
               <details>
+                <summary>外部等待 <ChevronDown size={16} aria-hidden="true" /></summary>
+                <div className="task-edit-fields">{renderField(detailsFields[2])}</div>
+              </details>
+              <details>
                 <summary>资料与步骤 <ChevronDown size={16} aria-hidden="true" /></summary>
-                <div className="task-edit-fields">{detailsFields.slice(2).map(renderField)}</div>
+                <div className="task-edit-fields">{detailsFields.slice(3).map(renderField)}</div>
               </details>
             </> : attributeFields.map(renderField)}
           </fieldset>

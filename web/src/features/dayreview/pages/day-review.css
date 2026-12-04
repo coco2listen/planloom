@@ -12,7 +12,8 @@
 .review-track-block[aria-pressed=true] { outline: 2px solid var(--color-primary); }
 .review-track-now { color: var(--color-destructive); background: var(--color-card); }
 .review-track-now-line { position: absolute; left: 43px; width: 74px; border-top: 1.5px solid var(--color-destructive); pointer-events: none; }
-.review-priorities { display: grid; gap: 16px; align-items: start; }
+.review-priorities { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.review-running-timer p { overflow-wrap: anywhere; }
 .review-cross-date { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; overflow-wrap: anywhere; }
 @media (min-width: 1001px) {
   .review-priorities:has([aria-label="运行中计时"]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

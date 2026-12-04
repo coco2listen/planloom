@@ -12,6 +12,7 @@ export const task = taskSummary.extend({
   dueDate: date.nullable(),
   estimatedMinutes: minutes.nullable(),
   needsReview: z.boolean(),
+  waitingFor: text.optional(),
 });
 const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL"), deleted: z.boolean() });
 export const taskDetailCore = {
