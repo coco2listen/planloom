@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
@@ -38,7 +39,7 @@ async function captureNotifications(home: string) {
   });
 }
 
-test('原定结束时刻发出通知，做满和服务错过时均不再发出', async ({ page, service }, info) => {
+test('原定结束时刻遇到 SQLite 争用后补发一次，做满和服务错过时均不再发出', async ({ page, service }, info) => {
   const read = await captureNotifications(service.home);
   const { data, mcp, createTask } = await goalTestSession(page, service);
   const date = '2026-11-19';
@@ -73,8 +74,24 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
   await timer(target, '暂停计时').waitFor();
   await time('01:29:59');
   const before = await read();
-  const dueClaims = await time('01:30:00');
-  const due = await observe(async () => (await read()) || undefined);
+  const boundary = instant('01:30:00');
+  const { database } = await service.readWorkspace();
+  const writer = new DatabaseSync(database.path);
+  let duringContention: string;
+  try {
+    writer.exec('BEGIN IMMEDIATE');
+    await service.setClock(boundary);
+    const log = info.outputPath('server.log');
+    await observe(async () => {
+      const output = await readFile(log, 'utf8');
+      return /原定结束通知等待数据库|SQLITE_BUSY/.test(output) ? true : undefined;
+    });
+    duringContention = await read();
+  } finally {
+    writer.close();
+  }
+  const dueClaims = await checked(boundary).catch(() => '超时');
+  const due = dueClaims === 1 ? await observe(async () => (await read()) || undefined) : await read();
   const fullDurationClaims = await time('01:40:00');
   const running = (await data('GET', day)).runningTimer?.ownerName;
   const fullDuration = await read();
@@ -90,7 +107,7 @@ test('原定结束时刻发出通知，做满和服务错过时均不再发出',
   await service.restartInitialized();
   const afterRestartClaims = await checked(instant('02:30:00'));
   expect(JSON.stringify({
-    before, due, dueClaims, running, fullDuration, fullDurationClaims, afterRestart: await read(), afterRestartClaims,
+    before, duringContention, due, dueClaims, running, fullDuration, fullDurationClaims, afterRestart: await read(), afterRestartClaims,
   }, null, 2) + '\n')
     .toMatchSnapshot('deadline-notification.json');
 });

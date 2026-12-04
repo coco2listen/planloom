@@ -2,12 +2,18 @@ package com.planloom.setup;
 
 import com.planloom.PlanloomApplication;
 import com.planloom.config.SqliteDataSources;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.setup.model.enums.RelocationMode;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -19,6 +25,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -69,6 +76,42 @@ class PlanningSpaceStartupTest {
 
     @TempDir
     Path root;
+
+    @Test
+    void healthStaysResponsiveWhileTheOnlyBusinessConnectionIsInUse() throws Exception {
+        Path home = home();
+        int port = config(home, null);
+        try (Session session = start(home, port); HttpClient client = HttpClient.newHttpClient()) {
+            HttpRequest probe = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + HEALTH))
+                .timeout(Duration.ofSeconds(1)).build();
+            List<String> observed = new ArrayList<>();
+            observed.add(probeHealth(client, probe));
+            try (Connection business = session.context().getBean(WorkspaceDataSource.class).getConnection()) {
+                business.setAutoCommit(false);
+                observed.add(probeHealth(client, probe));
+                business.commit();
+            }
+            observed.add(probeHealth(client, probe));
+            execute(home.resolve("Planloom").resolve(DATABASE), "UPDATE planning_space SET setup_completed_at = NULL");
+            observed.add(probeHealth(client, probe));
+            assertThat(String.join("\n", observed) + "\n").isEqualTo("""
+                200 UP
+                200 UP
+                200 UP
+                200 DEGRADED
+                """);
+        }
+    }
+
+    private static String probeHealth(HttpClient client, HttpRequest request) throws IOException, InterruptedException {
+        try {
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() + " "
+                + JsonMapper.shared().readTree(response.body()).path("data").path("status").asString();
+        } catch (HttpTimeoutException timeout) {
+            return "请求超过 1 秒";
+        }
+    }
 
     @Test
     void readyBeforeHealthAndUsesConfiguredWorkspaceOnRestart() throws Exception {

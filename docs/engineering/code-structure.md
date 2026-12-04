@@ -109,7 +109,7 @@ server/
    | Converter | `Converter` 后缀 | `GoalConverter` |
 
    请求顶层与嵌套模型使用 `DTO`，响应顶层与嵌套模型使用 `VO`。业务值对象、枚举、`Problem` 及其细节模型、包装响应 schema 无需使用 DTO/VO 后缀。
-9. **`config/`**：跨模块的框架配置，例如路由数据源、MyBatis-Plus 插件、Spring Security。
+9. **`config/`**：跨模块的框架配置，例如规划空间数据源、MyBatis-Plus 插件、Spring Security。
 10. **Java 规范**：
     1. 手写生产与测试代码遵循阿里巴巴 Java 规范，Service 接口方法保留显式的 `public`，p3c 规则集排除与此冲突的规则。
     2. Spotless 与 VS Code 共用官方 Eclipse 格式化配置，使用 4 空格缩进，单行最多 120 列。长调用按完整实参换行，长签名按完整形参换行，Service 接口方法之间留空行，导入使用显式类型。
@@ -123,7 +123,7 @@ server/
 12. **禁止**：没有业务依据的 `BaseController`、`BaseService`、自定义 ORM、通用 CRUD 包装器与重复的工具类。
 13. **跨模块业务协作**（[契约草案：goal、task、pendingchange 与 decision](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/49-contract-goal-task.md) 第二轮 Q24）：
    1. 跨模块写入只经对应业务模块提供的 Service 能力，不直接访问其他模块的 Mapper，不走内部 HTTP 请求或异步事件。
-   2. 需要原子完成的跨模块操作共用既有的 SQLite `IMMEDIATE` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
+   2. 需要原子完成的跨模块操作共用既有的 SQLite `DEFERRED` 写事务、同一事务管理器与事务上下文，使用默认 `REQUIRED` 传播，不用 `REQUIRES_NEW` 等独立事务提交其中一部分。
    3. 依赖可能成环时，由触发方定义业务专属接口、由业务归属模块实现，例如 pendingchange 定义 `PendingChangeExecutor`（按变更类型做影响计算、校验与执行），goal 定义 `GoalDeletionParticipant`，task 定义 `TaskCompletionParticipant`。必要时把 Service 拆成职责明确的编排 Bean 与核心业务 Bean，例如创建待确认变更的入口不依赖执行器、确认入口调用执行器、领域核心写入不反向调用确认入口；类名只是示例，不机械创建。
    4. 实际 Spring Bean 依赖图必须无环，不能只看接口声明或包依赖；禁止用 `@Lazy`、`allow-circular-references`、从 `ApplicationContext` 动态取 Bean 等方式掩盖循环依赖。
    5. 不新增业务编排模块、通用工作流框架或事件总线；只在确有职责划分与依赖问题时拆分，不为每个 Service 机械增加接口层或执行器。
