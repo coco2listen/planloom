@@ -6,9 +6,9 @@ export function isUncertainWrite(error: unknown): boolean {
   return error instanceof TransportError && error.uncertain;
 }
 
-export function useWriteReadBack(readLatest: () => Promise<unknown>, { autoRead = false } = {}) {
+export function useWriteReadBack(readLatest: () => Promise<unknown>, { autoRead = false, initiallyRequired = false } = {}) {
   const readInFlight = useRef(false);
-  const [required, setRequired] = useState(false);
+  const [required, setRequired] = useState(initiallyRequired);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<Error>();
 

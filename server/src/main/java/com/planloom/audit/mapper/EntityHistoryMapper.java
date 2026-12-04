@@ -151,6 +151,21 @@ public interface EntityHistoryMapper {
         @Param("operations") List<Long> operations);
 
     /**
+     * 在当前任务历史页上读取联合完成同一操作留下的执行与复习修订。
+     *
+     * @param operations 当前页的联合完成操作标识
+     * @param task 当前任务标识
+     * @return 具备计划项状态修订的操作证据
+     */
+    public List<PlanItemCompletionRow> planItemCompletions(@Param("operations") List<Long> operations,
+        @Param("task") long task);
+
+    /** 联合完成实际写入的修订所指向的业务标识。 */
+    public record PlanItemCompletionRow(long operationId, long planItemId, Long stoppedSegmentId,
+        String reviewSequenceId) {
+    }
+
+    /**
      * 批量展开已在当前页上的更正事实。
      *
      * @param operations 当前页的操作标识

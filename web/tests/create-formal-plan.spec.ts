@@ -642,6 +642,9 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
   })
   const item = { kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range('09:00', '09:20') }
   const writes: [string, number, boolean][] = []
+  let instead: unknown;
+  let oneVersionPerPage = false;
+  let historyPages = 0;
   const proxy = createServer(async (incoming, outgoing) => {
     try {
       const method = incoming.method!
@@ -652,13 +655,22 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       }
       const chunks = []
       for await (const chunk of incoming) chunks.push(chunk)
-      const upstream = await fetch(service.url + incoming.url, {
-        method, headers, body: method === 'POST' ? Buffer.concat(chunks) : undefined,
+      const url = new URL(incoming.url!, service.url);
+      if (oneVersionPerPage && url.pathname.endsWith('/plan-versions')) {
+        url.searchParams.set('limit', '1');
+        historyPages++;
+      }
+      const bodySent = instead;
+      if (method === 'POST') instead = undefined;
+      const upstream = await fetch(url, {
+        method, headers, body: method === 'POST' ? bodySent ? JSON.stringify(bodySent) : Buffer.concat(chunks) : undefined,
       })
       const body = await upstream.text()
       if (method === 'POST') {
         writes.push([incoming.url!, upstream.status, 'idempotency-key' in incoming.headers])
-        if (writes.length === 1 || (upstream.ok && incoming.url!.endsWith('/plan-replans'))) {
+        if (writes.length === 1 || (upstream.ok && (
+          incoming.url!.endsWith('/plan-replans') || (oneVersionPerPage && incoming.url!.endsWith('/plan-item-changes'))
+        ))) {
           outgoing.destroy()
           return
         }
@@ -718,6 +730,27 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
       const batchLegacyRequests = readAudit.prepare('SELECT count(*) AS count FROM idempotency_record WHERE operation_id = ?')
         .get(BigInt(committedBatch.items[0].operationId))!.count;
       readAudit.close();
+      const extraItem = (await read({ businessDate })).items[0].items.find(row => row.task?.taskId === extraId)!;
+      const proposed = { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:10', '09:30') };
+      const concurrent = { kind: 'MOVE', planItemId: extraItem.planItemId, timeRange: range('11:00', '11:20') };
+      instead = { changes: [proposed, concurrent] };
+      const observed = async (tool: 'apply_plan_item_change' | 'apply_day_plan_replan', change: typeof proposed) => {
+        const reply = await client.callTool({ name: tool, arguments: tool === 'apply_plan_item_change'
+          ? { businessDate, change } : { businessDate, changes: [change] } });
+        const result = reply.structuredContent?.readBack as typeof readBack;
+        return [reply.structuredContent?.code, result?.goalReached, result?.fields.matchingVersions.map(row => row.versionNo)];
+      };
+      const largerGroup = await observed('apply_day_plan_replan', proposed);
+      // 第二次提交未送达，同值来自前面的批次，真正的匹配版本在后继页。
+      const copy = { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:40', '10:00') };
+      const reset = await call('apply_plan_item_change', { businessDate, change: copy });
+      instead = { changes: [proposed] };
+      await observed('apply_day_plan_replan', proposed);
+      oneVersionPerPage = true;
+      instead = { changes: [{ ...concurrent, timeRange: range('11:25', '11:45') }] };
+      const earlierVersion = await observed('apply_day_plan_replan', proposed);
+      const specifiedVersion = await observed('apply_plan_item_change', proposed);
+      oneVersionPerPage = false;
       await service.setClock('2026-11-17T01:00:00Z')
       const moved = await request('PATCH', '/plan-items/' + planned.planItemId, {
         basePlanVersion: planned.planVersion, timeRange: range('09:30', '09:50'),
@@ -740,7 +773,7 @@ test('正式计划提交丢响应后从业务版本辨认原始事实、其他�
           confirmed.items[0]?.operationId === prior.items.at(-1)?.operationId,
           latest.items[0]?.operationId === webHistory.items[0]?.operationId,
           latest.items[0]?.operationId !== prior.items[0]?.operationId],
-        other, writes,
+        other, writes, largerGroup, reset, earlierVersion, specifiedVersion, historyPages,
       }, null, 2) + '\n').toMatchSnapshot('plan-versions-write-evidence.json')
     })
   } finally {

@@ -23,6 +23,19 @@ export function listPlanVersions(date: string, before: string | null = null, sig
   return request<PlanVersionPageVO>(url, { signal });
 }
 
+export async function findPlanVersion(date: string, basePlanVersion: number, matches: (entry: PlanVersionPageVO["items"][number]) => boolean) {
+  let before: string | null = null;
+  for (let page = 0; page < 5; page++) {
+    const { data: { data: history } } = await listPlanVersions(date, before);
+    const entry = history.items.find(version => version.versionNo > basePlanVersion && matches(version));
+    before = history.nextCursor;
+    if (entry || !before || history.items.some(version => version.versionNo <= basePlanVersion)) {
+      return { entry, olderVersionsAvailable: false };
+    }
+  }
+  return { entry: undefined, olderVersionsAvailable: true };
+}
+
 export function useGetDayPlan(date: string, options: { enabled?: boolean; refetchInterval?: number }) {
   return useQuery({
     queryKey: dayPlanQueryKey(date),

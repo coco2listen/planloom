@@ -3,7 +3,8 @@ import type { createQuickFeedbackSchema, recordActivityResultSchema, updateQuick
 import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import { readTaskDetail } from '../../task/api/tasks';
-import { taskStatuses, type TaskCompletionResult } from '../../task/types/task';
+import { findHistoryEvidence } from '../../audit/api/history';
+import { taskStatuses, type TaskCompletionPreview, type TaskCompletionResult } from '../../task/types/task';
 import type { DayPlanItemVO, DayPlanVO } from '../../dayplan/types/dayplan';
 import { getDayPlan, isWrittenPlanItem } from '../../dayplan/api/dayplan';
 import type {
@@ -191,17 +192,36 @@ export async function readExecutionDeletion(date: string, targetType: ExecutionD
 
 export async function observePlanCompletion(plan: {
   businessDate: string; itemId: string; stopRunningSegmentId?: string; stopBusinessDate?: string;
-}, taskId?: string) {
+}, taskId?: string, expected?: Pick<TaskCompletionPreview, 'completionBusinessDate' | 'reviewSequenceWillStart'>) {
   const day = await readExecutionDay(plan.businessDate);
   const item = day.items.find(row => row.planItemId === plan.itemId);
   const stopDate = plan.stopBusinessDate ?? plan.businessDate;
   const stopped = !plan.stopRunningSegmentId || findSegment(
     stopDate === plan.businessDate ? day : await readExecutionDay(stopDate), plan.stopRunningSegmentId,
   )?.state === 'ENDED';
-  const taskStatus = taskId ? (await readTaskDetail(taskId)).task.status : undefined;
-  const reached = item?.execution.status === 'COMPLETED' && stopped && (!taskId || taskStatus === 'COMPLETED');
-  const fields = [item?.execution.status === 'COMPLETED' ? '当前计划项已完成' : '当前未读到计划项已完成'];
+  const itemComplete = item?.execution.status === 'COMPLETED';
+  const fields = [itemComplete ? '当前计划项已完成' : '当前未读到计划项已完成'];
   if (plan.stopRunningSegmentId) fields.push(stopped ? '该执行时段已结束' : '该执行时段的结束状态待核实');
-  if (taskStatus) fields.push(`当前任务状态为「${taskStatuses[taskStatus]}」`);
+  let reached = itemComplete && stopped;
+  if (taskId) {
+    const { task, review } = await readTaskDetail(taskId);
+    const status = await findHistoryEvidence('TASK', taskId, entry => entry.changes.some(change =>
+      change.subject.type === 'TASK' && change.subject.id === taskId && change.field === 'STATUS'));
+    const operation = status.entry;
+    const proof = operation?.planItemCompletion;
+    const sequence = proof?.reviewSequenceId ? review.sequences.find(row => row.reviewSequenceId === proof.reviewSequenceId) : undefined;
+    const sequenceMatches = !proof?.reviewSequenceId || (sequence && sequence.status !== 'VOIDED'
+      && sequence.baseBusinessDate === task.completedBusinessDate);
+    const matchesPreview = !expected || (expected.completionBusinessDate === task.completedBusinessDate
+      && expected.reviewSequenceWillStart === Boolean(proof?.reviewSequenceId));
+    const linked = task.status === 'COMPLETED' && proof?.planItemId === plan.itemId && item?.task?.taskId === taskId
+      && proof.stoppedSegmentId === plan.stopRunningSegmentId && task.completedAt && operation
+      && Date.parse(task.completedAt) === Date.parse(operation.occurredAt) && sequenceMatches && matchesPreview;
+    reached = reached && Boolean(linked);
+    fields.push(`当前任务状态为「${taskStatuses[task.status]}」`);
+    if (sequence) fields.push(`同一联合完成操作开启的复习序列开始于 ${sequence.baseBusinessDate}`);
+    if (!linked) fields.push('尚无证据表明这些结果来自同一次联合完成');
+    if (status.olderVersionsAvailable) fields.push('自动核实最多检查五页任务历史');
+  }
   return { reached, observation: fields.join('，') + '。原请求结果仍待核实。' };
 }

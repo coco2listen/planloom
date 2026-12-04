@@ -375,6 +375,13 @@ test('已提交的时段调整后来被另端移除，业务读回区分历史�
   await form.getByLabel('开始时刻').fill(date + 'T16:40');
   await form.getByLabel('结束时刻').fill(date + 'T17:20');
   const results: number[] = [];
+  const historyPages: boolean[] = [];
+  await page.route(url => url.pathname === '/api/days/' + date + '/plan-versions', async route => {
+    const url = new URL(route.request().url());
+    historyPages.push(url.searchParams.has('before'));
+    url.searchParams.set('limit', '1');
+    await route.fulfill({ response: await page.request.get(url.toString(), { headers }) });
+  });
   await page.route(resource, async route => {
     const saved = await route.fetch();
     if (!saved.ok()) throw new Error(await saved.text());
@@ -399,7 +406,7 @@ test('已提交的时段调整后来被另端移除，业务读回区分历史�
     })));
   }));
   const current = (await (await page.request.get(day, { headers })).json()).data as DayPlanVO;
-  expect(JSON.stringify({ results, observed,
+  expect(JSON.stringify({ results, observed, historyPages,
     selected: await page.locator('.day-formal-plan-item')
       .filter({ has: page.getByRole('button', { name: neighbor, exact: true }) }).getAttribute('data-selected'),
     currentVersion: current.formalPlan?.versionNo, absent: !current.items.some(item => item.title === title), settled,

@@ -22357,6 +22357,20 @@ components:
           anyOf:
           - $ref: '#/components/schemas/HistoryContentVersion'
           - type: 'null'
+        planItemCompletion:
+          type: object
+          description: Facts written in the same operation as a joint plan item and task completion. Omitted when the operation has no saved plan item status change.
+          required: [planItemId]
+          properties:
+            planItemId:
+              type: string
+              pattern: '^[0-9]{1,19}$'
+            stoppedSegmentId:
+              type: string
+              pattern: '^[0-9]{1,19}$'
+            reviewSequenceId:
+              type: string
+              pattern: '^[0-9]{1,19}$'
     HistoryPageVO:
       type: object
       required: [items, total, nextCursor]
@@ -22493,6 +22507,10 @@ components:
           format: date
         carrier:
           $ref: '#/components/schemas/PreviewRefVO'
+        confirmedOperationId:
+          type: string
+          pattern: '^[0-9]{1,19}$'
+          description: Operation that originally confirmed the revoked pass. Included in undo history when the relationship is available.
     OperationChannel:
       type: string
       description: Channel that performed a write, determined by the server from the MCP token or Web same-origin checks.

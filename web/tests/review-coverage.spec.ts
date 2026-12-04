@@ -8,7 +8,7 @@ import type { ReviewSequence } from '../src/features/repetition/types/repetition
 test.use({ initialClock: '2026-11-16T04:00:00Z' })
 
 test('确认多个实际覆盖范围共用一次投入，失败和撤销保持整组一致', async ({ page, service }, info) => {
-  const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-11-16')
+  const { createTask, data, mcp, request, web } = await goalTestSession(page, service, '2026-11-16')
   const taskId = await createTask({ name: 'Redis 学习', executionScope: '持久化和集群' })
   const path = '/tasks/' + taskId
   const learning = { businessDate: '2026-11-16', content: '已学完' }
@@ -105,6 +105,43 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
   await undoDialog.getByRole('button', { name: '完成核实' }).click();
   await undoDialog.waitFor({ state: 'hidden' });
   const afterUndo = await outcomes()
+  const otherTopic = await data('PUT', path + '/learning-completion', { ...learning, topic: '集群' }, mcp);
+  const detailAfterUndo = await data('GET', path);
+  const versionOf = (detail: { review: { sequences: ReviewSequence[] } }, id: string) =>
+    detail.review.sequences.find(sequence => sequence.reviewSequenceId === id)!.version;
+  await data('POST', wholePath, { ...body, baseVersion: versionOf(detailAfterUndo, whole.reviewSequenceId),
+    additionalCoverage: [{ reviewSequenceId: otherTopic.reviewSequenceId, round: 1, baseVersion: otherTopic.version }] });
+  const otherCarrier = await data('POST', '/days/2026-11-17/unplanned-activities', {
+    taskId, activityTagId, name: '重做集群题', review: { reviewSequenceId: otherTopic.reviewSequenceId, round: 1 },
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '主动回忆持久化与集群', exact: true }).click();
+  await openDayExecution(page);
+  await page.getByRole('button', { name: '撤销达标', exact: true }).click();
+  const replacementWrites: number[] = [];
+  const subsequentUndoPages: boolean[] = [];
+  await page.route(url => url.pathname === '/api/history/TASK/' + taskId, async route => {
+    const url = new URL(route.request().url());
+    subsequentUndoPages.push(url.searchParams.has('before'));
+    url.searchParams.set('limit', '1');
+    await route.fulfill({ response: await page.request.get(url.toString(), { headers: web }) });
+  });
+  await page.route('**/api' + wholePath + '/undo', async route => {
+    replacementWrites.push((await route.fetch()).status());
+    await service.setClock('2026-11-20T05:10:00Z');
+    const current = await data('GET', path);
+    await data('POST', '/review-sequences/' + otherTopic.reviewSequenceId + '/rounds/1/pass', {
+      baseVersion: versionOf(current, otherTopic.reviewSequenceId),
+      carrier: { unplannedActivityId: otherCarrier.unplannedActivityId },
+    });
+    await route.abort('connectionreset');
+  }, { times: 1 });
+  await undoDialog.getByRole('button', { name: '确认撤销', exact: true }).click();
+  const replacementRead = await undoDialog.getByText(/当前业务状态已达到|原确认组的撤销记录/).textContent();
+  await undoDialog.getByRole('button', { name: '保留输入，继续编辑' }).click();
+  await undoDialog.getByRole('button', { name: '取消', exact: true }).click();
+  await undoDialog.waitFor({ state: 'hidden' });
+  const afterReplacement = await outcomes();
   const unlocked = await data('POST', activityPath + '/deletion-preview')
   const beforeDelete = await data('POST', activityPath + '/void', { baseVersion: carrier.version })
   const deleteReady = await data('POST', activityPath + '/deletion-preview')
@@ -131,6 +168,7 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
     blocked: [outcome(blocked), outcome(blockedDelete)],
     laterPass: { blockedUndo: outcome(blockedUndo), afterBlockedUndo, continuedPass, relatedSurvives },
     undone: { writes: undoWrites, observation: undoRead }, afterUndo,
+    replacement: { writes: replacementWrites, observation: replacementRead, rounds: afterReplacement, subsequentUndoPages },
     deleted: [deleteReady.deletable, outcome(deleted)], afterTopicOnly,
   }, null, 2) + '\n').toMatchSnapshot('review-coverage.json')
 })

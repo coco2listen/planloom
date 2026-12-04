@@ -186,10 +186,6 @@ async function readPlanChanges(businessDate: string, changes: z.output<typeof pl
   const readVersions = async (before?: string) => (await read({
     path: queryPath(path + "/plan-versions", { before }), responses: { 200: planVersionHistory },
   })).data;
-  let history = await readVersions();
-  while (firstVersion && history.nextCursor && !history.items.some(row => row.versionNo === 1)) {
-    history = await readVersions(history.nextCursor);
-  }
   const zone = current.day.zoneId;
   type Item = z.output<typeof scheduledItem> & { aiReason?: string | null };
   const atTime = (row: Item, proposed: z.output<typeof plannedTime>) =>
@@ -208,12 +204,39 @@ async function readPlanChanges(businessDate: string, changes: z.output<typeof pl
       && (row.delayedRest?.restMinutes ?? null) === (item.confirmedDelayedRest?.restMinutes ?? null)
       && atTime(row, item.timeRange));
   };
-  const matchingHistory = history.items.filter(entry => (!firstVersion || (entry.versionNo === 1 && entry.items.length === changes.length))
-    && changes.every(change => matches(entry.items, change) && (firstVersion || entry.changes.some(diff => {
-      if (change.kind === "ADD") return diff.kind === "ADDED"
-        && entry.items.some(row => row.planItemId === diff.planItemId && matches([row], change));
-      return diff.planItemId === change.planItemId && diff.kind === (change.kind === "MOVE" ? "MOVED" : "REMOVED");
-    }))));
+  const matchesGroup = (entry: z.output<typeof planVersionHistory>["items"][number]) => {
+    if (firstVersion && entry.versionNo !== 1) return false;
+    const diffs = firstVersion
+      ? entry.items.map(item => ({ kind: "ADDED", planItemId: item.planItemId }))
+      : entry.changes;
+    if (!firstVersion && !diffs.length) return false;
+    const remaining = new Map(diffs.map(diff => [diff.planItemId, diff.kind]));
+    const specified = new Set<string>();
+    for (const change of changes) {
+      if (change.kind === "ADD") {
+        const added = entry.items.find(row => remaining.get(row.planItemId) === "ADDED" && matches([row], change));
+        if (!added) return false;
+        remaining.delete(added.planItemId);
+      } else {
+        if (specified.has(change.planItemId) || !matches(entry.items, change)) return false;
+        specified.add(change.planItemId);
+        const kind = remaining.get(change.planItemId);
+        if (change.kind === "REMOVE" && (kind !== "REMOVED" || entry.versionNo <= change.basePlanVersion + 1)) return false;
+        if (change.kind === "MOVE" && kind !== undefined && kind !== "MOVED") return false;
+        remaining.delete(change.planItemId);
+      }
+    }
+    return remaining.size === 0;
+  };
+  const matchingHistory = [];
+  let before: string | undefined;
+  // 自动核实只读有限的历史页。更早的版本仍可通过 list_plan_versions 查看。
+  for (let page = 0; page < 5; page++) {
+    const history = await readVersions(before);
+    matchingHistory.push(...history.items.filter(matchesGroup));
+    before = history.nextCursor ?? undefined;
+    if (!before) break;
+  }
   return {
     goalReached: !!current.formalPlan && changes.every(change => matches(current.items, change))
       && (!firstVersion || current.items.length === changes.length) && matchingHistory.length > 0,
@@ -221,7 +244,7 @@ async function readPlanChanges(businessDate: string, changes: z.output<typeof pl
       currentItems: current.items.filter(row => firstVersion || changes.some(change => change.kind === "ADD"
         ? matches([row], change) : row.planItemId === change.planItemId)),
       matchingVersions: matchingHistory.map(({ versionNo, operationId, change }) => ({ versionNo, operationId, change })),
-      olderVersionsAvailable: !!history.nextCursor },
+      olderVersionsAvailable: before !== undefined },
     version: current.formalPlan?.versionNo,
   };
 }

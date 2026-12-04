@@ -5,9 +5,10 @@ import { ReviewPassFields } from './ReviewPassFields';
 import type { DayFields } from '../../dayplan/components/DayDialog';
 import type { ReviewPassCarrier } from '../../repetition/api/review-sequences';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
+import type { TaskCompletionPreview } from '../../task/types/task';
 import { previewTaskCompletion, readTaskDetail } from '../../task/api/tasks';
 
-export type CompletionBasis = { baseVersion: number; previewBasis: string };
+export type CompletionBasis = { baseVersion: number; impact: TaskCompletionPreview };
 
 export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier, stopRunningSegmentId, requiresReview, confirmReview, setCompletion }: {
   task?: TaskRefVO | null;
@@ -46,7 +47,7 @@ export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier
     {completed && task && <fieldset>
       <label><input type="checkbox" disabled={!preview.data}
         onChange={event => setCompletion(event.target.checked && preview.data
-          ? { baseVersion: preview.data.version, previewBasis: preview.data.impact.previewBasis }
+          ? { baseVersion: preview.data.version, impact: preview.data.impact }
           : undefined)} />同时完成整个任务</label>
       {preview.data && <>
         <p>任务完成标准 · {preview.data.impact.completionCriteria ?? '未填写'}</p>

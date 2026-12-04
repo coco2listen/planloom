@@ -154,7 +154,8 @@ public final class FieldValue {
     }
 
     /** 复习轮次达标事实。 */
-    public record ReviewPassValue(int roundNo, LocalDate completionBusinessDate, PreviewRefVO carrier) {
+    public record ReviewPassValue(int roundNo, LocalDate completionBusinessDate, PreviewRefVO carrier,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String confirmedOperationId) {
     }
 
     public static FieldValue ruleScope(RuleScopeValue scope) {

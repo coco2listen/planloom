@@ -174,6 +174,17 @@
       OR revoked_operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>)
     ORDER BY id
   </select>
+  <select id="planItemCompletions" resultType="com.planloom.audit.mapper.EntityHistoryMapper$PlanItemCompletionRow">
+    SELECT operation_id,
+      MAX(CASE WHEN entity_type = 'PLAN_ITEM_EXECUTION' AND field_name = 'status' THEN entity_id END) AS plan_item_id,
+      MAX(CASE WHEN entity_type = 'EXECUTION_SEGMENT' AND field_name = 'endedAt' THEN entity_id END) AS stopped_segment_id,
+      MAX(CASE WHEN entity_type = 'TASK' AND entity_id = #{task} AND field_name = 'reviewSequenceId'
+        THEN new_value END) AS review_sequence_id
+    FROM field_revision
+    WHERE operation_id IN <foreach collection="operations" item="id" open="(" separator="," close=")">#{id}</foreach>
+    GROUP BY operation_id
+    HAVING plan_item_id IS NOT NULL
+  </select>
   <sql id="correctionScope">
     <choose>
       <when test="type.name() == 'TASK'">c.task_id = #{id}</when>

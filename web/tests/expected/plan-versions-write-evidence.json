@@ -94,7 +94,7 @@
   "webMove": 200,
   "latest": [
     {
-      "version": 3,
+      "version": 7,
       "current": true,
       "source": "WEB",
       "contents": [
@@ -104,19 +104,112 @@
         ],
         [
           "补充发布校验",
-          "2026-11-17T02:30:00Z"
+          "2026-11-17T03:25:00Z"
         ]
       ],
       "changes": [
         [
           "MOVED",
-          "2026-11-17T01:40:00Z",
+          "2026-11-17T01:10:00Z",
           "2026-11-17T01:30:00Z"
         ]
       ]
     }
   ],
   "older": [
+    {
+      "version": 6,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:10:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T03:25:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T03:00:00Z",
+          "2026-11-17T03:25:00Z"
+        ]
+      ]
+    },
+    {
+      "version": 5,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:10:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T03:00:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T01:40:00Z",
+          "2026-11-17T01:10:00Z"
+        ]
+      ]
+    },
+    {
+      "version": 4,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:40:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T03:00:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T01:10:00Z",
+          "2026-11-17T01:40:00Z"
+        ]
+      ]
+    },
+    {
+      "version": 3,
+      "current": false,
+      "source": "MCP",
+      "contents": [
+        [
+          "编写发布说明",
+          "2026-11-17T01:10:00Z"
+        ],
+        [
+          "补充发布校验",
+          "2026-11-17T03:00:00Z"
+        ]
+      ],
+      "changes": [
+        [
+          "MOVED",
+          "2026-11-17T01:40:00Z",
+          "2026-11-17T01:10:00Z"
+        ],
+        [
+          "MOVED",
+          "2026-11-17T02:30:00Z",
+          "2026-11-17T03:00:00Z"
+        ]
+      ]
+    },
     {
       "version": 2,
       "current": false,
@@ -188,6 +281,52 @@
       "/api/days/2026-11-17/plan-replans",
       200,
       false
+    ],
+    [
+      "/api/days/2026-11-17/plan-replans",
+      200,
+      false
+    ],
+    [
+      "/api/days/2026-11-17/plan-item-changes",
+      200,
+      false
+    ],
+    [
+      "/api/days/2026-11-17/plan-replans",
+      200,
+      false
+    ],
+    [
+      "/api/days/2026-11-17/plan-replans",
+      200,
+      false
+    ],
+    [
+      "/api/days/2026-11-17/plan-item-changes",
+      200,
+      false
     ]
-  ]
+  ],
+  "largerGroup": [
+    "RESULT_UNVERIFIED",
+    false,
+    []
+  ],
+  "reset": "APPLIED",
+  "earlierVersion": [
+    "RESULT_UNVERIFIED",
+    true,
+    [
+      5
+    ]
+  ],
+  "specifiedVersion": [
+    "RESULT_UNVERIFIED",
+    true,
+    [
+      5
+    ]
+  ],
+  "historyPages": 10
 }

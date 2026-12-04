@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 import { noteContent, stageText, taskNoteKind } from "./notes.js";
-import { date, reference, text, timeRange, timestamp } from "./primitives.js";
+import { date, id, reference, text, timeRange, timestamp } from "./primitives.js";
 
 const flag = z.boolean();
 const round = z.int32().positive();
@@ -56,7 +56,7 @@ export const fieldValue = z.discriminatedUnion("type", [
   }),
   z.looseObject({
     type: z.literal("REVIEW_PASS"), reviewPass: z.looseObject({
-      roundNo: round, completionBusinessDate: date, carrier: reference,
+      roundNo: round, completionBusinessDate: date, carrier: reference, confirmedOperationId: id.optional(),
     }),
   }),
 ]).nullable();

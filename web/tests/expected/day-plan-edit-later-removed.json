@@ -4,6 +4,10 @@
     200
   ],
   "observed": "正式计划第 4 版包含所填时段，当前计划已有其他变更。 再次操作可能产生重复记录或覆盖后续修改。",
+  "historyPages": [
+    false,
+    true
+  ],
   "selected": "false",
   "currentVersion": 5,
   "absent": true,

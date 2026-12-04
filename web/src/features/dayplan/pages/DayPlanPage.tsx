@@ -332,7 +332,6 @@ export function DayPlanPage({ date }: { date: string }) {
     async function observe(attempt: symbol) {
       const write = writeFor(attempt);
       const day = (await api.getDayPlan(date)).data.data;
-      const history = (await api.listPlanVersions(date)).data.data;
       const matchesRange = (row: Pick<DayPlanItemVO, 'timeRange'>) => {
         const { start, end } = write.body.timeRange;
         return matchesLocalPoint(row.timeRange.startAt, start, day.day.zoneId)
@@ -341,11 +340,12 @@ export function DayPlanPage({ date }: { date: string }) {
       if (write.itemId !== undefined) {
         const current = day.items.find(row => row.planItemId === write.itemId);
         if (current && matchesRange(current)) return true;
-        const earlier = history.items.find(version => version.changes.some(change =>
-          change.kind === 'MOVED' && change.planItemId === write.itemId)
+        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, basePlanVersion, version =>
+          version.changes.some(change => change.kind === 'MOVED' && change.planItemId === write.itemId)
           && version.items.some(row => row.planItemId === write.itemId && matchesRange(row)));
-        return earlier ? `正式计划第 ${earlier.versionNo} 版包含所填时段，当前计划已有其他变更。`
-          : current ? '当前计划项时段为 ' + displayRange(current.timeRange, day.day.zoneId) + '。' : '当前计划已无此项。';
+        if (entry) return `正式计划第 ${entry.versionNo} 版包含所填时段，当前计划已有其他变更。`;
+        const fact = current ? '当前计划项时段为 ' + displayRange(current.timeRange, day.day.zoneId) + '。' : '当前计划已无此项。';
+        return fact + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
       }
       const { kind, taskId, activityTagId, review } = write.body;
       const candidates = day.items.filter(row => row.kind === kind && (kind !== 'TASK' || row.task?.taskId === taskId)
@@ -393,9 +393,10 @@ export function DayPlanPage({ date }: { date: string }) {
       readResult: async () => {
         const day = (await api.getDayPlan(date)).data.data;
         if (day.items.some(row => row.planItemId === item.planItemId)) return '当前计划仍包含该计划项。';
-        const history = (await api.listPlanVersions(date)).data.data;
-        return history.items.some(version => version.changes.some(change =>
-          change.planItemId === item.planItemId && change.kind === 'REMOVED'));
+        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, item.planVersion, version =>
+          version.changes.some(change => change.planItemId === item.planItemId && change.kind === 'REMOVED'));
+        return entry ? true : '当前计划已无此项。原移除操作仍待核实。'
+          + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
       },
       refreshAfterConflict: true,
       afterSave: () => { committed = true; },

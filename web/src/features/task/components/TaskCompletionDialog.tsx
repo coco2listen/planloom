@@ -108,6 +108,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   const key = useIdempotencyKey();
   const original = useRef<() => Promise<unknown>>(undefined);
   const planWorkspace = useRef<string>(undefined);
+  const planPreview = useRef<TaskCompletionPreview>(undefined);
   const [planObserved, setPlanObserved] = useState<Awaited<ReturnType<typeof observePlanCompletion>>>();
   const recovery = useWriteReadBack(async () => {
     if (plan && (!planWorkspace.current || getWorkspaceAdmission().workspace?.path !== planWorkspace.current)) {
@@ -115,7 +116,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     }
     await refresh(true);
     if (plan) {
-      const observed = await observePlanCompletion(plan, alsoTask ? taskId : undefined);
+      const observed = await observePlanCompletion(plan, alsoTask ? taskId : undefined, planPreview.current);
       if (getWorkspaceAdmission().workspace?.path !== planWorkspace.current) throw new Error('规划空间已切换。');
       setPlanObserved(observed);
     }
@@ -155,6 +156,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
     if (!preview.data) return;
     const { version, completion, undo: reversal } = preview.data;
     if (plan && completion) {
+      planPreview.current = completion;
       const body = { baseVersion: plan.version, taskBaseVersion: version, taskPreviewBasis: completion.previewBasis,
         stopRunningSegmentId: plan.stopRunningSegmentId };
       return () => completePlanItemWithTask(plan.itemId, body);

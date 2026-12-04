@@ -1,7 +1,7 @@
 import { ReviewPassFields, reviewCoveragePayload } from './ReviewPassFields';
 import { TimelineResultFields, type CompletionBasis } from './TimelineResultFields';
 import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
-import { confirmReviewPassWrite, observeReviewPass, undoReviewPass } from '../../repetition/api/review-sequences';
+import { confirmReviewPassWrite, findReviewPassToUndo, observeReviewPass, observeReviewUndo, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
@@ -92,11 +92,10 @@ async function endedSegment(id?: string, prior?: ExecutionSegmentVO) {
 }
 
 async function observePlanStatus(date: string, ownerId: string, status: ExecutionStatus, stopped?: string,
-  prior?: ExecutionSegmentVO, taskId?: string) {
+  prior?: ExecutionSegmentVO) {
   const day = await api.readExecutionDay(date);
   const current = day.items.find(row => row.planItemId === ownerId);
-  const taskFinished = !taskId || (await readTaskDetail(taskId)).task.status === 'COMPLETED';
-  return current?.execution.status === status && taskFinished && await endedSegment(stopped, prior)
+  return current?.execution.status === status && await endedSegment(stopped, prior)
     ? true : `当前计划项状态为「${current ? statusLabels[current.execution.status] : '未读到'}」。请核对关联任务及计时。`;
 }
 
@@ -537,9 +536,13 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           const chosenCompletion = result === 'COMPLETED' ? completion : undefined;
           if (chosenCompletion) {
             const endpoint = api.completePlanItemWithTaskWrite(owner.id);
-            const body = { ...execution, taskBaseVersion: chosenCompletion.baseVersion, taskPreviewBasis: chosenCompletion.previewBasis };
+            const body = { ...execution, taskBaseVersion: chosenCompletion.baseVersion, taskPreviewBasis: chosenCompletion.impact.previewBasis };
             write = () => endpoint.write(body);
-            observe = () => observePlanStatus(date, owner.id, result, stopRunningSegmentId, running, task?.taskId);
+            observe = async () => {
+              const result = await api.observePlanCompletion({ businessDate: date, itemId: owner.id, stopRunningSegmentId,
+                stopBusinessDate: running?.ownerBusinessDate ?? running?.businessDate }, task?.taskId, chosenCompletion.impact);
+              return result.reached || result.observation;
+            };
           } else {
             const endpoint = api.executionStatusWrite(owner.id);
             const body = updateExecutionStatusSchema.parse({ ...execution, status: result });
@@ -552,7 +555,9 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
             return {
               endpoint: api.recordActivityResult(target.id),
               body: recordActivityResultSchema.parse({
-                ...execution, result, taskCompletion: chosenCompletion,
+                ...execution, result, taskCompletion: chosenCompletion && {
+                  baseVersion: chosenCompletion.baseVersion, previewBasis: chosenCompletion.impact.previewBasis,
+                },
               }),
             };
           }
@@ -830,6 +835,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     if (!review || !task) return;
     const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
     let baseVersion: number | undefined;
+    let undoAnchor: Awaited<ReturnType<typeof findReviewPassToUndo>>;
     const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
     const payload = (input: DayFields) => ({
       baseVersion: baseVersion!, carrier, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
@@ -846,15 +852,19 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
         const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
         if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
         baseVersion = sequence.version;
+        const row = sequence.rounds.find(row => row.round === review.round);
+        if (undo && row) undoAnchor = await findReviewPassToUndo(task.taskId, review, carrier, row).catch(() => undefined);
       },
       submit: input => undo
         ? undoReviewPass(review.reviewSequenceId, review.round, baseVersion!)
         : endpoint.write(payload(input)),
-      readResult: input => observeReviewPass(task.taskId, review, carrier, payload(input).additionalCoverage, undo),
+      readResult: input => undo ? observeReviewUndo(task.taskId, carrier, undoAnchor)
+        : observeReviewPass(task.taskId, review, carrier, payload(input).additionalCoverage),
       refreshAfterConflict: !undo,
       resolveConflict: undo ? async (problem) => {
         if (!problem.versionConflict) return false;
-        baseVersion = problem.versionConflict.currentVersion;
+        baseVersion = undefined;
+        undoAnchor = undefined;
         return true;
       } : undefined,
     });
