@@ -7,6 +7,7 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../../components/ui/field';
 import { Input } from '../../../components/ui/input';
+import { Textarea } from '../../../components/ui/textarea';
 import { ProblemError } from '../../../lib/http';
 import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import type { Problem } from '../../../types/api';
@@ -78,6 +79,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
       dueDate: field('dueDate'),
       estimatedMinutes: minutes ? Number(minutes) : undefined,
       completionCriteria: field('completionCriteria'),
+      executionScope: field('executionScope'),
     };
     setFields({});
     setError(undefined);
@@ -107,7 +109,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
     <DialogTrigger ref={trigger} className="comparison-control task-create" disabled={disabled || disconnected}>新建任务</DialogTrigger>
     <DialogContent className="task-create-dialog" showCloseButton={false}>
       <DialogTitle>新建任务</DialogTitle>
-      <DialogDescription className="muted">为任务选择一个或多个目标。</DialogDescription>
+      <DialogDescription className="muted">用名称说明要做的工作。需要时补充范围或预期结果。</DialogDescription>
       <form onSubmit={event => void submit(event)} onChange={() => setDirty(true)}>
         <fieldset disabled={pending || !!original.current}>
           <FieldGroup className="task-form-fields">
@@ -140,12 +142,24 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
             <label>预计耗时（分钟）<Input name="estimatedMinutes" type="number" min={1} max={2147483647} step={1} />
               {fields.estimatedMinutes && <small role="alert">{fields.estimatedMinutes}</small>}
             </label>
-            <label className="task-form-wide">完成标准<textarea name="completionCriteria" rows={3} maxLength={4000} /></label>
+            <Field className="task-form-wide" data-invalid={!!fields.executionScope}>
+              <FieldLabel htmlFor="task-create-scope">工作范围与开工条件</FieldLabel>
+              <Textarea id="task-create-scope" name="executionScope" maxLength={4000}
+                aria-invalid={!!fields.executionScope} aria-describedby={fields.executionScope ? 'task-create-scope-error' : undefined} />
+              {fields.executionScope && <FieldError id="task-create-scope-error">{fields.executionScope}</FieldError>}
+            </Field>
+            <Field className="task-form-wide" data-invalid={!!fields.completionCriteria}>
+              <FieldLabel htmlFor="task-create-criteria">预期结果</FieldLabel>
+              <Textarea id="task-create-criteria" name="completionCriteria" maxLength={4000}
+                aria-invalid={!!fields.completionCriteria} aria-describedby={fields.completionCriteria ? 'task-create-criteria-error' : undefined} />
+              {fields.completionCriteria && <FieldError id="task-create-criteria-error">{fields.completionCriteria}</FieldError>}
+            </Field>
           </FieldGroup>
         </fieldset>
         {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
         <Feedback error={recovery.error} />
-        {Object.entries(fields).filter(([field]) => field !== 'name' && field !== 'estimatedMinutes' && field !== 'attributions')
+        {Object.entries(fields).filter(([field]) =>
+          !['name', 'estimatedMinutes', 'attributions', 'executionScope', 'completionCriteria'].includes(field))
           .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
         <footer>
           {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}

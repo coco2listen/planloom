@@ -119,7 +119,7 @@ public class TaskController {
      * @throws BusinessException 活动标签不可用或幂等键重复时
      */
     @Operation(summary = "新建根任务",
-        description = "Web only. Creates a root task with one or more goal attributions. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.")
+        description = "Web only. Creates a root task with one or more goal attributions and optional work scope. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.")
     @PostMapping("/tasks/root")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<TaskVO> createRootTask(

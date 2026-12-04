@@ -1,0 +1,26 @@
+{
+  "single": [
+    400,
+    "VALIDATION_FAILED"
+  ],
+  "batch": [
+    400,
+    "VALIDATION_FAILED",
+    0
+  ],
+  "update": [
+    400,
+    "VALIDATION_FAILED",
+    "绘图"
+  ],
+  "retain": [
+    200,
+    [
+      "绘图需要定稿表中的基准值。"
+    ]
+  ],
+  "toolRequiresReason": [
+    "dependsOnTaskId",
+    "unmetReason"
+  ]
+}

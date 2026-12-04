@@ -7,24 +7,26 @@ import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pendi
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool, requestId } from "./write.js";
 
-export const taskName = text.min(1).max(200);
+export const taskName = text.min(1).max(200).describe("Name the work. Add its scope or intended result if the name alone is too broad.");
 const taskText = text.max(4000).nullable().optional();
 export const taskFields = {
-  description: taskText,
+  description: taskText.describe("Task context. Optional recommended order can be recorded here without adding a hard predecessor."),
   activityTagId: id.optional(),
-  priority: priority.optional(),
+  priority: priority.optional().describe("Current priority, independent of recommended order and hard predecessors."),
   dueDate: date.nullable().optional(),
-  estimatedMinutes: minutes.nullable().optional(),
-  completionCriteria: taskText,
-  executionScope: taskText,
+  estimatedMinutes: minutes.nullable().optional().describe("Estimated work time in minutes, if known."),
+  completionCriteria: taskText.describe("Intended result or requirements explicitly set by the user."),
+  executionScope: taskText.describe("Work scope and conditions to check before scheduling, including partial results that do not warrant a separate task."),
   materials: taskText,
   steps: taskText,
   needsReview: z.boolean().optional(),
 };
-const unmetReason = text.min(1).max(2000).optional();
+const unmetReason = text.min(1).max(2000).regex(/\S/)
+  .describe("Concrete reason why the predecessor blocks work.");
+const newDependency = z.strictObject({ dependsOnTaskId: id, unmetReason });
 const dependency = z.strictObject({
   dependsOnTaskId: id,
-  unmetReason,
+  unmetReason: unmetReason.optional().describe("Required for a new predecessor. Omit for an existing predecessor to retain its recorded reason."),
 });
 export const newGoalTaskDependency = (clientRef: z.ZodType<string>) => z.union([
   z.strictObject({ taskRef: clientRef, unmetReason }),
@@ -81,12 +83,12 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_task", {
-    description: "Create a task with optional dependencies. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task.",
+    description: "Create a task for work with a clear scope or intended result. Add hard predecessors only when they block the work. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task.",
     inputSchema: z.strictObject({
       name: taskName,
       ...taskFields,
       parentTaskId: id.optional(),
-      dependencies: z.array(dependency).optional(),
+      dependencies: z.array(newDependency).optional(),
       attributions: z.array(attribution).optional().describe("Required for a root task; omit for a subtask."),
     }),
     request: body => ({ path: "/api/tasks", method: "POST", body, responses: { 201: task } }),
@@ -104,7 +106,7 @@ export function registerTaskTools(server: McpServer) {
       parentTaskId: id.nullable().optional().describe("Move to an attributed task tree. Detaching a subtask without its own goal attribution is rejected."),
       clearOwnAttributions: z.literal(true).optional()
         .describe("Required when assigning a parent to a root task that has its own attributions."),
-      dependencies: z.array(dependency).optional(),
+      dependencies: z.array(dependency).optional().describe("Replace hard predecessors. An empty list removes all of them."),
     }).superRefine(({ taskId, requestId, baseVersion, clearOwnAttributions, ...fields }, ctx) => {
       if (!Object.keys(fields).length) {
         ctx.addIssue({ code: "custom", message: "Supply at least one field to update." });

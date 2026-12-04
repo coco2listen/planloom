@@ -114,7 +114,8 @@ public class TaskServiceImpl implements TaskService {
     public TaskVO createRoot(CreateRootTaskDTO request, String key) {
         CreateTaskDTO task = CreateTaskDTO.builder().name(request.name()).activityTagId(request.activityTagId())
             .priority(request.priority()).dueDate(request.dueDate()).estimatedMinutes(request.estimatedMinutes())
-            .completionCriteria(request.completionCriteria()).attributions(request.attributions()).build();
+            .completionCriteria(request.completionCriteria()).executionScope(request.executionScope())
+            .attributions(request.attributions()).build();
         return createOne(task, request, key, "createTask", false);
     }
 
@@ -152,8 +153,8 @@ public class TaskServiceImpl implements TaskService {
                     throw invalid(ProblemCode.REFERENCE_INVALID, "同一任务不可重复指定依赖目标");
                 }
                 existingReferences.add(target);
-                dependencies.add(new TaskDependency(nested.taskId(), target, dependency.unmetReason(),
-                    dependency.unmetReason() == null ? null : time, time));
+                requireDependencyReason(dependency.unmetReason());
+                dependencies.add(new TaskDependency(nested.taskId(), target, dependency.unmetReason(), time, time));
             }
             attributions.addAll(task.attributions());
         }
@@ -412,13 +413,22 @@ public class TaskServiceImpl implements TaskService {
 
     private List<TaskDependencyDTO> editDependencies(List<TaskDependencyDTO> submitted, List<TaskDependency> oldEdges,
         FieldEdits edits) {
+        Map<Long, TaskDependency> previousByTarget = oldEdges.stream()
+            .collect(Collectors.toMap(TaskDependency::dependsOnTaskId, Function.identity()));
         Set<Long> targets = new HashSet<>();
         List<TaskDependencyDTO> normalized = submitted.stream().map(edge -> {
             long target = id(edge.dependsOnTaskId(), ProblemCode.REFERENCE_INVALID);
             if (!targets.add(target)) {
                 throw invalid(ProblemCode.REFERENCE_INVALID, "同一任务不可重复指定依赖目标");
             }
-            return new TaskDependencyDTO(Long.toString(target), edge.unmetReason());
+            String reason = edge.unmetReason();
+            TaskDependency previous = previousByTarget.get(target);
+            if (reason == null && previous != null) {
+                reason = previous.unmetReason();
+            } else {
+                requireDependencyReason(reason);
+            }
+            return new TaskDependencyDTO(Long.toString(target), reason);
         }).sorted(Comparator.comparingLong(edge -> Long.parseLong(edge.dependsOnTaskId()))).toList();
         if (!targets.isEmpty() && tasks.countReferences(targets.toString()) != targets.size()) {
             throw invalid(ProblemCode.REFERENCE_INVALID, "依赖任务不存在");
@@ -428,6 +438,13 @@ public class TaskServiceImpl implements TaskService {
         return edits.submitNullable("dependencies", previous, JsonNullable.of(normalized),
             value -> FieldValue.dependencies(value.stream().map(edge -> new DependencyValue(
                 taskReference(Long.parseLong(edge.dependsOnTaskId())), edge.unmetReason())).toList()));
+    }
+
+    private static void requireDependencyReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED,
+                "请说明该前置任务为什么阻塞开工");
+        }
     }
 
     private void applyRelations(Task task, RelationEdits changes, FieldEdits edits, long time) {

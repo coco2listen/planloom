@@ -28,6 +28,7 @@ public record CreateRootTaskDTO(
     @JsonSetter(nulls = Nulls.FAIL) LocalDate dueDate,
     @JsonSetter(nulls = Nulls.FAIL) @Min(1) Integer estimatedMinutes,
     @JsonSetter(nulls = Nulls.FAIL) @Size(max = 4000) String completionCriteria,
+    @JsonSetter(nulls = Nulls.FAIL) @Size(max = 4000) String executionScope,
     @NotNull @Size(min = 1) List<@NotNull @Valid TaskAttributionDTO> attributions) {
 
 }

@@ -139,8 +139,8 @@ test('Web 新建任务，组合筛选后返回任务列表恢复视图', async (
   expect(JSON.stringify({ missingGoal, goals, returned, overflow }, null, 2) + '\n').toMatchSnapshot('tasks-browser.json')
 })
 
-test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }) => {
-  const { createGoal } = await goalTestSession(page, service)
+test('新建任务的查看入口随最终筛选结果更新，并回到原筛选', async ({ page, service }, info) => {
+  const { createGoal, data, mcp } = await goalTestSession(page, service)
   await createGoal({ name: '筛选测试目标' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -156,8 +156,11 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   await create.click()
   const validation = { message: await dialog.getByRole('alert').textContent(), name: await name.inputValue() }
   await name.fill('快速筛选新任务')
+  const scope = '只整理项目报告。开工前核对文件清单。'
+  await dialog.getByLabel('工作范围与开工条件').fill(scope, { timeout: 5000 })
   await dialog.getByRole('checkbox', { name: '筛选测试目标' }).check()
   const dialogOverflow = await dialog.evaluate(node => node.scrollWidth - node.clientWidth)
+  await dialog.screenshot({ path: info.outputPath('new-task-390.png') })
   await create.click()
   const toast = page.locator('.task-toast:not([hidden])')
   const view = toast.getByRole('link', { name: '查看', exact: true })
@@ -183,12 +186,15 @@ test('新建任务的查看入口随最终筛选结果更新，并回到原筛�
   await view.waitFor()
   await view.click()
   const destination = await page.getByRole('heading', { name: '快速筛选新任务', exact: true }).textContent()
+  const scopeReadBack = await page.getByText(scope, { exact: true }).textContent()
+  const { task } = await data('GET', new URL(page.url()).pathname, undefined, mcp)
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '任务' }).click()
   const reset = page.getByRole('button', { name: '清除搜索与筛选' })
   await reset.and(page.locator(':focus')).waitFor()
   const returned = { search: await search.inputValue(), focus: await reset.evaluate(node => node === document.activeElement) }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(JSON.stringify({ firstEmpty, validation, dialogOverflow, hidden, visible, destination, returned, overflow }, null, 2) + '\n')
+  expect(JSON.stringify({ firstEmpty, validation, dialogOverflow, hidden, visible, destination, scopeReadBack,
+    task: [task.executionScope, task.estimatedMinutes, task.status], returned, overflow }, null, 2) + '\n')
     .toMatchSnapshot('task-created-view-context.json')
 })
 

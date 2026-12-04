@@ -13,6 +13,12 @@
     "focus": true
   },
   "destination": "快速筛选新任务",
+  "scopeReadBack": "只整理项目报告。开工前核对文件清单。",
+  "task": [
+    "只整理项目报告。开工前核对文件清单。",
+    null,
+    "TODO"
+  ],
   "returned": {
     "search": "仍不匹配",
     "focus": true

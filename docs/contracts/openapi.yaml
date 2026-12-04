@@ -6905,7 +6905,7 @@ paths:
       - task
       operationId: createRootTask
       summary: 新建根任务
-      description: Web only. Creates a root task with one or more goal attributions. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.
+      description: Web only. Creates a root task with one or more goal attributions and optional work scope. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.
       security:
       - csrfHeader: []
       parameters:
@@ -17046,13 +17046,16 @@ components:
           description: Snowflake id as a decimal string.
         unmetReason:
           type: string
+          pattern: \S
           minLength: 1
           maxLength: 2000
-          description: Recorded unmet reason; the time is set by the server (ticket 49 Q10).
+          description: Concrete reason why this predecessor blocks work. Required for a new dependency and nonblank whenever supplied. Omitting it for an existing predecessor preserves the stored reason. The time is set by the server.
     CreateGoalTaskDependencyDTO:
       type: object
       description: Exactly one of taskRef and taskId; an existing task can only be depended on, never modified.
-      minProperties: 1
+      minProperties: 2
+      required:
+      - unmetReason
       additionalProperties: false
       properties:
         taskRef:
@@ -17063,11 +17066,13 @@ components:
           description: Snowflake id as a decimal string.
         unmetReason:
           type: string
+          pattern: \S
           minLength: 1
           maxLength: 2000
+          description: Concrete, nonblank reason why this predecessor blocks work.
     CreateGoalTaskDTO:
       type: object
-      description: At most one of parentRef and parentTaskId; only root tasks may carry an attribution (attributed to the new goal).
+      description: At most one of parentRef and parentTaskId; only root tasks may carry an attribution (attributed to the new goal). Use executionScope or completionCriteria when the name alone does not convey the work or intended result.
       required:
       - clientRef
       - name
@@ -17554,7 +17559,7 @@ components:
           description: Snowflake id as a decimal string.
     CreateTaskDTO:
       type: object
-      description: MCP only. A root task requires at least one goal attribution. A subtask inherits attributions from its root task.
+      description: MCP only. A root task requires at least one goal attribution. A subtask inherits attributions from its root task. Use executionScope or completionCriteria when the name alone does not convey the work or intended result.
       required:
       - name
       additionalProperties: false
@@ -17614,6 +17619,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskDependencyDTO'
+          description: Hard predecessors. Each entry must supply a concrete, nonblank unmetReason.
         attributions:
           type: array
           items:
@@ -17638,7 +17644,7 @@ components:
           description: Snowflake id as a decimal string.
     CreateRootTaskDTO:
       type: object
-      description: Web only. A root task with one or more goal attributions. Priority defaults to MEDIUM.
+      description: Web only. A root task with one or more goal attributions. Priority defaults to MEDIUM. Use executionScope or completionCriteria when the name alone does not convey the work or intended result.
       required:
       - name
       - attributions
@@ -17660,9 +17666,14 @@ components:
         estimatedMinutes:
           type: integer
           minimum: 1
+        executionScope:
+          type: string
+          maxLength: 4000
+          description: Work scope, including any conditions to check before scheduling.
         completionCriteria:
           type: string
           maxLength: 4000
+          description: Intended result or requirements explicitly set by the user.
         attributions:
           type: array
           minItems: 1
@@ -17748,7 +17759,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskDependencyDTO'
-          description: Replaces all dependencies; the final graph is checked.
+          description: Replaces all hard predecessors. New predecessors require a nonblank unmetReason. For retained predecessors an omitted reason preserves its previous value. The final graph is checked.
     UpdateTaskDetailsDTO:
       type: object
       description: Web only. At least one editable field is required. Relations and attributions are read-only on Web (05 Q12.2).

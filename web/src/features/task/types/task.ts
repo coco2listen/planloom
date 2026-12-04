@@ -92,6 +92,7 @@ export interface RootTaskInput {
   dueDate?: string;
   estimatedMinutes?: number;
   completionCriteria?: string;
+  executionScope?: string;
 }
 
 export const taskTransitionLabels = {

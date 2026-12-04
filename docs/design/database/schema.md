@@ -1077,13 +1077,13 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `parent_id` | INTEGER |  |  | FK → `task(id)` |  |
 | `name` | TEXT | 是 |  |  |  |
-| `description` | TEXT |  |  |  |  |
+| `description` | TEXT |  |  |  | 任务说明，可记录建议顺序 |
 | `activity_tag_id` | INTEGER |  |  | FK → `activity_tag(id)` | 任务类型 = 任务类活动标签 |
-| `priority` | TEXT | 是 | `'MEDIUM'` | `CHECK priority IN ('HIGH', 'MEDIUM', 'LOW')` | `HIGH`/`MEDIUM`/`LOW` |
+| `priority` | TEXT | 是 | `'MEDIUM'` | `CHECK priority IN ('HIGH', 'MEDIUM', 'LOW')` | 当前优先级，独立于建议顺序和依赖 |
 | `due_date` | TEXT |  |  | `CHECK date(due_date) IS due_date` |  |
 | `estimated_minutes` | INTEGER |  |  | `CHECK estimated_minutes IS NULL OR estimated_minutes > 0` |  |
-| `completion_criteria` | TEXT |  |  |  |  |
-| `execution_scope` | TEXT |  |  |  | 执行详情：范围（复习须完整覆盖） |
+| `completion_criteria` | TEXT |  |  |  | 用户明确的预期结果或成果要求 |
+| `execution_scope` | TEXT |  |  |  | 工作范围，可附上排程时需核对的开工条件 |
 | `waiting_for` | TEXT |  |  |  | 当前等待的外部回复或事件 |
 | `materials` | TEXT |  |  |  | 执行详情：资料与出处 |
 | `steps` | TEXT |  |  |  | 执行详情：步骤 |
@@ -1110,13 +1110,15 @@ GROUP BY p.business_date;
 
 #### `task_dependency`
 
-任务的直接依赖（`task_id` 依赖 `depends_on_task_id`）；无环、不指向祖先或后代由递归 CTE 校验。`unmet_reason` 是 Goal Planning 经 MCP `update_task` 在该依赖上记录的未满足原因，时刻由服务端生成；依赖条目的变化计入任务版本与任务的 `field_revision(field_name = 'dependencies')`。它只是记录，依赖是否满足始终按前置任务当前状态实时判定，依赖已满足时不作为当前原因展示。
+每行都是直接的强制前置（`task_id` 依赖 `depends_on_task_id`），递归 CTE 校验循环以及指向祖先或后代的关系。MCP 创建任务或替换依赖时，应用校验新关联和提交的原因须有非空白内容，记录时刻由服务端生成。既有边省略原因时保留原值和时刻。旧库缺少原因的边仍然有效。
+
+依赖变化计入任务的版本和 `field_revision(field_name = 'dependencies')`。前置任务已完成时关系满足，原因仍保存在该关联上。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
 | `depends_on_task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
-| `unmet_reason` | TEXT |  |  |  | Goal Planning 记录的未满足原因（只由 MCP 写入） |
+| `unmet_reason` | TEXT |  |  |  | 强制前置的业务原因（由 MCP 写入，可为空以兼容旧库） |
 | `unmet_reason_at` | INTEGER |  |  |  | 记录时刻，由服务端生成 |
 | `created_at` | INTEGER | 是 |  |  |  |
 
