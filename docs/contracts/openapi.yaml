@@ -87,7 +87,7 @@ tags:
   - name: pendingchange
     description: 待确认变更
   - name: audit
-    description: 操作记录、字段修订、删除记录、幂等记录及变更历史读取
+    description: 操作记录、字段修订、删除记录及变更历史读取
   - name: stats
     description: 统计
   - name: settings

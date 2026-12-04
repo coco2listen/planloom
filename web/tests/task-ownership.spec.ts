@@ -19,7 +19,7 @@ test('Web 拒绝无归属的根任务，并保留有效创建的历史', async (
   }, null, 2) + '\n').toMatchSnapshot('task-ownership-web.json')
 })
 
-test('MCP 单条和批量创建拒绝无归属的根，批量失败后可用同一键重试', async ({ page, service }) => {
+test('MCP 单条和批量创建拒绝无归属的根，批量失败整组回滚，修正后可独立提交', async ({ page, service }) => {
   const { request, data, mcp } = await goalTestSession(page, service)
   const tasks = [
     { clientRef: 'child', parentRef: 'root', name: '批次子任务' },
@@ -29,9 +29,9 @@ test('MCP 单条和批量创建拒绝无归属的根，批量失败后可用同�
     client.callTool({ name: 'create_task', arguments: { name: '单条无归属任务' } }))
   const rejected = await request('POST', '/goals', {
     name: '批次回滚目标', tasks: [...tasks, { clientRef: 'invalid', name: '批次无归属任务' }],
-  }, mcp, 'ownership-batch')
+  }, mcp)
   const beforeRetry = await data('GET', '/goals?q=批次回滚目标', undefined, mcp)
-  const retried = await request('POST', '/goals', { name: '批次回滚目标', tasks }, mcp, 'ownership-batch')
+  const retried = await request('POST', '/goals', { name: '批次回滚目标', tasks }, mcp)
   const child = retried.body.data?.idMappings.find(({ clientRef }: { clientRef: string }) => clientRef === 'child')
   const detail = child ? await data('GET', '/tasks/' + child.id, undefined, mcp) : undefined
   expect(JSON.stringify({

@@ -42,7 +42,7 @@
 |---|---|---|
 | `audit` | 审计：操作记录、字段修订、删除记录 | `operation_record`、`field_revision`、`deletion_record`、`execution_deletion_day` |
 | `setup` | 初始化与规划空间 | `planning_space` |
-| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
+| `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_revision` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
 | `task` | 任务、备注、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_note`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |

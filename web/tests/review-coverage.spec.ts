@@ -8,8 +8,13 @@ import type { ReviewSequence } from '../src/features/repetition/types/repetition
 test.use({ initialClock: '2026-11-16T04:00:00Z' })
 
 test('确认多个实际覆盖范围共用一次投入，失败和撤销保持整组一致', async ({ page, service }, info) => {
-  const { createTask, data, mcp, request, web } = await goalTestSession(page, service, '2026-11-16')
-  const taskId = await createTask({ name: 'Redis 学习', executionScope: '持久化和集群' })
+  const { createGoal, createTask, data, mcp, request, web } = await goalTestSession(page, service, '2026-11-16')
+  const persistence = (await createGoal({ name: '掌握 Redis 持久化' })).goal.goal.goalId as string
+  const clustering = (await createGoal({ name: '掌握 Redis 集群' })).goal.goal.goalId as string
+  const taskId = await createTask({
+    name: 'Redis 学习', executionScope: '持久化和集群',
+    attributions: [{ goalId: persistence }, { goalId: clustering }],
+  })
   const path = '/tasks/' + taskId
   const learning = { businessDate: '2026-11-16', content: '已学完' }
   const whole = await data('PUT', path + '/learning-completion', learning, mcp)
@@ -59,8 +64,15 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
   await dialog.getByRole('button', { name: '完成核实' }).click();
   await dialog.waitFor({ state: 'hidden' });
   const afterConfirmation = await outcomes()
-  const { stats, due, history, detail } = await withGoalMcp(service.home, async call => ({
-    stats: await call('get_stats', { period: 'DAY', anchor: '2026-11-17' }),
+  const statsQuery = { period: 'DAY', anchor: '2026-11-17' }
+  const measure = ({ measures }: { measures: { totalActualSeconds: number; recordedSegmentCount: number } }) =>
+    [measures.totalActualSeconds, measures.recordedSegmentCount]
+  const { statistics, due, history, detail } = await withGoalMcp(service.home, async call => ({
+    statistics: {
+      global: measure(await call('get_stats', statsQuery)),
+      persistence: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: persistence })),
+      clustering: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: clustering })),
+    },
     due: await call('list_due_review_rounds', { date: '2026-11-17' }),
     history: await call('list_entity_history', { entityType: 'TASK', entityId: taskId }),
     detail: await call('get_task_detail', { taskId }),
@@ -162,7 +174,7 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
     due: due.total, history: covered?.length ?? 0,
     sameCarrier: covered?.every((change: { newValue: { reviewPass: { carrier: { id: string } } } }) =>
       change.newValue.reviewPass.carrier.id === carrier.unplannedActivityId) ?? false,
-    statistics: [stats.measures.totalActualSeconds, stats.measures.recordedSegmentCount],
+    statistics,
     sharedInvestments: [investments.length, new Set(investments.map(fact => fact.segmentId)).size],
     deletion: [deletePreview.blockedReasons, unlocked.blockedReasons, unlocked.revokedReviewPassCount],
     blocked: [outcome(blocked), outcome(blockedDelete)],

@@ -48,6 +48,12 @@ Codex CLI 0.169.0 的 `codex exec` 在实测中以 `approval_policy=never` 拒�
 
 使用 `on-request` 和人工审批的隔离 `app-server` 复验允许、拒绝和服务端读回。采用自动审批、跳过审批或自行配置 MCP 时，审批行为取决于该客户端的设置。该配置不改变服务端权限或 Web 审核流程。
 
+## #55 修订 · 发行内容与运行时核对
+
+本次交付的 Skill 为 Goal Planning、Routine Setup 和 Plan Tomorrow。发行包包含服务、Web、MCP、安装器及三项 Skill。设置页和 `安装 AI 集成.command` 使用同一项目级安装器，根据 `local/dist/integration-release.json` 核对发行文件与 MCP 入口。升级后重新安装项目集成，并在新会话核对 MCP 连接。
+
+本次 Skill 按规格直接交付。此前的验收流程保留为历史。发行验证覆盖安装文件、安装配置和 Web、服务、MCP 运行时行为。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
+
 ## Considered Options
 
 - Streamable HTTP 传输：探针证明 stdio 在 Codex 沙箱下可访问本机服务，HTTP 传输要额外管理端口与认证，没有收益。

@@ -58,10 +58,20 @@
   "due": 0,
   "history": 2,
   "sameCarrier": true,
-  "statistics": [
-    2400,
-    1
-  ],
+  "statistics": {
+    "global": [
+      2400,
+      1
+    ],
+    "persistence": [
+      2400,
+      1
+    ],
+    "clustering": [
+      2400,
+      1
+    ]
+  },
   "sharedInvestments": [
     2,
     1
