@@ -10,6 +10,7 @@ import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
 import type { AppShellVO } from '../src/features/settings/types/settings'
 import { prepareWorkspace, test, templateFromLegacy } from './isolated-server'
 import { componentEvidence, variantEvidence } from './visual-evidence'
+import { withGoalMcp } from './goal-detail-fixture'
 import { taskDetailFixture } from './task-detail-fixture'
 import type { AppliedAttributionCorrection, AttributionCorrectionPreview, TaskAttributionProposal } from '../src/features/task/types/attribution-correction'
 import type { TaskDetail, TaskPredecessor } from '../src/features/task/types/task'
@@ -1031,26 +1032,34 @@ test('已删任务的复习记录仍可回看和补录，不能用于新的执�
 })
 
 test('外部等待与强制前置独立记录，撤销等待不改变待办状态', async ({ page, service }) => {
-  const { task, read, send } = await session(page, service)
+  const { task, read } = await session(page, service)
   const predecessor = await task('确认交付数据')
   const successor = await task('提交发布清单', {
     dependencies: [{ dependsOnTaskId: predecessor, unmetReason: '清单需要最终数据' }],
   })
   const taskPath = '/tasks/' + successor
   const wait = '等待供应商回复'
-  const update = await send('PATCH', taskPath, { waitingFor: wait }, true)
+  const update = await withGoalMcp(service.home, call => call('update_task', { taskId: successor, waitingFor: wait }))
   const recorded = await read<TaskDetail>('GET', taskPath)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(service.url + taskPath)
   await page.getByRole('heading', { name: '提交发布清单', exact: true }).waitFor()
   const visible = await page.getByText(wait, { exact: true }).count()
   const boundary = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  const clear = await send('PATCH', taskPath, { waitingFor: null }, true)
+  await page.getByRole('button', { name: '编辑执行详情', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: '编辑执行详情', exact: true })
+  await editor.locator('summary').filter({ hasText: /^外部等待/ }).click()
+  await editor.getByRole('textbox', { name: '外部等待', exact: true }).fill('')
+  const saved = page.waitForResponse(response => response.url().endsWith(taskPath + '/details')
+    && response.request().method() === 'PATCH')
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  const clear = await saved
+  await editor.waitFor({ state: 'hidden' })
   const cleared = await read<TaskDetail>('GET', taskPath)
   const project = (detail: TaskDetail) => [detail.task.status, detail.task.waitingFor ?? null,
     detail.predecessors.map(row => [row.task.name, row.satisfied, row.unmetReason?.text])]
   expect(JSON.stringify({
-    update: [update.status, clear.status], recorded: project(recorded), cleared: project(cleared),
+    update: [update.outcome, clear.status()], recorded: project(recorded), cleared: project(cleared),
     visible, overflow: boundary,
   }, null, 2) + '\n').toMatchSnapshot('task-external-wait.json')
 })
