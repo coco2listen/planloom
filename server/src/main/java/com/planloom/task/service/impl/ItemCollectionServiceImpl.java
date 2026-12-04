@@ -254,9 +254,10 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
         try {
             String encoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
             if (encoded.startsWith(scope)) {
-                String[] position = encoded.substring(scope.length()).split(":", -1);
-                if (position.length == 2) {
-                    return new HistoryPosition(Long.parseLong(position[0]), Long.parseLong(position[1]));
+                int separator = encoded.indexOf(':', scope.length());
+                if (separator > scope.length()) {
+                    return new HistoryPosition(Long.parseLong(encoded.substring(scope.length(), separator)),
+                        Long.parseLong(encoded.substring(separator + 1)));
                 }
             }
         } catch (IllegalArgumentException exception) {
