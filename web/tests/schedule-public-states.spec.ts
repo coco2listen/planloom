@@ -81,19 +81,20 @@ test('首次打开仍未配置，主动启用空白作息后读回零预算', as
 });
 
 for (const delivered of [false, true]) {
-  test(delivered ? '回执丢失后核实已提交的编辑，保留后续配置'
-    : '未送达的作息编辑读回后按同一请求重试', async ({ page, service }) => {
+  test(delivered ? '作息保存丢失响应后在版本历史中读到候选，保留后续配置'
+    : '未送达的作息编辑读回后可按当前版本再次保存', async ({ page, service }) => {
     const { data } = await goalTestSession(page, service);
     await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: delivered ? [{ weekday: 7, slots: [] }] : [] });
     await page.goto(service.url + '/schedule');
     await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
     const editor = page.getByRole('dialog', { name: '编辑作息格子' });
     await editor.getByRole('button', { name: '工作', exact: true }).click();
-    const requests: { key: string; body: string | null }[] = [];
+    const requests: { key: string | null; version: string }[] = [];
     let writtenVersion: string | undefined;
     let lostResponseStatus: number | undefined;
     await page.route('**/api/schedule/template', async route => {
-      requests.push({ key: route.request().headers()['idempotency-key'], body: route.request().postData() });
+      const headers = route.request().headers();
+      requests.push({ key: headers['idempotency-key'] ?? null, version: headers['x-planloom-template-version'] });
       if (requests.length === 1) {
         if (delivered) {
           const reply = await route.fetch();
@@ -127,14 +128,29 @@ for (const delivered of [false, true]) {
     await page.reload();
     await readBack.waitFor();
     const pending = await page.getByRole('region', { name: '保存作息' }).ariaSnapshot();
+    const readRequests: string[] = [];
+    let reading = true;
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (reading && path.startsWith('/api/schedule')) readRequests.push(request.method() + ' ' + path);
+    });
+    const saveBar = page.getByRole('region', { name: '保存作息' });
+    const newSave = saveBar.getByRole('button', { name: '按当前版本保存', exact: true });
     await readBack.click();
-    if (!delivered) await page.getByRole('button', { name: '按原请求重试', exact: true }).click();
+    await newSave.waitFor();
+    reading = false;
+    const afterRead = {
+      evidence: await saveBar.getByRole('status').innerText(),
+      draftKept: await page.getByRole('button', { name: '基础模板 16:00 – 17:00 工作', exact: true }).isVisible(),
+    };
+    if (delivered) await saveBar.getByRole('button', { name: '放弃改动', exact: true }).click();
+    else await newSave.click();
     await page.getByText('已保存', { exact: true }).waitFor();
     const final = await getTemplate();
     const evidence = {
-      pending, attempts: requests.length,
+      pending, afterRead, readRequests, keys: requests.map(request => request.key),
       originalWriteObserved: !!writtenVersion && versionAfterDisconnect === writtenVersion,
-      sameRequest: requests.length === 2 && JSON.stringify(requests[0]) === JSON.stringify(requests[1]),
+      usesLatestVersion: requests[1] ? requests[1].version === versionBeforeReadBack : null,
       sameVersionAfterReadBack: final.version.versionId === versionBeforeReadBack,
       slots: final.baseSlots.map(({ startTime, endTime }: { startTime: string; endTime: string }) => [startTime, endTime]),
     };

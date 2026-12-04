@@ -107,7 +107,7 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           <span role="status" className="inline-flex">
             {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
               : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
-              : phase === 'uncertain' || phase === 'retry' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
+              : phase === 'uncertain' || phase === 'observed' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
               : phase === 'failed' ? null
               : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
               : showSaveBar ? null
@@ -144,14 +144,15 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}
           <strong>{phase === 'saving' ? '正在保存'
             : phase === 'uncertain' ? '结果待核实'
-            : phase === 'retry' ? '已读回当前数据'
+            : phase === 'observed' || (phase === 'failed' && template.evidence) ? '已读回当前数据'
             : phase === 'conflict' ? '作息已在其他位置更新'
             : '编辑未保存'}</strong>
+          {template.evidence && <span>{template.evidence}</span>}
         </div>
         {phase !== 'saving' && <div className="schedule-save-actions">
           <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>放弃改动</Button>
-          {(phase === 'retry' || phase === 'failed') && <Button size="sm" disabled={suspended || busy}
-            onClick={template.retry}>{phase === 'retry' ? '按原请求重试' : '重试此编辑'}</Button>}
+          {phase === 'failed' && <Button size="sm" disabled={suspended || busy}
+            onClick={template.retry}>{template.evidence ? '按当前版本保存' : '重试此编辑'}</Button>}
           {(phase === 'uncertain' || phase === 'conflict') && <Button size="sm" disabled={suspended || busy}
             onClick={() => void template.recover()}>读回作息</Button>}
         </div>}

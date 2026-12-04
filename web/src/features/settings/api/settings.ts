@@ -59,16 +59,9 @@ export function listTimeZones(signal?: AbortSignal) {
   return request<TimeZoneListVO>(timeZonesQueryKey[0], { signal });
 }
 
-export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO, headers: HeadersInit) {
+export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO) {
   const json = updateBusinessDaySettingsSchema.parse(payload);
-  return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], { method: 'PUT', json, headers });
-}
-
-export function readBusinessDaySettingsResult(payload: UpdateBusinessDaySettingsDTO, headers: HeadersInit) {
-  const json = updateBusinessDaySettingsSchema.parse(payload);
-  return request<BusinessDaySettingsOutcomeVO | null>(businessDaySettingsQueryKey[0] + '/result', {
-    method: 'POST', readOnly: true, json, headers,
-  });
+  return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], { method: 'PUT', json });
 }
 
 export function useGetBusinessDaySettings<TData = ApiResponse<BusinessDaySettingsVO>>(

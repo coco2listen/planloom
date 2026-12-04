@@ -165,7 +165,7 @@ public interface ScheduleService {
      * @return 写入或重放的 HTTP 状态与作息模板版本
      * @throws com.planloom.common.exception.BusinessException 模板版本已更新、幂等请求冲突、时段重叠或活动标签不可用时
      */
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
+    public Replay<ScheduleTemplateVersionVO> saveTemplate(@Nullable String key, @Nullable String version,
         SaveScheduleTemplateDTO request);
 
     /**
@@ -186,7 +186,7 @@ public interface ScheduleService {
      * @return 写入或重放的 HTTP 状态与活动标签详情
      * @throws com.planloom.common.exception.BusinessException 名称无效、已存在同名启用标签、类别与纳入计划设置不符或幂等请求冲突时
      */
-    public Replay<ActivityTagVO> createTag(String key, CreateActivityTagDTO request);
+    public Replay<ActivityTagVO> createTag(@Nullable String key, CreateActivityTagDTO request);
 
     /**
      * 局部修改允许编辑的活动标签字段，检查所提交字段的版本冲突。
@@ -197,7 +197,7 @@ public interface ScheduleService {
      * @return 更新后或重放得到的活动标签详情
      * @throws com.planloom.common.exception.BusinessException 标签不存在、字段无效或锁定、名称冲突、编辑版本冲突或幂等请求冲突时
      */
-    public ActivityTagVO updateTag(String id, String key, UpdateActivityTagDTO request);
+    public ActivityTagVO updateTag(String id, @Nullable String key, UpdateActivityTagDTO request);
 
     /**
      * 切换活动标签的启停状态。停用前检查生效及待生效作息中的引用。
@@ -209,7 +209,7 @@ public interface ScheduleService {
      * @return 操作或重放后的活动标签详情
      * @throws com.planloom.common.exception.BusinessException 标签不存在、状态或版本冲突、标签仍被适用作息引用、名称或幂等请求冲突时
      */
-    public ActivityTagVO setTagEnabled(String id, String key, VersionedActionDTO request, boolean enabled);
+    public ActivityTagVO setTagEnabled(String id, @Nullable String key, VersionedActionDTO request, boolean enabled);
 
     /**
      * 局部修改专注、休息及深度研究建议设置，检查所提交字段的版本冲突。
@@ -219,7 +219,7 @@ public interface ScheduleService {
      * @return 更新后或重放得到的作息设置
      * @throws com.planloom.common.exception.BusinessException 缺少有效字段、编辑版本无效、版本冲突或幂等请求冲突时
      */
-    public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request);
+    public ScheduleSettingsVO updateSettings(@Nullable String key, UpdateScheduleSettingsDTO request);
 
     /**
      * 核对原作息设置请求，读回相同规划空间下的设置。
@@ -239,7 +239,7 @@ public interface ScheduleService {
      * @return 新建或重放得到的作息例外详情
      * @throws com.planloom.common.exception.BusinessException 日期不可编辑、已有例外、时段校验失败或幂等请求冲突时
      */
-    public ScheduleExceptionVO createException(String key, CreateScheduleExceptionDTO request);
+    public ScheduleExceptionVO createException(@Nullable String key, CreateScheduleExceptionDTO request);
 
     /**
      * 整体替换当前或未来业务日期的作息例外时段。
@@ -250,7 +250,7 @@ public interface ScheduleService {
      * @return 更新后或重放得到的作息例外详情
      * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或时段校验失败、版本或幂等请求冲突时
      */
-    public ScheduleExceptionVO updateException(String id, String key, UpdateScheduleExceptionDTO request);
+    public ScheduleExceptionVO updateException(String id, @Nullable String key, UpdateScheduleExceptionDTO request);
 
     /**
      * 删除当前或未来业务日期的作息例外，使该日恢复适用模板。
@@ -260,5 +260,5 @@ public interface ScheduleService {
      * @param baseVersion 删除操作的编辑版本
      * @throws com.planloom.common.exception.BusinessException 例外不存在、日期不可编辑、编辑版本或覆盖校验失败、版本或幂等请求冲突时
      */
-    public void deleteException(String id, String key, Long baseVersion);
+    public void deleteException(String id, @Nullable String key, Long baseVersion);
 }

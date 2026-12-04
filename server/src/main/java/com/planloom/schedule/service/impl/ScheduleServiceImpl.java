@@ -476,7 +476,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<ActivityTagVO> createTag(String key, CreateActivityTagDTO request) {
+    public Replay<ActivityTagVO> createTag(@Nullable String key, CreateActivityTagDTO request) {
         String operation = "createActivityTag";
         WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, null);
         return receipt.write(saved -> tag(Long.toString(saved.resourceId())), () -> {
@@ -506,7 +506,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
-    public ActivityTagVO updateTag(String id, String key, UpdateActivityTagDTO request) {
+    public ActivityTagVO updateTag(String id, @Nullable String key, UpdateActivityTagDTO request) {
         String operation = "updateActivityTag";
         WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, id);
         return receipt.write(saved -> tag(id), () -> {
@@ -559,7 +559,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
-    public ActivityTagVO setTagEnabled(String id, String key, VersionedActionDTO request, boolean enabled) {
+    public ActivityTagVO setTagEnabled(String id, @Nullable String key, VersionedActionDTO request, boolean enabled) {
         String operation = enabled ? "enableActivityTag" : "disableActivityTag";
         WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, request, id);
         return receipt.write(saved -> tag(id), () -> {
@@ -622,7 +622,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Transactional(rollbackFor = RuntimeException.class)
-    public ScheduleSettingsVO updateSettings(String key, UpdateScheduleSettingsDTO request) {
+    public ScheduleSettingsVO updateSettings(@Nullable String key, UpdateScheduleSettingsDTO request) {
         WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE_SETTINGS, false, request, null);
         return receipt.write(saved -> settingsView(preferences.selectById(1)), () -> {
             ScheduleSetting row = preferences.selectById(1);
@@ -870,8 +870,11 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public Replay<ScheduleTemplateVersionVO> saveTemplate(String key, @Nullable String version,
+    public Replay<ScheduleTemplateVersionVO> saveTemplate(@Nullable String key, @Nullable String version,
         SaveScheduleTemplateDTO request) {
+        if (key == null && version == null) {
+            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "请提供已读回的作息模板版本");
+        }
         WriteReceipt receipt = new WriteReceipt(audit, key, SAVE_TEMPLATE, false, request, null);
         return receipt.write(saved -> versionView(versions.selectById(saved.resourceId())), () -> {
             if (version != null) {
@@ -977,7 +980,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ScheduleExceptionVO createException(String key, CreateScheduleExceptionDTO request) {
+    public ScheduleExceptionVO createException(@Nullable String key, CreateScheduleExceptionDTO request) {
         String operation = "createScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
@@ -1012,7 +1015,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public ScheduleExceptionVO updateException(String id, String key, UpdateScheduleExceptionDTO request) {
+    public ScheduleExceptionVO updateException(String id, @Nullable String key, UpdateScheduleExceptionDTO request) {
         String operation = "updateScheduleException";
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
@@ -1044,7 +1047,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public void deleteException(String id, String key, Long baseVersion) {
+    public void deleteException(String id, @Nullable String key, Long baseVersion) {
         String operation = "deleteScheduleException";
         WriteReceipt receipt = new WriteReceipt(audit, key, operation, false, baseVersion, id);
         receipt.write(saved -> (Void)null, () -> {

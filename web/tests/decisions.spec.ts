@@ -1,7 +1,12 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { withGoalMcpClient } from './goal-detail-fixture'
 import { variantEvidence } from './visual-evidence'
 
 async function decisionSession(page: Page, service: { url: string; workspace: string; mcpToken: () => Promise<string> }, initialDate = "2026-11-19") {
@@ -337,4 +342,65 @@ test('读取决策期间显示使用主题背景的三个骨架', async ({ page,
   await empty.waitFor()
   const loaded = { skeletons: await loading.count(), empty: await empty.isVisible() }
   expect(JSON.stringify({ samples, loaded }) + '\n').toMatchSnapshot('decision-loading-viewport-state.json')
+})
+
+test('stdio MCP 决策更新与规则提议丢失响应后仅返回同空间的业务事实', async ({ page, service }) => {
+  const { create, send } = await decisionSession(page, service)
+  const original = await create('/decisions', 'pending-decision', { question: '何时测试？', status: 'PENDING' })
+  const requests: Array<{ method?: string; path?: string; legacyKey: boolean; status: number }> = []
+  const proxy = createServer(async (request, response) => {
+    try {
+      const headers = new Headers()
+      for (const key of ['authorization', 'idempotency-key', 'content-type']) {
+        const value = request.headers[key]
+        if (typeof value === 'string') headers.set(key, value)
+      }
+      const chunks: Buffer[] = []
+      for await (const chunk of request) chunks.push(chunk)
+      const writing = request.method === 'POST' || request.method === 'PATCH'
+      const upstream = await fetch(service.url + request.url, { method: request.method, headers,
+        body: writing ? Buffer.concat(chunks) : undefined })
+      const body = await upstream.text()
+      requests.push({ method: request.method, path: request.url?.replace(original.decisionId, ':decisionId'),
+        legacyKey: headers.has('idempotency-key'), status: upstream.status })
+      if (writing && upstream.ok) return request.socket.destroy()
+      response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
+      response.end(body)
+    } catch {
+      response.destroy()
+    }
+  }).listen(0, '127.0.0.1')
+  try {
+    await once(proxy, 'listening')
+    const home = join(service.userHome, 'decision-response-fault')
+    await mkdir(home)
+    await writeFile(join(home, 'config.json'), JSON.stringify({ port: (proxy.address() as AddressInfo).port }))
+    await writeFile(join(home, 'mcp-token'), await service.mcpToken(), { mode: 0o600 })
+    const observed = await withGoalMcpClient(home, async client => {
+      const update = await client.callTool({ name: 'update_decision', arguments: {
+        decisionId: original.decisionId, baseVersion: 0, status: 'CONFIRMED', conclusion: '先跑回归检查。',
+      } })
+      const createRule = await client.callTool({ name: 'create_rule', arguments: {
+        body: '每次改动后运行回归检查。', dateFrom: null, dateTo: null, goalIds: [],
+      } })
+      const updateResult = update.structuredContent as {
+        code: string; readBack?: { goalReached: boolean; fields: { conclusion: string }; version: number },
+      }
+      const ruleResult = createRule.structuredContent as {
+        code: string; readBack?: { goalReached: boolean; fields: { candidates: unknown[]; proposals: Array<{ status: string; pendingChangeId: string }> } },
+      }
+      const pendingId = ruleResult?.readBack?.fields.proposals[0]?.pendingChangeId
+      const detail = pendingId ? (await send('GET', '/pending-changes/' + pendingId, 'read')).data : null
+      return {
+        decision: [updateResult?.code, updateResult?.readBack?.goalReached, updateResult?.readBack?.version,
+          updateResult?.readBack?.fields.conclusion],
+        rule: [ruleResult?.code, ruleResult?.readBack?.goalReached, ruleResult?.readBack?.fields.candidates.length,
+          detail?.status, detail?.proposedBy.channel],
+      }
+    })
+    expect(JSON.stringify({ requests, observed }, null, 2) + '\n').toMatchSnapshot('settings-rule-decision-mcp-recovery.json')
+  } finally {
+    proxy.closeAllConnections()
+    await new Promise<void>((resolve, reject) => proxy.close(error => error ? reject(error) : resolve()))
+  }
 })

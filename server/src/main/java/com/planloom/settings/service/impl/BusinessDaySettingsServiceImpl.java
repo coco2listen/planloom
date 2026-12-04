@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,9 +93,9 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public BusinessDaySettingsOutcomeVO update(String key, UpdateBusinessDaySettingsDTO request) {
+    public BusinessDaySettingsOutcomeVO update(@Nullable String key, UpdateBusinessDaySettingsDTO request) {
         Instant now = clock.instant();
-        BusinessDaySettingsOutcomeVO replay = readUpdateResult(key, request);
+        BusinessDaySettingsOutcomeVO replay = key == null ? null : readUpdateResult(key, request);
         if (replay != null) {
             return replay;
         }
@@ -188,7 +189,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         }
     }
 
-    private BusinessDaySettingsOutcomeVO record(String key, UpdateBusinessDaySettingsDTO request, Instant now,
+    private BusinessDaySettingsOutcomeVO record(@Nullable String key, UpdateBusinessDaySettingsDTO request, Instant now,
         long revision, long resourceId, long operationId, BusinessDaySettingsOutcome outcome, LocalDate effective) {
         DayBoundaryWrite saved = new DayBoundaryWrite();
         saved.setOperationId(operationId);

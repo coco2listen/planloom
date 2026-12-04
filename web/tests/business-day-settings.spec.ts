@@ -223,7 +223,7 @@ test('时区结果自行滚动，短视口仍可取消或保存业务日期', as
     .toMatchSnapshot('business-day-time-zone-actions.json');
 });
 
-test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安全的重试键', async ({ page, service }) => {
+test('版本冲突和响应丢失通过业务读回恢复，按当前版本再次保存', async ({ page, service }) => {
   await prepareWorkspace(page, service.url, 'Asia/Tokyo');
   await page.clock.install();
   await page.goto(service.url + '/settings');
@@ -261,8 +261,7 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   };
   if (versionRecovery.comparison) await comparison.getByRole('radio', { name: /^我的修改/ }).press('Space');
 
-  let droppedKey: string | undefined;
-  let retriedKey: string | undefined;
+  const requests: { key: string | null; baseVersion: number }[] = [];
   let committedStatus: number | undefined;
   let failReadBack = false;
   await page.route('**' + endpoint, async route => {
@@ -272,13 +271,8 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
       failReadBack = false;
       return route.abort();
     }
-    const key = request.headers()['idempotency-key'];
-    if (droppedKey) {
-      retriedKey = key;
-      committedStatus = (await route.fetch()).status();
-    } else {
-      droppedKey = key;
-    }
+    requests.push({ key: request.headers()['idempotency-key'] ?? null, baseVersion: request.postDataJSON().baseVersion });
+    if (requests.length > 1) committedStatus = (await route.fetch()).status();
     await route.abort();
   });
 
@@ -296,12 +290,13 @@ test('版本冲突和响应丢失通过读回恢复，草稿保留并沿用安�
   await save.click();
   await dialog.waitFor();
   await readBack.click();
-  await save.waitFor({ state: 'hidden' });
-  await page.getByRole('status').filter({ hasText: '已保存，立即生效' }).waitFor();
+  await dialog.waitFor({ state: 'hidden' });
   const committedWriteRecovery = {
-    accepted: committedStatus, reusedKey: Boolean(droppedKey) && retriedKey === droppedKey,
+    accepted: committedStatus, requests,
     boundary: await boundary.inputValue(), zone: await zone.inputValue(),
-    actions: await save.count(), successToasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
+    saveDisabled: await save.isDisabled(),
+    evidence: await panel.getByRole('status').allTextContents(),
+    successToasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
   };
   expect(JSON.stringify({ conflictObservation, versionRecovery, uncertainDialog, failedWriteRecovery, committedWriteRecovery }, null, 2) + '\n')
     .toMatchSnapshot('business-day-settings-recovery.json');
@@ -351,61 +346,37 @@ test('日界和业务时区同时冲突时逐项裁决，以读回的新版本�
   expect(JSON.stringify({ initial, resolved }, null, 2) + '\n').toMatchSnapshot('business-day-settings-field-conflicts.json');
 });
 
-test('另一请求写入相同日界时，按原键读回不会认作自己的保存', async ({ page, service }) => {
+test('另一渠道保存相同日界时，读回展示当前日界且保留未核实草稿', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
   await page.goto(service.url + '/settings?category=business-day');
   const panel = page.getByRole('region', { name: '业务日期', exact: true });
   const boundary = panel.getByRole('combobox', { name: '日界（整点）', exact: true });
   const save = panel.getByRole('button', { name: '保存', exact: true });
-  const retry = panel.getByRole('button', { name: '按原请求重试', exact: true });
   const dialog = page.getByRole('alertdialog');
   const { read, write } = await webActions(page, service.url);
   const original = await read<BusinessDaySettingsVO>(endpoint);
 
   await boundary.selectOption('06:00');
-  let firstKey: string | undefined;
-  let firstPayload: unknown;
-  const confirmations: unknown[] = [];
-  await page.route('**' + endpoint, async route => {
-    if (route.request().method() !== 'PUT') return route.fallback();
-    firstKey = route.request().headers()['idempotency-key'];
-    firstPayload = route.request().postDataJSON();
-    await page.unroute('**' + endpoint);
-    await route.abort();
+  const recoveryRequests: string[] = [];
+  let recovering = false;
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (recovering && path.startsWith(endpoint)) recoveryRequests.push(request.method() + ' ' + path);
   });
-  await page.route('**' + endpoint + '/result', async route => {
-    const response = await route.fetch();
-    confirmations.push({ sameKey: route.request().headers()['idempotency-key'] === firstKey,
-      payload: route.request().postDataJSON(), status: response.status(), result: (await response.json()).data });
-    await route.fulfill({ response });
-  });
+  await page.route('**' + endpoint, route => route.request().method() === 'PUT' ? route.abort('failed') : route.fallback());
   await save.click();
   await dialog.waitFor();
   await write('PUT', endpoint, { zoneId: 'Asia/Shanghai', boundaryTime: '06:00', baseVersion: original.version });
+  recovering = true;
   await dialog.getByRole('button', { name: '读回当前配置' }).click();
   await dialog.waitFor({ state: 'hidden' });
-  await retry.and(page.locator(':focus')).waitFor();
-  const afterRead = {
-    boundary: await boundary.count() ? await boundary.inputValue() : null,
-    retry: await retry.isVisible(), focusedRetry: await retry.and(page.locator(':focus')).count(),
+  expect(JSON.stringify({
+    recoveryRequests,
+    boundary: await boundary.inputValue(),
+    saveDisabled: await save.isDisabled(),
+    status: await panel.getByRole('status').allTextContents(),
     toasts: await page.getByRole('status').filter({ hasText: '已保存' }).count(),
-  };
-  let attemptedRetry: unknown = null;
-  if (afterRead.retry) {
-    const sent = waitForSettings(page, 'PUT');
-    await retry.click();
-    const result = await sent;
-    await dialog.waitFor();
-    const message = await dialog.getByRole('heading').textContent();
-    await dialog.getByRole('button', { name: '读回当前配置' }).click();
-    await dialog.waitFor({ state: 'hidden' });
-    attemptedRetry = { status: result.status(), sameKey: result.request().headers()['idempotency-key'] === firstKey,
-      samePayload: JSON.stringify(result.request().postDataJSON()) === JSON.stringify(firstPayload),
-      message, afterConflictRead: { boundary: await boundary.inputValue(), actions: await save.or(retry).count(),
-        toasts: await page.getByRole('status').filter({ hasText: '已保存' }).count() } };
-  }
-  expect(JSON.stringify({ confirmations, afterRead, attemptedRetry }, null, 2) + '\n')
-    .toMatchSnapshot('business-day-settings-same-value-external.json');
+  }, null, 2) + '\n').toMatchSnapshot('business-day-settings-same-value-external.json');
 });
 
 test('设置三组的核实只读取当前空间中的原键，拒绝异体与 MCP 渠道', async ({ page, service }) => {

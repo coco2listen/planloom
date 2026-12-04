@@ -2,11 +2,12 @@ import { Link } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { queryClient } from '../../../app/providers';
 import type { ApiResponse } from '../../../types/api';
 import { useMutation } from '@tanstack/react-query';
 import {
-  createActivityTag, disableActivityTag, enableActivityTag, schedulePageQueryKey, updateActivityTag,
+  createActivityTag, disableActivityTag, enableActivityTag, listActivityTags, schedulePageQueryKey, updateActivityTag,
 } from '../api/schedule';
 import type {
   ActivityTagVO, ColorKey, CreateActivityTagDTO, SchedulePageVO, UpdateActivityTagDTO,
@@ -21,7 +22,6 @@ import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { colors, scheduleTagTone, weekdays } from './schedulePresentation';
 import { day, gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
 import type { GridLocation } from './scheduleCellDraft';
@@ -54,22 +54,44 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
   const [edit, setEdit] = useState<ActivityTagVO | 'create'>();
   const [action, setAction] = useState<{ kind: 'disable' | 'enable'; tag: ActivityTagVO }>();
   const [submitted, setSubmitted] = useState<TagAction>();
-  const recovery = useWriteReadBack(reload);
-  const requestKey = useIdempotencyKey();
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
+  const [evidence, setEvidence] = useState<{ text: string; canSave: boolean; current?: ActivityTagVO }>();
+  const recovery = useWriteReadBack(async () => {
+    if (!submitted) return;
+    if (!workspace.current || workspace.current !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const { items } = (await listActivityTags({ includeDisabled: true })).data.data;
+    if (workspace.current !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const result = isUncertainWrite(save.error) ? '原请求结果仍待核实。' : '已读回当前版本。';
+    if (submitted.kind === 'create') {
+      const candidate = items.find(item => item.name === submitted.data.name);
+      setEvidence({ text: candidate ? `已读到同名标签「${candidate.name}」。${result}`
+        : `目前未读到同名标签。${result}`, canSave: !candidate });
+    } else {
+      const current = items.find(item => item.activityTagId === submitted.tagId);
+      const matches = current && (submitted.kind === 'update'
+        ? Object.entries(submitted.data).every(([key, value]) => key === 'baseVersion' || Reflect.get(current, key) === value)
+        : Boolean(current.disabledAt) === (submitted.kind === 'disable'));
+      const canSave = Boolean(current?.allowedActions.includes(
+        submitted.kind === 'update' ? 'UPDATE' : submitted.kind === 'disable' ? 'DISABLE' : 'ENABLE')) && !matches;
+      setEvidence({ text: current ? `当前标签为「${current.name}」· ${current.disabledAt ? '已停用' : '已启用'}。${result}`
+        : `目前未读到此标签。${result}`, canSave, current });
+    }
+    save.reset();
+    void reload().catch(() => {});
+  });
   const save = useMutation({
     mutationFn: async (change: TagAction) => {
-      const headers = requestKey.headers(change).headers;
       switch (change.kind) {
-        case 'create': return createActivityTag(change.data, headers);
-        case 'update': return updateActivityTag(change.tagId, updateActivityTagSchema.parse(change.data), headers);
-        case 'disable': return disableActivityTag(change.tagId, change.data, headers);
-        case 'enable': return enableActivityTag(change.tagId, change.data, headers);
+        case 'create': return createActivityTag(change.data);
+        case 'update': return updateActivityTag(change.tagId, updateActivityTagSchema.parse(change.data));
+        case 'disable': return disableActivityTag(change.tagId, change.data);
+        case 'enable': return enableActivityTag(change.tagId, change.data);
       }
     },
     onSuccess: (response, change) => {
       setEdit(undefined);
       setAction(undefined);
-      requestKey.clear();
+      setEvidence(undefined);
       const saved = response.data.data;
       queryClient.setQueryData<ApiResponse<SchedulePageVO>>(schedulePageQueryKey(), cached => {
         if (!cached) return cached;
@@ -86,13 +108,17 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
     },
     onError: recovery.requireFor,
   });
-  const retry = isUncertainWrite(save.error) ? submitted : undefined;
+  const uncertain = isUncertainWrite(save.error);
   const problem: Problem | undefined = save.error instanceof ProblemError ? save.error.problem : undefined;
   const blocked = problem?.activityTagReferences;
+  const needsRead = uncertain || problem?.code === 'VERSION_CONFLICT';
   function mutate(change: TagAction) {
-    if (suspended) return;
+    if (suspended || needsRead || evidence?.canSave === false) return;
     setSubmitted(change);
-    save.mutate(change);
+    setEvidence(undefined);
+    if (change.kind !== 'create' && evidence?.current?.activityTagId === change.tagId) {
+      save.mutate({ ...change, data: { ...change.data, baseVersion: evidence.current.version } });
+    } else save.mutate(change);
   }
   function focusAfterEdit(id?: string) {
     window.requestAnimationFrame(() => {
@@ -108,6 +134,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
         : action ? tagActionId(action.tag.activityTagId, action.kind) : undefined);
     }
     setEdit(value);
+    setEvidence(undefined);
     setAction(undefined);
     save.reset();
   }
@@ -120,7 +147,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
 
   return <Dialog title="活动标签" open={open} close={close} onClosed={onClosed} busy={save.isPending || recovery.reading}
     restoreFocus={() => !locating.current && restoreFocus()} design className="schedule-tags-dialog">
-    <fieldset disabled={suspended || save.isPending || !!retry} className="schedule-tag-list">
+    <fieldset disabled={suspended || save.isPending || needsRead || evidence?.canSave === false} className="schedule-tag-list">
       <div className="row between">
         <span className="schedule-muted">{tags.filter(tag => !tag.disabledAt).length} 个启用</span>
         <Button ref={createButton} variant="outline" size="sm" onClick={() => updateForm('create')}>新建活动标签</Button>
@@ -164,10 +191,11 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
       </section>)}
     </fieldset>
     <Feedback error={recovery.error} />
-    {retry && <div className="row">
-      {recovery.required
-        ? <Button variant="outline" disabled={suspended || recovery.reading} onClick={() => void recovery.read()}>读回活动标签</Button>
-        : <Button variant="outline" disabled={suspended || save.isPending} onClick={() => save.mutate(retry)}>按原请求重试</Button>}
+    {needsRead && <Button variant="outline" disabled={suspended || recovery.reading}
+      onClick={() => void recovery.read()}>读回活动标签</Button>}
+    {evidence && <div className="row">
+      <span role="status">{evidence.text}</span>
+      {!evidence.canSave && <Button variant="outline" onClick={() => updateForm(undefined)}>放弃改动</Button>}
     </div>}
     <div className="row justify-end"><Button onClick={close} disabled={save.isPending || recovery.reading}>完成</Button></div>
   </Dialog>;

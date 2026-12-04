@@ -24,6 +24,7 @@ import jakarta.validation.constraints.Size;
 import java.util.HashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -91,7 +92,7 @@ public class PendingChangeController {
     @PostMapping("/pending-changes/{pendingChangeId}/confirm")
     public Result<PendingChangeVO> confirmPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @RequestHeader(KEY) @Size(min = 1, max = 128) String key) {
+        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key) {
         return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.CONFIRM, null, key));
     }
 
@@ -100,7 +101,7 @@ public class PendingChangeController {
     @PostMapping("/pending-changes/{pendingChangeId}/reject")
     public Result<PendingChangeVO> rejectPendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @RequestHeader(KEY) @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RejectPendingChangeDTO input) {
         return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REJECT, input, key));
     }
@@ -111,7 +112,7 @@ public class PendingChangeController {
     @PostMapping("/pending-changes/{pendingChangeId}/revalidate")
     public Result<PendingChangeVO> revalidatePendingChange(
         @PathVariable @Pattern(regexp = ID) String pendingChangeId,
-        @RequestHeader(KEY) @Size(min = 1, max = 128) String key) {
+        @Nullable @RequestHeader(value = KEY, required = false) @Size(min = 1, max = 128) String key) {
         return Result.success(changes.review(id(pendingChangeId), PendingChangeAction.REVALIDATE, null, key));
     }
 

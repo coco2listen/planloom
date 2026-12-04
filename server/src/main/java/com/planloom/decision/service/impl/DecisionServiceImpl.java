@@ -44,6 +44,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
 import org.openapitools.jackson.nullable.JsonNullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,7 +93,7 @@ public class DecisionServiceImpl implements DecisionService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<DecisionVO> create(CreateDecisionDTO input, String key) {
+    public AuditService.Replay<DecisionVO> create(CreateDecisionDTO input, @Nullable String key) {
         WriteReceipt receipt = new WriteReceipt(audit, key, CREATE, true, input, null);
         return receipt.write(record -> read(record.resourceId()), () -> {
             long id = identifiers.nextId(input).longValue();
@@ -122,7 +123,7 @@ public class DecisionServiceImpl implements DecisionService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key) {
+    public AuditService.Replay<DecisionVO> update(long id, UpdateDecisionDTO input, @Nullable String key) {
         WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE, true, input, id);
         return receipt.write(record -> read(record.resourceId()), () -> {
             Decision current = requireDecision(id);

@@ -121,7 +121,7 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule.json');
 });
 
-test('新建作息例外响应丢失后，恢复连接时保留草稿和原请求', async ({ page, service }) => {
+test('作息例外实际保存后丢失响应，读回同一天且保留草稿', async ({ page, service }) => {
   const date = '2026-10-31';
   const { data } = await goalTestSession(page, service, date);
   const tags: ActivityTagListVO = await data('GET', '/activity-tags');
@@ -132,51 +132,27 @@ test('新建作息例外响应丢失后，恢复连接时保留草稿和原请�
   await page.getByRole('button', { name: '调整当日作息', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '调整当日作息' });
   const tagPicker = editor.getByRole('combobox', { name: '例外时段 1 活动标签', exact: true });
-  const selectedTag = tagPicker.locator('option:checked');
   await tagPicker.selectOption({ label: '用餐' });
 
-  const attempts: { key: string; payload: string | null; status: number; exceptionId: string }[] = [];
+  const attempts: { legacyKey: string | null; status: number }[] = [];
   await page.route('**/api/schedule/exceptions', async route => {
     const upstream = await route.fetch();
-    const body = await upstream.json();
-    attempts.push({ key: (await route.request().allHeaders())['idempotency-key'], payload: route.request().postData(),
-      status: upstream.status(), exceptionId: body.data?.exceptionId });
-    if (attempts.length === 1) await route.abort('failed');
-    else await route.fulfill({ response: upstream });
-  });
-  await editor.getByRole('button', { name: '保存例外', exact: true }).click();
-  const readBack = editor.getByRole('button', { name: '读回日期作息' });
-  await readBack.waitFor();
-  await page.context().setOffline(true);
-  await page.locator('.connection[aria-label="服务不可用，刷新状态"]').waitFor();
-
-  const failRead = Promise.withResolvers<void>();
-  const effectiveRoute = /\/api\/schedule\/effective\?/;
-  await page.route(effectiveRoute, async route => {
-    await failRead.promise;
+    attempts.push({ legacyKey: route.request().headers()['idempotency-key'] ?? null, status: upstream.status() });
     await route.abort('failed');
   });
-  const readStarted = page.waitForRequest(effectiveRoute);
-  await page.context().setOffline(false);
-  await readStarted;
-  const afterRender = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await afterRender();
-  const pendingDraft = await selectedTag.textContent();
-  const effectiveFailed = page.waitForEvent('requestfailed', request => effectiveRoute.test(request.url()));
-  failRead.resolve();
-  await effectiveFailed;
-  await afterRender();
-  const retry = editor.getByRole('button', { name: '按原请求重试', exact: true });
-  await retry.waitFor({ timeout: 5000 });
-  const failedReadDraft = await selectedTag.textContent();
-  await retry.click();
-  await editor.waitFor({ state: 'hidden' });
-  const revised = page.getByRole('complementary', { name: '业务日期时间轴' }).locator('.day-timeline-fixed-title')
-    .filter({ hasText: /^用餐$/ });
-  await revised.waitFor();
-  const [first, replay] = attempts;
-  expect(JSON.stringify({ pendingDraft, failedReadDraft, attempts: attempts.map(attempt => attempt.status),
-    sameKey: !!first?.key && first.key === replay?.key, samePayload: first?.payload === replay?.payload,
-    sameException: !!first?.exceptionId && first.exceptionId === replay?.exceptionId, rendered: await revised.textContent(),
+  const save = editor.getByRole('button', { name: '保存例外', exact: true });
+  await save.click();
+  const readBack = editor.getByRole('button', { name: '读回日期作息' });
+  await readBack.waitFor();
+  const pendingDraft = await tagPicker.locator('option:checked').textContent();
+  await readBack.click();
+  await readBack.waitFor({ state: 'hidden' });
+  const later = await data('GET', '/days/' + date);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(JSON.stringify({
+    pendingDraft, draftAfterRead: await tagPicker.locator('option:checked').textContent(), attempts,
+    evidence: await editor.getByRole('status').allTextContents(), saveDisabled: await save.isDisabled(),
+    actual: later.scheduleException.slots.map((slot: { activityTag: { name: string } }) => slot.activityTag.name),
+    overflow,
   }, null, 2) + '\n').toMatchSnapshot('dayplan-schedule-uncertain-create.json');
 });

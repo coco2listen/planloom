@@ -20,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -185,8 +186,8 @@ public class SettingsController {
             + "original outcome and date.")
     @PutMapping("/settings/business-day")
     public Result<BusinessDaySettingsOutcomeVO> updateBusinessDaySettings(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key",
-            required = true) String idempotencyKey,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key",
+            required = false) String idempotencyKey,
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
 
         return Result.success(settings.update(idempotencyKey, body));

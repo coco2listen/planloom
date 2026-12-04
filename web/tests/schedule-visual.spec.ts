@@ -108,39 +108,42 @@ for (const concurrentSave of ['before-readback', 'after-readback'] as const) {
     const editor = page.getByRole('dialog', { name: '编辑作息格子' });
     await editor.getByRole('button', { name: '工作', exact: true }).click();
 
-    const keys: string[] = [];
+    const writes: Array<{ legacyKey: string | null; version: string }> = [];
     await page.route('**/api/schedule/template', async route => {
-      keys.push((await route.request().allHeaders())['idempotency-key']);
-      if (keys.length === 1) await route.abort('failed');
+      const headers = route.request().headers();
+      writes.push({ legacyKey: headers['idempotency-key'] ?? null, version: headers['x-planloom-template-version'] });
+      if (writes.length === 1) await route.abort('failed');
       else await route.continue();
     });
-    const retryEdit = page.getByRole('button', { name: '重试此编辑', exact: true });
+    const saveEdit = page.getByRole('button', { name: '按当前版本保存', exact: true });
     const readBack = page.getByRole('button', { name: '读回作息', exact: true });
-    const retry = page.getByRole('button', { name: '按原请求重试', exact: true });
     await editor.getByRole('button', { name: '完成编辑', exact: true }).click();
     await readBack.waitFor();
     if (concurrentSave === 'after-readback') {
       await readBack.click();
-      await page.getByText('已读回当前数据', { exact: true }).waitFor();
+      await saveEdit.waitFor();
     }
-    await data('PUT', '/schedule/template', { baseSlots: [
+    const concurrent = await data('PUT', '/schedule/template', { baseSlots: [
       { startTime: '12:00', endTime: '14:00', activityTagId: meal.activityTagId, fixedOccupied: false },
     ], weekdayOverrides: [] });
-    if (concurrentSave === 'before-readback') await readBack.click();
-    else await retry.click();
-    await page.getByText('作息已在其他位置更新', { exact: true }).waitFor({ timeout: 5000 });
-    const attemptsAtConflict = keys.length;
-    const draftAtConflict = await page.getByRole('button', { name: '基础模板 16:00 – 17:00 工作' })
+    let recheck = false;
+    if (concurrentSave === 'after-readback') {
+      await saveEdit.click();
+      await page.getByText('作息已在其他位置更新', { exact: true }).waitFor({ timeout: 5000 });
+      recheck = true;
+    }
+    await readBack.click();
+    const attemptsBeforeSave = writes.length;
+    const draftBeforeSave = await page.getByRole('button', { name: '基础模板 16:00 – 17:00 工作' })
       .getAttribute('aria-label');
 
-    await readBack.click();
-    await retryEdit.click();
+    await saveEdit.click();
     await page.getByText('已保存', { exact: true }).waitFor();
     const latest: ScheduleTemplateVO = (await data('GET', '/schedule')).template;
     const slots = latest.baseSlots.map(slot => [slot.startTime, slot.endTime, slot.activityTag.builtinCode]);
-    expect(JSON.stringify({ attemptsAtConflict, draftAtConflict, attempts: keys.length,
-      freshKey: !!keys[1] && keys[0] !== keys[1], slots }, null, 2) + '\n')
-      .toMatchSnapshot('schedule-uncertain-conflict.json');
+    expect(JSON.stringify({ recheck, attemptsBeforeSave, draftBeforeSave, keys: writes.map(write => write.legacyKey),
+      usesLatestVersion: writes[1]?.version === concurrent.versionId, slots }, null, 2) + '\n')
+      .toMatchSnapshot(`schedule-uncertain-conflict-${concurrentSave}.json`);
   });
 }
 

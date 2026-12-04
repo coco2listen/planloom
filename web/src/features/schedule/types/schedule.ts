@@ -137,6 +137,12 @@ export interface ScheduleTemplateVO {
   weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotVO[] }[];
 }
 
+export interface ScheduleTemplateHistoryVO {
+  items: { template: ScheduleTemplateVO; operationId: string }[];
+  total: number;
+  nextCursor: string | null;
+}
+
 export interface SaveScheduleTemplateDTO {
   baseSlots: ScheduleTemplateSlotDTO[];
   weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotDTO[] }[];

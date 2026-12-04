@@ -1,0 +1,28 @@
+{
+  "pending": "PENDING",
+  "denied": 403,
+  "applied": "APPLIED",
+  "fromProposal": true,
+  "approvalTarget": true,
+  "observed": [
+    "先复习原有内容",
+    0,
+    "优先完成当天复习",
+    1
+  ],
+  "old": [
+    200,
+    200,
+    422
+  ],
+  "metadata": [
+    {
+      "channel": "MCP",
+      "legacy_rows": 0
+    },
+    {
+      "channel": "WEB",
+      "legacy_rows": 0
+    }
+  ]
+}

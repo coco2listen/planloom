@@ -44,12 +44,18 @@ export function registerDecisionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_decision", {
+    legacyIdempotency: false,
     description: "Save a planning decision with optional links and dependencies. CONFIRMED requires a conclusion.",
     inputSchema: z.strictObject({ question, status, ...optionalFields }),
+    readBack: async ({ question }, read) => {
+      const { data } = await read({ path: "/api/decisions", responses: { 200: decisionList } });
+      return { goalReached: false, fields: { candidates: data.items.filter(item => item.question === question).slice(0, 10) } };
+    },
     request: body => ({ path: "/api/decisions", method: "POST", body, responses: { 201: decision } }),
   });
 
   registerWriteTool(server, "update_decision", {
+    legacyIdempotency: false,
     description: "Update a decision using its current version. Supplied links and dependencies replace existing lists. CONFIRMED requires a conclusion and records the planning decision only.",
     inputSchema: z.strictObject({
       decisionId: id,
@@ -59,6 +65,25 @@ export function registerDecisionTools(server: McpServer) {
       ...optionalFields,
     }).refine(args => Object.keys(args).length > 2, "Supply at least one field to update.")
       .meta({ minProperties: 3 }),
+    readBack: async ({ decisionId, baseVersion, ...patch }, read) => {
+      const { data } = await read({ path: "/api/decisions", responses: { 200: decisionList } });
+      const current = data.items.find(item => item.decisionId === decisionId);
+      if (!current) return;
+      const fields = {
+        question: current.question, conclusion: current.conclusion, status: current.status,
+        links: current.links.map(({ type, id }) => ({ targetType: type, targetId: id })),
+        dependsOnDecisionIds: current.dependsOn.map(({ decisionId }) => decisionId),
+      };
+      const links = (value: NonNullable<typeof patch.links>) => value.map(link => link.targetType + ':' + link.targetId).sort();
+      const ids = (value: string[]) => [...value].sort();
+      const goalReached = (patch.question === undefined || patch.question === fields.question)
+        && (patch.conclusion === undefined || patch.conclusion === fields.conclusion)
+        && (patch.status === undefined || patch.status === fields.status)
+        && (patch.links === undefined || JSON.stringify(links(patch.links)) === JSON.stringify(links(fields.links)))
+        && (patch.dependsOnDecisionIds === undefined
+          || JSON.stringify(ids(patch.dependsOnDecisionIds)) === JSON.stringify(ids(fields.dependsOnDecisionIds)));
+      return { goalReached, fields, version: current.version };
+    },
     request: ({ decisionId, ...body }) => ({
       path: `/api/decisions/${decisionId}`, method: "PATCH", body, responses: { 200: decision },
     }),

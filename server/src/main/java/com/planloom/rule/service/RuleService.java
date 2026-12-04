@@ -17,6 +17,8 @@ import com.planloom.rule.model.vo.RuleWriteOutcomeVO;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 规则读取、编辑与 Web 直接操作及 MCP 提议的事务边界。
  *
@@ -42,7 +44,7 @@ public interface RuleService {
      * @param key 幂等键
      * @return 创建结果或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, String key);
+    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, @Nullable String key);
 
     /**
      * 更新规则正文。
@@ -53,7 +55,7 @@ public interface RuleService {
      * @param mcp 是否为 MCP 请求
      * @return 写入后的规则
      */
-    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, String key, boolean mcp);
+    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, @Nullable String key, boolean mcp);
 
     /**
      * 预览规则适用范围。
@@ -91,7 +93,8 @@ public interface RuleService {
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, String key, boolean mcp);
+    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, @Nullable String key,
+        boolean mcp);
 
     /**
      * 停用规则或提交提议。
@@ -102,7 +105,8 @@ public interface RuleService {
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, String key, boolean mcp);
+    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, @Nullable String key,
+        boolean mcp);
 
     /**
      * 恢复规则或提交提议。
@@ -113,6 +117,7 @@ public interface RuleService {
      * @param mcp 是否为 MCP 请求
      * @return 已写入的规则或待确认提议
      */
-    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, String key, boolean mcp);
+    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, @Nullable String key,
+        boolean mcp);
 
 }

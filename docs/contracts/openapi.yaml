@@ -8930,7 +8930,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -8990,7 +8990,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9054,7 +9054,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/PendingChangeId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -9177,7 +9177,7 @@ paths:
       security:
       - mcpBearer: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9232,7 +9232,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/DecisionId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9454,15 +9454,15 @@ paths:
       tags: [schedule]
       operationId: saveScheduleTemplate
       summary: 保存基础模板和星期覆盖
-      description: Saves one template version with optional whole-day weekday overrides. It takes effect at save time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017).
+      description: Saves one template version with optional whole-day weekday overrides. It takes effect at save time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017). Without the legacy key, supply the reviewed template version. Read the saved template versions and the effective schedule to observe business facts after a lost response.
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       - name: X-Planloom-Template-Version
         in: header
         required: false
-        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save. A replay of an already committed original request wins over this precondition. Omit for legacy writes.
+        description: Latest saved template version reviewed by the editor, or `unconfigured` for the first save. Required when the legacy key is omitted. A legacy replay of an already committed request wins over this precondition.
         schema:
           type: string
           pattern: '^(unconfigured|[0-9]{1,19})$'
@@ -9573,7 +9573,7 @@ paths:
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9635,7 +9635,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ExceptionId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9704,7 +9704,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ExceptionId'
       - $ref: '#/components/parameters/BaseVersionQuery'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
         '200':
           description: Success.
@@ -9813,7 +9813,7 @@ paths:
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9870,7 +9870,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -9937,7 +9937,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10003,7 +10003,7 @@ paths:
       - csrfHeader: []
       parameters:
       - $ref: '#/components/parameters/ActivityTagId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10068,7 +10068,7 @@ paths:
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10248,7 +10248,7 @@ paths:
       security:
       - mcpBearer: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10307,14 +10307,14 @@ paths:
       - rule
       operationId: updateRuleText
       summary: 修改规则正文
-      description: Update the current rule text through either channel. An actual change records a new version and a body field revision.
+      description: Update the rule text through either channel. After a lost response, read the current rule and its history. An actual change records a new version and a body field revision.
       x-mcp-tool: update_rule_text
       security:
       - csrfHeader: []
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10442,7 +10442,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10573,7 +10573,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -10707,7 +10707,7 @@ paths:
       - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/RuleId'
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11455,7 +11455,7 @@ paths:
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:
@@ -11766,7 +11766,7 @@ paths:
       security:
       - csrfHeader: []
       parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/OptionalIdempotencyKey'
       requestBody:
         required: true
         content:

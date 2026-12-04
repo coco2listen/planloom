@@ -12,6 +12,7 @@ import com.planloom.repetition.service.RepetitionSettingService;
 import java.time.Clock;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +69,7 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public RepetitionSettingsVO updateSettings(String key, UpdateRepetitionSettingsDTO request) {
+    public RepetitionSettingsVO updateSettings(@Nullable String key, UpdateRepetitionSettingsDTO request) {
         WriteReceipt receipt = settingsReceipt(key, request);
         return receipt.write(this::replayedSettings, () -> {
             RepetitionSetting row = settings.selectById(1L);
@@ -98,7 +99,7 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
         }).body();
     }
 
-    private WriteReceipt settingsReceipt(String key, UpdateRepetitionSettingsDTO request) {
+    private WriteReceipt settingsReceipt(@Nullable String key, UpdateRepetitionSettingsDTO request) {
         return new WriteReceipt(audit, key, UPDATE, false, request, null);
     }
 

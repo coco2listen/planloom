@@ -5,7 +5,6 @@ import { queryClient } from '../app/providers';
 import { publishWorkspaceAdmission } from '../app/workspace-admission';
 import { updatePlanItem } from '../features/dayplan/api/dayplan';
 import { createUnplannedActivity, previewUnplannedActivityDeletion } from '../features/execution/api/execution';
-import { repetitionSettingsWrite } from '../features/repetition/api/repetition';
 import { previewTaskCompletion, previewTaskCompletionUndo } from '../features/task/api/tasks';
 import { healthQueryKey, request, TransportError } from './http';
 import { getHealth } from '../app/service-health';
@@ -144,7 +143,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         () => previewUnplannedActivityDeletion('22'),
         () => previewTaskCompletion('23', 0),
         () => previewTaskCompletionUndo('23', 0),
-        () => repetitionSettingsWrite.receipt({ baseVersion: 0 }, headers),
         () => updatePlanItem('25').receipt({ timeRange: {
           start: { local: '2026-11-19T08:00' }, end: { local: '2026-11-19T09:00' },
         } }, headers),
@@ -211,15 +209,6 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         ],
         [
           "/api/tasks/23/undo-completion/preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/repetition/settings/result",
           "POST",
           "420",
           "fixture",

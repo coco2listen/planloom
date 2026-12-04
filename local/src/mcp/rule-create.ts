@@ -23,6 +23,13 @@ export const ruleResponse = z.looseObject({
   blockedActions: z.array(z.looseObject({ action: ruleAction, reason: z.literal("RULE_DISABLED") })),
 });
 
+export const ruleList = z.looseObject({
+  items: z.array(ruleResponse),
+  total: version,
+  statusCounts: z.looseObject({ active: version, expired: version, disabled: version }),
+  newRuleProposals: z.array(pendingChangeResponse),
+});
+
 const applied = z.looseObject({ outcome: z.literal("APPLIED"), rule: ruleResponse });
 const pending = pendingOutcome(pendingChangeResponse.safeExtend({
   changeType: z.literal("RULE_CREATE"),
@@ -38,6 +45,7 @@ export const ruleScopeInput = {
 
 export function registerCreateRuleTool(server: McpServer) {
   registerWriteTool(server, "create_rule", {
+    legacyIdempotency: false,
     description: "Create a temporary rule when both dates are set, or propose a long-term rule for Web review when both are null. Use an empty goalIds array for global scope. Use proposal metadata only for a long-term rule.",
     inputSchema: z.strictObject({
       body: ruleText,
@@ -46,6 +54,12 @@ export function registerCreateRuleTool(server: McpServer) {
     }),
     outcome: "wrapped",
     appliedField: "rule",
+    readBack: async (args, read) => {
+      const { data } = await read({ path: "/api/rules?includeDisabled=true", responses: { 200: ruleList } });
+      const candidates = data.items.filter(item => item.body === args.body).slice(0, 10);
+      const proposals = data.newRuleProposals.filter(item => item.ruleCreate?.body === args.body).slice(0, 10);
+      return { goalReached: false, fields: { candidates, proposals } };
+    },
     request: (args) => ({
       path: "/api/rules",
       method: "POST",

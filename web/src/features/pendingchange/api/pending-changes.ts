@@ -10,9 +10,9 @@ export function usePendingChangeReview<T extends PendingChange>(id: string) {
   const path = '/api/pending-changes/' + encodeURIComponent(id);
   const read = () => request<T>(path).then(response => response.data.data);
 
-  async function review(action: PendingChangeAction, reason: string, headers: HeadersInit) {
+  async function review(action: PendingChangeAction, reason: string) {
     const json = action === 'REJECT' ? reject.parse({ reason: reason.trim() || null }) : undefined;
-    const response = await request<T>(path + '/' + action.toLowerCase(), { method: 'POST', headers, json });
+    const response = await request<T>(path + '/' + action.toLowerCase(), { method: 'POST', json });
     return response.data.data;
   }
 

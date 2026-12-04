@@ -1,3 +1,4 @@
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ruleMajorSchema, ruleTextSchema } from './validation';
 import { ProblemError, request } from '../../../lib/http';
@@ -18,7 +19,7 @@ export function useRuleWrite(id: string) {
   const path = '/api/rules/' + encodeURIComponent(id);
   const refresh = () => query.invalidateQueries({ queryKey: ['rules'] });
 
-  async function submit<T>(path: string, method: string, json: unknown, options?: { headers?: HeadersInit; readOnly?: boolean }) {
+  async function submit<T>(path: string, method: string, json: unknown, options?: { readOnly?: boolean }) {
     try {
       return (await request<T>(path, { method, json, ...options })).data.data;
     } catch (failure) {
@@ -27,8 +28,8 @@ export function useRuleWrite(id: string) {
     }
   }
 
-  async function edit(json: { body: string }, headers: HeadersInit) {
-    const updated = await submit<Rule>(path, 'PATCH', ruleTextSchema.parse(json), { headers });
+  async function edit(json: { body: string }) {
+    const updated = await submit<Rule>(path, 'PATCH', ruleTextSchema.parse(json));
     await refresh();
     return updated;
   }
@@ -37,13 +38,20 @@ export function useRuleWrite(id: string) {
     return submit<RuleMajorPreview>(path + '/' + action + '/preview', 'POST', ruleMajorSchema(action, false).parse(json), { readOnly: true });
   }
 
-  async function apply(action: RuleMajorAction, json: RuleDraft & { previewBasis: string }, headers: HeadersInit) {
+  async function apply(action: RuleMajorAction, json: RuleDraft & { previewBasis: string }) {
     await submit<{ outcome: 'APPLIED'; rule: Rule }>(path + '/' + action, action === 'scope' ? 'PUT' : 'POST',
-      ruleMajorSchema(action, true).parse(json), { headers });
+      ruleMajorSchema(action, true).parse(json));
     await refresh();
   }
 
-  const readLatest = () => query.refetchQueries({ queryKey: ['rules'], type: 'active' },
-    { throwOnError: true, cancelRefetch: false });
+  async function readLatest(workspace: string | undefined) {
+    if (!workspace || workspace !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const { items } = (await request<RuleList>('/api/rules?includeDisabled=true')).data.data;
+    if (workspace !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const current = items.find(item => item.ruleId === id);
+    if (!current) throw new Error('无法读取这条规则。');
+    void refresh();
+    return current;
+  }
   return { edit, preview, apply, refresh, readLatest };
 }

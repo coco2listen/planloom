@@ -8,9 +8,9 @@ async function connect(page: Page, service: { url: string; workspace: string; mc
   const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!
   const web = { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'X-XSRF-TOKEN': decodeURIComponent(csrf.value) }
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }
-  const send = async (method: string, path: string, key: string, data?: object, headers: Record<string, string> = mcp) => {
+  const send = async (method: string, path: string, key: string | null, data?: object, headers: Record<string, string> = mcp) => {
     const response = await page.request.fetch(service.url + '/api' + path, {
-      method, headers: { ...headers, 'Idempotency-Key': key }, data,
+      method, headers: key === null ? headers : { ...headers, 'Idempotency-Key': key }, data,
     })
     const contentType = response.headers()['content-type'] ?? ''
     return { status: response.status(), data: contentType.includes('json') ? await response.json() : {} }
@@ -238,4 +238,41 @@ test('新规则提议独立取代，读取当前引用并对相关目标状态�
     confirm: [invalid.status, invalid.data.data?.status, invalid.data.data?.target.id],
     independent: [ignored.status, after.pendingRuleChangeCount, plan.total],
   }, null, 2)).toMatchSnapshot('rule-proposal-revalidation.json')
+})
+
+test('无键规则提议和审核保留业务历史，旧写入可继续重放', async ({ page, service }) => {
+  const { send, read, web } = await connect(page, service)
+  const input = { body: '先复习原有内容', goalIds: [], dateFrom: null, dateTo: null }
+  const proposed = await send('POST', '/rules', null, input)
+  if (proposed.status !== 202) throw new Error(JSON.stringify(proposed))
+  const pending = proposed.data.data.pendingChange
+  const pendingPath = '/pending-changes/' + pending.pendingChangeId
+  const before = await read(pendingPath)
+  const denied = await send('POST', pendingPath + '/confirm', null)
+  const applied = await send('POST', pendingPath + '/confirm', null, undefined, web)
+  if (applied.status !== 200) throw new Error(JSON.stringify(applied))
+  const rule = (await read('/rules')).items[0]
+  const path = '/rules/' + rule.ruleId
+  const body = { body: '优先完成当天复习' }
+  const changed = await send('PATCH', path, 'edit-rule', body)
+  const replay = await send('PATCH', path, 'edit-rule', body)
+  const reused = await send('PATCH', path, 'edit-rule', { body: '另一项改动' })
+  const after = await read(pendingPath)
+  const current = (await read('/rules')).items[0]
+  const history = await read('/history/RULE/' + rule.ruleId)
+  const db = new DatabaseSync((await service.readWorkspace()).database.path)
+  const metadata = db.prepare(`SELECT o.channel, count(i.operation_id) AS legacy_rows
+    FROM operation_record o LEFT JOIN idempotency_record i ON o.id = i.operation_id
+    WHERE o.id IN (?, ?) GROUP BY o.channel ORDER BY o.channel`)
+    .all(after.proposedOperationId, after.resolvedOperationId)
+  db.close()
+  expect(JSON.stringify({
+    pending: before.status, denied: denied.status, applied: after.status,
+    fromProposal: history.items.some((item: { operationId: string; viaPendingChange?: { pendingChangeId: string } }) =>
+      item.operationId === after.resolvedOperationId && item.viaPendingChange?.pendingChangeId === after.pendingChangeId),
+    approvalTarget: after.target.id === rule.ruleId,
+    observed: [rule.body, rule.version, current.body, current.version],
+    old: [changed.status, replay.status, reused.status],
+    metadata,
+  }, null, 2)).toMatchSnapshot('rule-approval-keyless.json')
 })

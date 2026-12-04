@@ -37,7 +37,14 @@ OPTIONAL_IDEMPOTENCY_GOAL_TASK = set()
 OPTIONAL_IDEMPOTENCY_DAY_EXECUTION_REVIEW = set()
 
 # 作息、偏好、规则、决策与待确认变更（#77）。
-OPTIONAL_IDEMPOTENCY_SETTINGS_RULES = set()
+OPTIONAL_IDEMPOTENCY_SETTINGS_RULES = {
+    'confirmPendingChange', 'rejectPendingChange', 'revalidatePendingChange', 'createDecision',
+    'updateDecision', 'saveScheduleTemplate', 'createScheduleException', 'updateScheduleException',
+    'deleteScheduleException', 'createActivityTag', 'updateActivityTag', 'disableActivityTag',
+    'enableActivityTag', 'updateScheduleSettings', 'createRule', 'updateRuleText',
+    'changeRuleScope', 'disableRule', 'enableRule', 'updateRepetitionSettings',
+    'updateBusinessDaySettings',
+}
 
 OPTIONAL_IDEMPOTENCY_WRITES = (
     OPTIONAL_IDEMPOTENCY_GOAL_TASK | OPTIONAL_IDEMPOTENCY_DAY_EXECUTION_REVIEW

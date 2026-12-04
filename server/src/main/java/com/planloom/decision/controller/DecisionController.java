@@ -19,6 +19,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -93,7 +94,7 @@ public class DecisionController {
         description = "MCP only. CONFIRMED needs a conclusion; dependencies are checked with recursive CTEs.")
     @PostMapping("/decisions")
     public ResponseEntity<Result<DecisionVO>> createDecision(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateDecisionDTO input) {
 
         return response(decisions.create(input, key));
@@ -113,7 +114,7 @@ public class DecisionController {
     @PatchMapping("/decisions/{decisionId}")
     public ResponseEntity<Result<DecisionVO>> updateDecision(
         @PathVariable String decisionId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateDecisionDTO input) {
 
         return response(decisions.update(id(decisionId, "decisionId"), input, key));

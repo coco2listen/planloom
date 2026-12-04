@@ -60,11 +60,11 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   await reread.click()
   await card.getByText('待确认变更仍待处理，可以重试。', { exact: true }).waitFor()
 
-  const sentKeys: string[] = []
+  const writeKeys: Array<string | null> = []
   let finishFirst!: () => void
   const sendFirst = new Promise<void>(resolve => { finishFirst = resolve })
   await page.route(api + '/confirm', async handler => {
-    sentKeys.push(handler.request().headers()['idempotency-key'])
+    writeKeys.push(handler.request().headers()['idempotency-key'] ?? null)
     await sendFirst
     await handler.abort()
   }, { times: 1 })
@@ -84,7 +84,7 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   const pendingAfterRead = (await data('GET', secondPath)).status
 
   await page.route(api + '/confirm', async handler => {
-    sentKeys.push(handler.request().headers()['idempotency-key'])
+    writeKeys.push(handler.request().headers()['idempotency-key'] ?? null)
     const response = await handler.fetch()
     if (!response.ok()) throw new Error(await response.text())
     await handler.abort()
@@ -105,7 +105,7 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
     stale, invalidated, serverError, inFlight, uncertain, readFailed, pendingAfterRead,
     recorded: {
       identity: await success.getAttribute('data-pending-change-id') === second.pendingChangeId,
-      keyReused: sentKeys.length === 2 && Boolean(sentKeys[0]) && sentKeys[0] === sentKeys[1],
+      writeKeys,
       executions: executions.length,
       proposalOperation: Boolean(second.proposedOperationId)
         && resolution.proposedOperationId === second.proposedOperationId,

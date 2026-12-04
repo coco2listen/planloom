@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.MultiValueMap;
@@ -87,7 +88,7 @@ public class RuleController {
         description = "MCP only (ticket 50 Q9). With a date range: a temporary rule is created (201 APPLIED). Without one: a long-term rule needs confirmation, so a RULE_CREATE pending change is created (202) and no rule exists until it is applied.")
     @PostMapping("/rules")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> createRule(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateRuleDTO input) {
 
         return response(rules.create(input, key));
@@ -99,13 +100,16 @@ public class RuleController {
     @PatchMapping("/rules/{ruleId}")
     public ResponseEntity<Result<RuleVO>> updateRuleText(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateRuleTextDTO input,
         HttpServletRequest request) {
 
         Receipt<RuleVO> receipt = rules.update(id(ruleId), input, key, SecurityConfig.isMcp(request));
-        return ResponseEntity.ok().header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()))
-            .body(Result.success(receipt.body()));
+        ResponseEntity.BodyBuilder response = ResponseEntity.ok();
+        if (key != null) {
+            response.header(AuditService.OPERATION_ID_HEADER, Long.toString(receipt.operationId()));
+        }
+        return response.body(Result.success(receipt.body()));
     }
 
     @Operation(summary = "预览调整规则适用范围",
@@ -124,7 +128,7 @@ public class RuleController {
     @PutMapping("/rules/{ruleId}/scope")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> changeRuleScope(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ChangeRuleScopeDTO input,
         HttpServletRequest request) {
 
@@ -147,7 +151,7 @@ public class RuleController {
     @PostMapping("/rules/{ruleId}/disable")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> disableRule(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RuleMajorActionDTO input,
         HttpServletRequest request) {
 
@@ -170,7 +174,7 @@ public class RuleController {
     @PostMapping("/rules/{ruleId}/enable")
     public ResponseEntity<Result<RuleWriteOutcomeVO>> enableRule(
         @PathVariable String ruleId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @Nullable @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody EnableRuleDTO input,
         HttpServletRequest request) {
 

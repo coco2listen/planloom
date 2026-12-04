@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 使用正式决策入口读写规划结论、关联对象和决策依赖。
  *
@@ -37,7 +39,7 @@ public interface DecisionService {
      * @param key 幂等键
      * @return 写入状态及当前决策
      */
-    public Replay<DecisionVO> create(CreateDecisionDTO input, String key);
+    public Replay<DecisionVO> create(CreateDecisionDTO input, @Nullable String key);
 
     /**
      * 按字段版本合并决策更新或读取幂等重放的当前结果。
@@ -47,7 +49,7 @@ public interface DecisionService {
      * @param key 幂等键
      * @return 写入状态及当前决策
      */
-    public Replay<DecisionVO> update(long id, UpdateDecisionDTO input, String key);
+    public Replay<DecisionVO> update(long id, UpdateDecisionDTO input, @Nullable String key);
 
     /**
      * 预览会因对象删除而解除关联的决策。

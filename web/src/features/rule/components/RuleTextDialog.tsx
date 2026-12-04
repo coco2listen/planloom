@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { RulesDialog } from '../../../components/rules/RulesDialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { ruleTextFormSchema, type RuleTextForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
 import type { Rule } from '../types/rule';
@@ -26,18 +26,21 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const keys = useIdempotencyKey();
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
+  const [observed, setObserved] = useState<string>();
   const api = useRuleWrite(rule.ruleId);
-  const recovery = useWriteReadBack(api.readLatest);
+  const recovery = useWriteReadBack(async () => {
+    const latest = await api.readLatest(workspace.current);
+    setError(undefined);
+    setObserved(latest.body);
+  });
   const uncertain = isUncertainWrite(error);
-  const originalRequest = useRef<RuleTextForm>(undefined);
 
   function reset(updated = rule) {
     form.reset({ body: updated.body });
     setError(undefined);
-    keys.clear();
+    setObserved(undefined);
     recovery.clear();
-    originalRequest.current = undefined;
   }
 
   async function save({ body }: RuleTextForm) {
@@ -45,13 +48,12 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
     writing.current = true;
     setBusy(true);
     setError(undefined);
-    const input = originalRequest.current ?? { body };
+    const input = { body };
     try {
-      const updated = await api.edit(input, keys.headers(input).headers);
+      const updated = await api.edit(input);
       reset(updated);
       onClose();
     } catch (failure) {
-      originalRequest.current = isUncertainWrite(failure) ? input : undefined;
       recovery.requireFor(failure);
       setError(failure);
     } finally {
@@ -61,7 +63,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
   }
 
   const { dirtyFields } = form.formState;
-  const invalidSave = disabled || recovery.required || (!uncertain && (!form.formState.isValid || body === original));
+  const invalidSave = disabled || recovery.required || (!uncertain && (!form.formState.isValid || body.trim() === (observed ?? original)));
   useLayoutEffect(() => {
     form.reset({ body: original }, { keepDirtyValues: true });
   }, [form, original]);
@@ -74,12 +76,7 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
           event.preventDefault();
           return;
         }
-        if (originalRequest.current) {
-          event.preventDefault();
-          void save(originalRequest.current);
-        } else {
-          void form.handleSubmit(values => save(values))(event);
-        }
+        void form.handleSubmit(values => save(values))(event);
       }}>
         <label className="field">
           <textarea aria-label="新正文" {...bodyField} ref={node => { bodyRef(node); textarea.current = node; }}
@@ -90,11 +87,15 @@ export function RuleTextDialog({ rule, open, disabled, onClose, onBack }: {
           {!uncertain && '保存失败，修改仍保留。'}
         </Feedback>}
         <Feedback error={recovery.error} />
+        {observed !== undefined && <div role="status" className="rule-form-value">
+          {observed === body.trim() ? '当前正文已符合修改，原请求结果仍待核实。'
+            : `当前正文为「${observed}」。原请求结果仍待核实，修改仍保留。`}
+        </div>}
         <footer className="rule-dialog-footer">
           {body !== original && <span className="muted">有未保存的修改</span>}
           <button type="button" className="quiet" disabled={busy} onClick={() => onBack(keepDraft)}>返回规则详情</button>
           <button type="submit" className="button-primary" disabled={invalidSave} aria-disabled={busy || undefined}>
-            {busy ? '正在保存…' : uncertain ? '按原请求重试' : '保存新版本'}
+            {busy ? '正在保存…' : '保存新版本'}
           </button>
         </footer>
       </form>

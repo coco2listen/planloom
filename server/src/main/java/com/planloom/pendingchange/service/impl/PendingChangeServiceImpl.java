@@ -40,6 +40,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -208,7 +209,8 @@ public class PendingChangeServiceImpl implements PendingChangeService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key) {
+    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input,
+        @Nullable String key) {
         String operationName = switch (action) {
             case CONFIRM -> "confirmPendingChange";
             case REJECT -> "rejectPendingChange";

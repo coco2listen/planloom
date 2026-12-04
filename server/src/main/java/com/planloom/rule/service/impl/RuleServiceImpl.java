@@ -58,6 +58,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,7 +100,7 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, String key) {
+    public AuditService.Replay<RuleWriteOutcomeVO> create(CreateRuleDTO input, @Nullable String key) {
         long scopeId = 0;
         AuditService.Replay<RuleWriteOutcomeVO> replay = audit.replay(key, CREATE, true, input, scopeId,
             record -> readOutcome(record, true));
@@ -124,7 +125,7 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, String key, boolean mcp) {
+    public Receipt<RuleVO> update(long id, UpdateRuleTextDTO input, @Nullable String key, boolean mcp) {
         AuditService.Replay<Receipt<RuleVO>> replay = audit.replay(key, UPDATE, mcp, input, id,
             record -> new Receipt<>(record.operationId(), readRule(record.resourceId(), mcp)));
         if (replay != null) {
@@ -174,7 +175,8 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, String key, boolean mcp) {
+    public AuditService.Replay<RuleWriteOutcomeVO> scope(long id, ChangeRuleScopeDTO input, @Nullable String key,
+        boolean mcp) {
         return major(new Major(id, input.baseVersion(), "changeRuleScope", PendingChangeType.RULE_SCOPE_CHANGE,
             input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             () -> RuleCoreService.scope(input.goalIds(), input.dateFrom(), input.dateTo()), core::prepareScope);
@@ -182,7 +184,8 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, String key, boolean mcp) {
+    public AuditService.Replay<RuleWriteOutcomeVO> disable(long id, RuleMajorActionDTO input, @Nullable String key,
+        boolean mcp) {
         return major(new Major(id, input.baseVersion(), "disableRule", PendingChangeType.RULE_DISABLE,
             input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             Disable::new, (target, payload, now) -> core.prepareDisable(target, now));
@@ -190,7 +193,8 @@ public class RuleServiceImpl implements RuleService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, String key, boolean mcp) {
+    public AuditService.Replay<RuleWriteOutcomeVO> enable(long id, EnableRuleDTO input, @Nullable String key,
+        boolean mcp) {
         return major(new Major(id, input.baseVersion(), "enableRule", PendingChangeType.RULE_ENABLE,
             input, key, mcp, input.previewBasis(), input.aiNote(), input.supersedesPendingChangeId()),
             () -> new Enable(RuleCoreService.parseIds(input.goalIds())), core::prepareEnable);
@@ -270,7 +274,7 @@ public class RuleServiceImpl implements RuleService {
             RuleWriteOutcomeVO.proposed(pending.propose(proposal, payload, prepared, now)));
     }
 
-    private AuditService.Replay<RuleWriteOutcomeVO> apply(String name, boolean mcp, Record input, String key,
+    private AuditService.Replay<RuleWriteOutcomeVO> apply(String name, boolean mcp, Record input, @Nullable String key,
         long scope,
         Prepared<?> prepared, HttpStatus status, Instant now) {
         long operation = audit.operation(name, mcp, now);
@@ -359,7 +363,8 @@ public class RuleServiceImpl implements RuleService {
             new RuleBlockedActionVO(Action.DISABLE, BlockReason.RULE_DISABLED));
     }
 
-    private record Major(long id, long version, String operation, PendingChangeType type, Record input, String key,
+    private record Major(long id, long version, String operation, PendingChangeType type, Record input,
+        @Nullable String key,
         boolean mcp, JsonNullable<String> basis, JsonNullable<String> note, JsonNullable<String> supersedes) {
     }
 

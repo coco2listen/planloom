@@ -160,7 +160,7 @@ public class ScheduleController {
             + "time; elapsed time today keeps the previous schedule, and an exception today still wins (ADR 0017).")
     @PutMapping("/schedule/template")
     public Result<ScheduleTemplateVersionVO> saveScheduleTemplate(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Nullable @Pattern(regexp = "^(unconfigured|[0-9]{1,19})$") @RequestHeader(
             value = "X-Planloom-Template-Version", required = false) String version,
         @Nullable @Pattern(regexp = "^[0-9]{1,19}$") @RequestHeader(value = "X-Planloom-Service-Pid",
@@ -206,7 +206,7 @@ public class ScheduleController {
     @Operation(summary = "新建活动标签", description = "Custom tags only; the category is fixed after creation.")
     @PostMapping("/activity-tags")
     public Result<ActivityTagVO> createActivityTag(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateActivityTagDTO request) {
 
         AuditService.Replay<ActivityTagVO> result = schedule.createTag(key, request);
@@ -227,7 +227,7 @@ public class ScheduleController {
     @PatchMapping("/activity-tags/{tagId}")
     public Result<ActivityTagVO> updateActivityTag(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateActivityTagDTO request) {
 
         return Result.success(schedule.updateTag(id, key, request));
@@ -250,7 +250,7 @@ public class ScheduleController {
     @PostMapping("/activity-tags/{tagId}/disable")
     public Result<ActivityTagVO> disableActivityTag(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(schedule.setTagEnabled(id, key, request, false));
@@ -272,7 +272,7 @@ public class ScheduleController {
     @PostMapping("/activity-tags/{tagId}/enable")
     public Result<ActivityTagVO> enableActivityTag(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("tagId") String id,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody VersionedActionDTO request) {
 
         return Result.success(schedule.setTagEnabled(id, key, request, true));
@@ -293,7 +293,7 @@ public class ScheduleController {
             + "plan version.")
     @PatchMapping("/schedule/settings")
     public Result<ScheduleSettingsVO> updateScheduleSettings(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateScheduleSettingsDTO request) {
 
         return Result.success(schedule.updateSettings(key, request));
@@ -334,7 +334,7 @@ public class ScheduleController {
     @PostMapping("/schedule/exceptions")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ScheduleExceptionVO> createScheduleException(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody CreateScheduleExceptionDTO request) {
 
         return Result.success(schedule.createException(key, request));
@@ -353,7 +353,7 @@ public class ScheduleController {
     @PutMapping("/schedule/exceptions/{exceptionId}")
     public Result<ScheduleExceptionVO> updateScheduleException(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("exceptionId") String id,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateScheduleExceptionDTO request) {
 
         return Result.success(schedule.updateException(id, key, request));
@@ -376,7 +376,7 @@ public class ScheduleController {
     public Result<Void> deleteScheduleException(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("exceptionId") String id,
         @NotNull @Min(value = 0L) @Valid @RequestParam(value = "baseVersion", required = true) Long baseVersion,
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key) {
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key) {
 
         schedule.deleteException(id, key, baseVersion);
         return Result.success(null);

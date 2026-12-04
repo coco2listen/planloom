@@ -1,15 +1,16 @@
 import { useMemo, useRef, useState } from 'react';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { queryClient } from '../../../app/providers';
 import { ProblemError } from '../../../lib/http';
 import { isUncertainWrite } from '../../../lib/useWriteReadBack';
-import { readScheduleTemplateResult, saveScheduleTemplate } from '../api/schedule';
+import { listScheduleTemplateVersions, saveScheduleTemplate } from '../api/schedule';
 import { cellHasChanges, rebaseCellDraft, type CellDraft, type CellFocus, type GridSelection } from '../components/scheduleCellDraft';
 import { saveScheduleTemplateSchema } from '../api/validation';
 import {
   changedCells, clockMinute, mergeGridColumn, readTemplateGrid, reanchorColumn, setGridColumn, templateChanges, templatePayload,
   type GridCell, type TemplateGrid,
 } from '../components/templateGrid';
-import type { SaveScheduleTemplateDTO, SchedulePageVO } from '../types/schedule';
+import type { SaveScheduleTemplateDTO, SchedulePageVO, ScheduleTemplateVO } from '../types/schedule';
 
 type Draft = {
   baseVersion: string | undefined;
@@ -20,7 +21,7 @@ type Draft = {
   removed: Partial<Record<number, GridCell[]>>;
 };
 
-type SavePhase = 'draft' | 'saving' | 'uncertain' | 'retry' | 'failed' | 'conflict';
+type SavePhase = 'draft' | 'saving' | 'uncertain' | 'observed' | 'failed' | 'conflict';
 
 function initialDraft(page: SchedulePageVO): Draft {
   const boundary = clockMinute(page.dayBoundary.localTime);
@@ -37,7 +38,21 @@ function sameBaseline(page: SchedulePageVO, draft: Draft) {
   return page.template?.version.versionId === draft.baseVersion && sameBoundary(page, draft);
 }
 
-type Submission = { payload: SaveScheduleTemplateDTO; key: string; versionId?: string };
+type Submission = { payload: SaveScheduleTemplateDTO; versionId?: string };
+function matchesTemplate(submitted: SaveScheduleTemplateDTO, template: ScheduleTemplateVO) {
+  const slots = (entries: SaveScheduleTemplateDTO['baseSlots']) => entries
+    .map(({ startTime, endTime, activityTagId, fixedOccupied }) => [startTime, endTime, activityTagId, fixedOccupied])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
+  const slotDTOs = (entries: ScheduleTemplateVO['baseSlots']) =>
+    entries.map(entry => ({ ...entry, activityTagId: entry.activityTag.activityTagId }));
+  const overrides = (entries: SaveScheduleTemplateDTO['weekdayOverrides']) =>
+    entries.map(({ weekday, slots: entries }) => [weekday, slots(entries)])
+      .sort((left, right) => Number(left[0]) - Number(right[0]));
+  return JSON.stringify(slots(submitted.baseSlots)) === JSON.stringify(slots(slotDTOs(template.baseSlots)))
+    && JSON.stringify(overrides(submitted.weekdayOverrides)) === JSON.stringify(overrides(
+      template.weekdayOverrides.map(({ weekday, slots }) => ({ weekday, slots: slotDTOs(slots) }))));
+}
+
 type PendingWrite = { draft: Draft; submission: Submission };
 
 function pendingWrite(storageKey: string): PendingWrite | undefined {
@@ -66,6 +81,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   const [submission, setSubmission] = useState(pending?.submission);
   const [phase, setPhase] = useState<SavePhase>(pending ? 'uncertain' : 'draft');
   const [reading, setReading] = useState(false);
+  const [evidence, setEvidence] = useState<string>();
   const locked = useRef(false);
   const cellFocus = useRef<{ selection: GridSelection; focus: CellFocus }>(undefined);
   const clean = useMemo(() => page && initialDraft(page), [page]);
@@ -95,6 +111,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     setCell(undefined);
     setPhase('draft');
     setSubmission(undefined);
+    setEvidence(undefined);
   }
 
   function editCell(next: CellDraft | undefined) {
@@ -118,7 +135,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
   }
 
   function retry() {
-    if (current && (phase === 'retry' || phase === 'failed')) void save(current, submission);
+    if (current && phase === 'failed') void save(current);
   }
 
   function applyCell(column: number, cells: GridCell[]) {
@@ -156,9 +173,9 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     return failure instanceof Error ? failure.message : '作息请求失败。';
   }
 
-  async function save(snapshot: Draft, original?: Submission) {
+  async function save(snapshot: Draft) {
     if (pid === undefined || locked.current) return;
-    const payload = original?.payload ?? templatePayload(snapshot.grid, snapshot.boundary);
+    const payload = templatePayload(snapshot.grid, snapshot.boundary);
     const parsed = saveScheduleTemplateSchema.safeParse(payload);
     if (!parsed.success) {
       notify({ kind: 'error', message: '请检查作息格子的时间和活动标签。' });
@@ -169,7 +186,7 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     setPhase('saving');
     try {
       const latest = await readLatest().catch(failure => {
-        setPhase(original && phase === 'retry' ? 'retry' : 'failed');
+        setPhase('failed');
         notify({ kind: 'error', message: errorMessage(failure) });
       });
       if (!latest) return;
@@ -177,21 +194,21 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
         setPhase('conflict');
         return;
       }
-      const sent = original ?? { payload: parsed.data, key: crypto.randomUUID() };
-      // 浏览器可能在收到回执前重载，发出写入前即保留原请求身份。
+      setEvidence(undefined);
+      const sent = { payload: parsed.data };
+      // 浏览器重载后仍可核对之前的草稿和已知版本。
       storePendingWrite(storageKey, { draft: snapshot, submission: sent });
       setSubmission(sent);
       let versionId: string;
       try {
         const response = await saveScheduleTemplate(parsed.data, {
-          'Idempotency-Key': sent.key,
           'X-Planloom-Template-Version': snapshot.baseVersion ?? 'unconfigured',
           'X-Planloom-Service-Pid': String(pid),
         });
         versionId = response.data.data.versionId;
-        const receipt = { ...sent, versionId };
-        setSubmission(receipt);
-        storePendingWrite(storageKey, { draft: snapshot, submission: receipt });
+        const saved = { ...sent, versionId };
+        setSubmission(saved);
+        storePendingWrite(storageKey, { draft: snapshot, submission: saved });
       } catch (failure) {
         if (isUncertainWrite(failure)) {
           setPhase('uncertain');
@@ -229,16 +246,31 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     locked.current = true;
     setReading(true);
     try {
+      if (getWorkspaceAdmission().workspace?.path !== space) throw new Error('请切回原规划空间。');
       const latest = await readLatest();
-      const receipt = submission?.versionId
-        ?? (submission && (await readScheduleTemplateResult(submission.payload, submission.key)).data.data?.versionId);
-      if (receipt) {
-        const confirmed = receipt === latest.template?.version.versionId ? latest : await readLatest();
-        complete(confirmed, receipt === confirmed.template?.version.versionId ? current.removed : {});
-        return;
+      if (visiblePhase === 'uncertain' && submission) {
+        const { items } = (await listScheduleTemplateVersions(submission.versionId)).data.data;
+        if (getWorkspaceAdmission().workspace?.path !== space) throw new Error('请切回原规划空间。');
+        if (submission.versionId && items.some(item => item.template.version.versionId === submission.versionId)) {
+          const isLatest = latest.template?.version.versionId === submission.versionId;
+          complete(latest, isLatest ? current.removed : {});
+          if (!isLatest) notify({ kind: 'success', message: '已核实保存的模板版本，当前已有后续版本。' });
+          return;
+        }
+        const matchesCurrent = latest.template && matchesTemplate(submission.payload, latest.template);
+        const candidate = items.some(({ template }) => template.version.versionId !== current.baseVersion
+          && matchesTemplate(submission.payload, template));
+        setEvidence(matchesCurrent ? '当前模板与草稿一致，原请求结果仍待核实。'
+          : candidate ? '历史中有与草稿相同的版本，当前模板已有差异。原请求结果仍待核实。'
+          : '当前模板与草稿有差异，原请求结果仍待核实。请检查草稿后再保存。');
+        if (matchesCurrent) {
+          setPhase('observed');
+          return;
+        }
       }
-      if (visiblePhase === 'uncertain') {
-        setPhase(sameBaseline(latest, current) ? 'retry' : 'conflict');
+      if (getWorkspaceAdmission().workspace?.path !== space) throw new Error('请切回原规划空间。');
+      if (!latest.configured && !current.baseVersion && !templateChanges(current.original, current.grid)) {
+        setPhase('failed');
         return;
       }
       const refreshed = initialDraft(latest);
@@ -262,10 +294,16 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
         { grid: current.grid, original: current.original, boundary: current.boundary },
         { grid, original: refreshed.original, boundary: refreshed.boundary }));
       const rebased = templateChanges(refreshed.original, grid);
+      if (visiblePhase === 'uncertain' && !rebased && !cell) {
+        setPhase('observed');
+        return;
+      }
       setDraft(cell || rebased ? { ...refreshed, grid, removed } : undefined);
       setPhase(rebased ? 'failed' : 'draft');
-      storePendingWrite(storageKey);
-      setSubmission(undefined);
+      if (visiblePhase !== 'uncertain') {
+        storePendingWrite(storageKey);
+        setSubmission(undefined);
+      }
     } catch (failure) {
       notify({ kind: 'error', message: errorMessage(failure), retry: () => void recover() });
     } finally {
@@ -274,6 +312,6 @@ export function useScheduleTemplateDraft(space: string, pid: number | undefined,
     }
   }
 
-  return { current, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase,
+  return { current, cell, cellDirty, setCell, editCell, focusForCell, rememberCellFocus, phase: visiblePhase, evidence,
     reading, enableBlank, retry, recover, reset, change, applyCell, addOverride, removeOverride, undoOverride };
 }

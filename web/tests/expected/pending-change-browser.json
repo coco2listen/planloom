@@ -23,7 +23,10 @@
   "pendingAfterRead": "PENDING",
   "recorded": {
     "identity": true,
-    "keyReused": true,
+    "writeKeys": [
+      null,
+      null
+    ],
     "executions": 1,
     "proposalOperation": true,
     "resolvedOperation": true,

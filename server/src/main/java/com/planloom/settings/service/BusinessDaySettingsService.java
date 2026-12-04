@@ -7,6 +7,8 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 初始化、读取和变更业务日界与业务时区。
  *
@@ -51,5 +53,5 @@ public interface BusinessDaySettingsService {
      * @return 本次保存或取消的原始结果
      * @throws com.planloom.common.exception.BusinessException 幂等键冲突、版本冲突或变更无法应用
      */
-    public BusinessDaySettingsOutcomeVO update(String key, UpdateBusinessDaySettingsDTO request);
+    public BusinessDaySettingsOutcomeVO update(@Nullable String key, UpdateBusinessDaySettingsDTO request);
 }

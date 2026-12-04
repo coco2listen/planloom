@@ -14,6 +14,8 @@ import com.planloom.pendingchange.service.PendingChangeExecutor.Prepared;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * 在同一 SQLite 事务内保存待确认变更、执行结果以及审计与幂等记录。
  *
@@ -109,7 +111,8 @@ public interface PendingChangeService {
      * @return 审核操作结果
      * @throws BusinessException 提议不存在、已结束或暂不可执行
      */
-    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input, String key);
+    public PendingChangeVO review(long id, PendingChangeAction action, RejectPendingChangeDTO input,
+        @Nullable String key);
 
     /**
      * 由业务入口提交的主目标与原请求信息。
@@ -118,7 +121,7 @@ public interface PendingChangeService {
      * @since 2026-11-20
      */
     public record Proposal(PendingChangeType type, PendingChangeTargetType targetType, Long targetId,
-        String aiNote, Long supersedesId, String operationName, String key, Record request, long scope) {
+        String aiNote, Long supersedesId, String operationName, @Nullable String key, Record request, long scope) {
     }
 
 }

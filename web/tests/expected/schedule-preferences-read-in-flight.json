@@ -1,11 +1,11 @@
 {
   "attempts": [
-    "POST"
+    "GET"
   ],
   "pending": {
     "read": true,
     "cancel": true,
-    "retry": true
+    "save": true
   },
-  "retryEnabled": true
+  "canSaveAfterRead": true
 }

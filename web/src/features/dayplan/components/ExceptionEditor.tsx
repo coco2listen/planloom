@@ -12,7 +12,9 @@ import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBac
 import { Button } from '../../../components/ui/button';
 import { formatUtcOffset, localPointForInstant, possibleOffsets } from '../../../lib/business-time';
 import type { LocalDateTimeDTO } from '../../../types/business-time';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { ProblemError } from '../../../lib/http';
+import { getWorkspaceAdmission } from '../../../app/workspace-admission';
+import { getDayPlan } from '../api/dayplan';
 import type { BusinessDayVO } from '../types/dayplan';
 import { formatLocal } from '../../../lib/business-time';
 
@@ -26,6 +28,19 @@ type ExceptionEditorProps = {
   day: BusinessDayVO; existing?: ScheduleExceptionVO; tags: ActivityTagVO[];
   open: boolean; close: (saved?: boolean) => void; onClosed: () => void; reload: () => Promise<void>; readLatest: () => Promise<unknown>;
 };
+
+function sameExceptionSlots(draft: ExceptionSlotDTO[], saved: ScheduleExceptionVO, startAt: string, endAt: string, zone: string) {
+  const requested = draft.map(slot => [
+    slot.start ? pointInTime(slot.start, zone) : Date.parse(startAt),
+    slot.end ? pointInTime(slot.end, zone) : Date.parse(endAt),
+    slot.activityTagId, slot.fixedOccupied, slot.start === null, slot.end === null,
+  ]);
+  const current = saved.slots.map(slot => [
+    Date.parse(slot.timeRange.startAt), Date.parse(slot.timeRange.endAt), slot.activityTag?.activityTagId,
+    slot.fixedOccupied, slot.anchoredStart, slot.anchoredEnd,
+  ]);
+  return JSON.stringify(requested) === JSON.stringify(current);
+}
 
 export function ExceptionEditor(props: ExceptionEditorProps) {
   const { day, existing } = props;
@@ -44,7 +59,7 @@ export function ExceptionEditor(props: ExceptionEditorProps) {
   const [original] = useState(existing);
   const [prefill, setPrefill] = useState(original?.slots);
   const effective = useGetEffectiveSchedule(day.businessDate, !original);
-  // 首次读回只用于预填。后台更新期间继续保留表单、草稿和原幂等键。
+  // 首次读回只用于预填。后台更新期间继续保留表单及草稿。
   if (!prefill && effective.isSuccess && !effective.isFetching) {
     setPrefill(effective.data?.slots ?? []);
   }
@@ -69,7 +84,21 @@ function ExceptionForm({ day, existing: original, prefill, tags, open, close, on
     stepFocus.current = false;
     (deleting ? cancelButton.current : deleteButton.current)?.focus({ preventScroll: true });
   }, [deleting]);
-  const recovery = useWriteReadBack(readLatest);
+  const workspace = useRef(getWorkspaceAdmission().workspace?.path);
+  const [observed, setObserved] = useState<{ exception?: ScheduleExceptionVO | null; message: string; canSave: boolean }>();
+  const recovery = useWriteReadBack(async () => {
+    if (!workspace.current || workspace.current !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const exception = (await getDayPlan(businessDate)).data.data.scheduleException;
+    if (workspace.current !== getWorkspaceAdmission().workspace?.path) throw new Error('请切回原规划空间。');
+    const describe = exception ? `当前有作息例外。版本 ${exception.version} · ${exception.changedSlotSummary.join('；')}`
+      : '当前无作息例外。';
+    const matches = exception && !deleting && sameExceptionSlots(fields.getValues('slots'), exception, startAt, endAt, zone);
+    const canSave = original ? exception?.exceptionId === original.exceptionId && exception.editable && !matches : !exception;
+    const result = isUncertainWrite(save.error) ? '原请求结果仍待核实。' : '已读回当前版本。';
+    setObserved({ exception, message: `${describe} ${result}`, canSave });
+    save.reset();
+    void readLatest().catch(() => {});
+  });
   const fields = useForm<CreateScheduleExceptionDTO>({
     resolver: zodResolver(createScheduleExceptionSchema),
     values: {
@@ -91,31 +120,29 @@ function ExceptionForm({ day, existing: original, prefill, tags, open, close, on
     fields.clearErrors('slots');
   }
 
-  const idempotency = useIdempotencyKey();
   const save = useMutation({
     mutationFn: async (change: ExceptionChange) => {
-      const headers = idempotency.headers(change).headers;
       switch (change.kind) {
-        case 'create': await createScheduleException(change.payload, headers); break;
-        case 'update': await updateScheduleException(change.id, updateScheduleExceptionSchema.parse(change.payload), headers); break;
-        case 'delete': await deleteScheduleException(change.id, deleteScheduleExceptionParamsSchema.parse(change.payload), headers); break;
+        case 'create': await createScheduleException(change.payload); break;
+        case 'update': await updateScheduleException(change.id, updateScheduleExceptionSchema.parse(change.payload)); break;
+        case 'delete': await deleteScheduleException(change.id, deleteScheduleExceptionParamsSchema.parse(change.payload)); break;
       }
     },
     onSuccess: async () => { await reload(); close(true); },
     onError: recovery.requireFor,
   });
-  const retry = isUncertainWrite(save.error) ? save.variables : undefined;
+  const needsRead = isUncertainWrite(save.error) || save.error instanceof ProblemError && save.error.problem.code === 'VERSION_CONFLICT';
 
   function submit() {
-    if (suspended) return;
-    if (retry) return save.mutate(retry);
+    if (suspended || needsRead || save.isPending || observed?.canSave === false) return;
+    const version = observed?.exception?.version ?? original?.version;
     if (deleting && original) {
-      save.mutate({ kind: 'delete', id: original.exceptionId, payload: { baseVersion: original.version } });
+      save.mutate({ kind: 'delete', id: original.exceptionId, payload: { baseVersion: version ?? original.version } });
       return;
     }
     void fields.handleSubmit((payload) => {
       if (original) {
-        save.mutate({ kind: 'update', id: original.exceptionId, payload: { baseVersion: original.version, slots: payload.slots } });
+        save.mutate({ kind: 'update', id: original.exceptionId, payload: { baseVersion: version ?? original.version, slots: payload.slots } });
       } else {
         save.mutate({ kind: 'create', payload });
       }
@@ -150,7 +177,7 @@ function ExceptionForm({ day, existing: original, prefill, tags, open, close, on
 
   function cancel() {
     if (save.isPending || recovery.reading) return;
-    if (deleting && !retry) {
+    if (deleting && !needsRead && !observed) {
       stepFocus.current = true;
       setDeleting(false);
       save.reset();
@@ -162,7 +189,7 @@ function ExceptionForm({ day, existing: original, prefill, tags, open, close, on
     busy={save.isPending || recovery.reading}>
     {!prefill ? loading : <>
       <p>{businessDate}{deleting && ' · 删除后恢复使用星期覆盖或基础模板。'}</p>
-      {!deleting && <fieldset disabled={suspended || save.isPending || !!retry} className="stack">
+      {!deleting && <fieldset disabled={suspended || save.isPending || needsRead || observed?.canSave === false} className="stack">
         {slots.map((slot, index) => <div className="day-schedule-slot" key={index}>
           <ExceptionTimeField side="开始" index={index} point={slot.start} zone={zone} businessDate={businessDate}
             anchorLocal={dayStart}
@@ -188,16 +215,17 @@ function ExceptionForm({ day, existing: original, prefill, tags, open, close, on
       <ContractFormFeedback errors={fields.formState.errors} labels={{ businessDate: '业务日期', slots: '作息时段' }} />
       <Feedback error={save.error} />
       <Feedback error={recovery.error} />
-      {recovery.required && <button className="button-secondary" disabled={recovery.reading}
+      {observed && <p role="status">{observed.message}</p>}
+      {needsRead && <button className="button-secondary" disabled={recovery.reading}
         onClick={() => void recovery.read()}>读回日期作息</button>}
     </>}
     <div className="row justify-end">
-      {prefill && original && !deleting && <button ref={deleteButton} className="button-danger mr-auto" disabled={suspended || save.isPending || !!retry}
+      {prefill && original && !deleting && <button ref={deleteButton} className="button-danger mr-auto" disabled={suspended || save.isPending || needsRead || observed?.canSave === false}
         onClick={() => { stepFocus.current = true; setDeleting(true); save.reset(); }}>删除作息例外</button>}
       <button ref={cancelButton} className="button-secondary" onClick={cancel} disabled={save.isPending || recovery.reading}>取消</button>
       {prefill && <Button variant={deleting ? 'destructive' : 'default'}
-        disabled={suspended || (!deleting && !slots.length) || save.isPending || recovery.required}
-        onClick={submit}>{retry ? '按原请求重试' : deleting ? '确认删除' : '保存例外'}</Button>}
+        disabled={suspended || (!deleting && !slots.length) || save.isPending || needsRead || observed?.canSave === false}
+        onClick={submit}>{deleting ? '确认删除' : '保存例外'}</Button>}
     </div>
   </Dialog>;
 }

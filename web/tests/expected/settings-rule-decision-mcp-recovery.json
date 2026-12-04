@@ -1,0 +1,43 @@
+{
+  "requests": [
+    {
+      "method": "PATCH",
+      "path": "/api/decisions/:decisionId",
+      "legacyKey": false,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/decisions",
+      "legacyKey": false,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/rules",
+      "legacyKey": false,
+      "status": 202
+    },
+    {
+      "method": "GET",
+      "path": "/api/rules?includeDisabled=true",
+      "legacyKey": false,
+      "status": 200
+    }
+  ],
+  "observed": {
+    "decision": [
+      "RESULT_UNVERIFIED",
+      true,
+      1,
+      "先跑回归检查。"
+    ],
+    "rule": [
+      "RESULT_UNVERIFIED",
+      false,
+      0,
+      "PENDING",
+      "MCP"
+    ]
+  }
+}

@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,7 +40,7 @@ public class RepetitionController {
     @Operation(summary = "修改复习默认间隔", description = "Web only; applies to sequences started later.")
     @PatchMapping("/repetition/settings")
     public Result<RepetitionSettingsVO> updateRepetitionSettings(
-        @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,
+        @Nullable @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = false) String key,
         @Valid @RequestBody UpdateRepetitionSettingsDTO request) {
 
         return Result.success(repetition.updateSettings(key, request));

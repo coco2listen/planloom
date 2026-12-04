@@ -592,3 +592,37 @@ test('手机作息定位晚间精确格，完成活动标签编辑后自动保�
   expect(JSON.stringify({ before, proportions, time, slots }, null, 2) + '\n')
     .toMatchSnapshot('schedule-mobile-overview.json')
 })
+
+test('活动标签响应丢失后，即使后来停用也能读取同名候选并保留输入', async ({ page, service }) => {
+  const { data } = await goalTestSession(page, service)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/schedule')
+  await page.getByRole('button', { name: '活动标签', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '活动标签', exact: true })
+  await dialog.getByRole('button', { name: '新建活动标签' }).click()
+  const name = dialog.getByRole('textbox', { name: '名称' })
+  await name.fill('休息散步')
+  const writes: { key: string | null; status: number }[] = []
+  await page.route('**/api/activity-tags', async route => {
+    const response = await route.fetch()
+    writes.push({ key: route.request().headers()['idempotency-key'] ?? null, status: response.status() })
+    await route.abort('failed')
+  })
+  const create = dialog.getByRole('button', { name: '新建', exact: true })
+  await create.click()
+  const recover = dialog.getByRole('button', { name: '读回活动标签' })
+  await recover.waitFor()
+  const { items } = await data('GET', '/activity-tags')
+  const tag = items.find((item: { name: string }) => item.name === '休息散步')
+  await data('POST', '/activity-tags/' + tag.activityTagId + '/disable', { baseVersion: tag.version })
+  const read = page.waitForRequest(request => request.url().endsWith('/api/activity-tags?includeDisabled=true'))
+  await recover.click()
+  const readMethod = (await read).method()
+  const observed = dialog.getByText('已读到同名标签「休息散步」。原请求结果仍待核实。', { exact: true })
+  await observed.waitFor()
+  expect(JSON.stringify({
+    readMethod, writes, draft: await name.inputValue(), createDisabled: await create.isDisabled(),
+    evidence: await observed.innerText(), overflow: await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('schedule-activity-tag-unknown.json')
+})
