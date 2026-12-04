@@ -18,7 +18,11 @@
 
 ## Dayplan
 
-`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置。通过 Plan Tomorrow 保存后，日计划显示正式计划及版本历史。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+`/day/$date` 由 [`dayplan`](../../../web/src/features/dayplan/pages/DayPlanPage.tsx) 提供。作息未配置时，日计划指向作息配置。通过 Plan Tomorrow 保存后，日计划显示正式计划及版本历史。「调整当日作息」读取 `schedule` 的活动标签和有效作息，保存后写入该业务日期的作息例外。「每日备注」在日计划与复盘页可补写、修正、读取，尚无正式计划的业务日期同样可记录。见 [ADR 0017](../../adr/0017-schedule-page-template-only.md)。
+
+## 任务详情
+
+`/tasks/$taskId` 的任务备注可按任务本身或具名内部阶段填写，子任务打开自己的详情页。单次执行备注仍在对应的执行详情中修改。
 
 ## Goals
 

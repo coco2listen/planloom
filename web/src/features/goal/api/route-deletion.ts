@@ -24,6 +24,7 @@ export type DeletionPreview = {
   deletable: boolean;
   blockers: DeletionBlocker[];
   conditionCount?: number;
+  noteCount?: number;
   phases?: Reference[];
   milestones?: Reference[];
   exclusiveTasksToDelete?: Reference[];

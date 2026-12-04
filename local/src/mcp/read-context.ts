@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
 import { disposition, fieldValue } from "../protocol/field-value.js";
 import { statsDimension as dimension, statsPeriod as period, statsResponse } from "../protocol/stats.js";
+import { dayNote } from "./notes.js";
 import { pendingChangeStatus } from "./pending-change-response.js";
 import { businessDay, planItem, unplannedActivity } from "./plan.js";
 import { date, id, queryPath, reference, text, timestamp, version } from "./schemas.js";
@@ -29,6 +30,7 @@ export const review = z.looseObject({
     publishedAt: timestamp, itemCount: count, lifeItemCount: count,
   }).nullish(),
   historicalConfirmedAt: timestamp.optional(),
+  dayNotes: z.array(dayNote).optional(),
   actualSegments: z.array(segment),
   summary: z.looseObject({
     plannedMinutes: count.nullable(), plannedActualSeconds: count, unplannedActualSeconds: count,
@@ -84,7 +86,7 @@ export const history = z.looseObject({
 
 export function registerReadContextTools(server: McpServer) {
   registerReadTool(server, "get_day_review", {
-    description: "Read today's or a past business date's review, including current execution facts, actual segments, and any running timer. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
+    description: "Read today's or a past business date's review, including day notes, current execution facts, actual segments, and any running timer. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
     inputSchema: z.strictObject({ businessDate: date }),
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });

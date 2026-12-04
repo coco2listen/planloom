@@ -2544,6 +2544,25 @@
     }
   },
   {
+    "name": "get_day_notes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        }
+      },
+      "required": [
+        "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_day_plan",
     "inputSchema": {
       "type": "object",
@@ -3054,6 +3073,30 @@
           "includeDisabled"
         ]
       }
+    }
+  },
+  {
+    "name": "list_task_notes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "stageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "taskId"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
     }
   },
   {
@@ -3938,6 +3981,42 @@
     }
   },
   {
+    "name": "search_day_notes",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "dateFrom": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "dateTo": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "q": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "DATE_REQUIREMENT",
+            "EXPERIENCE"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "switch_phase",
     "inputSchema": {
       "type": "object",
@@ -3985,6 +4064,40 @@
         "baseVersion",
         "completePhaseIds",
         "startPhaseIds"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_day_note",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "DATE_REQUIREMENT",
+            "EXPERIENCE"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
+        }
+      },
+      "required": [
+        "businessDate",
+        "kind",
+        "content"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -4737,6 +4850,44 @@
         "taskId",
         "baseVersion",
         "attributions"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_task_note",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "stageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FACT",
+            "EXPERIENCE"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Complete confirmed note text, including any text you want to retain. Use an empty string to clear it."
+        }
+      },
+      "required": [
+        "taskId",
+        "kind",
+        "content"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false

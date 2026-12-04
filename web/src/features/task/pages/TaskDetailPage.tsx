@@ -1,3 +1,4 @@
+import { NotesSection } from '../../notes/components/NotesSection';
 import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
@@ -254,6 +255,7 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
             </dl>
           </details> : null}
         </section>
+        <NotesSection resource={{ taskId: task.taskId }} />
         <TaskRelations data={data} />
         {data.executionDayCount > 0 && <TaskExecutionHistory taskId={task.taskId} data={data} />}
       </div>

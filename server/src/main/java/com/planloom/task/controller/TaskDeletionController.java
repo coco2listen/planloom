@@ -51,7 +51,7 @@ public class TaskDeletionController {
      */
     @Operation(summary = "永久删除任务及其关联数据",
         description = "Web only. Deletes attributions, attribution periods, decision links and terminal pending "
-            + "changes targeting the task. A replay returns the original 200.")
+            + "changes and notes belonging to the task. A replay returns the original 200.")
     @DeleteMapping("/tasks/{id}")
     public Result<Void> deleteTask(
         @PathVariable("id") @Pattern(regexp = "[0-9]{1,19}") String id,

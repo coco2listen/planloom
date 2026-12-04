@@ -1,0 +1,18 @@
+{
+  "preview": [
+    null,
+    1
+  ],
+  "stale": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
+  "current": 200,
+  "gone": [
+    404,
+    "NOT_FOUND"
+  ],
+  "daily": [
+    "上午已梳理其他材料。"
+  ]
+}

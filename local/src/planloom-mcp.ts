@@ -9,6 +9,7 @@ import { registerRuleTools } from "./mcp/rule.js";
 import { registerDecisionTools } from "./mcp/decision.js";
 import { registerPendingChangeTools } from "./mcp/pending-change.js";
 import { registerTaskTools } from "./mcp/task.js";
+import { registerNoteTools } from "./mcp/notes.js";
 import { registerReadContextTools } from "./mcp/read-context.js";
 
 const metadata = createRequire(import.meta.url)("../package.json") as { version?: string };
@@ -30,5 +31,6 @@ serveStdio(() => {
   registerTaskTools(server);
   registerGoalTools(server);
   registerReadContextTools(server);
+  registerNoteTools(server);
   return server;
 });
