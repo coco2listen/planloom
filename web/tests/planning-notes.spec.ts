@@ -104,7 +104,9 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   await editor.getByText('当前备注与本次输入不同。').waitFor()
   const retained = await editor.getByLabel('备注正文').inputValue()
   await editor.getByRole('button', { name: '再次保存备注' }).click()
-  await page.getByText(content, { exact: true }).waitFor()
+  const taskNotes = page.getByRole('region', { name: '任务备注', exact: true })
+  await taskNotes.getByText(content, { exact: true }).waitFor()
+  await editor.waitFor({ state: 'hidden' })
   await page.unroute(service.url + '/api/tasks/' + taskId + '/notes')
   await page.getByRole('button', { name: '编辑 核对数据 一次事实' }).click()
   const existing = page.getByRole('dialog', { name: '编辑任务备注 · 核对数据' })
@@ -112,7 +114,7 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   const revised = original + '\n继续补核上季度样本。'
   await existing.getByLabel('备注正文').fill(revised)
   await existing.getByRole('button', { name: '保存备注', exact: true }).click()
-  await page.getByText('继续补核上季度样本。', { exact: false }).waitFor()
+  await taskNotes.getByText('继续补核上季度样本。', { exact: false }).waitFor()
   const toolTask = await withGoalMcp(service.home, call => call('list_task_notes', { taskId, stageName: '核对数据' }))
 
   const date = '2026-10-08'
