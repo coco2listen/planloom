@@ -15,6 +15,7 @@ import lombok.Setter;
 public class PlanVersionItem extends BasePlanItemSnapshot {
     private Long planVersionId;
     private String aiReason;
+    private String reviewDueDate;
     private PlanWorkIntent workIntent;
     private Integer restDelayMinutes;
     private Integer delayedRestMinutes;

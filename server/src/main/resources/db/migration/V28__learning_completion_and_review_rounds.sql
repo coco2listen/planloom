@@ -42,6 +42,7 @@ CREATE TABLE plan_version_item_next (
   review_sequence_id INTEGER,
   review_round       INTEGER CHECK (review_round IS NULL
     OR (typeof(review_round) = 'integer' AND review_round BETWEEN 1 AND 2147483647)),
+  review_due_date    TEXT CHECK (review_due_date IS NULL OR kind = 'REVIEW'),
   activity_tag_id    INTEGER NOT NULL REFERENCES activity_tag (id) ON DELETE RESTRICT,
   start_at           INTEGER NOT NULL,
   end_at             INTEGER NOT NULL,
@@ -66,7 +67,17 @@ CREATE TABLE plan_version_item_next (
   CHECK ((kind = 'LIFE' AND life_title IS NOT NULL AND trim(life_title, char(32, 9, 10, 11, 12, 13, 160, 12288)) <> '') OR (kind <> 'LIFE' AND life_title IS NULL))
 );
 
-INSERT INTO plan_version_item_next SELECT * FROM plan_version_item;
+-- 旧首轮以升级前读到的原序列基准和间隔作为到期日。后续旧轮没有独立快照，沿用历史读取规则。
+INSERT INTO plan_version_item_next (
+  plan_version_id, plan_item_id, business_date, kind, task_id, review_sequence_id, review_round,
+  review_due_date, activity_tag_id, start_at, end_at, life_title, ai_reason, work_intent,
+  rest_delay_minutes, delayed_rest_minutes
+)
+SELECT i.plan_version_id, i.plan_item_id, i.business_date, i.kind, i.task_id, i.review_sequence_id, i.review_round,
+       CASE WHEN i.review_round = 1 THEN date(s.base_business_date, printf('+%d days', s.interval_days_1)) END,
+       i.activity_tag_id, i.start_at, i.end_at, i.life_title, i.ai_reason, i.work_intent,
+       i.rest_delay_minutes, i.delayed_rest_minutes
+FROM plan_version_item i LEFT JOIN review_sequence s ON s.id = i.review_sequence_id;
 
 CREATE TABLE unplanned_activity_next (
   id                 INTEGER PRIMARY KEY,
@@ -102,7 +113,15 @@ CREATE TABLE unplanned_activity_next (
   CHECK (note_voided_at IS NULL OR note IS NOT NULL)
 );
 
-INSERT INTO unplanned_activity_next SELECT * FROM unplanned_activity;
+INSERT INTO unplanned_activity_next (
+  id, business_date, name, activity_tag_id, task_id, is_review, review_sequence_id, review_round,
+  estimated_progress, execution_position, issue, note, note_voided_at, voided_at, version, created_at, updated_at,
+  schedule_start_at, schedule_end_at, execution_result
+)
+SELECT id, business_date, name, activity_tag_id, task_id, is_review, review_sequence_id, review_round,
+       estimated_progress, execution_position, issue, note, note_voided_at, voided_at, version, created_at, updated_at,
+       schedule_start_at, schedule_end_at, execution_result
+FROM unplanned_activity;
 
 CREATE TABLE review_pass_next (
   id                       INTEGER PRIMARY KEY,
@@ -122,7 +141,13 @@ CREATE TABLE review_pass_next (
   CHECK ((revoked_at IS NULL) = (revoked_operation_id IS NULL))
 );
 
-INSERT INTO review_pass_next SELECT * FROM review_pass;
+INSERT INTO review_pass_next (
+  id, review_sequence_id, round_no, plan_item_id, unplanned_activity_id, completion_business_date,
+  confirmed_at, revoked_at, operation_id, revoked_operation_id
+)
+SELECT id, review_sequence_id, round_no, plan_item_id, unplanned_activity_id, completion_business_date,
+       confirmed_at, revoked_at, operation_id, revoked_operation_id
+FROM review_pass;
 
 DROP TABLE review_pass;
 

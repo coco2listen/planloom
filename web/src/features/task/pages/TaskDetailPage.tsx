@@ -274,7 +274,8 @@ function TaskContent({ data, refresh, readLatest, onDeleted }: {
           </dl>
         </section>
         <TaskAttributions attributions={data.attributions} />
-        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh} />
+        <TaskReviewPanel review={data.review} taskName={task.name} refresh={refresh}
+          readSequences={async () => (await readLatest(true)).review.sequences} />
         <details className="panel task-sidebar-more">
           <summary aria-label="更多任务信息" title="更多任务信息"><Ellipsis size={18} aria-hidden="true" /></summary>
           <TaskScheduleDetails data={data} refresh={refresh} />

@@ -50,7 +50,7 @@ public class ReviewPassController {
      * @throws BusinessException 不满足达标或幂等约束
      */
     @Operation(summary = "确认复习达标",
-        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.")
+        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(

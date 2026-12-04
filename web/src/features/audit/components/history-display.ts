@@ -146,7 +146,7 @@ function scopeDates(scope: RuleScope) {
 }
 
 export function historyChangeText(change: HistoryEntry['changes'][number], operation: string) {
-  const label = fields[change.field] ?? change.field;
+  const label = change.field === 'ROUND_DAYS' ? `第 ${change.round} 轮间隔` : fields[change.field] ?? change.field;
   if (change.contentDeleted) return label + ' · 内容已永久删除';
   if (change.field === 'REVIEW_PASS' || change.field === 'ATTRIBUTION_CORRECTION') {
     return valueText(change.newValue ?? change.oldValue);

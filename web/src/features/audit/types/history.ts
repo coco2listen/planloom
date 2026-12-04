@@ -2,7 +2,7 @@ import type { HistoryFieldValue, HistoryReference } from '../../../../../local/s
 
 export type { HistoryFieldValue, HistoryReference } from '../../../../../local/src/protocol/field-value.js';
 
-export type HistoryEntityType = 'GOAL' | 'TASK' | 'RULE';
+export type HistoryEntityType = 'GOAL' | 'TASK' | 'RULE' | 'REVIEW_SEQUENCE';
 
 type Channel = 'WEB' | 'MCP' | 'SYSTEM';
 
@@ -16,6 +16,7 @@ export interface HistoryEntry {
   changes: {
     subject: HistoryReference;
     field: string;
+    round?: number;
     oldValue: HistoryFieldValue | null;
     newValue: HistoryFieldValue | null;
     contentDeleted: boolean;

@@ -1340,6 +1340,7 @@ GROUP BY p.business_date;
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 | `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
+| `review_due_date` | TEXT |  |  | 只在 `REVIEW` 时有值 | 正式版本保存时的复习到期日；升级时回填旧首轮，未留快照的旧后续轮沿用原历史读法 |
 | `work_intent` | TEXT |  |  | 空值允许，有值须为 `OUTCOME` 或 `PARTICIPATION` 且不是生活项 | 工作投入方式 |
 | `rest_delay_minutes` | INTEGER |  |  | 空值允许，有值须为正数且不是生活项 | 用户确认的延后分钟数 |
 | `delayed_rest_minutes` | INTEGER |  |  | 与 `rest_delay_minutes` 同时为空或同时为正数 | 确认时的休息分钟数 |

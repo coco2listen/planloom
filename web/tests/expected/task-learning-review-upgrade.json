@@ -16,6 +16,7 @@
     ],
     "formal": [
       true,
+      "2026-11-17",
       "PARTICIPATION",
       20,
       10,
@@ -35,6 +36,7 @@
     "2026-11-17",
     "2026-11-20"
   ],
+  "formalAfterBackfill": "2026-11-17",
   "undo": [
     null,
     "TODO",

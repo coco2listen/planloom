@@ -82,10 +82,6 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         }
         Instant now = clock.instant();
         LocalDate today = days.currentDate(now);
-        if (request.businessDate().isAfter(today) || task.status() == TaskStatus.CANCELLED) {
-            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
-                "已取消任务或未来业务日不能记录学习完成");
-        }
         String topic = request.topic() == null ? null : TOPIC_EDGE_SPACE.matcher(request.topic()).replaceAll("");
         QueryWrapper<ReviewSequence> scope = Wrappers.<ReviewSequence>query().eq("task_id", taskId);
         if (topic == null) {
@@ -96,13 +92,17 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         ReviewSequence existing = sequences.selectOne(scope.ne("status", ReviewSequenceStatus.VOIDED.name())
             .orderByDesc("learning_content IS NOT NULL", "created_at", "id").last("LIMIT 1"));
         List<ReviewPass> facts = existing == null ? List.of() : validPasses(existing.id());
-        if (existing != null && existing.learningContent() != null) {
-            if (!existing.learningContent().equals(request.content())
-                || !existing.reviewBaseDate().equals(request.businessDate())) {
-                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "该学习范围已有完成记录",
-                    problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
-            }
+        if (existing != null && request.content().equals(existing.learningContent())
+            && request.businessDate().equals(existing.reviewBaseDate())) {
             return new LearningRecord(ReviewSequenceConverter.view(existing, today, facts, !mcp), false);
+        }
+        if (request.businessDate().isAfter(today) || task.status() == TaskStatus.CANCELLED) {
+            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
+                "已取消任务或未来业务日不能记录学习完成");
+        }
+        if (existing != null && existing.learningContent() != null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "该学习范围已有完成记录",
+                problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
         }
         if (facts.stream()
             .anyMatch(pass -> LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
@@ -121,8 +121,10 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
             sequences.update(update(id, version, now).set("learning_business_date", request.businessDate().toString())
                 .set("learning_content", request.content()));
         }
-        audit.revision(operation, SEQUENCE, id, version, "baseBusinessDate",
-            created ? null : existing.reviewBaseDate(), request.businessDate());
+        if (created || !existing.reviewBaseDate().equals(request.businessDate())) {
+            audit.revision(operation, SEQUENCE, id, version, "baseBusinessDate",
+                created ? null : existing.reviewBaseDate(), request.businessDate());
+        }
         if (topic != null) {
             audit.revision(operation, SEQUENCE, id, version, "learningTopic", null, topic);
         }

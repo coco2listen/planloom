@@ -70,7 +70,10 @@ export const history = z.looseObject({
   items: z.array(z.looseObject({
     operationId: id, occurredAt: timestamp, channel, clientLabel: text.nullable(),
     operationType: text, subject: reference,
-    changes: z.array(z.looseObject({ subject: reference, field: text, oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag })),
+    changes: z.array(z.looseObject({
+      subject: reference, field: text, round: z.int32().min(6).optional(),
+      oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag,
+    })),
     viaPendingChange: z.looseObject({
       pendingChangeId: id, changeType: text, proposedAt: timestamp,
       proposedChannel: channel, proposedClientLabel: text.nullable(),

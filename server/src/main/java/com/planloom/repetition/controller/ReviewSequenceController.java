@@ -54,9 +54,11 @@ public class ReviewSequenceController {
      * @param input 学习内容、实际业务日期及可选主题
      * @param request 当前渠道
      * @return 关联的复习序列
+     * @throws BusinessException 任务不存在、任务或日期不允许写入，或已有不同学习事实
      */
     @McpTool("record_task_learning_completion")
-    @Operation(summary = "记录学完的内容")
+    @Operation(summary = "记录学完的内容",
+        description = "Save the explicitly authorized content and actual business date for a complete topic or the whole task. An equal fact is returned unchanged, including after cancellation. New facts require an existing, non-cancelled task and a date no later than the current business date. Task completion, execution and review pass are separate operations.")
     @PutMapping("/tasks/{taskId}/learning-completion")
     public ResponseEntity<Result<ReviewSequenceVO>> recordTaskLearningCompletion(
         @PathVariable String taskId, @Valid @RequestBody RecordTaskLearningCompletionDTO input,
@@ -112,8 +114,10 @@ public class ReviewSequenceController {
      * @param sequenceId 序列标识
      * @param input 当前版本和新轮次间隔
      * @return 追加后的序列
+     * @throws BusinessException 序列不存在、版本不匹配或状态不允许此操作
      */
-    @Operation(summary = "追加复习轮次")
+    @Operation(summary = "追加复习轮次",
+        description = "Web only. Append a round to an active, paused or naturally ended sequence. A naturally ended sequence resumes.")
     @PostMapping("/review-sequences/{sequenceId}/append-round")
     public Result<ReviewSequenceVO> appendReviewRound(@PathVariable String sequenceId,
         @Valid @RequestBody AppendReviewRoundDTO input) {
@@ -127,8 +131,10 @@ public class ReviewSequenceController {
      * @param sequenceId 序列标识
      * @param input 当前版本
      * @return 保留历史的已结束序列
+     * @throws BusinessException 序列不存在、版本不匹配或状态不允许此操作
      */
-    @Operation(summary = "结束复习")
+    @Operation(summary = "结束复习",
+        description = "Web only. End an active or paused sequence and keep its existing rounds and passes.")
     @PostMapping("/review-sequences/{sequenceId}/end")
     public Result<ReviewSequenceVO> endReviewSequence(@PathVariable String sequenceId,
         @Valid @RequestBody VersionedActionDTO input) {

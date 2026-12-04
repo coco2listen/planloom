@@ -68,6 +68,7 @@ class HistoryFieldMappingTest {
             ROUND_3_DAYS INTEGER
             ROUND_4_DAYS INTEGER
             ROUND_5_DAYS INTEGER
+            ROUND_DAYS INTEGER
             LEARNING_TOPIC TEXT
             LEARNING_CONTENT TEXT
             REVIEW_ROUND_COUNT INTEGER

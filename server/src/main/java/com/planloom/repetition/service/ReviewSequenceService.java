@@ -20,6 +20,7 @@ public interface ReviewSequenceService {
      * @param request 已学完的范围、内容及实际业务日期
      * @param mcp 是否由经授权的 MCP 渠道提交
      * @return 已保存的序列与是否新建
+     * @throws com.planloom.common.exception.BusinessException 任务不存在、无法写入或已有不同的学习事实
      */
     public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request, boolean mcp);
 
@@ -55,6 +56,7 @@ public interface ReviewSequenceService {
      * @param id 序列标识
      * @param request 当前序列版本与新一轮间隔
      * @return 追加后的序列
+     * @throws com.planloom.common.exception.BusinessException 序列不存在、版本过期或不能追加
      */
     public ReviewSequenceVO appendRound(long id, AppendReviewRoundDTO request);
 
@@ -64,6 +66,7 @@ public interface ReviewSequenceService {
      * @param id 序列标识
      * @param request 当前序列版本
      * @return 已结束的序列
+     * @throws com.planloom.common.exception.BusinessException 序列不存在、版本过期或不能结束
      */
     public ReviewSequenceVO end(long id, VersionedActionDTO request);
 

@@ -6750,7 +6750,7 @@ paths:
       - repetition
       operationId: recordTaskLearningCompletion
       summary: 记录学完的内容
-      description: Save the explicitly authorized content and actual business date for a complete topic or the whole task. An equal fact is returned unchanged. Task completion, execution and review pass are separate operations.
+      description: Save the explicitly authorized content and actual business date for a complete topic or the whole task. An equal fact is returned unchanged, including after cancellation. New facts require an existing, non-cancelled task and a date no later than the current business date. Task completion, execution and review pass are separate operations.
       x-mcp-tool: record_task_learning_completion
       security:
       - csrfHeader: []
@@ -10663,7 +10663,7 @@ paths:
       - repetition
       operationId: confirmReviewPass
       summary: 确认复习达标
-      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
+      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
       security:
       - csrfHeader: []
       parameters:
@@ -21541,7 +21541,7 @@ components:
       - RESUME_SETUP
     HistoryField:
       type: string
-      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, ROUND_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
       enum:
       - NAME
       - DESCRIPTION
@@ -21593,6 +21593,7 @@ components:
       - ROUND_3_DAYS
       - ROUND_4_DAYS
       - ROUND_5_DAYS
+      - ROUND_DAYS
       - LEARNING_TOPIC
       - LEARNING_CONTENT
       - REVIEW_ROUND_COUNT
@@ -21613,6 +21614,11 @@ components:
           $ref: '#/components/schemas/PreviewRefVO'
         field:
           $ref: '#/components/schemas/HistoryField'
+        round:
+          type: integer
+          format: int32
+          minimum: 6
+          description: Present when field is ROUND_DAYS, identifying the interval for round 6 or later.
         oldValue:
           anyOf:
           - $ref: '#/components/schemas/FieldValue'

@@ -54,7 +54,11 @@ public record HistoryEntryVO(String operationId, Instant occurredAt, OperationCh
      */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record HistoryChangeVO(PreviewRefVO subject, HistoryField field, FieldValue oldValue, FieldValue newValue,
-        boolean contentDeleted) {
+        boolean contentDeleted, @JsonInclude(JsonInclude.Include.NON_NULL) Integer round) {
+        public HistoryChangeVO(PreviewRefVO subject, HistoryField field, FieldValue oldValue, FieldValue newValue,
+            boolean contentDeleted) {
+            this(subject, field, oldValue, newValue, contentDeleted, null);
+        }
     }
 
     /**
