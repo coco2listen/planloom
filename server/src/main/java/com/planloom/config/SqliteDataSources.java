@@ -41,7 +41,7 @@ public final class SqliteDataSources {
      * 识别 SQLite JDBC 无 SQLSTATE 的物理连接关闭错误。
      *
      * @author silas
-     * @since 2026-12-03
+     * @since 2026-11-20
      */
     private static final class EvictClosedConnection implements SQLExceptionOverride {
         @java.lang.Override
