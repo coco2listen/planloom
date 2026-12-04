@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   verify:
+    # 名称保留以维持既有检查名；实际在本机 macOS 自托管 Runner 上执行。
     name: macOS 托管工程与安装验证
-    runs-on: macos-26
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, planloom-macos]
     timeout-minutes: 60
     steps:
       - name: 核对触发分支
@@ -46,7 +50,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: 预检 macOS 运行环境
-        run: launchctl print "gui/$(id -u)" > /dev/null
+        run: |
+          echo "runner=$RUNNER_NAME os=$RUNNER_OS arch=$(uname -m)"
+          launchctl print "gui/$(id -u)" > /dev/null
       - run: npm ci --engine-strict
       - run: npm exec -w web -- playwright install chromium
       - name: 打包并验证正式安装
