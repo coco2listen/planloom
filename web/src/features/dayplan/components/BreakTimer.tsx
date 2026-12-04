@@ -7,7 +7,6 @@ import { getDayPlan, playBreakTimerChime } from '../api/dayplan';
 import type { BreakCommand, BreakRound, BreakState } from '../hooks/break-timer.worker';
 
 const sessionKey = 'planloom.break-timer';
-const chimeKey = 'planloom.break-timer-chime';
 const duration = 10 * 60_000;
 
 function previousRound(): BreakRound | null {
@@ -16,7 +15,7 @@ function previousRound(): BreakRound | null {
   if (navigation === 'traverse') return null;
   const [end, key] = (sessionStorage.getItem(sessionKey) ?? '').split('.');
   const endsAt = Number(end);
-  return key && localStorage.getItem(chimeKey) === key && Number.isSafeInteger(endsAt) && (endsAt > Date.now() || navigation === 'reload')
+  return key && Number.isSafeInteger(endsAt) && (endsAt > Date.now() || navigation === 'reload')
     ? { key, endsAt } : null;
 }
 
@@ -26,7 +25,6 @@ const BreakContext = createContext<{
 
 export function BreakTimerProvider({ children }: { children: ReactNode }) {
   const port = useRef<MessagePort | null>(null);
-  const pendingStart = useRef<string | null>(null);
   const [round, setRound] = useState<BreakRound | null>();
   const [now, setNow] = useState(Date.now);
   const [error, setError] = useState('');
@@ -37,11 +35,8 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const changes = new BroadcastChannel(sessionKey);
-    changes.onmessage = ({ data: { round: data, started } }: MessageEvent<BreakState>) => {
-      if (started && data?.key === pendingStart.current) {
-        pendingStart.current = null;
-        localStorage.setItem(chimeKey, data.key);
-      }
+    changes.onmessage = ({ data: { round: data, storageError } }: MessageEvent<BreakState>) => {
+      if (storageError) setError('未能保存休息计时状态。');
       if (data) sessionStorage.setItem(sessionKey, data.endsAt + '.' + data.key);
       else sessionStorage.removeItem(sessionKey);
       setRound(data);
@@ -51,12 +46,7 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
     port.current = worker.port;
     worker.port.onmessage = ({ data: key }: MessageEvent<string>) => {
       if (sessionStorage.getItem(sessionKey)?.endsWith('.' + key)) sessionStorage.removeItem(sessionKey);
-      // Worker 可能重建并接收旧标签页状态。只允许当前轮次领取一次提示音。
-      void navigator.locks.request(chimeKey, () => {
-        if (localStorage.getItem(chimeKey) !== key) return false;
-        localStorage.removeItem(chimeKey);
-        return true;
-      }).then(allowed => allowed ? playBreakTimerChime() : undefined)
+      void playBreakTimerChime()
         .catch(() => setError('休息已结束，未能确认提示音已播放。'));
     };
     send({ type: 'join', previous: previousRound() });
@@ -89,12 +79,10 @@ export function BreakTimerProvider({ children }: { children: ReactNode }) {
   function start() {
     setError('');
     const key = crypto.randomUUID();
-    pendingStart.current = key;
     send({ type: 'start', round: { endsAt: Date.now() + duration, key } });
   }
   function end() {
     if (!round) return;
-    if (localStorage.getItem(chimeKey) === round.key) localStorage.removeItem(chimeKey);
     send({ type: 'finish', key: round.key });
   }
   return <BreakContext.Provider value={{ seconds, ready: round !== undefined, error, start, end }}>

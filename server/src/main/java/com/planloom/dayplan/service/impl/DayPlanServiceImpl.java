@@ -279,23 +279,10 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     @Override
     public DayPlanItemVO item(long id, boolean mcp, Instant now) {
-        return readCurrentItem(id, mcp, now, false);
-    }
-
-    @Override
-    public DayPlanItemVO itemForMcpWrite(long id, Instant now) {
-        return readCurrentItem(id, true, now, true);
-    }
-
-    private DayPlanItemVO readCurrentItem(long id, boolean mcp, Instant now, boolean allowRemoved) {
         PlanItem identity = requireItemIdentity(id);
         DayPlan plan = itemPlan(identity);
         List<Item> items = currentItems(plan);
-        Item current = findPlanItem(items, id);
-        if (current == null && allowRemoved) {
-            return null;
-        }
-        Item item = requireCurrentItem(current);
+        Item item = requireCurrentItem(findPlanItem(items, id));
         LocalDate date = LocalDate.parse(plan.getBusinessDate());
         EffectiveScheduleDayVO effective = schedule.effectiveDay(date);
         Map<Long, ActivityTagVO> tags = lookupTags(items);

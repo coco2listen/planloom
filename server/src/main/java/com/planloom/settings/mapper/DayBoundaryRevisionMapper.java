@@ -1,7 +1,8 @@
 package com.planloom.settings.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.planloom.settings.model.entity.DayBoundaryRevision;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 /**
@@ -11,15 +12,7 @@ import org.apache.ibatis.annotations.Update;
  * @since 2026-12-04
  */
 @Mapper
-public interface DayBoundaryRevisionMapper {
-    /**
-     * 读取当前修订水位。
-     *
-     * @return 单调递增的修订号
-     */
-    @Select("SELECT revision FROM day_boundary_revision WHERE id = 1")
-    public long current();
-
+public interface DayBoundaryRevisionMapper extends BaseMapper<DayBoundaryRevision> {
     /**
      * 在确认更改设置的同一事务内推进修订水位。
      */

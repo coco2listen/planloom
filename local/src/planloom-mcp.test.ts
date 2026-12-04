@@ -385,12 +385,12 @@ test("stdio 只重试读取，写入断线后读事实并接受下一笔独立�
   const home = await mkdtemp(join(tmpdir(), "planloom-mcp-transport-"));
   const requests: string[] = [];
   const decisions = [];
-  let droppedRead = false;
+  const droppedReads = new Set<string>();
   const server = createServer((request, response) => {
     requests.push(request.method + " " + request.url +
       (request.headers["idempotency-key"] ? " 带旧头" : ""));
-    if (request.method === "GET" && !droppedRead) {
-      droppedRead = true;
+    if (request.method === "GET" && request.url && !droppedReads.has(request.url)) {
+      droppedReads.add(request.url);
       request.socket.destroy();
       return;
     }
@@ -398,6 +398,10 @@ test("stdio 只重试读取，写入断线后读事实并接受下一笔独立�
       response.writeHead(status, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ code: "SUCCESS", message: "", data }));
     };
+    if (request.url?.startsWith("/api/schedule/effective?")) {
+      send(200, { days: [], focusMinutes: 50, restMinutes: 10, researchAdviceEnabled: false });
+      return;
+    }
     if (request.method === "GET") {
       send(200, { items: decisions, total: decisions.length,
         statusCounts: { pending: decisions.length, confirmed: 0, skipped: 0 } });
@@ -429,11 +433,15 @@ test("stdio 只重试读取，写入断线后读事实并接受下一笔独立�
       arguments: { ruleId: "1", body: "旧参数", requestId: "91a0c24f-f44a-4a7a-a5a0-07fd7d4d93a3" },
     });
     const initial = await client.callTool({ name: "list_decisions", arguments: {} });
+    const schedule = await client.callTool({
+      name: "get_effective_schedule", arguments: { from: "2026-11-19", to: "2026-11-19" },
+    });
     const body = { question: "读取业务决策", status: "PENDING" };
     const unknown = await client.callTool({ name: "create_decision", arguments: body });
     const fresh = await client.callTool({ name: "create_decision", arguments: body });
     expect({
       requests, legacyRejected: oldArgs.isError, initialCount: initial.structuredContent?.total,
+      schedule: schedule.structuredContent,
       unknownCode: unknown.structuredContent?.code, observedCandidate: JSON.stringify(unknown.structuredContent?.readBack).includes('"decisionId":"1"'),
       next: fresh.structuredContent?.outcome, totalWrites: decisions.length,
     }).toMatchInlineSnapshot(`
@@ -445,10 +453,18 @@ test("stdio 只重试读取，写入断线后读事实并接受下一笔独立�
         "requests": [
           "GET /api/decisions",
           "GET /api/decisions",
+          "GET /api/schedule/effective?from=2026-11-19&to=2026-11-19",
+          "GET /api/schedule/effective?from=2026-11-19&to=2026-11-19",
           "POST /api/decisions",
           "GET /api/decisions",
           "POST /api/decisions",
         ],
+        "schedule": {
+          "days": [],
+          "focusMinutes": 50,
+          "researchAdviceEnabled": false,
+          "restMinutes": 10,
+        },
         "totalWrites": 2,
         "unknownCode": "RESULT_UNVERIFIED",
       }

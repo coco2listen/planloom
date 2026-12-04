@@ -4,41 +4,82 @@ export interface BreakRound {
   endsAt: number;
 }
 
-export type BreakState = { round: BreakRound | null; started?: true };
+export type BreakState = { round: BreakRound | null; storageError?: true };
 
 export type BreakCommand =
   | { type: 'join'; previous: BreakRound | null }
   | { type: 'start'; round: BreakRound }
   | { type: 'finish' | 'expire'; key: string };
 
-let current: BreakRound | null | undefined;
+let current: BreakRound | null = null;
+let pending = Promise.resolve();
 const changes = new BroadcastChannel('planloom.break-timer');
+let database: Promise<IDBDatabase> | undefined;
+
+function openDatabase() {
+  return database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const opening = indexedDB.open('planloom.break-timer', 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore('chime');
+    opening.onsuccess = () => resolve(opening.result);
+    opening.onerror = () => {
+      database = undefined;
+      reject(opening.error);
+    };
+  });
+}
+
+// 开始时先持久化领取资格，再广播。重建 Worker 时以持久化资格核对页面保存的轮次。
+async function chimeEligibility(key: string, action: 'save' | 'check' | 'take'): Promise<boolean> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('chime', action === 'check' ? 'readonly' : 'readwrite');
+    const store = tx.objectStore('chime');
+    let eligible = false;
+    tx.oncomplete = () => resolve(eligible);
+    tx.onabort = () => reject(tx.error);
+    if (action === 'save') {
+      store.put(key, 'round');
+      return;
+    }
+    const saved = store.get('round');
+    saved.onsuccess = () => {
+      eligible = saved.result === key;
+      if (eligible && action === 'take') store.delete('round');
+    };
+  });
+}
+
+async function apply(command: BreakCommand, port: MessagePort) {
+  switch (command.type) {
+    case 'join':
+      if (!current && command.previous && await chimeEligibility(command.previous.key, 'check')) {
+        current = command.previous;
+      }
+      break;
+    case 'start':
+      if (!current) {
+        await chimeEligibility(command.round.key, 'save');
+        current = command.round;
+      }
+      break;
+    case 'expire':
+    case 'finish': {
+      if (current?.key !== command.key) return;
+      // 手动结束也撤销资格。自然归零先提交领取，再向页面分派一次提示音。
+      const eligible = await chimeEligibility(command.key, 'take');
+      current = null;
+      if (eligible && command.type === 'expire') port.postMessage(command.key);
+      break;
+    }
+  }
+  changes.postMessage({ round: current } satisfies BreakState);
+}
 
 self.addEventListener('connect', event => {
   const port = (event as MessageEvent).ports[0];
   port.onmessage = ({ data }: MessageEvent<BreakCommand>) => {
-    let started: true | undefined;
-    switch (data.type) {
-      case 'join':
-        if (current === undefined) current = data.previous;
-        break;
-      case 'start':
-        if (current == null) {
-          current = data.round;
-          started = true;
-        }
-        break;
-      case 'expire':
-        if (current?.key !== data.key) return;
-        // 只分派一次提示音。页面刷新或丢响应时不会重新播放同一轮。
-        current = null;
-        port.postMessage(data.key);
-        break;
-      case 'finish':
-        if (current?.key !== data.key) return;
-        current = null;
-        break;
-    }
-    changes.postMessage({ round: current ?? null, started } satisfies BreakState);
+    pending = pending.then(() => apply(data, port)).catch(() => {
+      changes.postMessage({ round: current, storageError: true } satisfies BreakState);
+    });
   };
 });

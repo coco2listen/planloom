@@ -725,7 +725,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/NullableDayPlanItemVOResult'
+                $ref: '#/components/schemas/DayPlanItemVOResult'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -13550,18 +13550,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayPlanItemVO'
-    NullableDayPlanItemVOResult:
-      type: object
-      required: [code, message, data]
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          anyOf:
-          - $ref: '#/components/schemas/DayPlanItemVO'
-          - type: 'null'
     PlanVersionPageVOResult:
       type: object
       required:

@@ -47,6 +47,8 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsService {
+    /** 业务日期设置修订水位的单行主键。 */
+    private static final long REVISION_ID = 1L;
     /** 日界与时区更新的审计操作标识。 */
     private static final String UPDATE = "updateBusinessDaySettings";
     /** 新的业务日界只接受整点。 */
@@ -78,7 +80,8 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         DayBoundarySetting lastSaved = configs.getLast();
         return new BusinessDaySettingsVO(mcp ? List.of() : List.of(BusinessDaySettingsAction.CHANGE), List.of(),
             view(current, now), interval(businessDays.day(today)), view(lastSaved, now),
-            interval(businessDays.day(today.plusDays(1))), version(revisions.current(), current != lastSaved));
+            interval(businessDays.day(today.plusDays(1))),
+            version(revisions.selectById(REVISION_ID).getRevision(), current != lastSaved));
     }
 
     @Override
@@ -90,7 +93,7 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
         DayBoundarySetting current = BusinessDayServiceImpl.configuration(today, configs);
         DayBoundarySetting lastSaved = configs.getLast();
         boolean pending = current != lastSaved;
-        long revision = revisions.current();
+        long revision = revisions.selectById(REVISION_ID).getRevision();
         long version = version(revision, pending);
         if (request.baseVersion() != version) {
             throw new BusinessException(CONFLICT, VERSION_CONFLICT, "业务日期设置已更新，请读回当前配置",

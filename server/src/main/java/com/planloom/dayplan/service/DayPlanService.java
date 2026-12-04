@@ -72,16 +72,6 @@ public interface DayPlanService {
     public DayPlanItemVO item(long id, boolean mcp, Instant now);
 
     /**
-     * 读取已提交的 MCP 操作所对应的当前正式计划项。
-     *
-     * @param id 原操作的计划项标识
-     * @param now 本次请求的时钟采样
-     * @return 当前项，已移出时为 {@code null}
-     * @throws com.planloom.common.exception.BusinessException 计划项标识不存在或没有对应正式计划时
-     */
-    public DayPlanItemVO itemForMcpWrite(long id, Instant now);
-
-    /**
      * 按版本号倒序读取相邻版本差异和完整计划快照。
      *
      * @param date 目标业务日期

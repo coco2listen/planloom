@@ -44,7 +44,7 @@ Web 入口位于 `features/goal/api/{goals,lifecycle,archive,outcome-evidence,ro
 | D4 计时与执行时段 | `GET /api/app-shell`、当天聚合的 runningTimer；日计划、当天 review、任务执行历史内已停止段、时段状态与版本。开始时按承载对象和计划外/作息来源，停止时按原 segment ID 和结束时刻。 | 没有 runningTimer 也可能已经开始后结束、作废、删除。已知时段 ID 时查询具体段及日期；永久删除按 D5 查询。后续新计时检查已存在计时和重叠边界。丢补录响应避免新增疑似重复实体；新操作按当前状态、时间和权限执行。客户端需持有准确业务日期和承载对象 ID。 |
 | D5 计划外、作息活动、快捷反馈、处置、备注 | 业务日期聚合、`getDayReview`、任务执行历史，按活动／反馈 ID、版本、状态、时长、备注和时段对照。作息活动按业务日及 slot 来源识别。处置意愿对照承载对象版本及变更来源。永久删除查询 `GET /api/days/{operationAffectedBusinessDate}/execution-deletions?targetType=…&targetId=…`（MCP `get_execution_deletion`）。查询覆盖活动、时段、快捷反馈及两类备注。 | 新建未知 ID 可能出现相同题名及时间。删除查询证明精确对象的已有永久删除事实，以及整个操作影响该日期的记录。返回 `operationAffectedBusinessDate`、操作 ID 和来源。同一活动的跨日连带删除中，某时段可按另一时段的实际日期找到同一次操作。时段实际日期应由仍有的执行聚合或此前读到的时段归属核对。缺少该归属证据时其日期保持未知。错 ID、日期未命中或旧行缺少操作日期均保留原请求待核实。作废、普通清空、活动与其备注分别判断。执行聚合只给当前事实，通用历史无执行活动、时段及备注类型。保留输入，加载最新数据，重新预览或明确授权一次合法修改。 |
 | D6 复习轮次／序列 | `GET /api/tasks/{taskId}` 的 review 序列、各轮和版本，`GET /api/review-rounds/due` 可读候选，`GET /api/history/REVIEW_SEQUENCE/{id}` 查确认与撤销。 | 到期列表缺席可能由日期／状态过滤或后续复习引起。用序列、轮次及实际日期判断，区分只分段投入及正式达标。独立新操作按最新轮次／状态重验用户确认。学习事实的主题与实际学习日独立可读。跨日分段读取承载同一轮次的执行事实，核实正式确认时同时查询轮次及 (REVIEW_SEQUENCE) 历史。 |
-| D7 休息提示音 | `BreakTimer.tsx` → `dayplan.ts:playBreakTimerChime` → `BreakTimerServiceImpl.playChime`，macOS 音响是一次性外部效果。服务仅尝试即时播放。Web 同一轮只领取一次到期通知，Worker 重建后旧标签页状态也不会重新领取。 | 超时不能证明没响，不能从新 GET 猜出是否出现了提示音。允许未知结果停在该次提醒，须独立的明确操作才能再次播放。下一轮休息仍可产生新的提示。 |
+| D7 休息提示音 | `BreakTimer.tsx` → `dayplan.ts:playBreakTimerChime` → `BreakTimerServiceImpl.playChime`，macOS 音响是一次性外部效果。服务仅尝试即时播放。SharedWorker 接受休息轮次后先写入 IndexedDB 再广播，手动结束撤销资格，自然归零原子领取后通知一个标签页。发起页错过广播时其他标签页仍可到点提醒，Worker 重建后旧标签页状态也不会重新领取。 | 超时不能证明没响，不能从新 GET 猜出是否出现了提示音。允许未知结果停在该次提醒，须独立的明确操作才能再次播放。下一轮休息仍可产生新的提示。 |
 
 Web 计划入口为 `features/dayplan/pages/DayPlanPage.tsx`、`components/DayDialog.tsx` 及 `api/dayplan.ts`。执行分发为 `features/execution/hooks/useExecutionCommands.ts`、`components/{ExecutionDetails,UnplannedActivityDeletion}.tsx` 与 `api/execution.ts`。复习由 `TaskReviewPanel`、`review-sequences.ts` 和日视图接入。MCP 正式计划及处置意愿工具集中在 `local/src/mcp/plan.ts`。日回顾、执行删除及到期轮次是 `read-context.ts` 的只读工具。
 
@@ -191,7 +191,7 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 
 ## 无服务端请求键的业务写入（10 项）
 
-下表的所有 HTTP 服务端和 Web 调用均无旧请求键。MCP 栏每个实际工具仍隐式发送旧头。
+V29 的 HTTP 服务端、Web 和 MCP 均已移除旧请求键。
 
 | 归属 | HTTP · operationId | 现用入口 | 读证据 | 证据限制及合法下一步 |
 | --- | --- | --- | --- | --- |
@@ -230,7 +230,7 @@ Web 入口为 `features/schedule/api/schedule.ts`、`useScheduleTemplateDraft`�
 | `POST /api/settings/planning-space/relocation` · `schedulePlanningSpaceRelocation` | Web `PlanningSpacePanel → scheduleRelocation`，无 MCP 工具 | 读 `GET /api/settings/planning-space` 的 pendingRelocation ID、路径、模式。排队不说明目录已迁移，执行后要联合读实际路径、失败信息和 PID。新的安排须遵守互斥检查，NEW 保留原有明确确认。 |
 | `DELETE /api/settings/planning-space/relocation` · `cancelPlanningSpaceRelocation` | Web `PlanningSpacePanel → cancelRelocation`，无 MCP 工具 | 对准原 PID、搬迁 ID，读 pending、现路径和失败记录。pending 消失可能已取消、已执行或被另一方处理。继续操作须基于新读到的空间与搬迁身份。 |
 
-V28 的 20 条无键预览属于读取业务影响和确认依据，列入对应提交保护。#75 的 14 个为目标 pause/resume/cancel/complete/deletion-preview、阶段 deletion-preview、里程碑 pause/resume/cancel/deletion-preview、任务 complete/undo-completion/deletion-preview，另有任务 attribution-corrections/preview（合计 14）。#76 为计划外活动 deletion-preview 与下表两项复习试算（3），#77 为规则 scope/disable/enable 的 preview（3）。预览结果只说明读取时的约束，沿既有 keyless 预览校验及相应提交版本，禁止当作已写凭据。
+V29 保留 V28 的 20 个无键预览入口，用于查看业务影响。对应写入继续校验预览依据。#75 的 14 个为目标 pause/resume/cancel/complete/deletion-preview、阶段 deletion-preview、里程碑 pause/resume/cancel/deletion-preview、任务 complete/undo-completion/deletion-preview，另有任务 attribution-corrections/preview（合计 14）。#76 为计划外活动 deletion-preview 与下表两项复习试算（3），#77 为规则 scope/disable/enable 的 preview（3）。预览结果只说明读取时的约束，沿既有 keyless 预览校验及相应提交版本，禁止当作已写凭据。
 
 | HTTP 路由 | operationId | 渠道及用途 |
 | --- | --- | --- |
@@ -239,14 +239,14 @@ V28 的 20 条无键预览属于读取业务影响和确认依据，列入对应
 
 ## 保持原入口的变化
 
-| 归属 | 固定提交已有入口 | 覆盖文档需补入的事实与限制 |
+| 归属 | 固定提交已有入口 | 沿用入口的业务读回和限制 |
 | --- | --- | --- |
-| #75 · #63/#65 | `POST /api/tasks`／`POST /api/tasks/root`，`PATCH /api/tasks/{taskId}`／`PATCH /api/tasks/{taskId}/details`，`PUT /api/tasks/{taskId}/attributions` | 原路由接受无键写入，提供的旧键继续采用过渡语义。结合 `GET /api/tasks?includeScope=true&goalIds=…` 核候选，包含相关目标、范围和状态，详情读根任务、目标/阶段/里程碑整组路径、前置原因。#65 MCP `update_task_attributions` 比较完整集合、版本和是否继承。一致只有当前目的意义。新授权以当前版本处理整组，并保留历史归属及至少一条关系。 |
-| #75 · #66，审批 #77 | `POST /api/goals/{goalId}/route-changes`、待审批 GET/POST | 无独立 merge/split HTTP 或 MCP 工具。MCP `change_goal_route` 可在原路由提议修订继续任务、显式取消旧任务、新建拆分项和其它原子路线变更。丢提议回执查询该目标最新待审及已终态，现有 MCP 限最近 10 条后按 `ROUTE_CHANGE` 过滤，只提供候选。已知提议 ID 优先逐项查状态及操作关联，再读真实任务字段、父子/依赖、阻断后代与当前决定。Web 审批沿用提议与执行审计、审批预览、版本检查、`INVALIDATED` 及整组回滚。 |
-| #76 · #68/#71 | `create_day_plan`、`apply_plan_item_change`、`apply_day_plan_replan` 及原 Web 单项编辑 | 原写和回执键保持。确认和历史比较需覆盖 `workIntent`、请求 `confirmedDelayedRest` 与实际 `delayedRest`、复习轮次、项目 ID、时段及同版本的变化。MCP 的 `get_day_plan` 只能读当前聚合。Web 与 MCP 可读相同的历史 `GET /api/days/{businessDate}/plan-versions` 和操作 ID，当前聚合与历史按各自语义使用。有关联执行的项和未列项仍按既有规则保留。 |
-| #76 · #69/#71/#72 | 计划内外单次备注及执行、复习达标/撤销/间隔、暂停/恢复 | 全部保留旧路由和键。任务执行事实搜索可辅助跨日期查实际载体和分段，永久删除用 D5 记录的对象类型、ID 和删除操作影响的业务日核对。保留已观察的时段实际日期。确认可能包含同一承载上的多个实际覆盖范围。核实确认/撤销时须结合任务详情、REVIEW_SEQUENCE 历史、分段和实际达标日，检查同一操作下的各轮次及整组结果。第六轮起也可能已排程或已有事实，历史计划版本内的冻结到期日与实时复习到期日各有意义。 |
-| #77 · #68 | `PATCH /api/schedule/settings`、旧设置回执及作息 GET | 键不变。读回应包括 `requireOnTimeRest` 和作用范围，值为 false 可能省略。对照当前设置、`SCHEDULE_SETTING/current` 历史及既有已确认休息事实。 |
-| #77 | `PUT /api/settings/business-day`、旧设置回执 | 当前公开 GET 返回 `current`、`lastSaved`、当前和下一业务日及 version。先用这些区分仍待生效与实际生效，V8 的 `day_boundary_write` 保留原结果类别、生效日期和修订号，长期生效历史以 `day_boundary_setting` 与已固化业务日为据。已取消或被替换的旧配置，缺少完整事实时保持待核实。 |
+| #75 · #63/#65 | `POST /api/tasks`／`POST /api/tasks/root`，`PATCH /api/tasks/{taskId}`／`PATCH /api/tasks/{taskId}/details`，`PUT /api/tasks/{taskId}/attributions` | 沿用原路由，以当前业务状态、版本和审计读回处理写入。结合 `GET /api/tasks?includeScope=true&goalIds=…` 核候选，包含相关目标、范围和状态，详情读根任务、目标/阶段/里程碑整组路径、前置原因。#65 MCP `update_task_attributions` 比较完整集合、版本和是否继承。一致只有当前目的意义。新授权以当前版本处理整组，并保留历史归属及至少一条关系。 |
+| #75 · #66，审批 #77 | `POST /api/goals/{goalId}/route-changes`、待审批 GET/POST | 无独立 merge/split HTTP 或 MCP 工具。MCP `change_goal_route` 可在原路由提议修订继续任务、显式取消旧任务、新建拆分项和其它原子路线变更。提议写入结果待核实时查询该目标最新待审及已终态，现有 MCP 限最近 10 条后按 `ROUTE_CHANGE` 过滤，只提供候选。已知提议 ID 优先逐项查状态及操作关联，再读真实任务字段、父子/依赖、阻断后代与当前决定。Web 审批沿用提议与执行审计、审批预览、版本检查、`INVALIDATED` 及整组回滚。 |
+| #76 · #68/#71 | `create_day_plan`、`apply_plan_item_change`、`apply_day_plan_replan` 及原 Web 单项编辑 | 保留原写入入口，结果待核实时读当前正式计划及领域历史。确认和历史比较需覆盖 `workIntent`、请求 `confirmedDelayedRest` 与实际 `delayedRest`、复习轮次、项目 ID、时段及同版本的变化。MCP 的 `get_day_plan` 只能读当前聚合。Web 与 MCP 可读相同的历史 `GET /api/days/{businessDate}/plan-versions` 和操作 ID，当前聚合与历史按各自语义使用。有关联执行的项和未列项仍按既有规则保留。 |
+| #76 · #69/#71/#72 | 计划内外单次备注及执行、复习达标/撤销/间隔、暂停/恢复 | 保留业务写入入口。任务执行事实搜索可辅助跨日期查实际载体和分段，永久删除用 D5 记录的对象类型、ID 和删除操作影响的业务日核对。保留已观察的时段实际日期。确认可能包含同一承载上的多个实际覆盖范围。核实确认/撤销时须结合任务详情、REVIEW_SEQUENCE 历史、分段和实际达标日，检查同一操作下的各轮次及整组结果。第六轮起也可能已排程或已有事实，历史计划版本内的冻结到期日与实时复习到期日各有意义。 |
+| #77 · #68 | `PATCH /api/schedule/settings`、作息设置 GET | 读回应包括 `requireOnTimeRest` 和作用范围，值为 false 可能省略。对照当前设置、`SCHEDULE_SETTING/current` 历史及既有已确认休息事实。 |
+| #77 | `PUT /api/settings/business-day`、`GET /api/settings/business-day` | GET 返回 `current`、`lastSaved`、当前和下一业务日及 version。先用这些区分仍待生效与实际生效。V29 迁移从 V8 的 `day_boundary_write` 回填修订水位后移除旧表。生效历史以 `day_boundary_setting` 与已固化业务日为据。已取消或被替换的旧配置，缺少完整事实时保持待核实。 |
 
 ## 共同缺口及清理
 
@@ -260,4 +260,4 @@ V28 的 20 条无键预览属于读取业务影响和确认依据，列入对应
 
 旧安装包发送 `Idempotency-Key` 时，保留的写入路由仍可能执行请求。服务按当前业务状态处理每一笔新写入，重复请求可能重复新增内容。停止依赖旧头重试和 `…/result` 查询，先按上表读回业务事实。仍无法核实时，保留输入并请用户决定是否按最新状态发起一笔独立操作。
 
-新版 MCP 不发送写入键，严格输入模式不接受原来的 `requestId`。三个计划回执工具已退役。使用新版服务、Web、MCP 及对应产品 Skill 的配套发行版本。正常审批、渠道校验、Web CSRF、同规划空间检查和只读重试继续生效。
+新版 MCP 不发送写入键，严格输入模式不接受原来的 `requestId`。三个计划回执工具已退役。计划项处置意愿写入成功仍返回更新后的计划项，已移出的计划项按原写入校验拒绝。使用新版服务、Web、MCP 及对应产品 Skill 的配套发行版本。正常审批、渠道校验、Web CSRF、同规划空间检查和只读重试继续生效。

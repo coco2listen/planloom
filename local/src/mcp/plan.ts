@@ -311,7 +311,7 @@ export function registerPlanTools(server: McpServer) {
     inputSchema: z.strictObject({ from: date, to: date }),
   }, true, async (query, signal) => {
     const { data } = await requestPlanloom({
-      path: queryPath("/api/schedule/effective", query), responses: { 200: legacySchedule }, signal,
+      path: queryPath("/api/schedule/effective", query), responses: { 200: legacySchedule }, readOnly: true, signal,
     });
     return scheduleData(data);
   });
