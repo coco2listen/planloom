@@ -10807,6 +10807,64 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/rounds/{round}/pass/preview:
+    post:
+      tags:
+      - repetition
+      operationId: previewReviewPassDate
+      summary: 试算复习完成业务日期
+      description: Web-only read. Resolves the carrier's completion business date using the end of its latest effective actual segment or its business date when there is no ended segment. If the supplied timer still runs on that carrier, uses the current business date as the prospective end. Does not write facts or confirm eligibility.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      - $ref: '#/components/parameters/Round'
+      - name: stopRunningSegmentId
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewPassCarrierDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewPassDateVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [RECORD_VOIDED]
+        '410': [RESOURCE_DELETED]
+        '422': [REFERENCE_INVALID]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/review-sequences/{sequenceId}/rounds/{round}/pass/result:
     post:
       tags:
@@ -21088,7 +21146,7 @@ components:
         additionalCoverage:
           type: array
           uniqueItems: true
-          description: Other current due rounds of the same task explicitly covered by this execution.
+          description: Other current due rounds of the same task explicitly covered by this execution. An empty array covers no additional rounds. The idempotency fingerprint distinguishes an omitted field from an empty array.
           items:
             $ref: '#/components/schemas/ReviewCoverageDTO'
     ReviewCoverageDTO:
@@ -21308,6 +21366,23 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DueReviewRoundListVO'
+    ReviewPassDateVO:
+      type: object
+      required: [completionBusinessDate]
+      properties:
+        completionBusinessDate:
+          type: string
+          format: date
+    ReviewPassDateVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReviewPassDateVO'
     ReviewSequenceVOResult:
       type: object
       required:

@@ -26,6 +26,7 @@ import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewInvestmentVO;
+import com.planloom.repetition.model.vo.ReviewPassDateVO;
 import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewInvestmentService;
@@ -122,6 +123,23 @@ public class ReviewPassServiceImpl implements ReviewPassService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public ReviewPassDateVO previewDate(long sequenceId, int round, String stopRunningSegmentId,
+        ReviewPassCarrierDTO request) {
+        ReviewPass carrier = carrier(sequence(sequenceId), round, request);
+        boolean stopsCarrierTimer = stopRunningSegmentId != null && execution.runningTimer()
+            .filter(timer -> stopRunningSegmentId.equals(timer.segmentId()) && carrierType(carrier) == timer.ownerType()
+                && carrierId(carrier).equals(timer.ownerId()))
+            .isPresent();
+        if (stopsCarrierTimer) {
+            return new ReviewPassDateVO(days.today());
+        }
+        List<ReviewInvestmentVO> actual = investments.investments(Set.of(sequenceId))
+            .getOrDefault(new ReviewRoundKey(sequenceId, round), List.of());
+        return new ReviewPassDateVO(carrierCompletionDate(carrier, actual));
+    }
+
+    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ReviewSequenceVO undo(long sequenceId, int round, String key, VersionedActionDTO request) {
         Instant now = clock.instant();
@@ -185,16 +203,7 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             throw invalidCoverage("未来业务日尚不能确认复习达标");
         }
         Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual = investments.investments(sequenceIds);
-        SegmentOwnerType type = carrier.getPlanItemId() == null ? SegmentOwnerType.UNPLANNED_ACTIVITY
-            : SegmentOwnerType.PLAN_ITEM;
-        String carrierId = Objects.toString(carrier.getPlanItemId() == null ? carrier.getUnplannedActivityId()
-            : carrier.getPlanItemId());
-        Coverage primary = coverage.getFirst();
-        List<ReviewInvestmentVO> primaryActual = actual.getOrDefault(primary.key(), List.of());
-        LocalDate completed = primaryActual.stream()
-            .filter(segment -> segment.ownerType() == type && segment.ownerId().equals(carrierId))
-            .map(ReviewInvestmentVO::endedAt).max(Comparator.naturalOrder())
-            .map(days::currentDate).orElse(carrierDate);
+        LocalDate completed = carrierCompletionDate(carrier, actual.getOrDefault(coverage.getFirst().key(), List.of()));
         boolean hasLaterInvestment =
             coverage.stream().flatMap(row -> actual.getOrDefault(row.key(), List.of()).stream())
                 .map(ReviewInvestmentVO::endedAt).max(Comparator.naturalOrder()).map(days::currentDate)
@@ -207,6 +216,24 @@ public class ReviewPassServiceImpl implements ReviewPassService {
             days.fix(completed);
         }
         return completed;
+    }
+
+    private LocalDate carrierCompletionDate(ReviewPass carrier, List<ReviewInvestmentVO> actual) {
+        SegmentOwnerType type = carrierType(carrier);
+        String id = carrierId(carrier);
+        return actual.stream()
+            .filter(segment -> segment.ownerType() == type && segment.ownerId().equals(id))
+            .map(ReviewInvestmentVO::endedAt).max(Comparator.naturalOrder())
+            .map(days::currentDate).orElseGet(() -> LocalDate.parse(carrier.getCompletionBusinessDate()));
+    }
+
+    private static SegmentOwnerType carrierType(ReviewPass carrier) {
+        return carrier.getPlanItemId() == null ? SegmentOwnerType.UNPLANNED_ACTIVITY : SegmentOwnerType.PLAN_ITEM;
+    }
+
+    private static String carrierId(ReviewPass carrier) {
+        return Objects
+            .toString(carrier.getPlanItemId() == null ? carrier.getUnplannedActivityId() : carrier.getPlanItemId());
     }
 
     private void confirmRange(Coverage coverage, ReviewPass carrier, LocalDate completed, long operation, Instant now) {

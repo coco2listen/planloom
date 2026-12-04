@@ -510,9 +510,10 @@ test('复习达标以承载业务日逐轮推进，重放和拒绝保持事实',
     await prompt.getByRole('button', { name: '确认达标', exact: true }).click()
     const response = await notified
     const body = await response.json()
+    await prompt.getByRole('alert').filter({ hasText: body.detail }).waitFor()
+    await capture(reason)
+    await prompt.getByRole('button', { name: '取消', exact: true }).click()
     await prompt.waitFor({ state: 'hidden' })
-    await page.getByRole('alert').filter({ hasText: body.detail }).waitFor()
-    await capture(reason, 'day-review_变体_复习补确认被拒绝_' + reason)
     return { status: response.status(), body }
   }
   await service.setClock('2027-02-20T04:00:00Z')

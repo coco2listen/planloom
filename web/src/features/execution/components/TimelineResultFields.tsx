@@ -3,15 +3,18 @@ import { useId } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { ReviewPassFields } from './ReviewPassFields';
 import type { DayFields } from '../../dayplan/components/DayDialog';
+import type { ReviewPassCarrier } from '../../repetition/api/review-sequences';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import { previewTaskCompletion, readTaskDetail } from '../../task/api/tasks';
 
 export type CompletionBasis = { baseVersion: number; previewBasis: string };
 
-export function TimelineResultFields({ task, review, reviewTaskId, requiresReview, confirmReview, setCompletion }: {
+export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier, stopRunningSegmentId, requiresReview, confirmReview, setCompletion }: {
   task?: TaskRefVO | null;
   review?: ReviewRoundVO | null;
   reviewTaskId?: string;
+  reviewCarrier?: ReviewPassCarrier;
+  stopRunningSegmentId?: string;
   requiresReview: boolean;
   confirmReview: boolean;
   setCompletion: (value?: CompletionBasis) => void;
@@ -38,8 +41,8 @@ export function TimelineResultFields({ task, review, reviewTaskId, requiresRevie
       <label><input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成</label>
     </fieldset>
     {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
-    {completed && confirmReview && review && reviewTaskId &&
-      <ReviewPassFields review={review} taskId={reviewTaskId} />}
+    {completed && confirmReview && review && reviewTaskId && reviewCarrier &&
+      <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />}
     {completed && task && <fieldset>
       <label><input type="checkbox" disabled={!preview.data}
         onChange={event => setCompletion(event.target.checked && preview.data

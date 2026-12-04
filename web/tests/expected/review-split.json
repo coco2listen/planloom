@@ -66,11 +66,24 @@
     "11月17日 · 40 分钟",
     "11月19日 · 30 分钟"
   ],
+  "browser": {
+    "optionsCount": 2,
+    "conflict": {
+      "status": 422,
+      "reason": "REVIEW_NOT_DUE",
+      "warning": "承载记录的业务日期早于本轮复习到期日",
+      "selectionRetained": true
+    }
+  },
   "result": "2026-11-20",
   "final": {
     "current": [
       [
         "持久化",
+        1
+      ],
+      [
+        "接续日到期",
         1
       ]
     ],

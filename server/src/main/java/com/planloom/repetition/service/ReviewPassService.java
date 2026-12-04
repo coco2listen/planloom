@@ -2,6 +2,8 @@ package com.planloom.repetition.service;
 
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.model.dto.ConfirmReviewPassDTO;
+import com.planloom.repetition.model.dto.ConfirmReviewPassDTO.ReviewPassCarrierDTO;
+import com.planloom.repetition.model.vo.ReviewPassDateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 
 /**
@@ -22,6 +24,19 @@ public interface ReviewPassService {
      * @throws com.planloom.common.exception.BusinessException 状态、轮次、承载记录、日期或版本不符合条件
      */
     public ReviewSequenceVO confirm(long sequenceId, int round, String key, ConfirmReviewPassDTO request);
+
+    /**
+     * 按有效实际时段或载体业务日期试算复习完成日。
+     *
+     * @param sequenceId 序列标识
+     * @param round 复习轮次
+     * @param stopRunningSegmentId 提交时将结束的载体计时标识
+     * @param request 关联本轮的载体
+     * @return 试算的完成业务日期
+     * @throws com.planloom.common.exception.BusinessException 承载记录无效
+     */
+    public ReviewPassDateVO previewDate(long sequenceId, int round, String stopRunningSegmentId,
+        ReviewPassCarrierDTO request);
 
     /**
      * 撤销可撤销序列的最近一次有效达标，保留原记录。

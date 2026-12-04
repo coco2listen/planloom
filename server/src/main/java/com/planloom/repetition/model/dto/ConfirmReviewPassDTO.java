@@ -1,6 +1,8 @@
 package com.planloom.repetition.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -21,7 +23,8 @@ public record ConfirmReviewPassDTO(
     @NotNull @Min(0) Long baseVersion,
     @NotNull @Valid ReviewPassCarrierDTO carrier,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Valid CarrierExecutionDTO execution,
-    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<@NotNull @Valid ReviewCoverageDTO> additionalCoverage) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) List<
+        @NotNull @Valid ReviewCoverageDTO> additionalCoverage) {
 
     /**
      * 本次实际投入同时覆盖的同一任务的其他复习轮次。

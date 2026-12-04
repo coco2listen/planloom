@@ -41,6 +41,16 @@ const passCarrierSchema = z.union([
   z.strictObject({ planItemId: z.string().regex(/^\d{1,19}$/) }),
   z.strictObject({ unplannedActivityId: z.string().regex(/^\d{1,19}$/) }),
 ]);
+export type ReviewPassCarrier = z.output<typeof passCarrierSchema>;
+
+export function previewReviewPassDate(id: string, round: number, carrier: ReviewPassCarrier,
+  stopRunningSegmentId: string | undefined, signal: AbortSignal) {
+  const query = stopRunningSegmentId ? `?stopRunningSegmentId=${encodeURIComponent(stopRunningSegmentId)}` : '';
+  return request<{ completionBusinessDate: string }>(`/api/review-sequences/${id}/rounds/${round}/pass/preview${query}`, {
+    method: 'POST', json: passCarrierSchema.parse(carrier), readOnly: true, signal,
+  });
+}
+
 const confirmReviewPassSchema = z.object({
   baseVersion: z.int().nonnegative(),
   carrier: passCarrierSchema,

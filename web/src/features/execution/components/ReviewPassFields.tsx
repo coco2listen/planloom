@@ -6,28 +6,42 @@ import type { DayFields } from '../../dayplan/components/DayDialog';
 import type { ReviewRoundVO } from '../../dayplan/types/dayplan';
 import { displayMonthDay } from '../../../lib/business-time';
 import { readTaskDetail } from '../../task/api/tasks';
+import { previewReviewPassDate, type ReviewPassCarrier } from '../../repetition/api/review-sequences';
 
 export function reviewCoveragePayload(value?: string) {
-  return value?.split(',').filter(Boolean).map(key => {
+  if (!value) return undefined;
+  return value.split(',').map(key => {
     const [reviewSequenceId, round, baseVersion] = key.split(':');
     return { reviewSequenceId, round: Number(round), baseVersion: Number(baseVersion) };
   });
 }
 
-export function ReviewPassFields({ review, taskId }: { review: ReviewRoundVO; taskId: string }) {
+export function ReviewPassFields({ review, taskId, carrier, stopRunningSegmentId }: {
+  review: ReviewRoundVO;
+  taskId: string;
+  carrier: ReviewPassCarrier;
+  stopRunningSegmentId?: string;
+}) {
   const id = useId();
   const { control, setValue } = useFormContext<DayFields>();
   const selected = (useWatch({ control, name: 'reviewCoverage' }) ?? '').split(',').filter(Boolean);
   const detail = useQuery({
     queryKey: ['review-pass-coverage', taskId, id],
-    queryFn: ({ signal }) => readTaskDetail(taskId, signal),
+    queryFn: async ({ signal }) => {
+      const [task, preview] = await Promise.all([
+        readTaskDetail(taskId, signal),
+        previewReviewPassDate(review.reviewSequenceId, review.round, carrier, stopRunningSegmentId, signal),
+      ]);
+      return { sequences: task.review.sequences, completionDate: preview.data.data.completionBusinessDate };
+    },
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const options = detail.data?.review.sequences.flatMap(sequence => {
+  const completionDate = detail.data?.completionDate;
+  const options = detail.data?.sequences.flatMap(sequence => {
     if (sequence.status !== 'ACTIVE' || sequence.reviewSequenceId === review.reviewSequenceId) return [];
     const next = sequence.rounds.find(round => !round.passBusinessDate);
-    if (!next?.dueDate) return [];
+    if (!next?.dueDate || !completionDate || next.dueDate > completionDate) return [];
     const topic = sequence.learningCompletion?.topic;
     return [{
       key: [sequence.reviewSequenceId, next.round, sequence.version].join(':'),

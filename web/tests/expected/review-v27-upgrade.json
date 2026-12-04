@@ -35,5 +35,29 @@
       ]
     ]
   },
-  "receipt": true
+  "receipt": true,
+  "variants": [
+    [
+      null,
+      [
+        400,
+        "VALIDATION_FAILED"
+      ],
+      [
+        400,
+        "VALIDATION_FAILED"
+      ]
+    ],
+    [
+      [],
+      [
+        422,
+        "IDEMPOTENCY_KEY_REUSED"
+      ],
+      [
+        422,
+        "IDEMPOTENCY_KEY_REUSED"
+      ]
+    ]
+  ]
 }

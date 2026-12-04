@@ -9,6 +9,11 @@
   ],
   "afterInvalid": [
     [
+      "尚未到期的集群",
+      null,
+      null
+    ],
+    [
       "持久化",
       null,
       null
@@ -25,10 +30,16 @@
   ],
   "browser": {
     "defaultChecked": false,
+    "futureOptions": 0,
     "overflow": 0
   },
   "receipt": true,
   "afterConfirmation": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
     [
       "持久化",
       "2026-11-17",
@@ -62,14 +73,50 @@
     2
   ],
   "blocked": [
-    409,
-    "ACTIVITY_HAS_REVIEW_PASS"
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ]
   ],
+  "laterPass": {
+    "blockedUndo": [
+      409,
+      "LATER_ROUND_PASSED"
+    ],
+    "afterBlockedUndo": [
+      [
+        "尚未到期的集群",
+        null,
+        null
+      ],
+      [
+        "持久化",
+        "2026-11-17",
+        "2026-11-20"
+      ],
+      [
+        "整项",
+        "2026-11-17",
+        "2026-11-20"
+      ]
+    ],
+    "continuedPass": "2026-11-20",
+    "relatedSurvives": true
+  },
   "undone": [
     200,
     "SUCCESS"
   ],
   "afterUndo": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
     [
       "持久化",
       null,
@@ -81,7 +128,19 @@
       null
     ]
   ],
+  "deleted": [
+    true,
+    [
+      200,
+      "SUCCESS"
+    ]
+  ],
   "afterTopicOnly": [
+    [
+      "尚未到期的集群",
+      null,
+      null
+    ],
     [
       "持久化",
       "2026-11-17",
