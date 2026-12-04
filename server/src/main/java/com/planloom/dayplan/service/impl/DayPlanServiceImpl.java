@@ -1037,19 +1037,18 @@ public class DayPlanServiceImpl implements DayPlanService {
     private List<Item> adjacentItems(EffectiveScheduleDayVO day, List<Item> items) {
         long dayEnd = millis(day.endAt());
         long end = items.stream().mapToLong(DayPlanServiceImpl::occupiedEnd).reduce(dayEnd, Math::max);
-        List<ItemSnapshot> candidates =
-            mapper.overlappingSnapshots(day.businessDate().toString(), millis(day.startAt()), end);
-        if (candidates.isEmpty()) {
-            return List.of();
+        LocalDate latest = end == dayEnd ? day.businessDate() : days.currentDate(Instant.ofEpochMilli(end - 1));
+        List<Long> currentVersions = mapper.currentVersionIds(day.businessDate().toString(), latest.toString());
+        List<Item> adjacent = new ArrayList<>();
+        for (int start = 0; start < currentVersions.size(); start += VERSION_LOOKUP_BATCH_SIZE) {
+            int limit = Math.min(start + VERSION_LOOKUP_BATCH_SIZE, currentVersions.size());
+            versionRows.selectList(Wrappers.<PlanVersionItem>query()
+                .in("plan_version_id", currentVersions.subList(start, limit)).lt("start_at", end)
+                .apply("end_at + coalesce(delayed_rest_minutes, 0) * 60000 > {0}", millis(day.startAt())))
+                .stream().map(ItemSnapshot::from).map(ItemSnapshot::item).forEach(adjacent::add);
         }
-        List<Long> candidatesByVersion = candidates.stream().map(ItemSnapshot::versionId).distinct().toList();
-        Set<Long> currentVersions = new HashSet<>();
-        for (int start = 0; start < candidatesByVersion.size(); start += VERSION_LOOKUP_BATCH_SIZE) {
-            int limit = Math.min(start + VERSION_LOOKUP_BATCH_SIZE, candidatesByVersion.size());
-            currentVersions.addAll(mapper.currentVersionIds(candidatesByVersion.subList(start, limit)));
-        }
-        return candidates.stream().filter(row -> currentVersions.contains(row.versionId())).map(ItemSnapshot::item)
-            .toList();
+        adjacent.sort(Comparator.comparingLong(Item::startAt).thenComparingLong(Item::planItemId));
+        return adjacent;
     }
 
     private static List<FreeSlotVO> freeSlots(List<Item> items, EffectiveScheduleDayVO effective) {

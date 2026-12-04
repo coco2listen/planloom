@@ -37,6 +37,7 @@ export function serviceUnavailable(error: unknown) {
 type RequestOptions<T> = Omit<RequestInit, 'body'> & {
   json?: unknown;
   readOnly?: boolean;
+  expectedStatus?: number;
   validateData?: (value: T) => boolean;
 };
 
@@ -57,7 +58,7 @@ function isProblem(value: unknown, status: number): value is Problem {
 }
 
 export async function request<T>(url: string,
-  { json, readOnly = false, validateData, ...init }: RequestOptions<T> = {}): Promise<ApiResponse<T>> {
+  { json, readOnly = false, expectedStatus, validateData, ...init }: RequestOptions<T> = {}): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (json !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const protectsRequest = !['GET', 'HEAD', 'OPTIONS'].includes(init.method?.toUpperCase() ?? 'GET');
@@ -108,7 +109,9 @@ export async function request<T>(url: string,
     }
     throw problem;
   }
-  if (!isResult<T>(data, response.status)) throw invalidResponse();
+  if (!isResult<T>(data, response.status) || (expectedStatus !== undefined && response.status !== expectedStatus)) {
+    throw invalidResponse();
+  }
   if (validateData) {
     let valid: boolean;
     try {

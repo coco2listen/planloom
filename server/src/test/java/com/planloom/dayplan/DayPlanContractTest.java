@@ -1171,8 +1171,7 @@ class DayPlanContractTest {
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(tag, range("08:00", "09:00")), false);
         String multipleRead = measurePlanRead();
-        // 相邻业务日的实际占用一次批读，查询次数不随本日计划项数量增加。
-        assertThat(singleRead + " -> " + multipleRead).isEqualTo("1/2/1 -> 2/2/1");
+        assertThat(singleRead + " -> " + multipleRead).isEqualTo("1/1/1 -> 2/1/1");
         Reply moved = write(patch(itemPath), "move-original", """
             {"basePlanVersion":0,"timeRange":%s}
             """.formatted(range("11:00", "12:00")), false);

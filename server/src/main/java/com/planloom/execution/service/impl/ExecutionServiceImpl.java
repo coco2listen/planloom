@@ -74,6 +74,7 @@ import com.planloom.execution.service.ExecutionService;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
 import com.planloom.repetition.service.ReviewPassLookupService;
 import com.planloom.repetition.service.ReviewPassLookupService.CarrierPass;
+import com.planloom.repetition.service.ReviewPassLookupService.RoundPass;
 import com.planloom.repetition.service.ReviewRoundQueryService;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import com.planloom.repetition.service.ReviewRoundQueryService.RoundDetails;
@@ -1242,8 +1243,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 long updatedStart = range.start().toEpochMilli();
                 long updatedEnd = range.end().toEpochMilli();
                 if (updatedEnd != record.getEndedAt()) {
-                    requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id,
-                        updatedEnd);
+                    requireReviewCompletionDateUnchanged(record, updatedEnd);
                 }
                 boolean startChanged = updatedStart != record.getStartedAt();
                 record.setStartedAt(updatedStart);
@@ -1281,8 +1281,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 }
                 requireNoOverlap(segments.overlaps(record.getStartedAt(), record.getEndedAt(), id));
             }
-            requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id,
-                voided ? null : record.getEndedAt());
+            requireReviewCompletionDateUnchanged(record, voided ? null : record.getEndedAt());
             changeSegmentVoid(record, voided ? SELF_VOIDED : null, operation, now);
             if (!voided && record.getPlanItemId() != null) {
                 startExecutionIfNeeded(execution(record.getPlanItemId(), now), operation, now);
@@ -1314,8 +1313,7 @@ public class ExecutionServiceImpl implements ExecutionService {
                 throw timerConflict(TIMER_RUNNING, segment);
             }
             if (segment.getVoidedAt() == null) {
-                requireReviewCompletionDateUnchanged(segment.getPlanItemId(), segment.getUnplannedActivityId(), id,
-                    null);
+                requireReviewCompletionDateUnchanged(segment, null);
             }
             LocalDate ownerDate = segment.getPlanItemId() == null
                 ? LocalDate.parse(activities.selectById(segment.getUnplannedActivityId()).getBusinessDate())
@@ -1525,9 +1523,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         long start = range.start().toEpochMilli();
         Long end = range.end() == null ? null : range.end().toEpochMilli();
         requireNoOverlap(segments.overlaps(start, end, null));
-        if (end != null) {
-            requireReviewCompletionDateUnchanged(planId, activityId, null, end);
-        }
         ExecutionSegment segment = new ExecutionSegment();
         segment.setId(nextId(segment));
         segment.setPlanItemId(planId);
@@ -1716,27 +1711,65 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
     }
 
-    private void requireReviewCompletionDateUnchanged(Long planId, Long activityId, Long changedId, Long newEnd) {
-        boolean planned = planId != null;
-        if (planned ? !reviewPasses.planItems(Set.of(planId)).containsKey(planId)
-            : !reviewPasses.activities(Set.of(activityId)).containsKey(activityId)) {
+    private void requireReviewCompletionDateUnchanged(ExecutionSegment changed, Long newEnd) {
+        Long planId = changed.getPlanItemId();
+        Long activityId = changed.getUnplannedActivityId();
+        CurrentItem planned = planId == null ? null : items.currentItem(planId).orElse(null);
+        UnplannedActivity unplanned = activityId == null ? null : activity(activityId);
+        ReviewRoundKey key = unplanned != null ? reviewKey(unplanned) : reviewKey(planned);
+        if (key == null) {
             return;
         }
-        List<ExecutionSegment> ownerSegments = planned ? planSegments(planId) : activitySegments(activityId);
+        RoundPass pass = reviewPasses.roundPass(key).orElse(null);
+        if (pass == null || !presentAtConfirmation(changed, pass.confirmedAt())) {
+            return;
+        }
+        if (!Objects.equals(pass.planItemId(), planId) || !Objects.equals(pass.activityId(), activityId)) {
+            requireInvestmentWithinConfirmedRound(changed.getEndedAt(), newEnd, pass.completionDate());
+            return;
+        }
+        List<ExecutionSegment> ownerSegments = planned != null ? planSegments(planId) : activitySegments(activityId);
         List<ExecutionSegment> ended = ownerSegments.stream()
-            .filter(segment -> segment.getVoidedAt() == null && segment.getEndedAt() != null).toList();
+            .filter(segment -> segment.getVoidedAt() == null && segment.getEndedAt() != null)
+            .filter(segment -> presentAtConfirmation(segment, pass.confirmedAt())).toList();
         Long before = ended.stream().map(ExecutionSegment::getEndedAt).max(Long::compare).orElse(null);
-        Long after = Stream.concat(ended.stream().filter(segment -> !Objects.equals(segment.getId(), changedId))
+        Long after = Stream.concat(ended.stream().filter(segment -> !segment.getId().equals(changed.getId()))
             .map(ExecutionSegment::getEndedAt), Stream.ofNullable(newEnd)).max(Long::compare).orElse(null);
         if (Objects.equals(before, after)) {
             return;
         }
-        LocalDate ownerDate = planned ? planItemDate(planId) : LocalDate.parse(activity(activityId).getBusinessDate());
+        LocalDate ownerDate = planned != null ? planned.date() : LocalDate.parse(unplanned.getBusinessDate());
         LocalDate beforeDate = before == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(before));
         LocalDate afterDate = after == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(after));
-        if (!beforeDate.equals(afterDate)) {
-            throw new BusinessException(CONFLICT, ACTIVITY_HAS_REVIEW_PASS, "请先撤销达标，再修改实际复习完成日期");
+        if (!beforeDate.equals(afterDate) && !pass.completionDate().equals(afterDate)) {
+            throw reviewCompletionConflict();
         }
+    }
+
+    private static ReviewRoundKey reviewKey(CurrentItem planned) {
+        return planned == null || planned.reviewSequenceId() == null ? null
+            : new ReviewRoundKey(planned.reviewSequenceId(), planned.reviewRound());
+    }
+
+    private static boolean presentAtConfirmation(ExecutionSegment segment, long confirmedAt) {
+        Long stoppedAt = segment.getTimerStoppedAt();
+        Long voidedAt = segment.getVoidedAt();
+        boolean ended = stoppedAt == null || stoppedAt <= confirmedAt;
+        boolean active = voidedAt == null || voidedAt > confirmedAt;
+        return segment.getCreatedAt() <= confirmedAt && ended && active;
+    }
+
+    private void requireInvestmentWithinConfirmedRound(long oldEnd, Long newEnd, LocalDate completionDate) {
+        if (newEnd != null && newEnd > oldEnd) {
+            LocalDate after = days.currentDate(Instant.ofEpochMilli(newEnd));
+            if (after.isAfter(completionDate) && after.isAfter(days.currentDate(Instant.ofEpochMilli(oldEnd)))) {
+                throw reviewCompletionConflict();
+            }
+        }
+    }
+
+    private static BusinessException reviewCompletionConflict() {
+        return new BusinessException(CONFLICT, ACTIVITY_HAS_REVIEW_PASS, "请先撤销达标，再修改实际复习完成日期");
     }
 
     private UnplannedActivityVO activityView(UnplannedActivity activity, LocalDate today) {

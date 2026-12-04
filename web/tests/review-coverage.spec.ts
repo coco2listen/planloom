@@ -368,6 +368,48 @@ test('次日受限可暂缓或排一段，分段轮次按末段实际结束的�
   }, null, 2) + '\n').toMatchSnapshot('review-split.json')
 })
 
+test('达标保护确认前同轮的其他投入，保留确认后新增投入', async ({ page, service }) => {
+  const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-11-16', '04:00')
+  const taskId = await createTask({ name: '整理课程' })
+  const taskPath = '/tasks/' + taskId
+  const sequence = await data('PUT', taskPath + '/learning-completion', { businessDate: '2026-11-16', content: '已学完' }, mcp)
+  const review = { reviewSequenceId: sequence.reviewSequenceId, round: 1 }
+  const { items: tags } = await data('GET', '/activity-tags')
+  const activityTagId = tags.find((tag: { builtinCode: string }) => tag.builtinCode === 'REVIEW').activityTagId
+  await service.setClock('2026-11-19T20:30:00Z')
+  const range = (start: string, end: string) => ({
+    start: { local: '2026-11-20T' + start }, end: { local: '2026-11-20T' + end },
+  })
+  const dayPath = '/days/2026-11-19'
+  const carrier = (name: string, start: string, end: string) => data('POST', dayPath + '/unplanned-activities', {
+    name, taskId, activityTagId, review, timeRange: range(start, end),
+  })
+  const first = await carrier('第一次投入', '03:30', '03:40')
+  const second = await carrier('第二次投入', '03:45', '03:55')
+  const confirmPath = '/review-sequences/' + sequence.reviewSequenceId + '/rounds/1/pass'
+  const confirm = (baseVersion: number, unplannedActivityId: string) => data('POST', confirmPath, {
+    baseVersion, carrier: { unplannedActivityId },
+  })
+  const passed = await confirm(sequence.version, first.unplannedActivityId)
+  const day = await data('GET', dayPath)
+  const secondSegment = day.unplannedActivities.find((item: { unplannedActivityId: string }) =>
+    item.unplannedActivityId === second.unplannedActivityId).segments[0]
+  const segmentPath = '/execution-segments/' + secondSegment.segmentId
+  const sameDay = await data('PATCH', segmentPath, { baseVersion: secondSegment.version, timeRange: range('03:45', '03:56') })
+  const across = await request('PATCH', segmentPath, { baseVersion: sameDay.version, timeRange: range('03:45', '04:05') })
+  const dates = ({ rounds }: ReviewSequence) => [rounds[0].passBusinessDate, rounds[1].dueDate]
+  const current = (await data('GET', taskPath)).review.sequences[0]
+  await service.setClock('2026-11-19T20:31:00Z')
+  const newlyRecorded = await request('POST', '/unplanned-activities/' + first.unplannedActivityId + '/execution-segments', {
+    timeRange: range('03:57', '04:10'),
+  })
+  const undone = await data('POST', confirmPath + '/undo', { baseVersion: passed.version })
+  const reconfirmed = await confirm(undone.version, first.unplannedActivityId)
+  expect(JSON.stringify({ sameDay: sameDay.endedAt, across: [across.status, across.body.code],
+    keptDates: dates(current), newlyRecorded: [newlyRecorded.status, newlyRecorded.body.code], reconfirmed: dates(reconfirmed),
+  }, null, 2) + '\n').toMatchSnapshot('review-confirmed-other-investment.json')
+})
+
 test('两个短主题可以共用一个专注周期', async ({ page, service }) => {
   const { createTask, data, mcp } = await goalTestSession(page, service, '2026-11-16')
   const taskId = await createTask({ name: 'Redis 学习' })

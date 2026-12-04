@@ -484,11 +484,11 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、版本冲突或时段无效、重叠时
      */
-    @Operation(summary = "为计划项补录执行时段",
-        description = "The start must belong to the plan item business date. Overlap is checked in the write transaction "
-            + "and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the same transaction (ticket "
-            + "48 Q34); COMPLETED and INCOMPLETE are unchanged. Changes to the actual completion date of a valid "
-            + "review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
+    @Operation(
+        summary = "为计划项补录执行时段",
+        description = "The start must belong to the plan item business date. Overlap is checked in the write "
+            + "transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the "
+            + "same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged.")
     @PostMapping("/plan-items/{planItemId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createPlanItemExecutionSegment(
@@ -506,9 +506,7 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或时段无效、重叠时
      */
-    @Operation(summary = "为计划外活动补录执行时段",
-        description = "Same rules as plan item backfill, without status changes. Changes to the actual completion date of "
-            + "a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
+    @Operation(summary = "为计划外活动补录执行时段", description = "Same rules as plan item backfill, without status changes.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createUnplannedActivityExecutionSegment(
@@ -529,7 +527,8 @@ public class ExecutionController {
     @Operation(summary = "修改已结束的执行时段",
         description = "Only ended, valid segments; a running segment is ended through stopTimer. Changes to the actual "
             + "completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass "
-            + "is undone.")
+            + "is undone. This also protects existing investments in the same round from being corrected into a "
+            + "later business date than the confirmed date.")
     @PatchMapping("/execution-segments/{segmentId}")
     public Result<ExecutionSegmentVO> updateExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,

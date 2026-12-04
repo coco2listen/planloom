@@ -7,9 +7,11 @@ import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.service.ReviewPassLookupService;
+import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,6 +40,14 @@ public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
     @Override
     public Map<Long, CarrierPass> activities(Set<Long> ids) {
         return carriers(ids, "unplanned_activity_id", ReviewPass::getUnplannedActivityId);
+    }
+
+    @Override
+    public Optional<RoundPass> roundPass(ReviewRoundKey key) {
+        ReviewPass pass = passes.selectOne(Wrappers.<ReviewPass>query().eq("review_sequence_id", key.sequenceId())
+            .eq("round_no", key.round()).isNull("revoked_at"));
+        return Optional.ofNullable(pass).map(current -> new RoundPass(current.effectiveCompletionDate(),
+            current.getConfirmedAt(), current.getPlanItemId(), current.getUnplannedActivityId()));
     }
 
     @Override
