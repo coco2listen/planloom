@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useOnServiceRecovery } from '../app/service-health';
 import { TransportError } from './http';
 
@@ -6,7 +6,7 @@ export function isUncertainWrite(error: unknown): boolean {
   return error instanceof TransportError && error.uncertain;
 }
 
-export function useWriteReadBack(readLatest: () => Promise<unknown>) {
+export function useWriteReadBack(readLatest: () => Promise<unknown>, { autoRead = false } = {}) {
   const readInFlight = useRef(false);
   const [required, setRequired] = useState(false);
   const [reading, setReading] = useState(false);
@@ -32,13 +32,15 @@ export function useWriteReadBack(readLatest: () => Promise<unknown>) {
       await readLatest();
       setRequired(false);
     } catch (failure) {
-      setError(new Error('读回失败。请恢复连接后重新读回，再重试原请求。', { cause: failure }));
+      setError(new Error('读回失败。请恢复连接后重新读取。', { cause: failure }));
     } finally {
       readInFlight.current = false;
       setReading(false);
     }
   }
 
+  const readNow = useEffectEvent(read);
+  useEffect(() => { if (autoRead && required) void readNow(); }, [autoRead, required]);
   useOnServiceRecovery(() => { if (required) void read(); });
 
   return { required, reading, error, requireFor, read, clear };
