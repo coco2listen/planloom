@@ -24,6 +24,7 @@ import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.enums.TaskStatusFilter;
 import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
+import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
 import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
@@ -384,6 +385,23 @@ public class TaskController {
         @Valid @RequestBody AttributionCorrectionScopeDTO input) {
 
         return Result.success(attributionCorrections.preview(taskId(taskId), input));
+    }
+
+    /**
+     * @param taskId 任务标识
+     * @param dateFrom 首个业务日期
+     * @param dateTo 最后一个业务日期
+     * @return 更正范围内时段的现有物化目标
+     */
+    @Operation(summary = "读取更正范围内时段的当前统计归属",
+        description = "Web only. Reads the current materialized goal membership of this task's execution segments in the inclusive correction range. Running and voided segments are included with their state but are not counted as investment. History must be read separately.")
+    @GetMapping("/tasks/{taskId}/attribution-corrections")
+    public Result<TaskAttributionCorrectionSegmentsVO> listTaskAttributionCorrectionSegments(
+        @PathVariable String taskId,
+        @RequestParam LocalDate dateFrom,
+        @RequestParam LocalDate dateTo) {
+
+        return Result.success(attributionCorrections.current(taskId(taskId), dateFrom, dateTo));
     }
 
     /**

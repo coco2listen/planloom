@@ -8717,6 +8717,55 @@ paths:
         '503':
         - SERVICE_UNAVAILABLE
   /api/tasks/{taskId}/attribution-corrections:
+    get:
+      tags: [task]
+      operationId: listTaskAttributionCorrectionSegments
+      summary: 读取更正范围内时段的当前统计归属
+      description: Web only. Reads the current materialized goal membership of this task's execution segments in the inclusive correction range. Running and voided segments are included with their state but are not counted as investment. History must be read separately.
+      security:
+      - {}
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: dateFrom
+        in: query
+        required: true
+        schema: { type: string, format: date }
+      - name: dateTo
+        in: query
+        required: true
+        schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskAttributionCorrectionSegmentsVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [CHANNEL_FORBIDDEN, REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '410': [RESOURCE_DELETED]
+        '422': [INVALID_TIME_RANGE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
     post:
       tags:
       - task
@@ -17308,6 +17357,46 @@ components:
         futureBackfillApplies:
           type: boolean
           description: Later backfills inside the range are corrected too (schema.md 4.3).
+        affectedSegmentIds:
+          type: array
+          description: Segment IDs affected by the direct Web preview, including running or voided segments. Omitted from stored proposals and their read models.
+          items:
+            type: string
+            pattern: ^[0-9]{1,19}$
+    TaskAttributionCorrectionSegmentVO:
+      type: object
+      required: [segmentId, businessDate, startedAt, endedAt, voided, goals]
+      properties:
+        segmentId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate: { type: string, format: date }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        voided: { type: boolean }
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+    TaskAttributionCorrectionSegmentsVO:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskAttributionCorrectionSegmentVO'
+        total: { type: integer, minimum: 0 }
+    TaskAttributionCorrectionSegmentsVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskAttributionCorrectionSegmentsVO'
     AttributionCorrectionVO:
       type: object
       required:

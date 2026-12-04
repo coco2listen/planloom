@@ -38,11 +38,31 @@ public interface TaskExecutionAttributionService {
     public List<SegmentChange> preview(AttributionCorrection candidate);
 
     /**
+     * 读取与更正使用同一范围的实际执行时段及其物化目标。
+     *
+     * @param taskId 任务标识
+     * @param from 首个业务日期
+     * @param to 最后一个业务日期
+     * @return 范围内当前执行时段的全部归属
+     */
+    public List<SegmentAttribution> current(long taskId, LocalDate from, LocalDate to);
+
+    /**
      * 在更正确认的事务中批量更新物化归属。
      *
      * @param changes 同事务内重算的时段变化
      */
     public void replace(List<SegmentChange> changes);
+
+    /**
+     * 执行时段和当前物化目标。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    public record SegmentAttribution(long id, LocalDate date, long startedAt, Long endedAt, boolean voided,
+        Set<Long> goals) {
+    }
 
     /**
      * 预览依据所绑定的时段、统计事实和有效目标变化。

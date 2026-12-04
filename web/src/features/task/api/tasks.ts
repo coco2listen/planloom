@@ -77,9 +77,11 @@ export function useListTasks(search: TaskSearch & { includeUnmetPredecessors?: t
 }
 
 export async function createRootTask(values: RootTaskInput) {
-  return (await request<{ taskId: string; name: string }>('/api/tasks/root', {
-    method: 'POST', json: values,
-  })).data.data;
+  const { data: result, status } = await request<TaskView>('/api/tasks/root', {
+    method: 'POST', json: values, validateData: data => taskWriteResult.safeParse(data).success,
+  });
+  if (status !== 201 || result.code !== 'SUCCESS') throw new TransportError(true, undefined, true, status);
+  return result.data;
 }
 
 export const taskDetailKey = (taskId: string) => ['tasks', 'detail', taskId] as const;

@@ -241,6 +241,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
     const latest = await readLatest(true);
     const { task: current } = latest;
     await readEntityHistory('TASK', task.taskId);
+    await checkEditorPlanningSpace(space);
     const submitted = fields.filter(([name]) => input[name] !== undefined);
     if (current?.taskId !== task.taskId || submitted.some(([name]) =>
       !Object.hasOwn(current, name === 'activityTagId' ? 'activityTag' : name))) {

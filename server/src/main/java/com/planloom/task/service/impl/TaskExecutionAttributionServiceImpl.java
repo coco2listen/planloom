@@ -64,12 +64,10 @@ public class TaskExecutionAttributionServiceImpl implements TaskExecutionAttribu
         long taskId = candidate.taskId();
         LocalDate from = candidate.dateFrom();
         LocalDate to = candidate.dateTo();
-        List<ExecutionSegment> segments = new ArrayList<>(goals.planned(taskId, from, to));
-        segments.addAll(goals.unplanned(taskId, from, to));
+        List<ExecutionSegment> segments = segments(taskId, from, to);
         if (segments.isEmpty()) {
             return List.of();
         }
-        segments.sort(Comparator.comparing(ExecutionSegment::getId));
         String ids = segments.stream().map(ExecutionSegment::getId).toList().toString();
         List<AttributionCorrection> rules = corrections.intersecting(taskId, from, to);
         boolean backdated = !rules.isEmpty() && rules.getLast().confirmedAt() > candidate.confirmedAt();
@@ -83,6 +81,26 @@ public class TaskExecutionAttributionServiceImpl implements TaskExecutionAttribu
         ordered.add(candidate);
         ordered.sort(Comparator.comparingLong(AttributionCorrection::confirmedAt));
         return changes(segments, current, baseline, rules, ordered);
+    }
+
+    @Override
+    public List<SegmentAttribution> current(long taskId, LocalDate from, LocalDate to) {
+        List<ExecutionSegment> segments = segments(taskId, from, to);
+        if (segments.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Set<Long>> current = grouped(goals.materialized(segments.stream().map(ExecutionSegment::getId)
+            .toList().toString()));
+        return segments.stream().map(segment -> new SegmentAttribution(segment.getId(),
+            LocalDate.parse(segment.getBusinessDate()), segment.getStartedAt(), segment.getEndedAt(),
+            segment.getVoidedAt() != null, current.getOrDefault(segment.getId(), Set.of()))).toList();
+    }
+
+    private List<ExecutionSegment> segments(long taskId, LocalDate from, LocalDate to) {
+        List<ExecutionSegment> segments = new ArrayList<>(goals.planned(taskId, from, to));
+        segments.addAll(goals.unplanned(taskId, from, to));
+        segments.sort(Comparator.comparing(ExecutionSegment::getId));
+        return segments;
     }
 
     @Override

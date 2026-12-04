@@ -38,6 +38,7 @@ const goalDrafts = new Map<string, PersistedGoalEdit>();
 type EditAttempt = {
   payload: Partial<Record<Field, string | boolean | null>>;
   versionAtSubmit: number;
+  space: string;
   fields: Field[];
 };
 type EditFeedback = { message: string; impact?: string };
@@ -145,12 +146,15 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   const selection = useRef(saved?.focus);
   const restoredSelection = useRef(saved?.focus);
   const disconnected = useServiceUnavailable();
+  const currentSpace = useEditorPlanningSpace();
+  const editingSpace = space ?? currentSpace;
   const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
   const recovery = useWriteReadBack(async () => {
     if (!unverified) return;
-    if (space) await checkEditorPlanningSpace(space);
+    await checkEditorPlanningSpace(unverified.space);
     const current = await readLatest(target);
     await readEntityHistory('GOAL', goalId);
+    await checkEditorPlanningSpace(unverified.space);
     const values: Partial<Record<Field, string | boolean | null>> = current;
     setReadBack({ version: current.version, current: initialValues(current),
       valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
@@ -191,11 +195,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (unverified || !changed.length) return;
+    if (!editingSpace || unverified || !changed.length) return;
     const payload = Object.fromEntries(changed.map(field => [
       field, field === 'recentFocus' ? changes[field] === 'true' : changes[field] || null,
     ]));
-    void saveEdit({ payload, versionAtSubmit: data.version, fields: changed });
+    void saveEdit({ payload, versionAtSubmit: data.version, fields: changed, space: editingSpace });
   }
 
   async function saveEdit(attempt: EditAttempt) {
@@ -204,7 +208,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     setPending(true);
     setError(undefined);
     try {
-      if (space) await checkEditorPlanningSpace(space);
+      await checkEditorPlanningSpace(attempt.space);
       const { name, impact, stale } = await save(target, attempt.payload);
       const detail = impact ? goalImpactMessage(impact, attempt.fields)
         : stale ? `${stale} 条待确认变更需重新校验。` : undefined;
@@ -311,7 +315,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           有未保存的修改
         </small>}
         <Button type="button" variant="outline" disabled={pending} onClick={requestLeave}>取消</Button>
-        <Button type="submit" disabled={disconnected || pending || !changed.length}>{pending ? '正在保存…' : '保存'}</Button>
+        <Button type="submit" disabled={!editingSpace || disconnected || pending || !changed.length}>{pending ? '正在保存…' : '保存'}</Button>
       </footer>
     </form>
     {leaveConfirmation}

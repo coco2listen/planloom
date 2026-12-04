@@ -267,7 +267,7 @@ export function registerTaskTools(server: McpServer) {
 
   registerWriteTool(server, "correct_task_attribution_history", {
     legacyIdempotency: false,
-    description: "Propose a historical attribution correction for Web review. The inclusive business date range and old and new goals are returned in the pending change.",
+    description: "Propose a historical attribution correction for Web review. The pending change reports the proposed dates and goals. Check the current execution segments and their materialized goal memberships in Planloom Web.",
     inputSchema: z.strictObject({
       taskId: id,
       baseVersion: version,
@@ -282,6 +282,7 @@ export function registerTaskTools(server: McpServer) {
     readBack: async ({ taskId, dateFrom, dateTo, fromGoalId, toGoalId }, read) => {
       const candidates = await readProposalCandidates(read, "TASK", taskId, "TASK_ATTRIBUTION_CORRECTION");
       return { ...candidates, fields: { ...candidates.fields, scope: { taskId, dateFrom, dateTo, fromGoalId, toGoalId },
+        currentEffect: "VERIFY_SEGMENT_ATTRIBUTION_IN_WEB",
         history: (await read({ path: `/api/history/TASK/${taskId}`, responses: { 200: history } })).data } };
     },
     request: ({ taskId, ...body }) => ({
