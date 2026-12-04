@@ -1,0 +1,25 @@
+{
+  "noBreak": {
+    "code": "SCHEDULING_CONFLICTS",
+    "conflicts": [
+      "MISSING_BREAK"
+    ]
+  },
+  "saved": {
+    "outcome": "APPLIED"
+  },
+  "items": [
+    [
+      "阅读材料",
+      30
+    ],
+    [
+      "整理要点",
+      20
+    ],
+    [
+      "练习回忆",
+      20
+    ]
+  ]
+}

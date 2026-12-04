@@ -248,7 +248,7 @@ paths:
       - dayplan
       operationId: createDayPlan
       summary: 确认并创建正式计划首版
-      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Replay returns the original receipt.
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window. Replay returns the original receipt.
       x-mcp-tool: create_day_plan
       security:
       - mcpBearer: []
@@ -375,7 +375,7 @@ paths:
       - dayplan
       operationId: applyPlanItemChange
       summary: 调整明天的正式计划项
-      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
       x-mcp-tool: apply_plan_item_change
       security:
       - mcpBearer: []
@@ -479,7 +479,7 @@ paths:
       - dayplan
       operationId: applyDayPlanReplan
       summary: 提交已确认的明天整天重排
-      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
       x-mcp-tool: apply_day_plan_replan
       security:
       - mcpBearer: []
@@ -583,7 +583,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor or any item that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -646,7 +646,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. Once an execution segment is recorded, the planned range is locked.
+      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. A move that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Once an execution segment is recorded, the planned range is locked.
       security:
       - csrfHeader: []
       parameters:
@@ -9595,7 +9595,7 @@ paths:
       - schedule
       operationId: updateScheduleSettings
       summary: 修改作息设置
-      description: Focus and rest minutes and the research advice switch; effective immediately, conflicts re-judged when read (06 Q15.5).
+      description: Updates focus and rest minutes, whether rest must start on time, and the research advice switch. New scheduling uses the saved preferences. Previously confirmed delayed rest remains in its plan version.
       security:
       - csrfHeader: []
       parameters:
@@ -12857,6 +12857,10 @@ components:
       - aiReason
       additionalProperties: false
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           $ref: '#/components/schemas/PlanItemKind'
         taskId:
@@ -12876,6 +12880,34 @@ components:
           - string
           - 'null'
           maxLength: 2000
+    PlanWorkIntent:
+      type: string
+      enum: [OUTCOME, PARTICIPATION]
+      description: Whether the work interval aims to finish an outcome or make progress through the user's own participation. Background and waiting time are not scheduled work intervals.
+    DelayedRestDTO:
+      type: object
+      additionalProperties: false
+      required: [delayMinutes, restMinutes]
+      description: Exact one-off delay and immediately following rest confirmed by the user for this uninterrupted work interval. The values must match current focus and rest preferences. Fixed occupations and mandatory on-time rest remain enforced.
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 1
+    DelayedRestVO:
+      type: object
+      required: [delayMinutes, restMinutes]
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes beyond the usual focus limit, as confirmed for this interval.
+        restMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes of rest immediately following this interval, using the preference at confirmation.
     CreateDayPlanReceiptVO:
       type: object
       required:
@@ -12945,10 +12977,12 @@ components:
           $ref: '#/components/schemas/TimeRangeDTO'
     PlanItemChangeDTO:
       type: object
-      description: ADD takes only item, MOVE takes planItemId and timeRange, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
+      description: ADD takes only item, MOVE takes planItemId, timeRange and optional confirmedDelayedRest, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
       additionalProperties: false
       required: [kind]
       properties:
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           type: string
           enum: [ADD, MOVE, REMOVE]
@@ -13754,6 +13788,13 @@ components:
       - gapMinutes
       - requiredMinutes
       properties:
+        focusLimitMinutes:
+          type: integer
+          minimum: 1
+          description: Present when an uninterrupted work interval needs to fit this focus limit.
+        delayedRestUnavailable:
+          type: boolean
+          description: Present and true when the confirmed rest immediately after longer work would be occupied or outside the business day.
         gapMinutes:
           type: integer
           minimum: 0
@@ -13942,6 +13983,10 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         executionDependencies:
           type: array
           minItems: 1
@@ -14200,6 +14245,10 @@ components:
       - timeRange
       - aiReason
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         planItemId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -19477,6 +19526,10 @@ components:
       minProperties: 2
       additionalProperties: false
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         baseVersion:
           type: integer
           format: int64
@@ -19658,6 +19711,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         days:
           type: array
           items:
@@ -19665,11 +19722,11 @@ components:
         focusMinutes:
           type: integer
           minimum: 1
-          description: Current default focus duration in minutes for task plan items. Initialized to 50.
+          description: Current default focused work duration in minutes for a cycle. Initialized to 50.
         restMinutes:
           type: integer
           minimum: 0
-          description: Current required rest duration in minutes between adjacent task plan items. Initialized to 10.
+          description: Current rest duration in minutes between focus cycles. Initialized to 10.
         researchAdviceEnabled:
           type: boolean
           description: Whether Plan Tomorrow may propose research-based advice. Initialized to false. The user still decides whether to adopt the advice.
@@ -19773,6 +19830,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         version:
           type: integer
           format: int64

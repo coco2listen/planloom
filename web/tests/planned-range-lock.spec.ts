@@ -20,6 +20,7 @@ async function publishPlan(page: Page, service: Parameters<typeof goalTestSessio
     weekdayOverrides: [],
   });
   const range = (start: string, end: string) => ({ start: { local: date + 'T' + start }, end: { local: date + 'T' + end } });
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
   await data('POST', path + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId: work.activityTagId, aiReason: null, timeRange: range('09:00', '10:00') }],
   }, mcp);

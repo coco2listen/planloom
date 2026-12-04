@@ -182,6 +182,7 @@ test('删除矩阵保留作废投入、待确认变更、验收、复习与计�
     })),
   };
   await data('PUT', '/schedule/template', { ...templateFromLegacy(template.slots) })
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
   await data('POST', '/days/' + tomorrow + '/plan', { items: [{
     kind: 'TASK', taskId, activityTagId, aiReason: null,
     timeRange: { start: { local: tomorrow + 'T09:00' }, end: { local: tomorrow + 'T10:00' } },

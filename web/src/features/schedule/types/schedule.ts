@@ -76,6 +76,7 @@ export interface EffectiveScheduleVO {
   days: EffectiveScheduleDayVO[];
   focusMinutes: number;
   restMinutes: number;
+  requireOnTimeRest?: boolean;
   researchAdviceEnabled: boolean;
 }
 
@@ -145,6 +146,7 @@ export interface ScheduleSettingsVO {
   version: number;
   focusMinutes: number;
   restMinutes: number;
+  requireOnTimeRest?: boolean;
   researchAdviceEnabled: boolean;
 }
 
@@ -152,6 +154,7 @@ export interface UpdateScheduleSettingsDTO {
   baseVersion: number;
   focusMinutes?: number;
   restMinutes?: number;
+  requireOnTimeRest?: boolean;
   researchAdviceEnabled?: boolean;
 }
 

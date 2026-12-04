@@ -2,6 +2,7 @@ package com.planloom.dayplan.model.dto;
 
 import com.planloom.common.model.dto.TimeRangeDTO;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
 import com.planloom.repetition.model.dto.ReviewRefDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -25,7 +26,9 @@ public record CreateDayPlanItemDTO(
     @NotNull @Valid PlanItemKind kind,
     @Valid ReviewRefDTO review,
     @Pattern(regexp = "^[0-9]{1,19}$") String taskId,
-    @NotNull @Valid TimeRangeDTO timeRange) {
+    @NotNull @Valid TimeRangeDTO timeRange,
+    PlanWorkIntent workIntent,
+    @Valid DelayedRestDTO confirmedDelayedRest) {
     public CreateDayPlanItemDTO {
         aiReason = aiReason == null ? JsonNullable.undefined() : aiReason;
     }

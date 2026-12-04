@@ -63,5 +63,6 @@ export const updateScheduleSettingsSchema = z.object({
   baseVersion: baseVersionSchema,
   focusMinutes: z.int().min(1).optional(),
   restMinutes: z.int().min(0).optional(),
+  requireOnTimeRest: z.boolean().optional(),
   researchAdviceEnabled: z.boolean().optional(),
 });

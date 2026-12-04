@@ -30,13 +30,18 @@ const localTime = z.strictObject({
   offsetMinutes: z.int().min(-1080).max(1080).nullable().optional(),
 });
 const plannedTime = z.strictObject({ start: localTime, end: localTime });
+const workIntent = z.enum(["OUTCOME", "PARTICIPATION"]);
+const confirmedDelayedRest = z.strictObject({ delayMinutes: z.int().positive(), restMinutes: z.int().positive() })
+  .optional().describe("The exact delayed rest approved by the user for this uninterrupted interval.");
 const scheduledItemInput = {
   kind, activityTagId: id, taskId: id.optional(), review: review.optional(),
   timeRange: plannedTime, aiReason: text.max(2000).nullable(),
+  workIntent: workIntent.optional().describe("Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work."),
+  confirmedDelayedRest,
 };
 const planItemChange = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("ADD"), item: z.strictObject(scheduledItemInput) }),
-  z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime }),
+  z.strictObject({ kind: z.literal("MOVE"), planItemId: id, timeRange: plannedTime, confirmedDelayedRest }),
   z.strictObject({ kind: z.literal("REMOVE"), planItemId: id, basePlanVersion: version }),
 ]);
 const planItemChangeInput = z.strictObject({ businessDate: date, requestId, change: planItemChange });
@@ -49,6 +54,8 @@ const dayPlanReplanReceipt = z.strictObject({
 const planItemChangeReceipt = z.strictObject({ planId: id, planItemId: id, versionNo: z.int().positive().nullable() });
 const scheduledItem = z.looseObject({
   planItemId: id, kind, activityTag, timeRange, title: text,
+  workIntent: workIntent.optional(),
+  delayedRest: z.looseObject({ delayMinutes: z.int().positive(), restMinutes: z.int().positive() }).optional(),
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
 const savedDisposition = disposition.extend({ notBeforeDate: date.nullable() });
@@ -98,7 +105,9 @@ const scheduleSettings = {
   restMinutes: version,
   researchAdviceEnabled: z.boolean(),
 };
-const effectiveSchedule = z.looseObject({ days: z.array(scheduleDay), ...scheduleSettings });
+const effectiveSchedule = z.looseObject({ days: z.array(scheduleDay), ...scheduleSettings,
+  requireOnTimeRest: z.boolean().optional(),
+});
 
 function scheduleData(value: z.output<typeof effectiveSchedule> | z.output<typeof legacySchedule>) {
   const missingFields = Object.keys(scheduleSettings).filter(field => !Object.hasOwn(value, field));

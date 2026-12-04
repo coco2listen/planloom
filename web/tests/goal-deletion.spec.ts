@@ -200,6 +200,7 @@ test('移出正式计划项后，历史仍阻断任务永久删除并保留 AI �
   const preview = () => data('POST', task + '/deletion-preview');
   const before = await preview();
   const aiReason = '优先执行「' + name + '」。';
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
   await data('POST', plan + '/plan', { items: [{
     kind: 'TASK', taskId, activityTagId, aiReason,
     timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' } },

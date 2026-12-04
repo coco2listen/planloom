@@ -81,6 +81,7 @@ async function planForDeletion(page: Page, service: Parameters<typeof goalTestSe
   const schedule = { baseCurrentVersionId: null, basePendingVersionId: null, basePendingVersion: null,
     effectiveFromDate: businessDate, slots }
   await data('PUT', '/schedule/template', { ...templateFromLegacy(schedule.slots) })
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
   await data('POST', '/days/' + businessDate + '/plan', {
     items: [{ kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: timeRange('09:00', '10:00', businessDate) }],
   }, mcp)

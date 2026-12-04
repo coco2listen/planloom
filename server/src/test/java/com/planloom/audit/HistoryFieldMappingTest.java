@@ -70,6 +70,7 @@ class HistoryFieldMappingTest {
             REVIEW_PASS REVIEW_PASS
             FOCUS_MINUTES INTEGER
             REST_MINUTES INTEGER
+            REQUIRE_ON_TIME_REST BOOLEAN
             RESEARCH_ADVICE_ENABLED BOOLEAN
             """);
     }

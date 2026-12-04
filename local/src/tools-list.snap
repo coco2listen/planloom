@@ -139,6 +139,35 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "workIntent": {
+                        "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                        "type": "string",
+                        "enum": [
+                          "OUTCOME",
+                          "PARTICIPATION"
+                        ]
+                      },
+                      "confirmedDelayedRest": {
+                        "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                        "type": "object",
+                        "properties": {
+                          "delayMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "restMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "delayMinutes",
+                          "restMinutes"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -225,6 +254,27 @@
                     "required": [
                       "start",
                       "end"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "confirmedDelayedRest": {
+                    "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                    "type": "object",
+                    "properties": {
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "restMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "delayMinutes",
+                      "restMinutes"
                     ],
                     "additionalProperties": false
                   }
@@ -411,6 +461,35 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "workIntent": {
+                      "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                      "type": "string",
+                      "enum": [
+                        "OUTCOME",
+                        "PARTICIPATION"
+                      ]
+                    },
+                    "confirmedDelayedRest": {
+                      "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                      "type": "object",
+                      "properties": {
+                        "delayMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "restMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "delayMinutes",
+                        "restMinutes"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -497,6 +576,27 @@
                   "required": [
                     "start",
                     "end"
+                  ],
+                  "additionalProperties": false
+                },
+                "confirmedDelayedRest": {
+                  "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                  "type": "object",
+                  "properties": {
+                    "delayMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "restMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "delayMinutes",
+                    "restMinutes"
                   ],
                   "additionalProperties": false
                 }
@@ -1403,6 +1503,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "workIntent": {
+                "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                "type": "string",
+                "enum": [
+                  "OUTCOME",
+                  "PARTICIPATION"
+                ]
+              },
+              "confirmedDelayedRest": {
+                "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                "type": "object",
+                "properties": {
+                  "delayMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "delayMinutes",
+                  "restMinutes"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -2583,6 +2712,35 @@
                     "type": "null"
                   }
                 ]
+              },
+              "workIntent": {
+                "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                "type": "string",
+                "enum": [
+                  "OUTCOME",
+                  "PARTICIPATION"
+                ]
+              },
+              "confirmedDelayedRest": {
+                "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                "type": "object",
+                "properties": {
+                  "delayMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restMinutes": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "delayMinutes",
+                  "restMinutes"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -3564,6 +3722,35 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "workIntent": {
+                        "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                        "type": "string",
+                        "enum": [
+                          "OUTCOME",
+                          "PARTICIPATION"
+                        ]
+                      },
+                      "confirmedDelayedRest": {
+                        "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                        "type": "object",
+                        "properties": {
+                          "delayMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "restMinutes": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "delayMinutes",
+                          "restMinutes"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -3650,6 +3837,27 @@
                     "required": [
                       "start",
                       "end"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "confirmedDelayedRest": {
+                    "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                    "type": "object",
+                    "properties": {
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "restMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "delayMinutes",
+                      "restMinutes"
                     ],
                     "additionalProperties": false
                   }
@@ -3836,6 +4044,35 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "workIntent": {
+                      "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                      "type": "string",
+                      "enum": [
+                        "OUTCOME",
+                        "PARTICIPATION"
+                      ]
+                    },
+                    "confirmedDelayedRest": {
+                      "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                      "type": "object",
+                      "properties": {
+                        "delayMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "restMinutes": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "delayMinutes",
+                        "restMinutes"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -3922,6 +4159,27 @@
                   "required": [
                     "start",
                     "end"
+                  ],
+                  "additionalProperties": false
+                },
+                "confirmedDelayedRest": {
+                  "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
+                  "type": "object",
+                  "properties": {
+                    "delayMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "restMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "delayMinutes",
+                    "restMinutes"
                   ],
                   "additionalProperties": false
                 }

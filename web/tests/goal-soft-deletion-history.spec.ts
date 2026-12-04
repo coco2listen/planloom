@@ -72,6 +72,7 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
     }, mcp);
     await data('POST', '/drafts/' + draft.draftId + '/publish', { baseDraftVersion: draft.draftVersion });
   } else {
+    await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 });
     await data('POST', dayPath + '/plan', { items }, mcp);
   }
   const initialDay: DayPlanVO = await data('GET', dayPath);

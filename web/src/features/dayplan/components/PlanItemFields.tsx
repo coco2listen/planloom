@@ -87,6 +87,6 @@ export function PlanItemFields({ freeSlot, tags, zone, nextPlanVersion, taskDeta
       <RangeFields start={freeSlot ? formatLocal(freeSlot.startAt, zone) : undefined}
         end={freeSlot ? formatLocal(freeSlot.endAt, zone) : undefined} />
     </div>
-    <p className="muted">保存后生成正式计划第 {nextPlanVersion} 版。强制前置未完成或占用固定时段时无法保存，其他排程冲突会显示在计划项上。</p>
+    <p className="muted">保存后生成正式计划第 {nextPlanVersion} 版。强制前置未完成、占用固定时段或已确认的休息时无法保存，其他排程冲突会显示在计划项上。</p>
   </>;
 }
