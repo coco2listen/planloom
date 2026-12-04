@@ -5,7 +5,7 @@ import { snowflakeIdSchema } from '../../../lib/snowflake-id-validation';
 export const planItemKindSchema = z.enum(['TASK', 'REVIEW', 'LIFE']);
 export const reviewRefSchema = z.object({
   reviewSequenceId: snowflakeIdSchema,
-  round: z.int().min(1).max(5),
+  round: z.int32().positive(),
 });
 
 export const timeRangeSchema = z.object({

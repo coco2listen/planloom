@@ -126,7 +126,7 @@ public interface TaskQueryService {
      * @since 2026-11-21
      */
     record ReviewTaskFacts(PreviewRefVO task, String lockedScope, String completionCriteria,
-        SchedulabilityVO schedulability) {
+        SchedulabilityVO schedulability, SchedulabilityVO learningSchedulability) {
     }
 
     /**

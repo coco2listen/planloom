@@ -23,12 +23,12 @@ codes, status_of = set(pc['enum']), pc.get('x-status', {})
 errors = []
 pending = []
 PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 preview* operation（ticket 49）
-# 外部操作及使用业务读回的条目集合和备注写入。
+# 外部操作及通过业务事实或受保护版本核实的写入。
 WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceRelocation',
                         'updateLaunchMode', 'installIntegrations', 'restartLocalService',
                         'createItemCollection', 'linkTaskItemCollection', 'createCollectionItem',
-                        'updateCollectionItem', 'recordItemProcessing',
-                        'updateTaskNote', 'updateDayNote'}
+                        'updateCollectionItem', 'recordItemProcessing', 'updateTaskNote', 'updateDayNote',
+                        'recordTaskLearningCompletion', 'appendReviewRound', 'endReviewSequence'}
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None

@@ -6744,6 +6744,66 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/learning-completion:
+    put:
+      tags:
+      - repetition
+      operationId: recordTaskLearningCompletion
+      summary: 记录学完的内容
+      description: Save the explicitly authorized content and actual business date for a complete topic or the whole task. An equal fact is returned unchanged, including after cancellation. New facts require an existing, non-cancelled task and a date no later than the current business date. Task completion, execution and review pass are separate operations.
+      x-mcp-tool: record_task_learning_completion
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordTaskLearningCompletionDTO'
+      responses:
+        '200':
+          description: An equal learning fact already exists or was attached to the existing whole-task sequence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '201':
+          description: The learning fact and review sequence were created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [FIELD_LOCKED]
+        '410': [RESOURCE_DELETED]
+        '422': [FIELD_NOT_APPLICABLE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/tasks/{taskId}/item-collections/{collectionId}:
     put:
       tags:
@@ -10610,7 +10670,7 @@ paths:
       - repetition
       operationId: confirmReviewPass
       summary: 确认复习达标
-      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Round 5 ends the sequence. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
+      description: Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.
       security:
       - csrfHeader: []
       parameters:
@@ -10919,13 +10979,133 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/append-round:
+    post:
+      tags:
+      - repetition
+      operationId: appendReviewRound
+      summary: 追加复习轮次
+      description: Web only. Append a round to an active, paused or naturally ended sequence. A naturally ended sequence resumes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppendReviewRoundDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/end:
+    post:
+      tags:
+      - repetition
+      operationId: endReviewSequence
+      summary: 结束复习
+      description: Web only. End an active or paused sequence and keep its existing rounds and passes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/review-sequences/{sequenceId}/intervals:
     patch:
       tags:
       - repetition
       operationId: updateReviewSequenceIntervals
       summary: 调整剩余复习间隔
-      description: Web only; rounds without a valid pass of ACTIVE or PAUSED sequences. Later due dates are recomputed.
+      description: Web only. Adjust rounds without a valid pass in an active or paused sequence. An interval of zero makes the round due on the date learning or the preceding review actually completed.
       security:
       - csrfHeader: []
       parameters:
@@ -11930,8 +12110,8 @@ components:
       required: true
       schema:
         type: integer
+        format: int32
         minimum: 1
-        maximum: 5
   responses:
     ExecutionWriteResult:
       description: Whether the exact execution command committed in this planning space.
@@ -12960,8 +13140,8 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
     DispositionDTO:
       type: object
       required:
@@ -13586,8 +13766,11 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
+        topic:
+          type: string
+          maxLength: 200
         dueDate:
           type: string
           format: date
@@ -13622,13 +13805,16 @@ components:
           description: Snowflake id as a decimal string.
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
         dueDate:
           type: string
           format: date
         sourceTaskName:
           type: string
+        topic:
+          type: string
+          maxLength: 200
         lockedScope:
           type: string
         completionCriteria:
@@ -14143,7 +14329,7 @@ components:
           $ref: '#/components/schemas/PlanItemKind'
         title:
           type: string
-          description: Task name for TASK and REVIEW. For LIFE, the activity tag name stored when the item was created, regenerated, or assigned a new activity tag. Previously stored titles are retained.
+          description: Task name for TASK, and task name with the topic when applicable for REVIEW. LIFE uses the activity tag name stored when the item was created, regenerated, or assigned a new activity tag.
         task:
           $ref: '#/components/schemas/TaskRefVO'
         activityTag:
@@ -15272,6 +15458,8 @@ components:
       - PAUSE
       - RESUME
       - ADJUST_INTERVALS
+      - APPEND_ROUND
+      - END
       description: Executed by repetition operations (ticket 50).
     TaskExecutionEntryKind:
       type: string
@@ -17241,11 +17429,11 @@ components:
       properties:
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
         intervalDays:
           type: integer
-          minimum: 1
+          minimum: 0
         dueDate:
           type:
           - string
@@ -17268,9 +17456,50 @@ components:
           - string
           - 'null'
           format: date-time
+    RecordTaskLearningCompletionDTO:
+      type: object
+      additionalProperties: false
+      required: [businessDate, content]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          pattern: '\S'
+    LearningCompletionVO:
+      type: object
+      required: [content]
+      properties:
+        topic:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+          maxLength: 4000
+    AppendReviewRoundDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, days]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        days:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
     ReviewSequenceVO:
       type: object
-      description: Read-only review sequence for task-detail; derived values follow 06. Ticket 50 reuses and may extend it for its actions.
+      description: Review sequence for the whole task or a completed topic. The first interval is relative to the actual learning date or the legacy task completion date. An already confirmed legacy first round retains its original due date. Later rounds follow the last actual pass.
       required:
       - reviewSequenceId
       - version
@@ -17293,12 +17522,13 @@ components:
         baseBusinessDate:
           type: string
           format: date
+        learningCompletion:
+          $ref: '#/components/schemas/LearningCompletionVO'
         rounds:
           type: array
           items:
             $ref: '#/components/schemas/ReviewRoundStateVO'
           minItems: 5
-          maxItems: 5
         voidedAt:
           type:
           - string
@@ -17408,7 +17638,6 @@ components:
           - integer
           - 'null'
           minimum: 1
-          maximum: 5
         reviewPassConfirmedAt:
           type:
           - string
@@ -20635,8 +20864,8 @@ components:
           $ref: '#/components/schemas/PreviewRefVO'
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
         dueDate:
           type: string
           format: date
@@ -20647,9 +20876,12 @@ components:
           minimum: 1
         intervalDays:
           type: integer
-          minimum: 1
+          minimum: 0
         reviewSchedulable:
           $ref: '#/components/schemas/SchedulabilityVO'
+        topic:
+          type: string
+          maxLength: 200
         lockedScope:
           type:
           - string
@@ -20724,11 +20956,12 @@ components:
       properties:
         round:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
         days:
           type: integer
-          minimum: 1
+          minimum: 0
+          maximum: 2147483647
     UpdateReviewIntervalsDTO:
       type: object
       description: Only rounds without a valid pass.
@@ -21328,12 +21561,15 @@ components:
       - PAUSE_REVIEW_SEQUENCE
       - RESUME_REVIEW_SEQUENCE
       - UPDATE_REVIEW_SEQUENCE_INTERVALS
+      - RECORD_TASK_LEARNING_COMPLETION
+      - APPEND_REVIEW_ROUND
+      - END_REVIEW_SEQUENCE
       - UPDATE_REPETITION_SETTINGS
       - START_SETUP
       - RESUME_SETUP
     HistoryField:
       type: string
-      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, ROUND_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
       enum:
       - NAME
       - DESCRIPTION
@@ -21385,6 +21621,10 @@ components:
       - ROUND_3_DAYS
       - ROUND_4_DAYS
       - ROUND_5_DAYS
+      - ROUND_DAYS
+      - LEARNING_TOPIC
+      - LEARNING_CONTENT
+      - REVIEW_ROUND_COUNT
       - REVIEW_PASS
       - FOCUS_MINUTES
       - REST_MINUTES
@@ -21402,6 +21642,11 @@ components:
           $ref: '#/components/schemas/PreviewRefVO'
         field:
           $ref: '#/components/schemas/HistoryField'
+        round:
+          type: integer
+          format: int32
+          minimum: 6
+          description: Present when field is ROUND_DAYS, identifying the interval for round 6 or later.
         oldValue:
           anyOf:
           - $ref: '#/components/schemas/FieldValue'
@@ -21616,8 +21861,8 @@ components:
       properties:
         roundNo:
           type: integer
+          format: int32
           minimum: 1
-          maximum: 5
         completionBusinessDate:
           type: string
           format: date

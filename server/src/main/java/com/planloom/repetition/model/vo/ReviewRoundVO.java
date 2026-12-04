@@ -3,7 +3,6 @@ package com.planloom.repetition.model.vo;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.enums.TimeRange;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,9 +18,10 @@ import java.util.List;
  */
 public record ReviewRoundVO(
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String reviewSequenceId,
-    @Min(1) @Max(5) int round,
+    @Min(1) int round,
     @NotNull LocalDate dueDate,
     @NotNull String sourceTaskName,
+    String topic,
     @NotNull String lockedScope,
     @NotNull String completionCriteria,
     @JsonInclude(JsonInclude.Include.ALWAYS) Instant passedAt,

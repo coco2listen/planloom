@@ -132,7 +132,7 @@ function seedPasses(database: string, taskId: string, sequenceId: string, dates:
   }
 }
 
-test('已达标轮次拒绝改间隔且整笔回滚，已结束序列只读', async ({ page, service }) => {
+test('已达标轮次拒绝改间隔且整笔回滚，已结束轮次保留历史', async ({ page, service }) => {
   await service.setClock('2026-11-19T04:00:00Z');
   const { taskId, sequenceId, sequence, detail, post, patch } = await reviewFixture(page, service);
   const db = (await service.readWorkspace()).database.path;

@@ -69,7 +69,8 @@ public interface ReviewRoundQueryService {
      * @since 2026-11-21
      */
     record PlanningRoundFacts(ReviewRefVO reference, long taskId, boolean currentAndDue, boolean activeCurrent,
-        SchedulabilityVO schedulability, ReviewRoundStateVO state, ReviewTaskFacts task) {
+        SchedulabilityVO schedulability, ReviewRoundStateVO state, ReviewTaskFacts task, String topic,
+        String scope, String completionCriteria) {
     }
 
     /**

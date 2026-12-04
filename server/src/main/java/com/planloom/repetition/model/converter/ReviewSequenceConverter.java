@@ -3,6 +3,7 @@ package com.planloom.repetition.model.converter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
+import com.planloom.repetition.model.vo.LearningCompletionVO;
 import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import java.time.Instant;
@@ -35,12 +36,15 @@ public final class ReviewSequenceConverter {
     public static ReviewSequenceVO view(ReviewSequence row, LocalDate today, List<ReviewPass> facts, boolean web) {
         Instant voidedAt = row.status() == ReviewSequenceStatus.VOIDED ? Instant.ofEpochMilli(row.updatedAt()) : null;
         List<String> actions = web ? switch (row.status()) {
-            case ACTIVE -> List.of("PAUSE", "ADJUST_INTERVALS");
-            case PAUSED -> List.of("RESUME", "ADJUST_INTERVALS");
-            case ENDED, VOIDED -> List.of();
+            case ACTIVE -> List.of("PAUSE", "ADJUST_INTERVALS", "APPEND_ROUND", "END");
+            case PAUSED -> List.of("RESUME", "ADJUST_INTERVALS", "APPEND_ROUND", "END");
+            case ENDED -> row.manuallyEnded() ? List.of() : List.of("APPEND_ROUND");
+            case VOIDED -> List.of();
         } : List.of();
-        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.baseBusinessDate(),
-            rounds(row, today, facts), voidedAt, actions);
+        LearningCompletionVO learning = row.learningContent() == null ? null
+            : new LearningCompletionVO(row.learningTopic(), row.learningContent());
+        return new ReviewSequenceVO(Long.toString(row.id()), row.version(), row.status(), row.reviewBaseDate(),
+            learning, rounds(row, today, facts), voidedAt, actions);
     }
 
     /**
@@ -49,15 +53,16 @@ public final class ReviewSequenceConverter {
      * @param row 复习序列
      * @param today 用于计算逾期的业务日期
      * @param facts 此序列有效的达标记录
-     * @return 按轮排列的五条状态
+     * @return 按轮排列的状态
      */
     public static List<ReviewRoundStateVO> rounds(ReviewSequence row, LocalDate today, List<ReviewPass> facts) {
         Map<Integer, ReviewPass> byRound = facts.stream()
             .collect(Collectors.toMap(ReviewPass::getRoundNo, Function.identity()));
-        List<Integer> intervals = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
-            row.intervalDays4(), row.intervalDays5());
+        List<Integer> intervals = row.intervals();
         List<ReviewRoundStateVO> rounds = new ArrayList<>(intervals.size());
-        LocalDate baseline = row.baseBusinessDate();
+        // 已确认的旧首轮仍按原基准显示。追记实际学习日会调整尚未确认的首轮。
+        LocalDate baseline = byRound.containsKey(1) && row.baseBusinessDate() != null
+            ? row.baseBusinessDate() : row.reviewBaseDate();
         for (int index = 0; index < intervals.size(); index++) {
             int round = index + 1;
             int days = intervals.get(index);

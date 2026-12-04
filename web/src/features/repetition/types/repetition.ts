@@ -17,6 +17,7 @@ export interface DueReviewRoundVO {
   overdueDays: number | null;
   intervalDays: number;
   reviewSchedulable: TaskDetail['schedulability'];
+  topic?: string;
   lockedScope: string | null;
   completionCriteria: string | null;
 }
@@ -26,13 +27,14 @@ export interface DueReviewRoundListVO {
   total: number;
 }
 
-export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS';
+export type ReviewSequenceAction = 'PAUSE' | 'RESUME' | 'ADJUST_INTERVALS' | 'APPEND_ROUND' | 'END';
 
 export interface ReviewSequence {
   reviewSequenceId: string;
   version: number;
   status: 'ACTIVE' | 'PAUSED' | 'ENDED' | 'VOIDED';
   baseBusinessDate: string;
+  learningCompletion?: { topic?: string; content: string };
   voidedAt: string | null;
   allowedActions: ReviewSequenceAction[];
   rounds: {

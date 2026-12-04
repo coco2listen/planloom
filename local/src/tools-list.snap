@@ -59,8 +59,8 @@
                           },
                           "round": {
                             "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
+                            "exclusiveMinimum": 0,
+                            "maximum": 2147483647
                           }
                         },
                         "required": [
@@ -381,8 +381,8 @@
                         },
                         "round": {
                           "type": "integer",
-                          "minimum": 1,
-                          "maximum": 5
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
                         }
                       },
                       "required": [
@@ -1423,8 +1423,8 @@
                   },
                   "round": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -2632,8 +2632,8 @@
                   },
                   "round": {
                     "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -3690,8 +3690,8 @@
                           },
                           "round": {
                             "type": "integer",
-                            "minimum": 1,
-                            "maximum": 5
+                            "exclusiveMinimum": 0,
+                            "maximum": 2147483647
                           }
                         },
                         "required": [
@@ -4012,8 +4012,8 @@
                         },
                         "round": {
                           "type": "integer",
-                          "minimum": 1,
-                          "maximum": 5
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
                         }
                       },
                       "required": [
@@ -4319,6 +4319,46 @@
         "itemId",
         "taskId",
         "businessDate"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "record_task_learning_completion",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$",
+          "description": "Object ID as a decimal string."
+        },
+        "businessDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Actual business date the user finished learning this scope."
+        },
+        "topic": {
+          "description": "Completed topic name. Omit only when the whole task was learned.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "\\S"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "\\S",
+          "description": "What the user explicitly reported learning."
+        }
+      },
+      "required": [
+        "taskId",
+        "businessDate",
+        "content"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false

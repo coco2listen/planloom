@@ -1,6 +1,8 @@
 package com.planloom.repetition.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.WriteReceipt;
@@ -14,6 +16,8 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
 import com.planloom.repetition.model.converter.ReviewSequenceConverter;
+import com.planloom.repetition.model.dto.AppendReviewRoundDTO;
+import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.ReviewIntervalDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
 import com.planloom.repetition.model.entity.ReviewPass;
@@ -22,6 +26,10 @@ import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewSequenceService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.mapper.TaskMapper;
+import com.planloom.task.model.entity.Task;
+import com.planloom.task.model.enums.TaskStatus;
+import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +37,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -50,12 +59,78 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
     private static final String SEQUENCE = "REVIEW_SEQUENCE";
     /** 调整间隔的 operationId。 */
     private static final String UPDATE = "updateReviewSequenceIntervals";
+    /** 同一任务的主题按去除 Unicode 首尾空白后的名称辨识。 */
+    private static final Pattern TOPIC_EDGE_SPACE = Pattern.compile("(?U)^\\s+|\\s+$");
 
     private final ReviewSequenceMapper sequences;
     private final ReviewPassMapper passes;
     private final AuditService audit;
     private final BusinessDayService days;
     private final Clock clock;
+    private final TaskMapper tasks;
+    private final TaskCompletionParticipant completion;
+    private final IdentifierGenerator ids;
+
+    @Override
+    public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request, boolean mcp) {
+        Task task = tasks.selectActiveById(taskId);
+        if (task == null) {
+            if (tasks.wasDeleted(taskId)) {
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已删除");
+            }
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        Instant now = clock.instant();
+        LocalDate today = days.currentDate(now);
+        String topic = request.topic() == null ? null : TOPIC_EDGE_SPACE.matcher(request.topic()).replaceAll("");
+        QueryWrapper<ReviewSequence> scope = Wrappers.<ReviewSequence>query().eq("task_id", taskId);
+        if (topic == null) {
+            scope.isNull("learning_topic");
+        } else {
+            scope.eq("learning_topic", topic);
+        }
+        ReviewSequence existing = sequences.selectOne(scope.ne("status", ReviewSequenceStatus.VOIDED.name())
+            .orderByDesc("learning_content IS NOT NULL", "created_at", "id").last("LIMIT 1"));
+        List<ReviewPass> facts = existing == null ? List.of() : validPasses(existing.id());
+        if (existing != null && request.content().equals(existing.learningContent())
+            && request.businessDate().equals(existing.reviewBaseDate())) {
+            return new LearningRecord(ReviewSequenceConverter.view(existing, today, facts, !mcp), false);
+        }
+        if (request.businessDate().isAfter(today) || task.status() == TaskStatus.CANCELLED) {
+            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
+                "已取消任务或未来业务日不能记录学习完成");
+        }
+        if (existing != null && existing.learningContent() != null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "该学习范围已有完成记录",
+                problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
+        }
+        if (facts.stream()
+            .anyMatch(pass -> LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
+            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
+                "学习完成日期晚于已有复习完成日期");
+        }
+        boolean created = existing == null;
+        long operation = audit.operation("recordTaskLearningCompletion", mcp, now);
+        long id = created ? ids.nextId(taskId).longValue() : existing.id();
+        long version = created ? 0 : existing.version() + 1;
+        if (created) {
+            sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, null, request.businessDate(),
+                ReviewSequence.encodeIntervals(completion.currentIntervals()), topic, request.content(), false,
+                version, now.toEpochMilli(), now.toEpochMilli()));
+        } else {
+            sequences.update(update(id, version, now).set("learning_business_date", request.businessDate().toString())
+                .set("learning_content", request.content()));
+        }
+        if (created || !existing.reviewBaseDate().equals(request.businessDate())) {
+            audit.revision(operation, SEQUENCE, id, version, "baseBusinessDate",
+                created ? null : existing.reviewBaseDate(), request.businessDate());
+        }
+        if (topic != null) {
+            audit.revision(operation, SEQUENCE, id, version, "learningTopic", null, topic);
+        }
+        audit.revision(operation, SEQUENCE, id, version, "learningContent", null, request.content());
+        return new LearningRecord(ReviewSequenceConverter.view(requireSequence(id), today, facts, !mcp), created);
+    }
 
     @Override
     public ReviewSequenceVO pause(long id, String key, VersionedActionDTO request) {
@@ -76,8 +151,8 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE, false, request, id);
         return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
             ReviewSequence row = requireSequence(id);
-            List<Integer> previous = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
-                row.intervalDays4(), row.intervalDays5());
+            List<Integer> previous = row.intervals();
+            validateRoundNumbers(request, previous.size());
             if (row.version() != request.baseVersion()) {
                 List<VersionConflictField> conflicts = new ArrayList<>();
                 for (ReviewIntervalDTO interval : request.intervals()) {
@@ -115,19 +190,73 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
             long operation = receipt.operation(now);
             if (!changes.isEmpty()) {
                 long version = row.version() + 1;
-                UpdateWrapper<ReviewSequence> update = update(id, version, now);
+                List<Integer> updated = new ArrayList<>(previous);
                 for (ReviewIntervalDTO change : changes) {
                     int round = change.round();
-                    update.set("interval_days_" + round, change.days());
+                    updated.set(round - 1, change.days());
                     audit.revision(operation, SEQUENCE, id, version, intervalField(round),
                         previous.get(round - 1), change.days());
                 }
-                sequences.update(update);
+                sequences
+                    .update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
             }
             ReviewSequence saved = changes.isEmpty() ? row : requireSequence(id);
             return receipt.saveAndRead(HttpStatus.OK.value(), SEQUENCE, id, operation, now,
                 () -> ReviewSequenceConverter.view(saved, today, facts, true));
         }).body();
+    }
+
+    @Override
+    public ReviewSequenceVO appendRound(long id, AppendReviewRoundDTO request) {
+        ReviewSequence row = requireSequence(id);
+        checkVersion(row, request.baseVersion());
+        if (row.status() == ReviewSequenceStatus.VOIDED || row.manuallyEnded()) {
+            throw invalidTransition(row.status());
+        }
+        Instant now = clock.instant();
+        long operation = audit.operation("appendReviewRound", false, now);
+        long version = row.version() + 1;
+        List<Integer> intervals = new ArrayList<>(row.intervals());
+        intervals.add(request.days());
+        ReviewSequenceStatus status = row.status() == ReviewSequenceStatus.ENDED
+            ? ReviewSequenceStatus.ACTIVE : row.status();
+        sequences.update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(intervals))
+            .set("status", status.name()));
+        audit.revision(operation, SEQUENCE, id, version, intervalField(intervals.size()), null, request.days());
+        audit.revision(operation, SEQUENCE, id, version, "reviewRoundCount", intervals.size() - 1, intervals.size());
+        if (row.status() != status) {
+            audit.revision(operation, SEQUENCE, id, version, "status", row.status(), status);
+        }
+        return sequenceView(id, days.currentDate(now));
+    }
+
+    @Override
+    public ReviewSequenceVO end(long id, VersionedActionDTO request) {
+        ReviewSequence row = requireSequence(id);
+        checkVersion(row, request.baseVersion());
+        if (row.status() != ReviewSequenceStatus.ACTIVE && row.status() != ReviewSequenceStatus.PAUSED) {
+            throw invalidTransition(row.status());
+        }
+        Instant now = clock.instant();
+        long operation = audit.operation("endReviewSequence", false, now);
+        long version = row.version() + 1;
+        sequences.update(update(id, version, now).set("status", ReviewSequenceStatus.ENDED.name())
+            .set("manually_ended", true));
+        audit.revision(operation, SEQUENCE, id, version, "status", row.status(), ReviewSequenceStatus.ENDED);
+        return sequenceView(id, days.currentDate(now));
+    }
+
+    private static void checkVersion(ReviewSequence sequence, long version) {
+        if (sequence.version() != version) {
+            throw versionConflict(sequence, List.of());
+        }
+    }
+
+    private static void validateRoundNumbers(UpdateReviewIntervalsDTO request, int lastRound) {
+        if (request.intervals().stream().anyMatch(interval -> interval.round() > lastRound)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "复习轮次不存在",
+                problem -> problem.setFieldErrors(List.of(new FieldError("intervals", "只能调整序列已有轮次"))));
+        }
     }
 
     private ReviewSequenceVO transition(long id, String key, VersionedActionDTO request, String action,
@@ -137,9 +266,7 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         WriteReceipt receipt = new WriteReceipt(audit, key, action, false, request, id);
         return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
             ReviewSequence row = requireSequence(id);
-            if (row.version() != request.baseVersion()) {
-                throw versionConflict(row, List.of());
-            }
+            checkVersion(row, request.baseVersion());
             if (row.status() != expected) {
                 throw invalidTransition(row.status());
             }

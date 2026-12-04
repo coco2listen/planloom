@@ -4,8 +4,8 @@ import { request } from '../../../lib/http';
 import type { ReviewSequence } from '../types/repetition';
 
 const intervalSchema = z.object({
-  round: z.int().min(1).max(5),
-  days: z.int().min(1).max(2_147_483_647),
+  round: z.int32().positive(),
+  days: z.int32().nonnegative(),
 });
 
 const updateIntervalsSchema = z.object({
@@ -25,6 +25,16 @@ export function transitionReviewSequence(id: string, action: 'pause' | 'resume',
   return request<ReviewSequence>(`/api/review-sequences/${id}/${action}`, {
     method: 'POST', json: { baseVersion }, headers,
   });
+}
+
+export function appendReviewRound(id: string, baseVersion: number, days: number) {
+  const json = z.object({ baseVersion: z.int().nonnegative(), days: z.int32().nonnegative() }).parse({ baseVersion, days });
+  return request<ReviewSequence>(`/api/review-sequences/${id}/append-round`, { method: 'POST', json });
+}
+
+export function endReviewSequence(id: string, baseVersion: number) {
+  const json = z.object({ baseVersion: z.int().nonnegative() }).parse({ baseVersion });
+  return request<ReviewSequence>(`/api/review-sequences/${id}/end`, { method: 'POST', json });
 }
 
 const passCarrierSchema = z.union([

@@ -8,6 +8,7 @@ import com.planloom.dayplan.model.enums.PlanWorkIntent;
 import com.planloom.dayplan.model.vo.DelayedRestVO;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
@@ -29,10 +30,21 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
         String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review,
-        PlanWorkIntent workIntent, DelayedRestVO delayedRest) {
+        PlanWorkIntent workIntent, DelayedRestVO delayedRest, LocalDate reviewDueDate) {
         public Item withWorkArrangement(PlanWorkIntent intent, DelayedRestVO rest) {
             return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
-                intent, rest);
+                intent, rest, reviewDueDate);
+        }
+
+        /**
+         * 比对计划变更时排除单独保存的复习到期日。
+         *
+         * @return 仅含计划安排及工作投入字段的快照
+         */
+        public Item plannedContent() {
+            return reviewDueDate == null ? this
+                : new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                    workIntent, delayedRest, null);
         }
     }
 
@@ -44,13 +56,13 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      */
     public record ItemSnapshot(long versionId, long planItemId, long activityTagId, long startAt, long endAt,
         String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound,
-        PlanWorkIntent workIntent, Integer restDelayMinutes, Integer delayedRestMinutes) {
+        PlanWorkIntent workIntent, Integer restDelayMinutes, Integer delayedRestMinutes, String reviewDueDate) {
         public Item item() {
             ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
             DelayedRestVO rest =
                 restDelayMinutes == null ? null : new DelayedRestVO(restDelayMinutes, delayedRestMinutes);
             return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
-                workIntent, rest);
+                workIntent, rest, reviewDueDate == null ? null : LocalDate.parse(reviewDueDate));
         }
     }
 

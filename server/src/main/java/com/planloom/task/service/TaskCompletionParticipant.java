@@ -32,6 +32,14 @@ public interface TaskCompletionParticipant {
     public long open(long taskId, long operation, LocalDate date, Instant now, List<Integer> intervals);
 
     /**
+     * 判断任务是否已有独立于正式完成操作的整项学习事实。
+     *
+     * @param taskId 原任务标识
+     * @return 已有整项学习事实
+     */
+    public boolean hasWholeLearningCompletion(long taskId);
+
+    /**
      * 在调用方写事务内作废本次完成所开启的序列。
      *
      * @param sequenceId 待作废序列

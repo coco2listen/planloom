@@ -12,7 +12,7 @@ export { statsResponse as stats };
 
 const count = version;
 const positive = z.int().positive();
-const round = positive.max(5);
+const round = z.int32().positive();
 const flag = z.boolean();
 const ownerType = z.enum(["PLAN_ITEM", "UNPLANNED_ACTIVITY"]);
 const segment = z.looseObject({
@@ -47,7 +47,7 @@ export const review = z.looseObject({
 export const dueRounds = z.looseObject({
   items: z.array(z.looseObject({
     reviewSequenceId: id, task: reference, round, dueDate: date, overdueDays: positive.nullable(),
-    intervalDays: positive,
+    intervalDays: count, topic: text.optional(),
     reviewSchedulable: z.looseObject({
       result: z.enum(["SCHEDULABLE", "REVIEW_SCHEDULABLE", "NOT_PARTICIPATING", "NOT_SCHEDULABLE"]),
       reasons: z.array(text),
@@ -70,7 +70,10 @@ export const history = z.looseObject({
   items: z.array(z.looseObject({
     operationId: id, occurredAt: timestamp, channel, clientLabel: text.nullable(),
     operationType: text, subject: reference,
-    changes: z.array(z.looseObject({ subject: reference, field: text, oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag })),
+    changes: z.array(z.looseObject({
+      subject: reference, field: text, round: z.int32().min(6).optional(),
+      oldValue: fieldValue, newValue: fieldValue, contentDeleted: flag,
+    })),
     viaPendingChange: z.looseObject({
       pendingChangeId: id, changeType: text, proposedAt: timestamp,
       proposedChannel: channel, proposedClientLabel: text.nullable(),
@@ -91,7 +94,7 @@ export function registerReadContextTools(server: McpServer) {
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });
   registerReadTool(server, "list_due_review_rounds", {
-    description: "List active sequences' current rounds due by date, including locked scope, completion criteria and schedulability.",
+    description: "List active sequences' current rounds due by date, including completed topic when present, review scope, completion criteria and schedulability.",
     inputSchema: z.strictObject({ date }),
     request: args => ({ path: queryPath("/api/review-rounds/due", args), responses: { 200: dueRounds } }),
   });
