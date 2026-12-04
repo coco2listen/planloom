@@ -283,13 +283,8 @@ test('真实计时和关联活动派生父子开始状态，详情仅返回最�
     read<import('../src/features/execution/types/execution').UnplannedActivityVO>(
       'POST', '/days/' + businessDate + '/unplanned-activities',
       { name: '实际投入', activityTagId, taskId, timeRange: range(businessDate, from, to) })
-  for (const [index, businessDate] of ['10', '11', '12', '13', '14', '15', '16', '17', '18'].entries()) {
-    const record = await activity('2026-11-' + businessDate, '10:00', '10:10', parent)
-    if (index === 0) {
-      await read('PATCH', '/unplanned-activities/' + record.unplannedActivityId, {
-        baseVersion: record.version, estimatedProgress: 40,
-      })
-    }
+  for (const businessDate of ['10', '11', '12', '13', '14', '15', '16', '17', '18']) {
+    await activity('2026-11-' + businessDate, '10:00', '10:10', parent)
   }
   await activity('2026-11-18', '10:20', '10:30', parent)
   const childActivity = await activity('2026-11-15', '11:00', '11:40', child)

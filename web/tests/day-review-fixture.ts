@@ -132,15 +132,16 @@ export function seedConfirmableReviewActivity(database: string) {
   }
 }
 
-export function recordedReviewConfirmation(database: string, date: string) {
-  const db = new DatabaseSync(database, { readOnly: true });
+export function seedHistoricalReviewConfirmation(database: string, date: string) {
+  const db = new DatabaseSync(database);
   try {
-    return db.prepare(`SELECT confirmation.business_date AS businessDate,
-      operation.operation_type AS operationType, operation.channel,
-      confirmation.confirmed_at = operation.occurred_at AS timeMatches
-      FROM day_review_confirmation AS confirmation
-      JOIN operation_record AS operation ON operation.id = confirmation.operation_id
-      WHERE confirmation.business_date = ?`).all(date);
+    db.exec('PRAGMA foreign_keys = ON; BEGIN IMMEDIATE;');
+    const confirmedAt = at(date, '21:00');
+    const operationId = db.prepare(`INSERT INTO operation_record (channel, operation_type, occurred_at)
+      VALUES ('WEB', 'confirmDayReview', ?)`).run(confirmedAt).lastInsertRowid;
+    db.prepare(`INSERT INTO day_review_confirmation (business_date, confirmed_at, operation_id)
+      VALUES (?, ?, ?)`).run(date, confirmedAt, operationId);
+    db.exec('COMMIT;');
   } finally {
     db.close();
   }

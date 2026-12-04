@@ -158,7 +158,7 @@ public class ExecutionController {
      */
     @Operation(
         summary = "修改计划外活动（Web）",
-        description = "Name, tag, linked task, review marking and execution feedback. Disposition requires a "
+        description = "Name, tag, linked task, review marking, note and disposition. Disposition requires a "
             + "linked task; unlinking the task while a valid disposition exists is rejected. "
             + "Reassigning a running activity to a different ordinary task, or removing its review marking "
             + "while it runs, requires all of that task’s direct predecessors to be completed. "

@@ -113,7 +113,6 @@ import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -652,10 +651,6 @@ public class ExecutionServiceImpl implements ExecutionService {
             review = reviewKey(request.review().orElse(null));
             changes.add(new Change(REVIEW_FIELD, reviewValue(previousReview), reviewValue(review)));
         }
-        List<Change> feedbackChanges = executionChanges(record.getEstimatedProgress(),
-            record.getExecutionPosition(), record.getIssue(),
-            request.estimatedProgress(), request.executionPosition(), request.issue());
-        changes.addAll(feedbackChanges);
         String note = record.getNote();
         if (request.name() != null) {
             name = activityName(request.name());
@@ -689,9 +684,6 @@ public class ExecutionServiceImpl implements ExecutionService {
             record.setActivityTagId(tag);
             record.setTaskId(taskId);
             setActivityReview(record, review);
-            record.setEstimatedProgress(request.estimatedProgress().orElse(record.getEstimatedProgress()));
-            record.setExecutionPosition(request.executionPosition().orElse(record.getExecutionPosition()));
-            record.setIssue(request.issue().orElse(record.getIssue()));
             record.setNote(note);
             record.setUpdatedAt(now.toEpochMilli());
             requireUpdated(record.getVersion(), activities.updateById(record));
@@ -706,9 +698,7 @@ public class ExecutionServiceImpl implements ExecutionService {
         }
         boolean identity = request.name() != null || request.activityTagId() != null || request.taskId().isPresent();
         boolean review = request.review().isPresent() || request.disposition().isPresent();
-        boolean feedback = request.estimatedProgress().isPresent() || request.executionPosition().isPresent()
-            || request.issue().isPresent();
-        if (identity || review || feedback) {
+        if (identity || review) {
             throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "作息卡只支持修改备注");
         }
     }
@@ -791,22 +781,18 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private long changePlanItemExecution(long id, UpdatePlanItemExecutionDTO request, long operation, Instant now) {
         CurrentItem item = currentItem(id);
-        boolean executionFeedback = request.estimatedProgress().isPresent()
-            || request.executionPosition().isPresent() || request.issue().isPresent()
-            || request.disposition().isPresent();
-        if (executionFeedback && item.kind() == PlanItemKind.LIFE) {
+        boolean dispositionSubmitted = request.disposition().isPresent();
+        if (dispositionSubmitted && item.kind() == PlanItemKind.LIFE) {
             throw BusinessException.legacyUnprocessableContent(FIELD_NOT_APPLICABLE, "该计划项不支持此执行字段");
         }
-        if (executionFeedback) {
+        if (dispositionSubmitted) {
             ensureOpen(item.date(), days.currentDate(now));
         }
-        if (!request.note().isPresent() && !executionFeedback) {
+        if (!request.note().isPresent() && !dispositionSubmitted) {
             throw invalid("note", "至少提交一个可修改字段");
         }
         PlanItemExecution record = execution(id, now);
-        List<Change> changes = executionChanges(record.getEstimatedProgress(),
-            record.getExecutionPosition(), record.getIssue(),
-            request.estimatedProgress(), request.executionPosition(), request.issue());
+        List<Change> changes = new ArrayList<>();
         Disposition active = request.disposition().isPresent() ? activeDisposition(PLAN_ITEM_ID_COLUMN, id) : null;
         Change dispositionChange = null;
         if (request.disposition().isPresent()) {
@@ -823,9 +809,6 @@ public class ExecutionServiceImpl implements ExecutionService {
                 saveDisposition(active, (DispositionVO)dispositionChange.after(), id, null, item.date(), now);
             }
             record.setNote(request.note().orElse(record.getNote()));
-            record.setEstimatedProgress(request.estimatedProgress().orElse(record.getEstimatedProgress()));
-            record.setExecutionPosition(request.executionPosition().orElse(record.getExecutionPosition()));
-            record.setIssue(request.issue().orElse(record.getIssue()));
             record.setUpdatedAt(now.toEpochMilli());
             requireUpdated(record.getVersion(), executions.updateById(record));
             revise(operation, PLAN_EXECUTION, id, record.getVersion(), changes);
@@ -1038,21 +1021,6 @@ public class ExecutionServiceImpl implements ExecutionService {
             throw missing(replay || audit.deleted(FEEDBACK, id), "找不到快捷反馈");
         }
         return record;
-    }
-
-    private static List<Change> executionChanges(Integer currentProgress, String currentPosition, String currentIssue,
-        JsonNullable<Integer> progress, JsonNullable<String> position, JsonNullable<String> issue) {
-        List<Change> changes = new ArrayList<>();
-        if (progress.isPresent()) {
-            changes.add(new Change("estimatedProgress", currentProgress, progress.orElse(null)));
-        }
-        if (position.isPresent()) {
-            changes.add(new Change("executionPosition", currentPosition, position.orElse(null)));
-        }
-        if (issue.isPresent()) {
-            changes.add(new Change("issue", currentIssue, issue.orElse(null)));
-        }
-        return changes;
     }
 
     private static ReviewRoundKey reviewKey(ReviewRefDTO input) {

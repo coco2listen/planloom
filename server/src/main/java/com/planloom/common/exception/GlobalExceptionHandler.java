@@ -253,10 +253,8 @@ public class GlobalExceptionHandler {
             problem.setGraphViolation(new GraphViolation(relation, GraphViolation.Kind.CYCLE, List.of()));
             return problem;
         }
-        for (ProblemCode code : List.of(ProblemCode.PLAN_ALREADY_PUBLISHED, ProblemCode.DAY_REVIEW_ALREADY_CONFIRMED)) {
-            if (message.endsWith("(" + code.name() + ")")) {
-                return conflict(code);
-            }
+        if (message.endsWith("(" + ProblemCode.PLAN_ALREADY_PUBLISHED.name() + ")")) {
+            return conflict(ProblemCode.PLAN_ALREADY_PUBLISHED);
         }
         return null;
     }

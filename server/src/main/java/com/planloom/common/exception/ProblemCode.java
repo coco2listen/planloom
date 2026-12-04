@@ -77,8 +77,6 @@ public enum ProblemCode {
     QUICK_FEEDBACK_EXISTS,
     /** 快速反馈不能与请求中的其他操作同时提交。 */
     QUICK_FEEDBACK_EXCLUSIVE,
-    /** 该业务日期的复盘已经确认。 */
-    DAY_REVIEW_ALREADY_CONFIRMED,
     /** 任务在本次操作的读取依据之后已发生变化。 */
     TASK_CHANGED,
     /** 指定业务日期尚未开放所请求的操作。 */

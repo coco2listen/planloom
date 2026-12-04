@@ -257,7 +257,6 @@ class ExecutionContractTest {
         String segment = SEGMENT + ended.path("segmentId").asString();
 
         List<Object> observed = new ArrayList<>();
-        observed.add(confirmReviews(List.of(DAY, actualDay, unrelated)));
         observed.add(List.of(reviewState(DAY), reviewState(actualDay), reviewState(unrelated)));
         clockAt(actualDate + "T10:31:00Z");
         long version = ended.path("version").asLong();
@@ -287,18 +286,14 @@ class ExecutionContractTest {
 
         assertThat(json.readTree(json.writeValueAsString(observed))).isEqualTo(json.readTree("""
             [
-              [201,201,201],
-              [["%1$sT10:30:00Z",false,"-",0],["%1$sT10:30:00Z",false,"-",%2$d],
-               ["%1$sT10:30:00Z",false,"-",0]],
+              [[0,0],[%2$d,1],[0,0]],
               [200,"SUCCESS"],
-              [["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],
-               ["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],["%1$sT10:30:00Z",false,"-",0]],
-              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],
-              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:32:00Z",0],
-              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:33:00Z",0],
-              [200,"SUCCESS"],["%1$sT10:30:00Z",true,"%1$sT10:34:00Z",0],
-              200,[["%1$sT10:30:00Z",true,"%1$sT10:35:00Z",0],
-                   ["%1$sT10:30:00Z",true,"%1$sT10:31:00Z",0],["%1$sT10:30:00Z",false,"-",0]],
+              [[0,0],[0,0],[0,0]],
+              [200,"SUCCESS"],[0,0],
+              [200,"SUCCESS"],[0,0],
+              [200,"SUCCESS"],[0,0],
+              [200,"SUCCESS"],[0,0],
+              200,[[0,0],[0,0],[0,0]],
               ["2026-11-19 DELETE_EXECUTION_SEGMENT","2026-11-19 DELETE_QUICK_FEEDBACK",
                "2026-11-19 DELETE_PLAN_ITEM_NOTE","2026-11-19 DELETE_UNPLANNED_ACTIVITY_NOTE",
                "2026-11-19 DELETE_UNPLANNED_ACTIVITY","%1$s DELETE_EXECUTION_SEGMENT"]
@@ -323,22 +318,10 @@ class ExecutionContractTest {
         return send(post(stop), stop, "stop-cross-day", ZERO).body().path("data");
     }
 
-    private List<Integer> confirmReviews(List<String> days) throws Exception {
-        List<Integer> statuses = new ArrayList<>();
-        for (String day : days) {
-            String path = day + "/review/confirmation";
-            statuses.add(send(post(path), path, "confirm-" + day, "").status());
-        }
-        return statuses;
-    }
-
     private List<Object> reviewState(String dayPath) throws Exception {
         String review = dayPath + "/review";
         JsonNode data = request(get(review), review).body().path("data");
-        JsonNode confirmation = data.path("confirmation");
-        return List.of(confirmation.path("firstConfirmedAt").asString(),
-            confirmation.path("updatedAfterConfirmation").asBoolean(), confirmation.path("lastUpdatedAt").asString("-"),
-            data.path("summary").path("plannedActualSeconds").asInt());
+        return List.of(data.path("summary").path("plannedActualSeconds").asInt(), data.path("actualSegments").size());
     }
 
     private static List<String> executionDeletionDays() throws SQLException {

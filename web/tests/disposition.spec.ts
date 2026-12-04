@@ -134,11 +134,10 @@ test('处置意愿以最后一次成功提交为准，保留审计来源与渠�
     wrongChannel: [result(await write(planMcp, 0, keep)), result(await write(activityMcp, 0, keep)),
       result(await write(planWeb, 0, keep, true)), result(await write(activityWeb, 0, keep, true)),
       result(await send('POST', planWeb + '/status', { baseVersion: 0, status: 'INCOMPLETE' }, true)),
-      result(await send('DELETE', planWeb + '/note?baseVersion=0', undefined, true)),
-      result(await send('POST', '/days/' + date + '/review/confirmation', undefined, true))],
+      result(await send('DELETE', planWeb + '/note?baseVersion=0', undefined, true))],
     versionedFieldsRequireBase: [
       result(await send('PATCH', planWeb, { disposition: keep, note: '需要基准版本' })),
-      result(await send('PATCH', activityWeb, { disposition: keep, issue: '需要基准版本' })),
+      result(await send('PATCH', activityWeb, { disposition: keep, note: '需要基准版本' })),
     ],
     invalidBearer: result(await send('PATCH', planMcp, { baseVersion: 0, disposition: keep }, 'invalid')),
     missingDisposition: result(await send('PATCH', planMcp, { baseVersion: 0 }, true)),
@@ -203,7 +202,7 @@ test('执行页面与 MCP 交错保存后读回最后一次处置意愿', async 
   const sidebar = page.locator('.day-selected-item')
   const openDisposition = async (plan = false) => {
     await openDayExecution(page)
-    if (plan) await sidebar.getByText('位置、问题与处置意愿', { exact: true }).click()
+    if (plan) await sidebar.getByText('处置意愿', { exact: true }).click()
   }
   const control = sidebar.getByRole('combobox', { name: '处置意愿', exact: true })
   const webSave = async (path: string) => {

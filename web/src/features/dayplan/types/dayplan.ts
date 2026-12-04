@@ -13,7 +13,7 @@ export type UpdatePlanItemDTO = z.output<typeof updatePlanItemSchema>;
 export type PlanItemWriteResultVO = { planItemId: string };
 type PlanItemKind = z.output<typeof planItemKindSchema>;
 
-type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'CONFIRM_REVIEW' | 'ADJUST_SCHEDULE';
+type DayAction = 'CREATE_PLAN_ITEM' | 'CREATE_UNPLANNED_ACTIVITY' | 'ADJUST_SCHEDULE';
 
 export interface BusinessDayVO {
   businessDate: string;
@@ -26,7 +26,7 @@ export interface BusinessDayVO {
   allowedActions: DayAction[];
   blockedActions: {
     action: DayAction;
-    reason: 'PLAN_LAYER_FROZEN' | 'NO_FORMAL_PLAN' | 'FUTURE_DATE' | 'REVIEW_ALREADY_CONFIRMED';
+    reason: 'PLAN_LAYER_FROZEN' | 'NO_FORMAL_PLAN' | 'FUTURE_DATE';
   }[];
 }
 

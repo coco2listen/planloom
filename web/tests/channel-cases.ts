@@ -156,7 +156,6 @@ export const s3ChannelCases = [
   ['resumeReviewSequence', 'POST', '/api/review-sequences/{sequenceId}/resume', 'web'],
   ['updateReviewSequenceIntervals', 'PATCH', '/api/review-sequences/{sequenceId}/intervals', 'web'],
   ['getDayReview', 'GET', '/api/days/{businessDate}/review', 'shared'],
-  ['confirmDayReview', 'POST', '/api/days/{businessDate}/review/confirmation', 'web'],
   ['updatePlanItemDisposition', 'PATCH', '/api/plan-items/{planItemId}/disposition', 'mcp'],
   ['updateUnplannedActivityDisposition', 'PATCH', '/api/unplanned-activities/{unplannedActivityId}/disposition', 'mcp'],
   ['listTaskExecutionHistory', 'GET', '/api/tasks/{taskId}/execution-history', 'web'],

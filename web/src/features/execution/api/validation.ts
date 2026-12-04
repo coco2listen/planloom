@@ -21,9 +21,6 @@ export const dispositionSchema = z.object({
   message: '不早于日期仅适用于延期',
 });
 const executionFields = {
-  estimatedProgress: z.int().min(0).max(100).nullish(),
-  executionPosition: z.string().max(2000).nullish(),
-  issue: z.string().max(2000).nullish(),
   note: note.nullish(),
   disposition: z.union([dispositionSchema, z.null()]).optional(),
 };

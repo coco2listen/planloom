@@ -2,9 +2,9 @@ import type { CSSProperties } from 'react';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { displayTime } from '../../../lib/business-time';
 import type { ActivityTagRefVO } from '../../schedule/types/schedule';
-import type { DayReviewVO, PendingCheckVO } from '../types/dayreview';
+import type { DayReviewVO } from '../types/dayreview';
 
-export type ReviewSelection = { kind: PendingCheckVO['ownerType']; id: string };
+export type ReviewSelection = { kind: NonNullable<DayReviewVO['runningTimer']>['ownerType']; id: string };
 
 export function ReviewTimeline({ data, selection, select, now }: {
   data: DayReviewVO; selection?: ReviewSelection; select: (selection: ReviewSelection) => void; now: number;

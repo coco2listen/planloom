@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type APIResponse, type Page, type TestInfo } from '@playwright/test';
 import type { DayReviewVO } from '../src/features/dayreview/types/dayreview';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
-import { recordedReviewConfirmation, seedConfirmableReviewActivity, seedReviewBoards } from './day-review-fixture';
+import { seedHistoricalReviewConfirmation, seedConfirmableReviewActivity, seedReviewBoards } from './day-review-fixture';
 import { goalTestSession } from './goal-detail-fixture';
 import { componentEvidence, designEvidence, variantEvidence } from './visual-evidence';
 import { prepareWorkspace, test } from './isolated-server';
@@ -42,6 +42,7 @@ test('复盘读取保留有效事实，未来日期返回可供页面跳转的�
   }));
   const today = await request(`days/${date}/review`);
   const readByMcp = await request(`days/${date}/review`, mcp);
+  const retired = await post(`days/${date}/review/confirmation`, undefined);
   const future = await request('days/2026-11-20/review');
   const invalid = await request('days/2026-11-99/review');
   const invalidToken = await request(`days/${date}/review`, { Authorization: 'Bearer invalid' });
@@ -53,11 +54,11 @@ test('复盘读取保留有效事实，未来日期返回可供页面跳转的�
       review.summary.plannedActualSeconds, review.summary.unplannedActualSeconds, review.summary.totalActualSeconds,
       review.unplannedActivities.map((activity: { name: string; allowedActions: string[] }) =>
         [activity.name, activity.allowedActions]),
-      review.pendingChecks.map((item: { kind: string }) => item.kind)];
+      { confirmation: 'confirmation' in review, pendingChecks: 'pendingChecks' in review }];
   }
   expect(JSON.stringify({
     today: await project(today), mcp: await project(readByMcp), future: await project(future),
-    invalid: await project(invalid), invalidToken: await project(invalidToken),
+    invalid: await project(invalid), invalidToken: await project(invalidToken), retired: retired.status(),
   }, null, 2) + '\n').toMatchSnapshot('day-review-http.json');
 });
 
@@ -76,7 +77,6 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
       timeRange: { start: { local: `${ownerDate}T09:00` }, end: { local: `${ownerDate}T10:00` } } }],
   }, mcp);
   const initialPlan = await api('GET', `/days/${ownerDate}`);
-  await api('POST', `/days/${actualDate}/review/confirmation`);
   const itemPath = `/plan-items/${initialPlan.items[0].planItemId}`;
   const read = (date: string): Promise<DayReviewVO> => api('GET', `/days/${date}/review`);
   const timer: ExecutionSegmentVO = await api('POST', itemPath + '/timer', { baseVersion: 0 });
@@ -93,6 +93,7 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
   const actualOverview = await summary.locator('dl > div').evaluateAll(rows => rows.map(row =>
     [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent]));
 
+  const visibleCrossDate = await page.getByRole('link', { name: '提前核对计划任务 · ' + ownerDate, exact: true }).count();
   await service.setClock('2026-11-16T21:00:00Z');
   const owner = await read(ownerDate);
   await page.goto(`${service.url}/day/${ownerDate}/review`);
@@ -107,8 +108,11 @@ test('提前执行在实际日期计入复盘，完成状态留在原计划', as
   });
   expect(JSON.stringify({
     running: [running.runningTimer?.businessDate, running.runningTimer?.ownerBusinessDate,
-      running.pendingChecks.map(check => check.kind), running.summary.unfinishedSegmentCount],
-    actual: project(actual), actualConfirmation: actual.confirmation?.updatedAfterConfirmation, actualOverview,
+      running.summary.unfinishedSegmentCount],
+    actual: project(actual), actualOverview,
+    actualSegments: actual.actualSegments.map(segment =>
+      [segment.ownerName, segment.ownerBusinessDate, segment.startedAt, segment.endedAt]),
+    visibleCrossDate,
     owner: project(owner), ownerTimeline,
   }, null, 2) + '\n').toMatchSnapshot('day-review-cross-date.json');
 });
@@ -205,7 +209,7 @@ test('到期复习与已安排轮次都能定位原任务轮次，并按原日�
   expect(JSON.stringify(observations, null, 2) + '\n').toMatchSnapshot('day-review-round-return.json');
 });
 
-test('复盘正式画板：当日待核对、过去版本、未来回跳与双侧栏滚动', async ({ page, service }, info) => {
+test('复盘正式画板：当日实际计时、过去版本、未来回跳与双侧栏滚动', async ({ page, service }, info) => {
   await service.setClock(exampleNow);
   await page.clock.setFixedTime(new Date(exampleNow));
   const { request } = await setupReview(page, service);
@@ -218,7 +222,6 @@ test('复盘正式画板：当日待核对、过去版本、未来回跳与双�
     version: review.formalPlan?.versionNo,
     items: review.items.map(({ item, actualMinusPlannedSeconds }) =>
       [item.title, item.execution.status, item.plannedMinutes, item.execution.actualSeconds, actualMinusPlannedSeconds]),
-    checks: review.pendingChecks.map(check => [check.kind, check.ownerName, check.segment?.state]),
     timer: review.runningTimer ? [review.runningTimer.businessDate, review.runningTimer.startedAt] : null,
     summary: review.summary,
   });
@@ -228,8 +231,7 @@ test('复盘正式画板：当日待核对、过去版本、未来回跳与双�
   await page.getByRole('link', { name: '开始复盘', exact: true }).click();
   await page.waitForURL(`**/day/${reviewDate}/review`);
   await selectBoardItem(page);
-  const pending = await page.locator('.review-checks h2').innerText();
-  const running = await page.locator('.review-checks').getByText('的计时仍在运行', { exact: false }).innerText();
+  const running = await page.getByRole('region', { name: '运行中计时' }).getByText('的计时仍在运行', { exact: false }).innerText();
   const formal = [];
   const scroll = [];
   for (const viewport of widths) {
@@ -252,7 +254,7 @@ test('复盘正式画板：当日待核对、过去版本、未来回跳与双�
   await page.goto(service.url + `/day/${followingDate}/review`);
   await page.waitForURL(`**/day/${followingDate}`);
   await page.getByRole('heading', { name: /17日/ }).waitFor();
-  expect(JSON.stringify({ pending, running, layer, version, redirected: new URL(page.url()).pathname }, null, 2) + '\n')
+  expect(JSON.stringify({ running, layer, version, redirected: new URL(page.url()).pathname }, null, 2) + '\n')
     .toMatchSnapshot('day-review-browser.json');
   expect(JSON.stringify(scroll, null, 2) + '\n').toMatchSnapshot('day-review-scroll.json');
   expect(JSON.stringify(formal.map(({ state, width, overflow }) => ({ state, width, overflow })), null, 2) + '\n')
@@ -291,7 +293,7 @@ test('没有正式计划时只显示真实的计划外投入', async ({ page, se
   }
 });
 
-test('窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详情，刷新后事实一致', async ({ page, service }, info) => {
+test('窄屏仅计划外复盘的长名称不挤出运行计时、时间轴或详情，刷新后事实一致', async ({ page, service }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date(exampleNow));
   const { request, post } = await setupReview(page, service);
@@ -300,7 +302,7 @@ test('窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详�
   const carrier = await data(await post(`days/${reviewDate}/unplanned-activities`, { name, activityTagId }));
   await data(await post('unplanned-activities/' + carrier.unplannedActivityId + '/timer', { baseVersion: carrier.version }));
   await page.goto(service.url + `/day/${reviewDate}/review`);
-  const reminder = page.getByRole('region', { name: '待核对提醒' });
+  const reminder = page.getByRole('region', { name: '运行中计时' });
   const timeline = page.getByRole('complementary', { name: '复盘时间轴' });
   const marker = timeline.getByRole('button', { name: '实际：' + name, exact: true });
   const sidebar = page.locator('.day-sidebar');
@@ -322,9 +324,9 @@ test('窄屏仅计划外复盘的长名称不挤出待核对、时间轴或详�
   const before = await observe();
   await page.reload();
   const after = await observe();
-  const screenshot = info.outputPath('窄屏长名称待核对.png');
+  const screenshot = info.outputPath('窄屏长名称运行计时.png');
   await reminder.screenshot({ path: screenshot, animations: 'disabled' });
-  await info.attach('窄屏长名称待核对', { path: screenshot, contentType: 'image/png' });
+  await info.attach('窄屏长名称运行计时', { path: screenshot, contentType: 'image/png' });
   expect(JSON.stringify({ before, after }, null, 2) + '\n').toMatchSnapshot('day-review-long-narrow.json');
 });
 
@@ -390,7 +392,7 @@ test('复盘修正运行计时并重试补录，跨页读回同一执行事实',
   await page.goto(target);
   const planConflict = await (await open()).getByRole('alert').innerText();
   await page.goto(target + '/review');
-  const reminder = page.getByRole('region', { name: '待核对提醒' });
+  const reminder = page.getByRole('region', { name: '运行中计时' });
   await reminder.waitFor();
   const reminderControls = await Promise.all(['修正结束时刻', '现在停止'].map(label =>
     reminder.getByRole('button', { name: label, exact: true }).count()));
@@ -445,124 +447,19 @@ test('复盘修正运行计时并重试补录，跨页读回同一执行事实',
   }
 });
 
-test('复盘只确认一次，更新执行事实后保留首次时间', async ({ page, service }) => {
-  await service.setClock(exampleNow);
-  const { web, mcp, request, post } = await setupReview(page, service);
-  const database = (await service.readWorkspace()).database.path;
-  seedReviewBoards(database);
-  const path = 'days/' + reviewDate + '/review';
-  const confirm = async (date: string, headers: Record<string, string> = web, key = randomUUID()) => {
-    const response = await page.request.post(service.url + '/api/days/' + date + '/review/confirmation',
-      { headers: { ...headers, 'Idempotency-Key': key } });
-    const body = await response.json();
-    return [response.status(), response.ok() ? body.data : body.code, body.dayReviewConfirmedAt ?? null];
-  };
-  const read = () => request(path).then(data) as Promise<DayReviewVO>;
-  const initial = await read();
-  const key = randomUUID();
-  const fromMcp = await confirm(reviewDate, mcp);
-  const invalidBearer = await confirm(reviewDate, { Authorization: 'Bearer invalid' });
-  const withoutCsrf = await confirm(reviewDate, { Origin: service.url, 'Sec-Fetch-Site': 'same-origin' });
-  const confirmed = await confirm(reviewDate, web, key);
-  const afterConfirmation = await read();
-  const repeat = await confirm(reviewDate);
-  await service.setClock('2026-11-16T14:40:00Z');
-  await data(await post('plan-items/25/execution-segments', { baseVersion: 0, timeRange: {
-    start: { local: reviewDate + 'T15:20' }, end: { local: reviewDate + 'T15:40' },
-  } }));
-  const updated = await read();
-  const mcpReview = await request(path, mcp).then(data) as DayReviewVO;
-  const replay = await confirm(reviewDate, web, key);
-  const future = await confirm('2026-11-17');
-  const older = await confirm('2026-08-16');
-  const facts = (value: DayReviewVO) => [value.summary, value.pendingChecks, value.runningTimer, value.items, value.unplannedActivities];
-  expect(JSON.stringify({
-    j29Window: {
-      confirmed, readBack: afterConfirmation.confirmation, planVersion: afterConfirmation.formalPlan?.versionNo,
-      operation: recordedReviewConfirmation(database, reviewDate),
-    },
-    unchangedExecution: JSON.stringify(facts(initial)) === JSON.stringify(facts(afterConfirmation)),
-    pendingBeforeAndAfter: [initial.pendingChecks.length, afterConfirmation.pendingChecks.length],
-    fromMcp, invalidBearer, withoutCsrf, repeat, replay, future, older,
-    refreshed: { confirmation: updated.confirmation, actual: updated.summary.plannedActualSeconds },
-    mcpRead: mcpReview.confirmation,
-  }, null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-http.json');
-});
-
-test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({ page, service }, info) => {
+test('旧版确认可按原日期查阅，复习达标和撤销仍跨页同步', async ({ page, service }, info) => {
   await page.clock.setFixedTime(new Date(exampleNow));
   const { request } = await setupReview(page, service);
   const database = (await service.readWorkspace()).database.path;
   seedReviewBoards(database);
   seedConfirmableReviewActivity(database);
+  seedHistoricalReviewConfirmation(database, reviewDate);
   const target = service.url + '/day/' + reviewDate;
   await page.goto(target + '/review');
   await selectBoardItem(page);
-  const trigger = page.getByRole('button', { name: '确认今日复盘', exact: true });
-  const modal = page.getByRole('dialog', { name: '确认今日复盘？', exact: true });
-  await trigger.click();
-  await modal.waitFor();
-  const preview = await modal.locator('.review-confirmation-body').innerText();
-  const samples = await compareConfirmation(page, info, '确认复盘弹窗');
-  await page.keyboard.press('Escape');
-  await modal.waitFor({ state: 'hidden' });
-  await browserFrame(page);
-  const focusReturned = await trigger.evaluate(button => button === document.activeElement);
-  await trigger.click();
-  const submit = modal.getByRole('button', { name: '确认复盘', exact: true });
-  let requestCount = 0;
-  let receiptSent = false;
-  const started = Promise.withResolvers<void>();
-  const releaseWrite = Promise.withResolvers<void>();
-  const reading = Promise.withResolvers<void>();
-  const releaseRead = Promise.withResolvers<void>();
-  await page.route('**/api/days/' + reviewDate + '/review', async route => {
-    if (receiptSent) {
-      reading.resolve();
-      await releaseRead.promise;
-    }
-    await route.continue();
-  });
-  await page.route('**/api/days/' + reviewDate + '/review/confirmation', async route => {
-    requestCount += 1;
-    started.resolve();
-    await releaseWrite.promise;
-    const response = await route.fetch();
-    receiptSent = true;
-    await route.fulfill({ response });
-  });
-  await submit.click();
-  await started.promise;
-  const pending = modal.getByRole('button', { name: '提交中…', exact: true });
-  const disabledWhilePending = await pending.isDisabled();
-  await browserFrame(page);
-  const keepsPendingFocus = await pending.evaluate(button => button === document.activeElement);
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Escape');
-  const staysOpenWhilePending = await pending.isVisible();
-  releaseWrite.resolve();
-  const badge = page.getByText('复盘 · 已确认', { exact: true });
-  await reading.promise;
-  const beforeReadBack = { confirmed: await badge.isVisible(), pending: await pending.isVisible() };
-  releaseRead.resolve();
-  await modal.waitFor({ state: 'hidden' });
-  await badge.waitFor();
-  const current = page.locator('.review-confirmation-times');
-  const confirmed = await current.innerText();
-  const confirmationAnnouncements = await page.getByRole('status').filter({ hasText: '首次确认于' }).allTextContents();
-  const afterConfirm = await page.getByRole('region', { name: '待核对提醒' }).locator('h2').innerText();
-  samples.push(...await compareConfirmation(page, info, '复盘已确认'));
-
-  await service.setClock('2026-11-16T14:40:00Z');
-  await page.clock.setFixedTime(new Date('2026-11-16T14:45:00Z'));
-  await page.getByRole('region', { name: '待核对提醒' }).getByRole('button', { name: '修正结束时刻', exact: true }).click();
-  const correction = page.getByRole('dialog', { name: '修正结束时刻', exact: true });
-  await correction.getByLabel('结束时刻', { exact: true }).fill(reviewDate + 'T20:35');
-  await correction.getByRole('button', { name: '保存', exact: true }).click();
-  await page.getByText('复盘确认后有更新', { exact: true }).waitFor();
-  const updated = await current.innerText();
-  const afterUpdate = await page.locator('.review-overview dd').allTextContents();
-  samples.push(...await compareConfirmation(page, info, '确认后有更新'));
+  const history = page.getByText('旧版确认记录', { exact: false });
+  const historical = { visible: await history.innerText(),
+    editable: await page.getByRole('button', { name: '确认今日复盘', exact: true }).count() };
 
   const activityName = '回看 JVM 内存模型笔记';
   const chooseCarrier = () => page.getByRole('button', { name: activityName, exact: true }).click();
@@ -580,7 +477,7 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   const undo = details.getByRole('button', { name: '撤销达标', exact: true });
   await undo.waitFor();
   const passed = { task: await taskRound(), passTime: await planRound(), status: await details.locator('.day-review-passed').innerText() };
-  samples.push(...await compareConfirmation(page, info, '计划外活动_复习已达标'));
+  const samples = await compareReviewPass(page, info);
   await undo.click();
   await page.getByRole('dialog', { name: '撤销复习达标', exact: true })
     .getByRole('button', { name: '确认撤销', exact: true }).click();
@@ -593,34 +490,19 @@ test('确认复盘的弹层、更新提示与复习达标跨页同步', async ({
   const dayPlanCanPass = await details.getByRole('button', { name: '确认复习达标', exact: true }).isVisible();
 
   expect(JSON.stringify({
-    preview, focusReturned, requestCount, disabledWhilePending, keepsPendingFocus, staysOpenWhilePending, beforeReadBack,
-    confirmed, confirmationAnnouncements, afterConfirm, updated, afterUpdate,
-    passed, undone, dayPlanCanPass, overflow: samples.map(({ variant, width, overflow }) => ({ variant, width, overflow })),
-  }, null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-browser.json');
-  if (process.env.PLANLOOM_ENFORCE_FORMAL_VISUAL === '1') {
-    expect(JSON.stringify(samples.map(({ variant, width, withinTolerance }) => ({ variant, width, withinTolerance })),
-      null, 2) + '\n').toMatchSnapshot('s3-review-confirmation-formal.json');
-  }
+    historical, passed, undone, dayPlanCanPass, overflow: samples,
+  }, null, 2) + '\n').toMatchSnapshot('day-review-legacy-confirmation.json');
 });
 
-async function compareConfirmation(page: Page, info: TestInfo, variant: string) {
+async function compareReviewPass(page: Page, info: TestInfo) {
   const results = [];
   for (const viewport of widths) {
     await page.setViewportSize(viewport);
     await browserFrame(page, true);
-    const screen = await page.screenshot({ animations: 'disabled' });
-    const path = viewport.width === 1440
-      ? './fixtures/design/day-review/变体_' + variant + '.png'
-      : './fixtures/design/narrow-formal/day-review_变体_' + variant + '.png';
-    const reference = await readFile(new URL(path, import.meta.url));
-    const { width, height } = viewport;
-    const region = variant === '确认复盘弹窗'
-      ? { left: (width - 520) / 2, right: (width + 520) / 2, top: (height - 426) / 2, bottom: (height + 426) / 2 }
-      : variant === '计划外活动_复习已达标'
-        ? { left: width - 462, right: width - 32, top: 176, bottom: 685 }
-        : { left: 24, right: width - 24, top: 89, bottom: 130 };
-    const measurement = await componentEvidence(info, variant + '-' + width, screen, reference, region, region);
-    results.push({ variant, width, withinTolerance: measurement.differingPixels <= visualTolerance,
+    const screenshot = info.outputPath('复习达标-' + viewport.width + '.png');
+    await page.screenshot({ path: screenshot, animations: 'disabled' });
+    await info.attach('复习达标-' + viewport.width, { path: screenshot, contentType: 'image/png' });
+    results.push({ width: viewport.width,
       overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) });
   }
   return results;
@@ -728,43 +610,3 @@ async function scrollCoordinates(page: Page) {
     });
   }
 }
-
-test('复盘确认丢失回执时，另一端的确认保留为冲突并用原键重试', async ({ page, service }) => {
-  const { post } = await setupReview(page, service);
-  const database = (await service.readWorkspace()).database.path;
-  seedReviewBoards(database);
-  const review = 'days/' + reviewDate + '/review';
-  const confirmation = review + '/confirmation';
-  await page.goto(service.url + '/day/' + reviewDate + '/review');
-  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '确认今日复盘？', exact: true });
-  const keys: string[] = [];
-  let otherStatus: number | undefined;
-  await page.route('**/api/' + confirmation, async route => {
-    keys.push(route.request().headers()['idempotency-key']);
-    if (keys.length > 1) return route.continue();
-    otherStatus = (await post(confirmation, undefined)).status();
-    await route.abort('connectionreset');
-  });
-
-  const submit = dialog.getByRole('button', { name: '确认复盘', exact: true });
-  await submit.click();
-  const alert = dialog.getByRole('alert');
-  await alert.getByText('结果待核实。请先读取最新数据。', { exact: true }).waitFor();
-  const duringRecovery = {
-    otherStatus,
-    recorded: await page.getByText('复盘 · 已确认', { exact: true }).isVisible(),
-    requests: keys.length,
-    dialog: await dialog.isVisible(),
-  };
-  await dialog.getByRole('button', { name: '按原请求重试', exact: true }).click();
-  await alert.getByText('该业务日期的复盘已确认', { exact: true }).waitFor();
-  const conflict = await alert.innerText();
-  await alert.getByRole('button', { name: '读取最新反馈', exact: true }).click();
-  await dialog.waitFor({ state: 'hidden' });
-  expect(JSON.stringify({
-    duringRecovery,
-    retry: { requests: keys.length, sameKey: keys[0] === keys[1], conflict },
-    confirmed: await page.getByText('复盘 · 已确认', { exact: true }).isVisible(),
-  }, null, 2) + '\n').toMatchSnapshot('day-review-confirmation-other-client.json');
-});

@@ -45,7 +45,7 @@
 | `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
-| `dayreview` | 复盘确认 | `day_review_confirmation` |
+| `dayreview` | 旧版复盘确认历史 | `day_review_confirmation` |
 | `rule` | 规则与适用范围 | `rule`、`rule_goal` |
 | `decision` | 决策、关联与依赖 | `decision`、`decision_link`、`decision_dependency` |
 | `pendingchange` | 待确认变更 | `pending_change` |
@@ -474,7 +474,7 @@ erDiagram
 - 执行层与计划层分离：`plan_item_execution` 有独立版本号，修改不产生计划版本。
 - 执行时段：属于计划项或计划外活动二者之一；业务日期等于承载记录的业务日期（复合外键），开始时刻落在该业务日内（触发器）；所有有效时段前闭后开、全局不重叠，同时最多一个运行中计时（触发器 + 部分唯一索引）。Service 在写事务内预检重叠，返回冲突时段。
 - 作废计划外活动：同一事务中作废其当时有效的全部时段并标 `void_source = 'ACTIVITY'`；恢复活动时只恢复 `ACTIVITY` 来源的时段，逐段重新经过重叠与运行中计时约束，任一冲突则整体失败；单独作废的时段（`SELF`）不被连带恢复；活动作废期间其时段不能单独恢复（触发器）。承载有效复习达标的活动须先撤销达标。已作废活动承载的处置意愿与执行事实不参与统计与规划。
-- 普通清除与永久删除是不同操作：估计进度、执行位置、问题与执行备注的清除只是普通修改，保留 `field_revision`（普通修改不能绕过作废记录的恢复规则，也不恢复已永久删除的内容）；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。
+- 普通清除与永久删除是不同操作：执行备注的清除只是普通修改，保留 `field_revision`（普通修改不能绕过作废记录的恢复规则，也不恢复已永久删除的内容）；处置意愿清除写 `cleared_at`，保留行与历史，不参与「最近一次有效处置意愿」；永久删除只针对执行备注、执行时段、计划外活动与快捷反馈（4.8）。
 - 「最近一次有效处置意愿」按承载记录的业务日期取最近、未清除、承载记录未作废的一条，不按修改时间。
 - 执行状态联动：开始计时、为「未开始」的计划项补录或恢复有效时段时，同一事务内改为「进行中」并更新执行层版本与 `field_revision(field_name = 'status')`；「已完成」「未完成」只在用户明确恢复执行时随开始计时改为「进行中」，补录或恢复历史时段不改变它们。停止计时不改变执行状态。
 - 处置意愿的版本域是承载对象：计划项用 `plan_item_execution.version`，计划外活动用 `unplanned_activity.version`。写入、清除或重新设置处置意愿时，同一事务内承载对象版本加 1，并以承载对象为实体写 `field_revision(field_name = 'disposition')`；Web 与 MCP 按服务端成功提交顺序更新，清除后重建 `disposition` 行仍保留修订。两端从最近修订关联的操作记录读回变更来源。`disposition.version` 只用于历次记录。快捷反馈保留独立版本与生命周期。
@@ -1305,7 +1305,7 @@ GROUP BY p.business_date;
 
 #### `plan_item_execution`
 
-正式计划项的执行层：执行状态、估计进度、执行位置、问题与执行备注，独立版本号，不产生计划版本。
+正式计划项的执行层保存执行状态和执行备注，版本号独立于计划版本。旧版估计进度、执行位置和问题列保留原值，以供按原执行记录查阅。计划外活动的同名列采用相同规则。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
@@ -1538,11 +1538,13 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 - 索引 `UNIQUE INDEX uq_review_pass_active ON review_pass (review_sequence_id, round_no) WHERE revoked_at IS NULL`
 
 
-### `dayreview`：复盘确认
+### `dayreview`：旧版复盘确认历史
 
 首次确认后的最新更新时间来自执行事实修订、复习达标及撤销、永久删除执行事实。永久删除在同一事务中将受影响的业务日期写入 `execution_deletion_day`，以 `(business_date, operation_id)` 为联合主键，并引用 `business_day` 与 `operation_record`。同一次删除可能影响执行时段的实际业务日和承载记录的所属业务日。备注、时段起止、反馈值和其他已删除内容仅按永久删除规则清除。
 
 #### `day_review_confirmation`
+
+回顾按业务日期查询实际执行事实。该表只读，用于查阅旧版首次确认时刻。已有业务日和边界记录继续保留。
 
 某业务日期复盘的一次性确认；不可改、不可删。
 

@@ -19,7 +19,10 @@
         ]
       ]
     ],
-    []
+    {
+      "confirmation": false,
+      "pendingChecks": false
+    }
   ],
   "mcp": [
     200,
@@ -35,7 +38,10 @@
         []
       ]
     ],
-    []
+    {
+      "confirmation": false,
+      "pendingChecks": false
+    }
   ],
   "future": [
     200,
@@ -46,7 +52,10 @@
     0,
     0,
     [],
-    []
+    {
+      "confirmation": false,
+      "pendingChecks": false
+    }
   ],
   "invalid": [
     400,
@@ -55,5 +64,6 @@
   "invalidToken": [
     401,
     "MCP_TOKEN_INVALID"
-  ]
+  ],
+  "retired": 404
 }

@@ -1,0 +1,18 @@
+{
+  "retired": [
+    400,
+    "MALFORMED_REQUEST"
+  ],
+  "original": [
+    0,
+    "原位置",
+    "原问题"
+  ],
+  "note": "新增备注",
+  "visible": [
+    1,
+    1,
+    1
+  ],
+  "edit": 0
+}

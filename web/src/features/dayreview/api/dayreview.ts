@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { request } from '../../../lib/http';
-import type { DayReviewConfirmationVO, DayReviewVO } from '../types/dayreview';
+import type { DayReviewVO } from '../types/dayreview';
 
 export const dayReviewQueryKey = (date: string) => [`/api/days/${date}/review`] as const;
 
@@ -12,8 +12,4 @@ export function useGetDayReview(date: string, enabled = true) {
     enabled,
     refetchInterval: 5000,
   });
-}
-
-export function confirmDayReview(date: string, headers: HeadersInit) {
-  return request<DayReviewConfirmationVO>(dayReviewQueryKey(date)[0] + '/confirmation', { method: 'POST', headers });
 }

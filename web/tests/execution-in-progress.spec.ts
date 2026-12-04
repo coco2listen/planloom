@@ -1,6 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { openDayExecution } from './day-plan-interactions';
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import { goalTestSession } from './goal-detail-fixture'
 import { test } from './isolated-server'
@@ -182,50 +183,35 @@ test('复盘备注丢回执后用原请求归因，首次读取失败时保留�
   expect(JSON.stringify({ ...evidence, deletedReceipt: [removed.status, removed.body.data.committed, latest.unplannedActivities.length] }, null, 2) + '\n').toMatchSnapshot('execution-note-result.json')
 })
 
-test('执行反馈逐字段解决冲突，干净字段读回后保留另一端修改', async ({ page, service }) => {
-  const { data } = await goalTestSession(page, service)
+test('旧版执行字段在原活动可读，新写入只保存执行备注', async ({ page, service }) => {
+  const { data, request } = await goalTestSession(page, service)
   const date = '2026-11-19'
   const work = (await data('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK')
-  const activity = await data('POST', '/days/' + date + '/unplanned-activities', { name: '并发反馈', activityTagId: work.activityTagId })
+  const name = '旧版执行反馈'
+  const activity = await data('POST', '/days/' + date + '/unplanned-activities', { name, activityTagId: work.activityTagId })
   const endpoint = '/unplanned-activities/' + activity.unplannedActivityId
-  const initial = await data('PATCH', endpoint, { baseVersion: activity.version, executionPosition: '原位置', issue: '原问题' })
-  await page.goto(service.url + '/day/' + date)
-  await page.getByRole('button', { name: '并发反馈', exact: true }).click()
-  await openDayExecution(page)
-  await page.getByRole('button', { name: '编辑估计进度', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '编辑执行反馈' })
-  const progress = dialog.getByRole('spinbutton', { name: '估计进度（%）' })
-  const position = dialog.getByRole('textbox', { name: '执行位置', exact: true })
-  const issue = dialog.getByRole('textbox', { name: '问题', exact: true })
-  await progress.fill('0')
-  await position.fill('本地位置')
-  await position.evaluate(node => (node as HTMLTextAreaElement).setSelectionRange(1, 3))
-  const dayPath = '/api/days/' + date
-  const readBack = page.waitForResponse(async response => new URL(response.url()).pathname === dayPath
-    && response.request().method() === 'GET' && response.ok()
-    && (await response.json()).data.unplannedActivities[0].issue === ' 另一端的问题 ')
-  await data('PATCH', endpoint, { baseVersion: initial.version, executionPosition: '另一端的位置', issue: ' 另一端的问题 ' })
-  await readBack
-  await nextPaint(page)
-  const cleanField = await issue.inputValue()
-  const dirtyField = await position.evaluate(node => {
-    const field = node as HTMLTextAreaElement
-    return { value: field.value, selection: [field.selectionStart, field.selectionEnd], focused: field === document.activeElement }
-  })
-  const save = dialog.getByRole('button', { name: '保存', exact: true })
-  await save.click()
-  const conflict = dialog.getByRole('group', { name: '执行位置冲突' })
-  await conflict.waitFor({ timeout: 7000 })
-  const competing = [await conflict.getByText('另一端的位置', { exact: true }).isVisible(),
-    await conflict.getByText('本地位置', { exact: true }).isVisible()]
-  await conflict.getByRole('button', { name: '使用当前值', exact: true }).click()
-  const preservedProgress = await progress.inputValue()
-  await save.click()
-  await dialog.waitFor({ state: 'hidden' })
-  const saved = (await data('GET', '/days/' + date + '/review')).unplannedActivities[0]
-  expect(JSON.stringify({ cleanField, dirtyField, competing, preservedProgress,
-    saved: { progress: saved.estimatedProgress, position: saved.executionPosition, issue: saved.issue },
-  }, null, 2) + '\n').toMatchSnapshot('execution-feedback-field-conflict.json')
+  const database = new DatabaseSync((await service.readWorkspace()).database.path)
+  try {
+    // 模拟升级前已保存的执行记录。
+    database.prepare(`UPDATE unplanned_activity SET estimated_progress = 0, execution_position = ?, issue = ?
+      WHERE id = ?`).run('原位置', '原问题', activity.unplannedActivityId)
+  } finally {
+    database.close()
+  }
+  const retired = await request('PATCH', endpoint, { baseVersion: activity.version, issue: '新问题' })
+  const updated = await data('PATCH', endpoint, { baseVersion: activity.version, note: '新增备注' })
+  await page.goto(service.url + '/day/' + date + '/review')
+  await page.getByRole('button', { name, exact: true }).click()
+  const details = page.getByRole('region', { name: '执行概况' })
+  await details.getByText('原位置', { exact: true }).waitFor()
+  const readBack = (await data('GET', '/days/' + date + '/review')).unplannedActivities[0]
+  expect(JSON.stringify({
+    retired: [retired.status, retired.body.code],
+    original: [readBack.estimatedProgress, readBack.executionPosition, readBack.issue],
+    note: updated.note?.text,
+    visible: await Promise.all(['0%', '原位置', '原问题'].map(value => details.getByText(value, { exact: true }).count())),
+    edit: await details.getByRole('button', { name: '编辑执行反馈', exact: true }).count(),
+  }, null, 2) + '\n').toMatchSnapshot('execution-feedback-retired.json')
 })
 
 test('跨业务日的活动草稿经历新进程后按原请求重试，并从复盘和任务详情读回', async ({ page, service }) => {

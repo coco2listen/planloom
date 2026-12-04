@@ -3803,57 +3803,6 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/review/confirmation:
-    post:
-      tags:
-      - dayreview
-      operationId: confirmDayReview
-      summary: 确认复盘
-      description: Records the first confirmation time only; irreversible and never changes execution records. A second confirmation with another Idempotency-Key is 409 with the first confirmation time; a replay with the same key returns the original 201.
-      security:
-      - csrfHeader: []
-      parameters:
-      - $ref: '#/components/parameters/BusinessDate'
-      - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '201':
-          description: Success.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DayReviewConfirmationVOResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-      x-problem-codes:
-        '400':
-        - MALFORMED_REQUEST
-        - VALIDATION_FAILED
-        '401':
-        - MCP_TOKEN_INVALID
-        '403':
-        - CHANNEL_FORBIDDEN
-        - REQUEST_REJECTED
-        '409':
-        - DAY_REVIEW_ALREADY_CONFIRMED
-        '422':
-        - IDEMPOTENCY_KEY_REUSED
-        - DATE_NOT_OPEN
-        '500':
-        - INTERNAL_ERROR
-        '503':
-        - SERVICE_UNAVAILABLE
   /api/goals/{goalId}:
     get:
       tags: [goal]
@@ -12149,17 +12098,12 @@ components:
       - ISSUE
       - DISPOSITION
       description: Valid execution facts that block deleting a plan item (04 Q18).
-    PendingCheckKind:
-      type: string
-      enum:
-      - RUNNING_TIMER
-      - IN_PROGRESS_ITEM
     DayAction:
       type: string
       enum:
       - CREATE_PLAN_ITEM
       - CREATE_UNPLANNED_ACTIVITY
-      - CONFIRM_REVIEW
+
       - ADJUST_SCHEDULE
       description: ADJUST_SCHEDULE creates, edits or deletes the schedule exception of this date. Web only; allowed on today and future dates once the schedule is configured, otherwise not listed (ADR 0017).
     DayBlockReason:
@@ -12168,7 +12112,7 @@ components:
       - PLAN_LAYER_FROZEN
       - NO_FORMAL_PLAN
       - FUTURE_DATE
-      - REVIEW_ALREADY_CONFIRMED
+
     PlanItemAction:
       type: string
       enum:
@@ -12485,7 +12429,7 @@ components:
           $ref: '#/components/schemas/TimeRangeDTO'
     UpdatePlanItemExecutionDTO:
       type: object
-      description: Web execution-layer PATCH. Omit baseVersion for disposition-only writes. Other execution fields require baseVersion.
+      description: Web execution-layer PATCH. Omit baseVersion for disposition-only writes. Note changes require baseVersion.
       minProperties: 1
       additionalProperties: false
       properties:
@@ -12493,22 +12437,6 @@ components:
           type: integer
           format: int64
           minimum: 0
-        estimatedProgress:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 100
-        executionPosition:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
-        issue:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
         note:
           type:
           - string
@@ -12739,22 +12667,6 @@ components:
           anyOf:
           - $ref: '#/components/schemas/ReviewRefDTO'
           - type: 'null'
-        estimatedProgress:
-          type:
-          - integer
-          - 'null'
-          minimum: 0
-          maximum: 100
-        executionPosition:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
-        issue:
-          type:
-          - string
-          - 'null'
-          maxLength: 2000
         note:
           type:
           - string
@@ -13094,16 +13006,19 @@ components:
         status:
           $ref: '#/components/schemas/ExecutionStatus'
         estimatedProgress:
+          readOnly: true
           type:
           - integer
           - 'null'
           minimum: 0
           maximum: 100
         executionPosition:
+          readOnly: true
           type:
           - string
           - 'null'
         issue:
+          readOnly: true
           type:
           - string
           - 'null'
@@ -13547,16 +13462,19 @@ components:
           minimum: 0
           description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
         estimatedProgress:
+          readOnly: true
           type:
           - integer
           - 'null'
           minimum: 0
           maximum: 100
         executionPosition:
+          readOnly: true
           type:
           - string
           - 'null'
         issue:
+          readOnly: true
           type:
           - string
           - 'null'
@@ -13849,44 +13767,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ResidualTextMatchVO'
-    DayReviewConfirmationStateVO:
-      type: object
-      required:
-      - firstConfirmedAt
-      - updatedAfterConfirmation
-      - lastUpdatedAt
-      properties:
-        firstConfirmedAt:
-          type: string
-          format: date-time
-        updatedAfterConfirmation:
-          type: boolean
-        lastUpdatedAt:
-          type:
-          - string
-          - 'null'
-          format: date-time
-    PendingCheckVO:
-      type: object
-      description: segment is the running segment, or the latest segment of an in-progress item.
-      required:
-      - kind
-      - ownerType
-      - ownerId
-      - ownerName
-      properties:
-        kind:
-          $ref: '#/components/schemas/PendingCheckKind'
-        ownerType:
-          $ref: '#/components/schemas/SegmentOwnerType'
-        ownerId:
-          type: string
-          pattern: ^[0-9]{1,19}$
-          description: Snowflake id as a decimal string.
-        ownerName:
-          type: string
-        segment:
-          $ref: '#/components/schemas/ExecutionSegmentVO'
     DayReviewSummaryVO:
       type: object
       description: Four statistics measures (04 Q13). Completed, valid segments contribute to the business date of their actual start.
@@ -13944,10 +13824,10 @@ components:
           - 'null'
     DayReviewVO:
       type: object
-      description: Day review aggregate. confirmation is absent before the first confirmation.
+      description: Current execution facts and the formal plan for the business date.
       required:
       - day
-      - pendingChecks
+      - actualSegments
       - summary
       - items
       - unplannedActivities
@@ -13956,12 +13836,15 @@ components:
           $ref: '#/components/schemas/BusinessDayVO'
         formalPlan:
           $ref: '#/components/schemas/FormalPlanSummaryVO'
-        confirmation:
-          $ref: '#/components/schemas/DayReviewConfirmationStateVO'
-        pendingChecks:
+        historicalConfirmedAt:
+          type: string
+          format: date-time
+          description: Immutable confirmation timestamp only on dates with a legacy confirmation record.
+        actualSegments:
           type: array
+          description: Segments whose actual start belongs to this business date, including cross-date owners and voided records.
           items:
-            $ref: '#/components/schemas/PendingCheckVO'
+            $ref: '#/components/schemas/ExecutionSegmentVO'
         summary:
           $ref: '#/components/schemas/DayReviewSummaryVO'
         items:
@@ -13974,18 +13857,6 @@ components:
             $ref: '#/components/schemas/UnplannedActivityVO'
         runningTimer:
           $ref: '#/components/schemas/ExecutionSegmentVO'
-    DayReviewConfirmationVO:
-      type: object
-      required:
-      - businessDate
-      - confirmedAt
-      properties:
-        businessDate:
-          type: string
-          format: date
-        confirmedAt:
-          type: string
-          format: date-time
     DayPlanVOResult:
       type: object
       required:
@@ -14147,19 +14018,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DayReviewVO'
-    DayReviewConfirmationVOResult:
-      type: object
-      required:
-      - code
-      - message
-      - data
-      properties:
-        code:
-          $ref: '#/components/schemas/ResultCode'
-        message:
-          type: string
-        data:
-          $ref: '#/components/schemas/DayReviewConfirmationVO'
     GoalStatus:
       type: string
       enum:
@@ -16579,6 +16437,7 @@ components:
           minimum: 0
           description: Sum of valid ended segments in seconds; null when nothing is recorded (never 0 for "not recorded").
         estimatedProgress:
+          readOnly: true
           type:
           - integer
           - 'null'
@@ -16594,11 +16453,13 @@ components:
           items:
             $ref: '#/components/schemas/QuickFeedbackVO'
         executionPosition:
+          readOnly: true
           type:
           - string
           - 'null'
           maxLength: 4000
         issue:
+          readOnly: true
           type:
           - string
           - 'null'
@@ -20489,7 +20350,7 @@ components:
       - DISPOSITION_REQUIRES_TASK
       - QUICK_FEEDBACK_EXISTS
       - QUICK_FEEDBACK_EXCLUSIVE
-      - DAY_REVIEW_ALREADY_CONFIRMED
+
       - TASK_CHANGED
       - DATE_NOT_OPEN
       - SCHEDULING_CONFLICTS
@@ -20577,7 +20438,6 @@ components:
         DISPOSITION_REQUIRES_TASK: 409
         QUICK_FEEDBACK_EXISTS: 409
         QUICK_FEEDBACK_EXCLUSIVE: 409
-        DAY_REVIEW_ALREADY_CONFIRMED: 409
         TASK_CHANGED: 409
         DATE_NOT_OPEN: 422
         SCHEDULING_CONFLICTS: 422
@@ -20687,10 +20547,6 @@ components:
             $ref: '#/components/schemas/ExecutionFact'
         conflictingQuickFeedback:
           $ref: '#/components/schemas/QuickFeedbackVO'
-        dayReviewConfirmedAt:
-          type: string
-          format: date-time
-          description: Present for DAY_REVIEW_ALREADY_CONFIRMED. The first confirmation time.
         routeChangeFields:
           type: array
           description: Present for ROUTE_CHANGE_REQUIRED. Submitted fields that are a major route change (05 Q10); the whole request is refused and must be proposed through change_goal_route (ticket 49 Q6).

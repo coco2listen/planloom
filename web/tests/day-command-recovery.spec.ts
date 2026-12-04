@@ -408,7 +408,7 @@ test('另端开始和停止的相同事实不能冒充浏览器原请求', async
   expect(JSON.stringify(results, null, 2) + '\n').toMatchSnapshot('day-commands-competing.json')
 })
 
-test('计时切换只写一个新时段，复盘确认保持运行并可跨日结束', async ({ page, service }) => {
+test('计时切换只写一个新时段，读取回顾时保持运行并可跨日结束', async ({ page, service }) => {
   const session = await goalTestSession(page, service)
   const seeded = await seedPlan(session)
   const firstItem = seeded.items[0]
@@ -457,11 +457,7 @@ test('计时切换只写一个新时段，复盘确认保持运行并可跨日�
   await page.getByRole('link', { name: '开始复盘', exact: true }).click()
   const beforeReview = await review()
   const beforeStats = await session.data('GET', '/stats?period=DAY&anchor=' + date)
-  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click()
-  await page.getByRole('button', { name: '确认复盘', exact: true }).click()
-  await page.getByText('复盘 · 已确认', { exact: true }).waitFor()
-  const afterReview = await review()
-  const secondConfirm = await session.request('POST', target + '/review/confirmation')
+  await page.getByRole('region', { name: '运行中计时' }).waitFor()
   const authorizedReview = await session.data('GET', target + '/review', undefined, session.mcp)
 
   await service.setClock('2026-11-20T20:06:00Z')
@@ -486,13 +482,12 @@ test('计时切换只写一个新时段，复盘确认保持运行并可跨日�
     switch: { prompts, requests: switches, bound: stoppedSegmentId === before.runningTimer.segmentId,
       runningSecond: switched.runningTimer.ownerId === secondItem.planItemId,
       segments: switched.items.map((item: { execution: { segments: unknown[] } }) => item.execution.segments.length) },
-    review: { confirmedAt: afterReview.confirmation.firstConfirmedAt, first: secondConfirm.body.dayReviewConfirmedAt,
-      repeated: [secondConfirm.status, secondConfirm.body.code], unchanged: JSON.stringify(executions(beforeReview)) === JSON.stringify(executions(afterReview)),
-      running: beforeReview.runningTimer.segmentId === afterReview.runningTimer.segmentId,
-      mcpRead: authorizedReview.confirmation.firstConfirmedAt },
+    review: { seconds: executions(beforeReview),
+      running: beforeReview.runningTimer.segmentId === switched.runningTimer.segmentId,
+      mcpRead: authorizedReview.runningTimer.segmentId === switched.runningTimer.segmentId },
     crossDay: { reminder: crossDay, originalSegment: restored.runningTimer.segmentId === switched.runningTimer.segmentId,
       stoppedOn: new URL(page.url()).pathname, focus: await focus(page),
-      ended: final.runningTimer == null, seconds: executions(final), firstConfirmedAt: final.confirmation.firstConfirmedAt,
+      ended: final.runningTimer == null, seconds: executions(final),
       plannedActual: [beforeStats.measures.plannedActualSeconds, stats.measures.plannedActualSeconds, nextStats.measures.plannedActualSeconds],
       versions: versions.items.map((row: { versionNo: number; origin: string }) => [row.versionNo, row.origin]) },
   }, null, 2) + '\n').toMatchSnapshot('day-switch-cross-day-review.json')

@@ -28,13 +28,8 @@ export const review = z.looseObject({
     businessDate: date, versionNo: positive, versionCount: positive, planVersion: version,
     publishedAt: timestamp, itemCount: count, lifeItemCount: count,
   }).nullish(),
-  confirmation: z.looseObject({
-    firstConfirmedAt: timestamp, updatedAfterConfirmation: flag, lastUpdatedAt: timestamp.nullable(),
-  }).nullish(),
-  pendingChecks: z.array(z.looseObject({
-    kind: z.enum(["RUNNING_TIMER", "IN_PROGRESS_ITEM"]), ownerType, ownerId: id,
-    ownerName: text, segment: segment.nullish(),
-  })),
+  historicalConfirmedAt: timestamp.optional(),
+  actualSegments: z.array(segment),
   summary: z.looseObject({
     plannedMinutes: count.nullable(), plannedActualSeconds: count, unplannedActualSeconds: count,
     totalActualSeconds: count, itemsWithRecords: count, unplannedActivityCount: count,
@@ -89,7 +84,7 @@ export const history = z.looseObject({
 
 export function registerReadContextTools(server: McpServer) {
   registerReadTool(server, "get_day_review", {
-    description: "Read today's or a past business date's review, including recorded investment, confirmations and unfinished timers. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
+    description: "Read today's or a past business date's review, including current execution facts, actual segments, and any running timer. Confirm review-round pass in Planloom Web on the review's plan item or eligible unplanned activity in the day plan (/day/<businessDate>). Recording execution does not confirm a pass.",
     inputSchema: z.strictObject({ businessDate: date }),
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}/review`, responses: { 200: review } }),
   });

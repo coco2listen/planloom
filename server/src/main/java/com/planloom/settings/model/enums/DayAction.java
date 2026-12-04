@@ -11,8 +11,6 @@ public enum DayAction {
     CREATE_PLAN_ITEM,
     /** 记录计划外活动。 */
     CREATE_UNPLANNED_ACTIVITY,
-    /** 确认该业务日期的复盘。 */
-    CONFIRM_REVIEW,
     /** 调整该业务日期的作息例外。 */
     ADJUST_SCHEDULE
 }

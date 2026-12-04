@@ -75,29 +75,11 @@ function executionCommand<Payload>(endpoint: api.ExecutionWrite<Payload, unknown
   };
 }
 
-const executionFeedbackLabels = { estimatedProgress: '估计进度', executionPosition: '执行位置', issue: '问题' };
-const executionFeedbackFields = Object.keys(executionFeedbackLabels) as (keyof typeof executionFeedbackLabels)[];
-type ExecutionFeedbackInput = Record<keyof typeof executionFeedbackLabels, string>;
-
-function executionFeedbackValues(execution: {
-  estimatedProgress: number | null;
-  executionPosition: string | null;
-  issue: string | null;
-}): ExecutionFeedbackInput {
-  return {
-    estimatedProgress: execution.estimatedProgress?.toString() ?? '',
-    executionPosition: execution.executionPosition ?? '',
-    issue: execution.issue ?? '',
-  };
-}
-
-function useLiveExecution(id: string, isPlanItem: boolean) {
+function useLiveActivity(id: string) {
   const { date = '' } = useParams({ strict: false });
   const isReview = useLocation({ select: location => location.pathname.endsWith('/review') });
   const { data: plan } = useGetDayPlan(date, { enabled: false });
   const { data: review } = useGetDayReview(date, false);
-  if (isPlanItem) return isReview ? review?.items.find(row => row.item.planItemId === id)?.item.execution
-    : plan?.items.find(row => row.planItemId === id)?.execution;
   return (isReview ? review : plan)?.unplannedActivities.find(row => row.unplannedActivityId === id);
 }
 
@@ -115,21 +97,6 @@ function useCleanFieldReadback(baseline: DayFields, initialVersion: number, curr
       }
     }
   }, [baseline, current, currentVersion, getValues, resetField, setValue]);
-}
-
-function ExecutionFeedbackFields({ id, isPlanItem, baseline, version }: {
-  id: string;
-  isPlanItem: boolean;
-  baseline: ExecutionFeedbackInput;
-  version: number;
-}) {
-  const current = useLiveExecution(id, isPlanItem);
-  useCleanFieldReadback(baseline, version, current?.version, current && executionFeedbackValues(current));
-  return <>
-    <DayInput label="估计进度（%）" name="estimatedProgress" type="number" min={0} max={100} />
-    <DayTextarea label="执行位置" name="executionPosition" maxLength={2000} />
-    <DayTextarea label="问题" name="issue" maxLength={2000} />
-  </>;
 }
 
 function executionConflictValue(value: unknown) {
@@ -286,7 +253,7 @@ function activityFields(activity: UnplannedActivityVO): ActivityFields {
 }
 
 function ActivityEditFields({ activity, tags, baseline }: { activity: UnplannedActivityVO; tags: ActivityTagVO[]; baseline: ActivityFields }) {
-  const read = useLiveExecution(activity.unplannedActivityId, false);
+  const read = useLiveActivity(activity.unplannedActivityId);
   const current = read && 'unplannedActivityId' in read ? read : activity;
   useCleanFieldReadback(baseline, activity.version, current.version, activityFields(current));
   return <>
@@ -747,7 +714,6 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   const { toast, showToast, dismissToast } = useDesignToast();
   const canEditNote = actions.includes('EDIT_NOTE') || (!item && actions.includes('EDIT'));
   const canAddSegment = actions.includes('ADD_SEGMENT');
-  const canEditFeedback = actions.includes('EDIT_EXECUTION') || (!item && actions.includes('EDIT'));
   const canDelete = actions.includes('DELETE');
   const deleteBlock = item?.blockedActions.find(block => block.action === 'DELETE');
   const passBlockedDeletion = deleteBlock?.reason === 'HAS_EXECUTION_FACTS' &&
@@ -883,47 +849,6 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     });
   }
 
-  function editExecution() {
-    let baseVersion = version;
-    const baseline = executionFeedbackValues(execution);
-    openForm({
-      title: '编辑执行反馈', submitLabel: '保存',
-      defaultValues: { ...baseline },
-      content: <ExecutionFeedbackFields id={id} isPlanItem={!!item} baseline={baseline} version={version} />,
-      ...executionCommand(executionWrite, data => {
-        const estimatedProgress = data.estimatedProgress ?? '';
-        const executionPosition = data.executionPosition ?? '';
-        const issue = data.issue ?? '';
-        const changedProgress = estimatedProgress !== baseline.estimatedProgress;
-        const changedPosition = executionPosition !== baseline.executionPosition;
-        const changedIssue = issue !== baseline.issue;
-        if (!changedProgress && !changedPosition && !changedIssue) return null;
-        return updatePlanItemExecutionSchema.parse({
-          baseVersion,
-          estimatedProgress: changedProgress ? (estimatedProgress ? Number(estimatedProgress) : null) : undefined,
-          executionPosition: changedPosition ? executionPosition.trim() || null : undefined,
-          issue: changedIssue ? issue.trim() || null : undefined,
-        });
-      }),
-      fieldResolution: {
-        fields: Object.fromEntries(executionFeedbackFields.map(field => [field, {
-          label: executionFeedbackLabels[field],
-          display: (value: unknown) => executionConflictValue(value) || '未填写',
-          useCurrent: (value: unknown) => {
-            baseline[field] = executionConflictValue(value);
-            return { [field]: baseline[field] };
-          },
-        }])),
-        rebase: version => { baseVersion = version; },
-      },
-      resolveConflict: async problem => {
-        if (!problem.versionConflict) return false;
-        baseVersion = problem.versionConflict.currentVersion;
-        return true;
-      },
-    });
-  }
-
   function segmentEdit(segment?: ExecutionSegmentVO, segmentZone = zone) {
     let original = segment?.endedAt ? { startAt: segment.startedAt, endAt: segment.endedAt } : undefined;
     let baseVersion = segment?.version ?? version;
@@ -1037,18 +962,12 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
 
   const canEditDisposition = item ? actions.includes('EDIT_EXECUTION') : actions.includes('EDIT_DISPOSITION');
   const feedback = <div className="day-feedback-fields">
-    <div className="day-detail-field"><span>执行位置</span>
-      <span className="day-feedback-value">{execution.executionPosition || '未填写'}</span></div>
-    <div className="day-detail-field"><span>问题</span>
-      <span className="day-feedback-value">{execution.issue || '未填写'}</span></div>
     {activity && !task ? <div className="day-detail-field"><span>处置意愿</span>
       <span className="day-feedback-hint">关联任务后才能记录处置意愿</span></div>
       : <DispositionField value={execution.disposition} source={execution.dispositionChange} zone={zone} run={run}
         disabled={commandsDisabled || !canEditDisposition}
         command={disposition => executionCommand(executionWrite,
           () => updatePlanItemExecutionSchema.parse({ disposition }))} />}
-    {canEditFeedback && <button type="button" className="day-link day-detail-indented"
-      disabled={commandsDisabled} onClick={editExecution}>编辑执行反馈</button>}
   </div>;
 
   const reviewPassAction = canConfirmReview ? <button type="button" className="button-primary day-detail-action"
@@ -1133,17 +1052,16 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
           </strong>
           {activity && !isVoid && <span className="day-panel-note">计入计划外实际投入</span>}
         </div>
-        {(item?.kind !== 'LIFE' || execution.estimatedProgress != null) && <div>
-          <span className="day-panel-note">估计进度（选填）</span>
-          <div className="day-actions">
-            <button type="button" className="button-secondary day-progress-edit" aria-label="编辑估计进度"
-              disabled={commandsDisabled || !canEditFeedback} onClick={editExecution}>
-              {execution.estimatedProgress == null ? '未填写' : execution.estimatedProgress + '%'}
-            </button>
-            <span className="day-panel-note">按{task ? '任务整体' : '本项工作'}估计</span>
-          </div>
-        </div>}
       </div>
+      {execution.estimatedProgress != null && <div className="day-detail-field">
+        <span>旧版估计进度</span><span>{execution.estimatedProgress}%</span>
+      </div>}
+      {execution.executionPosition != null && <div className="day-detail-field">
+        <span>旧版执行位置</span><span className="day-feedback-value">{execution.executionPosition}</span>
+      </div>}
+      {execution.issue != null && <div className="day-detail-field">
+        <span>旧版问题</span><span className="day-feedback-value">{execution.issue}</span>
+      </div>}
       <div className="day-detail-field day-execution-times">
         <span>执行时段</span>
         <div>
@@ -1181,7 +1099,7 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
       <h3>执行反馈</h3>
       {item && item.kind !== 'LIFE' && <QuickFeedback item={item} commandsDisabled={commandsDisabled} openForm={openForm} run={run} reportDeletion={reportDeletion} />}
       {item && item.kind !== 'LIFE' && <details className="day-feedback-extra">
-        <summary><span className="day-feedback-closed">位置、问题与处置意愿</span>
+        <summary><span className="day-feedback-closed">处置意愿</span>
           <span className="day-feedback-open">收起反馈详情</span><ChevronDown size={16} aria-hidden /></summary>
         {feedback}
       </details>}

@@ -306,7 +306,7 @@ for (const state of ['future', 'today'] as const) {
     await read('PATCH', execution, {
       baseVersion: (await latest()).execution.version,
       ...(future ? { note: '先做两道锁相关的题' }
-        : { estimatedProgress: 40, executionPosition: '讲到 MVCC', issue: '间隙锁的加锁范围还不清楚', note: '明天先做两道锁相关的题' }),
+        : { note: '明天先做两道锁相关的题' }),
     })
     await page.goto(service.url + '/day/' + date)
     await page.getByRole('button', { name: '刷 MySQL 面试题', exact: true }).click()
@@ -321,7 +321,7 @@ for (const state of ['future', 'today'] as const) {
     }
     expect(JSON.stringify({
       ordinary,
-      grouped: await right.getByText('位置、问题与处置意愿', { exact: true }).count(),
+      grouped: await right.getByText('处置意愿', { exact: true }).count(),
       noteFields: await right.getByRole('textbox', { name: '备注', exact: true }).count(),
     }, null, 2) + '\n').toMatchSnapshot('formal-task-details.json')
   })
@@ -733,27 +733,17 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   await backfill.getByLabel('结束时刻').fill(date + 'T09:05')
   await backfill.getByRole('button', { name: '保存', exact: true }).click()
   await backfill.waitFor({ state: 'hidden' })
-  await page.getByText('位置、问题与处置意愿', { exact: true }).click()
+  await page.getByText('处置意愿', { exact: true }).click()
   await page.getByRole('combobox', { name: '处置意愿', exact: true }).selectOption('CONTINUE')
   const dispositionSaved = page.waitForResponse(response => response.url().endsWith(planRow + '/execution')
     && response.request().method() === 'PATCH')
   await page.getByRole('button', { name: '保存处置意愿', exact: true }).click()
   const saved = await dispositionSaved
   if (!saved.ok()) throw new Error(await saved.text())
-  await page.getByRole('button', { name: '确认今日复盘', exact: true }).click()
-  const confirm = page.getByRole('dialog', { name: '确认今日复盘？', exact: true })
-  await confirm.getByRole('button', { name: '确认复盘', exact: true }).click()
-  await confirm.waitFor({ state: 'hidden' })
-  await page.getByText('复盘 · 已确认', { exact: true }).waitFor()
-
   type Review = import('../src/features/dayreview/types/dayreview').DayReviewVO
   const [checkedWeb, checkedMcp] = await Promise.all([
     read<Review>('GET', reviewPath), read<Review>('GET', reviewPath, undefined, true),
   ])
-  const noCsrf = await page.request.post(service.url + '/api' + reviewPath + '/confirmation', {
-    headers: { Origin: service.url, 'Sec-Fetch-Site': 'same-origin', 'Idempotency-Key': randomUUID() },
-  })
-
   const statsPath = '/stats?period=DAY&anchor=' + date
   type Stats = import('../src/features/stats/types/stats').StatsVO
   const stats = await read<Stats>('GET', statsPath)
@@ -770,16 +760,6 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
   const historyPanel = page.getByRole('region', { name: '变更历史', exact: true })
   const visiblePass = await historyPanel.getByText('确认复习达标', { exact: true }).innerText()
   const visibleCarrier = await historyPanel.getByText('第 1 轮 · ' + date + ' · 计划项', { exact: true }).innerText()
-  const db = new DatabaseSync(space.database.path, { readOnly: true })
-  const confirmationAudit = (() => {
-    try {
-      return db.prepare(`SELECT c.business_date AS date, o.channel AS channel,
-        o.operation_type AS operation, c.confirmed_at = o.occurred_at AS sameTime
-        FROM day_review_confirmation c JOIN operation_record o ON o.id = c.operation_id`).all()
-    } finally {
-      db.close()
-    }
-  })()
   const webExecution = checkedWeb.items[0].item.execution
   const mcpExecution = checkedMcp.items[0].item.execution
   expect(JSON.stringify({
@@ -789,12 +769,10 @@ test('隔离打包 JAR 从完成任务走到复盘确认、统计与变更追溯
     execution: [webExecution.segments.length, webExecution.actualSeconds, webExecution.disposition?.kind,
       JSON.stringify(webExecution) === JSON.stringify(mcpExecution)],
     review: [checkedWeb.summary.plannedMinutes, checkedWeb.summary.plannedActualSeconds,
-      checkedWeb.summary.totalActualSeconds, checkedWeb.confirmation, checkedMcp.confirmation],
-    channels: { web: checkedWeb.items[0].item.allowedActions, mcp: checkedMcp.items[0].item.allowedActions,
-      noCsrf: [noCsrf.status(), (await noCsrf.json()).code] },
+      checkedWeb.summary.totalActualSeconds, checkedWeb.actualSegments.length, checkedMcp.actualSegments.length],
+    channels: { web: checkedWeb.items[0].item.allowedActions, mcp: checkedMcp.items[0].item.allowedActions },
     stats: [stats.measures.plannedMinutes, stats.measures.plannedActualSeconds, stats.measures.totalActualSeconds,
       stats.measures.recordedSegmentCount, JSON.stringify(stats.measures) === JSON.stringify(mcpStats.measures), statText],
     history: { visiblePass, visibleCarrier, operations: history.items.map(entry => [entry.operationType, entry.channel]) },
-    confirmationAudit,
   }, null, 2) + '\n').toMatchSnapshot('s3-packaged-journey.json')
 })
