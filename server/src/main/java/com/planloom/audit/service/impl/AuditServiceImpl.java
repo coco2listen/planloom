@@ -80,6 +80,9 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public <T> Replay<T> replay(String key, String operationId, boolean mcp, Object request,
         Object scope, Function<ReplayRecord, T> readBack) {
+        if (key == null) {
+            return null;
+        }
         IdempotencyRecord saved = requests.selectById(key);
         if (saved == null) {
             return null;
@@ -108,6 +111,9 @@ public class AuditServiceImpl implements AuditService {
     @Override
     public void record(String key, String operationId, boolean mcp, Object request, Object scope,
         int status, String resourceType, long resourceId, long recordId, Instant now) {
+        if (key == null) {
+            return;
+        }
         requests.insert(new IdempotencyRecord(
             key,
             channel(mcp),

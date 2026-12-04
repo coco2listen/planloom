@@ -77,7 +77,7 @@ public interface AuditService {
      * 校验幂等请求是否与原请求一致，并回读受影响资源生成响应。
      *
      * @param <T> 响应数据类型
-     * @param key 客户端提交的幂等键
+     * @param key 客户端提交的旧幂等键，可为空
      * @param operationId 接口操作标识
      * @param mcp 调用渠道是否为 MCP
      * @param request 用于计算指纹的请求数据
@@ -92,7 +92,7 @@ public interface AuditService {
     /**
      * 在业务写入的同一事务内保存原响应状态及重复提交时所需的资源标识。
      *
-     * @param key 客户端提交的幂等键
+     * @param key 客户端提交的旧幂等键，可为空
      * @param operationId 接口操作标识
      * @param mcp 调用渠道是否为 MCP
      * @param request 用于计算指纹的请求数据

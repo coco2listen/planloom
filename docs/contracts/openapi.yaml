@@ -12229,6 +12229,15 @@ components:
         type: string
         minLength: 1
         maxLength: 128
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Legacy compatibility header. Omit for a new business write. A supplied key retains the existing channel and request matching rules for replay.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
     HistoryBefore:
       name: before
       in: query

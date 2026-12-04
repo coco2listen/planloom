@@ -10,16 +10,16 @@ export const requestId = z.uuid().describe("Legacy request ID. Use it for the ma
 const pendingReview = z.object({ webPath: webReviewPath });
 
 const wrappedPending = z.object({ pendingChange: pendingReview });
-type OutcomeOptions = { outcome?: "wrapped"; appliedField?: "rule" | "milestone" };
+type OutcomeOptions = { outcome?: "wrapped"; appliedField?: "rule" | "milestone"; legacyIdempotency?: false };
 
 type WriteRequest = PlanloomRequest<Record<number, z.ZodType>> & {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
 };
 
 export async function writePlanloom(
-  request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {}, readBack?: WriteReadBack,
+  request: WriteRequest, { outcome, appliedField, legacyIdempotency }: OutcomeOptions = {}, readBack?: WriteReadBack,
 ) {
-  const prepared = {
+  const prepared = legacyIdempotency === false ? request : {
     ...request,
     headers: { "Idempotency-Key": randomUUID(), ...request.headers },
   };

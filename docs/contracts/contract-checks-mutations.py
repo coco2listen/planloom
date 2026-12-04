@@ -31,7 +31,14 @@ def body_not_dto(s):
 
 def write_without_idempotency(s):
     o = op(s, 'updateGoal')
-    o['parameters'] = [p for p in o['parameters'] if p.get('$ref', '').split('/')[-1] != 'IdempotencyKey']
+    o['parameters'] = [p for p in o['parameters'] if p.get('$ref', '').split('/')[-1] not in {'IdempotencyKey', 'OptionalIdempotencyKey'}]
+
+
+def legacy_receipt_with_optional_idempotency(s):
+    receipt = op(s, 'getArchiveGoalResult')
+    for p in receipt['parameters']:
+        if p.get('$ref', '').endswith('/IdempotencyKey'):
+            p['$ref'] = '#/components/parameters/OptionalIdempotencyKey'
 
 
 def code_status_mismatch(s):
@@ -59,7 +66,8 @@ def mcp_only_without_tool(s):
     op(s, 'archiveGoal')['security'] = [{'mcpBearer': []}]
 
 
-MUTATIONS = [body_not_dto, write_without_idempotency, code_status_mismatch, untyped_schema,
+MUTATIONS = [body_not_dto, write_without_idempotency, legacy_receipt_with_optional_idempotency,
+             code_status_mismatch, untyped_schema,
              object_without_properties, shared_declares_channel_forbidden,
              single_channel_missing_channel_forbidden, mcp_only_without_tool]
 
