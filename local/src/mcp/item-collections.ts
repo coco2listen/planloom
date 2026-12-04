@@ -12,7 +12,13 @@ const longText = text.max(4000).nullable().optional();
 const path = "/api/item-collections";
 const collectionPath = (collectionId: string) => `${path}/${collectionId}`;
 const itemPath = (collectionId: string, itemId: string) => `${collectionPath(collectionId)}/items/${itemId}`;
+const processingPath = (collectionId: string, itemId: string) => `${itemPath(collectionId, itemId)}/processing-records`;
 const scope = { collectionId: id, itemId: id };
+
+// 同名或同内容可以重复追加，读回的候选仅供核对。
+function appendCandidates<Input>(submitted: Input, candidates: unknown[]) {
+  return { goalReached: false, fields: { submitted, candidates } };
+}
 
 export function registerItemCollectionTools(server: McpServer) {
   registerReadTool(server, "list_item_collections", {
@@ -25,6 +31,11 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Create a collection and link it to the named task in the same transaction.",
     inputSchema: z.strictObject({ taskId: id, name: label }),
     request: body => ({ path, method: "POST", body, responses: { 201: itemCollection } }),
+    readBack: async (input, read) => {
+      const { taskId, name } = input;
+      const { data } = await read({ path: queryPath(path, { taskId }), responses: { 200: itemCollectionList } });
+      return appendCandidates(input, data.items.filter(item => item.name === name));
+    },
   });
 
   registerReadTool(server, "get_item_collection", {
@@ -52,6 +63,11 @@ export function registerItemCollectionTools(server: McpServer) {
     request: ({ collectionId, ...body }) => ({
       path: `${collectionPath(collectionId)}/items`, method: "POST", body, responses: { 201: collectionItem },
     }),
+    readBack: async (input, read) => {
+      const { collectionId, title, content } = input;
+      const { data } = await read({ path: collectionPath(collectionId), responses: { 200: itemCollectionDetail } });
+      return appendCandidates(input, data.items.filter(item => item.title === title && item.content === (content ?? null)));
+    },
   });
 
   registerWriteTool(server, "update_collection_item", {
@@ -78,7 +94,7 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Read records across source tasks or for one source task, newest recorded first. Total counts the selected scope.",
     inputSchema: z.strictObject({ ...scope, taskId: id.optional(), before: text.max(128).optional() }),
     request: ({ collectionId, itemId, ...query }) => ({
-      path: queryPath(`${itemPath(collectionId, itemId)}/processing-records`, query), responses: { 200: itemProcessingHistory },
+      path: queryPath(processingPath(collectionId, itemId), query), responses: { 200: itemProcessingHistory },
     }),
   });
 
@@ -86,7 +102,16 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Record one confirmed occurrence, with its source task and actual business date. The task must already be linked to the collection.",
     inputSchema: z.strictObject({ ...scope, taskId: id, businessDate: date, result: longText }),
     request: ({ collectionId, itemId, ...body }) => ({
-      path: `${itemPath(collectionId, itemId)}/processing-records`, method: "POST", body, responses: { 201: itemProcessingRecord },
+      path: processingPath(collectionId, itemId), method: "POST", body, responses: { 201: itemProcessingRecord },
     }),
+    readBack: async (input, read) => {
+      const { collectionId, itemId, taskId, businessDate, result } = input;
+      const { data } = await read({
+        path: queryPath(processingPath(collectionId, itemId), { taskId }), responses: { 200: itemProcessingHistory },
+      });
+      const candidates = data.items.filter(record => record.businessDate === businessDate && record.result === (result ?? null));
+      const observation = appendCandidates(input, candidates);
+      return { ...observation, fields: { ...observation.fields, total: data.total, nextCursor: data.nextCursor } };
+    },
   });
 }

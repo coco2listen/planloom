@@ -1,13 +1,18 @@
+import { once } from 'node:events'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
-import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp, withGoalMcpClient } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
 test('共用条目保留真实的处理任务', async ({ page, service }, info) => {
   const { createGoal, createTask, data } = await goalTestSession(page, service)
   const { goalId } = (await createGoal({ name: '准备技术面试' })).goal.goal
-  const introductory = await createTask({ name: '初学', attributions: [{ goalId }],
+  const introductory = await createTask({ name: '练习持久化', attributions: [{ goalId }],
     materials: 'https://example.org/reference' })
-  const interview = await createTask({ name: '模拟面试', attributions: [{ goalId }] })
+  const interview = await createTask({ name: '练习持久化', attributions: [{ goalId }] })
   const unrelated = await createTask({ name: '独立阅读', attributions: [{ goalId }] })
 
   await page.setViewportSize({ width: 390, height: 844 })
@@ -49,8 +54,13 @@ test('共用条目保留真实的处理任务', async ({ page, service }, info) 
   const history = page.getByRole('region', { name: '第 7 题的处理记录' })
   await history.getByText('本任务处理 0 次', { exact: true }).waitFor()
   await history.getByText('完成初学练习', { exact: true }).waitFor()
+  const taskIdLabels = { [introductory]: '<初学任务>', [interview]: '<模拟面试任务>' }
   const projectHistory = async () => [await history.getByText(/^本任务处理/).textContent(),
-    await history.locator('li').allTextContents()]
+    (await history.locator('li').allTextContents()).map(text =>
+      text.replaceAll(introductory, taskIdLabels[introductory]).replaceAll(interview, taskIdLabels[interview])),
+    await history.getByRole('link', { name: '练习持久化', exact: true }).evaluateAll((links, labels) =>
+      links.map(link => [labels[link.getAttribute('href')?.split('/').at(-1) ?? ''] ?? '<其他>',
+        getComputedStyle(link).textDecorationLine]), taskIdLabels)]
   const before = await projectHistory()
   await page.getByRole('button', { name: '记录本次处理', exact: true }).click()
   await page.getByLabel('处理日期', { exact: true }).fill('2026-11-19')
@@ -62,7 +72,8 @@ test('共用条目保留真实的处理任务', async ({ page, service }, info) 
   await page.screenshot({ path: info.outputPath('shared-items-390.png'), fullPage: true })
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-  await page.goto(service.url + '/tasks/' + introductory)
+  await history.getByRole('link', { name: '练习持久化', exact: true }).and(history.locator(`a[href="/tasks/${introductory}"]`)).click()
+  await page.waitForURL(service.url + '/tasks/' + introductory)
   const corrected = await page.getByText('解释持久化方式。', { exact: true }).textContent()
   const deletion = await data('POST', '/tasks/' + introductory + '/deletion-preview')
   await page.goto(service.url + '/tasks/' + unrelated)
@@ -83,8 +94,9 @@ test('共用条目保留真实的处理任务', async ({ page, service }, info) 
     const all = await call('list_item_processing_records', keys)
     const inTask = await call('list_item_processing_records', { ...keys, taskId: interview })
     return {
-      all: all.items.map(({ taskName, businessDate, result }: { taskName: string; businessDate: string; result: string }) =>
-        [taskName, businessDate, result]),
+      all: all.items.map(({ taskId, taskName, businessDate, result }: {
+        taskId: string; taskName: string; businessDate: string; result: string;
+      }) => [taskIdLabels[taskId], taskName, businessDate, result]),
       inTask: inTask.total,
     }
   })
@@ -164,6 +176,84 @@ test('处理记录的响应丢失后先读回原任务的历史', async ({ page,
   const record = await page.getByText('验证日期已写入', { exact: true }).textContent()
   expect(JSON.stringify({ before, observation, kept, record, writes }, null, 2) + '\n')
     .toMatchSnapshot('shared-items-unverified.json')
+})
+
+test('stdio MCP 追加写入丢失回执后按作用域读回，停止自动重发', async ({ page, service }) => {
+  const { createTask } = await goalTestSession(page, service)
+  const taskId = await createTask({ name: '处理来源' })
+  const otherTask = await createTask({ name: '另一来源' })
+  const name = '核对范围'
+  const title = '核对条目'
+  const input = { taskId, businessDate: '2026-11-19', result: '已核对' }
+  const { collectionId, itemId } = await withGoalMcp(service.home, async call => {
+    await call('create_item_collection', { taskId: otherTask, name })
+    const { collectionId } = (await call('create_item_collection', { taskId, name })).data
+    const { itemId } = (await call('create_collection_item', { collectionId, title })).data
+    await call('link_task_item_collection', { taskId: otherTask, collectionId })
+    await call('record_item_processing', { collectionId, itemId, ...input, taskId: otherTask })
+    await call('record_item_processing', { collectionId, itemId, ...input })
+    return { collectionId, itemId }
+  })
+
+  const requests: [string | undefined, string | undefined, number][] = []
+  const proxy = createServer(async (request, response) => {
+    try {
+      const body = []
+      for await (const chunk of request) body.push(chunk)
+      const method = request.method
+      const upstream = await fetch(service.url + request.url, {
+        method,
+        headers: {
+          Authorization: request.headers.authorization!,
+          'Content-Type': 'application/json',
+        },
+        body: method === 'POST' ? Buffer.concat(body) : undefined,
+      })
+      const text = await upstream.text()
+      requests.push([method, request.url, upstream.status])
+      if (method === 'POST') {
+        request.socket.destroy()
+        return
+      }
+      response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
+      response.end(text)
+    } catch {
+      response.destroy()
+    }
+  }).listen(0, '127.0.0.1')
+
+  try {
+    await once(proxy, 'listening')
+    const home = join(service.userHome, 'item-collection-mcp-fault')
+    await mkdir(home)
+    await writeFile(join(home, 'config.json'), JSON.stringify({ port: (proxy.address() as AddressInfo).port }))
+    await writeFile(join(home, 'mcp-token'), await service.mcpToken(), { mode: 0o600 })
+    const labels = { [taskId]: '<来源任务>', [collectionId]: '<集合>', [itemId]: '<条目>' }
+    let candidateId = 0
+    const ids = new Map<string, string>(Object.entries(labels))
+    const normalize = (value: string) => value.replace(/[1-9][0-9]{15,}/g, id => {
+      if (!ids.has(id)) ids.set(id, `<候选 ${++candidateId}>`)
+      return ids.get(id)!
+    })
+    const result = await withGoalMcpClient(home, async client => {
+      const operations = [
+        ['create_item_collection', { taskId, name }],
+        ['create_collection_item', { collectionId, title }],
+        ['record_item_processing', { collectionId, itemId, ...input }],
+      ] as const
+      const outcomes = []
+      for (const [name, args] of operations) {
+        const result = await client.callTool({ name, arguments: args })
+        const { code, causeCode, readBack, outcome } = result.structuredContent ?? {}
+        outcomes.push({ name, isError: result.isError, code, causeCode, readBack, outcome })
+      }
+      return outcomes
+    })
+    expect(normalize(JSON.stringify({ result, requests }, null, 2)) + '\n')
+      .toMatchSnapshot('shared-items-mcp-unverified.json')
+  } finally {
+    await new Promise<void>((resolve, reject) => proxy.close(error => error ? reject(error) : resolve()))
+  }
 })
 
 test('同一时刻的处理记录完整翻页，游标绑定来源筛选', async ({ page, service }) => {
