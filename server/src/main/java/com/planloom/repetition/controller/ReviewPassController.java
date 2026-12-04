@@ -50,7 +50,7 @@ public class ReviewPassController {
      * @throws BusinessException 不满足达标或幂等约束
      */
     @Operation(summary = "确认复习达标",
-        description = "Web only; ACTIVE sequences only (ticket 50 Q6). The completion date is the carrier business date; it must not be before the due date nor before the previous round completion date (06 Q28). Passing the final configured round ends the sequence naturally. A different key on a passed round is 409; the same key replays the original 201. When execution is supplied, records this session as completed and stops the bound timer in the same transaction.")
+        description = "Web only. Confirms the carrier round and any explicitly selected current due rounds of the same task in one transaction. The completion date is the business date at the end of the final effective actual segment, or the carrier date when no ended segment exists. It cannot precede a covered round’s due date or later recorded investment. Passing the final configured round ends its sequence naturally. A different key on a passed round is 409; the same key replays the original 201. Optional execution status and timer changes apply once to the shared carrier.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ReviewSequenceVO> confirmReviewPass(
@@ -95,7 +95,7 @@ public class ReviewPassController {
      * @throws BusinessException 当前状态或轮次不允许撤销
      */
     @Operation(summary = "撤销复习达标",
-        description = "Web only. Only the latest valid pass; allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. PAUSED stays PAUSED; ENDED becomes ACTIVE. Keeps the pass row (revoked_at) and recomputes later due dates in the same transaction.")
+        description = "Web only. Revokes all passes from the same confirmation when each is the latest valid pass of its sequence. Allowed for ACTIVE, PAUSED and ENDED sequences, refused for VOIDED. Naturally ended sequences become ACTIVE. Keeps pass rows and recomputes due dates in the same transaction.")
     @PostMapping("/review-sequences/{sequenceId}/rounds/{round}/pass/undo")
     public Result<ReviewSequenceVO> undoReviewPass(
         @PathVariable @Pattern(regexp = "^[0-9]{1,19}$") String sequenceId,

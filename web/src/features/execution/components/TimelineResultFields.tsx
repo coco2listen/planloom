@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { ReviewPassFields } from './ReviewPassFields';
 import type { DayFields } from '../../dayplan/components/DayDialog';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
 import { previewTaskCompletion, readTaskDetail } from '../../task/api/tasks';
 
 export type CompletionBasis = { baseVersion: number; previewBasis: string };
 
-export function TimelineResultFields({ task, review, requiresReview, confirmReview, setCompletion }: {
+export function TimelineResultFields({ task, review, reviewTaskId, requiresReview, confirmReview, setCompletion }: {
   task?: TaskRefVO | null;
   review?: ReviewRoundVO | null;
+  reviewTaskId?: string;
   requiresReview: boolean;
   confirmReview: boolean;
   setCompletion: (value?: CompletionBasis) => void;
@@ -36,11 +38,8 @@ export function TimelineResultFields({ task, review, requiresReview, confirmRevi
       <label><input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成</label>
     </fieldset>
     {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
-    {completed && confirmReview && review && <section aria-label="确认复习达标">
-      <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
-      {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
-      {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
-    </section>}
+    {completed && confirmReview && review && reviewTaskId &&
+      <ReviewPassFields review={review} taskId={reviewTaskId} />}
     {completed && task && <fieldset>
       <label><input type="checkbox" disabled={!preview.data}
         onChange={event => setCompletion(event.target.checked && preview.data

@@ -105,7 +105,7 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
                 problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
         }
         if (facts.stream()
-            .anyMatch(pass -> LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
+            .anyMatch(pass -> pass.effectiveCompletionDate().isBefore(request.businessDate()))) {
             throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
                 "学习完成日期晚于已有复习完成日期");
         }

@@ -1,6 +1,7 @@
 package com.planloom.repetition.service;
 
 import com.planloom.repetition.model.vo.DueReviewRoundListVO;
+import com.planloom.repetition.model.vo.ReviewPlacementVO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
 import com.planloom.repetition.model.vo.ReviewRoundStateVO;
 import com.planloom.repetition.model.vo.ReviewRoundVO;
@@ -24,6 +25,16 @@ public interface ReviewRoundQueryService {
      * @return 到期轮次及每轮可排程状态
      */
     public DueReviewRoundListVO dueRounds(LocalDate date);
+
+    /**
+     * 为下一业务日试算指定到期轮次的安排选项。
+     *
+     * @param key 复习轮次
+     * @param estimatedRemainingMinutes 预计剩余分钟
+     * @param availableMinutes 现有可排分钟
+     * @return 下一业务日的差额和选项
+     */
+    public ReviewPlacementVO placement(ReviewRoundKey key, int estimatedRemainingMinutes, int availableMinutes);
 
     /**
      * 批量读取计划引用的复习轮次及其相对于所选日期的可排程状态。

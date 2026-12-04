@@ -159,13 +159,13 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
             : Map.of();
         Long currentContent = scope.type() == RefTargetType.RULE && revisions.stream().anyMatch(
             EntityHistoryServiceImpl::changesRuleContent) ? mapper.ruleContentOperation(scope.id(), OPERATIONS) : null;
-        Map<Long, ReviewPassRow> passes = HashMap.newHashMap(ids.size());
+        Map<Long, List<ReviewPassRow>> passes = HashMap.newHashMap(ids.size());
         if (!scope.sequences().isEmpty()
             && operations.stream().anyMatch(row -> PASS_OPERATIONS.contains(row.operationType()))) {
             for (ReviewPassRow pass : mapper.reviewPasses(scope.sequences(), ids)) {
-                passes.put(pass.operationId(), pass);
+                passes.computeIfAbsent(pass.operationId(), ignored -> new ArrayList<>()).add(pass);
                 if (pass.revokedOperationId() != null) {
-                    passes.put(pass.revokedOperationId(), pass);
+                    passes.computeIfAbsent(pass.revokedOperationId(), ignored -> new ArrayList<>()).add(pass);
                 }
             }
         }
@@ -187,22 +187,22 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         List<RevisionRow> revisions = data.revisions().getOrDefault(id, List.of());
         DeletionRow deletion = data.deletions().getOrDefault(id, List.of()).stream()
             .filter(row -> deletionType(operation.operationType()) == row.entityType()).findFirst().orElse(null);
-        ReviewPassRow pass = data.passes().get(id);
+        List<ReviewPassRow> passes = data.passes().getOrDefault(id, List.of());
         CorrectionRow correction = proposed == null ? data.corrections().get(id) : null;
         Key subject;
         if (proposed != null) {
             subject = new Key(proposed.targetType(), proposed.targetId());
         } else if (deletion != null) {
             subject = new Key(deletion.entityType(), deletion.entityId());
-        } else if (pass != null) {
-            subject = new Key(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
+        } else if (!passes.isEmpty()) {
+            subject = new Key(RefTargetType.REVIEW_SEQUENCE, passes.getFirst().reviewSequenceId());
         } else if (correction != null) {
             subject = new Key(RefTargetType.TASK, correction.taskId());
         } else {
             subject = subject(scope, revisions, operation.operationType());
         }
         List<HistoryChangeVO> changes = new ArrayList<>();
-        if (pass != null) {
+        for (ReviewPassRow pass : passes) {
             changes.add(passChange(pass, data.references(),
                 operation.operationType() == HistoryOperationType.UNDO_REVIEW_PASS));
         }
@@ -268,7 +268,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     }
 
     private References resolve(Scope scope, List<RevisionRow> revisions, Map<Long, ProposalRow> proposals,
-        Map<Long, List<DeletionRow>> deletions, Map<Long, ReviewPassRow> passes, Map<Long, CorrectionRow> corrections) {
+        Map<Long, List<DeletionRow>> deletions, Map<Long, List<ReviewPassRow>> passes,
+        Map<Long, CorrectionRow> corrections) {
         Map<RefTargetType, Set<Long>> keys = new EnumMap<>(RefTargetType.class);
         BiFunction<RefTargetType, Long, PreviewRefVO> collect = (type, id) -> {
             keys.computeIfAbsent(type, ignored -> new HashSet<>()).add(id);
@@ -283,7 +284,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         }
         proposals.values().forEach(row -> collect.apply(row.targetType(), row.targetId()));
         deletions.values().forEach(rows -> rows.forEach(row -> collect.apply(row.entityType(), row.entityId())));
-        passes.values().forEach(pass -> {
+        passes.values().stream().flatMap(List::stream).forEach(pass -> {
             collect.apply(RefTargetType.REVIEW_SEQUENCE, pass.reviewSequenceId());
             Key carrier = carrier(pass);
             collect.apply(carrier.type(), carrier.id());
@@ -494,7 +495,7 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
     }
 
     private record Entries(Map<Long, List<RevisionRow>> revisions, Map<Long, ProposalRow> proposals,
-        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, Map<Long, ReviewPassRow> passes,
+        Map<Long, ProposalRow> applied, Map<Long, List<DeletionRow>> deletions, Map<Long, List<ReviewPassRow>> passes,
         Map<Long, CorrectionRow> corrections, References references, Long currentRuleContent) {
     }
 

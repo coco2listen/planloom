@@ -1,6 +1,7 @@
+import { ReviewPassFields, reviewCoveragePayload } from './ReviewPassFields';
 import { TimelineResultFields, type CompletionBasis } from './TimelineResultFields';
 import { UnplannedActivityDeletion } from './UnplannedActivityDeletion';
-import { confirmReviewPass, confirmReviewPassWrite, undoReviewPass } from '../../repetition/api/review-sequences';
+import { confirmReviewPassWrite, undoReviewPass } from '../../repetition/api/review-sequences';
 import { ReviewRoundDetails } from '../../repetition/components/ReviewRoundDetails';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
@@ -451,7 +452,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
       title: '记录本次结果', submitLabel: '确认', discardChangesOnCancel: true, refreshAfterConflict: true,
       restoreFocus: () => (trigger?.isConnected && trigger !== document.body ? trigger : title)?.focus({ preventScroll: true }),
       defaultValues: { executionResult: completed && (!requiresReview || canConfirmReview) ? 'COMPLETED' : 'INCOMPLETE' },
-      content: <TimelineResultFields task={canCompleteTask ? task : undefined} review={review}
+      content: <TimelineResultFields task={canCompleteTask ? task : undefined} review={review} reviewTaskId={task?.taskId}
         requiresReview={requiresReview} confirmReview={canConfirmReview} setCompletion={value => { completion = value; }} />,
       prepare: async (input) => {
         const result: 'COMPLETED' | 'INCOMPLETE' = input.executionResult === 'COMPLETED' ? 'COMPLETED' : 'INCOMPLETE';
@@ -464,7 +465,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
           const carrier = item ? { planItemId: owner.id } : { unplannedActivityId: owner.id };
           const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
-          const body = { baseVersion: sequence.version, carrier, execution };
+          const body = { baseVersion: sequence.version, carrier, execution, additionalCoverage: reviewCoveragePayload(input.reviewCoverage) };
           write = key => endpoint.write(body, idempotencyHeaders(key));
           receipt = async key => (await endpoint.receipt(body, idempotencyHeaders(key))).data.data.committed;
         } else if (item && owner) {
@@ -757,38 +758,42 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
     setReviewError('');
     const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
     let baseVersion: number | undefined;
+    const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
+    const payload = (input: DayFields) => ({
+      baseVersion: baseVersion!, carrier, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
+    });
     openForm({
       title: undo ? '撤销复习达标' : '确认复习达标', submitLabel: undo ? '确认撤销' : '确认达标',
       danger: undo,
       content: undo
-        ? <p>撤销后第 {review.round} 轮恢复为待完成。保留确认、撤销和原执行记录。</p>
-        : <>
-          <p>确认「{review.sourceTaskName}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
-          {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
-          {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
-        </>,
-      submit: async (_, key) => {
-        if (baseVersion === undefined) {
-          const detail = await readTaskDetail(task.taskId);
-          const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
-          if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
-          baseVersion = sequence.version;
-        }
+        ? <p>撤销本次确认覆盖的各轮达标。确认历史和原执行记录仍可回看。</p>
+        : <ReviewPassFields review={review} taskId={task.taskId} />,
+      prepare: async () => {
+        if (baseVersion !== undefined) return;
+        const detail = await readTaskDetail(task.taskId);
+        const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
+        if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
+        baseVersion = sequence.version;
+      },
+      submit: async (input, key) => {
         try {
           return undo
-            ? await undoReviewPass(review.reviewSequenceId, review.round, baseVersion, idempotencyHeaders(key))
-            : await confirmReviewPass(review.reviewSequenceId, review.round, { baseVersion, carrier }, idempotencyHeaders(key));
+            ? await undoReviewPass(review.reviewSequenceId, review.round, baseVersion!, idempotencyHeaders(key))
+            : await endpoint.write(payload(input), idempotencyHeaders(key));
         } catch (error) {
           if (!(error instanceof ProblemError) || !['REVIEW_NOT_DUE', 'REVIEW_ROUND_ORDER', 'REVIEW_ROUND_ALREADY_PASSED', 'LATER_ROUND_PASSED'].includes(error.problem.code)) throw error;
           setReviewError(error.message);
           return;
         }
       },
-      resolveConflict: async (problem) => {
+      readResult: undo ? undefined : async (input, key) =>
+        (await endpoint.receipt(payload(input), idempotencyHeaders(key))).data.data.committed,
+      refreshAfterConflict: !undo,
+      resolveConflict: undo ? async (problem) => {
         if (!problem.versionConflict) return false;
         baseVersion = problem.versionConflict.currentVersion;
         return true;
-      },
+      } : undefined,
     });
   }
 

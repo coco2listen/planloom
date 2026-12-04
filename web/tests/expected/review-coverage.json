@@ -1,0 +1,96 @@
+{
+  "denied": [
+    403,
+    "CHANNEL_FORBIDDEN"
+  ],
+  "invalid": [
+    409,
+    "VERSION_CONFLICT"
+  ],
+  "afterInvalid": [
+    [
+      "持久化",
+      null,
+      null
+    ],
+    [
+      "整项",
+      null,
+      null
+    ]
+  ],
+  "confirmed": [
+    201,
+    "SUCCESS"
+  ],
+  "browser": {
+    "defaultChecked": false,
+    "overflow": 0
+  },
+  "receipt": true,
+  "afterConfirmation": [
+    [
+      "持久化",
+      "2026-11-17",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      "2026-11-17",
+      "2026-11-20"
+    ]
+  ],
+  "due": 0,
+  "history": 2,
+  "sameCarrier": true,
+  "statistics": [
+    2400,
+    1
+  ],
+  "sharedInvestments": [
+    2,
+    1
+  ],
+  "deletion": [
+    [
+      "NOT_VOIDED",
+      "CARRIES_REVIEW_PASS"
+    ],
+    [
+      "NOT_VOIDED"
+    ],
+    2
+  ],
+  "blocked": [
+    409,
+    "ACTIVITY_HAS_REVIEW_PASS"
+  ],
+  "undone": [
+    200,
+    "SUCCESS"
+  ],
+  "afterUndo": [
+    [
+      "持久化",
+      null,
+      null
+    ],
+    [
+      "整项",
+      null,
+      null
+    ]
+  ],
+  "afterTopicOnly": [
+    [
+      "持久化",
+      "2026-11-17",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      null,
+      null
+    ]
+  ]
+}
