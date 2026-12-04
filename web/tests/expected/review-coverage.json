@@ -59,18 +59,21 @@
   "history": 2,
   "sameCarrier": true,
   "statistics": {
-    "global": [
-      2400,
-      1
-    ],
-    "persistence": [
-      2400,
-      1
-    ],
-    "clustering": [
-      2400,
-      1
-    ]
+    "global": {
+      "goal": null,
+      "seconds": 2400,
+      "segments": 1
+    },
+    "persistence": {
+      "goal": "掌握 Redis 持久化",
+      "seconds": 2400,
+      "segments": 1
+    },
+    "clustering": {
+      "goal": "掌握 Redis 集群",
+      "seconds": 2400,
+      "segments": 1
+    }
   },
   "sharedInvestments": [
     2,

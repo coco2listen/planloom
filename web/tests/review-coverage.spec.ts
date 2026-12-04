@@ -4,6 +4,7 @@ import { expect } from '@playwright/test'
 import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import { test } from './isolated-server'
 import type { ReviewSequence } from '../src/features/repetition/types/repetition'
+import type { StatsVO } from '../src/features/stats/types/stats'
 
 test.use({ initialClock: '2026-11-16T04:00:00Z' })
 
@@ -65,13 +66,16 @@ test('确认多个实际覆盖范围共用一次投入，失败和撤销保持�
   await dialog.waitFor({ state: 'hidden' });
   const afterConfirmation = await outcomes()
   const statsQuery = { period: 'DAY', anchor: '2026-11-17' }
-  const measure = ({ measures }: { measures: { totalActualSeconds: number; recordedSegmentCount: number } }) =>
-    [measures.totalActualSeconds, measures.recordedSegmentCount]
+  const measure = ({ filter, measures }: Pick<StatsVO, 'filter' | 'measures'>) => ({
+    goal: filter.ref?.name ?? null,
+    seconds: measures.totalActualSeconds,
+    segments: measures.recordedSegmentCount,
+  })
   const { statistics, due, history, detail } = await withGoalMcp(service.home, async call => ({
     statistics: {
-      global: measure(await call('get_stats', statsQuery)),
-      persistence: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: persistence })),
-      clustering: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: clustering })),
+      global: measure(await call('get_stats', statsQuery) as StatsVO),
+      persistence: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: persistence }) as StatsVO),
+      clustering: measure(await call('get_stats', { ...statsQuery, dimension: 'GOAL', filter: clustering }) as StatsVO),
     },
     due: await call('list_due_review_rounds', { date: '2026-11-17' }),
     history: await call('list_entity_history', { entityType: 'TASK', entityId: taskId }),
