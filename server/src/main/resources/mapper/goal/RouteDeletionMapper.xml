@@ -59,7 +59,7 @@
         SELECT 'PENDING_CHANGE' AS entity_type, t.id AS entity_id, t.id AS occurrence_id,
             'payload.' || j.fullkey AS field, j.value AS content
         FROM pending_change t, json_tree(t.payload, '$.edits') j
-        WHERE t.change_type = 'ROUTE_CHANGE' AND j.type = 'text' AND j.key IN ('name', 'description', 'content')
+        WHERE t.change_type = 'ROUTE_CHANGE' AND j.type = 'text' AND j.key IN ('name', 'description', 'content', 'executionScope', 'completionCriteria')
           AND <include refid="matchesName"/>
           AND t.id NOT IN (SELECT value FROM json_each(#{excluded}))
     </select>
@@ -83,6 +83,8 @@
         </choose> AS name, d.id IS NOT NULL AS deleted
         FROM json_each(#{ids}) ids
         <choose>
+            <when test="type.name() == 'GOAL'">LEFT JOIN goal r ON r.id = ids.value AND r.deleted_at IS NULL</when>
+            <when test="type.name() == 'TASK'">LEFT JOIN task r ON r.id = ids.value AND r.deleted_at IS NULL</when>
             <when test="type.name() == 'PHASE'">LEFT JOIN phase r ON r.id = ids.value</when>
             <when test="type.name() == 'MILESTONE'">LEFT JOIN milestone r ON r.id = ids.value</when>
             <when test="type.name() == 'OUTCOME_CONDITION'">

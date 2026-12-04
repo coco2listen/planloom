@@ -17,6 +17,7 @@ import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
 import java.time.Instant;
 import java.util.List;
+import java.util.function.LongConsumer;
 
 /**
  * 任务创建及列表读取。
@@ -131,6 +132,12 @@ public interface TaskService {
      * @return 当前任务
      */
     public TaskVO transition(long id, TaskAction action, VersionedActionDTO request, String key, boolean mcp);
+
+    /** 验证任务范围修改，并返回在当前审批事务中以该操作记录执行的写入。 */
+    public LongConsumer prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now);
+
+    /** 验证任务取消，并返回在当前审批事务中以该操作记录执行的写入。 */
+    public LongConsumer prepareRouteCancellation(long taskId, Instant now);
 
     /**
      * 嵌套任务的正式标识及解析后的创建内容。

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.Nulls;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -15,6 +16,9 @@ import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import org.springframework.http.HttpStatus;
+import org.openapitools.jackson.nullable.JsonNullable;
+import com.planloom.common.model.dto.BaseVersionDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * 类型决定唯一合法字段块的路线编辑。
@@ -31,7 +35,10 @@ import org.springframework.http.HttpStatus;
     @JsonSubTypes.Type(value = RouteEditDTO.ReplacePhaseExitConditionsDTO.class,
         name = "REPLACE_PHASE_EXIT_CONDITIONS"),
     @JsonSubTypes.Type(value = RouteEditDTO.ReplaceMilestoneConditionsDTO.class, name = "REPLACE_MILESTONE_CONDITIONS"),
-    @JsonSubTypes.Type(value = RouteEditDTO.MoveMilestoneDTO.class, name = "MOVE_MILESTONE")
+    @JsonSubTypes.Type(value = RouteEditDTO.MoveMilestoneDTO.class, name = "MOVE_MILESTONE"),
+    @JsonSubTypes.Type(value = RouteEditDTO.AddTaskDTO.class, name = "ADD_TASK"),
+    @JsonSubTypes.Type(value = RouteEditDTO.UpdateTaskScopeDTO.class, name = "UPDATE_TASK_SCOPE"),
+    @JsonSubTypes.Type(value = RouteEditDTO.CancelTaskDTO.class, name = "CANCEL_TASK")
 })
 public sealed interface RouteEditDTO {
     /** 雪花标识的格式。 */
@@ -102,6 +109,41 @@ public sealed interface RouteEditDTO {
      * @since 2026-11-20
      */
     record MoveMilestoneDTO(@NotNull @Valid MoveDTO moveMilestone) implements RouteEditDTO {
+    }
+
+    /** 在路线目标中新增任务，子任务沿用父任务归属。 */
+    record AddTaskDTO(@NotNull @Valid NewTaskDTO addTask) implements RouteEditDTO {
+    }
+
+    /** 修改同一任务的工作范围或预期结果。 */
+    record UpdateTaskScopeDTO(@NotNull @Valid TaskScopeDTO updateTaskScope) implements RouteEditDTO {
+    }
+
+    /** 取消具体任务并保留执行历史。 */
+    record CancelTaskDTO(@NotNull @Valid TaskVersionDTO cancelTask) implements RouteEditDTO {
+    }
+
+    /** 新任务的最小规划范围。 */
+    @Builder
+    @Jacksonized
+    record NewTaskDTO(@NotNull @Size(min = 1, max = 64) String clientRef,
+        @NotNull @Size(min = 1, max = 200) String name, @Pattern(regexp = ID) String parentTaskId,
+        @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String executionScope,
+        @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String completionCriteria) {
+    }
+
+    /** 任务当前版本及明确提交的普通字段。 */
+    @Builder
+    @Jacksonized
+    record TaskScopeDTO(@NotNull @Pattern(regexp = ID) String taskId,
+        @NotNull @Min(0) @JsonDeserialize(using = BaseVersionDeserializer.class) Long baseVersion,
+        JsonNullable<@Size(max = 4000) String> executionScope,
+        JsonNullable<@Size(max = 4000) String> completionCriteria) {
+    }
+
+    /** 取消操作绑定的任务和版本。 */
+    record TaskVersionDTO(@NotNull @Pattern(regexp = ID) String taskId,
+        @NotNull @Min(0) @JsonDeserialize(using = BaseVersionDeserializer.class) Long baseVersion) {
     }
 
     /**

@@ -92,6 +92,21 @@ const routeEdit = z.discriminatedUnion("kind", [
     kind: z.literal("MOVE_MILESTONE"),
     moveMilestone: z.strictObject({ milestoneId: id, phase: phaseRef.nullable() }),
   }),
+  z.strictObject({
+    kind: z.literal("ADD_TASK"),
+    addTask: z.strictObject({ clientRef, name: taskName, parentTaskId: id.optional(),
+      executionScope: description, completionCriteria: description }),
+  }),
+  z.strictObject({
+    kind: z.literal("UPDATE_TASK_SCOPE"),
+    updateTaskScope: z.strictObject({ taskId: id, baseVersion, executionScope: description, completionCriteria: description })
+      .refine(edit => edit.executionScope !== undefined || edit.completionCriteria !== undefined,
+        "Supply the task scope or completion criteria to change."),
+  }),
+  z.strictObject({
+    kind: z.literal("CANCEL_TASK"),
+    cancelTask: z.strictObject({ taskId: id, baseVersion }),
+  }),
 ]);
 
 const goalLifecycle = [
@@ -169,7 +184,18 @@ export function registerGoalTools(server: McpServer) {
   }
 
   registerWriteTool(server, "change_goal_route", {
-    description: "Propose major route edits together for Web review. Each edit takes the field block named by its kind.",
+    description: "Propose atomic stage or task edits for Web confirmation. For a merge, revise the task that will continue and explicitly cancel obsolete work. For a split, revise the original scope and add the new work. Existing history and goal links stay on their original tasks. Read each shared task's affected goals before proposing. New subtasks inherit the existing parent's links; new root tasks belong to this goal.",
+    readBack: async ({ goalId }, read) => {
+      const { data } = await read({
+        path: queryPath("/api/pending-changes", { targetType: "GOAL", targetId: goalId, limit: 10,
+          status: ["PENDING", "APPLIED", "REJECTED", "INVALIDATED", "SUPERSEDED"] }),
+        responses: { 200: z.looseObject({ items: z.array(goalDetailResponse.shape.pendingChanges.element) }) },
+      });
+      return {
+        goalReached: false,
+        fields: { routeChanges: data.items.filter(change => change.changeType === "ROUTE_CHANGE") },
+      };
+    },
     inputSchema: z.strictObject({ goalId: id, baseVersion, edits: z.array(routeEdit).min(1), ...proposalMetadata }),
     request: ({ goalId, ...body }) => ({
       path: `/api/goals/${goalId}/route-changes`, method: "POST", body, responses: { 202: routeChangeResponse },

@@ -1,0 +1,12 @@
+{
+  "approval": "INVALIDATED",
+  "stale": [
+    409,
+    "VERSION_CONFLICT"
+  ],
+  "scope": "核对新版原表",
+  "newTask": [
+    404,
+    "NOT_FOUND"
+  ]
+}

@@ -5506,7 +5506,7 @@ paths:
       - goal
       operationId: changeGoalRoute
       summary: 提议重大路线变更
-      description: MCP only; always creates a ROUTE_CHANGE pending change. The edits are simulated on the final graph and checked with recursive CTEs; duplicate or conflicting edits are refused.
+      description: MCP only; creates a ROUTE_CHANGE pending change for atomic stage and task edits. Web confirmation rechecks versions and effects against the final graph. Duplicate or conflicting edits are refused. Task history and existing attributions are retained.
       x-mcp-tool: change_goal_route
       security:
       - mcpBearer: []
@@ -5559,6 +5559,8 @@ paths:
         - VERSION_CONFLICT
         - PENDING_CHANGE_EXISTS
         - GOAL_STATUS_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        - FIELD_LOCKED
         '410':
         - RESOURCE_DELETED
         '422':
@@ -15225,6 +15227,9 @@ components:
       - REPLACE_PHASE_EXIT_CONDITIONS
       - REPLACE_MILESTONE_CONDITIONS
       - MOVE_MILESTONE
+      - ADD_TASK
+      - UPDATE_TASK_SCOPE
+      - CANCEL_TASK
     DeletionBlockerKind:
       type: string
       enum:
@@ -16493,6 +16498,40 @@ components:
         affectedTaskCount:
           type: integer
           minimum: 0
+        taskEdits:
+          type: array
+          description: Present for a proposal that edits tasks. IDs for new tasks are reserved in the proposal.
+          items:
+            $ref: '#/components/schemas/RouteTaskEditVO'
+    RouteTaskEditVO:
+      type: object
+      required: [kind, task, parent, affectedGoals, dependentTasks, scopeBefore, scopeAfter, criteriaBefore, criteriaAfter]
+      properties:
+        kind:
+          type: string
+          enum: [ADD_TASK, UPDATE_TASK_SCOPE, CANCEL_TASK]
+        task:
+          $ref: '#/components/schemas/PreviewRefVO'
+        parent:
+          anyOf:
+          - $ref: '#/components/schemas/PreviewRefVO'
+          - type: 'null'
+        affectedGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        dependentTasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PreviewRefVO'
+        scopeBefore:
+          type: [string, 'null']
+        scopeAfter:
+          type: [string, 'null']
+        criteriaBefore:
+          type: [string, 'null']
+        criteriaAfter:
+          type: [string, 'null']
     PhaseSwitchConditionVO:
       type: object
       required:
@@ -18447,6 +18486,61 @@ components:
               anyOf:
               - $ref: '#/components/schemas/PhaseRefDTO'
               - type: 'null'
+        addTask:
+          type: object
+          description: Create a task for the route goal, or inherit the existing parent's attributions.
+          additionalProperties: false
+          required: [clientRef, name]
+          properties:
+            clientRef:
+              type: string
+              minLength: 1
+              maxLength: 64
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+            parentTaskId:
+              type: string
+              pattern: ^[0-9]{1,19}$
+            executionScope:
+              type: [string, 'null']
+              maxLength: 4000
+            completionCriteria:
+              type: [string, 'null']
+              maxLength: 4000
+        updateTaskScope:
+          type: object
+          description: Change the supplied scope and/or completion criteria. Null clears a field.
+          additionalProperties: false
+          required: [taskId, baseVersion]
+          properties:
+            taskId:
+              type: string
+              pattern: ^[0-9]{1,19}$
+            baseVersion:
+              type: integer
+              format: int64
+              minimum: 0
+            executionScope:
+              type: [string, 'null']
+              maxLength: 4000
+            completionCriteria:
+              type: [string, 'null']
+              maxLength: 4000
+        cancelTask:
+          type: object
+          description: Cancel the specified task. Subtasks, links and execution history are retained.
+          additionalProperties: false
+          required: [taskId, baseVersion]
+          properties:
+            taskId:
+              type: string
+              pattern: ^[0-9]{1,19}$
+            baseVersion:
+              type: integer
+              format: int64
+              minimum: 0
     ChangeGoalRouteDTO:
       type: object
       required:

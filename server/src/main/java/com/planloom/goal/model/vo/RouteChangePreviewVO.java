@@ -16,7 +16,13 @@ import java.util.function.UnaryOperator;
  * @since 2026-11-20
  */
 public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO> edits,
-    List<SuccessorImpactVO> successorImpacts, List<RoutePhaseVO> resultingRoute, int affectedTaskCount) {
+    List<SuccessorImpactVO> successorImpacts, List<RoutePhaseVO> resultingRoute, int affectedTaskCount,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.SET) List<RouteTaskEditVO> taskEdits) {
+
+    public RouteChangePreviewVO {
+        taskEdits = taskEdits == null ? List.of() : List.copyOf(taskEdits);
+    }
+
     /**
      * 重大路线变更提议的类型化响应字段块。
      *
@@ -41,7 +47,8 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
                     item.predecessors().stream().map(transform).toList()))
                 .toList();
             return new ProposalVO(new RouteChangePreviewVO(previewBasis(), edits, successors, route,
-                routeChange.affectedTaskCount()));
+                routeChange.affectedTaskCount(),
+                routeChange.taskEdits().stream().map(item -> item.mapRefs(transform)).toList()));
         }
 
         @Override
@@ -70,7 +77,13 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
         /** 替换里程碑成果条件。 */
         REPLACE_MILESTONE_CONDITIONS,
         /** 移动里程碑。 */
-        MOVE_MILESTONE
+        MOVE_MILESTONE,
+        /** 新增由目标或现有父任务归属的工作。 */
+        ADD_TASK,
+        /** 修改任务范围或完成标准。 */
+        UPDATE_TASK_SCOPE,
+        /** 取消任务并保留执行。 */
+        CANCEL_TASK
     }
 
     /**
@@ -96,6 +109,20 @@ public record RouteChangePreviewVO(String previewBasis, List<RouteEditPreviewVO>
 
         private static PreviewRefVO optional(PreviewRefVO ref, UnaryOperator<PreviewRefVO> transform) {
             return ref == null ? null : transform.apply(ref);
+        }
+    }
+
+    /** 任务改动对当前工作、继承关系及各目标的影响。 */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record RouteTaskEditVO(Kind kind, PreviewRefVO task, @JsonSetter(nulls = Nulls.SET) PreviewRefVO parent,
+        List<PreviewRefVO> affectedGoals, List<PreviewRefVO> dependentTasks,
+        @JsonSetter(nulls = Nulls.SET) String scopeBefore, @JsonSetter(nulls = Nulls.SET) String scopeAfter,
+        @JsonSetter(nulls = Nulls.SET) String criteriaBefore, @JsonSetter(nulls = Nulls.SET) String criteriaAfter) {
+
+        private RouteTaskEditVO mapRefs(UnaryOperator<PreviewRefVO> transform) {
+            return new RouteTaskEditVO(kind, transform.apply(task), RouteEditPreviewVO.optional(parent, transform),
+                affectedGoals.stream().map(transform).toList(), dependentTasks.stream().map(transform).toList(),
+                scopeBefore, scopeAfter, criteriaBefore, criteriaAfter);
         }
     }
 

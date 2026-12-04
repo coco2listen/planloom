@@ -1,0 +1,24 @@
+{
+  "pending": [
+    false,
+    [
+      "PENDING_CHANGES"
+    ]
+  ],
+  "deletion": 200,
+  "status": "APPLIED",
+  "taskEdits": [
+    [
+      null,
+      true,
+      null,
+      null
+    ],
+    [
+      "审核定稿",
+      false,
+      null,
+      "保留审核范围"
+    ]
+  ]
+}

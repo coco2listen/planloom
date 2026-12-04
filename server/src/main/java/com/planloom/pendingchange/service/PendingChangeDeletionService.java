@@ -78,6 +78,10 @@ public class PendingChangeDeletionService {
         return mapper.terminalTarget(json.writeValueAsString(keys));
     }
 
+    public void redactRouteTask(long taskId) {
+        mapper.redactRouteTask(taskId);
+    }
+
     public void removeTerminal(List<Long> ids, long operation, Instant now) {
         // 后续提议持有 supersedes 外键，先清理更新的提议。
         ids.forEach(id -> {

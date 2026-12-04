@@ -19,6 +19,7 @@ import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.audit.service.FieldEdits;
+import java.util.function.LongConsumer;
 import java.util.Collection;
 import java.util.Comparator;
 import org.openapitools.jackson.nullable.JsonNullable;
@@ -284,23 +285,62 @@ public class TaskServiceImpl implements TaskService {
             return replay.body();
         }
         Task task = requireTask(id);
-        TaskStatus next = task.archivedAt() == null ? action.transitionFrom(task.status()) : null;
-        if (next == null) {
-            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
-                "当前状态不允许此操作");
-        }
+        TaskStatus next = requireTransition(task, action);
         if (request.baseVersion() != task.version()) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.VERSION_CONFLICT, "任务已更新，请刷新后重试",
                 problem -> problem.setVersionConflict(
                     new VersionConflict(task.version(), VersionConflict.OperationEnum.MODIFY, List.of())));
         }
-        long version = task.version() + 1;
         long operation = audit.operation(operationName, mcp, now);
-        tasks.update(Wrappers.<Task>update().eq("id", id).set("status", next.name())
-            .set("version", version).set("updated_at", now.toEpochMilli()));
-        audit.revision(operation, TASK, id, version, "status", task.status(), next);
+        writeStatus(task, next, operation, now);
         audit.record(key, operationName, mcp, request, id, HttpStatus.OK.value(), TASK, id, operation, now);
         return queries.view(id, today, mcp);
+    }
+
+    @Override
+    public LongConsumer prepareRouteScope(long taskId, UpdateTaskDetailsDTO request, Instant now) {
+        Task task = requireTask(taskId);
+        if (task.archivedAt() != null) {
+            throw locked("status");
+        }
+        FieldEdits edits = new FieldEdits();
+        UpdateWrapper<Task> fields = editDetails(request, task, edits);
+        edits.requireSubmitted();
+        return operation -> {
+            if (edits.changed()) {
+                long version = writeDetails(task, fields, now);
+                edits.revise(audit, operation, TASK, task.id(), version);
+            }
+        };
+    }
+
+    @Override
+    public LongConsumer prepareRouteCancellation(long taskId, Instant now) {
+        Task task = requireTask(taskId);
+        TaskStatus next = requireTransition(task, TaskAction.CANCEL);
+        return operation -> writeStatus(task, next, operation, now);
+    }
+
+    private static TaskStatus requireTransition(Task task, TaskAction action) {
+        TaskStatus next = task.archivedAt() == null ? action.transitionFrom(task.status()) : null;
+        if (next == null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
+                "当前状态不允许此操作");
+        }
+        return next;
+    }
+
+    private void writeStatus(Task task, TaskStatus next, long operation, Instant now) {
+        long version = task.version() + 1;
+        tasks.update(Wrappers.<Task>update().eq("id", task.id()).set("status", next.name())
+            .set("version", version).set("updated_at", now.toEpochMilli()));
+        audit.revision(operation, TASK, task.id(), version, "status", task.status(), next);
+    }
+
+    private long writeDetails(Task task, UpdateWrapper<Task> fields, Instant now) {
+        long version = task.version() + 1;
+        tasks.update(fields.eq("id", task.id()).set("version", version).set("updated_at", now.toEpochMilli()));
+        return version;
     }
 
     private Receipt<TaskVO> edit(long id, UpdateTaskDetailsDTO input, UpdateTaskDTO relations, String key) {
@@ -337,11 +377,10 @@ public class TaskServiceImpl implements TaskService {
 
         long operation = audit.operation(operationName, mcp, now);
         if (attributes.changed() || structure.changed()) {
-            long version = task.version() + 1;
             if (structure.changed()) {
                 applyRelations(task, graphEdits, structure, now.toEpochMilli());
             }
-            tasks.update(fields.eq("id", id).set("version", version).set("updated_at", now.toEpochMilli()));
+            long version = writeDetails(task, fields, now);
             attributes.revise(audit, operation, TASK, id, version);
             structure.revise(audit, operation, TASK, id, version);
         }

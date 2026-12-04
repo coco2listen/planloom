@@ -103,6 +103,7 @@ public class TaskDeletionServiceImpl implements TaskDeletionService {
         Instant now = clock.instant();
         long operation = audit.operation(OPERATION, false, now);
         pending.removeTerminal(impact.terminal(), operation, now);
+        pending.redactRouteTask(id);
         decisions.unlinkDeletedTarget(LinkTargetType.TASK, id, operation, now);
         links.delete(Wrappers.<TaskGoalLink>query().eq("task_id", id));
         periods.delete(Wrappers.<TaskGoalPeriod>query().eq("task_id", id));
