@@ -226,15 +226,16 @@ public interface AuditService {
     public void recordExecutionDeletionDay(long operation, LocalDate date);
 
     /**
-     * 查指定执行对象在受影响业务日期的最新永久删除。
+     * 查指定执行对象的最新永久删除，按该操作记录的受影响业务日期匹配。
      *
      * @param type 实体类型
      * @param id 实体标识
      * @param field 删除的字段，空值表示整行删除
-     * @param date 已记录的受影响业务日期
+     * @param operationAffectedBusinessDate 已记录的操作受影响业务日期
      * @return 删除元数据，无对应证据时为空
      */
-    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field, LocalDate date);
+    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field,
+        LocalDate operationAffectedBusinessDate);
 
     /**
      * 记录退出当前工作的对象并保留其已有修订。

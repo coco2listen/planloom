@@ -201,8 +201,9 @@ public class AuditServiceImpl implements AuditService {
     }
 
     @Override
-    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field, LocalDate date) {
-        return Optional.ofNullable(deletions.latestExecutionDeletion(type, id, field, date));
+    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field,
+        LocalDate operationAffectedBusinessDate) {
+        return Optional.ofNullable(deletions.latestExecutionDeletion(type, id, field, operationAffectedBusinessDate));
     }
 
     @Override

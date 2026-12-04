@@ -1,7 +1,9 @@
 package com.planloom.schedule.service.impl;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.planloom.audit.model.enums.LastChange;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.FieldEdits;
@@ -46,6 +48,8 @@ import com.planloom.schedule.model.vo.ScheduleExceptionVO;
 import com.planloom.schedule.model.vo.SchedulePageVO;
 import com.planloom.schedule.model.vo.ScheduleSettingsVO;
 import com.planloom.schedule.model.vo.TagMinutesVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateHistoryItemVO;
+import com.planloom.schedule.model.vo.ScheduleTemplateHistoryVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateSlotVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVO;
 import com.planloom.schedule.model.vo.ScheduleTemplateVersionVO;
@@ -69,6 +73,7 @@ import com.planloom.settings.service.BusinessDayService;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.model.enums.BusinessDayExceptionIssueKind;
 import com.planloom.settings.service.BusinessDayService.Day;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -77,6 +82,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.TreeSet;
@@ -779,6 +785,45 @@ public class ScheduleServiceImpl implements ScheduleService {
             allTags.stream().map(ScheduleServiceImpl::tagView).toList(),
             settingsView(preferences.selectById(1)),
             repetition.defaults());
+    }
+
+    @Override
+    public ScheduleTemplateHistoryVO templateHistory(@Nullable String versionId, @Nullable String before, int limit) {
+        QueryWrapper<ScheduleTemplateVersion> query = Wrappers.query();
+        if (versionId != null) {
+            query.eq("id", identifier(versionId));
+        }
+        long total = versions.selectCount(query);
+        if (before != null) {
+            query.lt("id", templateCursor(before));
+        }
+        List<ScheduleTemplateVersion> found = versions.selectList(query.orderByDesc("id").last("LIMIT " + (limit + 1)));
+        boolean hasMore = found.size() > limit;
+        List<ScheduleTemplateVersion> page = hasMore ? found.subList(0, limit) : found;
+        Map<Long, List<ScheduleTemplateSlot>> byVersion = templateSlotsByVersion(page);
+        LongFunction<ActivityTagRefVO> refs = slotReferences(byVersion.values().stream().flatMap(List::stream),
+            Stream.empty());
+        Map<Long, LastChange> sources = audit.sources(
+            page.stream().map(ScheduleTemplateVersion::getOperationId).collect(Collectors.toSet()));
+        List<ScheduleTemplateHistoryItemVO> items = page.stream().map(row -> new ScheduleTemplateHistoryItemVO(
+            template(row, byVersion.getOrDefault(row.getId(), List.of()), refs),
+            row.getOperationId().toString(),
+            sources.get(row.getOperationId()))).toList();
+        String next = hasMore ? Base64.getUrlEncoder().withoutPadding().encodeToString(
+            page.getLast().getId().toString().getBytes(StandardCharsets.US_ASCII)) : null;
+        return new ScheduleTemplateHistoryVO(items, total, next);
+    }
+
+    private static long templateCursor(String cursor) {
+        try {
+            long id = Long.parseLong(new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.US_ASCII));
+            if (id > 0) {
+                return id;
+            }
+        } catch (IllegalArgumentException invalid) {
+            throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的分页游标");
+        }
+        throw new BusinessException(BAD_REQUEST, VALIDATION_FAILED, "无效的分页游标");
     }
 
     @Override

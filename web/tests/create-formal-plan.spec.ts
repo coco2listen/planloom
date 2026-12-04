@@ -581,7 +581,11 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
       { kind: 'LIFE', activityTagId: meal.activityTagId, aiReason: null, timeRange: range('10:20', '10:50') },
     ] }
     const originalKey = randomUUID()
-    const created = await data('POST', dayPath + '/plan', original, mcp, originalKey)
+    const created = await page.request.post(service.url + '/api' + dayPath + '/plan', {
+      headers: { ...mcp, 'Idempotency-Key': originalKey }, data: original,
+    })
+    const createdPlan = (await created.json()).data
+    const publishedOperationId = created.headers()['operation-id']
     await service.setClock(businessDate + 'T01:00:00Z')
     const current: DayPlanVO = await data('GET', dayPath)
     const path = '/plan-items/' + current.items[0].planItemId
@@ -596,9 +600,14 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
     const newMcp = { Authorization: 'Bearer ' + await service.mcpToken() }
     const replay = await request('POST', dayPath + '/plan/result', original, newMcp, originalKey)
     const schedule: SchedulePageVO = await data('GET', '/schedule')
-    expect(JSON.stringify({ receipt: [replay.status, replay.body.data?.planId === created.planId],
+    // V23 的计划历史未公开操作 ID，但首版保存的回执已返回该标识。
+    const historyContents = ({ items, ...page }: PlanVersionPageVO) => ({
+      ...page, items: items.map(({ operationId: _operationId, ...fields }) => fields),
+    })
+    expect(JSON.stringify({ receipt: [replay.status, replay.body.data?.planId === createdPlan.planId],
       sameItems: JSON.stringify(before.day.items) === JSON.stringify(latest.day.items),
-      sameHistory: JSON.stringify(before.history) === JSON.stringify(latest.history),
+      sameHistory: JSON.stringify(historyContents(before.history)) === JSON.stringify(historyContents(latest.history)),
+      publishedOperationPreserved: Boolean(publishedOperationId) && latest.history.items[0]?.operationId === publishedOperationId,
       items: latest.day.items.map(item => [item.kind, item.title, item.execution.actualSeconds, item.workIntent ?? null,
         item.delayedRest ?? null, item.plannedMinutes, item.schedulingConflicts.map(conflict => conflict.type)]),
       settings: [schedule.settings.focusMinutes, schedule.settings.restMinutes, schedule.settings.requireOnTimeRest ?? false],

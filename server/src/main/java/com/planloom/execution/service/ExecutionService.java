@@ -41,14 +41,14 @@ import java.util.Optional;
  */
 public interface ExecutionService {
     /**
-     * 按对象和已知业务日期核实当前规划空间中的永久删除事实。
+     * 按准确对象及操作记录的受影响业务日期核实永久删除事实。
      *
-     * @param date 受影响的业务日期
+     * @param operationAffectedBusinessDate 删除操作影响的业务日期
      * @param type 要核实的对象类型
      * @param id 对象标识
      * @return 最新的删除元数据，无对应证据时为空
      */
-    public ExecutionDeletionVO deletion(LocalDate date, ExecutionDeletionTarget type, long id);
+    public ExecutionDeletionVO deletion(LocalDate operationAffectedBusinessDate, ExecutionDeletionTarget type, long id);
 
     /**
      * 在当前规划空间核实 Web 执行请求是否已经提交。

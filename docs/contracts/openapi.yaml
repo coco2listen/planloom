@@ -2299,18 +2299,24 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/days/{businessDate}/execution-deletions:
+  /api/days/{operationAffectedBusinessDate}/execution-deletions:
     get:
       tags: [execution]
       operationId: getExecutionDeletion
       summary: 读取指定执行对象的永久删除事实
-      description: Read the latest recorded permanent deletion of this exact target for an affected business date in the current planning space. A deletion may affect multiple dates. A null result does not establish that a particular request did not execute. The result contains no erased content.
+      description: Read the latest recorded permanent deletion of this exact target in the current planning space for a business date affected by the operation. The date may belong to another object in the cascade. A null result leaves the request outcome unknown. The result contains no erased content.
       x-mcp-tool: get_execution_deletion
       security:
       - {}
       - mcpBearer: []
       parameters:
-      - $ref: '#/components/parameters/BusinessDate'
+      - name: operationAffectedBusinessDate
+        in: path
+        required: true
+        description: Business date affected by the deletion operation, possibly for another object in a cascade.
+        schema:
+          type: string
+          format: date
       - name: targetType
         in: query
         required: true
@@ -9320,6 +9326,70 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/schedule/template-versions:
+    get:
+      tags: [schedule]
+      operationId: listScheduleTemplateVersions
+      summary: 读取已保存的作息模板历史
+      description: Read complete saved template versions in the current planning space, newest first by version ID, with their recorded operation and source. Base slots and weekday overrides are stored per version, including explicitly empty overrides. Activity tag display details are resolved from current references. This read never saves a template or pins a business date. Matching content or an empty result cannot establish the outcome of an individual request.
+      x-mcp-tool: list_schedule_template_versions
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: versionId
+        in: query
+        description: Exact saved template version ID.
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+      - name: before
+        in: query
+        description: Opaque nextCursor from the previous page.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 32
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      responses:
+        '200':
+          description: Matching versions and a cursor, when more versions exist. An unknown version yields an empty list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleTemplateHistoryVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '409':
+        - SERVICE_PROCESS_CHANGED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/schedule/effective:
     get:
       tags:
@@ -12406,6 +12476,41 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WeekdayScheduleOverrideVO'
+    ScheduleTemplateHistoryItemVO:
+      type: object
+      required: [template, operationId, change]
+      properties:
+        template:
+          $ref: '#/components/schemas/ScheduleTemplateVO'
+        operationId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        change:
+          $ref: '#/components/schemas/LastChange'
+    ScheduleTemplateHistoryVO:
+      type: object
+      required: [items, total, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTemplateHistoryItemVO'
+        total:
+          type: integer
+          minimum: 0
+          description: Number of versions matching the versionId filter, before pagination.
+        nextCursor:
+          type: [string, 'null']
+    ScheduleTemplateHistoryVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ScheduleTemplateHistoryVO'
     FreeSlotVO:
       type: object
       required: [startAt, endAt, activityTag]
@@ -13980,17 +14085,17 @@ components:
       enum: [EXECUTION_SEGMENT, UNPLANNED_ACTIVITY, QUICK_FEEDBACK, PLAN_ITEM_NOTE, UNPLANNED_ACTIVITY_NOTE]
     ExecutionDeletionVO:
       type: object
-      required: [targetType, targetId, businessDate, operationId, change]
+      required: [targetType, targetId, operationAffectedBusinessDate, operationId, change]
       properties:
         targetType:
           $ref: '#/components/schemas/ExecutionDeletionTarget'
         targetId:
           type: string
           pattern: ^[0-9]{1,19}$
-        businessDate:
+        operationAffectedBusinessDate:
           type: string
           format: date
-          description: Affected business date used to scope this lookup.
+          description: The matched date affected by the whole deletion operation. It may be associated with another object in a cascade.
         operationId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -17175,7 +17280,7 @@ components:
           $ref: '#/components/schemas/LastChange'
         proposedOperationId:
           type: string
-          pattern: ^[0-9]{1,19}$
+          pattern: ^[1-9][0-9]{0,18}$
           description: Identifies the business operation that created the proposal.
         aiNote:
           type:
@@ -17206,7 +17311,7 @@ components:
           type:
           - string
           - 'null'
-          pattern: ^[0-9]{1,19}$
+          pattern: ^[1-9][0-9]{0,18}$
           description: Recorded resolution operation, if any. Read status to distinguish an applied change from other resolutions.
         supersededById:
           type:

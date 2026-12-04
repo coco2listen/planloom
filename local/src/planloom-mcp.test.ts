@@ -195,6 +195,80 @@ test("旧版作息响应缺少规划设置时提示更新服务与 MCP", async (
   }
 });
 
+test("审批读回要求成对的正值操作 ID，并兼容旧版同时省略", async () => {
+  const home = await mkdtemp(join(tmpdir(), "planloom-mcp-approval-"));
+  const proposal = {
+    pendingChangeId: "1", changeType: "RULE_CREATE", status: "PENDING",
+    target: { type: "RULE", id: null, name: "记录规则", deleted: false },
+    goalId: null,
+    proposedBy: { channel: "MCP", clientLabel: null, changedAt: "2026-11-19T04:00:00Z" },
+    aiNote: null, possiblyStale: false, invalidReason: null, rejectReason: null,
+    resolvedAt: null, resolvedBy: null, supersededById: null, supersedesId: null,
+    webPath: "/rules", allowedActions: ["CONFIRM"], blockedActions: [],
+  };
+  let operationIds: Record<string, string | null> = {};
+  const server = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ code: "SUCCESS", message: "操作成功", data: { ...proposal, ...operationIds } }));
+  });
+  const client = new Client({ name: "planloom-expect-test", version: "1.0.0" });
+  try {
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    const { port } = server.address() as AddressInfo;
+    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
+    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [fileURLToPath(new URL("../dist/planloom-mcp.js", import.meta.url))],
+      env: { PLANLOOM_HOME: home },
+    }));
+    const read = async (ids: typeof operationIds) => {
+      operationIds = ids;
+      const result = await client.callTool({ name: "get_pending_change", arguments: { pendingChangeId: "1" } });
+      const content = result.structuredContent;
+      return result.isError ? { problem: content?.code }
+        : { proposedOperationId: content?.proposedOperationId, resolvedOperationId: content?.resolvedOperationId };
+    };
+    expect({
+      legacy: await read({}),
+      current: await read({ proposedOperationId: "1234", resolvedOperationId: null }),
+      missingResolution: await read({ proposedOperationId: "1234" }),
+      missingProposal: await read({ resolvedOperationId: "1234" }),
+      zeroProposal: await read({ proposedOperationId: "0", resolvedOperationId: null }),
+      zeroResolution: await read({ proposedOperationId: "1234", resolvedOperationId: "0" }),
+    }).toMatchInlineSnapshot(`
+      {
+        "current": {
+          "proposedOperationId": "1234",
+          "resolvedOperationId": null,
+        },
+        "legacy": {
+          "proposedOperationId": undefined,
+          "resolvedOperationId": undefined,
+        },
+        "missingProposal": {
+          "problem": "INVALID_SERVICE_RESPONSE",
+        },
+        "missingResolution": {
+          "problem": "INVALID_SERVICE_RESPONSE",
+        },
+        "zeroProposal": {
+          "problem": "INVALID_SERVICE_RESPONSE",
+        },
+        "zeroResolution": {
+          "problem": "INVALID_SERVICE_RESPONSE",
+        },
+      }
+    `);
+  } finally {
+    await client.close();
+    server.close();
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test("MCP 在转发前校验规则筛选和历史实体标识组合", async () => {
   const home = await mkdtemp(join(tmpdir(), "planloom-mcp-input-"));
   const paths: string[] = [];

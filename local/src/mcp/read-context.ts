@@ -91,16 +91,19 @@ const executionDeletionTarget = z.enum([
   "EXECUTION_SEGMENT", "UNPLANNED_ACTIVITY", "QUICK_FEEDBACK", "PLAN_ITEM_NOTE", "UNPLANNED_ACTIVITY_NOTE",
 ]);
 const executionDeletion = z.looseObject({
-  targetType: executionDeletionTarget, targetId: id, businessDate: date, operationId: id,
+  targetType: executionDeletionTarget, targetId: id, operationAffectedBusinessDate: date, operationId: id,
   change: z.looseObject({ changedAt: timestamp, channel, clientLabel: text.nullable() }),
 });
 
 export function registerReadContextTools(server: McpServer) {
   registerReadTool(server, "get_execution_deletion", {
-    description: "Read a recorded permanent execution deletion for the exact target and affected business date. Uses the carrier ID for a note. Null means there is no matching deletion evidence.",
-    inputSchema: z.strictObject({ businessDate: date, targetType: executionDeletionTarget, targetId: id }),
-    request: ({ businessDate, ...query }) => ({
-      path: queryPath(`/api/days/${businessDate}/execution-deletions`, query),
+    description: "Read a recorded permanent execution deletion for the exact target on a date affected by the operation. The date may belong to another object in the cascade. Use the carrier ID for a note. Null leaves the request outcome unknown.",
+    inputSchema: z.strictObject({
+      operationAffectedBusinessDate: date.describe("Business date affected by the operation, possibly for another object in the cascade."),
+      targetType: executionDeletionTarget, targetId: id,
+    }),
+    request: ({ operationAffectedBusinessDate, ...query }) => ({
+      path: queryPath(`/api/days/${operationAffectedBusinessDate}/execution-deletions`, query),
       responses: { 200: executionDeletion.nullable() },
     }),
   });

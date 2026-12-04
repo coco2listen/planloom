@@ -1,6 +1,8 @@
+import { isDeepStrictEqual } from 'node:util';
 import { expect } from '@playwright/test';
-import { goalTestSession } from './goal-detail-fixture';
+import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
+import type { ScheduleTemplateVO, ScheduleTemplateSlotVO } from '../src/features/schedule/types/schedule';
 
 test('作息首次读取失败显示重试，放弃失败的编辑前确认', async ({ page, service }) => {
   await prepareWorkspace(page, service.url);
@@ -82,18 +84,20 @@ for (const delivered of [false, true]) {
   test(delivered ? '回执丢失后核实已提交的编辑，保留后续配置'
     : '未送达的作息编辑读回后按同一请求重试', async ({ page, service }) => {
     const { data } = await goalTestSession(page, service);
-    await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: [] });
+    await data('PUT', '/schedule/template', { baseSlots: [], weekdayOverrides: delivered ? [{ weekday: 7, slots: [] }] : [] });
     await page.goto(service.url + '/schedule');
     await page.getByRole('button', { name: '基础模板 16:00 – 17:00 未安排' }).click();
     const editor = page.getByRole('dialog', { name: '编辑作息格子' });
     await editor.getByRole('button', { name: '工作', exact: true }).click();
     const requests: { key: string; body: string | null }[] = [];
     let writtenVersion: string | undefined;
+    let lostResponseStatus: number | undefined;
     await page.route('**/api/schedule/template', async route => {
       requests.push({ key: route.request().headers()['idempotency-key'], body: route.request().postData() });
       if (requests.length === 1) {
         if (delivered) {
           const reply = await route.fetch();
+          lostResponseStatus = reply.status();
           writtenVersion = (await reply.json()).data.versionId;
         }
         await route.abort('failed');
@@ -105,11 +109,19 @@ for (const delivered of [false, true]) {
     await readBack.waitFor();
     const versionAfterDisconnect = (await getTemplate()).version.versionId;
     if (delivered) {
-      const tags = (await data('GET', '/activity-tags')).items as { builtinCode: string; activityTagId: string }[];
-      await data('PUT', '/schedule/template', { baseSlots: [{
-        startTime: '18:00', endTime: '19:00', activityTagId: tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId,
-        fixedOccupied: false,
-      }], weekdayOverrides: [] });
+      await service.setClock('2026-11-19T04:10:00Z');
+      const otherTab = await page.context().newPage();
+      await otherTab.goto(service.url + '/schedule');
+      await otherTab.getByRole('button', { name: '基础模板 16:00 – 17:00 工作' }).click();
+      const clear = otherTab.getByRole('dialog', { name: '编辑作息格子' });
+      await clear.getByRole('button', { name: '清空未安排' }).click();
+      await otherTab.getByText('已保存', { exact: true }).waitFor();
+      await otherTab.getByRole('button', { name: '基础模板 18:00 – 19:00 未安排' }).click();
+      const add = otherTab.getByRole('dialog', { name: '编辑作息格子' });
+      await add.getByRole('button', { name: '学习', exact: true }).click();
+      await add.getByRole('button', { name: '完成编辑' }).click();
+      await otherTab.getByText('已保存', { exact: true }).waitFor();
+      await otherTab.close();
     }
     const versionBeforeReadBack = (await getTemplate()).version.versionId;
     await page.reload();
@@ -128,6 +140,54 @@ for (const delivered of [false, true]) {
     };
     expect(JSON.stringify(evidence, null, 2) + '\n')
       .toMatchSnapshot(delivered ? 'schedule-lost-receipt.json' : 'schedule-pending-retry.json');
+    if (delivered) {
+      if (!writtenVersion) throw new Error('测试代理没有观察到已保存版本');
+      const lostVersion = writtenVersion;
+      await withGoalMcpClient(service.home, async client => {
+        type HistoryItem = {
+          template: ScheduleTemplateVO;
+          operationId: string;
+          change: { channel: string; changedAt: string; clientLabel: string | null };
+        };
+        const history = async (args: { versionId?: string; before?: string | null; limit?: number }) => {
+          const result = await client.callTool({ name: 'list_schedule_template_versions', arguments: args });
+          const content = result.content[0];
+          if (result.isError || content?.type !== 'text') throw new Error(JSON.stringify(result));
+          return JSON.parse(content.text) as { items: HistoryItem[]; total: number; nextCursor: string | null };
+        };
+        const current = await history({ limit: 2 });
+        if (!current.nextCursor) throw new Error('作息历史第一页缺少续页游标');
+        const older = await history({ before: current.nextCursor, limit: 2 });
+        const exact = await history({ versionId: lostVersion });
+        const unknown = await history({ versionId: '9999' });
+        const web = await data('GET', '/schedule/template-versions?versionId=' + lostVersion, undefined, undefined, '');
+        const old = exact.items[0];
+        const latest = current.items[0];
+        const tags = (await data('GET', '/activity-tags')).items as { builtinCode: string; activityTagId: string }[];
+        const describeSlots = (slots: ScheduleTemplateSlotVO[]) => slots.map(slot => {
+          const { activityTag, ...fields } = slot;
+          return { ...fields, activityTag: {
+            ...activityTag, activityTagId: tags.find(tag => tag.builtinCode === activityTag.builtinCode)?.activityTagId === activityTag.activityTagId,
+          } };
+        });
+        expect(JSON.stringify({
+          lostResponseStatus,
+          newestFirst: [...current.items, ...older.items].map(item => ({
+            current: item.template.version.versionId === final.version.versionId,
+            lost: item.template.version.versionId === lostVersion,
+            version: item.template.version,
+            baseSlots: describeSlots(item.template.baseSlots),
+            weekdayOverrides: item.template.weekdayOverrides.map(({ weekday, slots }) => ({ weekday, slots: describeSlots(slots) })),
+            change: item.change,
+          })),
+          distinctOperation: old.operationId !== latest.operationId,
+          exactOnWebAndMcp: isDeepStrictEqual(web, exact),
+          exactFromOlderPage: older.items.some(item => item.operationId === old.operationId),
+          totals: [current.total, older.total, exact.total, unknown.total],
+          unknown,
+        }, null, 2) + '\n').toMatchSnapshot('schedule-template-version-business-evidence.json');
+      });
+    }
   });
 }
 

@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
+import { lastChange } from "../protocol/pending-change.js";
 import { PlanloomError, requestPlanloom } from "./http.js";
 import { date, id, queryPath, text, timeRange, timestamp, version } from "./schemas.js";
 import { registerPlanloomTool, registerReadTool } from "./tools.js";
@@ -59,19 +60,16 @@ const scheduledItem = z.looseObject({
 });
 const executionStatus = z.enum(["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "INCOMPLETE"]);
 const savedDisposition = disposition.extend({ notBeforeDate: date.nullable() });
-const dispositionChange = z.looseObject({
-  channel: z.enum(["WEB", "MCP", "SYSTEM"]), changedAt: timestamp, clientLabel: text.nullable(),
-});
 export const planItem = scheduledItem.extend({
   planVersion: version, plannedMinutes: version,
   execution: z.looseObject({
     status: executionStatus, version, actualSeconds: version.nullable(),
-    disposition: savedDisposition.optional(), dispositionChange: dispositionChange.optional(),
+    disposition: savedDisposition.optional(), dispositionChange: lastChange.optional(),
   }),
 });
 export const unplannedActivity = z.looseObject({
   unplannedActivityId: id, version, name: text, activityTag,
-  disposition: savedDisposition.optional(), dispositionChange: dispositionChange.optional(),
+  disposition: savedDisposition.optional(), dispositionChange: lastChange.optional(),
 });
 export const businessDay = z.looseObject({
   businessDate: date, zoneId: text, ...timestampRange,
@@ -87,7 +85,7 @@ const dayPlan = z.looseObject({
 const planVersionHistory = z.looseObject({
   items: z.array(z.looseObject({
     versionNo: z.int().positive(), operationId: id, isCurrent: z.boolean(), isFinal: z.boolean(),
-    change: dispositionChange, origin: z.enum(["PUBLISHED_FROM_DRAFT", "CREATED_DIRECTLY", "PLAN_EDIT"]),
+    change: lastChange, origin: z.enum(["PUBLISHED_FROM_DRAFT", "CREATED_DIRECTLY", "PLAN_EDIT"]),
     itemCount: version, items: z.array(scheduledItem.extend({ aiReason: text.nullable() })),
     changes: z.array(z.looseObject({
       kind: z.enum(["ADDED", "MOVED", "REMOVED"]), planItemId: id, title: text,
@@ -97,6 +95,23 @@ const planVersionHistory = z.looseObject({
   total: version, nextCursor: text.nullable(),
 });
 const effectiveScheduleSource = z.enum(["BASE_TEMPLATE", "WEEKDAY_OVERRIDE", "EXCEPTION", "UNCONFIGURED", "UNSCHEDULED", "MIXED"]);
+const positiveId = z.string().regex(/^[1-9][0-9]{0,18}$/);
+const templateSlot = z.looseObject({
+  startTime: text, endTime: text, crossesMidnight: z.boolean(), activityTag,
+  fixedOccupied: z.boolean(), allocatable: z.boolean(),
+});
+const templateHistory = z.looseObject({
+  items: z.array(z.looseObject({
+    template: z.looseObject({
+      version: z.looseObject({ versionId: positiveId, effectiveAt: timestamp, savedAt: timestamp, superseded: z.boolean() }),
+      baseSlots: z.array(templateSlot),
+      weekdayOverrides: z.array(z.looseObject({ weekday: z.int().min(1).max(7), slots: z.array(templateSlot) })),
+    }),
+    operationId: positiveId,
+    change: lastChange,
+  })),
+  total: version, nextCursor: text.nullable(),
+});
 const scheduleDay = z.looseObject({
   businessDate: date, ...timestampRange, configured: z.boolean(),
   source: effectiveScheduleSource,
@@ -217,6 +232,15 @@ export function registerPlanTools(server: McpServer) {
     method: "POST", path: `/api/days/${businessDate}/plan-replans/result`, readOnly: true, body: { changes }, signal,
     headers: { "Idempotency-Key": requestId }, responses: { 200: dayPlanReplanReceipt.nullable() },
   }));
+  registerReadTool(server, "list_schedule_template_versions", {
+    description: "Read complete saved routine template versions in the current planning space, newest first, with their operation source. Matching content or an empty result cannot establish what happened to an individual request.",
+    inputSchema: z.strictObject({
+      versionId: positiveId.optional().describe("Exact saved template version ID."),
+      before: z.string().min(1).max(32).optional().describe("Opaque nextCursor from the previous page."),
+      limit: z.int().min(1).max(50).optional(),
+    }),
+    request: query => ({ path: queryPath("/api/schedule/template-versions", query), responses: { 200: templateHistory } }),
+  });
   registerPlanloomTool(server, "get_effective_schedule", {
     description: "Read effective time slots, budget and current focus/rest settings for an inclusive range of at most 31 business dates. Adjust one date's routine on its Planloom Web day plan at /day/<businessDate>.",
     inputSchema: z.strictObject({ from: date, to: date }),

@@ -86,25 +86,27 @@ public class ExecutionController {
     private final PlanItemExecutionWriteService planItemExecution;
 
     /**
-     * 读取当前规划空间对应日期和对象的最新永久删除事实。
+     * 读取指定执行对象的永久删除事实，按整个操作影响的业务日期定位。
      *
-     * @param date 受影响的业务日期
+     * @param operationAffectedBusinessDate 删除操作影响的业务日期
      * @param targetType 执行对象类型
      * @param targetId 执行对象标识
      * @return 无内容的删除元数据，无对应证据时包含空数据
+     * @throws BusinessException 对象标识超出允许范围时
      */
     @McpTool("get_execution_deletion")
     @Operation(summary = "读取指定执行对象的永久删除事实",
-        description = "Read the latest recorded permanent deletion of this exact target for an affected business date "
-            + "in the current planning space. A deletion may affect multiple dates. A null result does not establish "
-            + "that a particular request did not execute. The result contains no erased content.")
-    @GetMapping("/days/{businessDate}/execution-deletions")
+        description = "Read the latest recorded permanent deletion of this exact target in the current planning space "
+            + "for a business date affected by the operation. The date may belong to another object in the cascade. "
+            + "A null result leaves the request outcome unknown. The result contains no erased content.")
+    @GetMapping("/days/{operationAffectedBusinessDate}/execution-deletions")
     public Result<ExecutionDeletionVO> getExecutionDeletion(
-        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @PathVariable("operationAffectedBusinessDate") @DateTimeFormat(
+            iso = DateTimeFormat.ISO.DATE) LocalDate operationAffectedBusinessDate,
         @RequestParam("targetType") ExecutionDeletionTarget targetType,
         @RequestParam("targetId") @Pattern(regexp = "[0-9]{1,19}") String targetId) {
 
-        return Result.success(execution.deletion(date, targetType, recordId(targetId)));
+        return Result.success(execution.deletion(operationAffectedBusinessDate, targetType, recordId(targetId)));
     }
 
     /**

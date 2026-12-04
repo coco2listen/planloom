@@ -222,9 +222,12 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final ReviewPassLookupService reviewPasses;
 
     @Override
-    public ExecutionDeletionVO deletion(LocalDate date, ExecutionDeletionTarget type, long id) {
-        return audit.latestExecutionDeletion(type.getEntityType(), id, type.getFieldName(), date)
-            .map(row -> new ExecutionDeletionVO(type, Long.toString(id), date, Long.toString(row.operationId()),
+    public ExecutionDeletionVO deletion(LocalDate operationAffectedBusinessDate, ExecutionDeletionTarget type,
+        long id) {
+        return audit
+            .latestExecutionDeletion(type.getEntityType(), id, type.getFieldName(), operationAffectedBusinessDate)
+            .map(row -> new ExecutionDeletionVO(type, Long.toString(id), operationAffectedBusinessDate,
+                Long.toString(row.operationId()),
                 audit.source(row.operationId())))
             .orElse(null);
     }

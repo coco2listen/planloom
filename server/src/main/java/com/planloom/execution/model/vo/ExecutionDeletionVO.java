@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import java.time.LocalDate;
 
 /**
- * 当前规划空间指定执行对象的一条无内容永久删除证据。
+ * 当前规划空间指定对象的永久删除证据，日期属于整个删除操作。
  *
  * @author silas
  * @since 2026-12-03
@@ -16,7 +16,7 @@ import java.time.LocalDate;
 public record ExecutionDeletionVO(
     @NotNull ExecutionDeletionTarget targetType,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String targetId,
-    @NotNull LocalDate businessDate,
+    @NotNull LocalDate operationAffectedBusinessDate,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String operationId,
     @NotNull @Valid LastChange change) {
 }
