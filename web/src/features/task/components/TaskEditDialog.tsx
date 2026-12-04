@@ -74,6 +74,7 @@ function displayValue(task: TaskView, name: Field) {
 
 type Props = {
   task: TaskView;
+  attributions: TaskDetail['attributions'];
   section: 'execution' | 'attributes';
   standalone?: boolean;
   refresh: () => Promise<unknown>;
@@ -87,7 +88,7 @@ export function TaskEditDialog(props: Props) {
   return <TaskEditor {...props} key={draftKey} draftKey={draftKey} space={space} />;
 }
 
-function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
+function TaskEditor({ task, attributions, section, standalone, refresh, readLatest, draftKey, space }: Props & { draftKey: string; space: string }) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const fields = section === 'execution' ? detailsFields : attributeFields;
@@ -339,6 +340,14 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey, 
       {draft && <form ref={form} onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
         onSelect={event => rememberSelection(event.target)}>
         <div className="task-edit-scroll">
+          {attributions.length > 1 && <section aria-labelledby={formId + 'shared-impact'} className="task-edit-shared-impact">
+            <p id={formId + 'shared-impact'}>修改此共享任务会反映到以下目标</p>
+            <ul aria-labelledby={formId + 'shared-impact'}>
+              {attributions.map(({ goal, phase, milestone }) => <li key={goal.id}>
+                {[goal.name, phase?.name, milestone?.name].filter(Boolean).join(' / ')}
+              </li>)}
+            </ul>
+          </section>}
           <fieldset disabled={saving}>
             {section === 'execution' ? detailsGroups.map(({ title, initiallyOpen, fields }) => (
               <details key={title} open={initiallyOpen}>

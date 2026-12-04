@@ -1,0 +1,85 @@
+{
+  "beforeSharing": {
+    "paths": [
+      [
+        "产品发布",
+        "版本准备",
+        "发布材料齐备"
+      ]
+    ],
+    "version": 0,
+    "actual": 1800
+  },
+  "beforeUnlinking": {
+    "paths": [
+      [
+        "产品发布",
+        "版本准备",
+        "发布材料齐备"
+      ],
+      [
+        "内部培训",
+        "培训准备",
+        "讲义可用"
+      ]
+    ],
+    "version": 2,
+    "bothGoalLists": [
+      [
+        [
+          true,
+          "PAUSED",
+          3000
+        ]
+      ],
+      [
+        [
+          true,
+          "PAUSED",
+          3000
+        ]
+      ]
+    ]
+  },
+  "staleWrite": [
+    409,
+    "VERSION_CONFLICT",
+    3,
+    [
+      "attributions"
+    ]
+  ],
+  "afterRestart": {
+    "paths": [
+      [
+        "产品发布",
+        "版本准备",
+        "发布材料齐备"
+      ]
+    ],
+    "version": 3,
+    "status": "PAUSED",
+    "taskId": true,
+    "taskSeconds": 3000,
+    "preservedExecution": true,
+    "originalSegment": true,
+    "relatedGoalList": [],
+    "records": [
+      {
+        "name": "制定手册目录",
+        "seconds": 1800,
+        "goals": [
+          "产品发布"
+        ]
+      },
+      {
+        "name": "撰写升级指南",
+        "seconds": 1200,
+        "goals": [
+          "产品发布",
+          "内部培训"
+        ]
+      }
+    ]
+  }
+}

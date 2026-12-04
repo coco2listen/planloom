@@ -162,7 +162,8 @@ public class TaskController {
             Set.copyOf(enumList(query, "priority", Priority.class)), deadline, from, to, statuses(query),
             enumValue(query, "started", StartedFilter.class, null), Boolean.TRUE.equals(flag(query, "includeArchived")),
             flag(query, "schedulable"), enumValue(query, "sort", TaskSort.class, TaskSort.DUE_DATE),
-            Boolean.TRUE.equals(flag(query, "includeUnmetPredecessors")));
+            Boolean.TRUE.equals(flag(query, "includeUnmetPredecessors")),
+            Boolean.TRUE.equals(flag(query, "includeScope")));
         return Result.success(tasks.list(filters));
     }
 
@@ -257,7 +258,7 @@ public class TaskController {
      */
     @McpTool(value = "update_task_attributions", mcpOnly = true)
     @Operation(summary = "修改任务当前归属",
-        description = "MCP only. Replaces the full set of current root task attributions. Retain at least one goal. Closes and opens attribution periods and preserves historical investment.")
+        description = "MCP only. Read the task detail for the current paths and baseVersion before replacing the full set of root task attributions. Retain at least one goal. Updates effective goal periods for additions and removals and preserves historical investment.")
     @PutMapping("/tasks/{taskId}/attributions")
     public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
         @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,

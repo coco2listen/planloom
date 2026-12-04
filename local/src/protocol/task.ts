@@ -38,10 +38,21 @@ export const taskWriteResult = task.extend({
   blockedActions: z.array(z.looseObject({ action: text, reason: text })),
 });
 const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL"), deleted: z.boolean() });
+const taskAttribution = z.looseObject({
+  goal: goalRef,
+  phase: reference.extend({ type: z.literal("PHASE") }).nullable(),
+  milestone: reference.extend({ type: z.literal("MILESTONE") }).nullable(),
+});
+export const taskPlanningScope = z.object({
+  description: text.nullable(),
+  executionScope: text.nullable(),
+  completionCriteria: text.nullable(),
+});
 export const taskDetailCore = {
-  task,
+  task: task.extend({ ...taskPlanningScope.shape, root: reference.nullable() }),
   started: z.looseObject({ started: z.boolean(), firstExecutedDate: date.nullable() }),
-  attributions: z.array(z.looseObject({ goal: goalRef, pathValid: z.boolean() })),
+  attributions: z.array(taskAttribution.extend({ pathValid: z.boolean() })),
+  inheritedFromRoot: z.boolean(),
   investment: z.looseObject({
     ownActualSeconds: version.nullable(),
     includingSubtasksSeconds: version.nullable(),
@@ -62,6 +73,10 @@ export const taskDetailCore = {
 };
 
 export const taskList = z.looseObject({ items: z.array(taskSummary), total: version });
+export const taskCandidateList = taskList.extend({
+  items: z.array(taskSummary.extend({ attributions: z.array(taskAttribution), scope: taskPlanningScope })),
+});
+export type TaskPlanningScope = z.output<typeof taskPlanningScope>;
 
 export type TaskStatus = z.output<typeof status>;
 export type TaskListBase = KnownFields<z.output<typeof taskList>>;

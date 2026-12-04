@@ -243,6 +243,7 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
                     <Link {...detail} id={'task-' + item.taskId} className="task-link" onClick={event => onOpen(event, item.taskId)}
                       onFocus={event => onFocus(event, item.taskId)}>{item.name}</Link>
                   </div>
+                  {search.includeScope && item.scope && <TaskScope scope={item.scope} />}
                   <div className="comparison-badges">
                     <span className="comparison-compact-state" role="img" aria-label={`优先级：${priorities[item.priority]}`}>
                       <PriorityGlyph priority={item.priority} />
@@ -299,6 +300,7 @@ function comparisonCriteria(search: TaskListSearch, goals: Map<string, string>, 
     { label: search.deadline && `截止日期 · ${search.deadline === 'RANGE' ? range : taskDeadlines[search.deadline]}`,
       patch: { deadline: undefined, deadlineFrom: undefined, deadlineTo: undefined } },
     { label: search.includeArchived && '包含已归档', patch: { includeArchived: undefined } },
+    { label: search.includeScope && '显示任务范围', patch: { includeScope: undefined } },
   ].flatMap(({ label, patch }) => label ? [{ label, patch }] : []);
 }
 
@@ -310,7 +312,9 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
     deadlineFrom: search.deadlineFrom === earliestDate ? undefined : search.deadlineFrom,
     deadlineTo: search.deadlineTo === latestDate ? undefined : search.deadlineTo,
   }));
-  const goal = [draft.goalIds, draft.includeIndependent && 'independent'].filter(Boolean).join(',');
+  const selectedGoals = draft.goalIds?.split(',') ?? [];
+  const [firstGoal, ...relatedGoals] = selectedGoals;
+  const otherGoals = Object.fromEntries([...goals].filter(([id]) => !selectedGoals.includes(id)));
   const tag = [draft.activityTagIds, draft.includeUntagged && untagged].filter(Boolean).join(',');
   const update = (patch: Partial<TaskListSearch>) => setDraft(current => ({ ...current, ...patch }));
   const clear = () => setDraft({ q: search.q, sort: search.sort, direction: search.direction });
@@ -323,9 +327,22 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
         : draft);
     }}>
       <div className="comparison-filter-fields">
-        <FilterField wide label="目标" current={goal} options={goalOptions(goals)} change={value => update({
-          goalIds: value === 'independent' ? undefined : value || undefined, includeIndependent: value === 'independent' || undefined,
-        })} />
+        <FilterField wide label="目标" current={firstGoal ?? (draft.includeIndependent ? 'independent' : '')}
+          options={goalOptions(goals)} change={value => update({
+            goalIds: value && value !== 'independent' ? [...new Set([value, ...relatedGoals])].join(',') : undefined,
+            includeIndependent: value === 'independent' || undefined,
+          })} />
+        {firstGoal && Object.keys(otherGoals).length > 0 && <FilterField wide label="加入相关目标" current=""
+          emptyLabel="选择目标" options={otherGoals} change={value => {
+            if (value) update({ goalIds: [...selectedGoals, value].join(',') });
+          }} />}
+        {relatedGoals.length > 0 && <ul className="comparison-related-goals" aria-label="已选相关目标">
+          {relatedGoals.map(id => <li key={id}><button type="button" className="comparison-control"
+            aria-label={`移除相关目标 ${goals.get(id) ?? id}`}
+            onClick={() => update({ goalIds: selectedGoals.filter(value => value !== id).join(',') })}>
+            {goals.get(id) ?? id} ×
+          </button></li>)}
+        </ul>}
         <ChoiceGroup label="优先级" current={draft.priority} options={priorities} change={value => update({ priority: value as TaskListSearch['priority'] || undefined })} />
         <ChoiceGroup label="截止日期" current={draft.deadline} options={taskDeadlines} change={value => update({
           deadline: value as TaskListSearch['deadline'] || undefined, deadlineFrom: undefined, deadlineTo: undefined,
@@ -341,6 +358,8 @@ function ComparisonFilter({ search, open, goals, tags, close, onClosed, apply, r
         })} />
         <label className="comparison-archived"><input type="checkbox" checked={!!draft.includeArchived}
           onChange={event => update({ includeArchived: event.target.checked || undefined })} />包含已归档</label>
+        <label className="comparison-archived"><input type="checkbox" checked={!!draft.includeScope}
+          onChange={event => update({ includeScope: event.target.checked || undefined })} />显示任务范围</label>
       </div>
       <footer><button type="button" className="comparison-control" onClick={clear}>重置</button>
         <button type="button" className="comparison-control" onClick={close}>取消</button>
@@ -365,12 +384,21 @@ function ChoiceGroup({ label, options, current = '', change }: {
   </fieldset>;
 }
 
-function FilterField({ label, options, current = '', change, wide }: {
-  label: string; options: Record<string, string>; current?: string; change: (value: string) => void; wide?: boolean;
+function FilterField({ label, options, current = '', change, wide, emptyLabel = '不限' }: {
+  label: string; options: Record<string, string>; current?: string; change: (value: string) => void; wide?: boolean; emptyLabel?: string;
 }) {
   return <label data-wide={wide || undefined}>{label}<select value={current} onChange={event => change(event.target.value)}>
-    <option value="">不限</option>
+    <option value="">{emptyLabel}</option>
     {current && !Object.hasOwn(options, current) && <option value={current}>{listLabels(current, options)}</option>}
     {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
   </select></label>;
+}
+
+function TaskScope({ scope }: { scope: NonNullable<TaskListItem['scope']> }) {
+  const rows = [['说明', scope.description], ['范围', scope.executionScope], ['完成标准', scope.completionCriteria]];
+  return <dl className="comparison-task-scope">
+    {rows.filter(([, value]) => value?.trim()).map(([label, value]) => <div key={label}>
+      <dt>{label}</dt><dd>{value}</dd>
+    </div>)}
+  </dl>;
 }

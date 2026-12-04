@@ -1,0 +1,58 @@
+{
+  "matched": {
+    "code": "RESULT_UNVERIFIED",
+    "isError": true,
+    "goalReached": true,
+    "version": 1,
+    "paths": [
+      [
+        "产品发布",
+        null,
+        null
+      ],
+      [
+        "内部培训",
+        "培训准备",
+        null
+      ]
+    ],
+    "requests": [
+      [
+        "PUT",
+        200
+      ],
+      [
+        "GET",
+        200
+      ]
+    ]
+  },
+  "overwritten": {
+    "code": "RESULT_UNVERIFIED",
+    "isError": true,
+    "goalReached": false,
+    "version": 3,
+    "paths": [
+      [
+        "产品发布",
+        null,
+        null
+      ],
+      [
+        "内部培训",
+        "培训准备",
+        null
+      ]
+    ],
+    "requests": [
+      [
+        "PUT",
+        200
+      ],
+      [
+        "GET",
+        200
+      ]
+    ]
+  }
+}
