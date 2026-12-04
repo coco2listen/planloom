@@ -165,3 +165,26 @@ test('处理记录的响应丢失后先读回原任务的历史', async ({ page,
   expect(JSON.stringify({ before, observation, kept, record, writes }, null, 2) + '\n')
     .toMatchSnapshot('shared-items-unverified.json')
 })
+
+test('同一时刻的处理记录完整翻页，游标绑定来源筛选', async ({ page, service }) => {
+  const { createTask, mcp, data, request } = await goalTestSession(page, service)
+  const taskId = await createTask({ name: '复查批量处理记录' })
+  const collection = await data('POST', '/item-collections', { taskId, name: '检查项' }, mcp)
+  const path = '/item-collections/' + collection.collectionId + '/items'
+  const item = await data('POST', path, { title: '复查指标' }, mcp)
+  const records = path + '/' + item.itemId + '/processing-records'
+  for (let index = 1; index <= 51; index++) {
+    await data('POST', records, { taskId, businessDate: '2026-11-19', result: String(index) }, mcp)
+  }
+  const first = await data('GET', records, undefined, mcp)
+  const cursor = new URLSearchParams({ before: first.nextCursor })
+  const second = await data('GET', records + '?' + cursor, undefined, mcp)
+  const wrongScope = await request('GET', records + '?' + new URLSearchParams({ before: first.nextCursor, taskId }),
+    undefined, mcp)
+  const digest = (history: { items: { result: string }[]; total: number; nextCursor: string | null }) => ({
+    total: history.total, results: history.items.map(row => Number(row.result)), more: history.nextCursor !== null,
+  })
+  expect(JSON.stringify({ first: digest(first), second: digest(second),
+    wrongScope: [wrongScope.status, wrongScope.body.code] }, null, 2) + '\n')
+    .toMatchSnapshot('shared-items-pagination.json')
+})
