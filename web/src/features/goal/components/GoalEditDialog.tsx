@@ -15,7 +15,7 @@ import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
 import { editField, startFieldDraft, type FieldDraft, type FieldValues } from '../../../lib/versioned-field-draft';
 import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
-import { priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
+import { goalNatures, priorities, type GoalHeader, type GoalImpact, type Milestone, type Phase } from '../types/goal';
 
 const labels = {
   name: '名称',
@@ -26,6 +26,9 @@ const labels = {
   deadlineDate: '截止日期',
   resourceLimits: '资源限制',
   priority: '优先级',
+  nature: '目标性质',
+  recentFocus: '近期重点',
+  progressNote: '实际进展',
 } as const;
 
 type Field = keyof typeof labels;
@@ -33,7 +36,7 @@ type PersistedGoalEdit = { draft: FieldDraft<Field>; focus?: EditorSelection };
 const goalDrafts = new Map<string, PersistedGoalEdit>();
 
 type EditAttempt = {
-  payload: Partial<Record<Field, string | null>>;
+  payload: Partial<Record<Field, string | boolean | null>>;
   versionAtSubmit: number;
   headers: HeadersInit;
   fields: Field[];
@@ -72,6 +75,9 @@ function initialValues(data: Props['data']): FieldValues<Field> {
     resourceLimits: data.resourceLimits ?? '',
     deadlineDate: data.deadlineDate ?? '',
     priority: data.priority,
+    nature: data.nature ?? '',
+    recentFocus: String(data.recentFocus ?? false),
+    progressNote: data.progressNote ?? '',
   };
 }
 
@@ -146,7 +152,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     if (!unverified) return;
     if (space) await checkEditorPlanningSpace(space);
     const current = await readLatest(target);
-    const values: Partial<Record<Field, string | null>> = current;
+    const values: Partial<Record<Field, string | boolean | null>> = current;
     setReadBack({ version: current.version, valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
   });
   const fields = Object.keys(baseline) as Field[];
@@ -186,7 +192,9 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   function submit(event: FormEvent) {
     event.preventDefault();
     if (unverified || !changed.length) return;
-    const payload = Object.fromEntries(changed.map(field => [field, changes[field] || null]));
+    const payload = Object.fromEntries(changed.map(field => [
+      field, field === 'recentFocus' ? changes[field] === 'true' : changes[field] || null,
+    ]));
     void saveEdit({ payload, versionAtSubmit: data.version, headers: idempotency.headers(payload).headers, fields: changed });
   }
 
@@ -259,18 +267,26 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           {fields.map(field => {
             const label = labels[field];
             const id = formId + field;
-            const shortField = field === 'deadlineDate' || field === 'priority';
+            const shortField = field === 'deadlineDate' || field === 'priority' || field === 'nature' || field === 'recentFocus';
             const value = changes[field] ?? live[field];
             return <div className="goal-edit-field" key={field} data-half={shortField || undefined}>
               <label htmlFor={id}>{label}</label>
               {field === 'priority' ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
                 {Object.entries(priorities).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
-              </NativeSelect> : field === 'deadlineDate'
+              </NativeSelect> : field === 'nature'
+                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+                  <NativeSelectOption value="">未设置</NativeSelectOption>
+                  {Object.entries(goalNatures).map(([value, name]) => <NativeSelectOption key={value} value={value}>{name}</NativeSelectOption>)}
+                </NativeSelect> : field === 'recentFocus'
+                ? <NativeSelect id={id} value={value} onChange={event => change(field, event.target.value)}>
+                  <NativeSelectOption value="false">否</NativeSelectOption>
+                  <NativeSelectOption value="true">是</NativeSelectOption>
+                </NativeSelect> : field === 'deadlineDate'
                 ? <DateField id={id} editField={field} value={value ?? ''} onChange={next => change(field, next)} />
                 : field === 'name'
                 ? <Input id={id} data-edit-field={field} value={value} type="text" required
                   autoFocus={!saved?.focus} maxLength={200} onChange={event => change(field, event.target.value)} />
-                : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' ? 1 : 3}
+                : <Textarea id={id} data-edit-field={field} value={value} rows={target.kind === 'goal' && field !== 'progressNote' ? 1 : 3}
                   maxLength={4000} onChange={event => change(field, event.target.value)} />}
             </div>;
           })}

@@ -1,6 +1,7 @@
 package com.planloom.goal.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.planloom.goal.model.entity.Goal.Nature;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.goal.model.entity.Goal.Status;
 import java.time.Instant;
@@ -17,7 +18,8 @@ import java.util.List;
 public record GoalHeaderVO(
     String goalId, long version, String name, Status status, Instant archivedAt, Instant statusChangedAt,
     String description, String currentLevel, String expectedOutcome, String completionCriteria,
-    LocalDate deadlineDate, String resourceLimits, Priority priority,
+    LocalDate deadlineDate, String resourceLimits, Priority priority, Nature nature, boolean recentFocus,
+    String progressNote,
     @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint,
     List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
     /**

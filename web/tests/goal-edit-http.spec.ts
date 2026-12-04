@@ -46,6 +46,7 @@ test.describe('兼容含版本的请求', () => {
   test('保留升级前目标和规则正文操作的回执', async ({ page, service }) => {
     const { createGoal, data, mcp, web } = await goalTestSession(page, service)
     const created = await createGoal({ name: '原目标', description: '原说明' })
+    const dated = await createGoal({ name: '已有约束', deadlineDate: '2026-11-27', completionCriteria: '提交报告' })
     const { rule } = await data('POST', '/rules', {
       body: '原规则', dateFrom: '2026-11-19', dateTo: '2026-11-24', goalIds: [],
     }, mcp)
@@ -70,10 +71,15 @@ test.describe('兼容含版本的请求', () => {
     const goalReplay = await replay(goal, goalEdit, 'legacy-goal')
     const ruleReplay = await replay(rulePath, ruleEdit, 'legacy-rule')
     const goalHistory = await data('GET', '/history/GOAL/' + goalId)
+    const oldGoalProperties = async (id: string) => {
+      const { goal: { nature, progressNote, recentFocus, deadlineDate, completionCriteria } } = await data('GET', '/goals/' + id)
+      return { nature, progressNote, recentFocus, deadlineDate, completionCriteria }
+    }
     const ruleHistory = await data('GET', '/history/RULE/' + ruleId)
     expect(JSON.stringify({
       goal: [goalReplay.status(), goalReplay.headers()['operation-id'] === originalGoal,
         (await goalReplay.json()).data?.goal.description, goalHistory.items.length],
+      upgradedGoals: await Promise.all([oldGoalProperties(goalId), oldGoalProperties(dated.goal.goal.goalId)]),
       rule: [ruleReplay.status(), ruleReplay.headers()['operation-id'] === originalRule,
         (await ruleReplay.json()).data?.body, ruleHistory.items.length],
     }, null, 2) + '\n').toMatchSnapshot('goal-rule-edit-upgrade.json')

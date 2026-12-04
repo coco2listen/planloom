@@ -172,6 +172,7 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
           {item.name}
         </Link>
       </h2>
+      {item.recentFocus && <span className="goal-card-focus">近期重点</span>}
       {item.dependencyBlockers && item.dependencyBlockers.length > 0 &&
         <GoalMetric label="查看依赖锁定原因" dependencyLock value={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
           <li key={blocker.task.id}>{blocker.task.name} · {taskDependencyMessage(blocker.unmetPredecessors)}</li>

@@ -26,6 +26,9 @@ class HistoryFieldMappingTest {
             DEADLINE_DATE DATE
             RESOURCE_LIMITS TEXT
             PRIORITY ENUM
+            NATURE ENUM
+            PROGRESS_NOTE TEXT
+            RECENT_FOCUS BOOLEAN
             STATUS ENUM
             ARCHIVED BOOLEAN
             ROUTE ROUTE

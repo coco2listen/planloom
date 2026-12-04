@@ -14,7 +14,22 @@ import java.time.LocalDate;
 public record Goal(
     @TableId(type = IdType.INPUT) long id, String name, String description, String currentLevel, String expectedOutcome,
     String completionCriteria, LocalDate deadlineDate, String resourceLimits, Priority priority, Status status,
-    Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt) {
+    Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt, Nature nature, String progressNote,
+    boolean recentFocus) {
+    /**
+     * 用户确认的目标性质。
+     *
+     * @author silas
+     * @since 2026-12-03
+     */
+    public enum Nature {
+        /** 结果型。 */
+        OUTCOME,
+
+        /** 持续型。 */
+        ONGOING
+    }
+
     /**
      * 目标的优先级。
      *

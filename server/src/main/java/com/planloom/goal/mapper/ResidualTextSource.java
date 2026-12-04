@@ -17,7 +17,8 @@ import lombok.Getter;
 @Getter
 public enum ResidualTextSource {
     /** 目标。 */
-    GOAL("name", "description", "currentLevel", "expectedOutcome", "completionCriteria", "resourceLimits"),
+    GOAL("name", "description", "currentLevel", "expectedOutcome", "completionCriteria", "resourceLimits",
+        "progressNote"),
     /** 阶段。 */
     PHASE("name", "description"),
     /** 里程碑。 */

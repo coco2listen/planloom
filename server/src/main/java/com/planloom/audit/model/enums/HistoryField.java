@@ -29,6 +29,12 @@ public enum HistoryField {
     RESOURCE_LIMITS("resourceLimits", FieldValueType.TEXT),
     /** 对应 priority 修订。 */
     PRIORITY("priority", FieldValueType.ENUM),
+    /** 对应 nature 修订。 */
+    NATURE("nature", FieldValueType.ENUM),
+    /** 对应 progressNote 修订。 */
+    PROGRESS_NOTE("progressNote", FieldValueType.TEXT),
+    /** 对应 recentFocus 修订。 */
+    RECENT_FOCUS("recentFocus", FieldValueType.BOOLEAN),
     /** 对应 status 修订。 */
     STATUS("status", FieldValueType.ENUM),
     /** 对应 archivedAt 修订。 */

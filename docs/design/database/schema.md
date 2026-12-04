@@ -920,6 +920,9 @@ GROUP BY p.business_date;
 | `id` | INTEGER | 是 |  | PK |  |
 | `name` | TEXT | 是 |  |  |  |
 | `description` | TEXT |  |  |  |  |
+| `nature` | TEXT |  |  | `CHECK nature IN ('OUTCOME', 'ONGOING')` | V22 可选目标性质。旧数据保留空值，不由期限或完成标准推断。 |
+| `progress_note` | TEXT |  |  |  | V22 用户记录的实际成果。 |
+| `recent_focus` | INTEGER | 是 | `0` | `CHECK recent_focus IN (0, 1)` | V22 近期重点，与长期优先级及生命周期独立。 |
 | `current_level` | TEXT |  |  |  |  |
 | `expected_outcome` | TEXT |  |  |  |  |
 | `completion_criteria` | TEXT |  |  |  |  |
