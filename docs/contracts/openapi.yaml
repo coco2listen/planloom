@@ -4137,7 +4137,7 @@ paths:
       - goal
       operationId: createGoal
       summary: 创建目标及其规划结构
-      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Existing tasks may only be referenced as parents or dependency targets. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.
+      description: MCP only. Creates the goal with optional phases, milestones and tasks in one transaction using request-scoped clientRef (ticket 49 Q15). Each batched root task requires an attribution to the new goal. Subtasks inherit the attribution of their final root. Existing tasks may only be referenced as parents or dependency targets. Validation failure rolls back the entire creation. A replay returns the same id mappings while the goal remains available, or 410 RESOURCE_DELETED if the original goal was deleted.
       x-mcp-tool: create_goal
       security:
       - mcpBearer: []
@@ -6549,7 +6549,7 @@ paths:
       - task
       operationId: updateTask
       summary: 修改任务（属性、父子与依赖）
-      description: 'MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically.'
+      description: 'MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent. The destination tree must have an attributed root. Attribution periods are updated atomically. A subtask cannot be detached into a root without attributions.'
       x-mcp-tool: update_task
       security:
       - mcpBearer: []
@@ -6717,7 +6717,7 @@ paths:
         schema:
           type: boolean
           default: false
-        description: Include tasks without goals ("不归属任何目标").
+        description: Include legacy tasks without a goal attribution.
       - name: activityTagIds
         in: query
         required: false
@@ -6837,7 +6837,7 @@ paths:
       - task
       operationId: createTask
       summary: 创建任务
-      description: MCP only. Creates a task with attributes, parent, dependencies and attributions; graphs checked with recursive CTEs. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.
+      description: MCP only. Creates a task with attributes and optional dependencies. A root task requires at least one goal attribution. A subtask inherits attributions from its root task. A replay reads back the original task while it remains available. Replaying creation of a deleted task returns 410 RESOURCE_DELETED.
       x-mcp-tool: create_task
       security:
       - mcpBearer: []
@@ -6950,13 +6950,13 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
-  /api/tasks/independent:
+  /api/tasks/root:
     post:
       tags:
       - task
-      operationId: createIndependentTask
-      summary: 新建独立任务
-      description: Web only (05 Q7; ticket 15 Q30 split). A retry with the same Idempotency-Key never creates twice.
+      operationId: createRootTask
+      summary: 新建根任务
+      description: Web only. Creates a root task with one or more goal attributions. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.
       security:
       - csrfHeader: []
       parameters:
@@ -6966,7 +6966,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateIndependentTaskDTO'
+              $ref: '#/components/schemas/CreateRootTaskDTO'
       responses:
         '201':
           description: Success.
@@ -6980,6 +6980,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -6995,9 +6999,14 @@ paths:
         '403':
         - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '409':
+        - GOAL_STATUS_CONFLICT
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
+        - ATTRIBUTION_INVALID
         '500':
         - INTERNAL_ERROR
         '503':
@@ -7076,7 +7085,7 @@ paths:
       - task
       operationId: updateTaskAttributions
       summary: 修改任务当前归属
-      description: MCP only. Root tasks only; closes and opens attribution periods; historical investment is unchanged (05 Q9).
+      description: MCP only. Replaces the full set of current root task attributions. Retain at least one goal. Closes and opens attribution periods and preserves historical investment.
       x-mcp-tool: update_task_attributions
       security:
       - mcpBearer: []
@@ -12876,7 +12885,7 @@ components:
           type: array
           items:
             type: string
-          description: Goal and phase names of the displayed attribution, e.g. ["Java 后端", "面试准备"]; empty for an independent task.
+          description: Goal and phase names of the displayed attribution, e.g. ["Java 后端", "面试准备"]; empty for a legacy task without an attribution.
     ReviewRefVO:
       type: object
       required:
@@ -17274,6 +17283,7 @@ components:
           items:
             $ref: '#/components/schemas/CreateGoalTaskDependencyDTO'
         attribution:
+          description: Required for root tasks. Use an empty object for attribution to the new goal without a route. Omit this field when supplying a parent reference.
           type: object
           additionalProperties: false
           properties:
@@ -17692,7 +17702,7 @@ components:
           description: Snowflake id as a decimal string.
     CreateTaskDTO:
       type: object
-      description: MCP only. A subtask carries no attributions.
+      description: MCP only. A root task requires at least one goal attribution. A subtask inherits attributions from its root task.
       required:
       - name
       additionalProperties: false
@@ -17774,11 +17784,12 @@ components:
           type: string
           pattern: ^[0-9]{1,19}$
           description: Snowflake id as a decimal string.
-    CreateIndependentTaskDTO:
+    CreateRootTaskDTO:
       type: object
-      description: 'Web only: an independent task without goals, subtasks or dependencies (05 Q7). Priority defaults to MEDIUM.'
+      description: Web only. A root task with one or more goal attributions. Priority defaults to MEDIUM.
       required:
       - name
+      - attributions
       additionalProperties: false
       properties:
         name:
@@ -17800,6 +17811,11 @@ components:
         completionCriteria:
           type: string
           maxLength: 4000
+        attributions:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TaskAttributionDTO'
     UpdateTaskDTO:
       type: object
       description: MCP only. At least one editable field is required.
@@ -17934,7 +17950,7 @@ components:
           type: boolean
     UpdateTaskAttributionsDTO:
       type: object
-      description: Replaces the current attributions of a root task; history is not rewritten (05 Q9).
+      description: Replaces the current attributions of a root task while preserving at least one goal and the historical attribution.
       required:
       - baseVersion
       - attributions
@@ -17946,6 +17962,7 @@ components:
           minimum: 0
         attributions:
           type: array
+          description: An empty list is rejected with ATTRIBUTION_INVALID.
           items:
             $ref: '#/components/schemas/TaskAttributionDTO'
     AttributionCorrectionScopeDTO:

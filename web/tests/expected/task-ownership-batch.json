@@ -1,0 +1,16 @@
+{
+  "missing": [
+    true,
+    "ATTRIBUTION_INVALID"
+  ],
+  "rejected": [
+    422,
+    "ATTRIBUTION_INVALID",
+    0
+  ],
+  "retried": [
+    201,
+    true,
+    "批次回滚目标"
+  ]
+}

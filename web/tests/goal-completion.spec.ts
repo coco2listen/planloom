@@ -51,7 +51,7 @@ test('目标完成按实际影响复验范围，保留下级状态和待确认�
   const extra = await createTask({ name: '新增归属事项', attributions: [{ goalId }] })
   const staleAdded = await reject(version, thirdPreview.previewBasis)
   const fourthPreview = await preview(path, version)
-  await data('PUT', task(extra) + '/attributions', { baseVersion: 0, attributions: [] }, mcp)
+  await data('PUT', task(extra) + '/attributions', { baseVersion: 0, attributions: [{ goalId: secondGoal }] }, mcp)
   const staleRemoved = await reject(version, fourthPreview.previewBasis)
   const fifthPreview = await preview(path, version)
   await data('PATCH', path, { baseVersion: version, description: '更新目标说明' })

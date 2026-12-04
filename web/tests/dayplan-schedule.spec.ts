@@ -1,3 +1,4 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { randomUUID } from 'node:crypto';
 import { expect } from '@playwright/test';
 import type { ActivityTagListVO } from '../src/features/schedule/types/schedule';
@@ -65,7 +66,9 @@ test('日计划原地新建和删除例外，刷新当天的时间轴、空时�
   const newSlotAnchors = await editor.getByText(/业务日(起点|终点)/).allTextContents();
   await editor.getByRole('button', { name: '取消', exact: true }).click();
 
-  const task = await write<{ taskId: string }>('/api/tasks', 'POST', { name: '阅读材料', activityTagId: tag.activityTagId }, true);
+  const ownedTask = withFixtureGoal(page, service);
+  const task = await write<{ taskId: string }>('/api/tasks', 'POST',
+    await ownedTask({ name: '阅读材料', activityTagId: tag.activityTagId }), true);
   await write(planPath, 'POST', {
     items: [{
       kind: 'TASK', taskId: task.taskId, activityTagId: tag.activityTagId, aiReason: null,

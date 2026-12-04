@@ -971,8 +971,14 @@ class PlanningSpaceStartupTest {
         }
 
         String createAndReadTask(String name) throws Exception {
+            Path home = Path.of(context.getEnvironment().getRequiredProperty("PLANLOOM_HOME"));
+            String bearer = Files.readString(home.resolve("mcp-token")).strip();
+            MvcResult goal = request(post("/api/goals").header("Authorization", "Bearer " + bearer)
+                .header("Idempotency-Key", "restart-goal").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"启动恢复核对\"}"));
             ObjectNode input = json.createObjectNode().put("name", name);
-            MvcResult created = write(post("/api/tasks/independent").header("Idempotency-Key", "restart-write"),
+            input.putArray("attributions").addObject().put("goalId", data(goal).at("/goal/goal/goalId").asString());
+            MvcResult created = write(post("/api/tasks/root").header("Idempotency-Key", "restart-write"),
                 json.writeValueAsString(input));
             String taskId = data(created).required("taskId").asString();
             JsonNode task = data(request(get("/api/tasks/" + taskId))).path("task");

@@ -1,0 +1,158 @@
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { useServiceUnavailable } from '../../../app/service-health';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { DateField } from '../../../components/common/DateField';
+import { Feedback } from '../../../components/common/Feedback';
+import { Button } from '../../../components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../../components/ui/field';
+import { Input } from '../../../components/ui/input';
+import { ProblemError } from '../../../lib/http';
+import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import type { Problem } from '../../../types/api';
+import { priorities, type Priority } from '../../goal/types/goal';
+import type { ActivityTagVO } from '../../schedule/types/schedule';
+import { createRootTask } from '../api/tasks';
+import type { RootTaskInput } from '../types/task';
+
+type Created = { taskId: string; name: string };
+type Fields = Partial<Record<keyof RootTaskInput, string>>;
+
+export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goalsError, retryGoals, onCreated, readLatest, trigger }: {
+  disabled: boolean;
+  tags: ActivityTagVO[];
+  goals: { goalId: string; name: string }[];
+  goalsPending: boolean;
+  goalsError: Error | null;
+  retryGoals: () => void;
+  readLatest: () => Promise<unknown>;
+  trigger: RefObject<HTMLButtonElement | null>;
+  onCreated: (task: Created) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const disconnected = useServiceUnavailable();
+  const recovery = useWriteReadBack(readLatest);
+  const original = useRef<RootTaskInput>(undefined);
+  const [pending, setPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [dueDate, setDueDate] = useState('');
+  const [fields, setFields] = useState<Fields>({});
+  const [error, setError] = useState<unknown>();
+  const writing = useRef(false);
+  const idempotency = useIdempotencyKey();
+
+  function close(next: boolean) {
+    if (writing.current) return;
+    if (next) {
+      setDirty(false);
+      setFields({});
+      setError(undefined);
+      idempotency.clear();
+      original.current = undefined;
+      recovery.clear();
+    }
+    setOpen(next);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disconnected || recovery.required || writing.current || (disabled && !original.current)) return;
+    const values = new FormData(event.currentTarget);
+    const field = (name: string) => String(values.get(name) ?? '').trim() || undefined;
+    const name = original.current?.name ?? field('name');
+    if (!name) {
+      setFields({ name: '请输入任务名称。' });
+      return;
+    }
+    const attributions = values.getAll('goalId').map(goalId => ({ goalId: String(goalId) }));
+    if (!original.current && !attributions.length) {
+      setFields({ attributions: '请选择至少一个目标。' });
+      return;
+    }
+    const minutes = field('estimatedMinutes');
+    const payload: RootTaskInput = original.current ?? {
+      name,
+      attributions,
+      activityTagId: field('activityTagId'),
+      priority: field('priority') as Priority,
+      dueDate: field('dueDate'),
+      estimatedMinutes: minutes ? Number(minutes) : undefined,
+      completionCriteria: field('completionCriteria'),
+    };
+    setFields({});
+    setError(undefined);
+    writing.current = true;
+    setPending(true);
+    try {
+      const task = await createRootTask(payload, idempotency.headers(payload).headers);
+      setOpen(false);
+      idempotency.clear();
+      onCreated(task);
+    } catch (cause) {
+      const fieldErrors = cause instanceof ProblemError ? (cause.problem as Problem).fieldErrors : undefined;
+      if (fieldErrors?.length) {
+        setFields(Object.fromEntries(fieldErrors.map(field => [field.field, field.message])));
+      } else {
+        original.current = isUncertainWrite(cause) ? payload : undefined;
+        recovery.requireFor(cause);
+        setError(cause);
+      }
+    } finally {
+      setPending(false);
+      writing.current = false;
+    }
+  }
+
+  return <Dialog open={open} onOpenChange={close}>
+    <DialogTrigger ref={trigger} className="comparison-control task-create" disabled={disabled || disconnected}>新建任务</DialogTrigger>
+    <DialogContent className="task-create-dialog" showCloseButton={false}>
+      <DialogTitle>新建任务</DialogTitle>
+      <DialogDescription className="muted">为任务选择一个或多个目标。</DialogDescription>
+      <form onSubmit={event => void submit(event)} onChange={() => setDirty(true)}>
+        <fieldset disabled={pending || !!original.current}>
+          <FieldGroup className="task-form-fields">
+            <label className="task-form-wide">名称（必填）
+              <Input name="name" required maxLength={200} placeholder="输入任务名称" aria-invalid={!!fields.name} />
+              {fields.name && <small role="alert">{fields.name}</small>}
+            </label>
+            <FieldSet className="task-form-wide" aria-invalid={!!fields.attributions}
+              aria-describedby={fields.attributions ? 'task-create-goal-error' : undefined}>
+              <FieldLegend variant="label">目标（必选）</FieldLegend>
+              {goals.length > 0 && <FieldGroup data-slot="checkbox-group" className="task-create-goals">
+                {goals.map(goal => <Field key={goal.goalId} orientation="horizontal" data-invalid={!!fields.attributions}>
+                  <input type="checkbox" name="goalId" value={goal.goalId} id={`task-create-goal-${goal.goalId}`}
+                    aria-invalid={!!fields.attributions} />
+                  <FieldLabel htmlFor={`task-create-goal-${goal.goalId}`}>{goal.name}</FieldLabel>
+                </Field>)}
+              </FieldGroup>}
+              {goalsError && <Feedback error={goalsError} retry={retryGoals} />}
+              {goals.length === 0 && !goalsError && <p className="muted">{goalsPending ? '正在读取目标…' : '请先创建可归属的目标。'}</p>}
+              {fields.attributions && <FieldError id="task-create-goal-error">{fields.attributions}</FieldError>}
+            </FieldSet>
+            <label>类型<select name="activityTagId" defaultValue="">
+              <option value="">不选类型</option>
+              {tags.filter(tag => tag.disabledAt === null).map(tag => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
+            </select></label>
+            <label>优先级<select name="priority" defaultValue="MEDIUM">
+              {Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+            <label>期限<DateField name="dueDate" value={dueDate} onChange={setDueDate} /></label>
+            <label>预计耗时（分钟）<Input name="estimatedMinutes" type="number" min={1} max={2147483647} step={1} />
+              {fields.estimatedMinutes && <small role="alert">{fields.estimatedMinutes}</small>}
+            </label>
+            <label className="task-form-wide">完成标准<textarea name="completionCriteria" rows={3} maxLength={4000} /></label>
+          </FieldGroup>
+        </fieldset>
+        {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+        <Feedback error={recovery.error} />
+        {Object.entries(fields).filter(([field]) => field !== 'name' && field !== 'estimatedMinutes' && field !== 'attributions')
+          .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
+        <footer>
+          {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
+          <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>取消</Button>
+          <Button type="submit" disabled={disconnected || recovery.required || pending || (!original.current && goals.length === 0)}>{pending ? '新建中…' : original.current ? '按原请求重试' : '新建'}</Button>
+        </footer>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}

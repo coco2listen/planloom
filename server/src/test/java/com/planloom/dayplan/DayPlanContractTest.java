@@ -135,6 +135,7 @@ class DayPlanContractTest {
     WorkspaceDataSource workspaceDataSource;
     private Cookie csrf;
     private String bearer;
+    private String taskGoalId;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
@@ -179,7 +180,7 @@ class DayPlanContractTest {
     void mcpDispositionCanReplayAfterWebClearsItAndRemovesFormalItem() throws Exception {
         String tag = tagId("STUDY");
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        String task = createIndependentTask("原处置意愿回执", tag);
+        String task = createTask("原处置意愿回执", tag);
         write(post(DAY + "/plan"), "plan-for-disposition", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
             """.formatted(task, tag, range("10:00", "11:00")), true);
@@ -217,7 +218,7 @@ class DayPlanContractTest {
     void taskDeletionPreviewRetainsRemovedFormalItemReferenceAndReason() throws Exception {
         String tag = tagId("STUDY");
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        String task = createIndependentTask("历史参考任务", tag);
+        String task = createTask("历史参考任务", tag);
         write(post(DAY + "/plan"), "plan-with-reason", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,
              "aiReason":"参考历史参考任务的结果"}]}
@@ -306,8 +307,7 @@ class DayPlanContractTest {
 
     @Test
     void concurrentReviewPassWritesAdvanceOnlyOnce() throws Exception {
-        String task = write(post("/api/tasks"), "concurrent-pass-task",
-            "{\"name\":\"并发达标\",\"needsReview\":true}", true).data().path("taskId").asString();
+        String task = createGoalTask("concurrent-pass-task", "{\"name\":\"并发达标\",\"needsReview\":true}");
         String sequence = completeForReview(task);
         clock(caseHome(), "2026-11-20T12:00:00Z");
         String tag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
@@ -582,8 +582,7 @@ class DayPlanContractTest {
     void taskHistoryReadsLargeSamplesWithoutQueriesPerDateOrSegment() throws Exception {
         String tag = enableAndConfigure();
         createLifePlan(tag);
-        String taskId = write(post("/api/tasks"), "history-task", "{\"name\":\"长期任务\"}", true)
-            .data().path("taskId").asString();
+        String taskId = createGoalTask("history-task", "{\"name\":\"长期任务\"}");
         populateStats(tag);
         try (Connection connection = workspaceConnection(); PreparedStatement link = connection.prepareStatement(
             "UPDATE unplanned_activity SET task_id = ? WHERE id = 1")) {
@@ -740,8 +739,8 @@ class DayPlanContractTest {
         String taskTag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
             .filter(candidate -> "TASK".equals(candidate.path("category").asString()))
             .findFirst().orElseThrow().path("activityTagId").asString();
-        String first = createIndependentTask("前置任务", taskTag);
-        String second = createIndependentTask("后续任务", taskTag);
+        String first = createTask("前置任务", taskTag);
+        String second = createTask("后续任务", taskTag);
 
         Reply created = write(post(items), "task-first", taskItem(first, taskTag, 0, "08:00", "09:00"), false);
         SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(DAY)), sql -> true);
@@ -785,14 +784,14 @@ class DayPlanContractTest {
                 extra queries: 0
                 connections and transaction mode: 1/[DEFERRED/false/true]
                 relation for the request/next request: FUTURE/PAST
-                projection: [TASK/前置任务/0, TASK/后续任务/0]
+                projection: [TASK/前置任务/1, TASK/后续任务/1]
                 """);
     }
 
     @Test
     void ordinaryTaskAcrossBoundaryNeedsContinuousMatchingCapacity() throws Exception {
         String study = tagId("STUDY");
-        String task = createIndependentTask("跨日学习", study);
+        String task = createTask("跨日学习", study);
         saveTemplate(List.of(slot("04:00", "04:00", study, false)));
         String work = tagId("WORK");
         List<String> observed = new ArrayList<>();
@@ -880,11 +879,19 @@ class DayPlanContractTest {
         }
     }
 
-    private String createIndependentTask(String name, String tag) throws Exception {
-        Reply created = write(post("/api/tasks/independent"), "create-" + name, """
-            {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
-            """.formatted(name, tag), false);
-        return created.data().path("taskId").asString();
+    private String createTask(String name, String tag) throws Exception {
+        return createGoalTask("create-" + name, json.writeValueAsString(Map.of("name", name, "activityTagId", tag)));
+    }
+
+    private String createGoalTask(String key, String body) throws Exception {
+        if (taskGoalId == null) {
+            taskGoalId = write(post("/api/goals"), "task-goal", "{\"name\":\"日计划任务归属\"}", true)
+                .data().at("/goal/goal/goalId").asString();
+        }
+        ObjectNode input = json.readTree(body).asObject();
+        input.putArray("attributions").addObject().put("goalId", taskGoalId);
+        return write(post("/api/tasks"), key, json.writeValueAsString(input), true).data().required("taskId")
+            .asString();
     }
 
     private static String taskItem(String task, String tag, int version, String start, String end) {
@@ -1047,14 +1054,13 @@ class DayPlanContractTest {
         saveTemplate(List.of(slot("04:00", "12:00", study, false), slot("12:00", "14:00", review, false),
             slot("14:00", "15:00", study, true), slot("15:00", "04:00", study, false)));
         write(post(DAY + "/plan"), "empty-schedule", "{\"items\":[]}", true);
-        String task = createIndependentTask("可排程", study);
-        String paused = createIndependentTask("已暂停", study);
+        String task = createTask("可排程", study);
+        String paused = createTask("已暂停", study);
         write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
-        String dependent = write(post("/api/tasks"), "dependent", """
+        String dependent = createGoalTask("dependent", """
             {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s"}]}
-            """.formatted(study, task), true).data().path("taskId").asString();
-        String reviewTask = write(post("/api/tasks"), "review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}",
-            true).data().path("taskId").asString();
+            """.formatted(study, task));
+        String reviewTask = createGoalTask("review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}");
         String sequence = completeForReview(reviewTask);
 
         String changes = DAY + "/plan-item-changes";
@@ -1547,9 +1553,9 @@ class DayPlanContractTest {
         saveTemplate(List.of(slot("09:00", "12:00", study, false),
             slot("12:00", "13:00", study, true),
             slot("19:00", "04:00", life, false)));
-        String task = write(post("/api/tasks"), "slot-task", """
+        String task = createGoalTask("slot-task", """
             {"name":"复习练习","activityTagId":"%s"}
-            """.formatted(study), true).data().path("taskId").asString();
+            """.formatted(study));
         Reply initial = write(post(DAY + "/plan"), "create-free", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
             """.formatted(task, study, range("10:00", "11:00")), true);

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type APIResponse } from '@playwright/test';
 import { openDayExecution } from './day-plan-interactions';
 import { prepareWorkspace, test } from './isolated-server'
-import { goalTestSession } from './goal-detail-fixture';
+import { goalTestSession, withFixtureGoal } from './goal-detail-fixture';
 
 async function data(response: APIResponse) {
   const body = await response.json();
@@ -90,7 +90,8 @@ test('任务完成保留子任务、快照五轮复习间隔并可撤销和归�
   const url = service.url + '/api/';
   const post = (path: string, body: object, headers: Record<string, string> = web, key = randomUUID()) =>
     page.request.post(url + path, { data: body, headers: { ...headers, 'Idempotency-Key': key } });
-  const create = async (body: object) => (await data(await post('tasks', body, mcp))).taskId as string;
+  const ownedTask = withFixtureGoal(page, service);
+  const create = async (body: object) => (await data(await post('tasks', await ownedTask(body), mcp))).taskId as string;
   const detail = async (id: string) => data(await page.request.get(url + 'tasks/' + id, { headers: web }));
   const parent = await create({ name: '实现订单接口', completionCriteria: '主要分支有单元测试', needsReview: true });
   const child = await create({ name: '编写订单服务单元测试', parentTaskId: parent });
@@ -174,7 +175,7 @@ test('任务详情可撤销活动入口的完成确认，并整理已取消任�
   const tags = await data(await page.request.get(service.url + '/api/activity-tags', { headers: web }));
   const activityTagId = tags.items.find((tag: { builtinCode: string }) => tag.builtinCode === 'STUDY').activityTagId;
   const created = await data(await page.request.post(service.url + '/api/tasks', {
-    data: { name: '回看订单接口', needsReview: true, activityTagId },
+    data: await withFixtureGoal(page, service)({ name: '回看订单接口', needsReview: true, activityTagId }),
     headers: { ...mcp, 'Idempotency-Key': randomUUID() },
   }));
   await data(await page.request.post(service.url + '/api/days/2026-11-19/unplanned-activities', {
