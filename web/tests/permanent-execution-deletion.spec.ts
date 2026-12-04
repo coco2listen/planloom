@@ -93,7 +93,7 @@ test.describe('隔离业务时钟', () => {
 test('快捷反馈和两类备注版本校验、内容清理及重放均走真实 HTTP', async ({ page, service }) => {
   const { data, request, id, activityTagId, web } = await planForDeletion(page, service)
   const item = '/plan-items/' + id
-  const plan = await data('PATCH', item + '/execution', { baseVersion: 0, note: '计划原备注', issue: '保留问题' })
+  const plan = await data('PATCH', item + '/execution', { baseVersion: 0, note: '计划原备注', disposition: { kind: 'CONTINUE' } })
   const feedbackRequest = { kind: 'TIME_LONG', reasonableMinutes: 30 }
   const feedback = await data('POST', item + '/quick-feedback', feedbackRequest, web, 'feedback-create')
   const feedbackPath = '/quick-feedback/' + feedback.quickFeedbackId
@@ -146,7 +146,7 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
 
   const remainingRevisions = [revisions('QUICK_FEEDBACK', feedback.quickFeedbackId), revisions('PLAN_ITEM_EXECUTION', id),
     revisions('UNPLANNED_ACTIVITY', activity.unplannedActivityId)]
-  await data('PATCH', item + '/execution', { baseVersion: execution.version, issue: '其他标签页更新的问题' })
+  await data('PATCH', item + '/execution', { baseVersion: execution.version, disposition: { kind: 'PAUSE' } })
   await data('PATCH', activityPath, { baseVersion: surviving.version, name: '其他标签页更新的名称' })
   const freshNotes = [
     await request('PATCH', item + '/execution', { baseVersion: execution.version, note: '删除后新增计划备注' }),
@@ -156,9 +156,9 @@ test('快捷反馈和两类备注版本校验、内容清理及重放均走真�
 
   expect(JSON.stringify({
     mutations, updateRemovedFeedback, replayRemovedFeedback, staleNotes,
-    latest: [execution.note ?? null, execution.issue, execution.quickFeedback.length, surviving.note ?? null, surviving.name],
+    latest: [execution.note ?? null, execution.disposition?.kind, execution.quickFeedback.length, surviving.note ?? null, surviving.name],
     revisions: remainingRevisions,
-    postDeletionMerge: [freshNotes, [fresh.items[0].execution.note?.text, fresh.items[0].execution.issue,
+    postDeletionMerge: [freshNotes, [fresh.items[0].execution.note?.text, fresh.items[0].execution.disposition?.kind,
       fresh.unplannedActivities[0].note?.text, fresh.unplannedActivities[0].name]],
     deletion: db.prepare(`
       SELECT d.entity_type, d.field_name, d.owner_entity_type, d.owner_entity_id, o.channel, o.operation_type

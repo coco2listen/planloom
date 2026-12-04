@@ -342,19 +342,18 @@ public class ExecutionController {
     }
 
     /**
-     * 局部修改计划项执行反馈，当前生活计划项只支持修改备注。
+     * 局部修改计划项执行备注和处置意愿，生活计划项只支持修改备注。
      *
      * @param planItemId 正式计划项标识
      * @param key 客户端提交的幂等键
-     * @param request 执行层基准版本和待修改的反馈字段
+     * @param request 执行层基准版本和待修改字段
      * @return 封装写入后读回的正式计划项的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、提交字段无效、备注已作废或版本冲突时
      */
     @Operation(
-        summary = "修改计划项执行反馈（Web）",
-        description = "Estimated progress, execution position, issue, note and disposition. Future dates accept"
-            + " only the note (04 Q25). LIFE items accept only the note. Disposition writes bump the "
-            + "execution layer version and write field_revision(disposition) (ticket 48 Q4).")
+        summary = "修改计划项执行备注与处置意愿（Web）",
+        description = "Edit the execution note or disposition. Future dates and LIFE items accept only the note. "
+            + "Disposition writes bump the execution layer version and write field_revision(disposition).")
     @PatchMapping("/plan-items/{planItemId}/execution")
     public Result<DayPlanItemVO> updatePlanItemExecution(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,

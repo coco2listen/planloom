@@ -13,6 +13,7 @@ import java.util.List;
  * @author silas
  * @since 2026-11-21
  */
-public record DayReviewVO(BusinessDayVO day, FormalPlanSummaryVO formalPlan, DayReviewSummaryVO summary, List<DayReviewItemVO> items, List<UnplannedActivityVO> unplannedActivities,
+public record DayReviewVO(BusinessDayVO day, FormalPlanSummaryVO formalPlan, DayReviewSummaryVO summary,
+    List<DayReviewItemVO> items, List<UnplannedActivityVO> unplannedActivities,
     ExecutionSegmentVO runningTimer, List<ExecutionSegmentVO> actualSegments, OffsetDateTime historicalConfirmedAt) {
 }

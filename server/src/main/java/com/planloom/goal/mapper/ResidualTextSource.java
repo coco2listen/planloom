@@ -24,7 +24,7 @@ public enum ResidualTextSource {
     /** 里程碑。 */
     MILESTONE("name", "description"),
     /** 任务。 */
-    TASK("name", "description", "completionCriteria", "executionScope", "materials", "steps"),
+    TASK("name", "description", "completionCriteria", "executionScope", "waitingFor", "materials", "steps"),
     /** 决策。 */
     DECISION("question", "conclusion"),
     /** 正式计划版本项。 */

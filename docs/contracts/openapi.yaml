@@ -963,8 +963,8 @@ paths:
       tags:
       - execution
       operationId: updatePlanItemExecution
-      summary: 修改计划项执行反馈（Web）
-      description: Estimated progress, execution position, issue, note and disposition. Future dates accept only the note (04 Q25). LIFE items accept only the note. Disposition writes bump the execution layer version and write field_revision(disposition) (ticket 48 Q4).
+      summary: 修改计划项执行备注与处置意愿（Web）
+      description: Edit the execution note or disposition. Future dates and LIFE items accept only the note. Disposition writes bump the execution layer version and write field_revision(disposition).
       security:
       - csrfHeader: []
       parameters:
@@ -2464,7 +2464,7 @@ paths:
       - execution
       operationId: updateUnplannedActivity
       summary: 修改计划外活动（Web）
-      description: Name, tag, linked task, review marking and execution feedback. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task. Schedule-backed activities only accept note changes.
+      description: Name, tag, linked task, review marking, note and disposition. Disposition requires a linked task; unlinking the task while a valid disposition exists is rejected. Reassigning a running activity to a different ordinary task, or removing its review marking while it runs, requires all of that task’s direct predecessors to be completed. Creating or changing a review association requires an active reference to its source task. Schedule-backed activities only accept note changes.
       security:
       - csrfHeader: []
       parameters:
@@ -12112,7 +12112,6 @@ components:
       enum:
       - CREATE_PLAN_ITEM
       - CREATE_UNPLANNED_ACTIVITY
-
       - ADJUST_SCHEDULE
       description: ADJUST_SCHEDULE creates, edits or deletes the schedule exception of this date. Web only; allowed on today and future dates once the schedule is configured, otherwise not listed (ADR 0017).
     DayBlockReason:
@@ -12121,7 +12120,6 @@ components:
       - PLAN_LAYER_FROZEN
       - NO_FORMAL_PLAN
       - FUTURE_DATE
-
     PlanItemAction:
       type: string
       enum:
