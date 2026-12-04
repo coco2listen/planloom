@@ -2,11 +2,18 @@ import { expect } from '@playwright/test'
 import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
-test('Web API 拒绝缺少目标归属的根任务', async ({ page, service }) => {
-  const { data, request } = await goalTestSession(page, service)
+test('Web 拒绝无归属的根任务，并保留有效创建的历史', async ({ page, service }) => {
+  const { createGoal, data, request } = await goalTestSession(page, service)
   const missing = await request('POST', '/tasks/root', { name: '无归属任务', attributions: [] })
   const list = await data('GET', '/tasks?q=无归属任务')
+  const { goalId } = (await createGoal({ name: '任务所属目标' })).goal.goal
+  const created = await data('POST', '/tasks/root', {
+    name: '已有归属的任务', attributions: [{ goalId }],
+  })
+  const history = await data('GET', '/history/TASK/' + created.taskId)
   expect(JSON.stringify({
+    history: history.items.map(({ operationType, channel }: { operationType: string; channel: string }) =>
+      [operationType, channel]),
     rejected: [missing.status, missing.body.code],
     taskCount: list.total,
   }, null, 2) + '\n').toMatchSnapshot('task-ownership-web.json')

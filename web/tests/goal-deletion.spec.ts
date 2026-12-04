@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
 import type { DeletionBlocker } from '../src/features/goal/api/route-deletion';
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server'
 
 test('预览与永久删除使用同一依据并清理关联结构、保留无内容历史', async ({ page, service }) => {
@@ -242,15 +242,7 @@ test('目标与专属任务树退出当前工作，共享树及既有独立任�
   const formerlyAttributed = await task('F 既有独立', { attributions: [{ goalId: target.goalId }] });
   const originalIndependent = await task('G 合法独立', { attributions: [{ goalId: target.goalId }] });
   // 在隔离库模拟旧版遗留归属，随后使用现行的正式删除入口。
-  const legacy = new DatabaseSync((await service.readWorkspace()).database.path);
-  try {
-    legacy.exec('BEGIN');
-    legacy.prepare('DELETE FROM task_goal_link WHERE task_id IN (?, ?)').run(formerlyAttributed, originalIndependent);
-    legacy.prepare('DELETE FROM task_goal_period WHERE task_id IN (?, ?)').run(formerlyAttributed, originalIndependent);
-    legacy.exec('COMMIT');
-  } finally {
-    legacy.close();
-  }
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, formerlyAttributed, originalIndependent);
   const path = '/goals/' + target.goalId;
   const preview = () => data('POST', path + '/deletion-preview');
   const remove = (basis: string, headers = web, key?: string) =>

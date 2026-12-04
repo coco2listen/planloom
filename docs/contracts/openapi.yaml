@@ -6956,7 +6956,7 @@ paths:
       - task
       operationId: createRootTask
       summary: 新建根任务
-      description: Web only. Creates a root task with one or more goal attributions. A retry with the same Idempotency-Key never creates twice.
+      description: Web only. Creates a root task with one or more goal attributions. A replay reads back the original task while it remains available or returns 410 RESOURCE_DELETED after deletion.
       security:
       - csrfHeader: []
       parameters:
@@ -6982,6 +6982,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -6999,6 +7001,8 @@ paths:
         - REQUEST_REJECTED
         '409':
         - GOAL_STATUS_CONFLICT
+        '410':
+        - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
         - ACTIVITY_TAG_UNAVAILABLE
@@ -17901,7 +17905,7 @@ components:
           minimum: 0
         attributions:
           type: array
-          minItems: 1
+          description: An empty list is rejected with ATTRIBUTION_INVALID.
           items:
             $ref: '#/components/schemas/TaskAttributionDTO'
     AttributionCorrectionScopeDTO:

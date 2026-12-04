@@ -33,6 +33,11 @@ if (spawnSync('/bin/launchctl', ['print', label], { timeout: 5000 }).status === 
 const release = realpathSync(process.argv[2]);
 const version = basename(release).match(/^Planloom-([0-9]+\.[0-9]+\.[0-9]+(?:[.-][a-zA-Z0-9.-]+)?)$/u)?.[1];
 if (!version) throw new Error('解包目录名必须包含发行版本。');
+const migrationPaths = run('/usr/bin/unzip', ['-Z1', join(release, 'server.jar')]);
+const migrationVersions = [...migrationPaths.matchAll(/^BOOT-INF\/classes\/db\/migration\/V(\d+)__[^\n]+\.sql$/gmu)]
+  .map(match => Number(match[1]));
+if (migrationVersions.length === 0) throw new Error('发行包缺少 Flyway 迁移');
+const schemaVersion = Math.max(...migrationVersions);
 const taskName = '发行验收任务';
 const goalName = '发行验收目标';
 const address = 'http://127.0.0.1:18080';
@@ -135,7 +140,7 @@ try {
       restarted: true,
       created: 201,
       readBack: '发行验收任务',
-      database: 'ok\n19',
+      database: 'ok\n' + schemaVersion,
     });
   } finally {
     await browser.close();

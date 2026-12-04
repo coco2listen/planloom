@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath } from 'node:url';
@@ -6,7 +5,7 @@ import { expect } from '@playwright/test';
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan';
 import type { ExecutionSegmentVO } from '../src/features/execution/types/execution';
 import type { StatsVO } from '../src/features/stats/types/stats';
-import { goalTestSession } from './goal-detail-fixture';
+import { clearLegacyTaskAttribution, goalTestSession } from './goal-detail-fixture';
 import { test } from './isolated-server';
 
 const legacyJar = process.env.PLANLOOM_TEST_LEGACY_JAR;
@@ -54,15 +53,7 @@ test('升级后可从 Web 删除有历史的目标并查看原计划、执行和
   const detached = await task('旧规则留下的独立任务', detachGoal);
   // 正常回归也覆盖已解除归属的任务。提供 V8 包时，由旧删除流程真实解除归属。
   if (!legacyJar) {
-    const legacy = new DatabaseSync((await service.readWorkspace()).database.path);
-    try {
-      legacy.exec('BEGIN');
-      legacy.prepare('DELETE FROM task_goal_link WHERE task_id IN (?, ?)').run(originalIndependent, detached);
-      legacy.prepare('DELETE FROM task_goal_period WHERE task_id IN (?, ?)').run(originalIndependent, detached);
-      legacy.exec('COMMIT');
-    } finally {
-      legacy.close();
-    }
+    clearLegacyTaskAttribution((await service.readWorkspace()).database.path, originalIndependent, detached);
   }
   const detachPath = '/goals/' + detachGoal.goalId;
   await data('DELETE', deletePath(detachPath, detachGoal.version, (await preview(detachPath)).previewBasis));

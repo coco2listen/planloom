@@ -115,7 +115,7 @@ public class TaskServiceImpl implements TaskService {
         CreateTaskDTO task = CreateTaskDTO.builder().name(request.name()).activityTagId(request.activityTagId())
             .priority(request.priority()).dueDate(request.dueDate()).estimatedMinutes(request.estimatedMinutes())
             .completionCriteria(request.completionCriteria()).attributions(request.attributions()).build();
-        return createOne(task, request, key, "createRootTask", false);
+        return createOne(task, request, key, "createTask", false);
     }
 
     @Override

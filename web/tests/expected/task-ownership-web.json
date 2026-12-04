@@ -1,4 +1,10 @@
 {
+  "history": [
+    [
+      "CREATE_TASK",
+      "WEB"
+    ]
+  ],
   "rejected": [
     400,
     "VALIDATION_FAILED"

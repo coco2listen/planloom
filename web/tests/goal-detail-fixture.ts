@@ -201,14 +201,14 @@ export async function withGoalMcp<T>(home: string,
   }))
 }
 
-export function clearLegacyTaskAttribution(database: string, taskId: string) {
-  const legacy = new DatabaseSync(database)
-  try {
-    legacy.exec('BEGIN');
-    legacy.prepare('DELETE FROM task_goal_link WHERE task_id = ?').run(taskId);
-    legacy.prepare('DELETE FROM task_goal_period WHERE task_id = ?').run(taskId);
-    legacy.exec('COMMIT');
-  } finally {
-    legacy.close();
+export function clearLegacyTaskAttribution(database: string, ...taskIds: string[]) {
+  using legacy = new DatabaseSync(database)
+  legacy.exec('BEGIN')
+  const removeLinks = legacy.prepare('DELETE FROM task_goal_link WHERE task_id = ?')
+  const removePeriods = legacy.prepare('DELETE FROM task_goal_period WHERE task_id = ?')
+  for (const id of taskIds) {
+    removeLinks.run(id)
+    removePeriods.run(id)
   }
+  legacy.exec('COMMIT')
 }

@@ -17,3 +17,5 @@ Planloom 是在 macOS 上运行的个人规划工具。此版本提供目标与�
 ## 旧客户端兼容性
 
 首次引导已退役。旧客户端应移除对 `GET /api/welcome` 和 `POST /api/welcome/complete` 的调用。使用计划项写入结果接口的客户端需处理 `data: null`；处理 HTTP 错误时也应识别 `METHOD_NOT_ALLOWED` 和 `UNSUPPORTED_MEDIA_TYPE`。这些差异已经存在于本次整理所基于的开发版本。Web、MCP 与本地安装器随同一发行包提供。
+
+Web 客户端用 `POST /api/tasks/root` 创建根任务，请求包含至少一个目标的 `attributions`。原 `POST /api/tasks/independent` 已退役。MCP 创建根任务和替换根任务归属也须保留至少一个目标。批量创建时，根任务须明确提交 `attribution`，子任务沿用根任务的归属。

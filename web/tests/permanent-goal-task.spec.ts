@@ -41,7 +41,7 @@ test('软删除目标留下可核实结果，直接删除既有独立任务仍�
   const taskCreateKey = randomUUID();
   const taskInput = { name: '删除任务观察', attributions: [{ goalId: secondGoal.goalId }] };
   const task = await ok(send('POST', 'tasks', taskInput, mcp, taskCreateKey));
-  await clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   const goalPath = 'goals/' + goal.goalId;
   const taskPath = 'tasks/' + task.taskId;
   const preview = (path: string) => ok(send('POST', path + '/deletion-preview'));
@@ -252,7 +252,7 @@ test('目标及专属任务与独立任务均可从详情页确认删除并报�
   const root = await create('tasks', { name: '退出工作的专属任务', attributions: [{ goalId: goal.goalId }] });
   await create('tasks', { name: '继承归属的子任务', parentTaskId: root.taskId });
   const task = await create('tasks', { name: '待删除任务', attributions: [{ goalId: other.goalId }] });
-  await clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
+  clearLegacyTaskAttribution((await service.readWorkspace()).database.path, task.taskId);
   await page.goto(service.url + '/goals?q=数据库&status=active');
   const deletedLink = page.getByRole('link', { name: /^数据库专项/ });
   await deletedLink.waitFor();
