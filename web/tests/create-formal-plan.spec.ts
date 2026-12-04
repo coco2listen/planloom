@@ -1,24 +1,15 @@
-import { Client } from '@modelcontextprotocol/client'
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, EffectiveScheduleVO, SchedulePageVO } from '../src/features/schedule/types/schedule'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-16T19:10:00Z' })
 
 test('下一业务日使用当日例外，并按拟排起点报告连续容量', async ({ page, service }) => {
   const { createTask, data } = await goalTestSession(page, service, '2026-11-16', '04:00')
-  const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
-  try {
-    await client.connect(new StdioClientTransport({
-      command: process.execPath,
-      args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
-      env: { PLANLOOM_HOME: service.home },
-    }))
+  await withGoalMcpClient(service.home, async client => {
     const effective = async (businessDate: string) => {
       const result = await client.callTool({
         name: 'get_effective_schedule', arguments: { from: businessDate, to: businessDate },
@@ -105,9 +96,7 @@ test('下一业务日使用当日例外，并按拟排起点报告连续容量',
       beforeBoundary: [settings.currentBusinessDay.businessDate, firstNextDate],
       unconfigured, blank, horizontalOverflow, historical, template, exception, outside, insufficient, saved,
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-budget.json')
-  } finally {
-    await client.close()
-  }
+  })
 })
 
 test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可重放', async ({ page, service }) => {
@@ -127,13 +116,7 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
     timeRange: { start: { local: businessDate + 'T09:30' }, end: { local: businessDate + 'T10:20' } },
   }
   const payload = { businessDate, requestId, items: [item] }
-  const client = new Client({ name: 'planloom-expect-test', version: '1.0.0' })
-  try {
-    await client.connect(new StdioClientTransport({
-      command: process.execPath,
-      args: [fileURLToPath(new URL('../../local/dist/planloom-mcp.js', import.meta.url))],
-      env: { PLANLOOM_HOME: service.home },
-    }))
+  await withGoalMcpClient(service.home, async client => {
     const call = async (name: string, args = payload) => {
       const result = await client.callTool({ name, arguments: args })
       return result.structuredContent as {
@@ -202,7 +185,5 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
         versions: editedHistory.items.map(version => [version.versionNo, version.items[0].aiReason]),
       },
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-readback.json')
-  } finally {
-    await client.close()
-  }
+  })
 })
