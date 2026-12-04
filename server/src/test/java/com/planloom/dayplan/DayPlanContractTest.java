@@ -571,7 +571,7 @@ class DayPlanContractTest {
                 """
                     status: 200
                     facts: 4800 / 144000 seconds / 60 planned minutes
-                    queries: 9 / 0 writes
+                    queries: 10 / 0 writes
                     connection/mode: 1 / [DEFERRED/false/true]
                     date: 2026-11-20 → 2026-11-21
                     indexes: [sqlite_autoindex_day_plan_1, sqlite_autoindex_execution_segment_goal_1, sqlite_autoindex_plan_version_1]

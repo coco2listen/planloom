@@ -20974,8 +20974,8 @@ components:
           - type: 'null'
     StatsMeasuresVO:
       type: object
-      description: 'Four measures within the filter (ticket 38 Answer 4, ticket 51 Q6, Q7 and supplement 1). Actual time in integer seconds, each valid ended segment counted once; plannedMinutes from the current (after freezing, final) formal version of each business date up to asOfDate. In an incomplete period actual time and plannedMinutes cover the same business dates (startDate..asOfDate); later plans are excluded, and the current business date counts its whole formal plan, so plannedDeltaSeconds is not progress up to now (ticket 51 round 3). Averages and ratios use raw seconds and are rounded half up only at the end; a zero denominator gives null.'
-      required: [totalActualSeconds, plannedActualSeconds, unplannedActualSeconds, plannedMinutes, plannedDeltaSeconds, plannedActualShareBasisPoints, recordedSegmentCount, recordedDateCount, recordedDailyAverageSeconds]
+      description: 'Investment and confirmed task completion measures within the filter (ticket 38 Answer 4, ticket 51 Q6, Q7 and supplement 1). Actual time in integer seconds, each valid ended segment counted once; plannedMinutes from the current (after freezing, final) formal version of each business date up to asOfDate. In an incomplete period actual time and plannedMinutes cover the same business dates (startDate..asOfDate); later plans are excluded, and the current business date counts its whole formal plan, so plannedDeltaSeconds is not progress up to now (ticket 51 round 3). Averages and ratios use raw seconds and are rounded half up only at the end; a zero denominator gives null.'
+      required: [totalActualSeconds, plannedActualSeconds, unplannedActualSeconds, plannedMinutes, plannedDeltaSeconds, plannedActualShareBasisPoints, recordedSegmentCount, recordedDateCount, recordedDailyAverageSeconds, confirmedTaskCount]
       properties:
         totalActualSeconds:
           type: integer
@@ -21017,6 +21017,11 @@ components:
           format: int64
           minimum: 0
           description: totalActualSeconds ÷ recordedDateCount, rounded half up to whole seconds; always per business date, never per bucket (Q7); null when recordedDateCount is 0.
+        confirmedTaskCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Count of tasks with an effective user-confirmed completion on a business date from startDate through asOfDate. Undoing completion removes the task from this count. Goal filters use the task's effective goal membership at confirmation time; activity-tag filters use its current task tag. Each task counts once when filter is ALL.
     StatsBucketVO:
       type: object
       description: 'One main chart bucket. WEEK and MONTH: one business date. DAY: one four-hour bucket of local clock time starting at the day boundary, resolved per ADR 0001; on DST, time zone or boundary change days buckets still tile the real business day without gaps or overlaps and need not be four hours long. A segment or plan item counts wholly in the bucket of its start; a bucket total may exceed its length and is not a utilisation rate (Q5).'

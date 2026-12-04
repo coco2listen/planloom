@@ -19,7 +19,7 @@ export const statsResponse = z.looseObject({
   measures: z.looseObject({
     ...actualTotal, plannedMinutes: count.nullable(), plannedDeltaSeconds: z.int().nullable(),
     plannedActualShareBasisPoints: basisPoints, recordedSegmentCount: count,
-    recordedDateCount: count, recordedDailyAverageSeconds: count.nullable(),
+    recordedDateCount: count, recordedDailyAverageSeconds: count.nullable(), confirmedTaskCount: count.optional(),
   }),
   buckets: z.array(timeRange.extend({
     businessDate: date, beyondAsOf: flag, actualSeconds: count.nullable(),

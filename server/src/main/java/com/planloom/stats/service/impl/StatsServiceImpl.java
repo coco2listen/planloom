@@ -112,10 +112,12 @@ public class StatsServiceImpl implements StatsService {
             : actual.plannedSeconds() - measures.plannedMinutes() * SECONDS_PER_MINUTE;
         long totalActualSeconds = actual.seconds();
         Integer plannedActualShare = totalActualSeconds == 0 ? null : ratio(actual.plannedMillis, actual.millis());
+        boolean filterByGoal = scope.dimension() == StatsDimension.GOAL && scope.filter().kind() != StatsFilterKind.ALL;
+        long confirmedTasks = mapper.confirmedTasks(range.startDate(), range.asOfDate(), filterByGoal, scope.id());
         StatsMeasuresVO view =
             new StatsMeasuresVO(totalActualSeconds, actual.plannedSeconds(), actual.unplannedSeconds(),
                 measures.plannedMinutes(), delta, plannedActualShare, actual.count, measures.recordedDates(),
-                average(actual.millis(), measures.recordedDates()));
+                average(actual.millis(), measures.recordedDates()), confirmedTasks);
         StatsPeakVO peak = buckets.stream().filter(bucket -> bucket.actualSeconds() != null)
             .max(Comparator.comparingLong(StatsBucketVO::actualSeconds).thenComparing(
                 StatsBucketVO::startAt, Comparator.reverseOrder()))

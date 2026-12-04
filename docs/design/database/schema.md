@@ -1123,7 +1123,7 @@ GROUP BY p.business_date;
 | `needs_review` | INTEGER | 是 | `0` | `CHECK needs_review IN (0, 1)` | 需要复习；任务完成后锁定 |
 | `status` | TEXT | 是 | `'TODO'` | `CHECK status IN ('TODO', 'PAUSED', 'COMPLETED', 'CANCELLED')` |  |
 | `completed_at` | INTEGER |  |  |  |  |
-| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，复习第一轮基准 |
+| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，用于完成数量统计及确定复习基准 |
 | `archived_at` | INTEGER |  |  |  |  |
 | `deleted_at` | INTEGER |  |  |  | V9 软删除时刻（UTC 毫秒），为空时属于当前工作 |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -1140,6 +1140,8 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_task_parent ON task (parent_id)`
 - 索引 `INDEX ix_task_status ON task (status)`
 - 索引 `INDEX ix_task_tag ON task (activity_tag_id)`
+
+任务完成数量读取仍处于 `COMPLETED` 的任务行。撤销时清除完成时刻及完成业务日期。目标筛选沿用 `task_goal_period` 按 `completed_at` 解析，当期全局计数按任务行去重。
 
 #### `task_note`
 
