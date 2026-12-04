@@ -8,7 +8,7 @@ import sqlite3
 import subprocess
 import tempfile
 
-from workspace_startup import install_fixture
+from workspace_startup import Job, install_fixture
 
 
 def prepare(java, jar, output):
@@ -30,10 +30,27 @@ def prepare(java, jar, output):
             shutil.copyfileobj(source, destination)
 
 
+def serve_copy(java, jar, baseline):
+    with tempfile.TemporaryDirectory(prefix="planloom-upgrade-") as directory:
+        job = Job(Path(directory), "isolated", java, jar, [])
+        job.workspace.mkdir()
+        shutil.copyfile(baseline, job.workspace / "planloom.db")
+        try:
+            status, _ = job.ready()
+            if status != "UP":
+                raise RuntimeError(f"隔离服务未就绪：{status}")
+            print(f"http://127.0.0.1:{job.port}/day/2026-11-20", flush=True)
+            input("按回车结束本次验证。")
+        finally:
+            job.unload()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("java", type=Path)
     parser.add_argument("jar", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("--serve-copy", action="store_true", help="启动已有母本的隔离副本")
     args = parser.parse_args()
-    prepare(args.java.resolve(), args.jar.resolve(), args.output)
+    action = serve_copy if args.serve_copy else prepare
+    action(args.java.resolve(strict=True), args.jar.resolve(strict=True), args.baseline)
