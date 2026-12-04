@@ -2,7 +2,7 @@ package com.planloom.dayplan;
 
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -36,7 +36,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.stream.IntStream;
-import javax.sql.DataSource;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
@@ -105,9 +104,6 @@ class DayPlanContractTest {
      */
     private static final int PLAN_HISTORY_VERSION_COUNT = 4;
 
-    /** 写连接池容量，用于观察两个复习确认的锁交错。 */
-    private static final int WRITE_POOL_SIZE = 4;
-
     /** 等待 SQLite 复习确认同步点的时限。 */
     private static final int REVIEW_LOCK_SECONDS = 8;
     /** 统计属性中同一秒的不同切分数量。 */
@@ -136,9 +132,10 @@ class DayPlanContractTest {
     @Autowired
     Environment environment;
     @Autowired
-    RoutingDataSource routing;
+    WorkspaceDataSource workspaceDataSource;
     private Cookie csrf;
     private String bearer;
+    private String taskGoalId;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
@@ -183,7 +180,7 @@ class DayPlanContractTest {
     void mcpDispositionCanReplayAfterWebClearsItAndRemovesFormalItem() throws Exception {
         String tag = tagId("STUDY");
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        String task = createIndependentTask("原处置意愿回执", tag);
+        String task = createTask("原处置意愿回执", tag);
         write(post(DAY + "/plan"), "plan-for-disposition", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
             """.formatted(task, tag, range("10:00", "11:00")), true);
@@ -221,7 +218,7 @@ class DayPlanContractTest {
     void taskDeletionPreviewRetainsRemovedFormalItemReferenceAndReason() throws Exception {
         String tag = tagId("STUDY");
         saveTemplate(List.of(slot("04:00", "04:00", tag, false)));
-        String task = createIndependentTask("历史参考任务", tag);
+        String task = createTask("历史参考任务", tag);
         write(post(DAY + "/plan"), "plan-with-reason", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,
              "aiReason":"参考历史参考任务的结果"}]}
@@ -310,8 +307,7 @@ class DayPlanContractTest {
 
     @Test
     void concurrentReviewPassWritesAdvanceOnlyOnce() throws Exception {
-        String task = write(post("/api/tasks"), "concurrent-pass-task",
-            "{\"name\":\"并发达标\",\"needsReview\":true}", true).data().path("taskId").asString();
+        String task = createGoalTask("concurrent-pass-task", "{\"name\":\"并发达标\",\"needsReview\":true}");
         String sequence = completeForReview(task);
         clock(caseHome(), "2026-11-20T12:00:00Z");
         String tag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
@@ -323,21 +319,14 @@ class DayPlanContractTest {
         String passPath = "/api/review-sequences/" + sequence + "/rounds/1/pass";
         String pass = "{\"baseVersion\":0,\"carrier\":{\"unplannedActivityId\":\"" + activity + "\"}}";
         CountDownLatch firstOwnedLock = new CountDownLatch(1);
-        CountDownLatch secondSawLock = new CountDownLatch(1);
-        CountDownLatch firstReturned = new CountDownLatch(1);
-        observeReviewPassLock(secondSawLock, firstReturned);
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
             worker -> new Thread(worker, "review-pass-race"))) {
             Future<Reply> first = workers.submit(() -> {
-                try {
-                    return queries.measure(() -> write(post(passPath), "first-pass", pass, false),
-                        sql -> sql.startsWith("insert into review_pass"), statement -> {
-                            firstOwnedLock.countDown();
-                            awaitReviewPass(secondSawLock);
-                        }).response();
-                } finally {
-                    firstReturned.countDown();
-                }
+                return queries.measure(() -> write(post(passPath), "first-pass", pass, false),
+                    sql -> sql.startsWith("insert into review_pass"), statement -> {
+                        firstOwnedLock.countDown();
+                        IsolatedWorkspace.awaitWaitingConnection(workspaceDataSource);
+                    }).response();
             });
             if (!firstOwnedLock.await(REVIEW_LOCK_SECONDS, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("首个达标请求没有进入写入: " + first.get(1, TimeUnit.SECONDS).body());
@@ -356,14 +345,12 @@ class DayPlanContractTest {
                 passes = result.getLong(1);
             }
             assertThat("""
-                写锁交错 %b
                 首次 %d，后续 %d %s
                 序列版本 %s，第 1 轮 %s，第 2 轮 %s，达标行 %d
-                """.formatted(secondSawLock.getCount() == 0, winner.status(), loser.status(),
+                """.formatted(winner.status(), loser.status(),
                 loser.body().path("code").asString(), sequenceView.path("version").asString(),
                 sequenceView.path("rounds").path(0).path("passBusinessDate").asString(),
                 sequenceView.path("rounds").path(1).path("dueDate").asString(), passes)).isEqualTo("""
-                    写锁交错 true
                     首次 201，后续 409 REVIEW_ROUND_ALREADY_PASSED
                     序列版本 1，第 1 轮 2026-11-20，第 2 轮 2026-11-23，达标行 1
                     """);
@@ -416,25 +403,6 @@ class DayPlanContractTest {
             statement.setLong(2, Long.parseLong(activity));
             statement.executeUpdate();
         } catch (SQLException error) {
-            throw new IllegalStateException(error);
-        }
-    }
-
-    private void observeReviewPassLock(CountDownLatch waited, CountDownLatch released) throws SQLException {
-        DataSource source = routing.getResolvedDataSources().get(false);
-        IsolatedWorkspace.observeWriteLocks(source, WRITE_POOL_SIZE, () -> {
-            waited.countDown();
-            awaitReviewPass(released);
-        });
-    }
-
-    private static void awaitReviewPass(CountDownLatch latch) {
-        try {
-            if (!latch.await(REVIEW_LOCK_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("复习达标同步点超时");
-            }
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
             throw new IllegalStateException(error);
         }
     }
@@ -614,8 +582,7 @@ class DayPlanContractTest {
     void taskHistoryReadsLargeSamplesWithoutQueriesPerDateOrSegment() throws Exception {
         String tag = enableAndConfigure();
         createLifePlan(tag);
-        String taskId = write(post("/api/tasks"), "history-task", "{\"name\":\"长期任务\"}", true)
-            .data().path("taskId").asString();
+        String taskId = createGoalTask("history-task", "{\"name\":\"长期任务\"}");
         populateStats(tag);
         try (Connection connection = workspaceConnection(); PreparedStatement link = connection.prepareStatement(
             "UPDATE unplanned_activity SET task_id = ? WHERE id = 1")) {
@@ -772,8 +739,8 @@ class DayPlanContractTest {
         String taskTag = read(get(ACTIVITY_TAGS)).data().path(ITEMS).valueStream()
             .filter(candidate -> "TASK".equals(candidate.path("category").asString()))
             .findFirst().orElseThrow().path("activityTagId").asString();
-        String first = createIndependentTask("前置任务", taskTag);
-        String second = createIndependentTask("后续任务", taskTag);
+        String first = createTask("前置任务", taskTag);
+        String second = createTask("后续任务", taskTag);
 
         Reply created = write(post(items), "task-first", taskItem(first, taskTag, 0, "08:00", "09:00"), false);
         SqlObservation.Sample<Reply> one = queries.measure(() -> read(get(DAY)), sql -> true);
@@ -817,14 +784,14 @@ class DayPlanContractTest {
                 extra queries: 0
                 connections and transaction mode: 1/[DEFERRED/false/true]
                 relation for the request/next request: FUTURE/PAST
-                projection: [TASK/前置任务/0, TASK/后续任务/0]
+                projection: [TASK/前置任务/1, TASK/后续任务/1]
                 """);
     }
 
     @Test
     void ordinaryTaskAcrossBoundaryNeedsContinuousMatchingCapacity() throws Exception {
         String study = tagId("STUDY");
-        String task = createIndependentTask("跨日学习", study);
+        String task = createTask("跨日学习", study);
         saveTemplate(List.of(slot("04:00", "04:00", study, false)));
         String work = tagId("WORK");
         List<String> observed = new ArrayList<>();
@@ -912,11 +879,19 @@ class DayPlanContractTest {
         }
     }
 
-    private String createIndependentTask(String name, String tag) throws Exception {
-        Reply created = write(post("/api/tasks/independent"), "create-" + name, """
-            {"name":"%s","activityTagId":"%s","priority":"MEDIUM"}
-            """.formatted(name, tag), false);
-        return created.data().path("taskId").asString();
+    private String createTask(String name, String tag) throws Exception {
+        return createGoalTask("create-" + name, json.writeValueAsString(Map.of("name", name, "activityTagId", tag)));
+    }
+
+    private String createGoalTask(String key, String body) throws Exception {
+        if (taskGoalId == null) {
+            taskGoalId = write(post("/api/goals"), "task-goal", "{\"name\":\"日计划任务归属\"}", true)
+                .data().at("/goal/goal/goalId").asString();
+        }
+        ObjectNode input = json.readTree(body).asObject();
+        input.putArray("attributions").addObject().put("goalId", taskGoalId);
+        return write(post("/api/tasks"), key, json.writeValueAsString(input), true).data().required("taskId")
+            .asString();
     }
 
     private static String taskItem(String task, String tag, int version, String start, String end) {
@@ -1079,14 +1054,13 @@ class DayPlanContractTest {
         saveTemplate(List.of(slot("04:00", "12:00", study, false), slot("12:00", "14:00", review, false),
             slot("14:00", "15:00", study, true), slot("15:00", "04:00", study, false)));
         write(post(DAY + "/plan"), "empty-schedule", "{\"items\":[]}", true);
-        String task = createIndependentTask("可排程", study);
-        String paused = createIndependentTask("已暂停", study);
+        String task = createTask("可排程", study);
+        String paused = createTask("已暂停", study);
         write(post("/api/tasks/" + paused + "/pause"), "pause", "{\"baseVersion\":0}", true);
-        String dependent = write(post("/api/tasks"), "dependent", """
+        String dependent = createGoalTask("dependent", """
             {"name":"有未完成前置","activityTagId":"%s","dependencies":[{"dependsOnTaskId":"%s"}]}
-            """.formatted(study, task), true).data().path("taskId").asString();
-        String reviewTask = write(post("/api/tasks"), "review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}",
-            true).data().path("taskId").asString();
+            """.formatted(study, task));
+        String reviewTask = createGoalTask("review-source", "{\"name\":\"复习原任务\",\"needsReview\":true}");
         String sequence = completeForReview(reviewTask);
 
         String changes = DAY + "/plan-item-changes";
@@ -1579,9 +1553,9 @@ class DayPlanContractTest {
         saveTemplate(List.of(slot("09:00", "12:00", study, false),
             slot("12:00", "13:00", study, true),
             slot("19:00", "04:00", life, false)));
-        String task = write(post("/api/tasks"), "slot-task", """
+        String task = createGoalTask("slot-task", """
             {"name":"复习练习","activityTagId":"%s"}
-            """.formatted(study), true).data().path("taskId").asString();
+            """.formatted(study));
         Reply initial = write(post(DAY + "/plan"), "create-free", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
             """.formatted(task, study, range("10:00", "11:00")), true);

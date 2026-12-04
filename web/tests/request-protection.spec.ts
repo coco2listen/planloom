@@ -14,7 +14,7 @@ async function rejection(response: APIResponse) {
 test('隔离服务按来源、凭据和渠道识别请求', async ({ page, request, service }) => {
   const health = service.url + '/api/health'
   const invalid = await request.get(health, { headers: { Authorization: 'Bearer invalid' } })
-  const noCsrfWithStalePid = await request.post(service.url + '/api/tasks/independent', {
+  const noCsrfWithStalePid = await request.post(service.url + '/api/tasks/root', {
     headers: { Origin: service.url, 'X-Planloom-Service-Pid': '0' }, data: { name: '隔离验证' },
   })
   const noCsrf = await request.post(service.url + '/api/settings/planning-space/relocation', {
@@ -31,7 +31,7 @@ test('隔离服务按来源、凭据和渠道识别请求', async ({ page, reque
     headers: { Authorization: 'Bearer ' + await service.mcpToken() },
   })
   const { web } = await goalTestSession(page, service)
-  const stalePid = await page.request.post(service.url + '/api/tasks/independent', {
+  const stalePid = await page.request.post(service.url + '/api/tasks/root', {
     headers: { ...web, 'X-Planloom-Service-Pid': '0', 'Idempotency-Key': 'stale-process' },
     data: { name: '隔离验证', priority: 'MEDIUM' },
   })

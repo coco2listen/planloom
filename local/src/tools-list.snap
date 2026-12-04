@@ -1548,6 +1548,37 @@
             "LOW"
           ]
         },
+        "nature": {
+          "description": "Goal nature explicitly provided by the user. Omit if unspecified.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "OUTCOME",
+                "ONGOING"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressNote": {
+          "description": "Actual outcome progress the user reported. Include a proportion only with a reliable basis.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recentFocus": {
+          "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
+          "type": "boolean"
+        },
         "phases": {
           "type": "array",
           "items": {
@@ -1849,7 +1880,7 @@
                 }
               },
               "attribution": {
-                "description": "For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution.",
+                "description": "Required for a root task. Send an empty object for attribution to the new goal, or include a phase or milestone reference. Omit for a child task, which inherits its root attribution.",
                 "type": "object",
                 "properties": {
                   "phaseRef": {
@@ -2218,6 +2249,7 @@
           }
         },
         "attributions": {
+          "description": "Required for a root task; omit for a subtask.",
           "type": "array",
           "items": {
             "type": "object",
@@ -4124,6 +4156,37 @@
             "MEDIUM",
             "LOW"
           ]
+        },
+        "nature": {
+          "description": "Goal nature explicitly provided by the user. Omit if unspecified.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "OUTCOME",
+                "ONGOING"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "progressNote": {
+          "description": "Actual outcome progress the user reported. Include a proportion only with a reliable basis.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recentFocus": {
+          "description": "Current focus, independent of long-term priority. Multiple goals can be in focus.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -4528,6 +4591,7 @@
           "type": "boolean"
         },
         "parentTaskId": {
+          "description": "Move to an attributed task tree. Detaching a subtask without its own goal attribution is rejected.",
           "anyOf": [
             {
               "type": "string",

@@ -127,7 +127,9 @@ public class GoalEditServiceImpl implements GoalEditService {
             edits.submitNullable("resourceLimits", current.resourceLimits(), input.resourceLimits()),
             edits.submit(PRIORITY, current.priority(), input.priority()),
             current.status(), current.archivedAt(), current.version() + 1, current.createdAt(), now.toEpochMilli(),
-            null);
+            null, edits.submitNullable("nature", current.nature(), input.nature()),
+            edits.submitNullable("progressNote", current.progressNote(), input.progressNote()),
+            edits.submit("recentFocus", current.recentFocus(), input.recentFocus()));
         edits.requireSubmitted();
         if (current.status() == Goal.Status.COMPLETED && edits.changed(COMPLETION_CRITERIA)) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "已完成目标的完成标准已锁定",

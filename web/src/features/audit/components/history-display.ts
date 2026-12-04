@@ -33,6 +33,7 @@ const operations: Record<string, string> = {
 
 const fields: Record<string, string> = {
   NAME: '名称', DESCRIPTION: '说明', CURRENT_LEVEL: '当前水平', EXPECTED_OUTCOME: '期望成果',
+  NATURE: '目标性质', PROGRESS_NOTE: '实际进展', RECENT_FOCUS: '近期重点',
   COMPLETION_CRITERIA: '完成标准', DEADLINE_DATE: '截止日期', RESOURCE_LIMITS: '资源限制', PRIORITY: '优先级',
   STATUS: '状态', ARCHIVED: '归档', ROUTE: '阶段路线', PHASE: '所属阶段', EXPECTED_DATE: '预计日期',
   CONTENT: '内容', REFERENCED_MILESTONE: '引用里程碑', RETIRED: '移出条件', EVIDENCE: '成果证明',
@@ -47,6 +48,7 @@ const fields: Record<string, string> = {
 };
 
 const values: Record<string, string> = {
+  OUTCOME: '结果型', ONGOING: '持续型',
   ACTIVE: '进行中', TODO: '待办', IN_PROGRESS: '进行中', PAUSED: '已暂停', ENDED: '已结束', VOIDED: '已作废',
   COMPLETED: '已完成', CANCELLED: '已取消', DISABLED: '已停用', NOT_STARTED: '未开始', ACHIEVED: '已达成',
   NOT_ACHIEVED: '未达成', HIGH: '高', MEDIUM: '中', LOW: '低', CONFIRMED: '已确认', SKIPPED: '跳过',

@@ -1,3 +1,4 @@
+import { withFixtureGoal } from './goal-detail-fixture'
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type APIResponse } from '@playwright/test'
@@ -65,25 +66,25 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
   const shared = await data<CreatedTask>(goalTask)
   const childResponse = await post('tasks', 'existing-parent', { name: '数据库子任务', parentTaskId: shared.taskId })
   const child = await data<CreatedTask>(childResponse)
-  const independentResponse = await post('tasks/independent', 'independent', { name: '整理电脑文件' }, web)
+  const independentResponse = await post('tasks/root', 'independent', { name: '整理电脑文件', attributions: [{ goalId: second }] }, web)
   const independent = await data<CreatedTask>(independentResponse)
-  const repeated = await data<CreatedTask>(await post('tasks/independent', 'independent', { name: '整理电脑文件' }, web))
-  await data<CreatedTask>(await post('tasks', 'paused', { name: '暂缓整理' }))
-  await data<CreatedTask>(await post('tasks', 'cancelled', { name: '可见的取消' }))
-  await data<CreatedTask>(await post('tasks', 'archived', { name: '归档的取消' }))
+  const repeated = await data<CreatedTask>(await post('tasks/root', 'independent', { name: '整理电脑文件', attributions: [{ goalId: second }] }, web))
+  await data<CreatedTask>(await post('tasks', 'paused', { name: '暂缓整理', attributions: [{ goalId: second }] }))
+  await data<CreatedTask>(await post('tasks', 'cancelled', { name: '可见的取消', attributions: [{ goalId: second }] }))
+  await data<CreatedTask>(await post('tasks', 'archived', { name: '归档的取消', attributions: [{ goalId: second }] }))
 
   const graphCases = [
-    { key: 'self', tasks: [{ clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'a' }] }] },
-    { key: 'ancestor', tasks: [{ clientRef: 'a', name: '回滚任务' },
+    { key: 'self', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a' }] }] },
+    { key: 'ancestor', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {} },
       { clientRef: 'b', name: '回滚任务', parentRef: 'a', dependencies: [{ taskRef: 'a' }] }] },
-    { key: 'descendant', tasks: [{ clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'b' }] },
+    { key: 'descendant', tasks: [{ clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b' }] },
       { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
     { key: 'parent-cycle', tasks: [{ clientRef: 'a', name: '回滚任务', parentRef: 'b' },
       { clientRef: 'b', name: '回滚任务', parentRef: 'a' }] },
     { key: 'dependency-cycle', tasks: [
-      { clientRef: 'a', name: '回滚任务', dependencies: [{ taskRef: 'b' }] },
-      { clientRef: 'b', name: '回滚任务', dependencies: [{ taskRef: 'c' }] },
-      { clientRef: 'c', name: '回滚任务', dependencies: [{ taskRef: 'a' }] },
+      { clientRef: 'a', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'b' }] },
+      { clientRef: 'b', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'c' }] },
+      { clientRef: 'c', name: '回滚任务', attribution: {}, dependencies: [{ taskRef: 'a' }] },
     ] },
   ]
   const graphErrors = []
@@ -99,7 +100,7 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
     name: '回滚任务', attributions: [{ goalId: second, phaseId: refs.get('phase') }],
   })
   const forbiddenType = await post('tasks', 'invalid-ref-type', {
-    name: '回滚任务', dependencies: [{ dependsOnTaskId: refs.get('phase') }],
+    name: '回滚任务', attributions: [{ goalId: second }], dependencies: [{ dependsOnTaskId: refs.get('phase') }],
   })
 
   const db = new DatabaseSync((await service.readWorkspace()).database.path)
@@ -163,9 +164,9 @@ test('任务创建、原子图校验和列表筛选通过正式 HTTP 渠道', as
       await get('', webRead), await get(), await get('', invalid),
       await post('tasks', 'denied-task', { name: '拒绝' }, web),
       await post('tasks', 'invalid-task', { name: '拒绝' }, invalid),
-      await post('tasks/independent', 'denied-independent', { name: '拒绝' }),
-      await post('tasks/independent', 'invalid-independent', { name: '拒绝' }, invalid),
-      await post('tasks/independent', 'web-without-csrf', { name: '拒绝' }, webRead),
+      await post('tasks/root', 'denied-independent', { name: '拒绝' }),
+      await post('tasks/root', 'invalid-independent', { name: '拒绝' }, invalid),
+      await post('tasks/root', 'web-without-csrf', { name: '拒绝' }, webRead),
       await post('goals', 'denied-goal', route, web),
       await post('goals', 'invalid-goal', route, invalid),
     ].map(summary)),
@@ -179,8 +180,9 @@ test('任务详情读取和生命周期使用各自的正式渠道', async ({ pa
   const web = { 'Sec-Fetch-Site': 'same-origin', Origin: service.url,
     'X-XSRF-TOKEN': decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value) }
   const url = service.url + '/api/tasks'
+  const ownedTask = withFixtureGoal(page, service)
   const created = await data<CreatedTask>(await page.request.post(url, {
-    headers: { ...mcp, 'Idempotency-Key': 'detail-task' }, data: { name: '任务详情验收' },
+    headers: { ...mcp, 'Idempotency-Key': 'detail-task' }, data: await ownedTask({ name: '任务详情验收' }),
   }))
   const task = url + '/' + created.taskId
   const mcpInvalid = { Authorization: 'Bearer invalid' }

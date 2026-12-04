@@ -5,7 +5,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.config.LocalEnvironment;
 import com.planloom.config.LocalEnvironment.Relocation;
 import com.planloom.config.LocalEnvironment.Settings;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.setup.model.dto.RelocationDTO;
 import com.planloom.setup.model.enums.CloudSyncProvider;
 import com.planloom.setup.model.enums.CloudSyncState;
@@ -52,7 +52,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
     private static final Path DOCUMENTS = USER_HOME.resolve("Documents");
 
     private final LocalEnvironment environment;
-    private final RoutingDataSource routing;
+    private final WorkspaceDataSource workspaceDataSource;
     private final WorkspaceDatabase database;
     private final WorkspaceUpgrade upgrades;
     private final WorkspaceRelocation relocations;
@@ -104,7 +104,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
             return;
         }
 
-        if (routing.available()) {
+        if (workspaceDataSource.available()) {
             try {
                 relocations.finishCleanup();
             } catch (IOException failure) {
@@ -190,7 +190,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
     public synchronized PlanningSpaceVO planningSpace() {
         Path directory = configuredPath();
         Settings settings = environment.settings();
-        boolean available = routing.available();
+        boolean available = workspaceDataSource.available();
         Relocation pending = settings.pendingRelocation();
         PendingRelocationVO request = pending == null ? null
             : new PendingRelocationVO(pending.id(), pending.mode(), pending.directory(),
@@ -234,7 +234,7 @@ public class PlanningSpaceServiceImpl implements PlanningSpaceService, SmartInit
                 }
             }
             if (move || deleteOld) {
-                if (!routing.available()) {
+                if (!workspaceDataSource.available()) {
                     throw new IOException(move ? "当前规划空间不可用，请选择新建空规划空间" : "无法确认原位置是规划空间，请保留原目录");
                 }
                 key = relocations.checkDelete(source);

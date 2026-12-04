@@ -7,6 +7,7 @@ import {
   updatedGoalResponse,
 } from "./goal-responses.js";
 import { pendingOutcome, proposalMetadata } from "./pending-change-response.js";
+import { goalNature } from "../protocol/goal.js";
 import { goalStatus } from "./goal-status.js";
 import { date, id, queryPath, uniqueFilter, version } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
@@ -27,6 +28,9 @@ const goalProperties = {
   deadlineDate: optionalDate,
   resourceLimits: description,
   priority: priority.optional(),
+  nature: goalNature.nullable().optional().describe("Goal nature explicitly provided by the user. Omit if unspecified."),
+  progressNote: description.describe("Actual outcome progress the user reported. Include a proportion only with a reliable basis."),
+  recentFocus: z.boolean().optional().describe("Current focus, independent of long-term priority. Multiple goals can be in focus."),
 };
 const milestoneCondition = z.strictObject({ content });
 const phaseCondition = milestoneCondition.extend({ referencedMilestoneId: id.optional() });
@@ -56,7 +60,7 @@ const newTask = z.strictObject({
   parentTaskId: id.optional(),
   dependencies: z.array(newGoalTaskDependency(clientRef)).optional(),
   attribution: z.strictObject({ phaseRef: clientRef.optional(), milestoneRef: clientRef.optional() }).optional()
-    .describe("For a root task directly under the new goal, send an empty object. Add a phase or milestone reference when applicable. Omission creates a standalone root task. Child tasks inherit attribution."),
+    .describe("Required for a root task. Send an empty object for attribution to the new goal, or include a phase or milestone reference. Omit for a child task, which inherits its root attribution."),
 }).refine(({ parentRef, parentTaskId, attribution }) =>
   !(parentRef && parentTaskId) && !(attribution && (parentRef || parentTaskId)),
   "Use at most one parent reference. Only root tasks can carry an attribution.");
@@ -129,7 +133,7 @@ export function registerGoalTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_goal", {
-    description: "Create a goal with optional phases, milestones and tasks in one transaction. For a plan composed by the assistant, first show the complete proposal and obtain explicit confirmation and permission to save that version. If the goal, acceptance criteria or plan still need to be decided, keep the operation read-only. Use unique clientRef values and corresponding reference fields to link new objects, including forward references.",
+    description: "Create a goal with optional phases, milestones and tasks in one transaction. For a plan composed by the assistant, first show the complete proposal and obtain explicit confirmation and permission to save that version. A user-authorized goal can be saved before its nature, deadline, completion criteria or route are settled. Use unique clientRef values and corresponding reference fields to link new objects, including forward references.",
     inputSchema: z.strictObject({
       name,
       ...goalProperties,

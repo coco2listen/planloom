@@ -167,7 +167,7 @@ class ExecutionContractTest {
     }
 
     @Test
-    void completionAndRollbackKeepRepetitionAndExecutionInOneImmediateTransaction() throws Exception {
+    void completionAndRollbackKeepRepetitionAndExecutionInOneTransaction() throws Exception {
         Files.writeString(home.resolve("test-clock.json"),
             "{\"mode\":\"FIXED\",\"instant\":\"2026-11-18T12:00:00Z\"}");
         initializeWorkspace("UTC");
@@ -211,15 +211,15 @@ class ExecutionContractTest {
         assertThat(json.readTree(json.writeValueAsString(projection))).isEqualTo(json.readTree(
             """
                 [
-                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/DEFERRED/false","INSERT/DEFERRED/false"]],
                   ["TODO",1,[],"IN_PROGRESS",1,"RUNNING"],
-                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/DEFERRED/false","UPDATE/DEFERRED/false","UPDATE/DEFERRED/false","INSERT/DEFERRED/false"]],
                   ["TODO",1,[],"IN_PROGRESS",1,"RUNNING"],
-                  [200, "SUCCESS", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false","INSERT/IMMEDIATE/false"]],
+                  [200, "SUCCESS", 1, ["UPDATE/DEFERRED/false","UPDATE/DEFERRED/false","UPDATE/DEFERRED/false","INSERT/DEFERRED/false"]],
                   ["COMPLETED",2,["ACTIVE"],"COMPLETED",2,"ENDED"],
-                  [500, "INTERNAL_ERROR", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false"]],
+                  [500, "INTERNAL_ERROR", 1, ["UPDATE/DEFERRED/false","UPDATE/DEFERRED/false"]],
                   ["COMPLETED",2,["ACTIVE"],"COMPLETED",2,"ENDED"],
-                  [200, "SUCCESS", 1, ["UPDATE/IMMEDIATE/false","UPDATE/IMMEDIATE/false"]],
+                  [200, "SUCCESS", 1, ["UPDATE/DEFERRED/false","UPDATE/DEFERRED/false"]],
                   ["TODO",3,["VOIDED"],"COMPLETED",2,"ENDED"]
                 ]
                 """));
@@ -498,9 +498,12 @@ class ExecutionContractTest {
     }
 
     private String createReviewTask() throws Exception {
-        String path = "/api/tasks/independent";
-        Reply created = send(post(path), path, "completion-task", "{\"name\":\"复习事务\"}");
-        String task = "/api/tasks/" + created.body().path("data").path("taskId").asString();
+        String path = "/api/goals";
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        Reply created = send(post(path).header("Authorization", "Bearer " + bearer), path, "completion-task", """
+            {"name":"复习任务归属","tasks":[{"clientRef":"target","name":"复习事务","attribution":{}}]}
+            """);
+        String task = "/api/tasks/" + created.body().at("/data/idMappings/0/id").asString();
         Reply edited = send(patch(task + "/details"), task + "/details", "needs-review",
             "{\"baseVersion\":0,\"needsReview\":true}");
         if (edited.status() != HttpStatus.OK.value()) {

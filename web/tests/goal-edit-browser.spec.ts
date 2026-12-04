@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test'
 import { prepareWorkspace, test } from './isolated-server'
-import { withGoalMcp } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 
 test('换进程后目标属性保稿、更新干净字段并保持编辑焦点', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url)
@@ -239,4 +239,64 @@ test('读到他端改名后，Web 可以明确写回初始名称', async ({ page
   const current = await request.get(api, { headers: mcp })
   const { name: saved, description } = (await current.json()).data.goal
   expect(JSON.stringify({ payload, saved, description }, null, 2) + '\n').toMatchSnapshot('goal-edit-restore-name.json')
+})
+
+test('轻量目标在详情记录成果，近期重点与长期优先级分别读回', async ({ page, service }, info) => {
+  const { data } = await goalTestSession(page, service)
+  const { report, learning } = await withGoalMcp(service.home, async call => {
+    const { data: report } = await call('create_goal', {
+      name: '交付报告', priority: 'LOW', expectedOutcome: '提交五章报告',
+      tasks: [{ clientRef: 'report', name: '交付报告', attribution: {} }],
+    })
+    const { data: learning } = await call('create_goal', { name: '持续阅读', nature: 'ONGOING', recentFocus: true })
+    return { report: report.goal.goal, learning: learning.goal.goal }
+  })
+  const goalId = report.goalId
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/goals/' + goalId)
+  const edit = page.getByRole('button', { name: '编辑目标属性', exact: true })
+  const editor = page.getByRole('dialog', { name: '编辑目标属性', exact: true })
+  await edit.click()
+  await editor.getByLabel('目标性质').selectOption('OUTCOME')
+  await editor.getByLabel('实际进展').fill('五章已有两章定稿（40%）')
+  await editor.getByLabel('近期重点').selectOption('true')
+  const editorOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  await editor.waitFor({ state: 'hidden' })
+  const note = await page.getByText('五章已有两章定稿（40%）', { exact: true }).textContent()
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  const detailOverflow = await overflow()
+  const details = await page.getByRole('heading', { name: '交付报告', exact: true }).locator('..').innerText()
+  await page.screenshot({ path: info.outputPath('目标详情-实际进展.png') })
+  await page.getByRole('link', { name: '返回目标列表' }).click()
+  const list = page.getByRole('region', { name: '目标列表' })
+  await list.getByRole('link', { name: '交付报告', exact: true }).waitFor()
+  const listText = await list.getByRole('list').innerText()
+  const listOverflow = await overflow()
+  await page.screenshot({ path: info.outputPath('目标列表-近期重点.png') })
+  const result = await withGoalMcp(service.home, async call => {
+    const { goal, progress, phases } = await call('get_goal_detail', { goalId })
+    const focused = (await call('list_goals', {})).items
+      .map(({ name, priority, recentFocus }: { name: string; priority: string; recentFocus: boolean }) => [name, priority, recentFocus])
+      .sort(([left]: string[], [right]: string[]) => left.localeCompare(right, 'zh-CN'))
+    const { data: { goal: updated } } = await call('update_goal', { goalId, nature: 'ONGOING' })
+    const path = '/goals/' + goalId
+    const { previewBasis } = await data('POST', path + '/pause/preview', { baseVersion: updated.version })
+    const { goal: paused } = await data('POST', path + '/pause', { baseVersion: updated.version, previewBasis })
+    const { data: { goal: cleared } } = await call('update_goal', { goalId, nature: null, progressNote: null, recentFocus: false })
+    const { goal: stillActive } = await call('get_goal_detail', { goalId: learning.goalId })
+    const { data: phase } = await call('create_phase', { goalId: learning.goalId, baseVersion: stillActive.version, name: '阅读并整理主题' })
+    const expanded = await data('GET', '/goals/' + learning.goalId)
+    return {
+      recorded: [goal.nature, goal.progressNote, goal.priority, goal.recentFocus, goal.status],
+      expectedOutcome: goal.expectedOutcome,
+      updatedNature: updated.nature, paused: [paused.status, paused.recentFocus],
+      cleared: [cleared.nature, cleared.progressNote, cleared.recentFocus],
+      openGoals: focused, phases: phases.length, tasks: progress.tasks,
+      investment: progress.totalInvestmentSeconds,
+      expanded: [stillActive.status, expanded.phases.find((row: { phaseId: string }) => row.phaseId === phase.phaseId)?.name],
+    }
+  })
+  const initial = [report.nature, report.deadlineDate, report.completionCriteria, learning.nature, learning.recentFocus]
+  expect(JSON.stringify({ initial, note, details, listText, overflow: { editor: editorOverflow, detail: detailOverflow, list: listOverflow }, ...result }, null, 2) + '\n').toMatchSnapshot('goal-lightweight-browser.json')
 })

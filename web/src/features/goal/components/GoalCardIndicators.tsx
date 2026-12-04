@@ -42,9 +42,9 @@ export function GoalProgressMetric({ tasks, milestones }: { tasks: ProgressRatio
   const hasTasks = tasks.total > 0;
   const { done, total } = hasTasks ? tasks : milestones;
   const value = total > 0 ? Math.max(0, Math.min(done, total)) : 0;
-  const detail = total > 0 ? `${hasTasks ? '任务' : '里程碑'}完成 ${value} / ${total}` : '暂无进度';
-  const reading = total > 0 ? `${value} / ${total}${hasTasks ? ' 任务' : ''}` : '暂无进度';
-  return <GoalMetric label="进度" value={detail}>
+  const detail = total > 0 ? `${hasTasks ? '任务' : '里程碑'}完成 ${value} / ${total}` : '暂无任务或里程碑';
+  const reading = total > 0 ? `${value} / ${total}${hasTasks ? ' 任务' : ''}` : '';
+  return <GoalMetric label="完成计数" value={detail}>
     <span className="goal-progress-graphic" data-zero={total > 0 && value === 0 || undefined}>
       {total > 0 ? <>
         <span className="goal-metric-reading">{reading}</span>

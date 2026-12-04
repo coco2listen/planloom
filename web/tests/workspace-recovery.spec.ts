@@ -113,15 +113,17 @@ test('阶段中的成果证明保持草稿、选区与原面板直到同一规�
     afterRestart, writes }, null, 2) + '\n').toMatchSnapshot('workspace-evidence-recovery.json')
 })
 test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空间', async ({ page, browser, request, service }) => {
-  await prepareWorkspace(page, service.url)
+  const { createGoal } = await goalTestSession(page, service)
+  await createGoal({ name: '原规划空间的目标' })
   const oldSpace = (await service.readWorkspace()).database.path
   await page.goto(service.url + '/tasks')
   const connection = page.locator('.connection')
   await connection.getByText('已连接', { exact: true }).waitFor()
-  await page.getByRole('button', { name: '新建独立任务' }).click()
-  const dialog = page.getByRole('dialog', { name: '新建独立任务' })
+  await page.getByRole('button', { name: '新建任务' }).click()
+  const dialog = page.getByRole('dialog', { name: '新建任务' })
   const draft = '原规划空间的未提交任务'
   await dialog.getByRole('textbox', { name: '名称（必填）' }).fill(draft)
+  await dialog.getByRole('checkbox', { name: '原规划空间的目标', exact: true }).check()
   const release = Promise.withResolvers<void>()
   await page.route(service.url + '/api/**', async route => {
     if (!['GET', 'HEAD'].includes(route.request().method())) return route.fallback()
@@ -145,7 +147,7 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
       newPid: (await service.health()).pid !== service.pid,
       differentDatabase: (await service.readWorkspace()).database.path !== oldSpace,
       presentedConnection: await connection.innerText(), tasks: await list() }
-    const result = page.waitForResponse(response => response.url() === service.url + '/api/tasks/independent'
+    const result = page.waitForResponse(response => response.url() === service.url + '/api/tasks/root'
       && response.request().method() === 'POST', { timeout: 8000 })
     await dialog.getByRole('button', { name: '新建', exact: true }).press('Enter')
     const response = await result
@@ -154,7 +156,7 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
       ? await dialog.getByRole('textbox', { name: '名称（必填）' }).inputValue() : null
     release.resolve()
     await dialog.waitFor({ state: 'hidden' })
-    await page.getByRole('button', { name: '新建独立任务' }).click()
+    await page.getByRole('button', { name: '新建任务' }).click()
     const newDraft = await dialog.getByRole('textbox', { name: '名称（必填）' }).inputValue()
     expect(JSON.stringify({ before, status: response.status(),
       code: (await response.json()).code,
@@ -170,7 +172,7 @@ test('浏览器尚未读到新 PID 时，旧任务草稿不能写入新规划空
 test('旧页面在核实新规划空间前不会显示新库任务', async ({ page, browser, service }) => {
   await prepareWorkspace(page, service.url)
   await page.goto(service.url + '/tasks')
-  await page.getByRole('button', { name: '新建独立任务', exact: true }).waitFor()
+  await page.getByRole('button', { name: '新建任务', exact: true }).waitFor()
   const release = Promise.withResolvers<void>()
   const taskReads = Promise.withResolvers<void>()
   await page.route(service.url + '/api/**', async route => {

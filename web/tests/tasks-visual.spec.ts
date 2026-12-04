@@ -46,7 +46,7 @@ test('任务表保留归属分组和投入读数，窄屏可在紧凑和完整�
   await task('cv', '准备简历与投递清单', '规划', 'MEDIUM', 240, '2026-12-20', { attributions: [phase('job')] })
   const docker = await task('docker', 'Docker 入门：镜像与容器', '实践', 'MEDIUM', 600, undefined, { attributions: [{ goalId: devops }] })
   const k8s = await task('k8s', '学习 Kubernetes 基础', '学习', 'LOW', 480, undefined, { attributions: [{ goalId: devops }] })
-  await task('organize', '整理电脑文件', '工作', 'LOW', 60)
+  await task('organize', '整理电脑文件', '工作', 'LOW', 60, undefined, { attributions: [{ goalId: devops }] })
 
   // 画板状态与执行数据由后续票开放写入。这里仅向隔离数据库录入这些画板既有事实，页面仍由正式 API 读取。
   const db = new DatabaseSync((await service.readWorkspace()).database.path)

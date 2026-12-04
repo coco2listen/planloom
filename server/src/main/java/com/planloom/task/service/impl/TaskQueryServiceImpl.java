@@ -1,6 +1,5 @@
 package com.planloom.task.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import com.planloom.audit.model.enums.HistoryEntityType;
 import com.planloom.audit.service.EntityHistoryService;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
@@ -125,7 +124,6 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     /** 业务日期范围包含今天在内连续七日。 */
     private static final int LAST_WEEK_OFFSET = 6;
 
-    private final ReadSnapshotCache<TaskListQueryDTO, TaskListVO> recent;
     private final EntityHistoryService changeHistory;
     private final TaskMapper tasks;
     private final AttributionCorrectionMapper corrections;
@@ -546,10 +544,10 @@ public class TaskQueryServiceImpl implements TaskQueryService {
 
     private boolean hasBusinessHistory(long taskId) {
         return tasks.hasTaskRelations(taskId) || tasks.hasEvidenceOrReview(taskId)
-            || corrections.selectOne(Wrappers.<AttributionCorrection>query()
-                .select("id").eq("task_id", taskId).last("LIMIT 1")) != null
-            || planVersionItems.selectOne(Wrappers.<PlanVersionItem>query()
-                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")) != null
+            || !corrections.selectObjs(Wrappers.<AttributionCorrection>query()
+                .select("id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
+            || !planVersionItems.selectObjs(Wrappers.<PlanVersionItem>query()
+                .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
             || tasks.hasUnplannedActivity(taskId);
     }
 
@@ -557,9 +555,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     public TaskListVO list(TaskListQueryDTO filters) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
-        return recent.read(today, filters,
-            view -> view.items().stream().noneMatch(row -> row.liveActualSeconds() != null),
-            () -> list(filters, today, now));
+        return list(filters, today, now);
     }
 
     private TaskListVO list(TaskListQueryDTO filters, LocalDate today, Instant now) {

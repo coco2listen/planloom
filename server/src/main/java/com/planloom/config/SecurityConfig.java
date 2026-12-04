@@ -53,7 +53,7 @@ public class SecurityConfig {
         HttpSecurity http,
         JsonMapper mapper,
         LocalEnvironment environment,
-        RoutingDataSource routing,
+        WorkspaceDataSource workspaceDataSource,
         @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping mappings) throws Exception {
         byte[] randomBytes = new byte[32];
         new SecureRandom().nextBytes(randomBytes);
@@ -65,7 +65,7 @@ public class SecurityConfig {
             .csrf(c -> c.spa().ignoringRequestMatchers(SecurityConfig::isMcp))
             .requestCache(c -> c.disable())
             .addFilterBefore(
-                new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), routing),
+                new LocalRequestFilter(mapper, environment.port(), token, operations(mappings), workspaceDataSource),
                 CsrfFilter.class)
             .addFilterAfter(new WorkspaceProcessFilter(mapper), CsrfFilter.class)
             .exceptionHandling(e -> e.accessDeniedHandler((req, res, ex) -> reject(mapper, res)))
@@ -169,16 +169,16 @@ public class SecurityConfig {
         private final Set<String> allowedAuthorities;
         private final byte[] authorization;
         private final List<Operation> operations;
-        private final RoutingDataSource routing;
+        private final WorkspaceDataSource workspaceDataSource;
 
         LocalRequestFilter(JsonMapper mapper, int port, String token, List<Operation> operations,
-            RoutingDataSource routing) {
+            WorkspaceDataSource workspaceDataSource) {
             this.mapper = mapper;
             allowedAuthorities = port == 80 ? Set.of("localhost", "127.0.0.1", "localhost:80", "127.0.0.1:80")
                 : Set.of("localhost:" + port, "127.0.0.1:" + port);
             authorization = ("Bearer " + token).getBytes(StandardCharsets.US_ASCII);
             this.operations = operations;
-            this.routing = routing;
+            this.workspaceDataSource = workspaceDataSource;
         }
 
         @Override
@@ -231,7 +231,8 @@ public class SecurityConfig {
                         Problems.of(HttpStatus.FORBIDDEN, ProblemCode.CHANNEL_FORBIDDEN, "当前渠道不允许此操作"));
                     return;
                 }
-                if (operation.isPresent() && !healthRead && !DEGRADED_ROUTES.contains(uri) && !routing.available()) {
+                if (operation.isPresent() && !healthRead && !DEGRADED_ROUTES.contains(uri)
+                    && !workspaceDataSource.available()) {
                     write(
                         mapper,
                         response,

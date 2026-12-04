@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
+import { goalNature } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
@@ -128,6 +129,9 @@ const goalPatch = z.strictObject({
   deadlineDate: z.iso.date().nullable().optional(),
   resourceLimits: z.string().max(4000).nullable().optional(),
   priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional(),
+  nature: goalNature.nullable().optional(),
+  recentFocus: z.boolean().optional(),
+  progressNote: z.string().max(4000).nullable().optional(),
 });
 
 export type GoalEditTarget =

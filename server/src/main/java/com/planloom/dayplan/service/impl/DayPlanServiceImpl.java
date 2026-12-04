@@ -1,6 +1,5 @@
 package com.planloom.dayplan.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -176,7 +175,6 @@ public class DayPlanServiceImpl implements DayPlanService {
     private static final String UPDATE_PLAN_ITEM = "updatePlanItem";
     /** Web 移出计划项的幂等操作名。 */
     private static final String DELETE_PLAN_ITEM = "deletePlanItem";
-    private final ReadSnapshotCache<DayRequest, DayPlanVO> recent;
     private final PlanVersionItemMapper versionRows;
     private final DayPlanMapper mapper;
     private final PlanItemMapper planItems;
@@ -194,26 +192,8 @@ public class DayPlanServiceImpl implements DayPlanService {
     @Override
     public DayPlanVO dayPlan(LocalDate date, boolean mcp) {
         Instant now = clock.instant();
-        DayPlanVO view = recent.read(days.currentDate(now), new DayRequest(date, mcp),
-            cached -> currentHints(cached, now), () -> readDay(date, mcp, now, false));
+        DayPlanVO view = readDay(date, mcp, now, false);
         return mcp ? view : view.at(now);
-    }
-
-    /**
-     * 日计划查询的日期与展示渠道。
-     *
-     * @author silas
-     * @since 2026-12-01
-     */
-    private record DayRequest(LocalDate date, boolean mcp) {
-    }
-
-    private static boolean currentHints(DayPlanVO view, Instant now) {
-        BusinessDayVO day = view.day();
-        DayRelation relation = now.isBefore(day.startAt().toInstant()) ? DayRelation.FUTURE
-            : now.isBefore(day.endAt().toInstant()) ? DayRelation.TODAY : DayRelation.PAST;
-        return relation == day.relation() && view.items().stream().allMatch(item -> item.hints().equals(
-            hints(item.timeRange(), item.execution(), running(item.execution()), now)));
     }
 
     @Override

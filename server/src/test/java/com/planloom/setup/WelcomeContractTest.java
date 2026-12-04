@@ -308,9 +308,12 @@ class WelcomeContractTest {
 
     private String createCompletionFixture(int baseVersion) throws Exception {
         String key = "exact-completion-" + baseVersion;
-        MvcResult created = send(post("/api/tasks/independent").header("Idempotency-Key", key)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"版本字面量 " + baseVersion + "\"}"));
-        String task = "/api/tasks/" + body(created).at("/data/taskId").asString();
+        String bearer = Files.readString(home.resolve("mcp-token")).strip();
+        MvcResult created = send(post("/api/goals").header("Authorization", "Bearer " + bearer)
+            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON).content("""
+                {"name":"版本校验","tasks":[{"clientRef":"target","name":"版本字面量 %d","attribution":{}}]}
+                """.formatted(baseVersion)));
+        String task = "/api/tasks/" + body(created).at("/data/idMappings/0/id").asString();
         if (baseVersion != 0) {
             MvcResult updated = send(patch(task + "/details").header("Idempotency-Key", key + "-rename")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"baseVersion\":0,\"name\":\"提升版本\"}"));

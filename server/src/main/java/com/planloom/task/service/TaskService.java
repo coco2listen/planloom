@@ -2,7 +2,7 @@ package com.planloom.task.service;
 
 import com.planloom.audit.service.AuditService.Receipt;
 import com.planloom.common.model.dto.VersionedActionDTO;
-import com.planloom.task.model.dto.CreateIndependentTaskDTO;
+import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
@@ -33,13 +33,13 @@ public interface TaskService {
     public TaskVO create(CreateTaskDTO request, String key);
 
     /**
-     * 从 Web 创建独立任务。
+     * 从 Web 创建根任务。
      *
-     * @param request 独立任务内容
+     * @param request 根任务内容
      * @param key 幂等键
      * @return 当前任务及版本
      */
-    public TaskVO createIndependent(CreateIndependentTaskDTO request, String key);
+    public TaskVO createRoot(CreateRootTaskDTO request, String key);
 
     /**
      * 在创建目标的事务中以正式标识写入所有嵌套任务。

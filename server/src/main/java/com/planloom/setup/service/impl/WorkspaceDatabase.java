@@ -1,7 +1,7 @@
 package com.planloom.setup.service.impl;
 
 import com.planloom.audit.service.AuditService;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.config.SqliteDataSources;
 import com.planloom.repetition.service.RepetitionSettingService;
 import com.planloom.schedule.service.ScheduleService;
@@ -56,7 +56,7 @@ class WorkspaceDatabase {
     /** SQLite 完整性检查成功时返回的唯一行。 */
     private static final String SQLITE_INTEGRITY_OK = "ok";
     private final MigrationVersion schemaVersion = resolveSchemaVersion();
-    private final RoutingDataSource routing;
+    private final WorkspaceDataSource workspaceDataSource;
     private final PlatformTransactionManager transactions;
     private final PlanningSpaceMapper spaces;
     private final AuditService audit;
@@ -240,7 +240,8 @@ class WorkspaceDatabase {
     void enable(Path file, Instant now) throws SQLException {
         activate(file);
         try {
-            try (Connection connection = routing.getConnection(); Statement statement = connection.createStatement()) {
+            try (Connection connection = workspaceDataSource.getConnection();
+                Statement statement = connection.createStatement()) {
                 if (hasInitialSettings(statement)) {
                     verifySettings(statement);
                     return;
@@ -248,13 +249,13 @@ class WorkspaceDatabase {
             }
             new TransactionTemplate(transactions).executeWithoutResult(status -> initialize(now));
         } catch (SQLException | RuntimeException failure) {
-            routing.close();
+            workspaceDataSource.close();
             throw failure;
         }
     }
 
     void disengage() {
-        routing.close();
+        workspaceDataSource.close();
     }
 
     private void initialize(Instant now) {
@@ -284,18 +285,17 @@ class WorkspaceDatabase {
     }
 
     private void activate(Path database) throws SQLException {
-        HikariDataSource read = SqliteDataSources.pool(database, true);
-        HikariDataSource write = SqliteDataSources.pool(database, false);
+        HikariDataSource pool = SqliteDataSources.pool(database);
         try {
-            try (Connection connection = write.getConnection(); Statement query = connection.createStatement();
+            try (Connection connection = pool.getConnection(); Statement query = connection.createStatement();
                 ResultSet row = query.executeQuery("PRAGMA foreign_keys")) {
                 if (!row.next() || row.getInt(1) != 1) {
                     throw new SQLException("SQLite foreign keys are unavailable");
                 }
             }
-            routing.activate(database, read, write);
+            workspaceDataSource.activate(database, pool);
         } catch (SQLException | RuntimeException e) {
-            try (read; write) {
+            try (pool) {
                 throw e;
             }
         }

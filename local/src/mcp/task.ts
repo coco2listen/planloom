@@ -81,13 +81,13 @@ export function registerTaskTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_task", {
-    description: "Create a task with optional parent, dependencies or goal attributions. A subtask inherits its root task's goal attributions.",
+    description: "Create a task with optional dependencies. Supply one or more goal attributions for a root task. A subtask inherits attributions from its root task.",
     inputSchema: z.strictObject({
       name: taskName,
       ...taskFields,
       parentTaskId: id.optional(),
       dependencies: z.array(dependency).optional(),
-      attributions: z.array(attribution).optional(),
+      attributions: z.array(attribution).optional().describe("Required for a root task; omit for a subtask."),
     }),
     request: body => ({ path: "/api/tasks", method: "POST", body, responses: { 201: task } }),
   });
@@ -100,7 +100,7 @@ export function registerTaskTools(server: McpServer) {
       baseVersion: version.optional().describe("Required when changing parentTaskId or replacing dependencies."),
       name: taskName.optional(),
       ...taskFields,
-      parentTaskId: id.nullable().optional(),
+      parentTaskId: id.nullable().optional().describe("Move to an attributed task tree. Detaching a subtask without its own goal attribution is rejected."),
       clearOwnAttributions: z.literal(true).optional()
         .describe("Required when assigning a parent to a root task that has its own attributions."),
       dependencies: z.array(dependency).optional(),
@@ -156,7 +156,7 @@ export function registerTaskTools(server: McpServer) {
   }
 
   registerWriteTool(server, "update_task_attributions", {
-    description: "Replace the current goal attributions of a root task. Use an empty list for an independent task. Historical investment stays unchanged.",
+    description: "Replace the current goal attributions of a root task, retaining at least one goal. Historical investment stays unchanged.",
     inputSchema: z.strictObject({ taskId: id, baseVersion: version, attributions: z.array(attribution) }),
     request: ({ taskId, ...body }) => ({
       path: `/api/tasks/${taskId}/attributions`, method: "PUT", body, responses: { 200: task },

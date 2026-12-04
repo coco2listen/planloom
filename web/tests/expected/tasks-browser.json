@@ -1,4 +1,9 @@
 {
+  "missingGoal": "请选择至少一个目标。",
+  "goals": [
+    "演练用目标",
+    "资料管理"
+  ],
   "returned": {
     "sameSearch": true,
     "sameScroll": true,
