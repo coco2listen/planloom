@@ -19,8 +19,8 @@
       "mcp": "WRITTEN_UNTRUSTED",
       "skills": "INSTALLED",
       "installed": [
-        2,
-        2
+        3,
+        3
       ]
     },
     {
@@ -30,7 +30,7 @@
       "skills": "NOT_INSTALLED",
       "installed": [
         0,
-        2
+        3
       ]
     }
   ],

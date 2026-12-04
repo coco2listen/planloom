@@ -433,9 +433,52 @@ test('跨业务日的确认休息按实际覆盖的下一日作息核对', async
     await data('DELETE', '/schedule/exceptions/' + exception.exceptionId + '?baseVersion=' + exception.version)
     const available = await write()
     const day: DayPlanVO = await data('GET', '/days/' + workDate)
+    await service.setClock('2026-11-18T04:00:00Z')
+    const nextPlan = async () => {
+      const reply = await client.callTool({ name: 'get_day_plan', arguments: { businessDate: restDate } })
+      if (reply.isError) throw new Error(JSON.stringify(reply.structuredContent))
+      return reply.structuredContent as unknown as DayPlanVO
+    }
+    const freeBefore = (await nextPlan()).freeSlots.map(({ startAt, endAt }) => [startAt, endAt])
+    const morningTask = await createTask({ name: '整理面试笔记', activityTagId })
+    const range = (start: string, end: string) => ({
+      start: { local: restDate + 'T' + start }, end: { local: restDate + 'T' + end },
+    })
+    const morningWork = (start: string, end: string) => ({
+      taskId: morningTask, kind: 'TASK', activityTagId, aiReason: null, timeRange: range(start, end),
+    })
+    const apply = async (name: string, args: object) => {
+      const { structuredContent: result } = await client.callTool({ name, arguments: { businessDate: restDate, ...args } })
+      const conflicts = result?.schedulingConflicts as DayPlanVO['items'][number]['schedulingConflicts'] | undefined
+      return [result?.outcome ?? result?.code, conflicts?.map(({ type }) => type) ?? []]
+    }
+    const workOverlap = await apply('create_day_plan', { items: [morningWork('00:00', '00:05')] })
+    const restOverlap = await apply('create_day_plan', { items: [morningWork('00:05', '00:15')] })
+    const afterFailedCreates = (await nextPlan()).formalPlan?.versionNo ?? null
+    const adjacent = await apply('create_day_plan', { items: [morningWork('00:15', '00:25')] })
+    const planItemId = (await nextPlan()).items[0]?.planItemId
+    const single = await apply('apply_plan_item_change', {
+      change: { kind: 'MOVE', planItemId, timeRange: range('00:01', '00:04') },
+    })
+    const batch = await apply('apply_day_plan_replan', { changes: [
+      { kind: 'ADD', item: morningWork('00:30', '00:40') },
+      { kind: 'MOVE', planItemId, timeRange: range('00:06', '00:12') },
+    ] })
+    const next = await nextPlan()
+    const previous: DayPlanVO = await data('GET', '/days/' + workDate)
+    await data('PATCH', '/plan-items/' + previous.items[0].planItemId, {
+      basePlanVersion: 0,
+      timeRange: { start: { local: workDate + 'T22:55' }, end: { local: workDate + 'T23:40' } },
+    })
+    const freeAfterPriorMove = (await nextPlan()).freeSlots.map(({ startAt, endAt }) => [startAt, endAt])
+    const previousHistory: PlanVersionPageVO = await data('GET', '/days/' + workDate + '/plan-versions')
     expect(JSON.stringify({ occupied, available, date: day.day.businessDate,
       items: day.items.map(row => [row.timeRange.startAt, row.timeRange.endAt, row.plannedMinutes,
         row.delayedRest, row.schedulingConflicts.map(conflict => conflict.type)]),
+      nextDay: { freeBefore, workOverlap, restOverlap, afterFailedCreates, adjacent, single, batch,
+        version: next.formalPlan?.versionNo, times: next.items.map(({ timeRange }) => [timeRange.startAt, timeRange.endAt]),
+        previousVersion: previous.formalPlan?.versionNo, freeAfterPriorMove,
+        previousRestByVersion: previousHistory.items.map(version => [version.versionNo, version.items[0].delayedRest?.restMinutes ?? null]) },
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-cross-day-rest.json')
   })
 })

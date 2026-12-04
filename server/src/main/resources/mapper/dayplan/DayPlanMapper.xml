@@ -1,13 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.dayplan.mapper.DayPlanMapper">
-    <select id="versionSnapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemSnapshot">
-        SELECT i.plan_version_id AS version_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at,
+    <sql id="snapshotColumns">
+        i.plan_version_id AS version_id, i.plan_item_id, i.activity_tag_id, i.start_at, i.end_at,
                i.life_title, i.ai_reason, i.kind, i.task_id, i.review_sequence_id, i.review_round,
                i.work_intent, i.rest_delay_minutes, i.delayed_rest_minutes, i.review_due_date
+    </sql>
+
+    <select id="versionSnapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemSnapshot">
+        SELECT <include refid="snapshotColumns"/>
         FROM plan_version_item i
         WHERE i.plan_version_id IN <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY i.start_at, i.plan_item_id
+    </select>
+
+    <select id="overlappingSnapshots" resultType="com.planloom.dayplan.mapper.DayPlanMapper$ItemSnapshot">
+        SELECT <include refid="snapshotColumns"/>
+        FROM plan_version_item i
+        WHERE i.business_date &lt;&gt; #{date} AND i.start_at &lt; #{end}
+          AND i.end_at + coalesce(i.delayed_rest_minutes, 0) * 60000 &gt; #{start}
+        ORDER BY i.start_at, i.plan_item_id
+    </select>
+
+    <select id="currentVersionIds" resultType="java.lang.Long">
+        SELECT v.id
+        FROM plan_version v JOIN day_plan p ON p.id = v.day_plan_id AND p.current_version_no = v.version_no
+        WHERE v.id IN <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
     <select id="currentExecutionItem" resultType="com.planloom.dayplan.service.DayPlanItemLookupService$CurrentItem">

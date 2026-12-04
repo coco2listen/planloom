@@ -145,7 +145,8 @@ public class ReviewSequenceController {
      * @throws BusinessException 标识、版本、序列状态或提交轮次不符合请求条件
      */
     @Operation(summary = "调整剩余复习间隔",
-        description = "Web only; rounds without a valid pass of ACTIVE or PAUSED sequences. Later due dates are recomputed.")
+        description = "Web only. Adjust rounds without a valid pass in an active or paused sequence. An interval of zero "
+            + "makes the round due on the date learning or the preceding review actually completed.")
     @PatchMapping("/review-sequences/{sequenceId}/intervals")
     public Result<ReviewSequenceVO> updateReviewSequenceIntervals(
         @PathVariable String sequenceId,

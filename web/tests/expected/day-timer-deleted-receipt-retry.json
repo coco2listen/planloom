@@ -5,6 +5,7 @@
       false
     ]
   ],
+  "deletionStatus": 200,
   "reads": [
     [
       "GET",

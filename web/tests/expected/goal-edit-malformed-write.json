@@ -1,0 +1,18 @@
+{
+  "readBack": {
+    "historyStatuses": [
+      200
+    ],
+    "message": "当前值已符合本次修改。你的输入已保留。"
+  },
+  "draft": "修改后的目标",
+  "saveEnabled": false,
+  "writes": [
+    {
+      "status": 200,
+      "payload": {
+        "name": "修改后的目标"
+      }
+    }
+  ]
+}

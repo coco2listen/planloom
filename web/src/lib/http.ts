@@ -44,8 +44,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function isResult<T>(value: unknown): value is Result<T> {
-  return isObject(value) && (value.code === 'SUCCESS' || value.code === 'PENDING_CHANGE_CREATED')
+function isResult<T>(value: unknown, status: number): value is Result<T> {
+  return [200, 201, 202].includes(status) && isObject(value)
+    && value.code === (status === 202 ? 'PENDING_CHANGE_CREATED' : 'SUCCESS')
     && typeof value.message === 'string' && Object.hasOwn(value, 'data');
 }
 
@@ -107,7 +108,7 @@ export async function request<T>(url: string,
     }
     throw problem;
   }
-  if (!isResult<T>(data)) throw invalidResponse();
+  if (!isResult<T>(data, response.status)) throw invalidResponse();
   if (validateData) {
     let valid: boolean;
     try {

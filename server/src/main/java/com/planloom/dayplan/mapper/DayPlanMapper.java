@@ -116,6 +116,25 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
     public List<ItemSnapshot> versionSnapshots(@Param("versions") Set<Long> versions);
 
     /**
+     * 按实际工作与确认休息时段，从其他业务日筛选可能占用指定窗口的快照。
+     *
+     * @param date 排除的业务日期
+     * @param start 窗口起点（UTC 毫秒）
+     * @param end 窗口终点（UTC 毫秒）
+     * @return 包含历史版本的候选快照，按起点和条目标识排序
+     */
+    public List<ItemSnapshot> overlappingSnapshots(@Param("date") String date, @Param("start") long start,
+        @Param("end") long end);
+
+    /**
+     * 从候选快照中选出当前正式计划的版本标识，排除已被替代的历史版本。
+     *
+     * @param versions 候选版本标识，不能为空
+     * @return 仍然有效的版本标识
+     */
+    public Set<Long> currentVersionIds(@Param("versions") List<Long> versions);
+
+    /**
      * 从计划版本历史中读取的计划项标题。
      *
      * @author silas

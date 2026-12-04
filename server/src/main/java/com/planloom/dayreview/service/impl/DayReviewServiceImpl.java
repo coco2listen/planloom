@@ -4,6 +4,7 @@ import com.planloom.dayplan.model.vo.DayPlanItemVO;
 import com.planloom.dayplan.model.vo.DayPlanVO;
 import com.planloom.dayplan.service.DayPlanService;
 import com.planloom.dayreview.mapper.DayReviewMapper;
+import com.planloom.dayreview.model.entity.DayReviewConfirmation;
 import com.planloom.dayreview.model.vo.DayReviewItemVO;
 import com.planloom.dayreview.model.vo.DayReviewSummaryVO;
 import com.planloom.dayreview.model.vo.DayReviewVO;
@@ -78,10 +79,10 @@ public class DayReviewServiceImpl implements DayReviewService {
             item.execution().actualSeconds() == null ? null
                 : item.execution().actualSeconds() - item.plannedMinutes() * 60L))
             .toList();
-        Long confirmedAt = reviews.historicalConfirmedAt(date.toString());
+        DayReviewConfirmation confirmation = reviews.selectById(date.toString());
         return new DayReviewVO(dayView(plan.day(), mcp), plan.formalPlan(), summary, items,
             plan.unplannedActivities(), timer, segments,
-            confirmedAt == null ? null : Instant.ofEpochMilli(confirmedAt).atOffset(ZoneOffset.UTC),
+            confirmation == null ? null : Instant.ofEpochMilli(confirmation.confirmedAt()).atOffset(ZoneOffset.UTC),
             notes.read(date).items());
     }
 

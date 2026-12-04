@@ -137,5 +137,24 @@
         "2026-11-17"
       ]
     ]
-  ]
+  ],
+  "confirmedCorrection": {
+    "sameDay": "2026-11-19T20:19:00Z",
+    "crossDay": [
+      409,
+      "ACTIVITY_HAS_REVIEW_PASS"
+    ],
+    "datesAfterEdit": [
+      "2026-11-20",
+      "2026-11-23"
+    ],
+    "editAfterUndo": [
+      200,
+      "2026-11-19T19:59:00Z"
+    ],
+    "datesAfterReconfirm": [
+      "2026-11-19",
+      "2026-11-22"
+    ]
+  }
 }

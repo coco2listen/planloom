@@ -202,7 +202,7 @@ paths:
       tags: [dayplan]
       operationId: getDayPlan
       summary: 读取日计划页聚合数据
-      description: Day plan page aggregate for one business date, read in one read-only transaction with a single "now". Reading a future date never persists that business day. Field-level schema is completed by the dayplan contract ticket.
+      description: Day plan page aggregate for one business date, read in one read-only transaction with a single "now". Reading a future date never persists that business day. Field-level schema is completed by the dayplan contract ticket. Free slots exclude the actual occupied time and confirmed rest from current formal plans for other business dates.
       x-mcp-tool: get_day_plan
       security:
         - {}
@@ -244,7 +244,7 @@ paths:
       - dayplan
       operationId: createDayPlan
       summary: 确认并创建正式计划首版
-      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window.
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window. Validates plan item overlap and confirmed rest against actual time ranges in current formal plans for other business dates.
       x-mcp-tool: create_day_plan
       security:
       - mcpBearer: []
@@ -310,7 +310,7 @@ paths:
       - dayplan
       operationId: applyPlanItemChange
       summary: 调整明天的正式计划项
-      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass.
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Validates plan item overlap and confirmed rest against actual time ranges in current formal plans for other business dates.
       x-mcp-tool: apply_plan_item_change
       security:
       - mcpBearer: []
@@ -363,7 +363,7 @@ paths:
       - dayplan
       operationId: applyDayPlanReplan
       summary: 提交已确认的明天整天重排
-      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch.
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch. Validates plan item overlap and confirmed rest against actual time ranges in current formal plans for other business dates.
       x-mcp-tool: apply_day_plan_replan
       security:
       - mcpBearer: []
@@ -1154,7 +1154,7 @@ paths:
       - execution
       operationId: createPlanItemExecutionSegment
       summary: 为计划项补录执行时段
-      description: The start must belong to the plan item business date. Overlap is checked in the write transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged.
+      description: The start must belong to the plan item business date. Overlap is checked in the write transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged. Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1202,6 +1202,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - SEGMENT_OVERLAP
         - VERSION_CONFLICT
         - PLAN_ITEM_NOT_IN_CURRENT_PLAN
@@ -1221,7 +1222,7 @@ paths:
       - execution
       operationId: createUnplannedActivityExecutionSegment
       summary: 为计划外活动补录执行时段
-      description: Same rules as plan item backfill, without status changes.
+      description: Same rules as plan item backfill, without status changes. Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1269,6 +1270,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - SEGMENT_OVERLAP
         - RECORD_VOIDED
         '410':
@@ -1287,7 +1289,7 @@ paths:
       - execution
       operationId: updateExecutionSegment
       summary: 修改已结束的执行时段
-      description: Only ended, valid segments; a running segment is ended through stopTimer.
+      description: Only ended, valid segments; a running segment is ended through stopTimer. Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1335,6 +1337,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - VERSION_CONFLICT
         - SEGMENT_OVERLAP
         - TIMER_RUNNING
@@ -1354,7 +1357,7 @@ paths:
       - execution
       operationId: deleteExecutionSegment
       summary: 永久删除执行时段
-      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record.
+      description: Deletes the segment, its goal attribution rows and field revisions, and writes a content-free deletion record. Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1393,6 +1396,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - TIMER_RUNNING
         - VERSION_CONFLICT
         '500':
@@ -1405,7 +1409,7 @@ paths:
       - execution
       operationId: voidExecutionSegment
       summary: 作废执行时段
-      description: void_source SELF. Voided segments are excluded from statistics and overlap checks.
+      description: void_source SELF. Voided segments are excluded from statistics and overlap checks. Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1451,6 +1455,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - TIMER_RUNNING
         - VERSION_CONFLICT
         - RECORD_VOIDED
@@ -1466,7 +1471,7 @@ paths:
       - execution
       operationId: restoreExecutionSegment
       summary: 撤销作废执行时段
-      description: Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan item becomes IN_PROGRESS in the same transaction (ticket 48 Q34).
+      description: Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan item becomes IN_PROGRESS in the same transaction (ticket 48 Q34). Changes to the actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.
       security:
       - csrfHeader: []
       parameters:
@@ -1512,6 +1517,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - ACTIVITY_HAS_REVIEW_PASS
         - SEGMENT_OVERLAP
         - RECORD_VOIDED
         - RECORD_NOT_VOIDED

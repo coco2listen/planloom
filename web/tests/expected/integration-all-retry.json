@@ -70,8 +70,8 @@
       "mcp": "CONFLICT",
       "skills": "INSTALLED",
       "installed": [
-        2,
-        2
+        3,
+        3
       ]
     },
     {
@@ -80,8 +80,8 @@
       "mcp": "INSTALLED",
       "skills": "INSTALLED",
       "installed": [
-        2,
-        2
+        3,
+        3
       ]
     }
   ],
@@ -94,6 +94,10 @@
       [
         "plan-tomorrow",
         "~/app/skills/plan-tomorrow"
+      ],
+      [
+        "routine-setup",
+        "~/app/skills/routine-setup"
       ]
     ],
     [
@@ -104,6 +108,10 @@
       [
         "plan-tomorrow",
         "~/app/skills/plan-tomorrow"
+      ],
+      [
+        "routine-setup",
+        "~/app/skills/routine-setup"
       ]
     ]
   ],

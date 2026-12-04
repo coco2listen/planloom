@@ -49,6 +49,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
     ['缺少状态码', { message: '成功', data: null }],
     ['缺少消息', { code: 'SUCCESS', data: null }],
     ['缺少数据', { code: 'SUCCESS', message: '成功' }],
+    ['非 202 待确认', { code: 'PENDING_CHANGE_CREATED', message: '待确认', data: {} }],
   ] as const;
   const badProblems = [
     ['空值', null],
@@ -57,6 +58,7 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
   ] as const;
   const errors = [
     ...badEnvelopes.map(([label, body]) => [label, JSON.stringify(body), 200, 'application/json'] as const),
+    ['202 已生效', '{"code":"SUCCESS","message":"成功","data":{}}', 202, 'application/json'] as const,
     ...badProblems.map(([label, body]) => [label, JSON.stringify(body), 503, 'application/problem+json'] as const),
     ...[404, 502, 503].flatMap(status => [
       ['HTML', '<p>服务异常</p>', status, 'text/html'],
@@ -100,11 +102,19 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
     results.push('反例 ' + JSON.stringify(counterexamples));
     fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: null }));
     results.push(JSON.stringify((await request('/api/health')).data));
+    fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: { id: '1' } }, { status: 201 }));
+    fetch.mockResolvedValueOnce(Response.json({ code: 'PENDING_CHANGE_CREATED', message: '待确认', data: { id: '2' } }, { status: 202 }));
+    for (const _ of [201, 202]) {
+      const response = await request('/api/health', { method: 'POST' });
+      results.push(JSON.stringify([response.status, response.data]));
+    }
     expect(results.join('\n')).toMatchInlineSnapshot(`
       "空对象 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少状态码 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少消息 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
       缺少数据 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
+      非 202 待确认 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
+      202 已生效 / 202 → [[202,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[202,true,true,"fixture",null]]
       空值 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       缺少必填字段 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       状态不一致 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
@@ -115,7 +125,9 @@ it('验证响应信封并按业务语义报告已收到响应的错误', async (
       HTML / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       普通 JSON / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
       反例 []
-      {"code":"SUCCESS","message":"成功","data":null}"
+      {"code":"SUCCESS","message":"成功","data":null}
+      [201,{"code":"SUCCESS","message":"成功","data":{"id":"1"}}]
+      [202,{"code":"PENDING_CHANGE_CREATED","message":"待确认","data":{"id":"2"}}]"
     `);
   } finally {
     vi.unstubAllGlobals();

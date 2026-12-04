@@ -205,6 +205,45 @@ async function refreshGoal(page: import('@playwright/test').Page, api: string) {
   await read
 }
 
+test('目标属性已写入但响应数据缺失时，读回本次修改并保留编辑输入', async ({ page, service }) => {
+  const { createGoal } = await goalTestSession(page, service)
+  const { goal: { goal: { goalId } } } = await createGoal({ name: '原目标名称' })
+  const api = service.url + '/api/goals/' + goalId
+  await page.goto(service.url + '/goals/' + goalId)
+  const editTitle = '编辑目标属性'
+  await page.getByRole('button', { name: editTitle, exact: true }).click()
+  const editor = page.getByRole('dialog', { name: editTitle, exact: true })
+  await editor.getByLabel('名称', { exact: true }).fill('修改后的目标')
+
+  const writes: { status: number; payload: unknown }[] = []
+  await page.route(api, async route => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    const response = await route.fetch()
+    if (!response.ok()) throw new Error(await response.text())
+    writes.push({ status: response.status(), payload: route.request().postDataJSON() })
+    await route.fulfill({ response, json: { ...await response.json(), data: null } })
+  })
+  const historyStatuses: number[] = []
+  page.on('response', response => {
+    if (response.url() === service.url + '/api/history/GOAL/' + goalId) historyStatuses.push(response.status())
+  })
+  await editor.getByRole('button', { name: '保存', exact: true }).click()
+  const recovery = page.getByRole('dialog', { name: '保存结果待核实', exact: true })
+  const continueEditing = recovery.getByRole('button', { name: '继续编辑', exact: true })
+  const settled = await Promise.race([
+    continueEditing.waitFor().then(() => 'read-back'),
+    editor.getByRole('alert').waitFor().then(() => 'error'),
+  ])
+  const readBack = settled === 'read-back' ? {
+    historyStatuses,
+    message: await recovery.getByRole('status').textContent(),
+  } : null
+  if (readBack) await continueEditing.click()
+  const draft = await editor.getByLabel('名称', { exact: true }).inputValue()
+  expect(JSON.stringify({ readBack, draft, saveEnabled: await editor.getByRole('button', { name: '保存', exact: true }).isEnabled(), writes }, null, 2) + '\n')
+    .toMatchSnapshot('goal-edit-malformed-write.json')
+})
+
 test('读到他端改名后，Web 可以明确写回初始名称', async ({ page, request, service }) => {
   await prepareWorkspace(page, service.url)
   const mcp = { Authorization: 'Bearer ' + await service.mcpToken() }

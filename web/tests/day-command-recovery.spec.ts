@@ -127,12 +127,12 @@ test('计时丢响应后可在恢复读取时核实已删除的时段', async ({
   const stopPath = service.url + '/api' + segmentPath + '/stop'
   const reads: [string, number | null][] = []
   const writes: [number, boolean][] = []
+  let deletionStatus: number | undefined
   await page.route(stopPath, async route => {
     const stopped = await route.fetch()
     writes.push([stopped.status(), !!route.request().headers()['idempotency-key']])
     const { data: ended } = await stopped.json()
-    const deleted = await session.request('DELETE', segmentPath + '?baseVersion=' + ended.version)
-    if (deleted.status !== 200) throw new Error(JSON.stringify(deleted))
+    deletionStatus = (await session.request('DELETE', segmentPath + '?baseVersion=' + ended.version)).status
     await route.abort('failed')
   })
   await page.route('**/api' + target + '/execution-deletions?*', async route => {
@@ -154,7 +154,7 @@ test('计时丢响应后可在恢复读取时核实已删除的时段', async ({
   await dialog.getByRole('button', { name: '完成核实' }).click()
   await dialog.waitFor({ state: 'hidden' })
   const day = await session.data('GET', target)
-  expect(JSON.stringify({ writes, reads, readFailure, observation, segments: day.items[0].execution.segments.length,
+  expect(JSON.stringify({ writes, deletionStatus, reads, readFailure, observation, segments: day.items[0].execution.segments.length,
     planVersion: day.formalPlan.versionNo, running: !!day.runningTimer,
     canStart: await page.getByRole('button', { name: '开始计时', exact: true }).isEnabled(),
   }, null, 2) + '\n').toMatchSnapshot('day-timer-deleted-receipt-retry.json')

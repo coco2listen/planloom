@@ -92,7 +92,8 @@ public class RuleController {
 
     @McpTool("update_rule_text")
     @Operation(summary = "修改规则正文",
-        description = "Update the current rule text through either channel. An actual change records a new version and a body field revision.")
+        description = "Update the rule text through either channel. After a lost response, read the current rule and its "
+            + "history. An actual change records a new version and a body field revision.")
     @PatchMapping("/rules/{ruleId}")
     public ResponseEntity<Result<RuleVO>> updateRuleText(
         @PathVariable String ruleId,

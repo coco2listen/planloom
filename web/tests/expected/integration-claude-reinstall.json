@@ -120,11 +120,13 @@
     "before": [
       "archived-planloom",
       "goal-planning",
-      "plan-tomorrow"
+      "plan-tomorrow",
+      "routine-setup"
     ],
     "after": [
       "goal-planning",
-      "plan-tomorrow"
+      "plan-tomorrow",
+      "routine-setup"
     ]
   },
   "newReference": "新版新增参考",

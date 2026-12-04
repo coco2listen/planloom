@@ -111,6 +111,7 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -1239,9 +1240,13 @@ public class ExecutionServiceImpl implements ExecutionService {
             requireNoOverlap(segments.overlaps(range.start().toEpochMilli(), range.end().toEpochMilli(), id));
             if (change.changed()) {
                 long updatedStart = range.start().toEpochMilli();
+                long updatedEnd = range.end().toEpochMilli();
+                if (updatedEnd != record.getEndedAt()) {
+                    requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id, updatedEnd);
+                }
                 boolean startChanged = updatedStart != record.getStartedAt();
                 record.setStartedAt(updatedStart);
-                record.setEndedAt(range.end().toEpochMilli());
+                record.setEndedAt(updatedEnd);
                 record.setUpdatedAt(now.toEpochMilli());
                 requireUpdated(record.getVersion(), segments.updateById(record));
                 if (startChanged) {
@@ -1275,6 +1280,8 @@ public class ExecutionServiceImpl implements ExecutionService {
                 }
                 requireNoOverlap(segments.overlaps(record.getStartedAt(), record.getEndedAt(), id));
             }
+            requireReviewCompletionDateUnchanged(record.getPlanItemId(), record.getUnplannedActivityId(), id,
+                voided ? null : record.getEndedAt());
             changeSegmentVoid(record, voided ? SELF_VOIDED : null, operation, now);
             if (!voided && record.getPlanItemId() != null) {
                 startExecutionIfNeeded(execution(record.getPlanItemId(), now), operation, now);
@@ -1304,6 +1311,9 @@ public class ExecutionServiceImpl implements ExecutionService {
             });
             if (segment.getEndedAt() == null) {
                 throw timerConflict(TIMER_RUNNING, segment);
+            }
+            if (segment.getVoidedAt() == null) {
+                requireReviewCompletionDateUnchanged(segment.getPlanItemId(), segment.getUnplannedActivityId(), id, null);
             }
             LocalDate ownerDate = segment.getPlanItemId() == null
                 ? LocalDate.parse(activities.selectById(segment.getUnplannedActivityId()).getBusinessDate())
@@ -1513,6 +1523,9 @@ public class ExecutionServiceImpl implements ExecutionService {
         long start = range.start().toEpochMilli();
         Long end = range.end() == null ? null : range.end().toEpochMilli();
         requireNoOverlap(segments.overlaps(start, end, null));
+        if (end != null) {
+            requireReviewCompletionDateUnchanged(planId, activityId, null, end);
+        }
         ExecutionSegment segment = new ExecutionSegment();
         segment.setId(nextId(segment));
         segment.setPlanItemId(planId);
@@ -1698,6 +1711,29 @@ public class ExecutionServiceImpl implements ExecutionService {
             && reviewPasses.activities(Set.of(record.getId())).containsKey(record.getId());
         if (carried) {
             throw new BusinessException(CONFLICT, ACTIVITY_HAS_REVIEW_PASS, "请先撤销达标，再修改复习关联或作废活动");
+        }
+    }
+
+    private void requireReviewCompletionDateUnchanged(Long planId, Long activityId, Long changedId, Long newEnd) {
+        boolean planned = planId != null;
+        if (planned ? !reviewPasses.planItems(Set.of(planId)).containsKey(planId)
+            : !reviewPasses.activities(Set.of(activityId)).containsKey(activityId)) {
+            return;
+        }
+        List<ExecutionSegment> ownerSegments = planned ? planSegments(planId) : activitySegments(activityId);
+        List<ExecutionSegment> ended = ownerSegments.stream()
+            .filter(segment -> segment.getVoidedAt() == null && segment.getEndedAt() != null).toList();
+        Long before = ended.stream().map(ExecutionSegment::getEndedAt).max(Long::compare).orElse(null);
+        Long after = Stream.concat(ended.stream().filter(segment -> !Objects.equals(segment.getId(), changedId))
+            .map(ExecutionSegment::getEndedAt), Stream.ofNullable(newEnd)).max(Long::compare).orElse(null);
+        if (Objects.equals(before, after)) {
+            return;
+        }
+        LocalDate ownerDate = planned ? planItemDate(planId) : LocalDate.parse(activity(activityId).getBusinessDate());
+        LocalDate beforeDate = before == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(before));
+        LocalDate afterDate = after == null ? ownerDate : days.currentDate(Instant.ofEpochMilli(after));
+        if (!beforeDate.equals(afterDate)) {
+            throw new BusinessException(CONFLICT, ACTIVITY_HAS_REVIEW_PASS, "请先撤销达标，再修改实际复习完成日期");
         }
     }
 

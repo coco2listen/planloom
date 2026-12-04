@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { goalNature } from '../../../../../local/src/protocol/goal.js';
+import { goalNature, milestoneResponse, phaseResponse, updatedGoalResponse } from '../../../../../local/src/protocol/goal.js';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
 import { request } from '../../../lib/http';
 import { taskUnmetPredecessorSchema } from '../../task/api/tasks';
@@ -152,13 +152,22 @@ export function useSaveGoalEdit(goalId: string) {
     const id = encodeURIComponent(target.id);
     switch (target.kind) {
       case 'goal':
-        updated = (await request<GoalUpdateResult>('/api/goals/' + id, { ...options, json: goalPatch.parse(values) })).data.data;
+        updated = (await request<GoalUpdateResult>('/api/goals/' + id, {
+          ...options, json: goalPatch.parse(values),
+          validateData: value => updatedGoalResponse.safeParse(value).success && value.goal.goalId === target.id,
+        })).data.data;
         break;
       case 'phase':
-        updated = (await request<Phase>('/api/phases/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        updated = (await request<Phase>('/api/phases/' + id + '/info', {
+          ...options, json: infoPatch.parse(values),
+          validateData: value => phaseResponse.safeParse(value).success && value.phaseId === target.id,
+        })).data.data;
         break;
       case 'milestone':
-        updated = (await request<Milestone>('/api/milestones/' + id + '/info', { ...options, json: infoPatch.parse(values) })).data.data;
+        updated = (await request<Milestone>('/api/milestones/' + id + '/info', {
+          ...options, json: infoPatch.parse(values),
+          validateData: value => milestoneResponse.safeParse(value).success && value.milestoneId === target.id,
+        })).data.data;
         break;
     }
     query.setQueryData<GoalDetail>(detailKey, detail => {

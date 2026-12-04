@@ -50,8 +50,8 @@
           "mcp": "INSTALLED",
           "skills": "INSTALLED",
           "installed": [
-            3,
-            3
+            4,
+            4
           ]
         },
         {
@@ -60,8 +60,8 @@
           "mcp": "INSTALLED",
           "skills": "INSTALLED",
           "installed": [
-            3,
-            3
+            4,
+            4
           ]
         }
       ],
@@ -84,7 +84,8 @@
           "skills": [
             "archived-planloom",
             "goal-planning",
-            "plan-tomorrow"
+            "plan-tomorrow",
+            "routine-setup"
           ],
           "entrySource": "~/app/old/skills/goal-planning/SKILL.md",
           "entry": "旧入口",
@@ -97,7 +98,8 @@
           "skills": [
             "archived-planloom",
             "goal-planning",
-            "plan-tomorrow"
+            "plan-tomorrow",
+            "routine-setup"
           ],
           "entrySource": "~/app/old/skills/goal-planning/SKILL.md",
           "entry": "旧入口",
@@ -157,8 +159,8 @@
           "mcp": "INSTALLED",
           "skills": "INSTALLED",
           "installed": [
-            2,
-            2
+            3,
+            3
           ]
         },
         {
@@ -167,8 +169,8 @@
           "mcp": "INSTALLED",
           "skills": "INSTALLED",
           "installed": [
-            2,
-            2
+            3,
+            3
           ]
         }
       ],
@@ -190,7 +192,8 @@
         {
           "skills": [
             "goal-planning",
-            "plan-tomorrow"
+            "plan-tomorrow",
+            "routine-setup"
           ],
           "entrySource": "~/app/new/skills/goal-planning/SKILL.md",
           "entry": "新入口",
@@ -202,7 +205,8 @@
         {
           "skills": [
             "goal-planning",
-            "plan-tomorrow"
+            "plan-tomorrow",
+            "routine-setup"
           ],
           "entrySource": "~/app/new/skills/goal-planning/SKILL.md",
           "entry": "新入口",

@@ -484,11 +484,11 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、计划项不存在、版本冲突或时段无效、重叠时
      */
-    @Operation(
-        summary = "为计划项补录执行时段",
-        description = "The start must belong to the plan item business date. Overlap is checked in the write "
-            + "transaction and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the "
-            + "same transaction (ticket 48 Q34); COMPLETED and INCOMPLETE are unchanged.")
+    @Operation(summary = "为计划项补录执行时段",
+        description = "The start must belong to the plan item business date. Overlap is checked in the write transaction "
+            + "and guarded by constraints. A NOT_STARTED item becomes IN_PROGRESS in the same transaction (ticket "
+            + "48 Q34); COMPLETED and INCOMPLETE are unchanged. Changes to the actual completion date of a valid "
+            + "review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @PostMapping("/plan-items/{planItemId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createPlanItemExecutionSegment(
@@ -506,7 +506,9 @@ public class ExecutionController {
      * @return 封装补录的执行时段的成功响应
      * @throws BusinessException 路径标识无效、活动不存在或已作废、版本冲突或时段无效、重叠时
      */
-    @Operation(summary = "为计划外活动补录执行时段", description = "Same rules as plan item backfill, without status changes.")
+    @Operation(summary = "为计划外活动补录执行时段",
+        description = "Same rules as plan item backfill, without status changes. Changes to the actual completion date of "
+            + "a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @PostMapping("/unplanned-activities/{unplannedActivityId}/execution-segments")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ExecutionSegmentVO> createUnplannedActivityExecutionSegment(
@@ -524,9 +526,10 @@ public class ExecutionController {
      * @return 封装修正后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段不存在、已作废或仍在计时，版本冲突或新时段无效、重叠时
      */
-    @Operation(
-        summary = "修改已结束的执行时段",
-        description = "Only ended, valid segments; a running segment is ended through stopTimer.")
+    @Operation(summary = "修改已结束的执行时段",
+        description = "Only ended, valid segments; a running segment is ended through stopTimer. Changes to the actual "
+            + "completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass "
+            + "is undone.")
     @PatchMapping("/execution-segments/{segmentId}")
     public Result<ExecutionSegmentVO> updateExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -543,9 +546,10 @@ public class ExecutionController {
      * @return 封装变更作废状态后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
      */
-    @Operation(
-        summary = "作废执行时段",
-        description = "void_source SELF. Voided segments are excluded from statistics and overlap checks.")
+    @Operation(summary = "作废执行时段",
+        description = "void_source SELF. Voided segments are excluded from statistics and overlap checks. Changes to the "
+            + "actual completion date of a valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until "
+            + "that pass is undone.")
     @PostMapping("/execution-segments/{segmentId}/void")
     public Result<ExecutionSegmentVO> voidExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -562,10 +566,10 @@ public class ExecutionController {
      * @return 封装变更作废状态后的执行时段的成功响应
      * @throws BusinessException 路径标识无效、时段状态或版本不符、归属活动已作废或恢复的时段有重叠时
      */
-    @Operation(
-        summary = "撤销作废执行时段",
-        description = "Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan "
-            + "item becomes IN_PROGRESS in the same transaction (ticket 48 Q34).")
+    @Operation(summary = "撤销作废执行时段",
+        description = "Re-checks overlap. Not allowed while the owner activity is voided. A NOT_STARTED plan item becomes "
+            + "IN_PROGRESS in the same transaction (ticket 48 Q34). Changes to the actual completion date of a "
+            + "valid review pass are rejected with ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @PostMapping("/execution-segments/{segmentId}/restore")
     public Result<ExecutionSegmentVO> restoreExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,
@@ -680,7 +684,8 @@ public class ExecutionController {
      */
     @Operation(summary = "永久删除执行时段",
         description = "Deletes the segment, its goal attribution rows and field revisions, and writes a content-free "
-            + "deletion record.")
+            + "deletion record. Changes to the actual completion date of a valid review pass are rejected with "
+            + "ACTIVITY_HAS_REVIEW_PASS until that pass is undone.")
     @DeleteMapping("/execution-segments/{segmentId}")
     public Result<Void> deleteExecutionSegment(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("segmentId") String segmentId,

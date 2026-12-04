@@ -313,9 +313,10 @@ test('次日受限可暂缓或排一段，分段轮次按末段实际结束的�
   const laterScope = dialog.getByRole('checkbox', { name: /接续日到期/ })
   await laterScope.check()
   const optionsCount = await dialog.getByRole('checkbox').count()
-  const correctEnd = (baseVersion: number, endTime: string) => data('PATCH', segmentPath, {
+  const correction = (baseVersion: number, endTime: string) => ({
     baseVersion, timeRange: { start: { local: '2026-11-20T03:50' }, end: { local: '2026-11-20T' + endTime } },
   })
+  const correctEnd = (baseVersion: number, endTime: string) => data('PATCH', segmentPath, correction(baseVersion, endTime))
   const corrected = await correctEnd(stopped.version, '03:55')
   const confirmAtBrowser = async () => {
     const result = page.waitForResponse(response => response.url().endsWith(confirmPath) && response.request().method() === 'POST')
@@ -326,7 +327,7 @@ test('次日受限可暂缓或排一段，分段轮次按末段实际结束的�
   const warning = await dialog.getByRole('alert').innerText()
   const conflict = { status: rejected.status(), reason: (await rejected.json()).code, warning,
     selectionRetained: await laterScope.isChecked() }
-  await correctEnd(corrected.version, '04:20')
+  const restoredEnd = await correctEnd(corrected.version, '04:20')
   await laterScope.uncheck()
   const saved = (await (await confirmAtBrowser()).json()).data
   await dialog.waitFor({ state: 'hidden' })
@@ -346,10 +347,24 @@ test('次日受限可暂缓或排一段，分段轮次按末段实际结束的�
     const day = await data('GET', '/days/' + date + '/review')
     return [date, day.summary.totalActualSeconds]
   }))
+  const readDates = async () => {
+    const task = await data('GET', path)
+    const rounds = task.review.sequences.find((row: Record<string, any>) => row.reviewSequenceId === sequence.reviewSequenceId).rounds
+    return [rounds[0].passBusinessDate, rounds[1].dueDate]
+  }
+  const sameDay = await correctEnd(restoredEnd.version, '04:19')
+  const crossDay = await request('PATCH', segmentPath, correction(sameDay.version, '03:59'))
+  const datesAfterEdit = await readDates()
+  const undone = await data('POST', confirmPath + '/undo', { baseVersion: saved.version })
+  const afterUndo = await request('PATCH', segmentPath, correction(crossDay.body.data?.version ?? sameDay.version, '03:59'))
+  await data('POST', confirmPath, { baseVersion: undone.version, carrier: { planItemId: second.planItemId } })
+  const datesAfterReconfirm = await readDates()
   expect(JSON.stringify({
     choices, afterFirst, early: [early.status, early.body.code], history,
     browser: { optionsCount, conflict }, result: saved.rounds[0].passBusinessDate, final, reviewDates,
     formal: [await readPlan('2026-11-17'), await readPlan('2026-11-18')],
+    confirmedCorrection: { sameDay: sameDay.endedAt, crossDay: [crossDay.status, crossDay.body.code], datesAfterEdit,
+      editAfterUndo: [afterUndo.status, afterUndo.body.data?.endedAt], datesAfterReconfirm },
   }, null, 2) + '\n').toMatchSnapshot('review-split.json')
 })
 

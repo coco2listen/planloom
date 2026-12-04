@@ -87,11 +87,11 @@ public class DayPlanController {
      * @return 封装日计划页聚合数据的成功响应
      */
     @McpTool("get_day_plan")
-    @Operation(
-        summary = "读取日计划页聚合数据",
-        description = "Day plan page aggregate for one business date, read in one read-only transaction with a "
-            + "single \"now\". Reading a future date never persists that business day. Field-level schema"
-            + " is completed by the dayplan contract ticket.")
+    @Operation(summary = "读取日计划页聚合数据",
+        description = "Day plan page aggregate for one business date, read in one read-only transaction with a single "
+            + "\"now\". Reading a future date never persists that business day. Field-level schema is completed by "
+            + "the dayplan contract ticket. Free slots exclude the actual occupied time and confirmed rest from "
+            + "current formal plans for other business dates.")
     @GetMapping("/days/{businessDate}")
     public Result<DayPlanVO> getDayPlan(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -134,9 +134,11 @@ public class DayPlanController {
      * @throws BusinessException 调用渠道不允许、日期不开放、正式计划已存在或排程不合法
      */
     @Operation(summary = "确认并创建正式计划首版",
-        description = "MCP only. Creates version 1 and initializes execution after revalidating the next business date and "
-            + "the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation "
-            + "of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window.")
+        description = "MCP only. Creates version 1 and initializes execution after revalidating the next business date "
+            + "and the entire confirmed schedule in one write transaction. Overlong work requires explicit "
+            + "confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a "
+            + "rest window. Validates plan item overlap and confirmed rest against actual time ranges in current "
+            + "formal plans for other business dates.")
     @McpTool(value = "create_day_plan", mcpOnly = true)
     @PostMapping("/days/{businessDate}/plan")
     @ResponseStatus(HttpStatus.CREATED)
@@ -163,7 +165,9 @@ public class DayPlanController {
         description = "MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest "
             + "plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or "
             + "moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified "
-            + "item's time range revision since basePlanVersion and rejects execution facts or a review pass.")
+            + "item's time range revision since basePlanVersion and rejects execution facts or a review pass. "
+            + "Validates plan item overlap and confirmed rest against actual time ranges in current formal plans "
+            + "for other business dates.")
     @PostMapping("/days/{businessDate}/plan-item-changes")
     public Result<PlanItemChangeVO> applyPlanItemChange(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -183,10 +187,12 @@ public class DayPlanController {
      */
     @McpTool(value = "apply_day_plan_replan", mcpOnly = true)
     @Operation(summary = "提交已确认的明天整天重排",
-        description = "MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest "
-            + "formal plan in one transaction. Preserve unlisted items and validate scheduling against the final "
-            + "plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan "
-            + "item can be targeted only once. An invalid change rejects the entire batch.")
+        description = "MCP only. Apply the user-confirmed additions, moves and removals to the next business date's "
+            + "latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the "
+            + "final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. "
+            + "A plan item can be targeted only once. An invalid change rejects the entire batch. Validates plan "
+            + "item overlap and confirmed rest against actual time ranges in current formal plans for other "
+            + "business dates.")
     @PostMapping("/days/{businessDate}/plan-replans")
     public Result<DayPlanReplanVO> applyDayPlanReplan(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -209,11 +215,10 @@ public class DayPlanController {
      * @return 封装新增计划项的成功响应
      * @throws BusinessException 调用渠道不允许、计划不存在、已冻结、基准版本不存在或计划项数据无效时
      */
-    @Operation(
-        summary = "新增正式计划项",
-        description = "Creates a plan version with the item and its execution layer. An ordinary task with"
-            + " an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other"
-            + " scheduling conflicts retain their existing save policy.")
+    @Operation(summary = "新增正式计划项",
+        description = "Creates a plan version with the item and its execution layer. An ordinary task with an unfinished "
+            + "direct predecessor or any item that takes time reserved for an existing confirmed rest is rejected "
+            + "with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.")
     @PostMapping("/days/{businessDate}/plan-items")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<DayPlanItemVO> createPlanItem(
@@ -232,12 +237,13 @@ public class DayPlanController {
      * @return 封装计划项的成功响应
      * @throws BusinessException 调用渠道不允许、计划项不存在、计划已冻结、时段已锁定或时段无效时
      */
-    @Operation(
-        summary = "修改正式计划项时段",
-        description = "Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an"
-            + " ordinary task with an unfinished direct predecessor is rejected with"
-            + " SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID,"
-            + " including a review item. Once an execution segment is recorded, the planned range is locked.")
+    @Operation(summary = "修改正式计划项时段",
+        description = "Plan-layer local adjustment by planItemId against the latest plan. The last successful time range "
+            + "wins. A move of an ordinary task with an unfinished direct predecessor is rejected with "
+            + "SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, "
+            + "including a review item. A move that takes time reserved for an existing confirmed rest is "
+            + "rejected with SCHEDULING_CONFLICTS. Once an execution segment is recorded, the planned range is "
+            + "locked.")
     @PatchMapping("/plan-items/{planItemId}")
     public Result<DayPlanItemVO> updatePlanItem(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String item,

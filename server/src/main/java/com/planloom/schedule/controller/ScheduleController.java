@@ -130,9 +130,11 @@ public class ScheduleController {
      */
     @McpTool("list_schedule_template_versions")
     @Operation(summary = "读取已保存的作息模板历史",
-        description = "Read saved template versions in the current planning space, newest first, including full slots "
-            + "and weekday overrides with their recorded operation. Uses current activity tag display names. "
-            + "Matching content or an empty result cannot establish the outcome of an individual request.")
+        description = "Read complete saved template versions in the current planning space, newest first by version ID, "
+            + "with their recorded operation and source. Base slots and weekday overrides are stored per version, "
+            + "including explicitly empty overrides. Activity tag display details are resolved from current "
+            + "references. This read never saves a template or pins a business date. Matching content or an empty "
+            + "result cannot establish the outcome of an individual request.")
     @GetMapping("/schedule/template-versions")
     public Result<ScheduleTemplateHistoryVO> listScheduleTemplateVersions(
         @Nullable @Pattern(regexp = "^[1-9][0-9]{0,18}$") @RequestParam(required = false) String versionId,

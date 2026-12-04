@@ -54,6 +54,11 @@ export const goal = z.looseObject({
   ...actions,
 });
 
+export const updatedGoalResponse = z.looseObject({
+  goal,
+  impact: z.looseObject({ openMilestoneCount: count, todoTaskCount: count }).optional(),
+});
+
 const investment = {
   totalInvestmentSeconds: count.nullable(),
   monthInvestmentSeconds: count.nullable(),
