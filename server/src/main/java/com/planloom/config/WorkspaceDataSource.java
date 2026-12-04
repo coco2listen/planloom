@@ -3,16 +3,19 @@ package com.planloom.config;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.pool.HikariPool;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.sql.Statement;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.AbstractDataSource;
-import org.springframework.jdbc.datasource.DataSourceUtils;
 
 /**
  * 挂载规划空间的业务连接池，并在数据库文件缺失时拒绝访问。
@@ -21,13 +24,17 @@ import org.springframework.jdbc.datasource.DataSourceUtils;
  * @since 2026-12-03
  */
 public final class WorkspaceDataSource extends AbstractDataSource implements AutoCloseable {
+    /** 探针和定时任务借用同一个池，等待时间低于调用方超时和定时采样间隔。 */
+    private static final long SHORT_WAIT_MILLIS = 100;
+    private static final ScopedValue<Boolean> SHORT_WAIT = ScopedValue.newInstance();
+
     /**
      * 作为一个整体发布数据库文件和对应的连接池。
      *
      * @author silas
      * @since 2026-12-03
      */
-    private record Mount(Path path, HikariDataSource pool) {
+    private record Mount(Path path, HikariDataSource pool, AtomicBoolean lastHealthy) {
         private boolean available() {
             return Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS);
         }
@@ -39,12 +46,13 @@ public final class WorkspaceDataSource extends AbstractDataSource implements Aut
         if (mount != null) {
             throw new IllegalStateException("Data source already active");
         }
-        mount = new Mount(database, pool);
+        mount = new Mount(database, pool, new AtomicBoolean(true));
     }
 
     @Override
     public Connection getConnection() throws SQLException {
-        return activePool().getConnection();
+        HikariDataSource pool = activePool();
+        return SHORT_WAIT.isBound() ? borrowBriefly(pool) : pool.getConnection();
     }
 
     @Override
@@ -80,22 +88,34 @@ public final class WorkspaceDataSource extends AbstractDataSource implements Aut
         return current != null && current.available();
     }
 
+    public <T> T withShortConnectionWait(Supplier<T> operation) {
+        return ScopedValue.where(SHORT_WAIT, true).call(operation::get);
+    }
+
+    private static Connection borrowBriefly(HikariDataSource dataSource) throws SQLException {
+        // HikariDataSource 按池的默认超时借用；HikariPool 支持在原池上指定本次等待时长。
+        HikariPool pool = (HikariPool)dataSource.getHikariPoolMXBean();
+        return pool.getConnection(SHORT_WAIT_MILLIS);
+    }
+
     public boolean healthy() {
-        if (!available()) {
+        Mount current = mount;
+        if (current == null || !current.available() || current.pool().isClosed()) {
             return false;
         }
-        Connection connection = null;
-        try {
-            connection = DataSourceUtils.doGetConnection(this);
-            try (Statement statement = connection.createStatement();
-                ResultSet result =
-                    statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
-                return result.next();
-            }
-        } catch (SQLException | BusinessException e) {
+        try (Connection connection = borrowBriefly(current.pool()); Statement statement = connection.createStatement();
+            ResultSet result =
+                statement.executeQuery("SELECT id FROM planning_space WHERE setup_completed_at IS NOT NULL")) {
+            boolean healthy = result.next();
+            current.lastHealthy().set(healthy);
+            return healthy;
+        } catch (SQLTransientConnectionException busy) {
+            // 唯一连接正在服务时，沿用最近的检查结果。物理连接消失仍视为故障。
+            return current.available() && current.pool().getHikariPoolMXBean().getTotalConnections() > 0
+                && current.lastHealthy().get();
+        } catch (SQLException failure) {
+            current.lastHealthy().set(false);
             return false;
-        } finally {
-            DataSourceUtils.releaseConnection(connection, this);
         }
     }
 

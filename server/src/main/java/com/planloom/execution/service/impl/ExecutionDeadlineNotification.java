@@ -10,9 +10,11 @@ import com.planloom.execution.model.entity.UnplannedActivity;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -20,6 +22,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.sqlite.SQLiteErrorCode;
 
 /**
  * 本地服务在连续走时期间检查原定结束边界，并委托已安装的 macOS 通知应用送达。
@@ -42,8 +45,9 @@ public class ExecutionDeadlineNotification {
     private final ExecutionSegmentMapper segments;
     private final UnplannedActivityMapper activities;
     private final DayPlanItemLookupService items;
-    private final TransactionTemplate read;
-    private long previous = Long.MIN_VALUE;
+    private final TransactionTemplate transaction;
+    private long lastTick = Long.MIN_VALUE;
+    private long checkedThrough = Long.MIN_VALUE;
 
     public ExecutionDeadlineNotification(LocalEnvironment local, WorkspaceDataSource database, Clock clock,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities, DayPlanItemLookupService items,
@@ -55,43 +59,73 @@ public class ExecutionDeadlineNotification {
         this.activities = activities;
         this.items = items;
         this.helper = local.home().resolve("local/Planloom Notifications.app/Contents/MacOS/planloom-notification");
-        this.read = new TransactionTemplate(transactions);
-        this.read.setReadOnly(true);
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     /** 仅在已安装的通知入口和规划空间可用时观察边界。 */
     @Scheduled(fixedDelay = 400)
     public void check() {
         if (!Files.isExecutable(helper) || !database.available()) {
-            previous = Long.MIN_VALUE;
+            lastTick = Long.MIN_VALUE;
+            checkedThrough = Long.MIN_VALUE;
             return;
         }
         long now = clock.millis();
-        long after = previous;
-        if (now == after) {
-            return;
-        }
-        previous = now;
-        if (after == Long.MIN_VALUE || now < after || now - after > MAX_TICK_GAP_MILLIS) {
+        long previous = lastTick;
+        lastTick = now;
+        if (previous == Long.MIN_VALUE || now < previous || now - previous > MAX_TICK_GAP_MILLIS) {
+            checkedThrough = now;
             log.trace("原定结束通知检查完成 {} {}", now, 0);
             return;
         }
-        List<Notice> due = read.execute(status -> dueNotices(after, now));
-        int claimed = 0;
-        for (Notice notice : due) {
-            if (segments.claimDeadlineNotice(notice.key()) == 1) {
-                claimed++;
-                Thread.startVirtualThread(() -> deliver(notice));
-            }
+        long after = checkedThrough;
+        if (now == after) {
+            return;
         }
-        log.trace("原定结束通知检查完成 {} {}", now, claimed);
+        List<Notice> claimed;
+        try {
+            claimed =
+                database.withShortConnectionWait(() -> transaction.execute(status -> claimDueNotices(after, now)));
+        } catch (RuntimeException failure) {
+            if (contention(failure)) {
+                log.trace("原定结束通知等待数据库 {}", now);
+                return;
+            }
+            checkedThrough = now;
+            throw failure;
+        }
+        checkedThrough = now;
+        for (Notice notice : claimed) {
+            Thread.startVirtualThread(() -> deliver(notice));
+        }
+        log.trace("原定结束通知检查完成 {} {}", now, claimed.size());
     }
 
-    private List<Notice> dueNotices(long after, long now) {
-        return segments.dueTimerDeadlines(after, now).stream()
-            .map(this::notice)
-            .filter(Objects::nonNull)
-            .toList();
+    private List<Notice> claimDueNotices(long after, long now) {
+        List<Notice> claimed = new ArrayList<>();
+        for (ExecutionSegment segment : segments.dueTimerDeadlines(after, now)) {
+            Notice notice = notice(segment);
+            if (notice != null && segments.claimDeadlineNotice(notice.key()) == 1) {
+                claimed.add(notice);
+            }
+        }
+        return claimed;
+    }
+
+    private static boolean contention(RuntimeException failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLTransientConnectionException) {
+                return true;
+            }
+            if (cause instanceof SQLException sql) {
+                int primaryCode = sql.getErrorCode() & 0xff;
+                if (primaryCode == SQLiteErrorCode.SQLITE_BUSY.code
+                    || primaryCode == SQLiteErrorCode.SQLITE_LOCKED.code) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private Notice notice(ExecutionSegment segment) {
