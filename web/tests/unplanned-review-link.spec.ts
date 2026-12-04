@@ -77,7 +77,7 @@ test('计划外活动的复习关联验证原任务、轮次、版本和清除�
   const attempts = {
     unlinked: outcome(await send('POST', activityPath, { ...data, review: original.review })),
     wrongTask: outcome(await send('POST', activityPath, { ...data, taskId: other.id, review: original.review })),
-    outOfRange: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 6 } })),
+    outOfRange: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 0 } })),
     undefinedRound: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: { ...original.review, round: 2 } })),
     mcp: outcome(await send('POST', activityPath, { ...data, taskId: original.id, review: original.review }, true)),
   }

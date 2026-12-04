@@ -25,6 +25,7 @@ const operations: Record<string, string> = {
   CHANGE_RULE_SCOPE: '调整适用范围', DISABLE_RULE: '停用规则', ENABLE_RULE: '恢复规则',
   CONFIRM_REVIEW_PASS: '确认复习达标', UNDO_REVIEW_PASS: '撤销复习达标', PAUSE_REVIEW_SEQUENCE: '暂停复习序列',
   RESUME_REVIEW_SEQUENCE: '恢复复习序列', UPDATE_REVIEW_SEQUENCE_INTERVALS: '调整复习间隔',
+  RECORD_TASK_LEARNING_COMPLETION: '记录学完的内容', APPEND_REVIEW_ROUND: '追加复习轮次', END_REVIEW_SEQUENCE: '结束复习序列',
   CREATE_SCHEDULE_EXCEPTION: '新增作息例外', UPDATE_SCHEDULE_EXCEPTION: '修改作息例外',
   DELETE_SCHEDULE_EXCEPTION: '删除作息例外', CREATE_ACTIVITY_TAG: '新增活动标签', UPDATE_ACTIVITY_TAG: '修改活动标签',
   DISABLE_ACTIVITY_TAG: '停用活动标签', ENABLE_ACTIVITY_TAG: '启用活动标签', UPDATE_SCHEDULE_SETTINGS: '更新作息设置',
@@ -44,6 +45,7 @@ const fields: Record<string, string> = {
   DEPENDS_ON: '依赖', COLOR_KEY: '颜色', INCLUDE_IN_PLAN: '加入计划', DISABLED: '停用', BUSINESS_DATE: '业务日期',
   SLOTS: '作息时段', BASE_BUSINESS_DATE: '基准业务日期', ROUND_1_DAYS: '第 1 轮间隔', ROUND_2_DAYS: '第 2 轮间隔',
   ROUND_3_DAYS: '第 3 轮间隔', ROUND_4_DAYS: '第 4 轮间隔', ROUND_5_DAYS: '第 5 轮间隔',
+  LEARNING_TOPIC: '学习主题', LEARNING_CONTENT: '学完的内容', REVIEW_ROUND_COUNT: '复习轮数',
   REVIEW_PASS: '复习达标', FOCUS_MINUTES: '专注时长', REST_MINUTES: '休息时长', RESEARCH_ADVICE_ENABLED: '允许研究建议',
 };
 
@@ -144,7 +146,7 @@ function scopeDates(scope: RuleScope) {
 }
 
 export function historyChangeText(change: HistoryEntry['changes'][number], operation: string) {
-  const label = fields[change.field] ?? change.field;
+  const label = change.field === 'ROUND_DAYS' ? `第 ${change.round} 轮间隔` : fields[change.field] ?? change.field;
   if (change.contentDeleted) return label + ' · 内容已永久删除';
   if (change.field === 'REVIEW_PASS' || change.field === 'ATTRIBUTION_CORRECTION') {
     return valueText(change.newValue ?? change.oldValue);

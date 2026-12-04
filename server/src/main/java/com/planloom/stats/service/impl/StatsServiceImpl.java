@@ -1,5 +1,6 @@
 package com.planloom.stats.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
@@ -32,6 +33,9 @@ import com.planloom.stats.model.vo.StatsVO.StatsRunningSegmentVO;
 import com.planloom.stats.model.vo.StatsVO.StatsTrendPointVO;
 import com.planloom.stats.model.vo.StatsVO.StatsTrendVO;
 import com.planloom.stats.service.StatsService;
+import com.planloom.task.mapper.TaskMapper;
+import com.planloom.task.model.entity.Task;
+import com.planloom.task.model.enums.TaskStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -82,6 +86,7 @@ public class StatsServiceImpl implements StatsService {
     private static final int MONTH_WINDOW = 6;
 
     private final StatsMapper mapper;
+    private final TaskMapper tasks;
     private final BusinessDayService days;
     private final Clock clock;
 
@@ -115,7 +120,7 @@ public class StatsServiceImpl implements StatsService {
         StatsMeasuresVO view =
             new StatsMeasuresVO(totalActualSeconds, actual.plannedSeconds(), actual.unplannedSeconds(),
                 measures.plannedMinutes(), delta, plannedActualShare, actual.count, measures.recordedDates(),
-                average(actual.millis(), measures.recordedDates()));
+                average(actual.millis(), measures.recordedDates()), confirmedTasks(range, scope));
         StatsPeakVO peak = buckets.stream().filter(bucket -> bucket.actualSeconds() != null)
             .max(Comparator.comparingLong(StatsBucketVO::actualSeconds).thenComparing(
                 StatsBucketVO::startAt, Comparator.reverseOrder()))
@@ -291,6 +296,15 @@ public class StatsServiceImpl implements StatsService {
             }
         }
         return new Summed(totals, formal ? minutes / MILLIS_PER_MINUTE : null, recorded);
+    }
+
+    private long confirmedTasks(StatsRangeVO range, Scope scope) {
+        if (scope.dimension() == StatsDimension.GOAL && scope.filter().kind() != StatsFilterKind.ALL) {
+            return mapper.confirmedTasksByGoal(range.startDate(), range.asOfDate(), scope.id());
+        }
+        return tasks.selectCount(Wrappers.<Task>query().eq("status", TaskStatus.COMPLETED.name())
+            .between("completed_business_date", range.startDate(), range.asOfDate())
+            .eq(scope.id() != null, "activity_tag_id", scope.id()));
     }
 
     private static Totals actual(Facts facts, LocalDate date, long start, long end, Scope scope) {

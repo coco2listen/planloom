@@ -377,6 +377,8 @@ erDiagram
         INTEGER id PK
         INTEGER task_id FK
         TEXT base_business_date FK
+        TEXT learning_business_date
+        TEXT learning_topic
     }
     review_pass {
         INTEGER id PK
@@ -1124,7 +1126,7 @@ GROUP BY p.business_date;
 | `needs_review` | INTEGER | 是 | `0` | `CHECK needs_review IN (0, 1)` | 需要复习；任务完成后锁定 |
 | `status` | TEXT | 是 | `'TODO'` | `CHECK status IN ('TODO', 'PAUSED', 'COMPLETED', 'CANCELLED')` |  |
 | `completed_at` | INTEGER |  |  |  |  |
-| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，复习第一轮基准 |
+| `completed_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期，用于完成数量统计及确定复习基准 |
 | `archived_at` | INTEGER |  |  |  |  |
 | `deleted_at` | INTEGER |  |  |  | V9 软删除时刻（UTC 毫秒），为空时属于当前工作 |
 | `version` | INTEGER | 是 | `0` |  |  |
@@ -1141,6 +1143,8 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_task_parent ON task (parent_id)`
 - 索引 `INDEX ix_task_status ON task (status)`
 - 索引 `INDEX ix_task_tag ON task (activity_tag_id)`
+
+任务完成数量读取仍处于 `COMPLETED` 的任务行。撤销时清除完成时刻及完成业务日期。目标筛选沿用 `task_goal_period` 按 `completed_at` 解析，当期全局计数按任务行去重。
 
 #### `task_note`
 
@@ -1333,12 +1337,13 @@ GROUP BY p.business_date;
 | `kind` | TEXT | 是 |  | `CHECK kind IN ('TASK', 'REVIEW', 'LIFE')` | `TASK`/`REVIEW`/`LIFE` |
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round BETWEEN 1 AND 5` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `activity_tag_id` | INTEGER | 是 |  | FK → `activity_tag(id)` |  |
 | `start_at` | INTEGER | 是 |  |  |  |
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 | `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
+| `review_due_date` | TEXT |  |  | 只在 `REVIEW` 时有值 | 正式版本保存时的复习到期日；升级时回填旧首轮，未留快照的旧后续轮沿用原历史读法 |
 | `work_intent` | TEXT |  |  | 空值允许，有值须为 `OUTCOME` 或 `PARTICIPATION` 且不是生活项 | 工作投入方式 |
 | `rest_delay_minutes` | INTEGER |  |  | 空值允许，有值须为正数且不是生活项 | 用户确认的延后分钟数 |
 | `delayed_rest_minutes` | INTEGER |  |  | 与 `rest_delay_minutes` 同时为空或同时为正数 | 确认时的休息分钟数 |
@@ -1398,7 +1403,7 @@ GROUP BY p.business_date;
 | `task_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)`；FK → `task(id)` |  |
 | `is_review` | INTEGER | 是 | `0` | `CHECK is_review IN (0, 1)` | 标记为复习；须关联任务与复习序列、轮次 |
 | `review_sequence_id` | INTEGER |  |  | 复合 FK → `review_sequence(id, task_id)` |  |
-| `review_round` | INTEGER |  |  | `CHECK review_round BETWEEN 1 AND 5` |  |
+| `review_round` | INTEGER |  |  | `32 位正整数` |  |
 | `estimated_progress` | INTEGER |  |  | `CHECK estimated_progress BETWEEN 0 AND 100` |  |
 | `execution_position` | TEXT |  |  |  |  |
 | `issue` | TEXT |  |  |  |  |
@@ -1545,19 +1550,19 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 
 #### `review_sequence`
 
-一个已完成任务的复习序列；开启时快照默认间隔，未完成轮次可调；每个任务最多一个进行中或已暂停的序列。
+一个学完的整项任务或完整主题对应一条复习序列。系统首次记录学习完成事实时创建序列。旧序列的 ID、任务、日期、达标记录及五轮间隔保留。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `task_id` | INTEGER | 是 |  | FK → `task(id)` |  |
 | `status` | TEXT | 是 | `'ACTIVE'` | `CHECK status IN ('ACTIVE', 'PAUSED', 'ENDED', 'VOIDED')` | `ACTIVE`/`PAUSED`/`ENDED`/`VOIDED` |
-| `base_business_date` | TEXT | 是 |  | FK → `business_day(business_date)` | 任务完成确认所属业务日期 |
-| `interval_days_1` | INTEGER | 是 |  | `CHECK interval_days_1 > 0` | 开启时的默认间隔快照，未完成轮次可调 |
-| `interval_days_2` | INTEGER | 是 |  | `CHECK interval_days_2 > 0` |  |
-| `interval_days_3` | INTEGER | 是 |  | `CHECK interval_days_3 > 0` |  |
-| `interval_days_4` | INTEGER | 是 |  | `CHECK interval_days_4 > 0` |  |
-| `interval_days_5` | INTEGER | 是 |  | `CHECK interval_days_5 > 0` |  |
+| `base_business_date` | TEXT |  |  | FK → `business_day(business_date)` | 通过正式任务完成确认启动的序列沿用此日期 |
+| `learning_business_date` | TEXT |  |  |  | 明确提供的实际学习完成业务日期。允许记录早于规划空间初始化的学习日期 |
+| `interval_days` | TEXT | 是 |  | JSON 数组，至少五项 | 初始采用设置中的五轮默认间隔。未确认轮次可调整，最短为 0 天。追加顺序即轮次顺序 |
+| `learning_topic` | TEXT |  |  |  | 完整主题名称。整项任务为空 |
+| `learning_content` | TEXT |  |  |  | 用户明确报告的学习内容。未补记事实的旧序列为空 |
+| `manually_ended` | INTEGER | 是 | `0` | `CHECK manually_ended IN (0, 1)` | 用户主动结束时为 1，自然达标的结束为 0 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `created_at` | INTEGER | 是 |  |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
@@ -1565,7 +1570,10 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 表级约束、索引与触发器：
 
 - `UNIQUE (id, task_id)`
-- 索引 `UNIQUE INDEX uq_review_sequence_live ON review_sequence (task_id) WHERE status IN ('ACTIVE', 'PAUSED')`
+- 至少存在一个基准业务日期。明确学习内容和学习业务日期一起保存，主题只能随学习事实保存。
+- 每个任务至多一个进行中或已暂停的整项序列。显式整项事实和每个主题在原任务内唯一。各主题与整项可同时有各自的待完成轮次。
+- 尚未确认的首轮优先采用显式学习完成业务日期。已确认的旧首轮仍以原基准显示到期日。后续轮次采用上一次有效达标的实际业务日期。
+- V27 重建复习引用相关表。正式版本、计划外活动和达标使用原主键及外键，保留既有约束。
 
 #### `review_pass`
 
@@ -1575,7 +1583,7 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK |  |
 | `review_sequence_id` | INTEGER | 是 |  | FK → `review_sequence(id)` |  |
-| `round_no` | INTEGER | 是 |  | `CHECK round_no BETWEEN 1 AND 5` |  |
+| `round_no` | INTEGER | 是 |  | `32 位正整数` |  |
 | `plan_item_id` | INTEGER |  |  | 复合 FK → `plan_item(id, business_date)` |  |
 | `unplanned_activity_id` | INTEGER |  |  | 复合 FK → `unplanned_activity(id, business_date)` |  |
 | `completion_business_date` | TEXT | 是 |  | 复合 FK → `unplanned_activity(id, business_date)`；复合 FK → `plan_item(id, business_date)`；FK → `business_day(business_date)` | 等于承载记录的业务日期 |

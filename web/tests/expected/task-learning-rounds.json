@@ -1,0 +1,116 @@
+{
+  "moved": [
+    "2026-11-16",
+    1,
+    "2026-11-19",
+    0
+  ],
+  "actual": [
+    "2026-11-20",
+    "2026-11-21"
+  ],
+  "completion": [
+    false,
+    "COMPLETED",
+    false
+  ],
+  "afterComplete": [
+    [
+      "持久化",
+      "2026-11-16",
+      "2026-11-20"
+    ],
+    [
+      "整项",
+      "2026-11-20",
+      null
+    ]
+  ],
+  "naturallyEnded": "ENDED",
+  "formalMcp": {
+    "due": [
+      [
+        "持久化",
+        6,
+        "2026-11-23"
+      ]
+    ],
+    "saved": "APPLIED"
+  },
+  "attempts": [
+    [
+      "append-round",
+      200,
+      {
+        "baseVersion": 7,
+        "days": 2
+      }
+    ],
+    [
+      "end",
+      200,
+      {
+        "baseVersion": 12
+      }
+    ]
+  ],
+  "appendRecovery": "已读回第 6 轮，间隔 2 天。原请求的回执仍未收到。",
+  "endRecovery": "已读回复习已结束，原轮次和达标记录可查。原请求的回执仍未收到。",
+  "historyWeb": [
+    "第 6 轮间隔 — → 2",
+    "第 6 轮间隔 2 → 3"
+  ],
+  "history": [
+    [
+      "UPDATE_REVIEW_SEQUENCE_INTERVALS",
+      "ROUND_DAYS",
+      6,
+      {
+        "type": "INTEGER",
+        "integer": 2
+      },
+      {
+        "type": "INTEGER",
+        "integer": 3
+      }
+    ],
+    [
+      "APPEND_REVIEW_ROUND",
+      "ROUND_DAYS",
+      6,
+      null,
+      {
+        "type": "INTEGER",
+        "integer": 2
+      }
+    ]
+  ],
+  "separateInterval": [
+    "4",
+    1
+  ],
+  "formalWeb": [
+    "Redis 学习 · 持久化",
+    "持久化",
+    6,
+    "2026-11-23"
+  ],
+  "versionHistory": [
+    "Redis 学习 · 持久化",
+    "持久化",
+    6,
+    "2026-11-23"
+  ],
+  "appendedPass": [
+    "ENDED",
+    "2026-11-23"
+  ],
+  "ended": [
+    "ENDED",
+    7,
+    "ENDED",
+    "2026-11-21",
+    0
+  ],
+  "overflow": 0
+}

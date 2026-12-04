@@ -1,6 +1,5 @@
 package com.planloom.dayplan.service.impl;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.model.enums.LastChange;
@@ -492,7 +491,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         Map<Long, Item> before = byId(snapshots.getOrDefault(prior.getId(), List.of()));
         Map<Long, Item> after = byId(snapshots.getOrDefault(version.getId(), List.of()));
         List<String> affected = Stream.concat(before.keySet().stream(), after.keySet().stream()).distinct()
-            .filter(itemId -> !Objects.equals(before.get(itemId), after.get(itemId)))
+            .filter(itemId -> !samePlannedContent(before.get(itemId), after.get(itemId)))
             .sorted().map(DayPlanServiceImpl::text).toList();
         return new Receipt<>(operationId, new DayPlanReplanReceiptVO(text(planId), affected, version.getVersionNo()));
     }
@@ -720,7 +719,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         }
         validateReviewRange(old.kind(), range, day);
         return new Item(old.planItemId(), old.activityTagId(), startAt, endAt,
-            old.lifeTitle(), old.aiReason(), old.kind(), old.taskId(), old.review(), old.workIntent(), null);
+            old.lifeTitle(), old.aiReason(), old.kind(), old.taskId(), old.review(), old.workIntent(), null, null);
     }
 
     private void requireActiveTaskReference(Item item) {
@@ -816,11 +815,12 @@ public class DayPlanServiceImpl implements DayPlanService {
                     origin = PlanVersionOrigin.CREATED_DIRECTLY;
                 }
             }
-            List<PlanVersionItemVO> versionItems = items.stream().map(item -> new PlanVersionItemVO(
-                tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()), range(item),
-                itemTitle(item, taskFacts), taskRef(item, taskFacts), reviewRef(item, reviews), item.aiReason(),
-                item.workIntent(), item.delayedRest()))
-                .toList();
+            List<PlanVersionItemVO> versionItems = items.stream().map(item -> {
+                ReviewRefVO review = reviewRef(item, reviews);
+                return new PlanVersionItemVO(tags.apply(item.activityTagId()), item.kind(), text(item.planItemId()),
+                    range(item), topicTitle(itemTitle(item, taskFacts), review == null ? null : review.topic()),
+                    taskRef(item, taskFacts), review, item.aiReason(), item.workIntent(), item.delayedRest());
+            }).toList();
             history.add(new PlanVersionVO(sources.get(version.getOperationId()),
                 first ? List.of() : planChanges(prior, items, current, taskFacts), draftOrigin, isCurrent,
                 isCurrent && frozen,
@@ -841,7 +841,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         for (long id : ids) {
             Item old = before.get(id);
             Item item = after.get(id);
-            if (ObjectUtil.equal(old, item)) {
+            if (samePlannedContent(old, item)) {
                 continue;
             }
             PlanVersionChangeKind kind =
@@ -853,6 +853,13 @@ public class DayPlanServiceImpl implements DayPlanService {
                 current.containsKey(id), kind, text(id), itemTitle(reference, taskFacts)));
         }
         return changes;
+    }
+
+    private static boolean samePlannedContent(Item before, Item after) {
+        if (before == null || after == null) {
+            return before == after;
+        }
+        return before.plannedContent().equals(after.plannedContent());
     }
 
     private DayPlanItemVO planItem(DayPlan plan, Item item, BusinessDayVO day, List<SchedulingConflictVO> conflicts,
@@ -910,7 +917,8 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new DayPlanItemVO(tags.apply(item.activityTagId()), item.aiReason(), allowed, blocked, state,
             executionDependencies, hints,
             item.kind(), text(item.planItemId()), plan.getVersion(), minutes(item), itemConflicts, timeRange,
-            task == null ? item.lifeTitle() : task.name(), task, review, item.workIntent(), item.delayedRest());
+            topicTitle(task == null ? item.lifeTitle() : task.name(), review == null ? null : review.topic()),
+            task, review, item.workIntent(), item.delayedRest());
     }
 
     private static Optional<ExecutionSegmentVO> running(PlanItemExecutionVO state) {
@@ -956,8 +964,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                 ReviewTaskFacts source = facts.task();
                 ReviewRefVO ref = facts.reference();
                 views.put(key, new ReviewRoundVO(ref.reviewSequenceId(), ref.round(), ref.dueDate(),
-                    source.task().name(), Objects.requireNonNullElse(source.lockedScope(), ""),
-                    Objects.requireNonNullElse(source.completionCriteria(), ""), facts.state().passConfirmedAt(),
+                    source.task().name(), facts.topic(), Objects.requireNonNullElse(facts.scope(), ""),
+                    Objects.requireNonNullElse(facts.completionCriteria(), ""), facts.state().passConfirmedAt(),
                     group));
             }
         });
@@ -1438,7 +1446,12 @@ public class DayPlanServiceImpl implements DayPlanService {
 
     private static ReviewRefVO reviewRef(Item item, Map<ReviewRoundKey, PlanningRoundFacts> reviews) {
         PlanningRoundFacts facts = item.review() == null ? null : reviews.get(item.review());
-        return facts == null ? null : facts.reference();
+        ReviewRefVO current = facts == null ? null : facts.reference();
+        if (item.reviewDueDate() == null) {
+            return current;
+        }
+        return new ReviewRefVO(text(item.review().sequenceId()), item.review().round(), item.reviewDueDate(),
+            facts == null ? null : facts.topic());
     }
 
     private static void validateTaskScheduling(Item item, PlanTaskFacts facts, List<SchedulingConflictVO> conflicts) {
@@ -1504,6 +1517,10 @@ public class DayPlanServiceImpl implements DayPlanService {
         return new TaskRefVO(text(item.taskId()), task.name(), task.goalPath());
     }
 
+    private static String topicTitle(String title, String topic) {
+        return topic == null ? title : title + " · " + topic;
+    }
+
     private static String itemTitle(Item item, Map<Long, PlanTaskFacts> taskFacts) {
         return item.taskId() == null ? item.lifeTitle() : taskFacts.get(item.taskId()).name();
     }
@@ -1563,6 +1580,7 @@ public class DayPlanServiceImpl implements DayPlanService {
             kind,
             taskId,
             review,
+            null,
             null,
             null);
     }
@@ -1706,10 +1724,16 @@ public class DayPlanServiceImpl implements DayPlanService {
     private void appendPlanVersion(long plan, String date, int number, List<Item> items, long operation, Instant now) {
         long version = nextId();
         planVersions.insert(new PlanVersion(version, plan, date, number, operation, now.toEpochMilli()));
+        Map<ReviewRoundKey, PlanningRoundFacts> reviews = planningFacts(
+            items.stream().filter(item -> item.reviewDueDate() == null).toList(), LocalDate.parse(date));
         versionRows.insert(items.stream().map(item -> {
             PlanVersionItem row = new PlanVersionItem();
             row.setPlanVersionId(version);
             row.setAiReason(item.aiReason());
+            ReviewRefVO review = reviewRef(item, reviews);
+            if (review != null) {
+                row.setReviewDueDate(review.dueDate().toString());
+            }
             row.setWorkIntent(item.workIntent());
             if (item.delayedRest() != null) {
                 row.setRestDelayMinutes(item.delayedRest().delayMinutes());

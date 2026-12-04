@@ -240,7 +240,8 @@ public class EntityHistoryServiceImpl implements EntityHistoryService {
         boolean deleted = names.clearedFields().getOrDefault(key, Set.of()).contains(row.field());
         return new HistoryChangeVO(names.get(key), field,
             deleted ? null : values.value(field, row.oldValue(), names::get, names.evidence()::get),
-            deleted ? null : values.value(field, row.newValue(), names::get, names.evidence()::get), deleted);
+            deleted ? null : values.value(field, row.newValue(), names::get, names.evidence()::get), deleted,
+            HistoryField.extendedRound(row.field()));
     }
 
     private static HistoryChangeVO passChange(ReviewPassRow pass, References names, boolean undo) {

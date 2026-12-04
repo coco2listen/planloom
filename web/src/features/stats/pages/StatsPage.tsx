@@ -1,6 +1,6 @@
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, Info } from 'lucide-react';
+import { Calendar, ChartSpline, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardCheck, Clock3, Info } from 'lucide-react';
 import { BusinessDatePicker } from '../../../components/common/BusinessDatePicker';
 import { Feedback } from '../../../components/common/Feedback';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
@@ -62,7 +62,7 @@ export function StatsPage() {
   const readError = stats.error ?? zoneError;
   const reading = !currentRead && !readError;
   const unavailable = useServiceUnavailable();
-  const empty = data && !data.measures.recordedSegmentCount && data.measures.plannedMinutes == null;
+  const empty = !!data && !data.measures.recordedSegmentCount && data.measures.plannedMinutes == null;
   const showBreakdown = !!data?.breakdown.items.length;
   const showTrend = data?.trend.points.some(point => point.actualSeconds != null || point.plannedMinutes != null);
   const period = search.period ?? 'MONTH';
@@ -136,10 +136,9 @@ export function StatsPage() {
       无法读取该业务日的时区。{data && '正在显示上次读取的统计。'}
     </Feedback>}
     {data ? <>
-      {empty ? <p className="panel stats-empty">所选范围本期没有正式计划或执行记录。</p> : <>
-        <StatsKpis data={data} />
-        <StatsMainChart data={data} zone={zone} />
-      </>}
+      <StatsKpis data={data} showTime={!empty} />
+      {empty ? <p className="panel stats-empty">所选范围本期没有正式计划或执行记录。</p>
+        : <StatsMainChart data={data} zone={zone} />}
       {(showBreakdown || showTrend) && <div className="stats-analysis">
         {showBreakdown && <StatsBreakdown data={data} />}
         {showTrend && <StatsTrend data={data} />}
@@ -172,6 +171,8 @@ function StatsMethod({ data, zone }: { data: StatsVO; zone?: string }) {
           <dd>{displayBusinessTime(data.runningSegment.startedAt, zone)} 开始的计时仍在进行中，结束后按开始业务日期计入统计。</dd>
         </div>}
         <div><dt>预计时长</dt><dd>取各业务日最后有效正式版本，仅与计划内投入比较。</dd></div>
+        <div><dt>确认完成任务</dt><dd>按正式任务的有效完成确认日期统计，撤销后扣除。
+          {isGoal ? '目标范围按确认时的归属计算。' : '活动类别按任务的当前活动标签筛选。'}</dd></div>
         <div><dt>平均时长</dt><dd>{data.period !== 'DAY' && '记录日均只计有投入记录的日期。'}
           跨周期均值只计已结束且有记录的{span}。{data.period === 'WEEK' && '每周从周一开始。'}</dd></div>
         <div><dt>分类投入</dt><dd>{isGoal
@@ -241,18 +242,22 @@ function TagOptions({ selected, change }: { selected: string; change: (id: strin
   return <ScopeOptions choices={choices} selected={selected} change={change} />;
 }
 
-function StatsKpis({ data }: { data: StatsVO }) {
+function StatsKpis({ data, showTime }: { data: StatsVO; showTime: boolean }) {
   const m = data.measures;
-  const delta = m.plannedDeltaSeconds;
-  const cards = [
-    { label: '总实际投入', value: m.totalActualSeconds, Icon: Clock3 },
-    { label: '计划预计时长', value: m.plannedMinutes == null ? null : m.plannedMinutes * 60, Icon: Calendar,
+  const recorded = m.recordedSegmentCount > 0;
+  const delta = recorded ? m.plannedDeltaSeconds : null;
+  const timeCards = [
+    { label: '总实际投入', value: statsDuration(recorded ? m.totalActualSeconds : null), Icon: Clock3 },
+    { label: '计划预计时长', value: statsDuration(m.plannedMinutes == null ? null : m.plannedMinutes * 60), Icon: Calendar,
       note: m.plannedMinutes == null ? '没有正式计划' : undefined },
-    { label: '计划内实际投入', value: m.plannedActualSeconds, Icon: CircleCheck,
+    { label: '计划内实际投入', value: statsDuration(recorded ? m.plannedActualSeconds : null), Icon: CircleCheck,
       note: delta == null ? undefined : delta === 0 ? '与预计相同' : `比预计${delta < 0 ? '少' : '多'} ${statsDuration(Math.abs(delta))}` },
-    { label: '计划外实际投入', value: m.unplannedActualSeconds, Icon: ChartSpline },
+    { label: '计划外实际投入', value: statsDuration(recorded ? m.unplannedActualSeconds : null), Icon: ChartSpline },
   ];
-  return <dl className="panel stats-kpis" aria-label="投入指标">{cards.map(({ label, value, Icon, note }) =>
-    <div key={label}><dt><Icon size={14} aria-hidden />{label}</dt><dd>{statsDuration(value)}</dd>{note && <small>{note}</small>}</div>
+  const cards = [...(showTime ? timeCards : []), {
+    label: '确认完成任务', value: m.confirmedTaskCount == null ? '—' : `${m.confirmedTaskCount} 项`, Icon: ClipboardCheck,
+  }];
+  return <dl className="panel stats-kpis" aria-label={showTime ? '投入指标' : '完成指标'}>{cards.map(({ label, value, Icon, note }) =>
+    <div key={label}><dt><Icon size={14} aria-hidden />{label}</dt><dd>{value}</dd>{note && <small>{note}</small>}</div>
   )}</dl>;
 }

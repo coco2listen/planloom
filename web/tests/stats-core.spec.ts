@@ -1,6 +1,9 @@
 import { expect } from '@playwright/test';
 import type { StatsVO } from '../src/features/stats/types/stats';
 import { readData, seedStatsAnalysisBoard, seedStatsBoard, seedStatsFacts, setupStats } from './stats-fixture';
+import type { DayPlanVO } from '../src/features/dayplan/types/dayplan';
+import type { TaskDetail } from '../src/features/task/types/task';
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture';
 import { prepareWorkspace, test } from './isolated-server';
 
 test.use({ initialClock: '2026-11-15T00:00:00Z' });
@@ -65,6 +68,165 @@ test('统计去重、历史归属、最后正式版本与修正后重新计算',
     noFormalPlan: [measure(past), past.buckets.map(bucket => [bucket.actualSeconds, bucket.plannedMinutes])],
     running: [before.runningSegment, shared.runningSegment], corrected: measure(corrected), voided: measure(voided),
   }, null, 2) + '\n').toMatchSnapshot('stats-core-facts.json');
+});
+
+test('共享的 120 分钟计一次，正式完成、历史归属和零值各自可读', async ({ page, service }) => {
+  const date = '2026-11-16';
+  const previous = '2026-11-15';
+  const session = await goalTestSession(page, service, previous, '04:00');
+  const { createGoal, createTask, data } = session;
+  const goals = await Promise.all(['发布版本', '内部培训', '新版文档'].map(async name =>
+    ({ goalId: (await createGoal({ name })).goal.goal.goalId as string })));
+  const tags = (await data('GET', '/activity-tags')).items as { builtinCode: string; activityTagId: string }[];
+  const study = tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId;
+  const practice = tags.find(tag => tag.builtinCode === 'PRACTICE')!.activityTagId;
+  const taskId = await createTask({ name: '编写部署手册', activityTagId: study, attributions: goals.slice(0, 2) });
+  const taskPath = '/tasks/' + taskId;
+  const time = (start: string, end: string) => ({
+    start: { local: date + 'T' + start }, end: { local: date + 'T' + end },
+  });
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '04:00', endTime: '04:00', activityTagId: study, fixedOccupied: false }],
+    weekdayOverrides: [],
+  });
+  await data('PATCH', '/schedule/settings', { baseVersion: (await data('GET', '/schedule')).settings.version, focusMinutes: 90 });
+  await withGoalMcp(service.home, call => call('create_day_plan', { businessDate: date, requestId: '3db9a9e2-2179-4db2-9347-9308f5842862', items: [{
+    kind: 'TASK', taskId, activityTagId: study, aiReason: '编写部署手册', timeRange: time('08:30', '09:55'),
+  }] }));
+
+  const day = '/days/' + date;
+  await service.setClock('2026-11-16T03:00:00Z');
+  const plan: DayPlanVO = await data('GET', day);
+  const item = plan.items.find(entry => entry.task?.taskId === taskId)!;
+  const itemPath = '/plan-items/' + item.planItemId;
+  const browserDay = (anchor: string) => page.goto(service.url + '/stats?period=DAY&anchor=' + anchor);
+  const kpis = () => page.locator('.stats-kpis > div').allTextContents();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await browserDay(date);
+  await page.getByText('筛选范围内尚无执行记录。').waitFor();
+  const plannedOnly = await kpis();
+
+  const query = (filter = 'ALL', dimension = 'GOAL', anchor = date) =>
+    data('GET', '/stats?' + new URLSearchParams({ period: 'DAY', anchor, dimension, filter })) as Promise<StatsVO>;
+  const measure = ({ measures: m }: StatsVO) => ({
+    actual: m.totalActualSeconds, plannedActual: m.plannedActualSeconds, unplannedActual: m.unplannedActualSeconds,
+    expected: m.plannedMinutes, delta: m.plannedDeltaSeconds, segments: m.recordedSegmentCount,
+    confirmed: m.confirmedTaskCount,
+  });
+  const plannedFacts = measure(await query());
+  const missing = await query('ALL', 'GOAL', previous);
+  await data('POST', itemPath + '/execution-segments', {
+    baseVersion: item.execution.version, timeRange: time('08:30', '10:30'),
+  });
+  const updated: DayPlanVO = await data('GET', day);
+  await data('POST', itemPath + '/execution/status', {
+    baseVersion: updated.items.find(entry => entry.planItemId === item.planItemId)!.execution.version,
+    status: 'COMPLETED',
+  });
+  const view = () => data('GET', taskPath) as Promise<TaskDetail>;
+  const readings = async () => Promise.all([query(), ...goals.map(({ goalId }) => query(goalId))]).then(views => views.map(measure));
+  const beforeConfirmation = await readings();
+  const originalTask = await view();
+  const action = async (name: string, baseVersion: number) => {
+    const path = taskPath + '/' + name;
+    const { previewBasis } = await data('POST', path + '/preview', { baseVersion });
+    await data('POST', path, { baseVersion, previewBasis });
+  };
+  await action('complete', originalTask.task.version);
+
+  await service.setClock('2026-11-16T03:01:00Z');
+  const after = await withGoalMcp(service.home, async call => {
+    const beforeChange = await call('get_task_detail', { taskId }) as TaskDetail;
+    await call('update_task_attributions', { taskId, baseVersion: beforeChange.task.version, attributions: goals.slice(2) });
+    await data('POST', day + '/unplanned-activities', {
+      name: '临时演练', activityTagId: practice, timeRange: time('10:30', '11:00'),
+    });
+    return measure(await call('get_stats', { period: 'DAY', anchor: date }) as StatsVO);
+  });
+  const afterChange = await readings();
+  const global = await query();
+  const byCategory = await query(practice, 'ACTIVITY_TAG');
+  const completedInStudy = (await query(study, 'ACTIVITY_TAG')).measures.confirmedTaskCount;
+  const completedTask = await view();
+
+  await browserDay(date);
+  await page.getByText('2 小时 30 分', { exact: true }).first().waitFor();
+  const withTime = await kpis();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+  await action('undo-completion', completedTask.task.version);
+  const afterUndo = (await readings()).map(view => view.confirmed);
+
+  const zeroDate = '2026-11-17';
+  await service.setClock('2026-11-17T03:00:00Z');
+  const zeroActivity = await data('POST', '/days/' + zeroDate + '/unplanned-activities', {
+    name: '即时停表', activityTagId: practice,
+  });
+  const timer = await data('POST', '/unplanned-activities/' + zeroActivity.unplannedActivityId + '/timer', {
+    baseVersion: zeroActivity.version,
+  });
+  await service.setClock('2026-11-17T03:00:00.500Z');
+  await data('POST', '/execution-segments/' + timer.segmentId + '/stop', { baseVersion: timer.version });
+  const zero = await query('ALL', 'GOAL', zeroDate);
+  await browserDay(zeroDate);
+  await page.getByText('0 分钟', { exact: true }).first().waitFor();
+  const recordedZero = await kpis();
+  const taskFacts = (await data('GET', '/tasks?goalIds=' + goals[2].goalId)).items as { ownActualSeconds: number }[];
+
+  const presence = (stats: StatsVO) => [measure(stats), stats.buckets.map(bucket => bucket.actualSeconds),
+    stats.trend.points.at(-1)?.actualSeconds];
+  expect(JSON.stringify({
+    plannedOnly, plannedFacts, missing: presence(missing),
+    beforeConfirmation, afterChange, mcp: after,
+    byGoal: global.breakdown.items.map(item => [item.category.ref?.name, item.actualSeconds, item.shareBasisPoints])
+      .sort(([left], [right]) => String(left).localeCompare(String(right), 'zh-CN')),
+    overlap: global.breakdown.overlapSeconds,
+    byCategory: [measure(byCategory), byCategory.trend.points.at(-1)?.actualSeconds], completedInStudy,
+    taskAccumulatedSeconds: taskFacts[0].ownActualSeconds, taskStatus: completedTask.task.status,
+    withTime, overflow, afterUndo, zero: presence(zero), recordedZero,
+  }, null, 2) + '\n').toMatchSnapshot('stats-shared-confirmed.json');
+});
+
+test('没有执行记录时，撤销唯一完成确认后仍能读到零项', async ({ page, service }) => {
+  const date = '2026-11-16';
+  await service.setClock('2026-11-16T03:00:00Z');
+  const { createTask } = await goalTestSession(page, service, date, '04:00');
+  const taskId = await createTask({ name: '确认无需计时的任务' });
+  const taskUrl = service.url + '/tasks/' + taskId;
+  const statsUrl = service.url + '/stats?period=DAY&anchor=' + date;
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  const complete = page.getByRole('button', { name: '确认任务完成', exact: true });
+  const undo = page.getByRole('button', { name: '撤销完成', exact: true });
+  const dialog = page.getByRole('dialog');
+  const readEmptyRange = async () => {
+    await page.goto(statsUrl);
+    const empty = page.getByText('所选范围本期没有正式计划或执行记录。', { exact: true });
+    await empty.waitFor();
+    const measure = page.locator('.stats-kpis > div').filter({ hasText: '确认完成任务' });
+    return {
+      empty: await empty.textContent(),
+      confirmed: await measure.locator('dd').allTextContents(),
+      chartCount: await page.locator('.stats-chart').count(),
+      overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    };
+  };
+
+  await page.goto(taskUrl);
+  await complete.click();
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  await dialog.getByRole('button', { name: '确认完成', exact: true }).click();
+  await undo.waitFor();
+  const confirmed = await readEmptyRange();
+
+  await page.goto(taskUrl);
+  await undo.click();
+  await dialog.getByRole('button', { name: '查看影响', exact: true }).click();
+  await dialog.getByRole('button', { name: '撤销完成', exact: true }).click();
+  await complete.waitFor();
+  const revoked = await readEmptyRange();
+
+  expect(JSON.stringify({ confirmed, revoked }, null, 2) + '\n').toMatchSnapshot('stats-confirmation-empty-range.json');
 });
 
 test('统计页面按目标筛选更新指标和主图，保留缺失与零值的区别', async ({ page, service }) => {

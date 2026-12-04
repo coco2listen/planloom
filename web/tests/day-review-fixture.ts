@@ -21,6 +21,15 @@ function at(date: string, time: string) {
   return time < '04:00' ? local + 86_400_000 : local;
 }
 
+function seedReviewSequence(db: DatabaseSync, taskId: number, date: string, version: number, now: number) {
+  const flexible = db.prepare("SELECT 1 FROM pragma_table_info('review_sequence') WHERE name = 'interval_days'").get();
+  const intervals = flexible ? { columns: 'interval_days', values: 'json_array(1,3,7,14,30)' }
+    : { columns: 'interval_days_1, interval_days_2, interval_days_3, interval_days_4, interval_days_5', values: '1,3,7,14,30' };
+  db.prepare(`INSERT INTO review_sequence (id, task_id, status, base_business_date, ${intervals.columns},
+    version, created_at, updated_at) VALUES (?, ?, 'ACTIVE', ?, ${intervals.values}, ?, ?, ?)`)
+    .run(taskId, taskId, date, version, now, now);
+}
+
 // 正式画板跨三个计划版本和复习切片，直接用真实约束准备定稿夹具。
 export function seedReviewBoards(database: string) {
   const db = new DatabaseSync(database);
@@ -51,7 +60,7 @@ export function seedReviewBoards(database: string) {
     }
     db.prepare(`UPDATE task SET status = 'COMPLETED', completed_at = ?, completed_business_date = '2026-11-12',
       needs_review = 1, completion_criteria = '独立讲清原理', execution_scope = '索引与 B+ 树' WHERE id = 1`).run(base);
-    db.prepare(`INSERT INTO review_sequence VALUES (1,1,'ACTIVE','2026-11-12',1,3,7,14,30,2,?,?)`).run(base, base);
+    seedReviewSequence(db, 1, '2026-11-12', 2, base);
 
     for (const [date, history, version, variant] of [
       ['2026-11-15', past, 2, 1], ['2026-11-16', current, 3, 2],
@@ -122,8 +131,7 @@ export function seedConfirmableReviewActivity(database: string) {
       needs_review=1, execution_scope=?, completion_criteria=? WHERE id=8`).run(completed,
         '运行时数据区（堆、栈、方法区）、对象分配与 TLAB、happens–before 规则',
         '不看笔记画出运行时数据区，并讲清 volatile 的可见性与有序性保证');
-    db.prepare("INSERT INTO review_sequence VALUES (8,8,'ACTIVE','2026-11-15',1,3,7,14,30,0,?,?)")
-      .run(completed, completed);
+    seedReviewSequence(db, 8, '2026-11-15', 0, completed);
     db.prepare(`UPDATE unplanned_activity SET is_review=1, review_sequence_id=8, review_round=1,
       execution_position='讲到 happens–before' WHERE id=128`).run();
     db.exec('COMMIT;');
