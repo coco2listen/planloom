@@ -56,6 +56,7 @@ interface ReviewRefVO {
 
 export interface ReviewRoundVO extends ReviewRefVO {
   sourceTaskName: string;
+  topic?: string;
   lockedScope: string;
   completionCriteria: string;
   passedAt: string | null;

@@ -6593,6 +6593,66 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/learning-completion:
+    put:
+      tags:
+      - repetition
+      operationId: recordTaskLearningCompletion
+      summary: 记录学完的内容
+      description: Save the explicitly authorized content and actual business date for a complete topic or the whole task. An equal fact is returned unchanged. Task completion, execution and review pass are separate operations.
+      x-mcp-tool: record_task_learning_completion
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordTaskLearningCompletionDTO'
+      responses:
+        '200':
+          description: An equal learning fact already exists or was attached to the existing whole-task sequence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '201':
+          description: The learning fact and review sequence were created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400': [MALFORMED_REQUEST, VALIDATION_FAILED]
+        '401': [MCP_TOKEN_INVALID]
+        '403': [REQUEST_REJECTED]
+        '404': [NOT_FOUND]
+        '409': [FIELD_LOCKED]
+        '410': [RESOURCE_DELETED]
+        '422': [FIELD_NOT_APPLICABLE]
+        '500': [INTERNAL_ERROR]
+        '503': [SERVICE_UNAVAILABLE]
   /api/tasks/{taskId}/item-collections/{collectionId}:
     put:
       tags:
@@ -10603,6 +10663,126 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/append-round:
+    post:
+      tags:
+      - repetition
+      operationId: appendReviewRound
+      summary: 追加复习轮次
+      description: Web only. Append a round to an active, paused or naturally ended sequence. A naturally ended sequence resumes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppendReviewRoundDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/review-sequences/{sequenceId}/end:
+    post:
+      tags:
+      - repetition
+      operationId: endReviewSequence
+      summary: 结束复习
+      description: Web only. End an active or paused sequence and keep its existing rounds and passes.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/SequenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionedActionDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSequenceVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          $ref: '#/components/responses/Gone'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - CHANNEL_FORBIDDEN
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '409':
+        - VERSION_CONFLICT
+        - INVALID_STATUS_TRANSITION
+        '410':
+        - RESOURCE_DELETED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/review-sequences/{sequenceId}/intervals:
     patch:
       tags:
@@ -11615,7 +11795,6 @@ components:
       schema:
         type: integer
         minimum: 1
-        maximum: 5
   responses:
     ExecutionWriteResult:
       description: Whether the exact execution command committed in this planning space.
@@ -12645,7 +12824,6 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
     DispositionDTO:
       type: object
       required:
@@ -13237,7 +13415,6 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
         dueDate:
           type: string
           format: date
@@ -13273,12 +13450,14 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
         dueDate:
           type: string
           format: date
         sourceTaskName:
           type: string
+        topic:
+          type: string
+          maxLength: 200
         lockedScope:
           type: string
         completionCriteria:
@@ -14775,6 +14954,8 @@ components:
       - PAUSE
       - RESUME
       - ADJUST_INTERVALS
+      - APPEND_ROUND
+      - END
       description: Executed by repetition operations (ticket 50).
     TaskExecutionEntryKind:
       type: string
@@ -16741,10 +16922,9 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
         intervalDays:
           type: integer
-          minimum: 1
+          minimum: 0
         dueDate:
           type:
           - string
@@ -16767,9 +16947,50 @@ components:
           - string
           - 'null'
           format: date-time
+    RecordTaskLearningCompletionDTO:
+      type: object
+      additionalProperties: false
+      required: [businessDate, content]
+      properties:
+        businessDate:
+          type: string
+          format: date
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          pattern: '\S'
+    LearningCompletionVO:
+      type: object
+      required: [content]
+      properties:
+        topic:
+          type: string
+          maxLength: 200
+        content:
+          type: string
+          maxLength: 4000
+    AppendReviewRoundDTO:
+      type: object
+      additionalProperties: false
+      required: [baseVersion, days]
+      properties:
+        baseVersion:
+          type: integer
+          format: int64
+          minimum: 0
+        days:
+          type: integer
+          minimum: 0
+          maximum: 2147483647
     ReviewSequenceVO:
       type: object
-      description: Read-only review sequence for task-detail; derived values follow 06. Ticket 50 reuses and may extend it for its actions.
+      description: Review sequence for the whole task or a completed topic. The first interval is relative to the actual learning date or the legacy task completion date. Later rounds follow the last actual pass.
       required:
       - reviewSequenceId
       - version
@@ -16792,12 +17013,13 @@ components:
         baseBusinessDate:
           type: string
           format: date
+        learningCompletion:
+          $ref: '#/components/schemas/LearningCompletionVO'
         rounds:
           type: array
           items:
             $ref: '#/components/schemas/ReviewRoundStateVO'
           minItems: 5
-          maxItems: 5
         voidedAt:
           type:
           - string
@@ -16907,7 +17129,6 @@ components:
           - integer
           - 'null'
           minimum: 1
-          maximum: 5
         reviewPassConfirmedAt:
           type:
           - string
@@ -20044,7 +20265,6 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
         dueDate:
           type: string
           format: date
@@ -20055,9 +20275,12 @@ components:
           minimum: 1
         intervalDays:
           type: integer
-          minimum: 1
+          minimum: 0
         reviewSchedulable:
           $ref: '#/components/schemas/SchedulabilityVO'
+        topic:
+          type: string
+          maxLength: 200
         lockedScope:
           type:
           - string
@@ -20133,10 +20356,9 @@ components:
         round:
           type: integer
           minimum: 1
-          maximum: 5
         days:
           type: integer
-          minimum: 1
+          minimum: 0
     UpdateReviewIntervalsDTO:
       type: object
       description: Only rounds without a valid pass.
@@ -21018,7 +21240,6 @@ components:
         roundNo:
           type: integer
           minimum: 1
-          maximum: 5
         completionBusinessDate:
           type: string
           format: date

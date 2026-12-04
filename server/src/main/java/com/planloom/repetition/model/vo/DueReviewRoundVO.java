@@ -13,6 +13,6 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  * @since 2026-11-21
  */
 public record DueReviewRoundVO(String reviewSequenceId, PreviewRefVO task, int round, LocalDate dueDate,
-    @JsonInclude(ALWAYS) Long overdueDays, int intervalDays, SchedulabilityVO reviewSchedulable,
+    @JsonInclude(ALWAYS) Long overdueDays, int intervalDays, SchedulabilityVO reviewSchedulable, String topic,
     @JsonInclude(ALWAYS) String lockedScope, @JsonInclude(ALWAYS) String completionCriteria) {
 }

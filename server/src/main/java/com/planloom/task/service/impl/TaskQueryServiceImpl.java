@@ -390,14 +390,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
             if (task.deletedAt() != null) {
                 PreviewRefVO removed =
                     new PreviewRefVO(RefTargetType.TASK, Long.toString(task.id()), task.name(), true);
-                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(),
-                    new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of()));
+                SchedulabilityVO deleted = new SchedulabilityVO(SchedulabilityStatus.NOT_PARTICIPATING, List.of());
+                return new ReviewTaskFacts(removed, task.executionScope(), task.completionCriteria(), deleted, deleted);
             }
             HierarchyRow hierarchy = facts.hierarchy().get(task.id());
             List<NotSchedulableReason> blockers = new ArrayList<>();
-            if (task.status() != TaskStatus.COMPLETED) {
-                blockers.add(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
-            }
             if (hierarchy.blockedAncestor()) {
                 blockers.add(NotSchedulableReason.ANCESTOR_PAUSED_OR_CANCELLED);
             }
@@ -406,11 +403,21 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 && attributions.stream().noneMatch(link -> isReviewPath(link, facts.references()))) {
                 blockers.add(NotSchedulableReason.NO_ACTIVE_ATTRIBUTION_PATH);
             }
-            SchedulabilityVO schedulability = new SchedulabilityVO(blockers.isEmpty()
-                ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
+            List<NotSchedulableReason> legacyBlockers = new ArrayList<>(blockers);
+            if (task.status() != TaskStatus.COMPLETED) {
+                legacyBlockers.addFirst(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
+            if (task.status() == TaskStatus.CANCELLED || task.status() == TaskStatus.PAUSED) {
+                blockers.addFirst(NotSchedulableReason.REVIEW_NOT_SCHEDULABLE);
+            }
             return new ReviewTaskFacts(ref(RefTargetType.TASK, task.id(), task.name()), task.executionScope(),
-                task.completionCriteria(), schedulability);
+                task.completionCriteria(), reviewSchedulability(legacyBlockers), reviewSchedulability(blockers));
         }));
+    }
+
+    private static SchedulabilityVO reviewSchedulability(List<NotSchedulableReason> blockers) {
+        return new SchedulabilityVO(blockers.isEmpty()
+            ? SchedulabilityStatus.REVIEW_SCHEDULABLE : SchedulabilityStatus.NOT_SCHEDULABLE, blockers);
     }
 
     private static boolean isReviewPath(TaskGoalLink link, References refs) {

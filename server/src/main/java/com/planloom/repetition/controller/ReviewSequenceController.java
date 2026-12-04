@@ -5,23 +5,31 @@ import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
+import com.planloom.config.McpTool;
+import com.planloom.config.SecurityConfig;
+import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewSequenceService;
+import com.planloom.repetition.service.ReviewSequenceService.LearningRecord;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import static com.planloom.common.web.RecordIds.recordId;
 
 /**
  * 提供 Web 复习序列维护入口。
@@ -37,6 +45,26 @@ public class ReviewSequenceController {
     private static final Pattern ID = Pattern.compile("[0-9]{1,19}");
 
     private final ReviewSequenceService sequences;
+
+    /**
+     * 保存用户明确提供的实际学习事实。
+     *
+     * @param taskId 原任务标识
+     * @param input 学习内容、实际业务日期及可选主题
+     * @param request 当前渠道
+     * @return 关联的复习序列
+     */
+    @McpTool("record_task_learning_completion")
+    @Operation(summary = "记录学完的内容")
+    @PutMapping("/tasks/{taskId}/learning-completion")
+    public ResponseEntity<Result<ReviewSequenceVO>> recordTaskLearningCompletion(
+        @PathVariable String taskId, @Valid @RequestBody RecordTaskLearningCompletionDTO input,
+        HttpServletRequest request) {
+
+        LearningRecord saved = sequences.recordLearning(recordId(taskId), input, SecurityConfig.isMcp(request));
+        return ResponseEntity.status(saved.created() ? HttpStatus.CREATED : HttpStatus.OK)
+            .body(Result.success(saved.sequence()));
+    }
 
     /**
      * 暂停进行中的复习序列。

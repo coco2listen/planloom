@@ -13,7 +13,8 @@ export function ReviewRoundDetails({ review, zone, action }: { review: ReviewRou
     <details className="day-plan-review-scope">
       <summary>复习范围与完成标准 <ChevronDown size={16} aria-hidden /></summary>
       <dl className="day-review-requirements">
-        <dt>锁定范围（原任务「{review.sourceTaskName}」）</dt>
+        <dt>{review.topic ? `主题「${review.topic}」（原任务「${review.sourceTaskName}」）`
+          : `锁定范围（原任务「${review.sourceTaskName}」）`}</dt>
         <dd>{review.lockedScope || '未填写'}</dd>
         <dt>完成标准</dt><dd>{review.completionCriteria || '未填写'}</dd>
       </dl>

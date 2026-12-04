@@ -942,8 +942,8 @@ public class DayPlanServiceImpl implements DayPlanService {
                 ReviewTaskFacts source = facts.task();
                 ReviewRefVO ref = facts.reference();
                 views.put(key, new ReviewRoundVO(ref.reviewSequenceId(), ref.round(), ref.dueDate(),
-                    source.task().name(), Objects.requireNonNullElse(source.lockedScope(), ""),
-                    Objects.requireNonNullElse(source.completionCriteria(), ""), facts.state().passConfirmedAt(),
+                    source.task().name(), facts.topic(), Objects.requireNonNullElse(facts.scope(), ""),
+                    Objects.requireNonNullElse(facts.completionCriteria(), ""), facts.state().passConfirmedAt(),
                     group));
             }
         });

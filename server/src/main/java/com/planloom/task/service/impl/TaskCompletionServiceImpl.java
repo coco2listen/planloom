@@ -184,11 +184,12 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         List<Descendant> facts = tasks.subtree(task.id()).stream()
             .filter(row -> row.id() != task.id() && row.canComplete())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
-        List<Integer> intervals = task.needsReview() ? repetition.currentIntervals() : List.of();
+        List<Integer> intervals = task.needsReview() && !repetition.hasWholeLearningCompletion(task.id())
+            ? repetition.currentIntervals() : List.of();
         String basis = audit.previewBasis(COMPLETE, List.of(task.id(), task.version(), facts, today, intervals));
         TaskCompletionPreviewVO preview = new TaskCompletionPreviewVO(basis, ref(task.id(), task.name()),
             task.completionCriteria(), facts.stream().map(Descendant::task).toList(),
-            TaskField.lockedAt(TaskStatus.COMPLETED), today, task.needsReview(),
+            TaskField.lockedAt(TaskStatus.COMPLETED), today, !intervals.isEmpty(),
             intervals.isEmpty() ? null : today.plusDays(intervals.getFirst()));
         return new Completion(task, intervals, preview);
     }
@@ -199,7 +200,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         days.fix(today);
         changeStatus(task, TaskStatus.COMPLETED, now, today, now, operation);
         Long sequenceId =
-            task.needsReview() ? repetition.open(task.id(), operation, today, now, plan.intervals()) : null;
+            plan.intervals().isEmpty() ? null : repetition.open(task.id(), operation, today, now, plan.intervals());
         if (sequenceId != null) {
             audit.revision(operation, TASK, task.id(), task.version() + 1, SEQUENCE, null, sequenceId);
         }
@@ -210,7 +211,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     private Undo prepareUndo(Task task, LocalDate today) {
         ReviewSequenceVO sequence = repetition.sequences(task.id(), today, false).stream()
-            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED).findFirst().orElse(null);
+            .filter(row -> row.status() != ReviewSequenceStatus.VOIDED && row.learningCompletion() == null).findFirst().orElse(null);
         List<Descendant> successors = tasks.related(task.id(), false).stream().filter(row -> !row.predecessor())
             .map(row -> new Descendant(ref(row.id(), row.name()), row.status())).toList();
         List<TaskEvidence> evidence = outcomeEvidence.supportedByTask(task.id());

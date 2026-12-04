@@ -1,6 +1,8 @@
 package com.planloom.repetition.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.audit.service.AuditService;
 import com.planloom.audit.service.WriteReceipt;
@@ -14,6 +16,7 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
 import com.planloom.repetition.model.converter.ReviewSequenceConverter;
+import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
 import com.planloom.repetition.model.dto.ReviewIntervalDTO;
 import com.planloom.repetition.model.dto.UpdateReviewIntervalsDTO;
 import com.planloom.repetition.model.entity.ReviewPass;
@@ -22,6 +25,10 @@ import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.repetition.service.ReviewSequenceService;
 import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.mapper.TaskMapper;
+import com.planloom.task.model.entity.Task;
+import com.planloom.task.model.enums.TaskStatus;
+import com.planloom.task.service.TaskCompletionParticipant;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -56,6 +63,68 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
     private final AuditService audit;
     private final BusinessDayService days;
     private final Clock clock;
+    private final TaskMapper tasks;
+    private final TaskCompletionParticipant completion;
+    private final IdentifierGenerator ids;
+
+    @Override
+    public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request, boolean mcp) {
+        Task task = tasks.selectActiveById(taskId);
+        if (task == null) {
+            if (tasks.wasDeleted(taskId)) {
+                throw new BusinessException(HttpStatus.GONE, ProblemCode.RESOURCE_DELETED, "任务已删除");
+            }
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "任务不存在");
+        }
+        Instant now = clock.instant();
+        LocalDate today = days.currentDate(now);
+        if (request.businessDate().isAfter(today) || task.status() == TaskStatus.CANCELLED) {
+            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
+                "已取消任务或未来业务日不能记录学习完成");
+        }
+        String topic = request.topic() == null ? null : request.topic().strip();
+        QueryWrapper<ReviewSequence> scope = Wrappers.<ReviewSequence>query().eq("task_id", taskId);
+        if (topic == null) {
+            scope.isNull("learning_topic");
+        } else {
+            scope.eq("learning_topic", topic);
+        }
+        ReviewSequence existing = sequences.selectOne(scope.ne("status", ReviewSequenceStatus.VOIDED.name())
+            .orderByDesc("learning_content IS NOT NULL", "created_at", "id").last("LIMIT 1"));
+        List<ReviewPass> facts = existing == null ? List.of() : validPasses(existing.id());
+        if (existing != null && existing.learningContent() != null) {
+            if (!existing.learningContent().equals(request.content())
+                || !existing.baseBusinessDate().equals(request.businessDate())) {
+                throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.FIELD_LOCKED, "该学习范围已有完成记录",
+                    problem -> problem.setLockedFields(List.of(new FieldError("learningCompletion", "该范围已保留学习史"))));
+            }
+            return new LearningRecord(ReviewSequenceConverter.view(existing, today, facts, !mcp), false);
+        }
+        if (facts.stream().anyMatch(pass ->
+            LocalDate.parse(pass.getCompletionBusinessDate()).isBefore(request.businessDate()))) {
+            throw BusinessException.legacyUnprocessableContent(ProblemCode.FIELD_NOT_APPLICABLE,
+                "学习完成日期晚于已有复习完成日期");
+        }
+        boolean created = existing == null;
+        long operation = audit.operation("recordTaskLearningCompletion", mcp, now);
+        long id = created ? ids.nextId(taskId).longValue() : existing.id();
+        long version = created ? 0 : existing.version() + 1;
+        if (created) {
+            sequences.insert(new ReviewSequence(id, taskId, ReviewSequenceStatus.ACTIVE, request.businessDate(),
+                ReviewSequence.encodeIntervals(completion.currentIntervals()), topic, request.content(), false,
+                version, now.toEpochMilli(), now.toEpochMilli()));
+        } else {
+            sequences.update(update(id, version, now).set("base_business_date", request.businessDate().toString())
+                .set("learning_content", request.content()));
+        }
+        audit.revision(operation, SEQUENCE, id, version, "baseBusinessDate",
+            created ? null : existing.baseBusinessDate(), request.businessDate());
+        if (topic != null) {
+            audit.revision(operation, SEQUENCE, id, version, "learningTopic", null, topic);
+        }
+        audit.revision(operation, SEQUENCE, id, version, "learningContent", null, request.content());
+        return new LearningRecord(ReviewSequenceConverter.view(requireSequence(id), today, facts, !mcp), created);
+    }
 
     @Override
     public ReviewSequenceVO pause(long id, String key, VersionedActionDTO request) {
@@ -76,8 +145,8 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
         WriteReceipt receipt = new WriteReceipt(audit, key, UPDATE, false, request, id);
         return receipt.write(saved -> sequenceView(saved.resourceId(), today), () -> {
             ReviewSequence row = requireSequence(id);
-            List<Integer> previous = List.of(row.intervalDays1(), row.intervalDays2(), row.intervalDays3(),
-                row.intervalDays4(), row.intervalDays5());
+            List<Integer> previous = row.intervals();
+            validateRoundNumbers(request, previous.size());
             if (row.version() != request.baseVersion()) {
                 List<VersionConflictField> conflicts = new ArrayList<>();
                 for (ReviewIntervalDTO interval : request.intervals()) {
@@ -115,19 +184,26 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
             long operation = receipt.operation(now);
             if (!changes.isEmpty()) {
                 long version = row.version() + 1;
-                UpdateWrapper<ReviewSequence> update = update(id, version, now);
+                List<Integer> updated = new ArrayList<>(previous);
                 for (ReviewIntervalDTO change : changes) {
                     int round = change.round();
-                    update.set("interval_days_" + round, change.days());
+                    updated.set(round - 1, change.days());
                     audit.revision(operation, SEQUENCE, id, version, intervalField(round),
                         previous.get(round - 1), change.days());
                 }
-                sequences.update(update);
+                sequences.update(update(id, version, now).set("interval_days", ReviewSequence.encodeIntervals(updated)));
             }
             ReviewSequence saved = changes.isEmpty() ? row : requireSequence(id);
             return receipt.saveAndRead(HttpStatus.OK.value(), SEQUENCE, id, operation, now,
                 () -> ReviewSequenceConverter.view(saved, today, facts, true));
         }).body();
+    }
+
+    private static void validateRoundNumbers(UpdateReviewIntervalsDTO request, int lastRound) {
+        if (request.intervals().stream().anyMatch(interval -> interval.round() > lastRound)) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, ProblemCode.VALIDATION_FAILED, "复习轮次不存在",
+                problem -> problem.setFieldErrors(List.of(new FieldError("intervals", "只能调整序列已有轮次"))));
+        }
     }
 
     private ReviewSequenceVO transition(long id, String key, VersionedActionDTO request, String action,

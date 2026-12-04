@@ -2,20 +2,30 @@ package com.planloom.repetition.model.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import java.time.LocalDate;
+import java.util.List;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 基于一次任务完成确认的复习序列与五轮间隔。
+ * 一个学完的任务或主题及其复习间隔。
  *
  * @author silas
  * @since 2026-11-20
  */
 public record ReviewSequence(
     @TableId(type = IdType.INPUT) long id, long taskId, ReviewSequenceStatus status, LocalDate baseBusinessDate,
-    @TableField("interval_days_1") int intervalDays1, @TableField("interval_days_2") int intervalDays2,
-    @TableField("interval_days_3") int intervalDays3, @TableField("interval_days_4") int intervalDays4,
-    @TableField("interval_days_5") int intervalDays5,
+    String intervalDays, String learningTopic, String learningContent, boolean manuallyEnded,
     long version, long createdAt, long updatedAt) {
+
+    /** 按轮次读取已保存的间隔。 */
+    public List<Integer> intervals() {
+        return JsonMapper.shared().readValue(intervalDays, new TypeReference<List<Integer>>() {});
+    }
+
+    /** 将已校验的间隔序列编码为数据库数组。 */
+    public static String encodeIntervals(List<Integer> intervals) {
+        return JsonMapper.shared().writeValueAsString(intervals);
+    }
 }

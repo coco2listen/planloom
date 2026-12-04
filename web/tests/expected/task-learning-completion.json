@@ -1,0 +1,50 @@
+{
+  "incomplete": [
+    400,
+    "MALFORMED_REQUEST"
+  ],
+  "future": [
+    422,
+    "FIELD_NOT_APPLICABLE"
+  ],
+  "before": 0,
+  "written": "APPLIED",
+  "sameSequence": true,
+  "task": [
+    "TODO",
+    false,
+    null
+  ],
+  "readBack": [
+    [
+      "2026-11-16",
+      {
+        "topic": "持久化",
+        "content": "学完 RDB 与 AOF，能解释恢复流程。"
+      }
+    ]
+  ],
+  "monday": 0,
+  "tuesday": [
+    [
+      true,
+      "持久化",
+      "学完 RDB 与 AOF，能解释恢复流程。",
+      1,
+      "2026-11-17",
+      "REVIEW_SCHEDULABLE"
+    ]
+  ],
+  "passDates": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "webRead": [
+    "持久化",
+    "学完 RDB 与 AOF，能解释恢复流程。"
+  ],
+  "overflow": 0
+}

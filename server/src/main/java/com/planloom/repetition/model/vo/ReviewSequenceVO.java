@@ -15,5 +15,5 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  */
 public record ReviewSequenceVO(
     String reviewSequenceId, long version, ReviewSequenceStatus status, LocalDate baseBusinessDate,
-    List<ReviewRoundStateVO> rounds, @JsonInclude(ALWAYS) Instant voidedAt, List<String> allowedActions) {
+    LearningCompletionVO learningCompletion, List<ReviewRoundStateVO> rounds, @JsonInclude(ALWAYS) Instant voidedAt, List<String> allowedActions) {
 }

@@ -40,8 +40,9 @@ export function TaskReviewPanel({ review, taskName, refresh }: {
     return () => cancelAnimationFrame(frame);
   }, [hash]);
   if (!review.needsReview && !review.sequences.length) return null;
-  const activeRound = review.sequences.find(sequence => sequence.status === 'ACTIVE')
-    ?.rounds.find(round => !round.passBusinessDate);
+  const activeRound = review.sequences.filter(sequence => sequence.status === 'ACTIVE')
+    .flatMap(sequence => sequence.rounds.filter(round => !round.passBusinessDate && round.dueDate))
+    .sort((left, right) => (left.dueDate ?? '').localeCompare(right.dueDate ?? ''))[0];
   return <details ref={disclosure} className="panel task-detail-section task-detail-collapse task-review-panel">
     <summary ref={heading}>
       <span>复习</span>
@@ -110,8 +111,9 @@ function SequenceCard({ sequence, taskName, refresh }: {
 
   return <section className="task-review-sequence">
     <div className="task-review-sequence-head">
-      <h3>复习序列</h3>
-      <p className="muted">{shortDate(sequence.baseBusinessDate)}开始 · {statuses[sequence.status]}</p>
+      <h3>{sequence.learningCompletion?.topic ?? (sequence.learningCompletion ? '整项学习' : '复习序列')}</h3>
+      <p className="muted">{shortDate(sequence.baseBusinessDate)}{sequence.learningCompletion ? '学完' : '开始'} · {statuses[sequence.status]}</p>
+      {sequence.learningCompletion && <p>{sequence.learningCompletion.content}</p>}
     </div>
     <ol>{sequence.rounds.map(round => <li key={round.round}
       id={reviewRoundAnchor({ reviewSequenceId: sequence.reviewSequenceId, round: round.round })} tabIndex={-1}>
