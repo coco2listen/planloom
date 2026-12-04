@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { z } from "zod/v4";
 
-const localConfig = z.object({ port: z.int().min(1).max(65535) });
+const localConfig = z.object({ port: z.int().min(1).max(65535), workspace: z.string().nullish() });
 
 const problemSchema = z.looseObject({
   type: z.url(),
@@ -83,9 +83,11 @@ async function connection() {
   }
 
   let port: number;
+  let workspace: string | undefined | null;
   try {
-    const config = JSON.parse(await readFile(join(home, "config.json"), "utf8"));
-    port = localConfig.parse(config).port;
+    const config = localConfig.parse(JSON.parse(await readFile(join(home, "config.json"), "utf8")));
+    port = config.port;
+    workspace = config.workspace;
   } catch (error) {
     if (override !== undefined || errorCode(error) !== "ENOENT") {
       throw configurationError("无法读取有效的 Planloom config.json。");
@@ -105,7 +107,7 @@ async function connection() {
   if (!/^[\w-]+$/.test(token)) {
     throw configurationError("Planloom MCP 令牌文件无效。");
   }
-  return { origin: `http://127.0.0.1:${port}`, token };
+  return { origin: `http://127.0.0.1:${port}`, token, workspace: workspace ?? null };
 }
 
 export type PlanloomRequest<Schemas extends Readonly<Record<number, z.ZodType>>> = {
@@ -188,14 +190,16 @@ export async function requestPlanloom<Schemas extends Readonly<Record<number, z.
     request.signal?.throwIfAborted();
     const current = await connection();
     if (!sameConnection(target, current)) throw error;
-    return sendPlanloom(request, body, target);
+    const result = await sendPlanloom(request, body, target);
+    if (!sameConnection(target, await connection())) throw error;
+    return result;
   }
 }
 
 type Connection = Awaited<ReturnType<typeof connection>>;
 
 function sameConnection(first: Connection, second: Connection) {
-  return first.origin === second.origin && first.token === second.token;
+  return first.origin === second.origin && first.token === second.token && first.workspace === second.workspace;
 }
 
 export type WriteReadBack = (read: typeof requestPlanloom) => Promise<{
@@ -253,7 +257,8 @@ export async function requestPlanloomWrite<Schemas extends Readonly<Record<numbe
           const read: typeof requestPlanloom = query => sendPlanloom({
             ...query, method: "GET", signal: request.signal,
           }, undefined, initial);
-          seen = await readBack(read);
+          const candidate = await readBack(read);
+          if (sameConnection(initial, await connection())) seen = candidate;
         }
       } catch {
         // 无法读回时保留原错误及写入结果待核实。
