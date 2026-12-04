@@ -60,6 +60,7 @@ test('日计划及复盘的计划内外备注按字段裁决，并允许用空�
   const work = (await data('GET', '/activity-tags')).items.find((item: { builtinCode: string }) => item.builtinCode === 'WORK')
   const task = await createTask({ name: '计划内记录', activityTagId: work.activityTagId })
   await data('PUT', '/schedule/template', { baseSlots: [{ startTime: '09:00', endTime: '12:00', activityTagId: work.activityTagId, fixedOccupied: false }], weekdayOverrides: [] })
+  await data('PATCH', '/schedule/settings', { baseVersion: 0, focusMinutes: 60 })
   await data('POST', day + '/plan', {
     items: [{ kind: 'TASK', taskId: task, activityTagId: work.activityTagId, aiReason: null,
       timeRange: { start: { local: date + 'T09:00' }, end: { local: date + 'T10:00' } } }],

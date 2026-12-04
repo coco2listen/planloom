@@ -70,10 +70,10 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 
 ### 验证备注迁移
 
-发布验证用仅含 V1–V23 迁移的旧包启动隔离工作区，写入存量任务和执行备注，再用本轮候选包启动，读回旧数据并写入新备注。该测试先核对旧包的备注接口返回 404。缺少旧包路径时显式跳过升级测试。
+发布验证用包含 V1–V25 迁移的旧包启动隔离工作区，写入存量任务和执行备注，再用本轮候选包启动，读回旧数据并写入新备注。该测试先核对旧包的备注接口返回 404。缺少旧包路径时显式跳过升级测试。
 
 ```bash
-PLANLOOM_TEST_PRE_NOTES_JAR=/absolute/path/to/planloom-v23.jar \
+PLANLOOM_TEST_PRE_NOTES_JAR=/absolute/path/to/planloom-v25.jar \
 PLANLOOM_TEST_JAR=/absolute/path/to/planloom-candidate.jar \
   npm run test:e2e -w web -- planning-notes.spec.ts -g 备注迁移 --workers=1 --update-snapshots=none
 ```

@@ -72,7 +72,7 @@ export interface SchedulingConflictVO {
   capacity?: { scheduledMinutes: number; allocatableMinutes: number | null; scheduleNotConfigured: boolean };
   dependency?: { taskId: string; taskName: string; predecessorCancelled: boolean };
   occupation?: { activityTag: ActivityTagRefVO; timeRange: TimeRange };
-  missingBreak?: { gapMinutes: number; requiredMinutes: number };
+  missingBreak?: { gapMinutes: number; requiredMinutes: number; focusLimitMinutes?: number; delayedRestUnavailable?: boolean };
   notSchedulable?: {
     taskId: string;
     reason: 'TASK_PAUSED' | 'TASK_CANCELLED' | 'TASK_COMPLETED' | 'ANCESTOR_PAUSED_OR_CANCELLED'
@@ -86,6 +86,8 @@ type PlanItemAction = 'EDIT_TIME_RANGE' | 'DELETE' | 'START_TIMER' | 'STOP_TIMER
   | 'CONFIRM_REVIEW_PASS' | 'UNDO_REVIEW_PASS';
 
 interface PlanItemSummaryVO {
+  workIntent?: 'OUTCOME' | 'PARTICIPATION';
+  delayedRest?: { delayMinutes: number; restMinutes: number };
   planItemId: string;
   kind: PlanItemKind;
   title: string;

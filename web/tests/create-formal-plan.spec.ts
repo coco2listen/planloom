@@ -187,3 +187,416 @@ test('MCP 保存下一业务日正式首版，Web 和历史读回且原请求可
     }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-readback.json')
   })
 })
+
+test('三十和二十分钟的工作共用一次专注周期', async ({ page, service }) => {
+  const { createTask, data } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'STUDY')!.activityTagId
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: '10:30', activityTagId, fixedOccupied: false }],
+    weekdayOverrides: [],
+  })
+  const businessDate = '2026-11-17'
+  const place = async (name: string, start: string, end: string) => ({
+    kind: 'TASK', activityTagId, aiReason: null, taskId: await createTask({ name, activityTagId }),
+    timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } },
+  })
+  const items = [await place('阅读材料', '09:00', '09:30'), await place('整理要点', '09:30', '09:50'),
+    await place('练习回忆', '10:00', '10:20')]
+  await withGoalMcpClient(service.home, async client => {
+    const create = async (scheduled: typeof items) => {
+      const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
+        arguments: { businessDate, requestId: randomUUID(), items: scheduled } })
+      return { outcome: result?.outcome, code: result?.code,
+        conflicts: (result?.schedulingConflicts as { type: string }[] | undefined)?.map(row => row.type) }
+    }
+    const noBreak = await create([...items.slice(0, 2), { ...items[2], timeRange: {
+      start: { local: businessDate + 'T09:50' }, end: { local: businessDate + 'T10:10' },
+    } }])
+    const saved = await create(items)
+    const day: DayPlanVO = await data('GET', '/days/' + businessDate)
+    expect(JSON.stringify({ noBreak, saved, items: day.items.map(item => [item.title, item.plannedMinutes]) }, null, 2)
+      + '\n').toMatchSnapshot('create-formal-plan-focus-cycle.json')
+  })
+})
+
+test('工作做满周期后不能把固定活动算作休息', async ({ page, service }) => {
+  const { createTask, data } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const meal = tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId
+  const businessDate = '2026-11-17'
+  const taskId = await createTask({ name: '核对会议材料', activityTagId })
+  const place = (date: string, start: string, end: string) => ({ kind: 'TASK', taskId, activityTagId, aiReason: null,
+    timeRange: { start: { local: date + 'T' + start }, end: { local: date + 'T' + end } },
+  })
+  const schedule = (fixedEnd: string) => data('PUT', '/schedule/template', {
+    baseSlots: [
+      { startTime: '09:00', endTime: '09:50', activityTagId, fixedOccupied: false },
+      { startTime: '09:50', endTime: fixedEnd, activityTagId: meal, fixedOccupied: true },
+      { startTime: fixedEnd, endTime: '11:00', activityTagId, fixedOccupied: false },
+    ],
+    weekdayOverrides: [],
+  })
+  await schedule('10:00')
+  await withGoalMcpClient(service.home, async client => {
+    const submit = async (date: string, items: ReturnType<typeof place>[]) => {
+      const result = await client.callTool({ name: 'create_day_plan',
+        arguments: { businessDate: date, requestId: randomUUID(), items } })
+      const conflicts = result.structuredContent?.schedulingConflicts as DayPlanVO['items'][number]['schedulingConflicts']
+      return { outcome: result.structuredContent?.outcome, code: result.structuredContent?.code,
+        conflicts: conflicts?.map(({ anchorAt, type, missingBreak }) => [anchorAt, type, missingBreak]) }
+    }
+    const cycle = (date: string) => [place(date, '09:00', '09:30'), place(date, '09:30', '09:50')]
+    const fixedGap = await submit(businessDate, [...cycle(businessDate), place(businessDate, '10:00', '10:20')])
+    await service.setClock('2026-11-17T19:10:00Z')
+    const { settings }: SchedulePageVO = await data('GET', '/schedule')
+    await data('PATCH', '/schedule/settings', { baseVersion: settings.version, requireOnTimeRest: true })
+    const terminal = await submit('2026-11-18', cycle('2026-11-18'))
+    expect(JSON.stringify({ fixedGap, terminal }, null, 2) + '\n')
+      .toMatchSnapshot('create-formal-plan-occupied-rest.json')
+  })
+})
+
+test('一次延后的休息占用确定的时段，受准点休息与固定安排约束', async ({ page, service }) => {
+  const { createTask, data } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const meal = tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId
+  const schedule = async (fixedStart: string) => data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: fixedStart, activityTagId, fixedOccupied: false },
+      { startTime: fixedStart, endTime: '11:00', activityTagId: meal, fixedOccupied: true }],
+    weekdayOverrides: [],
+  })
+  await schedule('10:15')
+  const taskId = await createTask({ name: '连续面试', activityTagId })
+  const businessDate = '2026-11-17'
+  const dayPath = '/days/' + businessDate
+  const range = (start: string, end: string) => ({
+    start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
+  })
+  const item = { kind: 'TASK', taskId, activityTagId, workIntent: 'OUTCOME', aiReason: null,
+    timeRange: range('09:00', '10:10') }
+  await withGoalMcpClient(service.home, async client => {
+    const write = async (confirmed: boolean, timeRange = item.timeRange) => {
+      const confirmedDelayedRest = { delayMinutes: 20, restMinutes: 10 }
+      const { structuredContent: response } = await client.callTool({ name: 'create_day_plan',
+        arguments: { businessDate, requestId: randomUUID(), items: [{ ...item, ...(confirmed ? { confirmedDelayedRest } : {}), timeRange }] } })
+      const result = response as { code?: string; outcome?: string; schedulingConflicts?: DayPlanVO['items'][number]['schedulingConflicts'] }
+      return { outcome: result?.outcome, code: result?.code,
+        conflicts: result?.schedulingConflicts?.map(row => [row.type, row.missingBreak]) }
+    }
+    const unconfirmed = await write(false)
+    const restOccupied = await write(true)
+    const workOccupied = await write(true, range('09:10', '10:20'))
+    await schedule('10:20')
+    await page.goto(service.url + '/schedule')
+    const preferences = page.getByRole('dialog', { name: '时长与偏好' })
+    const onTime = preferences.getByRole('switch', { name: '必须准点休息' })
+    const setOnTime = async () => {
+      await page.getByRole('button', { name: '时长与偏好' }).click()
+      await onTime.click()
+      await preferences.getByRole('button', { name: '保存', exact: true }).click()
+      await preferences.waitFor({ state: 'hidden' })
+    }
+    await setOnTime()
+    const onTimePreference = async () => {
+      const result = await client.callTool({ name: 'get_effective_schedule',
+        arguments: { from: businessDate, to: businessDate } })
+      return result.structuredContent?.requireOnTimeRest ?? false
+    }
+    const strictPreference = await onTimePreference()
+    const strict = await write(true)
+    await setOnTime()
+    const setFocus = async (focusMinutes: number) => {
+      const { settings }: SchedulePageVO = await data('GET', '/schedule')
+      await data('PATCH', '/schedule/settings', { baseVersion: settings.version, focusMinutes })
+    }
+    await setFocus(55)
+    const changedPreference = await write(true)
+    await setFocus(50)
+    const saved = await write(true)
+    const relaxedPreference = await onTimePreference()
+    const current: DayPlanVO = await data('GET', dayPath)
+    const versions: PlanVersionPageVO = await data('GET', dayPath + '/plan-versions')
+    await page.goto(service.url + '/day/' + businessDate)
+    await page.getByRole('button', { name: '版本历史', exact: true }).click()
+    const history = page.getByRole('region', { name: '版本历史', exact: true })
+    await history.getByText('查看完整计划（1 项）', { exact: true }).click()
+    const visibleRest = await history.getByText(/休息晚 20 分钟/).innerText()
+    const planItemId = current.items[0].planItemId
+    const move = async (timeRange: ReturnType<typeof range>) => {
+      const { structuredContent: result } = await client.callTool({ name: 'apply_plan_item_change', arguments: {
+        businessDate, requestId: randomUUID(), change: { kind: 'MOVE', planItemId, timeRange },
+      } })
+      return [result?.outcome ?? result?.code, (result?.data as { versionNo?: number })?.versionNo ?? null]
+    }
+    const withoutNewConfirmation = await move(range('09:05', '10:15'))
+    const shortened = await move(range('09:00', '09:50'))
+    const moved: DayPlanVO = await data('GET', dayPath)
+    const movedHistory: PlanVersionPageVO = await data('GET', dayPath + '/plan-versions')
+    const project = (row: DayPlanVO['items'][number] | PlanVersionPageVO['items'][number]['items'][number]) =>
+      [row.title, row.workIntent, row.delayedRest]
+    expect(JSON.stringify({ unconfirmed, restOccupied, workOccupied, strictPreference, strict, changedPreference, saved, relaxedPreference,
+      current: current.items.map(project), history: versions.items[0]?.items.map(project),
+      reportedFreeSlots: current.freeSlots.filter(slot => slot.activityTag?.activityTagId === activityTagId)
+        .map(slot => [slot.startAt, slot.endAt]), visibleRest,
+      moved: { withoutNewConfirmation, shortened, sameItem: moved.items[0].planItemId === planItemId,
+        restByVersion: movedHistory.items.map(version => [version.versionNo, version.items[0].delayedRest ?? null]) },
+      horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-delayed-rest.json')
+  })
+})
+
+test('MCP 省略投入方式仍需明确确认长安排的休息', async ({ page, service }) => {
+  const { createTask, data } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const businessDate = '2026-11-17'
+  const dayPath = '/days/' + businessDate
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: '15:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  })
+  const range = (start: string, end: string) => ({
+    start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
+  })
+  const taskId = await createTask({ name: '核对预算', activityTagId })
+  const item = { taskId, kind: 'TASK', activityTagId, aiReason: null, timeRange: range('09:00', '10:10') }
+  await withGoalMcpClient(service.home, async client => {
+    const create = async (items: typeof item[]) => {
+      const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
+        arguments: { businessDate, requestId: randomUUID(), items } })
+      return result?.outcome ?? result?.code
+    }
+    const omittedOnCreate = await create([item])
+    const short = await create([{ ...item, timeRange: range('09:00', '09:40') }])
+    const day: DayPlanVO = await data('GET', dayPath)
+    const apply = async (change: object) => {
+      const { structuredContent: result } = await client.callTool({ name: 'apply_plan_item_change',
+        arguments: { businessDate, requestId: randomUUID(), change } })
+      return result?.outcome ?? result?.code
+    }
+    const omittedOnMove = await apply({ kind: 'MOVE', planItemId: day.items[0]?.planItemId,
+      timeRange: range('09:10', '10:20') })
+    const omittedOnAdd = await apply({ kind: 'ADD', item: { ...item, timeRange: range('11:00', '12:10') } })
+    const latest: DayPlanVO = await data('GET', dayPath)
+    expect(JSON.stringify({ omittedOnCreate, short, omittedOnMove, omittedOnAdd,
+      version: latest.formalPlan?.versionNo, minutes: latest.items.map(row => row.plannedMinutes),
+    }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-omitted-confirmation.json')
+  })
+})
+
+test('跨业务日的确认休息按实际覆盖的下一日作息核对', async ({ page, service }) => {
+  const { createTask, data } = await goalTestSession(page, service, '2026-11-17', '00:00')
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const meal = tags.find(tag => tag.builtinCode === 'MEAL')!.activityTagId
+  const workDate = '2026-11-18'
+  const restDate = '2026-11-19'
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '00:00', endTime: '00:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  })
+  const exception = await data('POST', '/schedule/exceptions', {
+    businessDate: restDate,
+    slots: [
+      { start: null, end: { local: restDate + 'T00:10' }, activityTagId, fixedOccupied: false },
+      { start: { local: restDate + 'T00:10' }, end: { local: restDate + 'T00:15' },
+        activityTagId: meal, fixedOccupied: true },
+    ],
+  })
+  const taskId = await createTask({ name: '夜间面试', activityTagId })
+  const item = { taskId, kind: 'TASK', activityTagId, aiReason: null,
+    confirmedDelayedRest: { delayMinutes: 20, restMinutes: 10 },
+    timeRange: { start: { local: workDate + 'T22:55' }, end: { local: restDate + 'T00:05' } },
+  }
+  await withGoalMcpClient(service.home, async client => {
+    const write = async () => {
+      const { structuredContent: result } = await client.callTool({ name: 'create_day_plan',
+        arguments: { businessDate: workDate, requestId: randomUUID(), items: [item] } })
+      const conflicts = result?.schedulingConflicts as DayPlanVO['items'][number]['schedulingConflicts']
+      return { result: result?.outcome ?? result?.code, rest: conflicts?.map(({ anchorAt, missingBreak }) =>
+        [anchorAt, missingBreak?.gapMinutes, missingBreak?.requiredMinutes, missingBreak?.delayedRestUnavailable]) }
+    }
+    const occupied = await write()
+    await data('DELETE', '/schedule/exceptions/' + exception.exceptionId + '?baseVersion=' + exception.version)
+    const available = await write()
+    const day: DayPlanVO = await data('GET', '/days/' + workDate)
+    expect(JSON.stringify({ occupied, available, date: day.day.businessDate,
+      items: day.items.map(row => [row.timeRange.startAt, row.timeRange.endAt, row.plannedMinutes,
+        row.delayedRest, row.schedulingConflicts.map(conflict => conflict.type)]),
+    }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-cross-day-rest.json')
+  })
+})
+
+test('Web 新增和移动保护已确认的休息窗口', async ({ page, service }) => {
+  const { createTask, data, request } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const businessDate = '2026-11-17'
+  const dayPath = '/days/' + businessDate
+  const range = (start: string, end: string) => ({
+    start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
+  })
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  })
+  const interview = await createTask({ name: '连续面试', activityTagId })
+  const taskId = await createTask({ name: '整理材料', activityTagId })
+  const task = { kind: 'TASK', activityTagId, taskId }
+  const saved = await withGoalMcpClient(service.home, async client => {
+    const { structuredContent } = await client.callTool({ name: 'create_day_plan',
+      arguments: { businessDate, requestId: randomUUID(), items: [
+        { ...task, taskId: interview, aiReason: null, timeRange: range('09:00', '10:10'),
+          confirmedDelayedRest: { delayMinutes: 20, restMinutes: 10 } },
+        { ...task, aiReason: null, timeRange: range('10:30', '11:00') },
+      ] } })
+    return structuredContent?.outcome ?? structuredContent?.code
+  })
+  const initial: DayPlanVO = await data('GET', dayPath)
+  const summarize = (status: number, body: { code: string; schedulingConflicts?: DayPlanVO['items'][number]['schedulingConflicts'] }) =>
+    [status, body.code, body.schedulingConflicts?.map(({ type, missingBreak }) => [type, missingBreak?.delayedRestUnavailable])]
+  await service.setClock('2026-11-17T01:00:00Z')
+  const added = await request('POST', dayPath + '/plan-items', { ...task,
+    basePlanVersion: initial.formalPlan?.planVersion, timeRange: range('10:10', '10:15'),
+  })
+  const other = initial.items.find(row => row.title === '整理材料')
+  await page.goto(service.url + '/day/' + businessDate)
+  await page.getByRole('button', { name: '整理材料', exact: true }).last().click()
+  await page.getByRole('button', { name: '修改计划时段', exact: true }).click()
+  const form = page.getByRole('dialog', { name: '修改计划时段' })
+  await form.getByLabel('开始时刻').fill(businessDate + 'T10:15')
+  await form.getByLabel('结束时刻').fill(businessDate + 'T10:30')
+  const response = page.waitForResponse(res => res.url().endsWith('/plan-items/' + other?.planItemId)
+    && res.request().method() === 'PATCH')
+  await form.getByRole('button', { name: '保存', exact: true }).click()
+  const moved = await response
+  const feedback = await form.getByRole('alert').innerText()
+  const latest: DayPlanVO = await data('GET', dayPath)
+  const history: PlanVersionPageVO = await data('GET', dayPath + '/plan-versions')
+  expect(JSON.stringify({ saved, feedback, added: summarize(added.status, added.body), moved: summarize(moved.status(), await moved.json()),
+    current: latest.items.map(row => [row.title, row.timeRange.startAt, row.delayedRest ?? null]),
+    versions: history.items.map(version => version.versionNo),
+    horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('create-formal-plan-web-rest-protection.json')
+})
+
+test('跨周期推进保留任务、实绩及历史，今天的偏差由 Web 局部调整', async ({ page, service }) => {
+  const { createTask, data, mcp } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  const businessDate = '2026-11-17'
+  const dayPath = '/days/' + businessDate
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  })
+  const taskId = await createTask({ name: '分析回归样本', activityTagId })
+  await data('PATCH', '/tasks/' + taskId, { waitingFor: '等待后台分析生成剩余样本' }, mcp)
+  const otherId = await createTask({ name: '提交测试报告', activityTagId })
+  const items = [
+    [taskId, '09:00', '09:50', 'PARTICIPATION'], [taskId, '10:00', '10:40', 'PARTICIPATION'],
+    [otherId, '11:00', '11:30', 'OUTCOME'],
+  ].map(([taskId, start, end, workIntent]) => ({ kind: 'TASK', taskId, activityTagId, workIntent, aiReason: null,
+    timeRange: { start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end } } }))
+  const saved = await withGoalMcpClient(service.home, async client => {
+    const { structuredContent } = await client.callTool({ name: 'create_day_plan',
+      arguments: { businessDate, requestId: randomUUID(), items } })
+    return structuredContent?.outcome ?? structuredContent?.code
+  })
+  const initial: DayPlanVO = await data('GET', dayPath)
+  const [first, second] = initial.items
+  expect(JSON.stringify({ saved, items: initial.items.map(row => [row.title, row.workIntent]) }, null, 2) + '\n')
+    .toMatchSnapshot('day-plan-focus-deviation-setup.json')
+  const initialSchedule = await data('GET', '/schedule/effective?from=' + businessDate + '&to=' + businessDate) as EffectiveScheduleVO
+  const act = async (item: DayPlanVO['items'][number], start: string, end: string, status: string) => {
+    await service.setClock(businessDate + 'T' + start + ':00Z')
+    const resource = '/plan-items/' + item.planItemId
+    const segment = await data('POST', resource + '/timer', { baseVersion: item.execution.version })
+    await service.setClock(businessDate + 'T' + end + ':00Z')
+    const running: DayPlanVO = await data('GET', dayPath)
+    const current = running.items.find(row => row.planItemId === item.planItemId)!
+    await data('POST', resource + '/execution/status', { baseVersion: current.execution.version, status,
+      stopRunningSegmentId: segment.segmentId })
+  }
+  await act(first, '01:00', '01:55', 'INCOMPLETE')
+  const beforeEdit: DayPlanVO = await data('GET', dayPath)
+  await page.goto(service.url + '/day/' + businessDate)
+  await page.getByRole('button', { name: '分析回归样本', exact: true }).nth(1).click()
+  const proposedWork = await page.getByText('按参与时间推进', { exact: true }).innerText()
+  await page.getByRole('button', { name: '修改计划时段', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: '修改计划时段' })
+  await edit.getByLabel('开始时刻').fill(businessDate + 'T10:10')
+  await edit.getByLabel('结束时刻').fill(businessDate + 'T10:50')
+  await edit.getByRole('button', { name: '保存', exact: true }).click()
+  await edit.waitFor({ state: 'hidden' })
+  const afterEdit: DayPlanVO = await data('GET', dayPath)
+  await act(afterEdit.items[1], '02:10', '02:25', 'COMPLETED')
+  const final: DayPlanVO = await data('GET', dayPath)
+  const versions: PlanVersionPageVO = await data('GET', dayPath + '/plan-versions')
+  const finalSchedule = await data('GET', '/schedule/effective?from=' + businessDate + '&to=' + businessDate) as EffectiveScheduleVO
+  const task = await data('GET', '/tasks/' + taskId)
+  const project = (day: DayPlanVO) => [day.formalPlan?.versionNo, day.items.map(item =>
+    [item.title, item.timeRange.startAt, item.plannedMinutes, item.execution.status, item.execution.actualSeconds])]
+  expect(JSON.stringify({ beforeEdit: project(beforeEdit), final: project(final), proposedWork,
+    identity: [final.items[0].planItemId === first.planItemId, final.items[1].planItemId === second.planItemId,
+      final.items.filter(item => item.task?.taskId === taskId).length],
+    originalExecution: JSON.stringify(beforeEdit.items[0].execution) === JSON.stringify(final.items[0].execution),
+    task: [task.task.status, task.task.waitingFor],
+    versions: versions.items.map(version => [version.versionNo, version.change.channel,
+      version.items.filter(item => item.task?.taskId === taskId).map(item => [item.timeRange.startAt, item.workIntent])]),
+    sameSchedule: JSON.stringify(initialSchedule) === JSON.stringify(finalSchedule),
+    horizontalOverflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }, null, 2) + '\n').toMatchSnapshot('day-plan-focus-deviations.json')
+})
+
+test.describe('已有正式计划的规划空间升级专注周期结构', () => {
+  const previousJar = process.env.PLANLOOM_TEST_PRE_FOCUS_CYCLE_JAR
+  test.use({ initialJar: previousJar })
+  test.skip(!previousJar, '需要包含 V23 的升级前打包服务')
+
+  test('升级保留生活快照、原任务、执行时段及首版核实结果', async ({ page, service }) => {
+    const { mcp, createTask, data, request } = await goalTestSession(page, service)
+    const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+    const work = tags.find(tag => tag.builtinCode === 'WORK')!
+    const meal = tags.find(tag => tag.builtinCode === 'MEAL')!
+    const taskId = await createTask({ name: '旧计划中的工作', activityTagId: work.activityTagId })
+    const businessDate = '2026-11-17'
+    const dayPath = '/days/' + businessDate
+    await data('PATCH', '/activity-tags/' + meal.activityTagId, { baseVersion: meal.version, includeInPlan: true })
+    await data('PUT', '/schedule/template', {
+      baseSlots: [
+        { startTime: '09:00', endTime: '10:10', activityTagId: work.activityTagId, fixedOccupied: false },
+        { startTime: '10:20', endTime: '10:50', activityTagId: meal.activityTagId, fixedOccupied: false },
+      ], weekdayOverrides: [],
+    })
+    const range = (start: string, end: string) => ({
+      start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
+    })
+    const original = { items: [
+      { kind: 'TASK', taskId, activityTagId: work.activityTagId, aiReason: '保留旧安排理由', timeRange: range('09:00', '10:10') },
+      { kind: 'LIFE', activityTagId: meal.activityTagId, aiReason: null, timeRange: range('10:20', '10:50') },
+    ] }
+    const originalKey = randomUUID()
+    const created = await data('POST', dayPath + '/plan', original, mcp, originalKey)
+    await service.setClock(businessDate + 'T01:00:00Z')
+    const current: DayPlanVO = await data('GET', dayPath)
+    const path = '/plan-items/' + current.items[0].planItemId
+    const segment = await data('POST', path + '/timer', { baseVersion: current.items[0].execution.version })
+    await service.setClock(businessDate + 'T01:20:00Z')
+    await data('POST', '/execution-segments/' + segment.segmentId + '/stop', { baseVersion: segment.version })
+    const readPlan = async () => ({ day: await data('GET', dayPath) as DayPlanVO,
+      history: await data('GET', dayPath + '/plan-versions') as PlanVersionPageVO })
+    const before = await readPlan()
+    await service.restartInitialized()
+    const latest = await readPlan()
+    const newMcp = { Authorization: 'Bearer ' + await service.mcpToken() }
+    const replay = await request('POST', dayPath + '/plan/result', original, newMcp, originalKey)
+    const schedule: SchedulePageVO = await data('GET', '/schedule')
+    expect(JSON.stringify({ receipt: [replay.status, replay.body.data?.planId === created.planId],
+      sameItems: JSON.stringify(before.day.items) === JSON.stringify(latest.day.items),
+      sameHistory: JSON.stringify(before.history) === JSON.stringify(latest.history),
+      items: latest.day.items.map(item => [item.kind, item.title, item.execution.actualSeconds, item.workIntent ?? null,
+        item.delayedRest ?? null, item.plannedMinutes, item.schedulingConflicts.map(conflict => conflict.type)]),
+      settings: [schedule.settings.focusMinutes, schedule.settings.restMinutes, schedule.settings.requireOnTimeRest ?? false],
+    }, null, 2) + '\n').toMatchSnapshot('focus-cycle-upgrade.json')
+  })
+})

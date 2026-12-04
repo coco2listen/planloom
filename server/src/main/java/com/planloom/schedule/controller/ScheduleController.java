@@ -263,8 +263,9 @@ public class ScheduleController {
      */
     @Operation(
         summary = "修改作息设置",
-        description = "Focus and rest minutes and the research advice switch; effective immediately, conflicts "
-            + "re-judged when read (06 Q15.5).")
+        description = "Updates focus and rest minutes, whether rest must start on time, and the research advice "
+            + "switch. New scheduling uses the saved preferences. Previously confirmed delayed rest remains in its "
+            + "plan version.")
     @PatchMapping("/schedule/settings")
     public Result<ScheduleSettingsVO> updateScheduleSettings(
         @NotNull @Size(min = 1, max = 128) @RequestHeader(value = "Idempotency-Key", required = true) String key,

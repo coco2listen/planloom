@@ -288,7 +288,7 @@ test('永久删除任务前重新核对新增备注，删除不影响当日备�
 
 test.describe('备注迁移', () => {
   const preNotesJar = process.env.PLANLOOM_TEST_PRE_NOTES_JAR
-  test.skip(!preNotesJar, '升级测试需要 PLANLOOM_TEST_PRE_NOTES_JAR 指向 V23 包')
+  test.skip(!preNotesJar, '升级测试需要 PLANLOOM_TEST_PRE_NOTES_JAR 指向 V26 之前的旧包')
   test.use({ initialJar: preNotesJar })
   test('重启升级后仍能读到原任务说明和执行备注', async ({ page, service }) => {
     const { createTask, data, mcp, request } = await goalTestSession(page, service, '2026-10-08')

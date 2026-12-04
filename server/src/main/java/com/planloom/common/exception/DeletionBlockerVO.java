@@ -46,6 +46,8 @@ public record DeletionBlockerVO(Kind kind, long count, Long seconds, List<LocalD
         REVIEW_SEQUENCE,
         /** 对象由历史归属更正引用。 */
         ATTRIBUTION_CORRECTIONS,
+        /** 任务曾作为条目处理记录的实际来源。 */
+        ITEM_PROCESSING_RECORDS,
         /** 目标有完成或撤销完成历史。 */
         COMPLETION_HISTORY,
         /** 阶段所属结构仍由其他对象引用。 */

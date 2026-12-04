@@ -13,7 +13,7 @@ import { PreferenceFields, preferenceValues, usePreferenceFields } from './Prefe
 import './SchedulePreferencesDialog.css';
 
 type Settings = Pick<SchedulePageVO, 'settings' | 'repetitionSettings'>;
-const fields = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'] as const;
+const fields = ['focusMinutes', 'restMinutes', 'requireOnTimeRest', 'researchAdviceEnabled'] as const;
 
 export function SchedulePreferencesDialog({ settings, repetitionSettings, suspended, readLatest, open, close, onClosed, restoreFocus, saved }: Settings & {
   suspended: boolean;

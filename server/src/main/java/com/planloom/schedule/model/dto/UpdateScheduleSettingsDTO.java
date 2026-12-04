@@ -16,6 +16,7 @@ import lombok.extern.jackson.Jacksonized;
 public record UpdateScheduleSettingsDTO(
     @NotNull @Min(0L) Long baseVersion,
     @Min(1) Integer focusMinutes,
+    Boolean requireOnTimeRest,
     Boolean researchAdviceEnabled,
     @Min(0) Integer restMinutes) {
 }

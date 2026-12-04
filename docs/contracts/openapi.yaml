@@ -248,7 +248,7 @@ paths:
       - dayplan
       operationId: createDayPlan
       summary: 确认并创建正式计划首版
-      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Replay returns the original receipt.
+      description: MCP only. Creates version 1 and initializes execution after revalidating the next business date and the entire confirmed schedule in one write transaction. Overlong work requires explicit confirmation of its delayed rest even when workIntent is omitted. A full focus cycle requires a rest window. Replay returns the original receipt.
       x-mcp-tool: create_day_plan
       security:
       - mcpBearer: []
@@ -375,7 +375,7 @@ paths:
       - dayplan
       operationId: applyPlanItemChange
       summary: 调整明天的正式计划项
-      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
+      description: MCP only. Add, move or remove one item from the next business date's formal plan. Uses the latest plan, preserves unrelated changes and saves one version for an actual change. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. Remove checks the specified item's time range revision since basePlanVersion and rejects execution facts or a review pass. Replay returns the original receipt.
       x-mcp-tool: apply_plan_item_change
       security:
       - mcpBearer: []
@@ -479,7 +479,7 @@ paths:
       - dayplan
       operationId: applyDayPlanReplan
       summary: 提交已确认的明天整天重排
-      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
+      description: MCP only. Apply the user-confirmed additions, moves and removals to the next business date's latest formal plan in one transaction. Preserve unlisted items and validate scheduling against the final plan. Newly scheduled or moved overlong work requires explicit confirmation of delayed rest. A plan item can be targeted only once. An invalid change rejects the entire batch. Replay returns the original receipt.
       x-mcp-tool: apply_day_plan_replan
       security:
       - mcpBearer: []
@@ -583,7 +583,7 @@ paths:
       - dayplan
       operationId: createPlanItem
       summary: 新增正式计划项
-      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
+      description: Creates a plan version with the item and its execution layer. An ordinary task with an unfinished direct predecessor or any item that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Other scheduling conflicts retain their existing save policy.
       security:
       - csrfHeader: []
       parameters:
@@ -646,7 +646,7 @@ paths:
       - dayplan
       operationId: updatePlanItem
       summary: 修改正式计划项时段
-      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. Once an execution segment is recorded, the planned range is locked.
+      description: Plan-layer local adjustment by planItemId against the latest plan. The last successful time range wins. A move of an ordinary task with an unfinished direct predecessor is rejected with SCHEDULING_CONFLICTS. A move with a deleted linked task is rejected with REFERENCE_INVALID, including a review item. A move that takes time reserved for an existing confirmed rest is rejected with SCHEDULING_CONFLICTS. Once an execution segment is recorded, the planned range is locked.
       security:
       - csrfHeader: []
       parameters:
@@ -6598,6 +6598,419 @@ paths:
         - INTERNAL_ERROR
         '503':
         - SERVICE_UNAVAILABLE
+  /api/item-collections:
+    get:
+      tags:
+      - task
+      operationId: listItemCollections
+      summary: 查找条目集合
+      description: List collection names and IDs. With taskId, return only collections linked to that task.
+      x-mcp-tool: list_item_collections
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - name: taskId
+        in: query
+        description: Optionally restrict results to the named task.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionListVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    post:
+      tags:
+      - task
+      operationId: createItemCollection
+      summary: 新建条目集合
+      description: Create a collection and link it to the named task in the same transaction.
+      x-mcp-tool: create_item_collection
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateItemCollectionDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}:
+    get:
+      tags:
+      - task
+      operationId: getItemCollection
+      summary: 读取条目集合
+      description: Read the current shared content of a collection. Processing records are available separately per item.
+      x-mcp-tool: get_item_collection
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCollectionDetailVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/tasks/{taskId}/item-collections/{collectionId}:
+    put:
+      tags:
+      - task
+      operationId: linkTaskItemCollection
+      summary: 关联已有条目集合
+      description: Link an existing collection to a task. Repeating the same association leaves one link and does not add processing records.
+      x-mcp-tool: link_task_item_collection
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - $ref: '#/components/parameters/CollectionId'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoidResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items:
+    post:
+      tags:
+      - task
+      operationId: createCollectionItem
+      summary: 新增集合条目
+      description: Add a trackable item to the shared collection.
+      x-mcp-tool: create_collection_item
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCollectionItemDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items/{itemId}:
+    patch:
+      tags:
+      - task
+      operationId: updateCollectionItem
+      summary: 修改集合条目
+      description: Update only supplied shared fields. Null clears content. The item ID and existing processing records are retained.
+      x-mcp-tool: update_collection_item
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCollectionItemDTO'
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionItemVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/item-collections/{collectionId}/items/{itemId}/processing-records:
+    get:
+      tags:
+      - task
+      operationId: listItemProcessingRecords
+      summary: 查询条目处理记录
+      description: Read records across source tasks or for one source task, newest recorded first. Total counts the selected scope.
+      x-mcp-tool: list_item_processing_records
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      - name: taskId
+        in: query
+        description: Optionally restrict results to the named task.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      - name: before
+        in: query
+        description: Opaque cursor returned by the previous page for the same item and task filter.
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemProcessingHistoryVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+    post:
+      tags:
+      - task
+      operationId: recordItemProcessing
+      summary: 记下实际处理
+      description: Record one confirmed occurrence, with its source task and actual business date. The task must already be linked to the collection.
+      x-mcp-tool: record_item_processing
+      security:
+      - csrfHeader: []
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/CollectionItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordItemProcessingDTO'
+      responses:
+        '201':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemProcessingRecordVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '404':
+        - NOT_FOUND
+        '422':
+        - FIELD_NOT_APPLICABLE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
   /api/tasks/{taskId}:
     get:
       tags:
@@ -9431,7 +9844,7 @@ paths:
       - schedule
       operationId: updateScheduleSettings
       summary: 修改作息设置
-      description: Focus and rest minutes and the research advice switch; effective immediately, conflicts re-judged when read (06 Q15.5).
+      description: Updates focus and rest minutes, whether rest must start on time, and the research advice switch. New scheduling uses the saved preferences. Previously confirmed delayed rest remains in its plan version.
       security:
       - csrfHeader: []
       parameters:
@@ -11441,6 +11854,20 @@ components:
       schema:
         type: string
         pattern: ^[0-9]{1,19}$
+    CollectionId:
+      name: collectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
+    CollectionItemId:
+      name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[0-9]{1,19}$
     TaskId:
       name: taskId
       in: path
@@ -12561,6 +12988,10 @@ components:
       - aiReason
       additionalProperties: false
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           $ref: '#/components/schemas/PlanItemKind'
         taskId:
@@ -12580,6 +13011,34 @@ components:
           - string
           - 'null'
           maxLength: 2000
+    PlanWorkIntent:
+      type: string
+      enum: [OUTCOME, PARTICIPATION]
+      description: Whether the work interval aims to finish an outcome or make progress through the user's own participation. Background and waiting time are not scheduled work intervals.
+    DelayedRestDTO:
+      type: object
+      additionalProperties: false
+      required: [delayMinutes, restMinutes]
+      description: Exact one-off delay and immediately following rest confirmed by the user for this uninterrupted work interval. The values must match current focus and rest preferences. Fixed occupations and mandatory on-time rest remain enforced.
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+        restMinutes:
+          type: integer
+          minimum: 1
+    DelayedRestVO:
+      type: object
+      required: [delayMinutes, restMinutes]
+      properties:
+        delayMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes beyond the usual focus limit, as confirmed for this interval.
+        restMinutes:
+          type: integer
+          minimum: 1
+          description: Minutes of rest immediately following this interval, using the preference at confirmation.
     CreateDayPlanReceiptVO:
       type: object
       required:
@@ -12649,10 +13108,12 @@ components:
           $ref: '#/components/schemas/TimeRangeDTO'
     PlanItemChangeDTO:
       type: object
-      description: ADD takes only item, MOVE takes planItemId and timeRange, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
+      description: ADD takes only item, MOVE takes planItemId, timeRange and optional confirmedDelayedRest, and REMOVE takes planItemId and basePlanVersion, in addition to the kind.
       additionalProperties: false
       required: [kind]
       properties:
+        confirmedDelayedRest:
+          $ref: '#/components/schemas/DelayedRestDTO'
         kind:
           type: string
           enum: [ADD, MOVE, REMOVE]
@@ -13457,6 +13918,13 @@ components:
       - gapMinutes
       - requiredMinutes
       properties:
+        focusLimitMinutes:
+          type: integer
+          minimum: 1
+          description: Present when an uninterrupted work interval needs to fit this focus limit.
+        delayedRestUnavailable:
+          type: boolean
+          description: Present and true when the confirmed rest immediately after longer work would be occupied or outside the business day.
         gapMinutes:
           type: integer
           minimum: 0
@@ -13645,6 +14113,10 @@ components:
       - allowedActions
       - blockedActions
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         executionDependencies:
           type: array
           minItems: 1
@@ -13903,6 +14375,10 @@ components:
       - timeRange
       - aiReason
       properties:
+        workIntent:
+          $ref: '#/components/schemas/PlanWorkIntent'
+        delayedRest:
+          $ref: '#/components/schemas/DelayedRestVO'
         planItemId:
           type: string
           pattern: ^[0-9]{1,19}$
@@ -14753,6 +15229,7 @@ components:
       - EVIDENCE_REFERENCES
       - REVIEW_SEQUENCE
       - ATTRIBUTION_CORRECTIONS
+      - ITEM_PROCESSING_RECORDS
       - COMPLETION_HISTORY
       - OUTCOME_EVIDENCE
       - PHASE_SWITCH_HISTORY
@@ -18739,6 +19216,254 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/OutcomeConditionVO'
+    CreateItemCollectionDTO:
+      type: object
+      required:
+      - taskId
+      - name
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+    CreateCollectionItemDTO:
+      type: object
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+        content:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    UpdateCollectionItemDTO:
+      type: object
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          pattern: \S
+        content:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    RecordItemProcessingDTO:
+      type: object
+      required:
+      - taskId
+      - businessDate
+      properties:
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+        result:
+          type:
+          - string
+          - 'null'
+          maxLength: 4000
+    ItemCollectionVO:
+      type: object
+      required:
+      - collectionId
+      - name
+      properties:
+        collectionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+    ItemCollectionListVO:
+      type: object
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemCollectionVO'
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+    ItemCollectionDetailVO:
+      type: object
+      required:
+      - collectionId
+      - name
+      - items
+      properties:
+        collectionId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        name:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectionItemVO'
+    CollectionItemVO:
+      type: object
+      required:
+      - itemId
+      - title
+      - content
+      - version
+      properties:
+        itemId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        title:
+          type: string
+        content:
+          type:
+          - string
+          - 'null'
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    ItemProcessingRecordVO:
+      type: object
+      required:
+      - recordId
+      - taskId
+      - taskName
+      - businessDate
+      - result
+      - recordedAt
+      properties:
+        recordId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        taskId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        taskName:
+          type: string
+          description: Name of the source task when the record was entered.
+        businessDate:
+          type: string
+          format: date
+        result:
+          type:
+          - string
+          - 'null'
+        recordedAt:
+          type: string
+          format: date-time
+    ItemProcessingHistoryVO:
+      type: object
+      required:
+      - items
+      - total
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItemProcessingRecordVO'
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        nextCursor:
+          type:
+          - string
+          - 'null'
+    ItemCollectionVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionVO'
+    ItemCollectionListVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionListVO'
+    ItemCollectionDetailVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemCollectionDetailVO'
+    CollectionItemVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/CollectionItemVO'
+    ItemProcessingRecordVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemProcessingRecordVO'
+    ItemProcessingHistoryVOResult:
+      type: object
+      required:
+      - code
+      - message
+      - data
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ItemProcessingHistoryVO'
     TaskDetailVOResult:
       type: object
       required:
@@ -19088,6 +19813,10 @@ components:
       minProperties: 2
       additionalProperties: false
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         baseVersion:
           type: integer
           format: int64
@@ -19269,6 +19998,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         days:
           type: array
           items:
@@ -19276,11 +20009,11 @@ components:
         focusMinutes:
           type: integer
           minimum: 1
-          description: Current default focus duration in minutes for task plan items. Initialized to 50.
+          description: Current default focused work duration in minutes for a cycle. Initialized to 50.
         restMinutes:
           type: integer
           minimum: 0
-          description: Current required rest duration in minutes between adjacent task plan items. Initialized to 10.
+          description: Current rest duration in minutes between focus cycles. Initialized to 10.
         researchAdviceEnabled:
           type: boolean
           description: Whether Plan Tomorrow may propose research-based advice. Initialized to false. The user still decides whether to adopt the advice.
@@ -19384,6 +20117,10 @@ components:
       - restMinutes
       - researchAdviceEnabled
       properties:
+        requireOnTimeRest:
+          type: boolean
+          default: false
+          description: When true, new formal scheduling cannot exceed the configured focus duration with delayed rest. False may be omitted in responses.
         version:
           type: integer
           format: int64

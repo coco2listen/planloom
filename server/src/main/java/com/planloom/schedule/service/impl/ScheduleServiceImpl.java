@@ -189,6 +189,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         settings.setId(1L);
         settings.setFocusMinutes(50);
         settings.setRestMinutes(10);
+        settings.setRequireOnTimeRest(false);
         settings.setResearchAdviceEnabled(false);
         settings.setVersion(0L);
         settings.setUpdatedAt(at);
@@ -207,8 +208,8 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     @Override
-    public int restMinutes() {
-        return preferences.selectById(1).getRestMinutes();
+    public ScheduleSettingsVO focusSettings() {
+        return settingsView(preferences.selectById(1));
     }
 
     private List<EffectiveScheduleDayVO> effectiveWindow(LocalDate from, LocalDate to) {
@@ -401,7 +402,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
         ScheduleSettingsVO settings = settingsView(preferences.selectById(1));
         return new EffectiveScheduleVO(effectiveWindow(from, to), settings.focusMinutes(),
-            settings.restMinutes(), settings.researchAdviceEnabled());
+            settings.restMinutes(), settings.researchAdviceEnabled(), settings.requireOnTimeRest());
     }
 
     @Override
@@ -622,6 +623,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             FieldEdits fields = new FieldEdits();
             Integer focus = fields.submit("focusMinutes", row.getFocusMinutes(), request.focusMinutes());
             Integer rest = fields.submit("restMinutes", row.getRestMinutes(), request.restMinutes());
+            Boolean onTime = fields.submit("requireOnTimeRest", row.getRequireOnTimeRest(),
+                request.requireOnTimeRest());
             Boolean research = fields.submit("researchAdviceEnabled", row.getResearchAdviceEnabled(),
                 request.researchAdviceEnabled());
             fields.check(audit, SETTINGS, row.getId(), row.getVersion(), request.baseVersion(), INVALID_EDIT);
@@ -630,6 +633,7 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (fields.changed()) {
                 row.setFocusMinutes(focus);
                 row.setRestMinutes(rest);
+                row.setRequireOnTimeRest(onTime);
                 row.setResearchAdviceEnabled(research);
                 row.setUpdatedAt(now.toEpochMilli());
                 requireUpdated(preferences.updateById(row));
@@ -651,7 +655,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private static ScheduleSettingsVO settingsView(ScheduleSetting settings) {
         return new ScheduleSettingsVO(settings.getVersion(), settings.getFocusMinutes(), settings.getRestMinutes(),
-            settings.getResearchAdviceEnabled());
+            settings.getResearchAdviceEnabled(), settings.getRequireOnTimeRest());
     }
 
     private ActivityTag requireTag(String id) {

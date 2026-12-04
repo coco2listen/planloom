@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { expect, type Page } from '@playwright/test'
 import type { DayPlanItemVO, DayPlanVO, PlanVersionPageVO, SchedulingConflictVO } from '../src/features/dayplan/types/dayplan'
-import type { ActivityTagListVO } from '../src/features/schedule/types/schedule'
+import type { ActivityTagListVO, ScheduleSettingsVO } from '../src/features/schedule/types/schedule'
 import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-16T13:10:00Z' })
@@ -53,7 +53,11 @@ async function session(page: Page, service: {
       ({ startTime: start, endTime: end, activityTagId, fixedOccupied }))
     await read('PUT', '/schedule/template', { baseSlots, weekdayOverrides: [] })
   }
-  return { send, read, task, item, study, practice, tags: tags.items, configureSchedule }
+  async function setFocusMinutes(focusMinutes: number) {
+    const { settings } = await read<{ settings: ScheduleSettingsVO }>('GET', '/schedule')
+    await read('PATCH', '/schedule/settings', { baseVersion: settings.version, focusMinutes })
+  }
+  return { send, read, task, item, study, practice, tags: tags.items, configureSchedule, setFocusMinutes }
 }
 
 async function completeTask(read: Awaited<ReturnType<typeof session>>['read'], taskId: string, baseVersion: number) {
@@ -69,8 +73,9 @@ function conflicts(values: SchedulingConflictVO[]) {
 }
 
 test('正式计划新增并移动任务，保留各版任务身份、排程冲突与来源', async ({ page, service }) => {
-  const { read, send, task, item, configureSchedule } = await session(page, service)
+  const { read, send, task, item, configureSchedule, setFocusMinutes } = await session(page, service)
   await configureSchedule()
+  await setFocusMinutes(90)
   const first = await task('正式首项')
   const second = await task('正式新增的任务')
   await read('POST', createPath, { items: [item(first)] }, true)
@@ -104,8 +109,9 @@ test('正式计划新增并移动任务，保留各版任务身份、排程冲�
 })
 
 test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({ page, service }, info) => {
-  const { read, send, task, item, configureSchedule } = await session(page, service)
+  const { read, send, task, item, configureSchedule, setFocusMinutes } = await session(page, service)
   await configureSchedule()
+  await setFocusMinutes(90)
   const prerequisite = await task('准备简历')
   const placed = await task('核对职位', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
   const candidate = await task('模拟面试', { dependencies: [{ dependsOnTaskId: prerequisite, unmetReason: '需要已完成的岗位准备材料' }] })
@@ -159,7 +165,7 @@ test('正式计划拒绝新增和改排锁定任务，保留原安排', async ({
 
 async function saveTaskBoard(page: Page, service: Parameters<typeof session>[1], reason: string,
   includeReview = false) {
-  const { read, task, item, study, practice, tags, configureSchedule } = await session(page, service)
+  const { read, task, item, study, practice, tags, configureSchedule, setFocusMinutes } = await session(page, service)
   const tag = (name: string) => tags.find(value => value.name === name)!.activityTagId
   await configureSchedule([
     { start: '04:00', end: '08:30', activityTagId: tag('睡眠') },
@@ -207,16 +213,17 @@ async function saveTaskBoard(page: Page, service: Parameters<typeof session>[1],
     reviewItems.push({ ...item(source, '08:30', '09:20'), activityTagId: tag('复习'),
       kind: 'REVIEW', review: { reviewSequenceId: done.reviewSequenceId, round: 1 } })
   }
+  await setFocusMinutes(90)
   await read('POST', createPath, { items: [...browserRows, ...reviewItems] }, true)
 
-  return { read, task, study, taskId: selected.taskId }
+  return { read, task, study, taskId: selected.taskId, setFocusMinutes }
 }
 
 const futureTaskReason = '11月16日 估计进度 40%，执行位置「讲到 MVCC」，处置意愿为继续。'
 const todayTaskReason = '属于进行中的面试准备阶段；上午学习时段容量足够，安排在订单接口之后。'
 
 test('从正式日计划打开任务详情，再恢复日期、选中行和整页滚动', async ({ page, service }) => {
-  const { task, study, taskId } = await saveTaskBoard(page, service, futureTaskReason)
+  const { task, study, taskId, setFocusMinutes } = await saveTaskBoard(page, service, futureTaskReason)
   const planUrl = service.url + '/day/' + date
   await page.goto(planUrl)
   const heading = page.locator('.day-compact-heading h2')
@@ -267,6 +274,8 @@ test('从正式日计划打开任务详情，再恢复日期、选中行和整�
     position: await position(beforeBack),
   }
 
+  // 新的专注偏好使午后两项工作之间的 5 分钟间隔触发休息提醒。
+  await setFocusMinutes(60)
   const formalTask = await task('复核索引设计')
   await page.getByRole('button', { name: '新增计划项', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '新增计划项' })

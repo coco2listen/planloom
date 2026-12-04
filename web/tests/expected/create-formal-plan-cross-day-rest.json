@@ -1,0 +1,29 @@
+{
+  "occupied": {
+    "result": "SCHEDULING_CONFLICTS",
+    "rest": [
+      [
+        "2026-11-18T16:05:00Z",
+        5,
+        10,
+        true
+      ]
+    ]
+  },
+  "available": {
+    "result": "APPLIED"
+  },
+  "date": "2026-11-18",
+  "items": [
+    [
+      "2026-11-18T14:55:00Z",
+      "2026-11-18T16:05:00Z",
+      70,
+      {
+        "delayMinutes": 20,
+        "restMinutes": 10
+      },
+      []
+    ]
+  ]
+}

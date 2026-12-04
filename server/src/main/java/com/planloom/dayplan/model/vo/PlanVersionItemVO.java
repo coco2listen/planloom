@@ -3,6 +3,7 @@ package com.planloom.dayplan.model.vo;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
 import com.planloom.schedule.model.vo.ActivityTagRefVO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
 import jakarta.validation.Valid;
@@ -23,5 +24,7 @@ public record PlanVersionItemVO(
     @NotNull String title,
     @Valid TaskRefVO task,
     @Valid ReviewRefVO review,
-    @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason) {
+    @JsonInclude(JsonInclude.Include.ALWAYS) String aiReason,
+    PlanWorkIntent workIntent,
+    @Valid DelayedRestVO delayedRest) {
 }

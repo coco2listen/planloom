@@ -568,7 +568,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
                 .select("id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
             || !planVersionItems.selectObjs(Wrappers.<PlanVersionItem>query()
                 .select("plan_item_id").eq("task_id", taskId).last("LIMIT 1")).isEmpty()
-            || tasks.hasUnplannedActivity(taskId);
+            || tasks.hasUnplannedActivityOrItemProcessing(taskId);
     }
 
     @Override

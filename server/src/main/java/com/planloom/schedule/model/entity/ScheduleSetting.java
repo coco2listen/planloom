@@ -18,6 +18,7 @@ public class ScheduleSetting {
     private Long id;
     private Integer focusMinutes;
     private Integer restMinutes;
+    private Boolean requireOnTimeRest;
     private Boolean researchAdviceEnabled;
     @Version
     private Long version;

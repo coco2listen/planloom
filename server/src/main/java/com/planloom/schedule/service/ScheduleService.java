@@ -61,11 +61,11 @@ public interface ScheduleService {
     public ScheduleExceptionVO dayException(LocalDate date, Instant now);
 
     /**
-     * 读取当前全局设置中要求的任务块休息分钟数。
+     * 读取当前专注与休息设置。
      *
-     * @return 相邻任务类计划项之间的最短间隔
+     * @return 全局专注与休息设置
      */
-    public int restMinutes();
+    public ScheduleSettingsVO focusSettings();
 
     /**
      * 按标识读取活动标签详情，支持停用标签。

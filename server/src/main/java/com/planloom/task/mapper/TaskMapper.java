@@ -224,12 +224,12 @@ public interface TaskMapper extends BaseMapper<Task> {
     boolean hasEvidenceOrReview(long taskId);
 
     /**
-     * 查询删除任务前需保留的计划外活动。
+     * 查询删除任务前需保留的计划外活动或条目处理事实。
      *
      * @param taskId 任务标识
      * @return 是否存在对应的保留事实
      */
-    boolean hasUnplannedActivity(long taskId);
+    boolean hasUnplannedActivityOrItemProcessing(long taskId);
 
     /**
      * 判断任务有无待确认变更。

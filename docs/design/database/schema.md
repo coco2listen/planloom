@@ -18,7 +18,9 @@
 | `V12` | 保留有效的例外时段，建立到已存在例外修订的复合外键。若历史库有缺失修订引用，自动升级失败并保留原库。 |
 | `V13` | 为新的执行记录永久删除保留受影响的业务日期和审计操作标识。已有删除记录照常保留，业务日期无法可靠判定的历史删除不会回填。 |
 | `V23` | 为任务添加可空的外部等待字段 `waiting_for`。 |
-| `V27` | 新增任务、内部阶段和业务日期备注。原任务说明及执行备注留在各自的业务记录。 |
+| `V24` | 添加跨任务共用的集合、条目、任务关联和处理记录。已有任务与资料字段沿用原数据。 |
+| `V25` | 添加必须准点休息的作息偏好，默认关闭。正式计划版本新增可空的工作投入方式和延后休息分钟数，保留原计划和执行历史。 |
+| `V26` | 新增任务、内部阶段和业务日期备注。原任务说明及执行备注留在各自的业务记录。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
@@ -43,7 +45,7 @@
 | `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
-| `task` | 任务、备注、依赖、任务归属与历史归属 | `task`、`task_note`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal` |
+| `task` | 任务、备注、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_note`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |
 | `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
@@ -116,6 +118,7 @@ erDiagram
     }
     schedule_setting {
         INTEGER id PK
+        INTEGER require_on_time_rest
     }
     schedule_template_version {
         INTEGER id PK
@@ -231,6 +234,29 @@ erDiagram
         INTEGER execution_segment_id PK, FK
         INTEGER goal_id PK, FK
     }
+    item_collection {
+        INTEGER id PK
+    }
+    collection_item {
+        INTEGER id PK
+        INTEGER collection_id FK
+    }
+    task_item_collection {
+        INTEGER id PK
+        INTEGER task_id FK
+        INTEGER collection_id FK
+    }
+    item_processing_record {
+        INTEGER id PK
+        INTEGER collection_id FK
+        INTEGER item_id FK
+        INTEGER task_id FK
+    }
+    item_collection ||--o{ collection_item : "collection_id"
+    item_collection ||--o{ task_item_collection : "collection_id"
+    task ||--o{ task_item_collection : "task_id"
+    collection_item ||--o{ item_processing_record : "collection_id, item_id"
+    task_item_collection ||--o{ item_processing_record : "task_id, collection_id"
     business_day |o--o{ task : "completed_business_date"
     activity_tag |o--o{ task : "activity_tag_id"
     task |o--o{ task : "parent_id"
@@ -278,6 +304,9 @@ erDiagram
         INTEGER review_sequence_id FK
         INTEGER activity_tag_id FK
         TEXT ai_reason
+        TEXT work_intent
+        INTEGER rest_delay_minutes
+        INTEGER delayed_rest_minutes
     }
     business_day ||--o{ plan_item : "business_date"
     business_day ||--o{ day_plan : "business_date"
@@ -468,6 +497,7 @@ erDiagram
 - 生活计划项的名称固化在快照行的 `life_title`。新增计划项时复制活动标签名称。只调整时间时，之后的计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。同一事务保存创建回执。版本来源由首版的操作渠道与正式计划的来源字段确定。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。旧草稿发布的正式首版在 `day_plan` 保留是否由 AI 生成及发布前有无 Web 修改，直接创建的首版留空。
+- 工作项的 `work_intent` 区分预期成果与按参与时间推进。休息例外的确认时延后分钟和休息长度随计划项版本固化，休息起点取该版本的原定结束时刻。旧快照三列均为空。多个计划项可关联同一任务，分别保留各自执行记录。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
 - 计划时段的开始与结束组成逻辑字段 `timeRange`，正式时段修改基于最新计划按整个字段提交。计划项移出仍核对基准版本后的时段修订，并校验有效执行事实与复习达标。
 - 正式计划单项变更回执以原幂等记录定位操作和计划项，以计划版本的 `operation_id` 定位该操作实际产生的版本。仅原时段相同的移动不创建计划版本，回执的版本号为空。
@@ -520,7 +550,7 @@ erDiagram
 | 计划外活动 | 未作废；承载有效复习达标 | 其执行时段（连同物化归属）、处置意愿（含已清除）、已撤销的达标行 |
 | 快捷反馈 | 无 | 无 |
 | 执行备注（字段级） | 无 | 清空 `note` 与 `note_voided_at`，删除该字段的修订行，写 `deletion_record(field_name='note')` |
-| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正 | `task_goal_link`、`task_goal_period`、`decision_link`、以其为主目标对象的终态提议 |
+| 任务 | 执行时段（经计划项或计划外活动）、正式计划版本引用、子任务、任一方向依赖、成果证明引用、复习序列、历史归属更正、条目处理记录 | `task_goal_link`、`task_goal_period`、`task_item_collection`、`decision_link`、以其为主目标对象的终态提议 |
 | 目标（含内部结构） | `execution_segment_goal`（含作废时段）、历史归属更正、完成确认历史、成果证明、阶段切换或里程碑达成历史；自身或其阶段、里程碑存在 `PENDING` 提议 | 阶段、阶段先后、里程碑、成果条件；`task_goal_link` 与该目标的 `task_goal_period`（专属任务树随目标软删除退出当前工作，共享任务保留其余归属）；`rule_goal`（规则失去全部目标时自动停用）；`decision_link`；终态提议 |
 | 阶段、里程碑 | 成果证明、任务归属、退出条件引用、`PENDING` 提议、验收历史 | 成果条件、阶段先后、`decision_link`、终态提议 |
 | 自定义活动标签 | 被 `task`、周模板时段、例外时段、正式计划版本快照、计划外活动引用（引用后只能停用） | 无 |
@@ -815,13 +845,14 @@ GROUP BY p.business_date;
 
 #### `schedule_setting`
 
-作息全局配置单行：默认专注、休息时长与研究建议开关。
+作息全局配置单行，保存默认专注和休息时长，以及准点休息和研究建议开关。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
 | `focus_minutes` | INTEGER | 是 |  | `CHECK focus_minutes > 0` |  |
 | `rest_minutes` | INTEGER | 是 |  | `CHECK rest_minutes >= 0` |  |
+| `require_on_time_rest` | INTEGER | 是 | `0` | `CHECK require_on_time_rest IN (0, 1)` | 专注到设定时长须休息 |
 | `research_advice_enabled` | INTEGER | 是 | `0` | `CHECK research_advice_enabled IN (0, 1)` | 允许 AI 参考研究建议 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
@@ -1114,6 +1145,17 @@ GROUP BY p.business_date;
 
 复合主键 `(task_id, stage_name, kind)`。空 `stage_name` 表示任务级，其余为任务内修剪首尾空白后的准确阶段名称，最多 200 字符。子任务使用自己的任务标识。种类为 `FACT` 或 `EXPERIENCE`。正文不超过 4000 字符，清空正文删除该槽位。发生实际变化时记录 UTC 毫秒 `updated_at`，并按真实调用渠道写一条操作记录和任务的 `taskNote` 字段修订。修订值包含阶段名、种类及正文，以当时的任务版本挂接，不更新任务版本；历史按操作时间与操作 ID 排序。任务永久删除时，同事务显式删除所属备注和全部任务修订，删除预览提供备注数量并核验最新备注影响。
 
+#### `item_collection`、`collection_item`、`task_item_collection`、`item_processing_record`
+
+| 表 | 字段与约束 |
+|---|---|
+| `item_collection` | `id` 主键，`name` 非空，`created_at` 为创建时刻。 |
+| `collection_item` | `id` 主键，`collection_id` 指向集合，`title` 非空，`content` 可空，`version` 从 0 开始，`created_at`、`updated_at` 保存写入时刻。 |
+| `task_item_collection` | `id` 主键，`task_id` 和 `collection_id` 各有外键，二者组合唯一。创建集合和关联首个任务在一个事务中完成。 |
+| `item_processing_record` | `id` 主键，`(collection_id, item_id)` 指向该集合中的条目，`(task_id, collection_id)` 指向来源任务的集合关联。 `task_name` 保留录入时的名称，`business_date` 为实际处理业务日期，`recorded_at` 为录入时刻，`result` 可空。 |
+
+按条目读取处理历史时，以 `recorded_at`、`id` 逆序分页，可按来源任务筛选并统计处理次数。编辑条目仅修改共享内容。任务永久删除前检查处理历史，允许删除时在同一事务中移除没有处理历史的集合关联。目标删除造成的任务软删除仍保留关联及历史。
+
 #### `task_dependency`
 
 每行都是直接的强制前置（`task_id` 依赖 `depends_on_task_id`），递归 CTE 校验循环以及指向祖先或后代的关系。MCP 创建任务或替换依赖时，应用校验新关联和提交的原因须有非空白内容，记录时刻由服务端生成。既有边省略原因时保留原值和时刻。旧库缺少原因的边仍然有效。
@@ -1296,6 +1338,9 @@ GROUP BY p.business_date;
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 | `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
+| `work_intent` | TEXT |  |  | 空值允许，有值须为 `OUTCOME` 或 `PARTICIPATION` 且不是生活项 | 工作投入方式 |
+| `rest_delay_minutes` | INTEGER |  |  | 空值允许，有值须为正数且不是生活项 | 用户确认的延后分钟数 |
+| `delayed_rest_minutes` | INTEGER |  |  | 与 `rest_delay_minutes` 同时为空或同时为正数 | 确认时的休息分钟数 |
 
 表级约束、索引与触发器：
 
