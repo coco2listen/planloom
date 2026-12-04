@@ -502,12 +502,16 @@ test('真实创建的 201 缺少任务数据时保留草稿并只读核实', asy
   const { createGoal, data, mcp } = await goalTestSession(page, service)
   const { goal: { goal } } = await createGoal({ name: '核实任务回执' })
   const responses: number[] = []
+  let dispatched = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url() === service.url + '/api/tasks/root') dispatched++
+  })
   await page.route(service.url + '/api/tasks/root', async route => {
     const response = await route.fetch()
     responses.push(response.status())
     if (!response.ok()) throw new Error(await response.text())
     await route.fulfill({ response, json: { ...(await response.json()), data: { name: '检查数据' } } })
-  })
+  }, { times: 1 })
   await page.goto(service.url + '/tasks')
   await page.getByRole('button', { name: '新建任务', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '新建任务' })
@@ -528,4 +532,13 @@ test('真实创建的 201 缺少任务数据时保留草稿并只读核实', asy
     submit: open ? await dialog.getByRole('button', { name: '新建', exact: true }).isEnabled() : null,
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('root-task-malformed-success.json')
+  await dialog.getByRole('button', { name: '用草稿另建', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: '确认另建', exact: true }).click()
+  const review = { input: await name.inputValue(),
+    goal: await dialog.getByRole('checkbox', { name: '核实任务回执', exact: true }).isChecked(), dispatched }
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+  const after = await data('GET', '/tasks?goalIds=' + goal.goalId, undefined, mcp, '')
+  expect(JSON.stringify({ review, dispatched, rows: after.items.map((row: { name: string }) => row.name) },
+    null, 2) + '\n').toMatchSnapshot('root-task-authorized-separate-create.json')
 })

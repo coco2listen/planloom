@@ -42,7 +42,8 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
   const [observed, setObserved] = useState<{
     taskId: string; name: string; version: number; scope: string | null; paths: string[];
   }[]>();
-  const [discardOpen, setDiscardOpen] = useState(false);
+  const [decision, setDecision] = useState<'DISCARD' | 'CREATE'>();
+  const approvedSpace = useRef<string>(undefined);
   const recovery = useWriteReadBack(async () => {
     if (!original.current) return;
     const { name, space } = original.current;
@@ -69,14 +70,30 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
   const [error, setError] = useState<unknown>();
   const writing = useRef(false);
 
-  function reset() {
-    setDraft(emptyDraft);
-    setDirty(false);
-    setFields({});
+  function clearRecovery() {
     setError(undefined);
     setObserved(undefined);
     original.current = undefined;
     recovery.clear();
+  }
+
+  function reset() {
+    setDraft(emptyDraft);
+    setDirty(false);
+    setFields({});
+    approvedSpace.current = undefined;
+    clearRecovery();
+  }
+
+  function confirmDecision() {
+    if (decision === 'CREATE') {
+      approvedSpace.current = original.current?.space;
+      clearRecovery();
+    } else {
+      reset();
+      setOpen(false);
+    }
+    setDecision(undefined);
   }
 
   function update<K extends keyof typeof emptyDraft>(field: K, value: typeof emptyDraft[K]) {
@@ -85,7 +102,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
   }
 
   function close(next: boolean) {
-    if (writing.current || discardOpen) return;
+    if (writing.current || decision) return;
     if (next && !original.current) reset();
     setOpen(next);
   }
@@ -120,7 +137,9 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
     setError(undefined);
     writing.current = true;
     setPending(true);
+    const writeSpace = approvedSpace.current ?? space;
     try {
+      await checkEditorPlanningSpace(writeSpace);
       const task = await createRootTask(payload);
       setOpen(false);
       onCreated(task);
@@ -129,7 +148,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
       if (fieldErrors?.length) {
         setFields(Object.fromEntries(fieldErrors.map(field => [field.field, field.message])));
       } else {
-        original.current = isUncertainWrite(cause) ? { name, space } : undefined;
+        original.current = isUncertainWrite(cause) ? { name, space: writeSpace } : undefined;
         recovery.requireFor(cause);
         setError(cause);
       }
@@ -196,7 +215,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
               </Field>
             </FieldGroup>
           </fieldset>
-          {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+          {error != null && !observed && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
           <Feedback error={recovery.error} />
           {observed && <div role="status" className="wrap-anywhere">
             <p>{observed.length ? '找到同名任务，请核对其范围和归属。' : '当前未找到同名任务。'} 原请求仍待核实，再新建可能产生重复任务。</p>
@@ -209,23 +228,25 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
           {Object.entries(fields).filter(([field]) =>
             !['name', 'estimatedMinutes', 'attributions', 'executionScope', 'completionCriteria'].includes(field))
             .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
-          <footer>
-            {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
+          <footer className="flex-wrap">
+            {dirty && !original.current && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
             <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>{original.current ? '关闭并保留' : '取消'}</Button>
             {original.current && <Button type="button" variant="outline" disabled={recovery.reading}
-              onClick={() => setDiscardOpen(true)}>放弃草稿</Button>}
+              onClick={() => setDecision('DISCARD')}>放弃草稿</Button>}
+            {original.current && observed && <Button type="button" variant="outline" disabled={disconnected}
+              onClick={() => setDecision('CREATE')}>用草稿另建</Button>}
             <Button type="submit" disabled={disconnected || recovery.required || pending || !!original.current || goals.length === 0}>{pending ? '新建中…' : '新建'}</Button>
           </footer>
         </form>
       </DialogContent>
     </Dialog>
-    {discardOpen && <DesignAlert title="放弃待核实的草稿？" action="放弃草稿" cancel="保留草稿" danger
-      onCancel={() => setDiscardOpen(false)} confirm={() => {
-        reset();
-        setDiscardOpen(false);
-        setOpen(false);
-      }} fallbackFocus={() => trigger.current?.focus({ preventScroll: true })}>
-      原请求可能已经创建任务。放弃草稿会清除输入和本次核对记录。
+    {decision && <DesignAlert
+      title={decision === 'DISCARD' ? '放弃待核实的草稿？' : '用草稿另建任务？'}
+      action={decision === 'DISCARD' ? '放弃草稿' : '确认另建'} cancel="保留草稿" danger={decision === 'DISCARD'}
+      onCancel={() => setDecision(undefined)} confirm={confirmDecision}
+      fallbackFocus={() => trigger.current?.focus({ preventScroll: true })}>
+      {decision === 'DISCARD' ? '原请求可能已经创建任务。放弃草稿会清除输入和本次核对记录。'
+        : '原请求可能已经创建任务，另建可能产生重复任务。确认后保留输入，核对后再点击「新建」。'}
     </DesignAlert>}
   </>;
 }
