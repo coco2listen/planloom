@@ -515,7 +515,7 @@ class ExecutionContractTest {
         String bearer = Files.readString(home.resolve("mcp-token")).strip();
         String input = """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","aiReason":null,"timeRange":%s}]}
-            """.formatted(taskId, tag, range("11:00", "12:00"));
+            """.formatted(taskId, tag, range("11:10", "12:00"));
         Reply created = request(post(plan).header("Authorization", "Bearer " + bearer)
             .header("Idempotency-Key", "plan").contentType(MediaType.APPLICATION_JSON).content(input), plan);
         if (created.status() != HttpStatus.CREATED.value()) {

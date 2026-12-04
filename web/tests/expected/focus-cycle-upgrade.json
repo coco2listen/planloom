@@ -11,14 +11,18 @@
       "旧计划中的工作",
       1200,
       null,
-      null
+      null,
+      70,
+      []
     ],
     [
       "LIFE",
       "用餐",
       null,
       null,
-      null
+      null,
+      30,
+      []
     ]
   ],
   "settings": [

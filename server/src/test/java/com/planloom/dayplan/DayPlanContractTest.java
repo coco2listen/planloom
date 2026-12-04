@@ -183,7 +183,7 @@ class DayPlanContractTest {
         String task = createTask("原处置意愿回执", tag);
         write(post(DAY + "/plan"), "plan-for-disposition", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-            """.formatted(task, tag, range("10:00", "11:00")), true);
+            """.formatted(task, tag, range("10:00", "10:40")), true);
         String item = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         String itemPath = "/api/plan-items/" + item;
         clock(caseHome(), "2026-11-20T09:00:00Z");
@@ -222,7 +222,7 @@ class DayPlanContractTest {
         write(post(DAY + "/plan"), "plan-with-reason", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,
              "aiReason":"参考历史参考任务的结果"}]}
-            """.formatted(task, tag, range("10:00", "11:00")), true);
+            """.formatted(task, tag, range("10:00", "10:40")), true);
         String item = read(get(DAY)).data().path(ITEMS).path(0).path("planItemId").asString();
         Reply removed = write(delete("/api/plan-items/" + item).param("basePlanVersion", "0"),
             "remove-for-preview", "", false);
@@ -1064,23 +1064,23 @@ class DayPlanContractTest {
         String sequence = completeForReview(reviewTask);
 
         String changes = DAY + "/plan-item-changes";
-        String addTask = placement("TASK", study, task, "", "09:00", "10:00");
+        String addTask = placement("TASK", study, task, "", "09:00", "09:40");
         Reply date = write(post("/api/days/2026-11-19/plan-item-changes"), "wrong-date", addTask, true);
-        Reply pausedAdd = write(post(changes), "paused", placement("TASK", study, paused, "", "10:00", "11:00"), true);
-        Reply dependencyAdd = write(post(changes), "blocked", placement("TASK", study, dependent, "", "10:00", "11:00"),
+        Reply pausedAdd = write(post(changes), "paused", placement("TASK", study, paused, "", "10:00", "10:40"), true);
+        Reply dependencyAdd = write(post(changes), "blocked", placement("TASK", study, dependent, "", "10:00", "10:40"),
             true);
         Reply fixed = write(post(changes), "fixed", placement("TASK", study, task, "", "14:00", "15:00"), true);
         String reviewRef = ",\"review\":{\"reviewSequenceId\":\"" + sequence + "\",\"round\":%d}";
         Reply laterReview = write(post(changes), "later-review",
-            placement("REVIEW", review, reviewTask, reviewRef.formatted(2), "12:00", "13:00"), true);
+            placement("REVIEW", review, reviewTask, reviewRef.formatted(2), "12:00", "12:40"), true);
         Reply added = write(post(changes), "add-task", addTask, true);
         String plannedTask = added.data().path("planItemId").asString();
         Reply addedReview = write(post(changes), "add-review",
-            placement("REVIEW", review, reviewTask, reviewRef.formatted(1), "12:00", "13:00"), true);
+            placement("REVIEW", review, reviewTask, reviewRef.formatted(1), "12:00", "12:40"), true);
         String plannedReview = addedReview.data().path("planItemId").asString();
         String move = """
             {"kind":"MOVE","planItemId":"%s","timeRange":%s}
-            """.formatted(plannedTask, range("10:00", "11:00"));
+            """.formatted(plannedTask, range("10:00", "10:40"));
         write(post(changes), "initial-move", move, true);
         Reply outdated = write(post(changes), "outdated-remove", removal(plannedTask, 2), true);
         Reply note = write(patch("/api/plan-items/" + plannedTask + "/execution"), "note",
@@ -1558,7 +1558,7 @@ class DayPlanContractTest {
             """.formatted(study));
         Reply initial = write(post(DAY + "/plan"), "create-free", """
             {"items":[{"kind":"TASK","taskId":"%s","activityTagId":"%s","timeRange":%s,"aiReason":null}]}
-            """.formatted(task, study, range("10:00", "11:00")), true);
+            """.formatted(task, study, range("10:10", "11:00")), true);
         Reply created = write(post(DAY + "/plan-items"), "manual-gap", """
             {"basePlanVersion":0,"kind":"LIFE","activityTagId":"%s","timeRange":%s}
             """.formatted(life, range("14:00", "15:00")), false);
@@ -1569,8 +1569,8 @@ class DayPlanContractTest {
             "plan MCP " + mcp.status() + " " + freeSlotsView(mcp.data()),
             "plan Web " + freeSlotsView(plan)) + "\n").isEqualTo("""
                 plan writes 201/201
-                plan MCP 200 [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
-                plan Web [04:00–09:00 未安排, 09:00–10:00 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                plan MCP 200 [04:00–09:00 未安排, 09:00–10:10 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
+                plan Web [04:00–09:00 未安排, 09:00–10:10 学习, 11:00–12:00 学习, 13:00–14:00 未安排, 15:00–19:00 未安排]
                 """);
     }
 
