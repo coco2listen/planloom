@@ -13109,6 +13109,7 @@ components:
           type: integer
           minimum: 0
         allocatableMinutes:
+          description: Consecutive minutes of matching effective schedule from the item's proposed start within its requested range, or null if the schedule is unconfigured.
           type:
           - integer
           - 'null'
