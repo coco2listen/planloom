@@ -34,7 +34,11 @@ export function serviceUnavailable(error: unknown) {
   return error instanceof TransportError && !error.responseReceived;
 }
 
-type RequestOptions = Omit<RequestInit, 'body'> & { json?: unknown; readOnly?: boolean };
+type RequestOptions<T> = Omit<RequestInit, 'body'> & {
+  json?: unknown;
+  readOnly?: boolean;
+  validateData?: (value: T) => boolean;
+};
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -51,7 +55,8 @@ function isProblem(value: unknown, status: number): value is Problem {
     && (value.detail === undefined || typeof value.detail === 'string');
 }
 
-export async function request<T>(url: string, { json, readOnly = false, ...init }: RequestOptions = {}): Promise<ApiResponse<T>> {
+export async function request<T>(url: string,
+  { json, readOnly = false, validateData, ...init }: RequestOptions<T> = {}): Promise<ApiResponse<T>> {
   const headers = new Headers(init.headers);
   if (json !== undefined && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const protectsRequest = !['GET', 'HEAD', 'OPTIONS'].includes(init.method?.toUpperCase() ?? 'GET');
@@ -103,5 +108,14 @@ export async function request<T>(url: string, { json, readOnly = false, ...init 
     throw problem;
   }
   if (!isResult<T>(data)) throw invalidResponse();
+  if (validateData) {
+    let valid: boolean;
+    try {
+      valid = validateData(data.data);
+    } catch (cause) {
+      throw invalidResponse(cause);
+    }
+    if (!valid) throw invalidResponse();
+  }
   return { data, status: response.status, headers: response.headers };
 }

@@ -120,6 +120,7 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
   const selection = { kind, stageName: note ? note.stageName : stripNoteWhitespace(stage) || null };
   const content = stripNoteWhitespace(draft) ? draft : '';
   const changed = draft !== (note?.content ?? '');
+  const achieved = keepUnverified && observation?.matches && content === observation.current;
   const duplicate = !note && !unmatched && items.some(existing => sameNote(existing, selection));
   const attempted = useRef<{ selection: typeof selection; content: string }>(undefined);
   const recovery = useWriteReadBack(async () => {
@@ -134,7 +135,7 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
   });
 
   async function submit() {
-    if (active.current || duplicate || recovery.required || !changed) return;
+    if (active.current || duplicate || recovery.required || !changed || achieved) return;
     if (unavailable) {
       setFailure(new Error('连接暂不可用。已保留输入，恢复连接后可重试。'));
       return;
@@ -206,11 +207,11 @@ function NoteEditor({ stages, keepUnverified, kinds, label, save, items, note, s
           retry={recovery.reading || unavailable ? undefined : () => void recovery.read()} />}
         {failure instanceof Error && <Feedback error={failure} />}
         <DialogFooter>
-          <Button type="button" variant="outline" onPointerDown={event => event.preventDefault()} onClick={close} disabled={preventClose}>取消</Button>
-          <Button type="submit" disabled={disabled || unavailable || duplicate || !changed || (!note && !content)
-            || (keepUnverified && observation?.matches && content === observation.current)}>
-            {busy ? '保存中…' : unmatched || failure ? '再次保存备注' : '保存备注'}
-          </Button>
+          <Button type="button" variant="outline" onPointerDown={event => event.preventDefault()} onClick={close} disabled={disabled || (unmatched && !keepUnverified)}>取消</Button>
+          {achieved ? <Button type="button" onClick={event => { event.preventDefault(); close(); }}>完成核实</Button>
+            : <Button type="submit" disabled={disabled || unavailable || duplicate || !changed || (!note && !content)}>
+              {busy ? '保存中…' : unmatched || failure ? '再次保存备注' : '保存备注'}
+            </Button>}
         </DialogFooter>
       </form>
     </DialogContent>
