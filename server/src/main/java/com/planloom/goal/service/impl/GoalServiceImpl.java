@@ -1,6 +1,5 @@
 package com.planloom.goal.service.impl;
 
-import com.planloom.config.ReadSnapshotCache;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.audit.service.AuditService.Replay;
 import com.planloom.audit.service.AuditService;
@@ -89,7 +88,6 @@ public class GoalServiceImpl implements GoalService {
     /** 分批聚合读取的每批目标数量上限。 */
     private static final int STATS_BATCH_SIZE = 1000;
 
-    private final ReadSnapshotCache<GoalListQueryDTO, GoalListVO> recent;
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final MilestoneMapper milestoneRows;
@@ -294,7 +292,7 @@ public class GoalServiceImpl implements GoalService {
     @Override
     public GoalListVO list(GoalListQueryDTO filters) {
         LocalDate today = businessDays.today();
-        return recent.read(today, filters, () -> list(filters, today));
+        return list(filters, today);
     }
 
     private GoalListVO list(GoalListQueryDTO filters, LocalDate today) {

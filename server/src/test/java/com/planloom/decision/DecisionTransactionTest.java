@@ -3,7 +3,7 @@ package com.planloom.decision;
 import com.planloom.SqlObservation.Sample;
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -16,8 +16,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,9 +63,6 @@ class DecisionTransactionTest {
     /** 等待另一笔请求争用连接写锁的 SQL。 */
     private static final String INSERT_DEPENDENCY = "insert into decision_dependency";
 
-    /** 写连接池容量，用于为所有连接安装锁交错观察器。 */
-    private static final int WRITE_POOL_SIZE = 4;
-
     /** 并发同步点的等待上限。 */
     private static final int RACE_TIMEOUT_SECONDS = 5;
 
@@ -82,7 +77,7 @@ class DecisionTransactionTest {
     @Autowired
     SqlObservation sql;
     @Autowired
-    RoutingDataSource routing;
+    WorkspaceDataSource workspaceDataSource;
     private String bearer;
 
     @DynamicPropertySource
@@ -101,30 +96,22 @@ class DecisionTransactionTest {
     }
 
     @Test
-    void concurrentHttpWritesUseImmediateAndCannotCloseCycle() throws Exception {
+    void concurrentHttpWritesSerializeAndCannotCloseCycle() throws Exception {
         String first = create("A");
         String second = create("B");
         CountDownLatch firstHasLock = new CountDownLatch(1);
-        CountDownLatch secondIsBusy = new CountDownLatch(1);
-        CountDownLatch firstCommitted = new CountDownLatch(1);
-        AtomicInteger collisions = new AtomicInteger();
-        installBusyHandler(secondIsBusy, firstCommitted, collisions);
         List<String> writeDetails = new ArrayList<>();
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<>(), Thread.ofPlatform().name("decision-dependency-race-", 0).factory())) {
             Future<Sample<MvcResult>> winner = workers.submit(() -> {
-                try {
-                    return sql.measure(() -> send(update(first, second, "A")), DecisionTransactionTest::graphWrite,
-                        statement -> {
-                            writeDetails.add(operation(statement));
-                            if (statement.sql().startsWith(INSERT_DEPENDENCY)) {
-                                firstHasLock.countDown();
-                                await(secondIsBusy);
-                            }
-                        });
-                } finally {
-                    firstCommitted.countDown();
-                }
+                return sql.measure(() -> send(update(first, second, "A")), DecisionTransactionTest::graphWrite,
+                    statement -> {
+                        writeDetails.add(operation(statement));
+                        if (statement.sql().startsWith(INSERT_DEPENDENCY)) {
+                            firstHasLock.countDown();
+                            IsolatedWorkspace.awaitWaitingConnection(workspaceDataSource);
+                        }
+                    });
             });
             await(firstHasLock);
             Future<MvcResult> loser = workers.submit(() -> send(update(second, first, "B")));
@@ -139,14 +126,13 @@ class DecisionTransactionTest {
             }
             assertThat(String.join("\n",
                 "先提交 " + accepted.response().getResponse().getStatus() + "，连接 " + accepted.connections(),
-                "同连接操作 " + writeDetails, "并发锁交错 " + collisions.get(),
+                "同连接操作 " + writeDetails,
                 "后提交 " + rejected.getResponse().getStatus() + "/" + problem.path("code").asString()
                     + "/" + problem.path("graphViolation").path("kind").asString(),
                 "正式读取 " + committed.stream().sorted().toList()) + "\n").isEqualTo(
                     """
                         先提交 200，连接 1
-                        同连接操作 [更新决策:IMMEDIATE/false/false, 图校验:IMMEDIATE/false/false, 删除旧依赖:IMMEDIATE/false/false, 写入新依赖:IMMEDIATE/false/false]
-                        并发锁交错 1
+                        同连接操作 [更新决策:DEFERRED/false/false, 图校验:DEFERRED/false/false, 删除旧依赖:DEFERRED/false/false, 写入新依赖:DEFERRED/false/false]
                         后提交 422/GRAPH_INVALID/CYCLE
                         正式读取 [A 更新@1 → B, B@0 → 无]
                         """);
@@ -178,16 +164,6 @@ class DecisionTransactionTest {
                 : sql.startsWith("delete") ? "删除旧依赖"
                     : sql.startsWith("insert") ? "写入新依赖" : "重复 BEGIN";
         return operation + ":" + mode(statement);
-    }
-
-    private void installBusyHandler(CountDownLatch secondIsBusy, CountDownLatch firstCommitted,
-        AtomicInteger collisions) throws SQLException {
-        DataSource write = routing.getResolvedDataSources().get(false);
-        IsolatedWorkspace.observeWriteLocks(write, WRITE_POOL_SIZE, () -> {
-            collisions.incrementAndGet();
-            secondIsBusy.countDown();
-            await(firstCommitted);
-        });
     }
 
     private static void await(CountDownLatch latch) {

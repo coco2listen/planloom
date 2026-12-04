@@ -1,7 +1,7 @@
 package com.planloom.execution.service.impl;
 
 import com.planloom.config.LocalEnvironment;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
@@ -36,7 +36,7 @@ public class ExecutionDeadlineNotification {
     /** 已到点的系统通知请求允许占用的最长时间。 */
     private static final long DELIVERY_TIMEOUT_SECONDS = 2;
 
-    private final RoutingDataSource database;
+    private final WorkspaceDataSource database;
     private final Clock clock;
     private final Path helper;
     private final ExecutionSegmentMapper segments;
@@ -45,7 +45,7 @@ public class ExecutionDeadlineNotification {
     private final TransactionTemplate read;
     private long previous = Long.MIN_VALUE;
 
-    public ExecutionDeadlineNotification(LocalEnvironment local, RoutingDataSource database, Clock clock,
+    public ExecutionDeadlineNotification(LocalEnvironment local, WorkspaceDataSource database, Clock clock,
         ExecutionSegmentMapper segments, UnplannedActivityMapper activities, DayPlanItemLookupService items,
         PlatformTransactionManager transactions) {
 

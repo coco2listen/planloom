@@ -1,18 +1,19 @@
-# 后端采用 Spring Boot 4.1 + Java 25 + SQLite + MyBatis-Plus，数据库在运行期初始化
+# 后端采用 Spring Boot 4.1 + Java 25 + SQLite + MyBatis-Plus
 
-状态：「数据库在运行期初始化」部分已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代；技术栈、读写分池与事务规则仍有效。
+状态：「数据库在运行期初始化」部分已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代；当前连接与事务规则见下文。
 
 后端是单机、单用户的本地服务，数据是一个放在规划空间里的 SQLite 文件。决定：Spring Boot 4.1 稳定版本线（当前 `4.1.2`，不采用未 GA 的 4.2）、Java 25 LTS（不因本机装有 Java 27 而采用非 LTS）、SQLite + `sqlite-jdbc` 存储、Flyway 迁移、**业务数据访问一律用 MyBatis-Plus**（`mybatis-plus-spring-boot4-starter` `3.5.18.1`），不引入 `JdbcClient`、JPA、Spring Data JDBC 或普通 MyBatis Starter。`sqlite-jdbc` 是 MyBatis-Plus 与 Flyway 共用的驱动，两者不能互相替代。精确版本与依赖清单见 [技术选型确认](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/13-tech-selection.md) 第二轮 Q15；探针依据见 [MyBatis-Plus 动态初始化与 Java 25 组合探针](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/25-mybatis-plus-dynamic-init-probe.md)。
 
-> 已被取代：本段「运行期初始化」的决定已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代（服务启动时自动建库，删除 `/setup` 与 `NOT_INITIALIZED`，读写分池路由保留）。以下保留原决策供追溯。
+> 已被取代：本段「运行期初始化」的决定已由 [ADR 0015](0015-planning-space-auto-provisioning.md) 取代（服务启动时自动建库，删除 `/setup` 与 `NOT_INITIALIZED`）。以下保留原决策供追溯。
 
 服务启动时用户可能尚未完成 `/setup`，此时没有数据库。决定：Spring `AbstractRoutingDataSource` 作为唯一 `DataSource` bean，`/setup` 前没有实际目标。项目直接依赖 `flyway-core`，由应用显式管理迁移；`/setup` 用不经路由的独立数据源建库并执行 Flyway，成功后才设置路由目标并开放业务 API，全程不重启 Spring Boot。未初始化时业务请求返回 HTTP 409 `NOT_INITIALIZED`。该方案已由探针在真实 SQLite 文件与正式迁移上实测成立，因此不引入 `dynamic-datasource-spring-boot4-starter`。
 
 ## Consequences
 
-- 写事务使用 `transactionMode=IMMEDIATE`，开始时即取得写锁，避免 DEFERRED 事务读升级写时立即失败的 `SQLITE_BUSY`（探针实测 0 ms 失败，不受 `busy_timeout` 约束）。每个连接都带 WAL、外键约束与 `busy_timeout`。
-- 读写分池：只读事务进入带 `PRAGMA query_only=ON` 的读池，写事务进入写池。默认路由无法区分只读事务（取连接时只读标志尚未设置），因此用自定义 `DataSourceTransactionManager` 在 `doBegin` 前后传递 `definition.isReadOnly()`，路由键优先读它。不采用 `LazyConnectionDataSourceProxy`：它在 `SQLITE_BUSY` 之后泄漏池连接，连续发生会耗尽连接池。
-- `SQLITE_BUSY` 使 `BEGIN IMMEDIATE` 失败后，连接会保持 `autoCommit=false` 却无活动事务，被 Hikari 交给下一个借用者，随后提交报 `cannot commit - no transaction is active`。Hikari 须配置 `exceptionOverrideClassName`，对 `SQLITE_BUSY` 返回 `MUST_EVICT`（实现类上写 `@java.lang.Override`，因该接口内嵌枚举 `Override` 会遮蔽 `java.lang.Override`）。
+- Web、MCP 和定时任务共享一个 HikariCP 业务连接池，最大连接数为 1。SQLite 使用默认 `DEFERRED`，保留 WAL、外键约束和 1500 ms `busy_timeout`。初始化、兼容性检查、备份与迁移可在挂载前使用独立连接。
+- Spring 原生 `DataSourceTransactionManager` 管理业务事务，提交失败时请求回滚。跨模块操作用 `REQUIRED` 或 `MANDATORY` 参与已有事务。只读标记表达事务意图，业务连接具备写入能力。一次事务内的数据库访问沿用当前连接。外部进程等待在事务完成后执行。
+- 从读快照升级为写入时，外部进程竞争仍可能立即触发 `SQLITE_BUSY` 或 `SQLITE_BUSY_SNAPSHOT`。在 DEFERRED 的语句阶段竞争测试中，回滚后可归还并再次使用同一物理连接。旧 `EvictOnBusy` 对应的是读写分池时期 `BEGIN IMMEDIATE` 失败留下的驱动状态，随该模式退役。
+- 停用基于物理连接 `PRAGMA data_version` 的读取缓存。此值用于观测其他连接的写入，同一物理连接上的提交后直接查询业务数据。
 - 正式计划版本列表按计划 ID 筛选，以排他游标按版本倒序读取，并绑定 SQLite `LIMIT` 参数。乐观锁用 `OptimisticLockerInnerInterceptor` 与 `@Version`；`insert` 不回填数据库默认值，实体的 `version` 须初始化为 0 或重新查询。
 - （已被取代：`NotInitializedException` 随运行期初始化删除，见 [ADR 0015](0015-planning-space-auto-provisioning.md)）异常翻译须遍历 cause 链：经 MyBatis 与 `@Transactional` 后 `NotInitializedException` 会被包装，只看顶层异常会漏判。
 - 构建须显式选定 JDK 25（Maven Toolchains 或固定入口）：本机 jenv shim 的 `mvn` 会无视 `JAVA_HOME` 使用 JDK 21。JVM 启动参数加 `--enable-native-access=ALL-UNNAMED`，否则 Java 25 加载 `sqlite-jdbc` 本地库时输出警告；launchd plist 须同步（[ADR 0008](0008-local-service-launchd-and-request-protection.md)）。

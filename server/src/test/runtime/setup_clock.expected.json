@@ -29,12 +29,23 @@
     1440
   ],
   "idAndTimeoutClocks": {
+    "activityReadBack": [
+      [],
+      [],
+      [],
+      [
+        "固定业务时钟与雪花 ID 联验"
+      ]
+    ],
     "businessDate": "2040-01-02",
     "busy": [
       500,
       "INTERNAL_ERROR"
     ],
-    "busyUsedElapsedTime": true,
+    "midTransactionFailure": [
+      500,
+      "INTERNAL_ERROR"
+    ],
     "snowflakeDiffersFromBusinessTime": true,
     "snowflakeUsedWallTime": true,
     "writeStatus": 201,

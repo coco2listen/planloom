@@ -2,7 +2,7 @@ package com.planloom.dayplan;
 
 import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -36,7 +36,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.stream.IntStream;
-import javax.sql.DataSource;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.sqlite.SQLiteConnection;
@@ -105,9 +104,6 @@ class DayPlanContractTest {
      */
     private static final int PLAN_HISTORY_VERSION_COUNT = 4;
 
-    /** 写连接池容量，用于观察两个复习确认的锁交错。 */
-    private static final int WRITE_POOL_SIZE = 4;
-
     /** 等待 SQLite 复习确认同步点的时限。 */
     private static final int REVIEW_LOCK_SECONDS = 8;
     /** 统计属性中同一秒的不同切分数量。 */
@@ -136,7 +132,7 @@ class DayPlanContractTest {
     @Autowired
     Environment environment;
     @Autowired
-    RoutingDataSource routing;
+    WorkspaceDataSource workspaceDataSource;
     private Cookie csrf;
     private String bearer;
 
@@ -323,21 +319,14 @@ class DayPlanContractTest {
         String passPath = "/api/review-sequences/" + sequence + "/rounds/1/pass";
         String pass = "{\"baseVersion\":0,\"carrier\":{\"unplannedActivityId\":\"" + activity + "\"}}";
         CountDownLatch firstOwnedLock = new CountDownLatch(1);
-        CountDownLatch secondSawLock = new CountDownLatch(1);
-        CountDownLatch firstReturned = new CountDownLatch(1);
-        observeReviewPassLock(secondSawLock, firstReturned);
         try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
             worker -> new Thread(worker, "review-pass-race"))) {
             Future<Reply> first = workers.submit(() -> {
-                try {
-                    return queries.measure(() -> write(post(passPath), "first-pass", pass, false),
-                        sql -> sql.startsWith("insert into review_pass"), statement -> {
-                            firstOwnedLock.countDown();
-                            awaitReviewPass(secondSawLock);
-                        }).response();
-                } finally {
-                    firstReturned.countDown();
-                }
+                return queries.measure(() -> write(post(passPath), "first-pass", pass, false),
+                    sql -> sql.startsWith("insert into review_pass"), statement -> {
+                        firstOwnedLock.countDown();
+                        IsolatedWorkspace.awaitWaitingConnection(workspaceDataSource);
+                    }).response();
             });
             if (!firstOwnedLock.await(REVIEW_LOCK_SECONDS, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("首个达标请求没有进入写入: " + first.get(1, TimeUnit.SECONDS).body());
@@ -356,14 +345,12 @@ class DayPlanContractTest {
                 passes = result.getLong(1);
             }
             assertThat("""
-                写锁交错 %b
                 首次 %d，后续 %d %s
                 序列版本 %s，第 1 轮 %s，第 2 轮 %s，达标行 %d
-                """.formatted(secondSawLock.getCount() == 0, winner.status(), loser.status(),
+                """.formatted(winner.status(), loser.status(),
                 loser.body().path("code").asString(), sequenceView.path("version").asString(),
                 sequenceView.path("rounds").path(0).path("passBusinessDate").asString(),
                 sequenceView.path("rounds").path(1).path("dueDate").asString(), passes)).isEqualTo("""
-                    写锁交错 true
                     首次 201，后续 409 REVIEW_ROUND_ALREADY_PASSED
                     序列版本 1，第 1 轮 2026-11-20，第 2 轮 2026-11-23，达标行 1
                     """);
@@ -416,25 +403,6 @@ class DayPlanContractTest {
             statement.setLong(2, Long.parseLong(activity));
             statement.executeUpdate();
         } catch (SQLException error) {
-            throw new IllegalStateException(error);
-        }
-    }
-
-    private void observeReviewPassLock(CountDownLatch waited, CountDownLatch released) throws SQLException {
-        DataSource source = routing.getResolvedDataSources().get(false);
-        IsolatedWorkspace.observeWriteLocks(source, WRITE_POOL_SIZE, () -> {
-            waited.countDown();
-            awaitReviewPass(released);
-        });
-    }
-
-    private static void awaitReviewPass(CountDownLatch latch) {
-        try {
-            if (!latch.await(REVIEW_LOCK_SECONDS, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("复习达标同步点超时");
-            }
-        } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
             throw new IllegalStateException(error);
         }
     }

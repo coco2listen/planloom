@@ -1,6 +1,6 @@
 package com.planloom.settings.service.impl;
 
-import com.planloom.config.RoutingDataSource;
+import com.planloom.config.WorkspaceDataSource;
 import com.planloom.execution.service.ExecutionService;
 import com.planloom.pendingchange.mapper.PendingChangeMapper.Counts;
 import com.planloom.pendingchange.service.PendingChangeService;
@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
-    private final RoutingDataSource routing;
+    private final WorkspaceDataSource workspaceDataSource;
     private final LaunchConfiguration launch;
     private final RuntimeRestart restart;
     private final Clock clock;
@@ -61,13 +61,13 @@ public class RuntimeSettingsServiceImpl implements RuntimeSettingsService {
 
     @Override
     public HealthVO health() {
-        HealthStatus status = routing.healthy() ? HealthStatus.UP : HealthStatus.DEGRADED;
+        HealthStatus status = workspaceDataSource.healthy() ? HealthStatus.UP : HealthStatus.DEGRADED;
         return new HealthVO(ProcessHandle.current().pid(), HealthServiceName.PLANLOOM, status);
     }
 
     @Override
     public AppShellVO appShell(boolean includeRunningTimer) {
-        boolean ready = routing.available();
+        boolean ready = workspaceDataSource.available();
         if (!ready) {
             return new AppShellVO(null, 0, 0, 0, null);
         }
