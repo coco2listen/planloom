@@ -1,0 +1,29 @@
+{
+  "receipt": [
+    200,
+    true
+  ],
+  "sameItems": true,
+  "sameHistory": true,
+  "items": [
+    [
+      "TASK",
+      "旧计划中的工作",
+      1200,
+      null,
+      null
+    ],
+    [
+      "LIFE",
+      "用餐",
+      null,
+      null,
+      null
+    ]
+  ],
+  "settings": [
+    50,
+    10,
+    false
+  ]
+}

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.model.entity.DayPlan;
 import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
+import com.planloom.dayplan.model.vo.DelayedRestVO;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
 import com.planloom.repetition.service.ReviewRoundQueryService.ReviewRoundKey;
 import java.util.List;
@@ -26,7 +28,12 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record Item(long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, ReviewRoundKey review,
+        PlanWorkIntent workIntent, DelayedRestVO delayedRest) {
+        public Item withWorkArrangement(PlanWorkIntent intent, DelayedRestVO rest) {
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                intent, rest);
+        }
     }
 
     /**
@@ -36,10 +43,14 @@ public interface DayPlanMapper extends BaseMapper<DayPlan> {
      * @since 2026-11-20
      */
     public record ItemSnapshot(long versionId, long planItemId, long activityTagId, long startAt, long endAt,
-        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound) {
+        String lifeTitle, String aiReason, PlanItemKind kind, Long taskId, Long reviewSequenceId, Integer reviewRound,
+        PlanWorkIntent workIntent, Integer restDelayMinutes, Integer delayedRestMinutes) {
         public Item item() {
             ReviewRoundKey review = reviewSequenceId == null ? null : new ReviewRoundKey(reviewSequenceId, reviewRound);
-            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review);
+            DelayedRestVO rest =
+                restDelayMinutes == null ? null : new DelayedRestVO(restDelayMinutes, delayedRestMinutes);
+            return new Item(planItemId, activityTagId, startAt, endAt, lifeTitle, aiReason, kind, taskId, review,
+                workIntent, rest);
         }
     }
 

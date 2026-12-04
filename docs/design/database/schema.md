@@ -18,6 +18,7 @@
 | `V12` | 保留有效的例外时段，建立到已存在例外修订的复合外键。若历史库有缺失修订引用，自动升级失败并保留原库。 |
 | `V13` | 为新的执行记录永久删除保留受影响的业务日期和审计操作标识。已有删除记录照常保留，业务日期无法可靠判定的历史删除不会回填。 |
 | `V23` | 为任务添加可空的外部等待字段 `waiting_for`。 |
+| `V26` | 添加必须准点休息的作息偏好，默认关闭。正式计划版本新增可空的工作投入方式和延后休息分钟数，保留原计划和执行历史。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
@@ -115,6 +116,7 @@ erDiagram
     }
     schedule_setting {
         INTEGER id PK
+        INTEGER require_on_time_rest
     }
     schedule_template_version {
         INTEGER id PK
@@ -277,6 +279,9 @@ erDiagram
         INTEGER review_sequence_id FK
         INTEGER activity_tag_id FK
         TEXT ai_reason
+        TEXT work_intent
+        INTEGER rest_delay_minutes
+        INTEGER delayed_rest_minutes
     }
     business_day ||--o{ plan_item : "business_date"
     business_day ||--o{ day_plan : "business_date"
@@ -467,6 +472,7 @@ erDiagram
 - 生活计划项的名称固化在快照行的 `life_title`。新增计划项时复制活动标签名称。只调整时间时，之后的计划版本原样继承标题。读取 `LIFE` 时使用已保存的 `life_title`，包括移除作息时段名称前保存的标题。
 - 直接创建正式首版：MCP 提交已确认的下一业务日安排，以最新业务状态校验，固化业务日、写入发布时间、计划和快照，并为各项初始化执行记录。同一事务保存创建回执。版本来源由首版的操作渠道与正式计划的来源字段确定。
 - 正式计划的每次计划层修改生成新版本；删除计划项只表现为新版本不含它。安排理由随每版固化在 `plan_version_item.ai_reason`，没有理由时为 NULL。旧草稿发布的正式首版在 `day_plan` 保留是否由 AI 生成及发布前有无 Web 修改，直接创建的首版留空。
+- 工作项的 `work_intent` 区分预期成果与按参与时间推进。休息例外的确认时延后分钟和休息长度随计划项版本固化，休息起点取该版本的原定结束时刻。旧快照三列均为空。多个计划项可关联同一任务，分别保留各自执行记录。
 - 版本差异（变更字段、前后值）由相邻快照按 `plan_item_id` 比较得出，时间与来源取自 `operation_id`。
 - 计划时段的开始与结束组成逻辑字段 `timeRange`，正式时段修改基于最新计划按整个字段提交。计划项移出仍核对基准版本后的时段修订，并校验有效执行事实与复习达标。
 - 正式计划单项变更回执以原幂等记录定位操作和计划项，以计划版本的 `operation_id` 定位该操作实际产生的版本。仅原时段相同的移动不创建计划版本，回执的版本号为空。
@@ -813,13 +819,14 @@ GROUP BY p.business_date;
 
 #### `schedule_setting`
 
-作息全局配置单行：默认专注、休息时长与研究建议开关。
+作息全局配置单行，保存默认专注和休息时长，以及准点休息和研究建议开关。
 
 | 列 | 类型 | 非空 | 默认 | 列约束 | 说明 |
 |---|---|---|---|---|---|
 | `id` | INTEGER | 是 |  | PK；`CHECK id = 1` |  |
 | `focus_minutes` | INTEGER | 是 |  | `CHECK focus_minutes > 0` |  |
 | `rest_minutes` | INTEGER | 是 |  | `CHECK rest_minutes >= 0` |  |
+| `require_on_time_rest` | INTEGER | 是 | `0` | `CHECK require_on_time_rest IN (0, 1)` | 专注到设定时长须休息 |
 | `research_advice_enabled` | INTEGER | 是 | `0` | `CHECK research_advice_enabled IN (0, 1)` | 允许 AI 参考研究建议 |
 | `version` | INTEGER | 是 | `0` |  |  |
 | `updated_at` | INTEGER | 是 |  |  |  |
@@ -1290,6 +1297,9 @@ GROUP BY p.business_date;
 | `end_at` | INTEGER | 是 |  |  |  |
 | `life_title` | TEXT |  |  |  | 生活计划项的固化名称，只在 `LIFE` 时有值（见 4.4） |
 | `ai_reason` | TEXT |  |  |  | 该版本的安排理由，未提供时为 NULL |
+| `work_intent` | TEXT |  |  | 空值允许，有值须为 `OUTCOME` 或 `PARTICIPATION` 且不是生活项 | 工作投入方式 |
+| `rest_delay_minutes` | INTEGER |  |  | 空值允许，有值须为正数且不是生活项 | 用户确认的延后分钟数 |
+| `delayed_rest_minutes` | INTEGER |  |  | 与 `rest_delay_minutes` 同时为空或同时为正数 | 确认时的休息分钟数 |
 
 表级约束、索引与触发器：
 

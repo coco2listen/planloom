@@ -117,6 +117,8 @@ public enum HistoryField {
     FOCUS_MINUTES("focusMinutes", FieldValueType.INTEGER),
     /** 对应 restMinutes 修订。 */
     REST_MINUTES("restMinutes", FieldValueType.INTEGER),
+    /** 对应 requireOnTimeRest 修订。 */
+    REQUIRE_ON_TIME_REST("requireOnTimeRest", FieldValueType.BOOLEAN),
     /** 对应 researchAdviceEnabled 修订。 */
     RESEARCH_ADVICE_ENABLED("researchAdviceEnabled", FieldValueType.BOOLEAN);
 
