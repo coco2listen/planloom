@@ -211,7 +211,7 @@ public class GlobalExceptionHandler {
     private static Problem sqlite(SQLException error) {
         int baseCode = error.getErrorCode() & SQLITE_PRIMARY_CODE_MASK;
         if (baseCode == SQLiteErrorCode.SQLITE_BUSY.code || baseCode == SQLiteErrorCode.SQLITE_LOCKED.code) {
-            return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙，请刷新后重试");
+            return Problems.of(HttpStatus.INTERNAL_SERVER_ERROR, ProblemCode.INTERNAL_ERROR, "数据库繁忙");
         }
         if (baseCode != SQLiteErrorCode.SQLITE_CONSTRAINT.code || error.getMessage() == null) {
             return null;

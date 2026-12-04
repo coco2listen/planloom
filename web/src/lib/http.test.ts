@@ -163,7 +163,7 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
         const observed = [url, init?.method, sent.get('X-Planloom-Service-Pid'), sent.get('X-XSRF-TOKEN'),
           error.uncertain, error.responseReceived, error.message];
         const expected = ['POST', '420', 'fixture', writes, false,
-          writes ? '结果待核实，请刷新读回后再重试。' : '无法连接 Planloom 服务。'];
+          writes ? '写入结果待核实。请先读取当前业务状态。' : '无法连接 Planloom 服务。'];
         if (JSON.stringify(observed.slice(1)) !== JSON.stringify(expected)) {
           counterexamples.push({ url, writes, expected, actual: observed.slice(1) });
         }
@@ -189,7 +189,7 @@ it('读回和预览 POST 网络失败时保留保护头与只读错误语义', a
           "fixture",
           true,
           false,
-          "结果待核实，请刷新读回后再重试。",
+          "写入结果待核实。请先读取当前业务状态。",
         ],
         [
           "/api/unplanned-activities/22/deletion-preview",

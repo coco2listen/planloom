@@ -6549,7 +6549,7 @@ paths:
       - task
       operationId: updateTask
       summary: 修改任务（属性、父子与依赖）
-      description: 'MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically.'
+      description: 'MCP only. Writes supplied ordinary fields against the latest task; null clears nullable fields. Changing the parent or replacing dependencies requires baseVersion and validates the final graph. A root task with its own attributions requires clearOwnAttributions: true before assigning a parent; attribution periods are updated atomically. After an inconclusive response, MCP reads the task for ordinary field updates and reports the observed values and whether they satisfy the requested edit.'
       x-mcp-tool: update_task
       security:
       - mcpBearer: []
@@ -7008,7 +7008,7 @@ paths:
       - task
       operationId: updateTaskDetails
       summary: 修改任务属性与执行详情
-      description: 'Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled.'
+      description: 'Web only. Writes supplied fields against the latest task; null clears nullable fields. Criteria, details and needsReview are locked when completed; criteria and details when cancelled. After an inconclusive response, Web reads the task and retains outstanding changes. A further save requires user action and a fresh key.'
       security:
       - csrfHeader: []
       parameters:
@@ -20390,7 +20390,7 @@ components:
         - SYSTEM
     ProblemCode:
       type: string
-      description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced by the MCP process and have no backend status.
+      description: Stable business error code. Module contract tickets append codes here; x-status gives the only HTTP status each backend code is used with (ticket 48 Q12); RESULT_UNVERIFIED is a client-side write outcome and has no backend status. SERVICE_UNAVAILABLE can also be reported locally before sending a request.
       enum:
       - EXECUTION_DEPENDENCY_UNMET
       - FIXED_OCCUPATION_OVERLAP
@@ -20574,7 +20574,7 @@ components:
 
         Detail blocks are optional typed fields; each is present only for its codes. Module contract tickets add new blocks here.
 
-        SERVICE_UNAVAILABLE and RESULT_UNVERIFIED are produced only by the MCP process (service unreachable; outcome unknown after one internal retry with the same Idempotency-Key), never by the backend.
+        RESULT_UNVERIFIED is reported by clients when a write response is lost, invalid, or lacks evidence about execution. Clients read business state without automatically resending the write. A matching state establishes that the intended result is present. It does not attribute the state to the original request.
 
         '
       required:

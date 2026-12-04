@@ -14,7 +14,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "changes": {
           "minItems": 1,
@@ -289,7 +289,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "change": {
           "oneOf": [
@@ -1252,7 +1252,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "items": {
           "type": "array",
@@ -2354,7 +2354,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "items": {
           "type": "array",
@@ -3235,7 +3235,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "changes": {
           "minItems": 1,
@@ -3510,7 +3510,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "change": {
           "oneOf": [
@@ -4036,7 +4036,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "type": "integer",
@@ -4148,7 +4148,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "type": "integer",
@@ -4240,7 +4240,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "type": "integer",
@@ -4352,7 +4352,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "description": "Legacy request field. Omit for new writes.",
@@ -4383,7 +4383,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "type": "integer",
@@ -4418,7 +4418,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "description": "Required when changing parentTaskId or replacing dependencies.",
@@ -4687,7 +4687,7 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Reuse the same ID with identical input to check or retry the original write."
+          "description": "Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID."
         },
         "baseVersion": {
           "description": "Legacy request field. Omit for new writes.",

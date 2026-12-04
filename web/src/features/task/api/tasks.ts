@@ -2,7 +2,7 @@ import type { TaskExecutionHistoryPage } from '../types/task';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { parseDeadlineRange } from '../../../lib/business-time-validation';
-import { request } from '../../../lib/http';
+import { request, TransportError } from '../../../lib/http';
 import { priorities } from '../../goal/types/goal';
 import { startedOptions, taskDeadlines, taskSorts, taskStatuses, type IndependentTaskInput, type TaskList, type TaskSearch, type TaskListSearch, type TaskDetail, type TaskTransition, type TaskView, type TaskCompletionPreview, type TaskCompletionResult, type TaskCompletionUndoPreview } from '../types/task';
 
@@ -122,9 +122,14 @@ export const taskDetailsSchema = z.object({
 export type TaskDetailsInput = z.infer<typeof taskDetailsSchema>;
 
 export async function updateTaskDetails(taskId: string, input: TaskDetailsInput, headers: HeadersInit) {
-  return (await request<TaskView>('/api/tasks/' + taskId + '/details', {
+  const response = await request<TaskView>('/api/tasks/' + taskId + '/details', {
     method: 'PATCH', json: taskDetailsSchema.parse(input), headers,
-  })).data.data;
+  });
+  const { data: { code, data }, status } = response;
+  if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !Number.isSafeInteger(data.version)) {
+    throw new TransportError(true, undefined, true, status);
+  }
+  return data;
 }
 
 export async function transitionTask(taskId: string, action: TaskTransition | 'ARCHIVE' | 'UNARCHIVE', baseVersion: number, headers: HeadersInit) {

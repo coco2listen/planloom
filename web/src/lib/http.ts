@@ -13,15 +13,20 @@ export function localServiceResource(resource: unknown) {
 }
 
 export class ProblemError<P extends Problem = Problem> extends Error {
-  constructor(readonly status: number, readonly problem: P) {
+  constructor(readonly status: number, readonly problem: P,
+    readonly writeOutcome?: 'NOT_EXECUTED' | 'REJECTED') {
     super(problem.detail ?? problem.title);
   }
 }
 
 export class TransportError extends Error {
-  constructor(readonly uncertain: boolean, cause?: unknown, readonly responseReceived = false, readonly status?: number) {
-    super(uncertain ? '结果待核实，请刷新读回后再重试。'
-      : responseReceived ? 'Planloom 服务返回了无法处理的响应。' : '无法连接 Planloom 服务。', { cause });
+  readonly code?: 'RESULT_UNVERIFIED' | 'NOT_EXECUTED';
+
+  constructor(readonly uncertain: boolean, cause?: unknown, readonly responseReceived = false, readonly status?: number,
+    notExecuted = false) {
+    super(uncertain ? '写入结果待核实。请先读取当前业务状态。'
+      : responseReceived ? 'Planloom 服务返回了无法处理的响应。' : notExecuted ? '写入未发送。请恢复连接后再保存。' : '无法连接 Planloom 服务。', { cause });
+    this.code = uncertain ? 'RESULT_UNVERIFIED' : notExecuted ? 'NOT_EXECUTED' : undefined;
   }
 }
 
@@ -57,12 +62,12 @@ export async function request<T>(url: string, { json, readOnly = false, ...init 
     const health = queryClient.getQueryData<ApiResponse<HealthVO>>(healthQueryKey)?.data.data;
     // 新进程接管之后，先核对规划空间，再允许业务查询或用旧页面发起操作。
     if (!workspace || health?.pid !== workspace.pid || (protectsRequest && (!ready || health.status !== 'UP'))) {
-      throw new TransportError(false);
+      throw new TransportError(false, undefined, false, undefined, writes);
     }
     if (!headers.has(servicePidHeader)) headers.set(servicePidHeader, String(workspace.pid));
   }
   if (protectsRequest) {
-    if (serviceUnavailable(queryClient.getQueryState(healthQueryKey)?.error)) throw new TransportError(false);
+    if (serviceUnavailable(queryClient.getQueryState(healthQueryKey)?.error)) throw new TransportError(false, undefined, false, undefined, writes);
     const token = document.cookie.split('; ').find((entry) => entry.startsWith('XSRF-TOKEN='))?.slice(11);
     if (token) headers.set('X-XSRF-TOKEN', decodeURIComponent(token));
   }
@@ -89,7 +94,13 @@ export async function request<T>(url: string, { json, readOnly = false, ...init 
   if (problemResponse) {
     if (!isProblem(data, response.status)) throw invalidResponse();
     if (data.code === 'SERVICE_PROCESS_CHANGED') void queryClient.invalidateQueries({ queryKey: healthQueryKey });
-    throw new ProblemError(response.status, data);
+    const preflightRejection = ['SERVICE_PROCESS_CHANGED', 'MCP_TOKEN_INVALID', 'REQUEST_REJECTED'].includes(data.code);
+    const outcome = preflightRejection ? 'NOT_EXECUTED' : 'REJECTED';
+    const problem = new ProblemError(response.status, data, writes ? outcome : undefined);
+    if (writes && (response.status < 400 || response.status >= 500 || [408, 429].includes(response.status))) {
+      throw invalidResponse(problem);
+    }
+    throw problem;
   }
   if (!isResult<T>(data)) throw invalidResponse();
   return { data, status: response.status, headers: response.headers };

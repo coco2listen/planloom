@@ -37,6 +37,13 @@ const attribution = z.strictObject({
 });
 
 const taskDetail = z.looseObject({ ...taskDetailCore, pendingChanges: z.array(pendingChangeResponse) });
+const taskFieldReadBack = task.extend({
+  activityTag: z.object({ activityTagId: id }).nullable(),
+  completionCriteria: z.string().nullable(),
+  executionScope: z.string().nullable(),
+  materials: z.string().nullable(),
+  steps: z.string().nullable(),
+});
 const correctionProposal = pendingOutcome(pendingChangeResponse.extend({
   changeType: z.literal("TASK_ATTRIBUTION_CORRECTION"),
   taskAttributionCorrection: attributionCorrection,
@@ -105,6 +112,23 @@ export function registerTaskTools(server: McpServer) {
         ctx.addIssue({ code: "custom", path: ["baseVersion"], message: "Supply baseVersion for a task relationship change." });
       }
     }).meta({ minProperties: 2, dependentRequired: { parentTaskId: ["baseVersion"], dependencies: ["baseVersion"] } }),
+    readBack: async ({ taskId, requestId, baseVersion, parentTaskId, clearOwnAttributions, dependencies, ...fields }, read) => {
+      if (parentTaskId !== undefined || dependencies !== undefined) return;
+      const { data: { task: current } } = await read({
+        path: `/api/tasks/${taskId}`, responses: { 200: z.object({ task: taskFieldReadBack }) },
+      });
+      if (BigInt(current.taskId) !== BigInt(taskId)) return;
+      const requested = { ...fields,
+        activityTagId: fields.activityTagId === undefined ? undefined : BigInt(fields.activityTagId).toString(),
+      };
+      const values: Record<string, unknown> = { ...current, activityTagId: current.activityTag?.activityTagId ?? null };
+      const selected = Object.entries(requested).filter(([, value]) => value !== undefined);
+      return {
+        goalReached: selected.every(([field, value]) => values[field] === value),
+        fields: Object.fromEntries(selected.map(([field]) => [field, values[field]])),
+        version: current.version,
+      };
+    },
     request: ({ taskId, requestId, ...body }) => ({
       path: `/api/tasks/${taskId}`, method: "PATCH", body,
       headers: requestId ? { "Idempotency-Key": requestId } : undefined,

@@ -1,0 +1,90 @@
+{
+  "mcpApplied": {
+    "error": false,
+    "outcome": "APPLIED",
+    "value": 45,
+    "sent": [
+      "PATCH"
+    ]
+  },
+  "rejected": {
+    "error": true,
+    "code": "ACTIVITY_TAG_UNAVAILABLE",
+    "writeOutcome": "REJECTED",
+    "sent": [
+      "PATCH"
+    ]
+  },
+  "notExecuted": {
+    "error": true,
+    "code": "SERVICE_UNAVAILABLE",
+    "writeOutcome": "NOT_EXECUTED",
+    "sent": []
+  },
+  "authentication": {
+    "error": true,
+    "code": "MCP_TOKEN_INVALID",
+    "writeOutcome": "NOT_EXECUTED",
+    "sent": [
+      "PATCH"
+    ]
+  },
+  "lost": {
+    "error": true,
+    "code": "RESULT_UNVERIFIED",
+    "causeCode": "SERVICE_UNAVAILABLE",
+    "readBack": {
+      "goalReached": true,
+      "fields": {
+        "estimatedMinutes": 80
+      },
+      "version": 2
+    },
+    "sent": [
+      "PATCH",
+      "GET"
+    ]
+  },
+  "webValueAfterLost": 80,
+  "malformed": {
+    "error": true,
+    "code": "RESULT_UNVERIFIED",
+    "causeCode": "INVALID_SERVICE_RESPONSE",
+    "readBack": {
+      "goalReached": true,
+      "fields": {
+        "estimatedMinutes": 90
+      },
+      "version": 3
+    },
+    "sent": [
+      "PATCH",
+      "GET"
+    ]
+  },
+  "busy": {
+    "error": true,
+    "code": "RESULT_UNVERIFIED",
+    "causeCode": "INTERNAL_ERROR",
+    "readBack": {
+      "goalReached": false,
+      "fields": {
+        "estimatedMinutes": 90
+      },
+      "version": 3
+    },
+    "sent": [
+      "PATCH",
+      "GET"
+    ]
+  },
+  "webValueAfterBusy": 90,
+  "readOnly": {
+    "error": false,
+    "data": null,
+    "sent": [
+      "POST",
+      "POST"
+    ]
+  }
+}
