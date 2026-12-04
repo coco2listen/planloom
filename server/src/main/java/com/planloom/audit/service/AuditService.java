@@ -1,5 +1,6 @@
 package com.planloom.audit.service;
 
+import com.planloom.audit.model.entity.DeletionRecord;
 import com.planloom.audit.model.enums.LastChange;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -223,6 +224,17 @@ public interface AuditService {
      * @param date 受影响的业务日期
      */
     public void recordExecutionDeletionDay(long operation, LocalDate date);
+
+    /**
+     * 查指定执行对象在受影响业务日期的最新永久删除。
+     *
+     * @param type 实体类型
+     * @param id 实体标识
+     * @param field 删除的字段，空值表示整行删除
+     * @param date 已记录的受影响业务日期
+     * @return 删除元数据，无对应证据时为空
+     */
+    public Optional<DeletionRecord> latestExecutionDeletion(String type, long id, String field, LocalDate date);
 
     /**
      * 记录退出当前工作的对象并保留其已有修订。

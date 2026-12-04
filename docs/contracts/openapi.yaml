@@ -770,9 +770,11 @@ paths:
       - dayplan
       operationId: listPlanVersions
       summary: 读取计划版本历史
-      description: Web only. Plan-layer versions newest first with changes against the previous version and full content.
+      description: Read committed plan-layer versions for the business date, newest first, with the operation source, differences against the previous version and full saved content. A matching version is a business fact and does not identify a request whose response was lost. An empty page does not establish that a particular write did not execute.
+      x-mcp-tool: list_plan_versions
       security:
       - {}
+      - mcpBearer: []
       parameters:
       - $ref: '#/components/parameters/BusinessDate'
       - $ref: '#/components/parameters/HistoryBefore'
@@ -790,6 +792,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -801,8 +805,9 @@ paths:
         '401':
         - MCP_TOKEN_INVALID
         '403':
-        - CHANNEL_FORBIDDEN
         - REQUEST_REJECTED
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -2290,6 +2295,62 @@ paths:
         - RESOURCE_DELETED
         '422':
         - IDEMPOTENCY_KEY_REUSED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - SERVICE_UNAVAILABLE
+  /api/days/{businessDate}/execution-deletions:
+    get:
+      tags: [execution]
+      operationId: getExecutionDeletion
+      summary: 读取指定执行对象的永久删除事实
+      description: Read the latest recorded permanent deletion of this exact target for an affected business date in the current planning space. A deletion may affect multiple dates. A null result does not establish that a particular request did not execute. The result contains no erased content.
+      x-mcp-tool: get_execution_deletion
+      security:
+      - {}
+      - mcpBearer: []
+      parameters:
+      - $ref: '#/components/parameters/BusinessDate'
+      - name: targetType
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/ExecutionDeletionTarget'
+      - name: targetId
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9]{1,19}$
+      responses:
+        '200':
+          description: Latest matching permanent deletion or null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionDeletionVOResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      x-problem-codes:
+        '400':
+        - MALFORMED_REQUEST
+        - VALIDATION_FAILED
+        '401':
+        - MCP_TOKEN_INVALID
+        '403':
+        - REQUEST_REJECTED
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6682,6 +6743,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6696,6 +6759,8 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6801,7 +6866,7 @@ paths:
         '401': [MCP_TOKEN_INVALID]
         '403': [REQUEST_REJECTED]
         '404': [NOT_FOUND]
-        '409': [FIELD_LOCKED]
+        '409': [FIELD_LOCKED, SERVICE_PROCESS_CHANGED]
         '410': [RESOURCE_DELETED]
         '422': [FIELD_NOT_APPLICABLE]
         '500': [INTERNAL_ERROR]
@@ -6835,6 +6900,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6849,6 +6916,8 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6887,6 +6956,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6901,6 +6972,8 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -6940,6 +7013,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -6954,6 +7029,8 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '500':
         - INTERNAL_ERROR
         '503':
@@ -7051,6 +7128,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
         '500':
@@ -7067,6 +7146,8 @@ paths:
         - REQUEST_REJECTED
         '404':
         - NOT_FOUND
+        '409':
+        - SERVICE_PROCESS_CHANGED
         '422':
         - FIELD_NOT_APPLICABLE
         '500':
@@ -11033,6 +11114,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - SERVICE_PROCESS_CHANGED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -11093,6 +11175,7 @@ paths:
         '404':
         - NOT_FOUND
         '409':
+        - SERVICE_PROCESS_CHANGED
         - VERSION_CONFLICT
         - INVALID_STATUS_TRANSITION
         '410':
@@ -13892,6 +13975,39 @@ components:
           format: date
         voided:
           type: boolean
+    ExecutionDeletionTarget:
+      type: string
+      enum: [EXECUTION_SEGMENT, UNPLANNED_ACTIVITY, QUICK_FEEDBACK, PLAN_ITEM_NOTE, UNPLANNED_ACTIVITY_NOTE]
+    ExecutionDeletionVO:
+      type: object
+      required: [targetType, targetId, businessDate, operationId, change]
+      properties:
+        targetType:
+          $ref: '#/components/schemas/ExecutionDeletionTarget'
+        targetId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        businessDate:
+          type: string
+          format: date
+          description: Affected business date used to scope this lookup.
+        operationId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+        change:
+          $ref: '#/components/schemas/LastChange'
+    ExecutionDeletionVOResult:
+      type: object
+      required: [code, message, data]
+      properties:
+        code:
+          $ref: '#/components/schemas/ResultCode'
+        message:
+          type: string
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/ExecutionDeletionVO'
+          - type: 'null'
     ExecutionSegmentVO:
       type: object
       description: One execution segment, half-open [startedAt, endedAt). Does not carry the owner execution status; re-read the page aggregate after a write.
@@ -14601,6 +14717,7 @@ components:
       description: One plan-layer version; execution records never create versions. Historical first versions produced by the retired publish flow retain PUBLISHED_FROM_DRAFT and its draftOrigin.
       required:
       - versionNo
+      - operationId
       - isCurrent
       - isFinal
       - change
@@ -14612,6 +14729,10 @@ components:
         versionNo:
           type: integer
           minimum: 1
+        operationId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Stable identifier of the committed operation that created this version.
         isCurrent:
           type: boolean
         isFinal:
@@ -17021,12 +17142,14 @@ components:
       - target
       - goalId
       - proposedBy
+      - proposedOperationId
       - aiNote
       - possiblyStale
       - invalidReason
       - rejectReason
       - resolvedAt
       - resolvedBy
+      - resolvedOperationId
       - supersededById
       - supersedesId
       - webPath
@@ -17050,6 +17173,10 @@ components:
           pattern: ^[0-9]{1,19}$
         proposedBy:
           $ref: '#/components/schemas/LastChange'
+        proposedOperationId:
+          type: string
+          pattern: ^[0-9]{1,19}$
+          description: Identifies the business operation that created the proposal.
         aiNote:
           type:
           - string
@@ -17075,6 +17202,12 @@ components:
           anyOf:
           - $ref: '#/components/schemas/LastChange'
           - type: 'null'
+        resolvedOperationId:
+          type:
+          - string
+          - 'null'
+          pattern: ^[0-9]{1,19}$
+          description: Recorded resolution operation, if any. Read status to distinguish an applied change from other resolutions.
         supersededById:
           type:
           - string
@@ -21588,11 +21721,11 @@ components:
     HistoryEntityType:
       type: string
       description: Whitelist of objects with a change history (ticket 51 Q10). Plan versions and execution history have their own operations.
-      enum: [GOAL, TASK, RULE, ACTIVITY_TAG, SCHEDULE_EXCEPTION, REVIEW_SEQUENCE, DECISION, SCHEDULE_SETTING, REPETITION_SETTING]
+      enum: [GOAL, TASK, RULE, ACTIVITY_TAG, SCHEDULE_EXCEPTION, REVIEW_SEQUENCE, DECISION, SCHEDULE_SETTING, REPETITION_SETTING, ITEM_COLLECTION, COLLECTION_ITEM]
     RefTargetType:
       type: string
       description: Type of an object referenced by PreviewRefVO in previews and change history. Decision links keep LinkTargetType (ticket 51 Q19).
-      enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY]
+      enum: [GOAL, PHASE, MILESTONE, OUTCOME_CONDITION, OUTCOME_EVIDENCE, TASK, RULE, DECISION, ACTIVITY_TAG, REVIEW_SEQUENCE, SCHEDULE_EXCEPTION, SCHEDULE_SETTING, REPETITION_SETTING, PLAN_ITEM, UNPLANNED_ACTIVITY, ITEM_COLLECTION, COLLECTION_ITEM]
     HistoryOperationType:
       type: string
       description: 'Business operation of an entry: the UPPER_SNAKE form of the business write operationId, a closed subset of operation_record.operation_type limited to operations that can write a change history source (ticket 51 Q20). Direct and side-effect changes of one operation share its operation record, channel and client label; no separate record is invented for side effects, and SYSTEM is used only for operations the system starts on its own. Confirming a pending change records the executed type, not a confirm; rejection and invalidation have audit records but no visible entry. Permanent deletions keep their own types (DELETE_GOAL, DELETE_MILESTONE, …); deleting a schedule exception is configuration, DELETE_SCHEDULE_EXCEPTION. Writes that produce no change-history entry (closed list, ticket 20 Q10 and ticket 52): saveScheduleTemplate (configuration history only), updateBusinessDaySettings; dayplan, execution and dayreview writes have their own history operations.'
@@ -21629,6 +21762,11 @@ components:
       - UPDATE_TASK
       - UPDATE_TASK_DETAILS
       - UPDATE_TASK_NOTE
+      - CREATE_ITEM_COLLECTION
+      - LINK_TASK_ITEM_COLLECTION
+      - CREATE_COLLECTION_ITEM
+      - UPDATE_COLLECTION_ITEM
+      - RECORD_ITEM_PROCESSING
       - UPDATE_TASK_ATTRIBUTIONS
       - PAUSE_TASK
       - RESUME_TASK
@@ -21669,7 +21807,7 @@ components:
       - RESUME_SETUP
     HistoryField:
       type: string
-      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, ROUND_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE REFERENCE; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
+      description: 'Logical business field of a change, mapped to field_revision.field_name (camelCase) by the backend. The FieldValue type of each field is fixed: text fields TEXT; DEADLINE_DATE, DUE_DATE, EXPECTED_DATE, BUSINESS_DATE, BASE_BUSINESS_DATE DATE; ESTIMATED_MINUTES, FOCUS_MINUTES, REST_MINUTES, ROUND_n_DAYS, ROUND_DAYS, REVIEW_ROUND_COUNT INTEGER; NEEDS_REVIEW, INCLUDE_IN_PLAN, RESEARCH_ADVICE_ENABLED, ARCHIVED, DISABLED, RETIRED, RECENT_FOCUS BOOLEAN; STATUS, PRIORITY, COLOR_KEY, NATURE ENUM; ACTIVITY_TAG, PARENT, PHASE, REFERENCED_MILESTONE, LINKED_TASK REFERENCE; ITEM_PROCESSING is a TEXT identifier of the actual item processing record; ATTRIBUTIONS, LINKS, DEPENDS_ON REFERENCE_LIST; DEPENDENCIES DEPENDENCY_LIST; ROUTE ROUTE; SCOPE RULE_SCOPE; EVIDENCE EVIDENCE; SLOTS SCHEDULE_SLOTS; ATTRIBUTION_CORRECTION and REVIEW_PASS come from their business rows, not from field revisions.'
       enum:
       - NAME
       - DESCRIPTION
@@ -21696,6 +21834,8 @@ components:
       - ESTIMATED_MINUTES
       - EXECUTION_SCOPE
       - TASK_NOTE
+      - LINKED_TASK
+      - ITEM_PROCESSING
       - WAITING_FOR
       - MATERIALS
       - STEPS

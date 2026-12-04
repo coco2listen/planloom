@@ -5,6 +5,7 @@ import com.planloom.dayplan.model.enums.PlanVersionOrigin;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.util.List;
 
 /**
@@ -22,5 +23,6 @@ public record PlanVersionVO(
     @NotNull @Min(0) Integer itemCount,
     @NotNull List<@Valid PlanVersionItemVO> items,
     @NotNull @Valid PlanVersionOrigin origin,
-    @NotNull @Min(1) Integer versionNo) {
+    @NotNull @Min(1) Integer versionNo,
+    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String operationId) {
 }

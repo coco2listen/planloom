@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, type Page, type Request } from '@playwright/test'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
 import { test } from './isolated-server'
 
 const date = '2026-11-20'
@@ -541,4 +541,46 @@ test('已提交结果的真实 HTTP 读取校验原键、请求用途和 Web 渠
       visibleFact: readFromMcp.items[0].execution.actualSeconds,
     },
   }, null, 2) + '\n').toMatchSnapshot('day-command-http-boundaries.json')
+})
+
+test('执行永久删除证据按业务日和对象读取，作废与未命中保持独立', async ({ page, service }) => {
+  const session = await goalTestSession(page, service)
+  const { data } = session
+  await seedPlan(session)
+  await service.setClock('2026-11-20T04:00:00Z')
+  const item = (await data('GET', target)).items[0]
+  const segment = await data('POST', '/plan-items/' + item.planItemId + '/timer', { baseVersion: item.execution.version })
+  await service.setClock('2026-11-20T04:10:00Z')
+  const path = '/execution-segments/' + segment.segmentId
+  const ended = await data('POST', path + '/stop', { baseVersion: segment.version })
+  await data('POST', path + '/void', { baseVersion: ended.version })
+  const args = { targetType: 'EXECUTION_SEGMENT', targetId: segment.segmentId }
+  const query = '?' + new URLSearchParams(args)
+  const before = await data('GET', target + '/execution-deletions' + query, undefined, session.web, '')
+  const voided = (await data('GET', target)).items[0].execution.segments[0].voided
+  const version = (await data('GET', target)).items[0].execution.segments[0].version
+  await data('DELETE', path + '?baseVersion=' + version)
+  const web = await data('GET', target + '/execution-deletions' + query, undefined, session.web, '')
+  await withGoalMcpClient(service.home, async client => {
+    const read = async (businessDate: string) => {
+      const result = await client.callTool({
+        name: 'get_execution_deletion', arguments: { businessDate, ...args },
+      })
+      const content = result.content[0]
+      if (result.isError || content?.type !== 'text') throw new Error(JSON.stringify(result))
+      return JSON.parse(content.text)
+    }
+    const known = await read(date)
+    const otherDate = await read('2026-11-19')
+    const otherType = await data('GET', target + '/execution-deletions?' + new URLSearchParams({
+      ...args, targetType: 'QUICK_FEEDBACK',
+    }))
+    const review = await data('GET', target + '/review')
+    expect(JSON.stringify({
+      before, voided, afterSegments: review.actualSegments.length,
+      evidence: { ...web, targetId: web.targetId === segment.segmentId, operationId: /^\d+$/.test(web.operationId) },
+      sameFact: JSON.stringify(web) === JSON.stringify(known),
+      otherDate, otherType,
+    }, null, 2) + '\n').toMatchSnapshot('execution-deletion-business-evidence.json')
+  })
 })

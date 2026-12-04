@@ -278,3 +278,40 @@ test('同一时刻的处理记录完整翻页，游标绑定来源筛选', async
     wrongScope: [wrongScope.status, wrongScope.body.code] }, null, 2) + '\n')
     .toMatchSnapshot('shared-items-pagination.json')
 })
+
+test('共用集合与条目公开创建、关联、修订和处理事实的渠道', async ({ page, service }) => {
+  const { createTask, data, request, web } = await goalTestSession(page, service)
+  const taskId = await createTask({ name: '初学任务' })
+  const otherTask = await createTask({ name: '复习任务' })
+  const stale = await request('POST', '/item-collections', { taskId, name: '旧规划空间' },
+    { ...web, 'X-Planloom-Service-Pid': String(service.pid + 1) }, '')
+  const { collectionId } = await data('POST', '/item-collections', { taskId, name: '共用练习' })
+  const path = '/item-collections/' + collectionId + '/items'
+  const { itemId } = await data('POST', path, { title: '写入事务', content: '初稿' })
+  const project = (history: { items: { operationType: string; channel: string; changes: {
+    field: string; oldValue?: { text?: string }; newValue?: { text?: string; reference?: { id: string; name: string } }
+  }[] }[] }, processingId: string) =>
+    history.items.map(({ operationType, channel, changes }) => [operationType, channel, changes.map(row => [
+      row.field, row.oldValue?.text ?? null,
+      row.newValue?.text === processingId ? '<实际处理记录>' : row.newValue?.text ?? row.newValue?.reference?.name ?? null,
+    ])])
+  await service.setClock('2026-11-19T04:01:00Z')
+  await withGoalMcp(service.home, async call => {
+    await call('link_task_item_collection', { taskId: otherTask, collectionId })
+    await call('link_task_item_collection', { taskId: otherTask, collectionId })
+    const revised = await call('update_collection_item', { collectionId, itemId, content: null })
+    await call('update_collection_item', { collectionId, itemId, content: null })
+    const fact = await call('record_item_processing', { collectionId, itemId, taskId: otherTask,
+      businessDate: '2026-11-19', result: '复习时解释清楚' })
+    const collection = await call('list_entity_history', { entityType: 'ITEM_COLLECTION', entityId: collectionId })
+    const item = await data('GET', '/history/COLLECTION_ITEM/' + itemId)
+    const history = await call('list_item_processing_records', { collectionId, itemId, taskId: otherTask })
+    expect(JSON.stringify({
+      staleProcess: [stale.status, stale.body.code],
+      taskCollections: (await call('list_item_collections', { taskId })).items.map((row: { name: string }) => row.name),
+      collection: project(collection as unknown as Parameters<typeof project>[0], fact.data.recordId), item: project(item, fact.data.recordId),
+      version: revised.data.version, facts: history.items.map((row: { recordId: string; result: string }) =>
+        [row.recordId === fact.data.recordId, row.result]),
+    }, null, 2) + '\n').toMatchSnapshot('shared-items-write-evidence.json')
+  })
+})

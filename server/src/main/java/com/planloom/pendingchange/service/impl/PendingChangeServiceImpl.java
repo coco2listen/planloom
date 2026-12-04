@@ -360,9 +360,12 @@ public class PendingChangeServiceImpl implements PendingChangeService {
             change.resolvedOperationId() == null ? null : context.operations().get(change.resolvedOperationId());
         return new PendingChangeVO(Long.toString(change.id()), change.changeType(), change.status(),
             new PendingChangeTargetVO(change.targetType(), targetId, target.name(), target.deleted()), goalId,
-            context.operations().get(change.proposedOperationId()), change.aiNote(), stale, change.invalidReason(),
+            context.operations().get(change.proposedOperationId()), Long.toString(change.proposedOperationId()),
+            change.aiNote(), stale, change.invalidReason(),
             change.rejectReason(), change.resolvedAt() == null ? null : Instant.ofEpochMilli(change.resolvedAt()),
-            resolvedBy, id(target.supersededById()), id(change.supersedesId()), webPath, actions, blocked,
+            resolvedBy, id(change.resolvedOperationId()), id(target.supersededById()), id(change.supersedesId()),
+            webPath,
+            actions, blocked,
             preview);
     }
 

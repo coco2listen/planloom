@@ -22,6 +22,8 @@ import com.planloom.execution.model.dto.UpdateExecutionStatusDTO;
 import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
+import com.planloom.execution.model.enums.ExecutionDeletionTarget;
+import com.planloom.execution.model.vo.ExecutionDeletionVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.PlanItemTaskCompletionVO;
@@ -45,6 +47,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -81,6 +84,28 @@ public class ExecutionController {
     private final ExecutionService execution;
     private final UnplannedActivityDeletionService activityDeletion;
     private final PlanItemExecutionWriteService planItemExecution;
+
+    /**
+     * 读取当前规划空间对应日期和对象的最新永久删除事实。
+     *
+     * @param date 受影响的业务日期
+     * @param targetType 执行对象类型
+     * @param targetId 执行对象标识
+     * @return 无内容的删除元数据，无对应证据时包含空数据
+     */
+    @McpTool("get_execution_deletion")
+    @Operation(summary = "读取指定执行对象的永久删除事实",
+        description = "Read the latest recorded permanent deletion of this exact target for an affected business date "
+            + "in the current planning space. A deletion may affect multiple dates. A null result does not establish "
+            + "that a particular request did not execute. The result contains no erased content.")
+    @GetMapping("/days/{businessDate}/execution-deletions")
+    public Result<ExecutionDeletionVO> getExecutionDeletion(
+        @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+        @RequestParam("targetType") ExecutionDeletionTarget targetType,
+        @RequestParam("targetId") @Pattern(regexp = "[0-9]{1,19}") String targetId) {
+
+        return Result.success(execution.deletion(date, targetType, recordId(targetId)));
+    }
 
     /**
      * 读取作息卡的执行记录，必要时为该卡建立记录。

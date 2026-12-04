@@ -17,11 +17,12 @@ import java.util.List;
  */
 public record PendingChangeVO(String pendingChangeId, PendingChangeType changeType, PendingChangeStatus status,
     PendingChangeTargetVO target, @JsonInclude(JsonInclude.Include.ALWAYS) String goalId,
-    LastChange proposedBy, @JsonInclude(JsonInclude.Include.ALWAYS) String aiNote,
+    LastChange proposedBy, String proposedOperationId, @JsonInclude(JsonInclude.Include.ALWAYS) String aiNote,
     boolean possiblyStale, @JsonInclude(JsonInclude.Include.ALWAYS) String invalidReason,
     @JsonInclude(JsonInclude.Include.ALWAYS) String rejectReason,
     @JsonInclude(JsonInclude.Include.ALWAYS) Instant resolvedAt,
     @JsonInclude(JsonInclude.Include.ALWAYS) LastChange resolvedBy,
+    @JsonInclude(JsonInclude.Include.ALWAYS) String resolvedOperationId,
     @JsonInclude(JsonInclude.Include.ALWAYS) String supersededById,
     @JsonInclude(JsonInclude.Include.ALWAYS) String supersedesId, String webPath,
     List<PendingChangeAction> allowedActions, List<PendingChangeBlockedActionVO> blockedActions,

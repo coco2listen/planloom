@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { goalTestSession } from './goal-detail-fixture'
+import { goalTestSession, withGoalMcp } from './goal-detail-fixture'
 import { prepareWorkspace, test } from './isolated-server'
 
 test.use({ initialClock: '2026-11-15T13:40:00Z' })
@@ -99,12 +99,19 @@ test('目标变动后重新校验，失效保留原值，待核实经读回恢�
   const history = await data('GET', '/history/GOAL/' + goal.goalId)
   const executions = history.items.filter((item: { viaPendingChange?: { pendingChangeId: string } }) =>
     item.viaPendingChange?.pendingChangeId === second.pendingChangeId)
+  const resolution = await withGoalMcp(service.home, call =>
+    call('get_pending_change', { pendingChangeId: second.pendingChangeId }))
   expect(JSON.stringify({
     stale, invalidated, serverError, inFlight, uncertain, readFailed, pendingAfterRead,
     recorded: {
       identity: await success.getAttribute('data-pending-change-id') === second.pendingChangeId,
       keyReused: sentKeys.length === 2 && Boolean(sentKeys[0]) && sentKeys[0] === sentKeys[1],
       executions: executions.length,
+      proposalOperation: Boolean(second.proposedOperationId)
+        && resolution.proposedOperationId === second.proposedOperationId,
+      resolvedOperation: Boolean(resolution.resolvedOperationId)
+        && resolution.resolvedOperationId === executions[0]?.operationId,
+      approvalChannels: [resolution.proposedBy.channel, resolution.resolvedBy.channel],
       result: await success.innerText(),
       date: actual.milestones[0].expectedDate,
     },

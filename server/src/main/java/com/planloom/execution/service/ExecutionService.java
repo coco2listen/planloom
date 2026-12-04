@@ -20,6 +20,8 @@ import com.planloom.execution.model.dto.UpdatePlanItemExecutionDTO;
 import com.planloom.execution.model.dto.UpdateQuickFeedbackDTO;
 import com.planloom.execution.model.dto.UpdateUnplannedActivityDTO;
 import com.planloom.execution.model.enums.ExecutionFact;
+import com.planloom.execution.model.enums.ExecutionDeletionTarget;
+import com.planloom.execution.model.vo.ExecutionDeletionVO;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.ExecutionWriteResultVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
@@ -38,6 +40,16 @@ import java.util.Optional;
  * @since 2026-11-20
  */
 public interface ExecutionService {
+    /**
+     * 按对象和已知业务日期核实当前规划空间中的永久删除事实。
+     *
+     * @param date 受影响的业务日期
+     * @param type 要核实的对象类型
+     * @param id 对象标识
+     * @return 最新的删除元数据，无对应证据时为空
+     */
+    public ExecutionDeletionVO deletion(LocalDate date, ExecutionDeletionTarget type, long id);
+
     /**
      * 在当前规划空间核实 Web 执行请求是否已经提交。
      *

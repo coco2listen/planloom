@@ -26,7 +26,11 @@ public enum HistoryEntityType {
     /** 作息设置。 */
     SCHEDULE_SETTING,
     /** 复习设置。 */
-    REPETITION_SETTING;
+    REPETITION_SETTING,
+    /** 条目集合。 */
+    ITEM_COLLECTION,
+    /** 集合条目。 */
+    COLLECTION_ITEM;
 
     public RefTargetType referenceType() {
         return RefTargetType.valueOf(name());

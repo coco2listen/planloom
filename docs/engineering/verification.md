@@ -34,6 +34,8 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 
 在 #55 规划机制改造中，产品 Skill 按规格直接交付。默认验证覆盖 MCP 协议、安装与业务入口。记录候选提交、实际命令、退出结果和证据。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
 
+写入结果待核实的调用方和业务证据见 [写入结果的业务读回](write-recovery.md)。
+
 直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。托管模式运行后端、Web/MCP 单元测试、打包路由、HTTP、请求保护、核心业务流程和真实启动恢复。在参考字体环境中，第二项检查用默认模式运行整个 Chromium 套件，包括可访问性、布局快照和正式任务删除严格视觉。两项检查均是发布条件。
 
 ## 从 `dev` 发布到 `main`

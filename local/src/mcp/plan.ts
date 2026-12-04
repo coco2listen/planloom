@@ -84,6 +84,18 @@ const dayPlan = z.looseObject({
   scheduleTrack: z.array(z.looseObject({ timeRange })), freeSlots: z.array(freeSlot),
   statusCounts: z.looseObject({ notStarted: version, inProgress: version, completed: version }),
 });
+const planVersionHistory = z.looseObject({
+  items: z.array(z.looseObject({
+    versionNo: z.int().positive(), operationId: id, isCurrent: z.boolean(), isFinal: z.boolean(),
+    change: dispositionChange, origin: z.enum(["PUBLISHED_FROM_DRAFT", "CREATED_DIRECTLY", "PLAN_EDIT"]),
+    itemCount: version, items: z.array(scheduledItem.extend({ aiReason: text.nullable() })),
+    changes: z.array(z.looseObject({
+      kind: z.enum(["ADDED", "MOVED", "REMOVED"]), planItemId: id, title: text,
+      inCurrentPlan: z.boolean(), before: timeRange.optional(), after: timeRange.optional(),
+    })),
+  })),
+  total: version, nextCursor: text.nullable(),
+});
 const effectiveScheduleSource = z.enum(["BASE_TEMPLATE", "WEEKDAY_OVERRIDE", "EXCEPTION", "UNCONFIGURED", "UNSCHEDULED", "MIXED"]);
 const scheduleDay = z.looseObject({
   businessDate: date, ...timestampRange, configured: z.boolean(),
@@ -149,6 +161,16 @@ export function registerPlanTools(server: McpServer) {
     description: "Read one business date's formal plan, schedule track, free slots, execution status and unplanned activities.",
     inputSchema: forDate,
     request: ({ businessDate }) => ({ path: `/api/days/${businessDate}`, responses: { 200: dayPlan } }),
+  });
+  registerReadTool(server, "list_plan_versions", {
+    description: "Read committed formal plan versions, newest first, with their source, full saved items and changes against the previous version. Matching facts do not identify a write whose response was lost.",
+    inputSchema: z.strictObject({
+      businessDate: date, before: text.optional().describe("Opaque nextCursor from the previous page."),
+      limit: z.int().min(1).max(200).optional(),
+    }),
+    request: ({ businessDate, ...query }) => ({
+      path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
+    }),
   });
   registerWriteTool(server, "create_day_plan", {
     description: "After the user confirms the exact schedule, save it as version 1 of the next business date's formal plan. Use a fresh requestId for a newly authorized write. Use the receipt lookup to investigate an unknown result.",

@@ -118,12 +118,15 @@ public class DayPlanController {
      * @param before 上一页返回的排他游标，{@code null} 表示从最新记录开始
      * @param limit 本页最多返回的记录数
      * @return 封装版本历史和下一页游标的成功响应
-     * @throws BusinessException 调用渠道不允许、正式计划存在且游标无效时
+     * @throws BusinessException 正式计划存在且游标无效时
      */
+    @McpTool("list_plan_versions")
     @Operation(
         summary = "读取计划版本历史",
-        description = "Web only. Plan-layer versions newest first with changes against the previous version and"
-            + " full content.")
+        description = "Read committed plan-layer versions for the business date, newest first, with the operation "
+            + "source, differences against the previous version and full saved content. A matching version is a "
+            + "business fact and does not identify a request whose response was lost. An empty page does not "
+            + "establish that a particular write did not execute.")
     @GetMapping("/days/{businessDate}/plan-versions")
     public Result<PlanVersionPageVO> listPlanVersions(
         @PathVariable("businessDate") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
@@ -131,7 +134,6 @@ public class DayPlanController {
         @Min(value = 1) @Max(value = 200) @Valid @RequestParam(value = "limit", required = false,
             defaultValue = "50") Integer limit) {
 
-        require(false);
         return Result.success(service.planHistory(date, before, limit));
     }
 

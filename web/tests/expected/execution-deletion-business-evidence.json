@@ -1,0 +1,19 @@
+{
+  "before": null,
+  "voided": true,
+  "afterSegments": 0,
+  "evidence": {
+    "targetType": "EXECUTION_SEGMENT",
+    "targetId": true,
+    "businessDate": "2026-11-20",
+    "operationId": true,
+    "change": {
+      "changedAt": "2026-11-20T04:10:00Z",
+      "channel": "WEB",
+      "clientLabel": null
+    }
+  },
+  "sameFact": true,
+  "otherDate": null,
+  "otherType": null
+}

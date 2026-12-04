@@ -3,6 +3,7 @@ package com.planloom.task.controller;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.result.Result;
 import com.planloom.config.McpTool;
+import com.planloom.config.SecurityConfig;
 import com.planloom.task.model.dto.CreateCollectionItemDTO;
 import com.planloom.task.model.dto.CreateItemCollectionDTO;
 import com.planloom.task.model.dto.RecordItemProcessingDTO;
@@ -15,6 +16,7 @@ import com.planloom.task.model.vo.ItemProcessingHistoryVO;
 import com.planloom.task.model.vo.ItemProcessingRecordVO;
 import com.planloom.task.service.ItemCollectionService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -68,6 +70,7 @@ public class ItemCollectionController {
      * 新建条目集合。
      *
      * @param input 集合名称和首个任务
+     * @param request 用于判定调用渠道的请求
      * @return 对应业务结果
      * @throws BusinessException 请求不符合业务约束时
      */
@@ -77,9 +80,9 @@ public class ItemCollectionController {
     @PostMapping("/item-collections")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<ItemCollectionVO> createItemCollection(
-        @Valid @RequestBody CreateItemCollectionDTO input) {
+        @Valid @RequestBody CreateItemCollectionDTO input, HttpServletRequest request) {
 
-        return Result.success(collections.create(input));
+        return Result.success(collections.create(input, SecurityConfig.isMcp(request)));
     }
 
     /**
@@ -104,6 +107,7 @@ public class ItemCollectionController {
      *
      * @param taskId 任务标识
      * @param collectionId 集合标识
+     * @param request 用于判定调用渠道的请求
      * @return 空成功结果
      * @throws BusinessException 请求不符合业务约束时
      */
@@ -113,9 +117,9 @@ public class ItemCollectionController {
     @PutMapping("/tasks/{taskId}/item-collections/{collectionId}")
     public Result<Void> linkTaskItemCollection(
         @PathVariable @Pattern(regexp = ID_PATTERN) String taskId,
-        @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId) {
+        @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId, HttpServletRequest request) {
 
-        collections.link(recordId(taskId), recordId(collectionId));
+        collections.link(recordId(taskId), recordId(collectionId), SecurityConfig.isMcp(request));
         return Result.success(null);
     }
 
@@ -124,6 +128,7 @@ public class ItemCollectionController {
      *
      * @param collectionId 集合标识
      * @param input 共享内容
+     * @param request 用于判定调用渠道的请求
      * @return 对应业务结果
      * @throws BusinessException 请求不符合业务约束时
      */
@@ -134,9 +139,9 @@ public class ItemCollectionController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<CollectionItemVO> createCollectionItem(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId,
-        @Valid @RequestBody CreateCollectionItemDTO input) {
+        @Valid @RequestBody CreateCollectionItemDTO input, HttpServletRequest request) {
 
-        return Result.success(collections.addItem(recordId(collectionId), input));
+        return Result.success(collections.addItem(recordId(collectionId), input, SecurityConfig.isMcp(request)));
     }
 
     /**
@@ -145,6 +150,7 @@ public class ItemCollectionController {
      * @param collectionId 集合标识
      * @param itemId 条目标识
      * @param input 需要更新的字段
+     * @param request 用于判定调用渠道的请求
      * @return 对应业务结果
      * @throws BusinessException 请求不符合业务约束时
      */
@@ -155,9 +161,10 @@ public class ItemCollectionController {
     public Result<CollectionItemVO> updateCollectionItem(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId,
         @PathVariable @Pattern(regexp = ID_PATTERN) String itemId,
-        @Valid @RequestBody UpdateCollectionItemDTO input) {
+        @Valid @RequestBody UpdateCollectionItemDTO input, HttpServletRequest request) {
 
-        return Result.success(collections.updateItem(recordId(collectionId), recordId(itemId), input));
+        return Result.success(
+            collections.updateItem(recordId(collectionId), recordId(itemId), input, SecurityConfig.isMcp(request)));
     }
 
     /**
@@ -190,6 +197,7 @@ public class ItemCollectionController {
      * @param collectionId 集合标识
      * @param itemId 条目标识
      * @param input 实际处理的来源与结果
+     * @param request 用于判定调用渠道的请求
      * @return 对应业务结果
      * @throws BusinessException 请求不符合业务约束时
      */
@@ -201,8 +209,9 @@ public class ItemCollectionController {
     public Result<ItemProcessingRecordVO> recordItemProcessing(
         @PathVariable @Pattern(regexp = ID_PATTERN) String collectionId,
         @PathVariable @Pattern(regexp = ID_PATTERN) String itemId,
-        @Valid @RequestBody RecordItemProcessingDTO input) {
+        @Valid @RequestBody RecordItemProcessingDTO input, HttpServletRequest request) {
 
-        return Result.success(collections.record(recordId(collectionId), recordId(itemId), input));
+        return Result.success(
+            collections.record(recordId(collectionId), recordId(itemId), input, SecurityConfig.isMcp(request)));
     }
 }

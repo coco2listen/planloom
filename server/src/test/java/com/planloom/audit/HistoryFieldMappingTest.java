@@ -43,6 +43,8 @@ class HistoryFieldMappingTest {
             ESTIMATED_MINUTES INTEGER
             EXECUTION_SCOPE TEXT
             TASK_NOTE TASK_NOTE
+            LINKED_TASK REFERENCE
+            ITEM_PROCESSING TEXT
             WAITING_FOR TEXT
             MATERIALS TEXT
             STEPS TEXT

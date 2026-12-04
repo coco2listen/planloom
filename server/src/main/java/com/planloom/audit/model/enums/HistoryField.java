@@ -64,6 +64,10 @@ public enum HistoryField {
     EXECUTION_SCOPE("executionScope", FieldValueType.TEXT),
     /** 对应任务备注修订。 */
     TASK_NOTE("taskNote", FieldValueType.TASK_NOTE),
+    /** 集合新增的来源任务关联。 */
+    LINKED_TASK("linkedTask", FieldValueType.REFERENCE),
+    /** 条目实际处理记录标识。 */
+    ITEM_PROCESSING("itemProcessing", FieldValueType.TEXT),
     /** 对应 waitingFor 修订。 */
     WAITING_FOR("waitingFor", FieldValueType.TEXT),
     /** 对应 materials 修订。 */

@@ -1,5 +1,10 @@
 import { expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import type { DayPlanVO, PlanVersionPageVO } from '../src/features/dayplan/types/dayplan'
 import type { ActivityTagListVO, EffectiveScheduleVO, SchedulePageVO } from '../src/features/schedule/types/schedule'
 import { goalTestSession, withGoalMcpClient } from './goal-detail-fixture'
@@ -599,4 +604,102 @@ test.describe('已有正式计划的规划空间升级专注周期结构', () =>
       settings: [schedule.settings.focusMinutes, schedule.settings.restMinutes, schedule.settings.requireOnTimeRest ?? false],
     }, null, 2) + '\n').toMatchSnapshot('focus-cycle-upgrade.json')
   })
+})
+
+test('正式计划提交丢响应后从业务版本辨认原始事实、其他渠道和后来修改', async ({ page, service }) => {
+  const { createTask, data, request } = await goalTestSession(page, service)
+  const { items: tags }: ActivityTagListVO = await data('GET', '/activity-tags')
+  const activityTagId = tags.find(tag => tag.builtinCode === 'WORK')!.activityTagId
+  await data('PUT', '/schedule/template', {
+    baseSlots: [{ startTime: '09:00', endTime: '12:00', activityTagId, fixedOccupied: false }], weekdayOverrides: [],
+  })
+  const taskId = await createTask({ name: '编写发布说明', activityTagId })
+  const businessDate = '2026-11-17'
+  const path = '/days/' + businessDate
+  const range = (start: string, end: string) => ({
+    start: { local: businessDate + 'T' + start }, end: { local: businessDate + 'T' + end },
+  })
+  const item = { kind: 'TASK', taskId, activityTagId, aiReason: null, timeRange: range('09:00', '09:20') }
+  const writes: [string, number][] = []
+  const proxy = createServer(async (incoming, outgoing) => {
+    try {
+      const method = incoming.method!
+      const headers = new Headers()
+      for (const name of ['authorization', 'content-type', 'idempotency-key']) {
+        const value = incoming.headers[name]
+        if (typeof value === 'string') headers.set(name, value)
+      }
+      const chunks = []
+      for await (const chunk of incoming) chunks.push(chunk)
+      const upstream = await fetch(service.url + incoming.url, {
+        method, headers, body: method === 'POST' ? Buffer.concat(chunks) : undefined,
+      })
+      const body = await upstream.text()
+      if (method === 'POST') {
+        writes.push([incoming.url!, upstream.status])
+        if (writes.length === 1) {
+          outgoing.destroy()
+          return
+        }
+      }
+      outgoing.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('content-type')! })
+      outgoing.end(body)
+    } catch {
+      outgoing.destroy()
+    }
+  }).listen(0, '127.0.0.1')
+  await once(proxy, 'listening')
+  try {
+    const connection = await mkdtemp(join(service.userHome, 'plan-history-'))
+    await writeFile(join(connection, 'config.json'), JSON.stringify({ port: (proxy.address() as AddressInfo).port }))
+    await writeFile(join(connection, 'mcp-token'), await service.mcpToken(), { mode: 0o600 })
+    await withGoalMcpClient(connection, async client => {
+      const read = async (args: { businessDate: string; limit?: number; before?: string }) => {
+        const reply = await client.callTool({ name: 'list_plan_versions', arguments: args })
+        if (reply.isError) throw new Error(JSON.stringify(reply))
+        return reply.structuredContent as unknown as PlanVersionPageVO
+      }
+      const call = async (name: string, args: Record<string, unknown>) => {
+        const { structuredContent: value } = await client.callTool({ name, arguments: args })
+        return value?.code ?? value?.outcome
+      }
+      const initiallyEmpty = await read({ businessDate })
+      const payload = { businessDate, items: [item] }
+      const lost = await call('create_day_plan', { ...payload, requestId: randomUUID() })
+      const confirmed = await read({ businessDate })
+      const duplicate = await call('create_day_plan', { ...payload, requestId: randomUUID() })
+      const initial: DayPlanVO = await data('GET', path)
+      const [planned] = initial.items
+      const failedBatch = await call('apply_day_plan_replan', { businessDate, requestId: randomUUID(), changes: [
+        { kind: 'MOVE', planItemId: planned.planItemId, timeRange: range('09:30', '09:50') },
+        { kind: 'REMOVE', planItemId: '99999999', basePlanVersion: 0 },
+      ] })
+      const afterFailure = await read({ businessDate })
+      await service.setClock('2026-11-17T01:00:00Z')
+      const moved = await request('PATCH', '/plan-items/' + planned.planItemId, {
+        basePlanVersion: planned.planVersion, timeRange: range('09:30', '09:50'),
+      })
+      const latest = await read({ businessDate, limit: 1 })
+      const prior = await read({ businessDate, before: latest.nextCursor ?? undefined })
+      const other = await read({ businessDate: '2026-11-18' })
+      const webHistory: PlanVersionPageVO = await data('GET', path + '/plan-versions')
+      const snapshot = (history: PlanVersionPageVO) => history.items.map(row => ({
+        version: row.versionNo, current: row.isCurrent, source: row.change.channel,
+        contents: row.items.map(entry => [entry.title, entry.timeRange.startAt]),
+        changes: row.changes.map(entry => [entry.kind, entry.before?.startAt, entry.after?.startAt]),
+      }))
+      expect(JSON.stringify({
+        initiallyEmpty, lost, confirmed: snapshot(confirmed), duplicate, failedBatch,
+        afterFailure: snapshot(afterFailure), webMove: moved.status, latest: snapshot(latest), older: snapshot(prior),
+        linkedOperations: [Boolean(confirmed.items[0]?.operationId),
+          confirmed.items[0]?.operationId === prior.items[0]?.operationId,
+          latest.items[0]?.operationId === webHistory.items[0]?.operationId,
+          latest.items[0]?.operationId !== prior.items[0]?.operationId],
+        other, writes,
+      }, null, 2) + '\n').toMatchSnapshot('plan-versions-write-evidence.json')
+    })
+  } finally {
+    proxy.close()
+    await once(proxy, 'close')
+  }
 })
