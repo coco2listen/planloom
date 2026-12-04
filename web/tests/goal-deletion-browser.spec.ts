@@ -164,7 +164,7 @@ test('阶段删除阻断可核对和返回，成功删除阶段与里程碑后�
     null, 2) + '\n').toMatchSnapshot('goal-deletion-browser.json');
 });
 
-test('删除范围过期时重新核对，失败保留对象，丢失成功响应先读回后重放原请求', async ({ page, service }, info) => {
+test('删除范围过期时重新核对，失败保留对象，丢失成功响应仅凭范围与当前对象核实', async ({ page, service }, info) => {
   const { createGoal, createTask, data } = await goalTestSession(page, service);
   const goal = (await createGoal({ name: '临时练习目标' })).goal.goal;
   const path = '/goals/' + goal.goalId;
@@ -206,15 +206,11 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
   await failure.getByRole('button', { name: '重试' }).click();
   const uncertain = page.getByRole('alertdialog', { name: '删除结果待核实' });
   await uncertain.waitFor();
+  const readBack = await uncertain.getByRole('status').filter({ hasText: '该对象已有删除记录' }).textContent();
   const uncertaintyActions = await uncertain.getByRole('button').allTextContents();
-  await uncertain.getByRole('button', { name: '重新读取' }).click();
-  const readBack = await uncertain.getByRole('status').filter({ hasText: '当前已找不到对象' }).textContent();
-  const beforeReplay = new URL(page.url()).pathname === path;
-  await uncertain.getByRole('button', { name: '按原请求重试' }).click();
-  const feedback = await page.getByRole('status').filter({ hasText: '已删除目标「临时练习目标」' }).textContent();
-  const destination = new URL(page.url()).pathname;
-  const replay = original.map(item => ({
-    sameKey: item.key === original[0]?.key,
+  const stayedOnDetail = new URL(page.url()).pathname === path;
+  const attempts = original.map(item => ({
+    keyless: item.key === undefined,
     sameParameters: item.search === original[0]?.search,
   }));
 
@@ -236,7 +232,7 @@ test('删除范围过期时重新核对，失败保留对象，丢失成功响�
   };
 
   expect(JSON.stringify({ staleActions, staleLayout, newImpact, error, retained, failedLayout,
-    uncertaintyActions, readBack, beforeReplay, feedback, destination, replay, competingResult }, null, 2) + '\n')
+    uncertaintyActions, readBack, stayedOnDetail, attempts, competingResult }, null, 2) + '\n')
     .toMatchSnapshot('goal-deletion-recovery-browser.json');
 });
 

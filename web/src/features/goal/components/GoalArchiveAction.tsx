@@ -90,13 +90,9 @@ function GoalArchiveRecovery({ archive, entry, activate }: {
         <Feedback error={entry.readError}
           retry={stage === 'conflict' && archive.ready ? () => activate(() => archive.reconcile(entry)) : undefined} />
       </> : <>
-        <Feedback error={entry.error} retry={stage === 'verify' && archive.ready ? () => activate(() => archive.verify(entry)) : undefined}>
-          {stage === 'retry' && <p>尚未找到此请求的回执，可按原请求重试。</p>}
-        </Feedback>
+        <Feedback error={entry.error} retry={stage === 'verify' && archive.ready ? () => activate(() => archive.verify(entry)) : undefined} />
         <Feedback error={entry.readError} />
         {stage === 'verifying' && <p role="status">正在核对归档结果…</p>}
-        {stage === 'retry' && <Button type="button" size="sm" variant="outline" disabled={!archive.ready}
-          onClick={() => activate(() => archive.execute(entry))}>按原请求重试</Button>}
       </>}
   </div>;
 }

@@ -184,7 +184,7 @@ export function registerPlanTools(server: McpServer) {
       limit: z.int().min(1).max(200).optional(),
     }),
     request: ({ businessDate, ...query }) => ({
-      path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
+      readOnly: true, path: queryPath(`/api/days/${businessDate}/plan-versions`, query), responses: { 200: planVersionHistory },
     }),
   });
   registerWriteTool(server, "create_day_plan", {

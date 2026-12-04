@@ -331,7 +331,7 @@ test('窄屏任务删除先核对内容，取消保留任务且可立即重开',
     initialFocus, restoredFocus, reopenedFocus, retained }, null, 2) + '\n').toMatchSnapshot('task-deletion-narrow.json');
 });
 
-test('任务删除遇到新版先重核，回执丢失先读回并按原请求核实', async ({ page, service }) => {
+test('任务删除遇到新版先重核，丢响应后只读取删除记录', async ({ page, service }) => {
   const { createTask, data, mcp, request } = await goalTestSession(page, service);
   const taskId = await createTask({ name: '重核删除范围' });
   const path = '/tasks/' + taskId;
@@ -360,11 +360,9 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   await refresh.press('Enter');
 
   await confirm.press('Enter');
-  const read = dialog.getByRole('button', { name: '重新读取' });
-  await read.waitFor({ timeout: 3_000 });
-  const previousPath = new URL(page.url()).pathname;
-  const uncertainty = { message: await dialog.getByRole('alert').textContent(), canDelete: await confirm.count(),
-    path: previousPath === path ? '原任务详情' : previousPath, writtenRequests: writes.length };
+  const evidence = dialog.getByRole('status').filter({ hasText: '该对象已有删除记录' });
+  const readBack = await evidence.textContent();
+  const uncertainty = { canDelete: await confirm.count(), stayedOnDetail: new URL(page.url()).pathname === path };
   await page.keyboard.press('Escape');
   await page.getByRole('navigation', { name: '当前位置' }).getByRole('link', { name: '返回任务' }).click();
   await page.waitForURL('**/tasks');
@@ -372,17 +370,10 @@ test('任务删除遇到新版先重核，回执丢失先读回并按原请求�
   await page.waitForURL('**' + path);
   await page.getByRole('button', { name: '更多操作' }).press('Enter');
   await page.getByRole('button', { name: '永久删除', exact: true }).press('Enter');
-  await read.waitFor({ timeout: 3_000 });
-  const resumedBeforeRead = await confirm.count() === 0 && writes.length === 2;
-  await read.press('Enter');
-  const readBack = await dialog.getByRole('status').textContent();
-  await dialog.getByRole('button', { name: '按原请求重试' }).press('Enter');
-  const notice = await page.getByRole('status').filter({ hasText: '已永久删除' }).textContent();
-  await page.waitForURL('**/tasks');
-  const replayed = writes[1]?.key === writes[2]?.key && writes[1]?.query === writes[2]?.query;
-  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, resumedBeforeRead, readBack, notice, statuses: writes.map(write => write.status),
-    newKeyAfterRefresh: writes[0]?.key !== writes[1]?.key, replayed, finalStatus: (await request('GET', path)).status },
-    null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
+  const reopened = await evidence.textContent();
+  expect(JSON.stringify({ stale, beforeRefresh, uncertainty, readBack, reopened, statuses: writes.map(write => write.status),
+    keyless: writes.every(write => write.key === undefined), freshPreview: writes[0]?.query !== writes[1]?.query,
+    finalStatus: (await request('GET', path)).status }, null, 2) + '\n').toMatchSnapshot('task-deletion-read-back.json');
 });
 
 test('任务删除确认后立刻回原筛选，提示到期前后的键盘操作都生效', async ({ page, service }) => {

@@ -31,7 +31,7 @@
       "estimatedMinutes": 70
     }
   ],
-  "distinctKeys": 4,
+  "keyless": true,
   "history": [
     [
       "WEB",

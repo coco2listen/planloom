@@ -53,24 +53,17 @@
     }
   ],
   "uncertaintyActions": [
-    "返回",
-    "重新读取"
+    "返回"
   ],
-  "readBack": "当前已找不到对象。请按原请求重试以核实删除结果。",
-  "beforeReplay": true,
-  "feedback": "已删除目标「临时练习目标」",
-  "destination": "/goals",
-  "replay": [
+  "readBack": "该对象已有删除记录。共享任务当前归属与预览匹配 0/0 项，仍引用此目标的受影响规则 0 项，仍引用预览删除对象的决策 0 项。原请求结果仍待核实。",
+  "stayedOnDetail": true,
+  "attempts": [
     {
-      "sameKey": true,
+      "keyless": true,
       "sameParameters": true
     },
     {
-      "sameKey": true,
-      "sameParameters": true
-    },
-    {
-      "sameKey": true,
+      "keyless": true,
       "sameParameters": true
     }
   ],

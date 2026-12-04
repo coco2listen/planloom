@@ -165,12 +165,8 @@ test('处理记录的响应丢失后先读回原任务的历史', async ({ page,
   await page.getByLabel('处理日期', { exact: true }).fill('2026-11-19')
   await page.getByLabel('处理结果', { exact: true }).fill('验证日期已写入')
   await page.getByRole('button', { name: '保存', exact: true }).click()
-  const read = page.getByRole('button', { name: '读取当前结果', exact: true })
-  const resubmit = page.getByRole('button', { name: '确认再次提交', exact: true })
-  await read.waitFor()
-  const before = await resubmit.isDisabled()
-  await read.click()
-  const observation = await page.getByText(/^本任务现有 1 次处理记录/).textContent()
+  const observation = await page.getByText(/^本任务在该日期有 1 次结果相同的处理记录/).textContent()
+  const before = await page.getByRole('button', { name: '保存', exact: true }).isDisabled()
   const kept = await page.getByLabel('处理结果', { exact: true }).inputValue()
   await page.getByRole('button', { name: '取消', exact: true }).click()
   const record = await page.getByText('验证日期已写入', { exact: true }).textContent()
@@ -195,7 +191,7 @@ test('stdio MCP 追加写入丢失回执后按作用域读回，停止自动重�
     return { collectionId, itemId }
   })
 
-  const requests: [string | undefined, string | undefined, number][] = []
+  const requests: [string | undefined, string | undefined, number, boolean][] = []
   const proxy = createServer(async (request, response) => {
     try {
       const body = []
@@ -210,7 +206,7 @@ test('stdio MCP 追加写入丢失回执后按作用域读回，停止自动重�
         body: method === 'POST' ? Buffer.concat(body) : undefined,
       })
       const text = await upstream.text()
-      requests.push([method, request.url, upstream.status])
+      requests.push([method, request.url, upstream.status, Boolean(request.headers['idempotency-key'])])
       if (method === 'POST') {
         request.socket.destroy()
         return

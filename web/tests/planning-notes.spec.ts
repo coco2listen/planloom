@@ -171,8 +171,11 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   const retained = await editor.getByLabel('备注正文').inputValue()
   await editor.getByRole('button', { name: '再次保存备注' }).click()
   const taskNotes = page.getByRole('region', { name: '任务备注', exact: true })
-  await taskNotes.getByText(content, { exact: true }).waitFor()
+  await editor.getByText('当前备注与本次输入一致。').waitFor()
+  const sameBodyDraft = await editor.getByLabel('备注正文').inputValue()
+  await editor.getByRole('button', { name: '取消', exact: true }).click()
   await editor.waitFor({ state: 'hidden' })
+  await taskNotes.getByText(content, { exact: true }).waitFor()
   await page.unroute(service.url + '/api/tasks/' + taskId + '/notes')
   await page.getByRole('button', { name: '编辑 核对数据 一次事实' }).click()
   const existing = page.getByRole('dialog', { name: '编辑任务备注 · 核对数据' })
@@ -202,7 +205,6 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   await page.keyboard.press('Escape')
   await existing.getByRole('button', { name: '重新读取' }).click()
   await existing.getByText('当前备注与本次输入不同。').waitFor({ timeout: 5000 })
-  await page.keyboard.press('Escape')
   const automaticDraft = await existing.getByLabel('备注正文').inputValue()
   await existing.getByRole('button', { name: '再次保存备注' }).click()
   await taskNotes.getByText('继续补核上季度样本。', { exact: false }).waitFor()
@@ -242,7 +244,7 @@ test('窄屏可在任务与日计划编辑备注，丢失写入响应后按正�
   const toolDay = await withGoalMcp(service.home, call => call('get_day_review', { businessDate: date }))
   expect(JSON.stringify({
     overflow: [dialogOverflow, taskOverflow, dayOverflow, reviewOverflow],
-    sent, retained, original, automaticAttempts, invalidRead, automaticDraft, stage: toolTask.items.map(({ stageName, content }: { stageName: string; content: string }) => [stageName, content]),
+    sent, retained, sameBodyDraft, original, automaticAttempts, invalidRead, automaticDraft, stage: toolTask.items.map(({ stageName, content }: { stageName: string; content: string }) => [stageName, content]),
     legacyNonBreakingSpaces: [legacyText, stillStored.items.find((item: Record<string, any>) => item.kind === 'EXPERIENCE').content],
     daily: [await updatedDay.textContent(), toolDay.dayNotes[0].kind, toolDay.dayNotes[0].content],
   }, null, 2) + '\n').toMatchSnapshot('planning-notes-browser.json')

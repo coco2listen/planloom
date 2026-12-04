@@ -74,7 +74,7 @@ public class GoalController {
     @PostMapping("/goals")
     @ResponseStatus(HttpStatus.CREATED)
     public Result<GoalCreatedVO> createGoal(
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateGoalDTO input) {
 
         return Result.success(goals.create(input, key));

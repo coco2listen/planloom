@@ -65,7 +65,7 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<PendingChangeVO> changeGoalRoute(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody ChangeGoalRouteDTO input) {
         return Result.pending(changes.route(id(goalId, "goalId"), input, key));
     }
@@ -76,7 +76,7 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<PendingChangeVO> switchPhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody SwitchPhaseDTO input) {
         return Result.pending(changes.switchPhase(id(goalId, "goalId"), input, key));
     }
@@ -87,7 +87,7 @@ public class GoalEditController {
     @PatchMapping("/goals/{goalId}")
     public ResponseEntity<Result<GoalUpdateResultVO>> updateGoal(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateGoalDTO input,
         HttpServletRequest request) {
 
@@ -104,7 +104,7 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<PhaseVO> createPhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreatePhaseDTO input) {
 
         return Result.success(edits.createPhase(id(goalId, "goalId"), input, key));
@@ -116,7 +116,7 @@ public class GoalEditController {
     @PatchMapping("/phases/{phaseId}")
     public ResponseEntity<Result<PhaseVO>> updatePhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdatePhaseDTO input) {
 
         Receipt<PhaseVO> receipt = edits.updatePhase(id(phaseId, "phaseId"), input, key);
@@ -129,7 +129,7 @@ public class GoalEditController {
     @PatchMapping("/phases/{phaseId}/info")
     public ResponseEntity<Result<PhaseVO>> updatePhaseInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
         Receipt<PhaseVO> receipt = edits.updatePhaseInfo(id(phaseId, "phaseId"), input, key);
@@ -143,7 +143,7 @@ public class GoalEditController {
     @ResponseStatus(HttpStatus.CREATED)
     public Result<MilestoneVO> createMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody CreateMilestoneDTO input) {
 
         return Result.success(edits.createMilestone(id(goalId, "goalId"), input, key));
@@ -155,7 +155,7 @@ public class GoalEditController {
     @PatchMapping("/milestones/{milestoneId}")
     public ResponseEntity<Result<MilestoneWriteOutcomeVO>> updateMilestone(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateMilestoneDTO input) {
 
         Receipt<MilestoneWriteOutcomeVO> receipt = edits.updateMilestone(id(milestoneId, "milestoneId"), input, key);
@@ -172,7 +172,7 @@ public class GoalEditController {
     @PatchMapping("/milestones/{milestoneId}/info")
     public ResponseEntity<Result<MilestoneVO>> updateMilestoneInfo(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody UpdateInfoDTO input) {
 
         Receipt<MilestoneVO> receipt = edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input, key);

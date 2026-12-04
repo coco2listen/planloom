@@ -8,13 +8,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../../components/ui/field';
 import { Input } from '../../../components/ui/input';
 import { Textarea } from '../../../components/ui/textarea';
-import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
+import { ProblemError, request } from '../../../lib/http';
+import { readEntityHistory } from '../../audit/api/history';
 import type { Problem } from '../../../types/api';
 import { priorities, type Priority } from '../../goal/types/goal';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
-import { createRootTask } from '../api/tasks';
-import type { RootTaskInput } from '../types/task';
+import { createRootTask, readTaskDetail } from '../api/tasks';
+import type { RootTaskInput, TaskList } from '../types/task';
 
 type Created = { taskId: string; name: string };
 type Fields = Partial<Record<keyof RootTaskInput, string>>;
@@ -32,15 +33,30 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
 }) {
   const [open, setOpen] = useState(false);
   const disconnected = useServiceUnavailable();
-  const recovery = useWriteReadBack(readLatest);
-  const original = useRef<RootTaskInput>(undefined);
+  const space = useEditorPlanningSpace();
+  const original = useRef<{ payload: RootTaskInput; space: string }>(undefined);
+  const [observed, setObserved] = useState<{ taskId: string; name: string; goals: string[] }[]>();
+  const recovery = useWriteReadBack(async () => {
+    if (!original.current) return;
+    const { payload, space } = original.current;
+    await checkEditorPlanningSpace(space);
+    const search = new URLSearchParams({ q: payload.name, status: 'ALL', includeArchived: 'true', includeScope: 'true' });
+    const { data: { data } } = await request<TaskList>('/api/tasks?' + search);
+    const matches = data.items.filter(task => task.name === payload.name);
+    const candidates = await Promise.all(matches.slice(0, 5).map(async task => {
+      const [detail] = await Promise.all([readTaskDetail(task.taskId), readEntityHistory('TASK', task.taskId)]);
+      return { taskId: task.taskId, name: detail.task.name, goals: detail.attributions.map(row => row.goal.name ?? row.goal.id) };
+    }));
+    await readLatest();
+    await checkEditorPlanningSpace(space);
+    setObserved(candidates);
+  }, { autoRead: true });
   const [pending, setPending] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [dueDate, setDueDate] = useState('');
   const [fields, setFields] = useState<Fields>({});
   const [error, setError] = useState<unknown>();
   const writing = useRef(false);
-  const idempotency = useIdempotencyKey();
 
   function close(next: boolean) {
     if (writing.current) return;
@@ -48,7 +64,7 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
       setDirty(false);
       setFields({});
       setError(undefined);
-      idempotency.clear();
+      setObserved(undefined);
       original.current = undefined;
       recovery.clear();
     }
@@ -57,21 +73,21 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disconnected || recovery.required || writing.current || (disabled && !original.current)) return;
+    if (disconnected || !space || recovery.required || writing.current || disabled || original.current) return;
     const values = new FormData(event.currentTarget);
     const field = (name: string) => String(values.get(name) ?? '').trim() || undefined;
-    const name = original.current?.name ?? field('name');
+    const name = field('name');
     if (!name) {
       setFields({ name: '请输入任务名称。' });
       return;
     }
     const attributions = values.getAll('goalId').map(goalId => ({ goalId: String(goalId) }));
-    if (!original.current && !attributions.length) {
+    if (!attributions.length) {
       setFields({ attributions: '请选择至少一个目标。' });
       return;
     }
     const minutes = field('estimatedMinutes');
-    const payload: RootTaskInput = original.current ?? {
+    const payload: RootTaskInput = {
       name,
       attributions,
       activityTagId: field('activityTagId'),
@@ -86,16 +102,15 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
     writing.current = true;
     setPending(true);
     try {
-      const task = await createRootTask(payload, idempotency.headers(payload).headers);
+      const task = await createRootTask(payload);
       setOpen(false);
-      idempotency.clear();
       onCreated(task);
     } catch (cause) {
       const fieldErrors = cause instanceof ProblemError ? (cause.problem as Problem).fieldErrors : undefined;
       if (fieldErrors?.length) {
         setFields(Object.fromEntries(fieldErrors.map(field => [field.field, field.message])));
       } else {
-        original.current = isUncertainWrite(cause) ? payload : undefined;
+        original.current = isUncertainWrite(cause) ? { payload, space } : undefined;
         recovery.requireFor(cause);
         setError(cause);
       }
@@ -158,13 +173,21 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
         </fieldset>
         {error != null && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
         <Feedback error={recovery.error} />
+        {observed && <div role="status">
+          <p>{observed.length ? '找到同名任务，请核对其范围和归属。' : '当前未找到同名任务。'} 原请求仍待核实，再新建可能产生重复任务。</p>
+          {observed.length > 0 && <ul>{observed.map(row => <li key={row.taskId}>
+            <a href={'/tasks/' + row.taskId}>{row.name}</a> · {row.goals.join('、')}
+          </li>)}</ul>}
+        </div>}
         {Object.entries(fields).filter(([field]) =>
           !['name', 'estimatedMinutes', 'attributions', 'executionScope', 'completionCriteria'].includes(field))
           .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
         <footer>
           {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
           <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>取消</Button>
-          <Button type="submit" disabled={disconnected || recovery.required || pending || (!original.current && goals.length === 0)}>{pending ? '新建中…' : original.current ? '按原请求重试' : '新建'}</Button>
+          {original.current && observed && <Button type="button" variant="outline" disabled={disconnected || pending}
+            onClick={() => { original.current = undefined; recovery.clear(); setObserved(undefined); setError(undefined); }}>继续编辑</Button>}
+          <Button type="submit" disabled={disconnected || recovery.required || pending || !!original.current || goals.length === 0}>{pending ? '新建中…' : '新建'}</Button>
         </footer>
       </form>
     </DialogContent>

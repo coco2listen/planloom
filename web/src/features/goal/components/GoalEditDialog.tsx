@@ -11,7 +11,7 @@ import { useServiceUnavailable } from '../../../app/service-health';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { ProblemError } from '../../../lib/http';
 import { checkEditorPlanningSpace, readEditorSelection, restoreEditorSelection, useEditorPlanningSpace, type EditorSelection } from '../../../lib/editorDraft';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { readEntityHistory } from '../../audit/api/history';
 import { editField, startFieldDraft, type FieldDraft, type FieldValues } from '../../../lib/versioned-field-draft';
 import { useSaveGoalEdit, type GoalEditTarget } from '../api/goals';
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
@@ -38,7 +38,6 @@ const goalDrafts = new Map<string, PersistedGoalEdit>();
 type EditAttempt = {
   payload: Partial<Record<Field, string | boolean | null>>;
   versionAtSubmit: number;
-  headers: HeadersInit;
   fields: Field[];
 };
 type EditFeedback = { message: string; impact?: string };
@@ -140,21 +139,22 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   const [pending, setPending] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [unverified, setUnverified] = useState<EditAttempt>();
-  const [readBack, setReadBack] = useState<{ version: number; valuesMatch: boolean }>();
+  const [readBack, setReadBack] = useState<{ version: number; valuesMatch: boolean; current: FieldValues<Field> }>();
   const writing = useRef(false);
   const recoveryAction = useRef<HTMLButtonElement>(null);
   const selection = useRef(saved?.focus);
   const restoredSelection = useRef(saved?.focus);
-  const idempotency = useIdempotencyKey();
   const disconnected = useServiceUnavailable();
   const { save, refresh, readLatest } = useSaveGoalEdit(goalId);
   const recovery = useWriteReadBack(async () => {
     if (!unverified) return;
     if (space) await checkEditorPlanningSpace(space);
     const current = await readLatest(target);
+    await readEntityHistory('GOAL', goalId);
     const values: Partial<Record<Field, string | boolean | null>> = current;
-    setReadBack({ version: current.version, valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
-  });
+    setReadBack({ version: current.version, current: initialValues(current),
+      valuesMatch: unverified.fields.every(field => values[field] === unverified.payload[field]) });
+  }, { autoRead: true });
   const fields = Object.keys(baseline) as Field[];
   const changed = fields.filter(field => changes[field] !== undefined);
   const dirty = changed.length > 0;
@@ -195,7 +195,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     const payload = Object.fromEntries(changed.map(field => [
       field, field === 'recentFocus' ? changes[field] === 'true' : changes[field] || null,
     ]));
-    void saveEdit({ payload, versionAtSubmit: data.version, headers: idempotency.headers(payload).headers, fields: changed });
+    void saveEdit({ payload, versionAtSubmit: data.version, fields: changed });
   }
 
   async function saveEdit(attempt: EditAttempt) {
@@ -205,7 +205,7 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
     setError(undefined);
     try {
       if (space) await checkEditorPlanningSpace(space);
-      const { name, impact, stale } = await save(target, attempt.payload, attempt.headers);
+      const { name, impact, stale } = await save(target, attempt.payload);
       const detail = impact ? goalImpactMessage(impact, attempt.fields)
         : stale ? `${stale} 条待确认变更需重新校验。` : undefined;
       onSaved?.({ message: `已保存「${name}」`, impact: detail });
@@ -235,11 +235,11 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
   if (unverified) {
     const unchanged = readBack?.version === unverified.versionAtSubmit;
     const matching = readBack?.valuesMatch === true;
-    const verificationTitle = recovery.required ? '保存结果待核实'
-      : matching ? '保存结果仍待核实' : unchanged ? '改动尚未保存' : '当前值与本次修改不一致';
-    const verificationMessage = recovery.required ? '请读取当前值，再按读回结果继续。'
-      : matching ? '当前值与本次修改一致。可按原请求重试，确认服务是否处理了该请求。'
-        : unchanged ? '你的修改已保留。' : '你的修改已保留。可按原请求重试，核实这次保存。';
+    const verificationTitle = '保存结果待核实';
+    const verificationMessage = recovery.required ? '请读取当前值与变更历史。'
+      : matching ? '当前值已符合本次修改。你的输入已保留。'
+        : unchanged ? '所读版本与提交时相同。你的输入已保留。'
+          : '当前值与本次修改不同。你的输入已保留，继续编辑时请核对后续改动。';
     return <>
       <DialogTitle>{verificationTitle}</DialogTitle>
       <div className="goal-edit-recovery" aria-busy={recovery.reading || pending}>
@@ -249,8 +249,22 @@ export function GoalEditForm({ target, data, goalId, title, onSaved, leaveRef, o
           <Button type="button" variant="outline" disabled={recovery.reading || pending} onClick={requestLeave}>关闭</Button>
           {recovery.required ? <Button key="read" ref={recoveryAction} type="button" autoFocus disabled={recovery.reading}
             onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '读取最新结果'}</Button>
-            : <Button key="retry" ref={recoveryAction} type="button" autoFocus disabled={disconnected || pending}
-              onClick={() => void saveEdit(unverified)}>{pending ? '正在保存…' : '按原请求重试'}</Button>}
+            : <Button key="continue" ref={recoveryAction} type="button" autoFocus disabled={disconnected || pending}
+              onClick={() => {
+                if (!readBack) return;
+                setDraft(previous => {
+                  const next = startFieldDraft(readBack.version, readBack.current);
+                  for (const field of unverified.fields) {
+                    const input = previous.changes[field];
+                    if (input !== undefined && input !== readBack.current[field] && Object.hasOwn(readBack.current, field)) {
+                      next.changes[field] = input;
+                    }
+                  }
+                  return next;
+                });
+                setUnverified(undefined);
+                recovery.clear();
+              }}>继续编辑</Button>}
         </footer>
       </div>
       {leaveConfirmation}

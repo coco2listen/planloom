@@ -30,9 +30,9 @@ export function useAttributionCorrectionPreview(taskId: string, scope: Scope | u
   });
 }
 
-export async function correctTaskAttribution(taskId: string, input: Scope & { previewBasis: string }, headers: HeadersInit) {
+export async function correctTaskAttribution(taskId: string, input: Scope & { previewBasis: string }) {
   const response = await request<AppliedAttributionCorrection>(path(taskId), {
-    method: 'POST', json: input, headers,
+    method: 'POST', json: input,
   });
   return response.data.data;
 }

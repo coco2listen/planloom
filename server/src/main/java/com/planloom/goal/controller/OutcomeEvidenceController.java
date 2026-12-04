@@ -38,7 +38,7 @@ public class OutcomeEvidenceController {
     @PutMapping("/outcome-conditions/{conditionId}/evidence")
     public Result<OutcomeConditionVO> recordOutcomeEvidence(
         @PathVariable @Pattern(regexp = ID_PATTERN) String conditionId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody RecordEvidenceDTO input) {
 
         return Result.success(evidence.record(GoalChangeSupport.id(conditionId), input, key));
@@ -48,7 +48,7 @@ public class OutcomeEvidenceController {
     @PostMapping("/outcome-conditions/{conditionId}/evidence/withdraw")
     public Result<OutcomeConditionVO> withdrawOutcomeEvidence(
         @PathVariable @Pattern(regexp = ID_PATTERN) String conditionId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
         return Result.success(evidence.withdraw(GoalChangeSupport.id(conditionId), input, key));
@@ -59,7 +59,7 @@ public class OutcomeEvidenceController {
     @PostMapping("/milestones/{milestoneId}/achieve")
     public Result<MilestoneVO> achieveMilestone(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
         return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, key, false));
@@ -70,7 +70,7 @@ public class OutcomeEvidenceController {
     @PostMapping("/milestones/{milestoneId}/undo-achievement")
     public Result<MilestoneVO> undoMilestoneAchievement(
         @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId,
-        @RequestHeader("Idempotency-Key") @Size(min = 1, max = 128) String key,
+        @RequestHeader(value = "Idempotency-Key", required = false) @Size(min = 1, max = 128) String key,
         @Valid @RequestBody VersionedActionDTO input) {
 
         return Result.success(evidence.achievement(GoalChangeSupport.id(milestoneId), input, key, true));

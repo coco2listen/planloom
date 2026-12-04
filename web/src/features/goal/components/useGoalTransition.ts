@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
 import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
 import { useGoalMenuDialog, type GoalMenuDialog } from './GoalActionsMenu';
 
@@ -14,12 +14,13 @@ export function useGoalTransition<T extends { version: number }, Impact extends 
   target: T;
   menu?: GoalMenuDialog;
   previewAction?: (latest: boolean) => Promise<Preview<T, Impact>>;
-  readLatest: () => Promise<unknown>;
-  apply: (request: Operand<T>, headers: HeadersInit) => Promise<unknown>;
+  readLatest: () => Promise<string>;
+  apply: (request: Operand<T>) => Promise<unknown>;
   applied: (preview: Preview<T, Impact>) => void;
   completion?: boolean;
 }) {
-  const idempotency = useIdempotencyKey();
+  const space = useEditorPlanningSpace();
+  const originalSpace = useRef<string>(undefined);
   const disconnected = useServiceUnavailable();
   const [open, setOpen] = useState(false);
   const [prepared, setPrepared] = useState<Preview<T, Impact>>();
@@ -28,8 +29,14 @@ export function useGoalTransition<T extends { version: number }, Impact extends 
   const [saving, setSaving] = useState(false);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<unknown>();
-  const recovery = useWriteReadBack(readLatest);
-  const original = useRef<Operand<T>>(undefined);
+  const [observed, setObserved] = useState<string>();
+  const recovery = useWriteReadBack(async () => {
+    if (!originalSpace.current) throw new Error('无法核实原规划空间。');
+    await checkEditorPlanningSpace(originalSpace.current);
+    const fact = await readLatest();
+    await checkEditorPlanningSpace(originalSpace.current);
+    setObserved(fact);
+  }, { autoRead: true });
   const uncertain = isUncertainWrite(error);
   const busy = loading || saving || (completion && recovery.reading);
 
@@ -52,23 +59,21 @@ export function useGoalTransition<T extends { version: number }, Impact extends 
   }
 
   async function confirm() {
-    if (disconnected || recovery.required || busy || (previewAction && !prepared)) return;
+    if (disconnected || !space || recovery.required || uncertain || busy || (previewAction && !prepared)) return;
     setSaving(true);
     setError(undefined);
     const data = prepared ?? { target: displayTarget };
-    const request = original.current ?? { target: data.target, version: data.target.version, basis: data.data?.previewBasis };
+    const request = { target: data.target, version: data.target.version, basis: data.data?.previewBasis };
     try {
-      await apply(request, idempotency.headers({ version: request.version, basis: request.basis }).headers);
+      originalSpace.current = space;
+      await apply(request);
       setOpen(false);
       menu?.close();
-      idempotency.clear();
       applied(data);
     } catch (failure) {
-      original.current = isUncertainWrite(failure) ? request : undefined;
       recovery.requireFor(failure);
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
-        idempotency.clear();
-        setStale(true);
+          setStale(true);
         setPrepared(undefined);
       } else setError(failure);
     } finally {
@@ -81,18 +86,17 @@ export function useGoalTransition<T extends { version: number }, Impact extends 
     if (completion || next) recovery.clear();
     setOpen(next);
     if (next) {
-      original.current = undefined;
+      setObserved(undefined);
       setTarget(target);
       setStale(false);
       setError(undefined);
       if (previewAction) void prepare();
     } else {
       menu?.close();
-      idempotency.clear();
     }
   }
 
   useGoalMenuDialog(menu, () => toggle(true));
   return { open, toggle, displayTarget, preview: prepared?.data, loading, saving, stale, error, recovery,
-    uncertain, busy, disconnected, prepare, confirm };
+    uncertain, observed, busy, disconnected, prepare, confirm };
 }

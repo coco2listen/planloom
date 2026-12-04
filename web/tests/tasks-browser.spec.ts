@@ -436,3 +436,39 @@ test('任务详情编辑保留未保存内容、返回焦点并显示不可用�
     focusAfterSave, savedValue, blockedAction, blockedReason, viewports }
   expect(JSON.stringify(evidence, null, 2) + '\n').toMatchSnapshot('task-detail-browser.json')
 })
+
+test('新建根任务丢响应后核对同名与归属，保留输入并停止原提交', async ({ page, service }) => {
+  const { createGoal, data, mcp } = await goalTestSession(page, service)
+  const { goal: { goal } } = await createGoal({ name: '需求文档交付' })
+  let posted = 0
+  let keyless = false
+  await page.route(service.url + '/api/tasks/root', async route => {
+    posted++
+    keyless = !route.request().headers()['idempotency-key']
+    const response = await route.fetch()
+    if (!response.ok()) throw new Error(await response.text())
+    await route.abort('connectionreset')
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(service.url + '/tasks')
+  await page.getByRole('button', { name: '新建任务', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '新建任务' })
+  const name = dialog.getByRole('textbox', { name: '名称（必填）' })
+  await name.fill('完成接口清单')
+  await dialog.getByRole('checkbox', { name: '需求文档交付', exact: true }).check()
+  await dialog.getByRole('button', { name: '新建', exact: true }).click()
+  const observation = dialog.getByRole('status').filter({ hasText: '找到同名任务' })
+  await observation.waitFor()
+  const current = await data('GET', '/tasks?includeScope=true&goalIds=' + goal.goalId, undefined, mcp, '')
+  const observed = {
+    keyless,
+    posted,
+    userMessage: await observation.getByText(/找到同名任务/).textContent(),
+    candidate: await observation.getByRole('link').textContent(),
+    retained: await name.inputValue(),
+    mayResubmit: await dialog.getByRole('button', { name: '新建', exact: true }).isEnabled(),
+    mcpRead: current.items.map((row: { name: string }) => row.name),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('root-task-keyless-read-back.json')
+})

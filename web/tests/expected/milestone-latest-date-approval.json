@@ -16,8 +16,8 @@
     "APPLIED"
   ],
   "after": "2026-12-15",
-  "replay": [
-    true,
+  "final": [
+    "APPLIED",
     true
   ],
   "history": [

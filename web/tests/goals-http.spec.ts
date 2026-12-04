@@ -95,3 +95,38 @@ test('MCP 创建目标路线、原子拒绝无效关系并按渠道读回', asyn
   }
   expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goals-http.json')
 })
+
+test('无键目标写入与旧键重放可在同一规划空间并存', async ({ page, request, service }) => {
+  await prepareWorkspace(page, service.url, 'Asia/Shanghai', '04:00')
+  const bearer = { Authorization: 'Bearer ' + await service.mcpToken() }
+  const write = (name: string, legacyKey?: string) => request.post(service.url + '/api/goals', {
+    headers: legacyKey ? { ...bearer, 'Idempotency-Key': legacyKey } : bearer,
+    data: { name },
+  })
+  const keyless = await write('无键建立目标')
+  const keyed = await write('旧客户端目标', 'existing-client-key')
+  const replay = await write('旧客户端目标', 'existing-client-key')
+  const mismatch = await write('不同内容', 'existing-client-key')
+  const web = await page.request.get(service.url + '/api/goals?status=ALL', {
+    headers: { 'Sec-Fetch-Site': 'same-origin' },
+  })
+  const { data } = await web.json()
+  const database = new DatabaseSync((await service.readWorkspace()).database.path, { readOnly: true })
+  const audit = database.prepare(`
+    SELECT COUNT(*) AS operations, COUNT(i.idempotency_key) AS legacy
+    FROM operation_record AS o
+    LEFT JOIN idempotency_record AS i ON i.operation_id = o.id
+    WHERE o.operation_type = 'CREATE_GOAL'
+  `).get()
+  database.close()
+  const observed = {
+    keyless: keyless.status(),
+    keyed: keyed.status(),
+    replay: replay.status(),
+    sameGoal: (await keyed.json()).data?.goal.goal.goalId === (await replay.json()).data?.goal.goal.goalId,
+    mismatch: [mismatch.status(), (await mismatch.json()).code],
+    audit,
+    web: data?.items.map(({ name }: { name: string }) => name).sort(),
+  }
+  expect(JSON.stringify(observed, null, 2) + '\n').toMatchSnapshot('goal-keyless-and-legacy.json')
+})

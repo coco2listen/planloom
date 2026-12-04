@@ -5,7 +5,10 @@ import { BusinessDatePicker } from '../../../components/common/BusinessDatePicke
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { ProblemError } from '../../../lib/http';
-import { useIdempotencyKey } from '../../../lib/useIdempotencyKey';
+import { checkEditorPlanningSpace, useEditorPlanningSpace } from '../../../lib/editorDraft';
+import { isUncertainWrite, useWriteReadBack } from '../../../lib/useWriteReadBack';
+import { readEntityHistory } from '../../audit/api/history';
+import { readTaskDetail } from '../api/tasks';
 import { useListGoals } from '../../goal/api/goals';
 import { investment } from '../../goal/pages/goal-display';
 import { useCurrentBusinessDate } from '../../settings/api/app-shell';
@@ -65,13 +68,38 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
   const [toValid, setToValid] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>();
-  const key = useIdempotencyKey();
+  const space = useEditorPlanningSpace();
+  const original = useRef<{ space: string; scope: NonNullable<typeof scope> }>(undefined);
+  const [currentVersion, setCurrentVersion] = useState<number>();
+  const [observed, setObserved] = useState<string>();
+  const recovery = useWriteReadBack(async () => {
+    if (!original.current) return;
+    const { space, scope } = original.current;
+    await checkEditorPlanningSpace(space);
+    const current = await readTaskDetail(task.taskId);
+    let cursor: string | null = null;
+    let match;
+    do {
+      const page = await readEntityHistory('TASK', task.taskId, { before: cursor });
+      match = page.items.find(row => row.changes.some(({ subject, newValue }) => {
+        if (subject.id !== task.taskId || newValue?.type !== 'ATTRIBUTION_CORRECTION') return false;
+        const correction = newValue.attributionCorrection;
+        return correction.dateFrom === scope.dateFrom && correction.dateTo === scope.dateTo
+          && correction.fromGoal.id === scope.fromGoalId && (correction.toGoal?.id ?? null) === scope.toGoalId;
+      }));
+      cursor = page.nextCursor;
+    } while (cursor && !match);
+    await checkEditorPlanningSpace(space);
+    setCurrentVersion(current.task.version);
+    setObserved((match ? '历史中存在同任务、相同日期范围和目标的更正（' + match.channel + '）。' : '已读历史中未找到同范围更正。')
+      + '原请求仍待核实。');
+  }, { autoRead: true });
   const disconnected = useServiceUnavailable();
   const goals = useListGoals({ status: 'all', includeArchived: true, sort: 'NAME' });
   const scope = fromValid && toValid ? attributionScope.safeParse({
-    ...draft, baseVersion: task.version, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
+    ...draft, baseVersion: currentVersion ?? task.version, toGoalId: draft.toGoalId === 'none' ? null : draft.toGoalId,
   }).data : undefined;
-  const preview = useAttributionCorrectionPreview(task.taskId, scope);
+  const preview = useAttributionCorrectionPreview(task.taskId, original.current ? undefined : scope);
   const initialDates = useRef({ from: draft.dateFrom, to: draft.dateTo });
   const dirty = Boolean(draft.fromGoalId || draft.toGoalId ||
     draft.dateFrom !== initialDates.current.from || draft.dateTo !== initialDates.current.to);
@@ -86,17 +114,20 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disconnected || !scope || !preview.data || preview.isFetching || preview.isError || submitting.current) return;
+    if (disconnected || !space || original.current || !scope || !preview.data || preview.isFetching || preview.isError || submitting.current) return;
     submitting.current = true;
     setSaving(true);
     setError(undefined);
     try {
       const input = { ...scope, previewBasis: preview.data.previewBasis };
-      await correctTaskAttribution(task.taskId, input, key.headers(input).headers);
-      key.clear();
+      await correctTaskAttribution(task.taskId, input);
       onApplied();
     } catch (failure) {
       setError(failure);
+      if (isUncertainWrite(failure)) {
+        original.current = { space, scope };
+        recovery.requireFor(failure);
+      }
       if (failure instanceof ProblemError && failure.problem.code === 'PREVIEW_OUTDATED') {
         await preview.refetch();
       }
@@ -107,7 +138,7 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
   }
 
   return <form onSubmit={event => void confirm(event)}>
-    <fieldset disabled={saving}>
+    <fieldset disabled={saving || !!original.current}>
       <div className="task-correction-date"><span>开始日期</span><BusinessDatePicker label="开始日期" today={today} fullWidth
         value={draft.dateFrom} onChange={value => change('dateFrom', value)} onValidityChange={setFromValid} /></div>
       <div className="task-correction-date"><span>结束日期</span><BusinessDatePicker label="结束日期" today={today} fullWidth
@@ -129,11 +160,15 @@ function CorrectionForm({ data, submitting, close, onApplied }: {
     {preview.isError && <Feedback error={preview.error} retry={() => void preview.refetch()} />}
     {draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo && <p role="alert">开始日期须早于或等于结束日期。</p>}
     {preview.data && !preview.isError && <AttributionImpact preview={preview.data} />}
-    {Boolean(error) && <Feedback error={error} />}
+    {Boolean(error) && <Feedback error={error} retry={recovery.required ? () => void recovery.read() : undefined} />}
+    <Feedback error={recovery.error} />
+    {observed && <p role="status">{observed} 请核对最新影响后再决定是否提交独立更正。</p>}
     <footer>
       {dirty && <small className="muted">有未保存的修改</small>}
       <button type="button" className="button-secondary" disabled={saving} onClick={close}>取消</button>
-      <button type="submit" className="button-primary" disabled={disconnected || !scope || !preview.data || preview.isFetching || preview.isError || saving}>
+      {observed && original.current && <button type="button" className="button-secondary"
+        onClick={() => { original.current = undefined; recovery.clear(); setError(undefined); }}>重新预览</button>}
+      <button type="submit" className="button-primary" disabled={disconnected || !!original.current || !scope || !preview.data || preview.isFetching || preview.isError || saving}>
         {saving ? '确认中…' : '确认更正'}
       </button>
     </footer>

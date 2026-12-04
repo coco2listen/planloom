@@ -28,6 +28,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_item_collection", {
+    legacyIdempotency: false,
     description: "Create a collection and link it to the named task in the same transaction.",
     inputSchema: z.strictObject({ taskId: id, name: label }),
     request: body => ({ path, method: "POST", body, responses: { 201: itemCollection } }),
@@ -45,6 +46,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "link_task_item_collection", {
+    legacyIdempotency: false,
     description: "Link an existing collection to a task. Repeating the same association leaves one link and does not add processing records.",
     inputSchema: z.strictObject({ taskId: id, collectionId: id }),
     request: ({ taskId, collectionId }) => ({
@@ -58,6 +60,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "create_collection_item", {
+    legacyIdempotency: false,
     description: "Add a trackable item to the shared collection.",
     inputSchema: z.strictObject({ collectionId: id, title: label, content: longText }),
     request: ({ collectionId, ...body }) => ({
@@ -71,6 +74,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_collection_item", {
+    legacyIdempotency: false,
     description: "Update only supplied shared fields. Null clears content. The item ID and existing processing records are retained.",
     inputSchema: z.strictObject({ ...scope, title: label.optional(), content: longText })
       .refine(({ title, content }) => title !== undefined || content !== undefined, "Supply a field to update.")
@@ -99,6 +103,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "record_item_processing", {
+    legacyIdempotency: false,
     description: "Record one confirmed occurrence, with its source task and actual business date. The task must already be linked to the collection.",
     inputSchema: z.strictObject({ ...scope, taskId: id, businessDate: date, result: longText }),
     request: ({ collectionId, itemId, ...body }) => ({
