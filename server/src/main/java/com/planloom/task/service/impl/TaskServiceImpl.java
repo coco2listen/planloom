@@ -15,6 +15,8 @@ import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
 import com.planloom.task.model.enums.TaskField;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.audit.service.FieldEdits;
 import java.util.Collection;
@@ -197,6 +199,11 @@ public class TaskServiceImpl implements TaskService {
     @Override
     public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit) {
         return queries.executionHistory(taskId, before, limit);
+    }
+
+    @Override
+    public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query) {
+        return queries.searchExecutionFacts(taskId, query);
     }
 
     @Override

@@ -17,7 +17,7 @@ const operations: Record<string, string> = {
   RESUME_MILESTONE: '恢复里程碑', CANCEL_MILESTONE: '取消里程碑', ACHIEVE_MILESTONE: '确认里程碑达成',
   UNDO_MILESTONE_ACHIEVEMENT: '纠正里程碑达成', RECORD_OUTCOME_EVIDENCE: '记录成果证明', WITHDRAW_OUTCOME_EVIDENCE: '撤回成果证明',
   CREATE_TASK: '创建任务', CREATE_INDEPENDENT_TASK: '创建独立任务', UPDATE_TASK: '更新任务', UPDATE_TASK_DETAILS: '更新任务详情',
-  UPDATE_TASK_ATTRIBUTIONS: '更新任务归属', PAUSE_TASK: '暂停任务', RESUME_TASK: '恢复任务', CANCEL_TASK: '取消任务',
+  UPDATE_TASK_NOTE: '更新任务备注', UPDATE_TASK_ATTRIBUTIONS: '更新任务归属', PAUSE_TASK: '暂停任务', RESUME_TASK: '恢复任务', CANCEL_TASK: '取消任务',
   RESTORE_TASK: '恢复任务', COMPLETE_TASK: '确认任务完成', UNDO_TASK_COMPLETION: '撤销任务完成',
   COMPLETE_PLAN_ITEM_WITH_TASK: '完成计划项及任务', ARCHIVE_TASK: '归档任务', UNARCHIVE_TASK: '取消归档',
   DELETE_TASK: '永久删除子任务', CORRECT_TASK_ATTRIBUTION_HISTORY: '更正历史归属',
@@ -39,7 +39,7 @@ const fields: Record<string, string> = {
   STATUS: '状态', ARCHIVED: '归档', ROUTE: '阶段路线', PHASE: '所属阶段', EXPECTED_DATE: '预计日期',
   CONTENT: '内容', REFERENCED_MILESTONE: '引用里程碑', RETIRED: '移出条件', EVIDENCE: '成果证明',
   ACTIVITY_TAG: '活动标签', DUE_DATE: '期限', ESTIMATED_MINUTES: '预计耗时', EXECUTION_SCOPE: '范围', WAITING_FOR: '外部等待',
-  MATERIALS: '资料与出处', STEPS: '步骤', NEEDS_REVIEW: '需要复习', PARENT: '父任务',
+  TASK_NOTE: '任务备注', MATERIALS: '资料与出处', STEPS: '步骤', NEEDS_REVIEW: '需要复习', PARENT: '父任务',
   ATTRIBUTIONS: '目标归属', DEPENDENCIES: '前置任务', ATTRIBUTION_CORRECTION: '历史归属',
   BODY: '正文', SCOPE: '适用范围', QUESTION: '问题', CONCLUSION: '结论', LINKS: '关联对象',
   DEPENDS_ON: '依赖', COLOR_KEY: '颜色', INCLUDE_IN_PLAN: '加入计划', DISABLED: '停用', BUSINESS_DATE: '业务日期',
@@ -95,6 +95,10 @@ function valueText(value: HistoryFieldValue | null): string {
   if (value === null) return '—';
   switch (value.type) {
     case 'TEXT': return value.text;
+    case 'TASK_NOTE': {
+      const { stageName, kind, content } = value.taskNote;
+      return (stageName ?? '任务') + ' · ' + (kind === 'FACT' ? '一次事实' : '参考经验') + ' · ' + content;
+    }
     case 'INTEGER': return String(value.integer);
     case 'BOOLEAN': return value.boolean ? '是' : '否';
     case 'DATE': return value.date;

@@ -12,5 +12,5 @@ import java.util.List;
  * @since 2026-11-21
  */
 public record TaskDeletionPreviewVO(String previewBasis, boolean deletable, List<DeletionBlockerVO> blockers,
-    List<PreviewRefVO> attributionGoals, ResidualNoticeVO residue) {
+    List<PreviewRefVO> attributionGoals, ResidualNoticeVO residue, Integer noteCount) {
 }

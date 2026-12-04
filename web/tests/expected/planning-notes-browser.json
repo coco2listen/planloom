@@ -1,0 +1,29 @@
+{
+  "overflow": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "sent": 2,
+  "retained": "数据源已经核对。",
+  "original": "数据源已经核对。",
+  "automaticAttempts": 2,
+  "invalidRead": true,
+  "automaticDraft": "数据源已经核对。\n继续补核上季度样本。",
+  "stage": [
+    [
+      "核对数据",
+      "数据源已经核对。\n继续补核上季度样本。"
+    ]
+  ],
+  "legacyNonBreakingSpaces": [
+    " ",
+    " "
+  ],
+  "daily": [
+    "下午核对问卷并留出复查时间。",
+    "DATE_REQUIREMENT",
+    "下午核对问卷并留出复查时间。"
+  ]
+}

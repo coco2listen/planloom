@@ -69,6 +69,8 @@ public enum HistoryOperationType {
     UPDATE_TASK,
     /** UPDATE_TASK_DETAILS 操作。 */
     UPDATE_TASK_DETAILS,
+    /** UPDATE_TASK_NOTE 操作。 */
+    UPDATE_TASK_NOTE,
     /** UPDATE_TASK_ATTRIBUTIONS 操作。 */
     UPDATE_TASK_ATTRIBUTIONS,
     /** PAUSE_TASK 操作。 */

@@ -20,6 +20,7 @@
 | `V23` | 为任务添加可空的外部等待字段 `waiting_for`。 |
 | `V24` | 添加跨任务共用的集合、条目、任务关联和处理记录。已有任务与资料字段沿用原数据。 |
 | `V25` | 添加必须准点休息的作息偏好，默认关闭。正式计划版本新增可空的工作投入方式和延后休息分钟数，保留原计划和执行历史。 |
+| `V26` | 新增任务、内部阶段和业务日期备注。原任务说明及执行备注留在各自的业务记录。 |
 
 自动升级先备份已验证的原库，再在候选文件上迁移，检查完整性和外键，通过后才发布候选文件。用户升级前应停止服务并单独备份整个规划空间。升级后的数据库只适用于支持该结构版本的程序。回退旧版本时，先保留升级后的写入，再使用该旧版可读的升级前备份恢复。
 
@@ -44,11 +45,11 @@
 | `settings` | 日界、业务时区与业务日固化 | `day_boundary_setting`、`business_day`、`day_boundary_write` |
 | `schedule` | 作息、基础模板、星期覆盖、作息例外、活动标签 | `activity_tag`、`schedule_setting`、`schedule_template_version`、`schedule_template_slot`、`schedule_exception`、`schedule_exception_revision`、`schedule_exception_slot` |
 | `goal` | 目标、阶段、里程碑、成果条件与成果证明 | `goal`、`phase`、`phase_precedence`、`milestone`、`outcome_condition`、`outcome_evidence` |
-| `task` | 任务、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |
+| `task` | 任务、备注、依赖、任务归属与历史归属、共用条目集合 | `task`、`task_note`、`task_dependency`、`task_goal_link`、`task_goal_period`、`attribution_correction`、`execution_segment_goal`、`item_collection`、`collection_item`、`task_item_collection`、`item_processing_record` |
 | `dayplan` | 计划项身份、正式计划与计划版本 | `plan_item`、`day_plan`、`plan_version`、`plan_version_item` |
 | `execution` | 计划项执行层、计划外活动、执行时段、原定截止通知、快捷反馈、处置意愿 | `plan_item_execution`、`unplanned_activity`、`execution_segment`、`execution_deadline_notice`、`quick_feedback`、`disposition` |
 | `repetition` | 复习默认间隔、复习序列与复习达标 | `repetition_setting`、`review_sequence`、`review_pass` |
-| `dayreview` | 旧版复盘确认历史 | `day_review_confirmation` |
+| `dayreview` | 日期备注、旧版复盘确认历史 | `day_note`、`day_review_confirmation` |
 | `rule` | 规则与适用范围 | `rule`、`rule_goal` |
 | `decision` | 决策、关联与依赖 | `decision`、`decision_link`、`decision_dependency` |
 | `pendingchange` | 待确认变更 | `pending_change` |
@@ -1142,6 +1143,10 @@ GROUP BY p.business_date;
 - 索引 `INDEX ix_task_status ON task (status)`
 - 索引 `INDEX ix_task_tag ON task (activity_tag_id)`
 
+#### `task_note`
+
+复合主键 `(task_id, stage_name, kind)`。空 `stage_name` 表示任务级，其余为任务内修剪首尾空白后的准确阶段名称，最多 200 字符。子任务使用自己的任务标识。种类为 `FACT` 或 `EXPERIENCE`。正文不超过 4000 字符，清空正文删除该槽位。发生实际变化时记录 UTC 毫秒 `updated_at`，并按真实调用渠道写一条操作记录和任务的 `taskNote` 字段修订。修订值包含阶段名、种类及正文，以当时的任务版本挂接，不更新任务版本；历史按操作时间与操作 ID 排序。任务永久删除时，同事务显式删除所属备注和全部任务修订，删除预览提供备注数量并核验最新备注影响。
+
 #### `item_collection`、`collection_item`、`task_item_collection`、`item_processing_record`
 
 | 表 | 字段与约束 |
@@ -1599,6 +1604,10 @@ V18 新建的通知去重表。服务在调用系统通知入口前，以 `plan-
 ### `dayreview`：旧版复盘确认历史
 
 回顾按业务日期读取实际开始的执行时段，并按原业务日期读取旧版复盘确认历史。永久删除在同一事务中将受影响的业务日期写入审计表 `execution_deletion_day`。同一次删除可能影响时段的实际开始日期和承载记录的所属日期。
+
+#### `day_note`
+
+复合主键 `(business_date, kind)`。业务日期采用 ISO 日期文本，种类为 `FACT`、`DATE_REQUIREMENT` 或 `EXPERIENCE`。正文及更新时间规则与任务备注一致。该表可记录尚未编排计划的未来日期需求，保存时不固化业务日区间。跨日查询以业务日期和字面正文定位。实际修改或清空时写入含真实调用渠道的操作元数据，业务日期备注不进入任务或执行事实的字段修订。
 
 #### `day_review_confirmation`
 

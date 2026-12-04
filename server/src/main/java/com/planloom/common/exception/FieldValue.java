@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.planloom.common.model.enums.TimeRange;
 import com.planloom.execution.model.vo.DispositionVO;
+import com.planloom.task.model.enums.TaskNoteKind;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -41,6 +42,7 @@ public final class FieldValue {
     private EvidenceValue evidence;
     private AttributionCorrectionValue attributionCorrection;
     private ReviewPassValue reviewPass;
+    private TaskNoteValue taskNote;
 
     public static FieldValue text(String text) {
         FieldValue value = new FieldValue(FieldValueType.TEXT);
@@ -176,6 +178,17 @@ public final class FieldValue {
     public static FieldValue reviewPass(ReviewPassValue reviewPass) {
         FieldValue value = new FieldValue(FieldValueType.REVIEW_PASS);
         value.reviewPass = reviewPass;
+        return value;
+    }
+
+    /** 备注历史保留明确的任务内范围与种类。 */
+    public record TaskNoteValue(@JsonInclude(JsonInclude.Include.ALWAYS) String stageName, TaskNoteKind kind,
+        String content) {
+    }
+
+    public static FieldValue taskNote(TaskNoteValue note) {
+        FieldValue value = new FieldValue(FieldValueType.TASK_NOTE);
+        value.taskNote = note;
         return value;
     }
 

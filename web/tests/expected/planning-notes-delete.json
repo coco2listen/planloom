@@ -1,0 +1,65 @@
+{
+  "preview": [
+    null,
+    1
+  ],
+  "stale": [
+    409,
+    "PREVIEW_OUTDATED"
+  ],
+  "current": 200,
+  "gone": [
+    404,
+    "NOT_FOUND"
+  ],
+  "daily": [
+    "上午已梳理其他材料。"
+  ],
+  "version": 0,
+  "completionBasisPreserved": true,
+  "revisionHistory": [
+    [
+      "WEB",
+      "TASK_NOTE",
+      {
+        "stageName": "复核阶段",
+        "kind": "FACT",
+        "content": "报告草稿暂存。"
+      },
+      {
+        "stageName": "复核阶段",
+        "kind": "FACT",
+        "content": "草稿已移到独立目录。"
+      }
+    ],
+    [
+      "MCP",
+      "TASK_NOTE",
+      null,
+      {
+        "stageName": "复核阶段",
+        "kind": "FACT",
+        "content": "报告草稿暂存。"
+      }
+    ]
+  ],
+  "revisionsBeforeDeletion": [
+    0,
+    0
+  ],
+  "remainingRevisions": [],
+  "operations": [
+    [
+      "UPDATE_DAY_NOTE",
+      "WEB"
+    ],
+    [
+      "UPDATE_TASK_NOTE",
+      "MCP"
+    ],
+    [
+      "UPDATE_TASK_NOTE",
+      "WEB"
+    ]
+  ]
+}

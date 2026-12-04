@@ -3,6 +3,8 @@ package com.planloom.task.service;
 import com.planloom.pendingchange.model.vo.PendingChangeVO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
 import com.planloom.task.model.vo.TaskDetailVO;
+import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
+import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
 import com.planloom.task.model.vo.TaskExecutionHistoryPageVO;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
@@ -47,6 +49,16 @@ public interface TaskQueryService {
      * @return 任务执行历史及日期总量
      */
     public TaskExecutionHistoryPageVO executionHistory(long taskId, String before, int limit);
+
+    /**
+     * 查找一项候选任务的执行事实并分页。
+     *
+     * @param taskId 任务标识
+     * @param query 日期、字面文本及分页条件
+     * @return 匹配的执行载体
+     * @throws com.planloom.common.exception.BusinessException 任务不存在或查询无效
+     */
+    public TaskExecutionFactsPageVO searchExecutionFacts(long taskId, TaskExecutionFactSearchDTO query);
 
     /**
      * 读取安排正式计划需要的当前排程条件和真实依赖状态。

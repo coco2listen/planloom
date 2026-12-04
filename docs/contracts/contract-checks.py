@@ -27,8 +27,8 @@ PREVIEW_NO_IDEMPOTENCY = {'previewUnplannedActivityDeletion'}  # 以及所有 pr
 WRITE_NO_IDEMPOTENCY = {'schedulePlanningSpaceRelocation', 'cancelPlanningSpaceRelocation',
                         'updateLaunchMode', 'installIntegrations', 'restartLocalService',
                         'createItemCollection', 'linkTaskItemCollection', 'createCollectionItem',
-                        'updateCollectionItem', 'recordItemProcessing', 'recordTaskLearningCompletion',
-                        'appendReviewRound', 'endReviewSequence'}
+                        'updateCollectionItem', 'recordItemProcessing', 'updateTaskNote', 'updateDayNote',
+                        'recordTaskLearningCompletion', 'appendReviewRound', 'endReviewSequence'}
 
 def ref_name(node):
     return node['$ref'].split('/')[-1] if isinstance(node, dict) and '$ref' in node else None
