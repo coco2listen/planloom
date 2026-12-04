@@ -32,7 +32,7 @@ npm run verify
 
 API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requirements.txt`，再执行 `npm --prefix docs/contracts ci` 与 `npm --prefix docs/contracts run verify`。 [契约工具](../contracts/package.json)
 
-涉及真实 Codex 或本地评估场景的改动，按场景说明单独运行受影响的入口。验收记录包含候选提交、实际命令、退出结果与证据。 [评估场景](../../local/evals/scenarios/) · [ADR 0009](../adr/0009-skill-and-mcp-distribution.md)
+在 #55 规划机制改造中，产品 Skill 按规格直接交付。默认验证覆盖 MCP 协议、安装与业务入口。记录候选提交、实际命令、退出结果和证据。 [规格 #55](https://github.com/coco2listen/planloom/issues/55)
 
 直接提交到 `dev` 的改动可先在本地验证。若需要核验远端环境，在 GitHub Actions 的「仓库验证」手动运行 `dev`。托管任务执行 `npm run verify -- --hosted` 和 API 契约检查。托管模式运行后端、Web/MCP 单元测试、打包路由、HTTP、请求保护、核心业务流程和真实启动恢复。在参考字体环境中，第二项检查用默认模式运行整个 Chromium 套件，包括可访问性、布局快照和正式任务删除严格视觉。两项检查均是发布条件。
 
@@ -67,3 +67,23 @@ API 契约独立验证。在 Python 3.12 虚拟环境安装 `docs/contracts/requ
 启动时比较数据库最新 Flyway 迁移版本与程序支持的最高迁移版本。数据库版本较高时判定为 `NEWER_THAN_APP`，即使旧程序依赖的字段还在。 [版本检查](../../server/src/main/java/com/planloom/setup/service/impl/WorkspaceDatabase.java)
 
 如果规格要求旧程序直接打开升级后的数据库，先核对回退目标支持的迁移版本、迁移历史校验与依赖的表和字段，再用隔离副本验证旧程序可以启动并读回业务数据。采用备份回退时，使用升级前单独保留的兼容备份验证恢复。自动升级成功后会清理本次迁移的临时备份。 [ADR 0015](../adr/0015-planning-space-auto-provisioning.md#consequences)
+
+### 重建 #56 的旧库基线
+
+用包含 V1–V19 的打包 JAR 和 JDK 25 重建 V19 SQLite 母本。脚本复用启动恢复测试的 Flyway 工具和旧正式计划夹具，补齐测试任务的当前归属和历史归属。母本含正式计划两版、已完成的执行与复习记录，以及未发布草稿。用于验证升级保留的数据来自合成夹具。
+
+```bash
+legacy_test_root=$(mktemp -d)
+legacy_java="$(/usr/libexec/java_home -v 25)/bin/java"
+legacy_jar="$PWD/server/target/planloom-0.1.0.jar"
+python3 server/src/test/runtime/prepare_legacy_baseline.py \
+  "$legacy_java" "$legacy_jar" "$legacy_test_root/baseline-v19.db"
+mkdir "$legacy_test_root/app" "$legacy_test_root/workspace"
+cp "$legacy_test_root/baseline-v19.db" "$legacy_test_root/workspace/planloom.db"
+node -e 'const fs = require("node:fs"); const root = process.argv[1]; fs.writeFileSync(root + "/app/config.json", JSON.stringify({port: 18082, workspace: root + "/workspace"}))' "$legacy_test_root"
+echo "$legacy_test_root"
+PLANLOOM_HOME="$legacy_test_root/app" "$legacy_java" --enable-native-access=ALL-UNNAMED \
+  "-Duser.home=$legacy_test_root" -jar "$legacy_jar"
+```
+
+服务启动后在 Web 访问 `http://127.0.0.1:18082/day/2026-11-20` 和 `/tasks/10`。升级比对使用版本列表、日视图和任务归属。下一次测试从母本复制到新的规划空间，以便复现同一次升级。 [基线 #56](https://github.com/coco2listen/planloom/issues/56) · [迁移夹具](../../server/src/test/resources/legacy-formal-plan-v19.sql)

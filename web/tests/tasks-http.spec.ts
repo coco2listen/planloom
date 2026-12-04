@@ -274,6 +274,9 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
   const predecessor = winner.taskId === root.taskId ? other : root
   const before = await load(winner.taskId)
   const afterRejected = await load(predecessor.taskId)
+  const staleDependencies = await write('patch', '/tasks/' + winner.taskId, 'stale-dependencies', {
+    baseVersion: 0, name: '应保留现名', dependencies: [],
+  })
   const rejectedAsAncestor = await write('patch', '/tasks/' + child.taskId, 'child-depends-on-root', {
     baseVersion: 0, name: '应回滚的子任务名称', dependencies: [{ dependsOnTaskId: root.taskId }],
   })
@@ -302,6 +305,8 @@ test('任务详情在跨目标依赖并发编辑后读回实际依赖，以及�
       child: [childDetail.task.name, childDetail.task.version, childDetail.task.parent?.name],
       parentCycle: [rejectedParent.status(), (await rejectedParent.json()).code],
       missingBasis: [missingBasis.status(), (await missingBasis.json()).code],
+      staleDependencies: [staleDependencies.status(), (await staleDependencies.json()).code,
+        after.task.version, after.task.name === before.task.name],
     },
     schedulabilityWithUnmet: after.schedulability,
   }
