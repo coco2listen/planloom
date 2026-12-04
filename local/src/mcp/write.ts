@@ -1,11 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod/v4";
-import { invalidResponse, type PlanloomRequest, requestPlanloom } from "./http.js";
+import { invalidResponse, type PlanloomRequest, requestPlanloom, requestPlanloomWrite, unverifiedWrite, type WriteReadBack } from "./http.js";
 import { webReviewPath } from "./schemas.js";
 import { registerPlanloomTool } from "./tools.js";
 
-export const requestId = z.uuid().describe("Reuse the same ID with identical input to check or retry the original write.");
+export const requestId = z.uuid().describe("Legacy request ID. Use it for the matching read-only receipt where supported. For an independently authorized new write, use a fresh ID.");
 
 const pendingReview = z.object({ webPath: webReviewPath });
 
@@ -16,17 +16,23 @@ type WriteRequest = PlanloomRequest<Record<number, z.ZodType>> & {
   method: "POST" | "PUT" | "PATCH" | "DELETE";
 };
 
-export async function writePlanloom(request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {}) {
-  const { status, data, headers } = await requestPlanloom({
+export async function writePlanloom(
+  request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {}, readBack?: WriteReadBack,
+) {
+  const prepared = {
     ...request,
     headers: { "Idempotency-Key": randomUUID(), ...request.headers },
-  }, true);
+  };
+  const { status, data, headers } = await (request.readOnly
+    ? requestPlanloom(prepared)
+    : requestPlanloomWrite(prepared, readBack));
+  const invalidOutcome = () => request.readOnly ? invalidResponse(status) : unverifiedWrite(invalidResponse(status));
   const operationId = headers.get("Operation-Id");
   const receipt = operationId ? { operationId } : {};
   if (outcome === "wrapped") {
     if (status === 202) {
       const proposal = wrappedPending.safeParse(data);
-      if (!proposal.success) throw invalidResponse(status);
+      if (!proposal.success) throw invalidOutcome();
       return { ...data as Record<string, unknown>, webPath: proposal.data.pendingChange.webPath, ...receipt };
     }
     if (appliedField) {
@@ -38,7 +44,7 @@ export async function writePlanloom(request: WriteRequest, { outcome, appliedFie
   if (status === 202) {
     const proposal = pendingReview.safeParse(data);
     if (!proposal.success) {
-      throw invalidResponse(status);
+      throw invalidOutcome();
     }
     return { outcome: "PENDING_CHANGE", pendingChange: data, webPath: proposal.data.webPath, ...receipt };
   }
@@ -52,8 +58,10 @@ export function registerWriteTool<Input extends z.ZodObject>(
     description: string;
     inputSchema: Input;
     request: (args: z.output<Input>) => WriteRequest;
+    readBack?: (args: z.output<Input>, read: Parameters<WriteReadBack>[0]) => ReturnType<WriteReadBack>;
   },
 ) {
+  const { readBack } = options;
   return registerPlanloomTool(server, name, options, false, (args, signal) =>
-    writePlanloom({ ...options.request(args), signal }, options));
+    writePlanloom({ ...options.request(args), signal }, options, readBack && (read => readBack(args, read))));
 }

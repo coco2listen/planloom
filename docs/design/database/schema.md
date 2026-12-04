@@ -487,6 +487,7 @@ erDiagram
 - 受保护写入的同字段冲突：按对应操作的约定携带 `baseVersion`；Service 取该实体 `entity_version > baseVersion` 的 `field_revision` 字段与本次提交字段取交集。交集为空则合并写入，合并后的整行仍须通过全部业务校验；非空则返回 `VERSION_CONFLICT`（当前版本；每个冲突字段的当前值、拟写入值与最后一次变更的渠道、客户端标识、时刻，时刻取自该变更的 `operation_record.occurred_at`，字段内容被永久删除时取 `deletion_record.operation_id`）。
 - 变更历史：以 `operation_record` 为条目粒度，直接读取已有业务事实，不另建历史表、不为展示重复保存内容。数据源为范围内实体的 `field_revision`；以对象为主目标的 `pending_change`（提议条目取 `proposed_operation_id`，确认执行的操作经 `resolved_operation_id` 关联原提议）；`attribution_correction.operation_id`（计入该任务、原目标与新目标）；`review_pass.operation_id` 与 `revoked_operation_id`（复习达标的确认与撤销）；`deletion_record` 中所属对象为本对象的记录。同一操作来自多个数据源时按 `operation_id` 合并。`operation_record.operation_type` 为封闭的 Java 枚举；确认待确认变更时记录被执行的业务类型。
 - 任务的 `parent` 修订值为带引号的十进制 ID 字符串（如 `"123"`），无父任务为 JSON `null`；父任务的变更历史按前值或后值等值匹配查找子任务的新增、移入与移出（部分索引 `ix_field_revision_parent_old`、`ix_field_revision_parent_new`）。
+- 写入结果待核实时，客户端读取当前业务数据与已有历史。当前字段一致只能证明目的已达成。单凭查询未命中或 SQLite 返回忙碌，无法判断原事务是否提交。
 - 幂等：`idempotency_record` 与业务写入同一事务插入，只记录成功提交；同键不同指纹返回 422；完成认证与渠道校验后先识别合法重放，再做存在性校验；重放不重新执行写入、审计或其他副作用，返回原状态码与资源当前表示；永久删除操作本身的重放返回原来的 200，普通写入的资源之后被永久删除时返回「资源已删除」；永久删除后保留的幂等元数据不含被删内容；保留 30 天，服务启动时清理。
 
 ### 4.7 待确认变更
