@@ -237,15 +237,13 @@ test('旧进程预检回执晚到时，撤销按原请求核实后可重试', as
     await service.restartInitialized()
     await newPlanning.promise
     releaseOld.resolve()
-    await page.getByText('无法连接 Planloom 服务。', { exact: true }).first().waitFor()
-    const pending = await page.getByRole('group', { name: '核实归档' })
-      .getByText('无法连接 Planloom 服务。', { exact: true }).count()
+    const status = page.getByRole('group', { name: '核实归档' })
+      .getByText('写入未发送。请恢复连接后再保存。', { exact: true })
+    await status.waitFor()
+    const pending = await status.textContent()
     releaseNew.resolve()
-    const retry = page.getByRole('button', { name: '按原请求重试', exact: true })
-    if (pending) {
-      await retry.click()
-      await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).waitFor()
-    }
+    await page.getByRole('button', { name: '按原请求重试', exact: true }).click()
+    await toast(page).getByText('已撤销归档「完成的方案」', { exact: true }).waitFor()
     const final = (await data('GET', completed)).goal
     expect(JSON.stringify({ pending, requests: attempts.map(({ path, baseVersion }) => [path, baseVersion]),
       sameKey: Boolean(attempts[0]?.key && attempts[0].key === attempts[1]?.key),
