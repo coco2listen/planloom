@@ -23,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteDataSource;
@@ -66,6 +67,7 @@ class PersistenceRoutingTest {
 
         observed.put("pool.max", dataSource.unwrap(HikariDataSource.class).getMaximumPoolSize());
         observed.put("read.foreign_keys", read.execute(status -> query("PRAGMA foreign_keys")));
+        observed.put("read.query_only", read.execute(status -> query("PRAGMA query_only")));
         observed.put("write.foreign_keys", write.execute(status -> query("PRAGMA foreign_keys")));
         observed.put("write.wal", write.execute(status -> query(
             "SELECT COUNT(*) FROM pragma_journal_mode WHERE journal_mode = 'wal'")));
@@ -95,6 +97,87 @@ class PersistenceRoutingTest {
             assertThat(projection)
                 .isEqualTo(new String(expected.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
         }
+    }
+
+    @Test
+    void commitRejectionRollsBackTheWholeWriteAndKeepsConnectionUsable() {
+        TransactionTemplate write = new TransactionTemplate(transactionManager);
+        SQLiteConnection physical = write.execute(status -> withConnection(
+            connection -> connection.unwrap(SQLiteConnection.class)));
+        String failure = "成功";
+        try {
+            write.executeWithoutResult(status -> {
+                // 将原本即时检查的外键缺失推迟到 COMMIT。
+                update("PRAGMA defer_foreign_keys = ON");
+                createTestTag(-21, "提交失败");
+                update("""
+                    INSERT INTO task_goal_link (task_id, goal_id, created_at, updated_at)
+                    VALUES (-21, -21, 1, 1)
+                    """);
+            });
+        } catch (TransactionException rejected) {
+            failure = "COMMIT " + sqliteCode(rejected);
+        }
+        int tags = query("SELECT COUNT(*) FROM activity_tag WHERE id = -21");
+        int links = query("SELECT COUNT(*) FROM task_goal_link WHERE task_id = -21");
+        boolean reused = write.execute(status -> withConnection(
+            connection -> connection.unwrap(SQLiteConnection.class) == physical));
+        write.executeWithoutResult(status -> createTestTag(-21, "提交失败后写入"));
+        assertThat("""
+            结果: %s
+            失败后标签/归属: %d/%d
+            后续连接复用: %s
+            合法写入后标签: %d
+            """.formatted(failure, tags, links, reused, query("SELECT COUNT(*) FROM activity_tag WHERE id = -21")))
+            .isEqualTo("""
+                结果: COMMIT 19
+                失败后标签/归属: 0/0
+                后续连接复用: true
+                合法写入后标签: 1
+                """);
+    }
+
+    @Test
+    void closedPhysicalConnectionDiscardsTheWholeWriteAndTheNextWriteSucceeds() {
+        TransactionTemplate write = new TransactionTemplate(transactionManager);
+        String failure = "成功";
+        try {
+            write.executeWithoutResult(status -> {
+                createTestTag(-31, "连接故障前的第一笔");
+                createTestTag(-32, "连接故障前的第二笔");
+                withConnection(connection -> {
+                    connection.unwrap(SQLiteConnection.class).close();
+                    return null;
+                });
+            });
+        } catch (TransactionException rejected) {
+            failure = "COMMIT " + sqliteCode(rejected);
+        }
+        String recovery = "成功";
+        try {
+            write.executeWithoutResult(status -> createTestTag(-33, "故障后重新写入"));
+        } catch (TransactionException | IllegalStateException rejected) {
+            recovery = rejected.getClass().getSimpleName();
+        }
+        assertThat("""
+            结果: %s
+            下一笔写入: %s
+            未提交的标签数: %d
+            合法写入的标签数: %d
+            """.formatted(failure, recovery, query("SELECT COUNT(*) FROM activity_tag WHERE id IN (-31, -32)"),
+            query("SELECT COUNT(*) FROM activity_tag WHERE id = -33"))).isEqualTo("""
+                结果: COMMIT 0
+                下一笔写入: 成功
+                未提交的标签数: 0
+                合法写入的标签数: 1
+                """);
+    }
+
+    private void createTestTag(int id, String name) {
+        update("""
+            INSERT INTO activity_tag (id, name, category, color_key, created_at, updated_at)
+            VALUES (%d, '%s', 'TASK', 'study', 1, 1)
+            """.formatted(id, name));
     }
 
     private int contendWithExternalWrite(TransactionTemplate write, SQLiteDataSource external) throws SQLException {

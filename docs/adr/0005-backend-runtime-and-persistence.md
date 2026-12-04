@@ -13,7 +13,8 @@
 - Web、MCP 和定时任务共享一个 HikariCP 业务连接池，最大连接数为 1。SQLite 使用默认 `DEFERRED`，保留 WAL、外键约束和 1500 ms `busy_timeout`。初始化、兼容性检查、备份与迁移可在挂载前使用独立连接。
 - 健康探针和原定结束通知短时借用同一业务连接池。唯一连接被占用时，健康探针沿用最近一次检查结果。通知按连续采样保留待检查边界，连接可用后在同一事务内查询和领取，提交后调用系统通知。睡眠或停服造成的采样中断会跳过错过的通知。
 - Spring 原生 `DataSourceTransactionManager` 管理业务事务，提交失败时请求回滚。跨模块操作用 `REQUIRED` 或 `MANDATORY` 参与已有事务。只读标记表达事务意图，业务连接具备写入能力。一次事务内的数据库访问沿用当前连接。外部进程等待在事务完成后执行。
-- 从读快照升级为写入时，外部进程竞争仍可能立即触发 `SQLITE_BUSY` 或 `SQLITE_BUSY_SNAPSHOT`。在 DEFERRED 的语句阶段竞争测试中，回滚后可归还并再次使用同一物理连接。旧 `EvictOnBusy` 对应的是读写分池时期 `BEGIN IMMEDIATE` 失败留下的驱动状态，随该模式退役。
+- 从读快照升级为写入时，外部进程竞争仍可能立即触发 `SQLITE_BUSY` 或 `SQLITE_BUSY_SNAPSHOT`。实测语句阶段的外部竞争和提交阶段的延迟外键约束失败均可回滚，原物理连接继续使用。旧 `EvictOnBusy` 随 `BEGIN IMMEDIATE` 退役。
+- SQLite JDBC 在物理连接已关闭时抛出无 SQLSTATE 的 `database connection closed`。遇到这条驱动错误时通知 HikariCP 淘汰连接。测试在提交前关闭物理连接，读回确认整组写入未提交，下一笔合法写入由新连接完成。
 - 停用基于物理连接 `PRAGMA data_version` 的读取缓存。此值用于观测其他连接的写入，同一物理连接上的提交后直接查询业务数据。
 - 正式计划版本列表按计划 ID 筛选，以排他游标按版本倒序读取，并绑定 SQLite `LIMIT` 参数。乐观锁用 `OptimisticLockerInnerInterceptor` 与 `@Version`；`insert` 不回填数据库默认值，实体的 `version` 须初始化为 0 或重新查询。
 - （已被取代：`NotInitializedException` 随运行期初始化删除，见 [ADR 0015](0015-planning-space-auto-provisioning.md)）异常翻译须遍历 cause 链：经 MyBatis 与 `@Transactional` 后 `NotInitializedException` 会被包装，只看顶层异常会漏判。
