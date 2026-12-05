@@ -1,14 +1,16 @@
 package com.planloom.rule.service;
 
+import cn.hutool.core.collection.ListUtil;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
+import com.planloom.goal.model.entity.Goal;
 import com.planloom.rule.mapper.RuleMapper;
 import com.planloom.rule.mapper.RuleMapper.ReferencedGoal;
-import com.planloom.rule.mapper.RuleMapper.RuleGoal;
 import com.planloom.rule.model.entity.Rule;
 import com.planloom.rule.model.entity.Rule.DisabledReason;
 import com.planloom.rule.model.entity.Rule.Status;
@@ -18,16 +20,17 @@ import com.planloom.rule.model.vo.RuleScopeVO.RuleGoalVO;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class RuleCoreService {
+    public static final int BATCH_SIZE = 1000;
     private static final java.util.regex.Pattern ID_PATTERN = java.util.regex.Pattern.compile("[0-9]{1,19}");
     private final RuleMapper mapper;
     private final IdentifierGenerator ids;
@@ -41,7 +44,7 @@ public class RuleCoreService {
     }
 
     public long create(String body, Scope scope, Instant now) {
-        if (hasInvalidGoal(scope)) {
+        if (hasInvalidGoal(scope.goalIds())) {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.REFERENCE_INVALID,
                 "适用范围中的目标已取消或不存在");
         }
@@ -54,19 +57,27 @@ public class RuleCoreService {
 
     public void changeScope(long id, Scope scope, Instant now) {
         Rule rule = requireStatus(id, Status.ACTIVE);
-        validateChangedScope(scope);
-        modifyRule(rule, storedScope(rule, currentGoals(id)), scope, Status.ACTIVE, null, now);
+        validateChangedGoals(scope.goalIds());
+        List<Long> currentGoals = mapper.scopeGoals(List.of(id)).stream().map(RuleMapper.RuleGoal::goalId).toList();
+        Scope before = new Scope(currentGoals, rule.dateFrom(), rule.dateTo());
+        if (before.equals(scope)) {
+            return;
+        }
+        mapper.update(Wrappers.<Rule>update().eq("id", id).set("date_from", scope.dateFrom())
+            .set("date_to", scope.dateTo()).set("updated_at", now.toEpochMilli()));
+        if (!currentGoals.equals(scope.goalIds())) {
+            mapper.deleteGoals(id);
+            replaceGoals(id, scope.goalIds());
+        }
     }
 
     public void disable(long id, Instant now) {
-        Rule rule = requireStatus(id, Status.ACTIVE);
-        Scope scope = storedScope(rule, currentGoals(id));
-        modifyRule(rule, scope, scope, Status.DISABLED, DisabledReason.USER, now);
+        requireStatus(id, Status.ACTIVE);
+        setStatus(id, Status.DISABLED, DisabledReason.USER, now);
     }
 
     public void enable(long id, List<Long> goalIds, Instant now) {
         Rule rule = requireStatus(id, Status.DISABLED);
-        Scope before = storedScope(rule, currentGoals(id));
         boolean reselect = rule.disabledReason() == DisabledReason.GOAL_SCOPE_EMPTIED;
         if (reselect && goalIds.isEmpty()) {
             throw scopeInvalid("恢复规则时至少选择一个目标");
@@ -74,12 +85,11 @@ public class RuleCoreService {
         if (!reselect && !goalIds.isEmpty()) {
             throw scopeInvalid("此规则恢复时沿用当前适用范围");
         }
-        Scope scope = before;
         if (reselect) {
-            scope = new Scope(goalIds, rule.dateFrom(), rule.dateTo());
-            validateChangedScope(scope);
+            validateChangedGoals(goalIds);
+            replaceGoals(id, goalIds);
         }
-        modifyRule(rule, before, scope, Status.ACTIVE, null, now);
+        setStatus(id, Status.ACTIVE, null, now);
     }
 
     public static Scope scope(List<String> goalIds, JsonNullable<LocalDate> from, JsonNullable<LocalDate> to) {
@@ -126,7 +136,13 @@ public class RuleCoreService {
     }
 
     public static RuleScopeVO viewScope(Rule rule, List<ReferencedGoal> goals) {
-        return viewScope(storedScope(rule, goals), goals, rule.disabledReason());
+        Kind kind = rule.dateFrom() != null ? Kind.TEMPORARY : goals.isEmpty() ? Kind.GLOBAL : Kind.LONG_TERM;
+        if (rule.disabledReason() == DisabledReason.GOAL_SCOPE_EMPTIED) {
+            kind = Kind.GOAL_SCOPE_EMPTIED;
+        }
+        return new RuleScopeVO(goals.stream().map(goal -> new RuleGoalVO(
+            new PreviewRefVO(RefTargetType.GOAL, Long.toString(goal.goalId()), goal.name(), false), goal.status()))
+            .toList(), rule.dateFrom(), rule.dateTo(), kind);
     }
 
     private Rule requireStatus(long id, Status status) {
@@ -138,79 +154,37 @@ public class RuleCoreService {
         return rule;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void unlinkDeletedGoal(long goalId, Instant now) {
-        List<Long> affected = mapper.rulesScopedToGoal(goalId);
-        if (affected.isEmpty()) {
-            return;
-        }
-        Map<Long, List<Long>> goals = mapper.scopeGoals(affected.toString()).stream()
-            .collect(Collectors.groupingBy(RuleGoal::ruleId,
-                Collectors.mapping(RuleGoal::goalId, Collectors.toList())));
-        for (Rule rule : mapper.selectByIds(affected)) {
-            Scope before = new Scope(goals.get(rule.id()), rule.dateFrom(), rule.dateTo());
-            List<Long> remaining = before.goalIds().stream().filter(goal -> goal != goalId).toList();
-            Scope after = new Scope(remaining, before.dateFrom(), before.dateTo());
-            boolean emptied = remaining.isEmpty();
-            modifyRule(rule, before, after, emptied ? Status.DISABLED : rule.status(),
-                emptied ? DisabledReason.GOAL_SCOPE_EMPTIED : rule.disabledReason(), now);
-        }
+        mapper.disableRulesLosingLastGoal(goalId, now.toEpochMilli());
     }
 
-    private void modifyRule(Rule rule, Scope before, Scope scope, Status status, DisabledReason disabledReason,
-        Instant now) {
-        if (before.equals(scope) && status == rule.status() && disabledReason == rule.disabledReason()) {
-            return;
-        }
-        long id = rule.id();
-        mapper.updateById(new Rule(id, rule.body(), scope.dateFrom(), scope.dateTo(), status, disabledReason,
-            rule.createdAt(), now.toEpochMilli()));
-        if (!before.goalIds().equals(scope.goalIds())) {
-            mapper.deleteGoals(id);
-            replaceGoals(id, scope.goalIds());
-        }
+    private void setStatus(long id, Status status, DisabledReason reason, Instant now) {
+        mapper.update(Wrappers.<Rule>update().eq("id", id).set("status", status)
+            .set("disabled_reason", reason).set("updated_at", now.toEpochMilli()));
     }
 
     private void replaceGoals(long id, List<Long> goalIds) {
-        if (!goalIds.isEmpty()) {
-            mapper.insertGoals(id, goalIds);
+        for (List<Long> batch : ListUtil.partition(goalIds, BATCH_SIZE)) {
+            mapper.insertGoals(id, batch);
         }
     }
 
-    private List<ReferencedGoal> currentGoals(long id) {
-        return mapper.scopeGoals("[" + id + "]").stream()
-            .map(goal -> new ReferencedGoal(goal.goalId(), goal.name(), goal.status())).toList();
-    }
-
-    private void validateChangedScope(Scope scope) {
-        if (hasInvalidGoal(scope)) {
+    private void validateChangedGoals(List<Long> goalIds) {
+        if (hasInvalidGoal(goalIds)) {
             throw scopeInvalid("适用范围中的目标已取消或不存在");
         }
     }
 
-    private boolean hasInvalidGoal(Scope scope) {
-        if (scope.goalIds().isEmpty()) {
-            return false;
+    private boolean hasInvalidGoal(List<Long> goalIds) {
+        for (List<Long> batch : ListUtil.partition(goalIds, BATCH_SIZE)) {
+            List<ReferencedGoal> goals = mapper.lookupGoals(batch);
+            if (goals.size() != batch.size()
+                || goals.stream().anyMatch(goal -> goal.status() == Goal.Status.CANCELLED)) {
+                return true;
+            }
         }
-        List<ReferencedGoal> goals = mapper.lookupGoals(scope.goalIds());
-        return goals.size() != scope.goalIds().size() || goals.stream().anyMatch(RuleCoreService::cancelled);
-    }
-
-    private static boolean cancelled(ReferencedGoal goal) {
-        return goal.status() == com.planloom.goal.model.entity.Goal.Status.CANCELLED;
-    }
-
-    private static Scope storedScope(Rule rule, List<ReferencedGoal> goals) {
-        return new Scope(goals.stream().map(ReferencedGoal::goalId).toList(), rule.dateFrom(), rule.dateTo());
-    }
-
-    private static RuleScopeVO viewScope(Scope scope, List<ReferencedGoal> goals, DisabledReason reason) {
-        Kind kind = scope.dateFrom() != null ? Kind.TEMPORARY : goals.isEmpty() ? Kind.GLOBAL : Kind.LONG_TERM;
-        if (reason == DisabledReason.GOAL_SCOPE_EMPTIED) {
-            kind = Kind.GOAL_SCOPE_EMPTIED;
-        }
-        return new RuleScopeVO(goals.stream().map(goal -> new RuleGoalVO(
-            new PreviewRefVO(RefTargetType.GOAL, Long.toString(goal.goalId()), goal.name(), false), goal.status()))
-            .toList(), scope.dateFrom(), scope.dateTo(), kind);
+        return false;
     }
 
     private static BusinessException scopeInvalid(String detail) {

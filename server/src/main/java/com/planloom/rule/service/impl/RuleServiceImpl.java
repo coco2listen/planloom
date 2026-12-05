@@ -1,5 +1,7 @@
 package com.planloom.rule.service.impl;
 
+import cn.hutool.core.collection.ListUtil;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.patch.FieldEdits;
@@ -35,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -44,13 +45,20 @@ public class RuleServiceImpl implements RuleService {
     private final RuleCoreService core;
     private final BusinessDayService days;
     private final Clock clock;
-    private final ObjectMapper json;
 
     @Override
     @Transactional(readOnly = true)
     public RuleListVO list(LocalDate date, List<Long> goals, boolean includeDisabled) {
         LocalDate today = days.today();
-        List<Rule> rules = mapper.list(date, includeDisabled);
+        var query = Wrappers.<Rule>query().orderByDesc("updated_at", "id");
+        if (date != null) {
+            query.eq("status", Status.ACTIVE)
+                .and(range -> range.isNull("date_from").or()
+                    .le("date_from", date).ge("date_to", date));
+        } else if (!includeDisabled) {
+            query.eq("status", Status.ACTIVE);
+        }
+        List<Rule> rules = mapper.selectList(query);
         List<RuleVO> items = views(rules, today, date == null ? null : Set.copyOf(goals));
         Map<String, Integer> counts = mapper.statusCounts(today).stream()
             .collect(Collectors.toMap(RuleMapper.StatusCount::status, RuleMapper.StatusCount::count));
@@ -118,12 +126,13 @@ public class RuleServiceImpl implements RuleService {
         if (rules.isEmpty()) {
             return List.of();
         }
-        String ids = json.writeValueAsString(rules.stream().map(Rule::id).toList());
-        Map<Long, List<ReferencedGoal>> goals = mapper.scopeGoals(ids).stream().collect(
-            Collectors.groupingBy(RuleMapper.RuleGoal::ruleId,
-                Collectors.mapping(
-                    goal -> new ReferencedGoal(goal.goalId(), goal.name(), goal.status()),
-                    Collectors.toList())));
+        List<Long> ids = rules.stream().map(Rule::id).toList();
+        Map<Long, List<ReferencedGoal>> goals = ListUtil.partition(ids, RuleCoreService.BATCH_SIZE).stream()
+            .flatMap(batch -> mapper.scopeGoals(batch).stream()).collect(
+                Collectors.groupingBy(RuleMapper.RuleGoal::ruleId,
+                    Collectors.mapping(
+                        goal -> new ReferencedGoal(goal.goalId(), goal.name(), goal.status()),
+                        Collectors.toList())));
         List<Rule> included = planningGoals == null ? rules : rules.stream().filter(rule -> {
             List<ReferencedGoal> scope = goals.getOrDefault(rule.id(), List.of());
             if (scope.isEmpty()) {

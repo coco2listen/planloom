@@ -14,7 +14,6 @@ import {
 
 const ticks = Array.from({ length: 25 }, (_, index) => index * hour);
 const singleDayQuery = '(max-width: 640px)';
-const compactEditorQuery = '(max-width: 1200px)';
 
 function sameColumnOrder({ anchor, end }: GridSelection) {
   return [Math.min(anchor.start, end), Math.max(anchor.start, end)];
@@ -53,7 +52,6 @@ export function ScheduleTemplateGrid({ restoreAction, cells, boundary, tags, sug
   const selection = cellDraft?.selection;
   const gridId = useId();
   const [dragRange, setDragRange] = useState<GridSelection>();
-  const [compactEditor, setCompactEditor] = useState(() => window.matchMedia(compactEditorQuery).matches);
   const [narrow, setNarrow] = useState(() => window.matchMedia(singleDayQuery).matches);
   const [showGrid, setShowGrid] = useState(!!selection);
   const [tapRange, setTapRange] = useState<GridLocation | 'start'>();
@@ -183,19 +181,15 @@ export function ScheduleTemplateGrid({ restoreAction, cells, boundary, tags, sug
   }
 
   useEffect(() => {
-    const query = window.matchMedia(compactEditorQuery);
     const singleDay = window.matchMedia(singleDayQuery);
-    const onChange = () => setCompactEditor(query.matches);
     const onSingleDayChange = () => {
       rememberSelection();
       if (body.current?.contains(document.activeElement)) setShowGrid(true);
       setNarrow(singleDay.matches);
       setTapRange(undefined);
     };
-    query.addEventListener('change', onChange);
     singleDay.addEventListener('change', onSingleDayChange);
     return () => {
-      query.removeEventListener('change', onChange);
       singleDay.removeEventListener('change', onSingleDayChange);
     };
   }, []);
@@ -475,7 +469,7 @@ export function ScheduleTemplateGrid({ restoreAction, cells, boundary, tags, sug
           {form || previousForm.current}
         </div>
       </Dialog>
-      : <PopoverContent side={compactEditor ? 'bottom' : 'right'} sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
+      : <PopoverContent side="bottom" sideOffset={12} align="start" collisionPadding={12} aria-label="编辑作息格子"
         ref={editor} className="ui-theme schedule-grid-popover" onOpenAutoFocus={restoreFocus}
         onFocusCapture={event => rememberFocus(event.target as HTMLElement)}
         onCloseAutoFocus={event => event.preventDefault()}

@@ -278,3 +278,27 @@ test('偏好保留复习间隔，标签停用时显示模板和单日例外引�
   await tagManager.getByRole('button', { name: '定位' }).click()
   await expect(page.getByRole('button', { name: /基础模板 08:00 – .*学习/ })).toBeFocused()
 })
+
+test('桌面作息格子的编辑器位于视口内且可操作', async ({ page, origin }) => {
+  await permit(page, {
+    'GET /api/schedule': route => success(route, {
+      configured: true, dayBoundary: { localTime: '00:00', timezone: 'Asia/Shanghai' },
+      template: { baseSlots: [{
+        startTime: '09:00', endTime: '10:00', activityTag: study, fixedOccupied: false, allocatable: true, crossesMidnight: false,
+      }] },
+      activityTags: tags, settings: focus, repetitionSettings,
+    }),
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(new URL('/schedule', origin).href)
+  const cell = page.getByRole('button', { name: /^基础模板 08:00 –/ })
+  await cell.click()
+  const editor = page.getByRole('dialog', { name: '编辑作息格子' })
+  await expect(editor).toBeInViewport({ ratio: 1 })
+  const studyButton = editor.getByRole('button', { name: '学习', exact: true })
+  await studyButton.click()
+  await expect(studyButton).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(editor).toBeHidden()
+  await expect(cell).toBeFocused()
+})
