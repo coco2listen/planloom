@@ -1,117 +1,43 @@
 package com.planloom.stats.mapper;
 
+import com.planloom.stats.model.enums.StatsDimension;
+import com.planloom.stats.model.enums.StatsFilterKind;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/**
- * 按业务日期批量读取统计的原始事实。多个归属单独读取，保持时段与计划项的身份唯一。
- *
- * @author silas
- * @since 2026-11-21
- */
 @Mapper
 public interface StatsMapper {
-    /** 一个业务日期的最后有效正式版本。 */
-    record VersionRow(long id, String businessDate) {
+    record Selection(StatsDimension dimension, StatsFilterKind kind, Long id) {
     }
 
-    /** 最新计划版本中的计划项。 */
-    record PlannedRow(long id, String businessDate, long startAt, long endAt, long tagId) {
+    record Window(LocalDate from, LocalDate to, Long startAt, Long endAt) {
     }
 
-    /** 含时段或计划项标识的历史目标归属。 */
-    record GoalRow(long ownerId, long goalId) {
+    record WindowRow(long plannedActualMillis, long unplannedActualMillis, long segmentCount, long recordedDates,
+        Long plannedMillis) {
     }
 
-    /** 有效时段及其承载对象。 */
-    record SegmentRow(long id, String businessDate, long startedAt, Long endedAt, Long planItemId, Long tagId) {
+    record BreakdownRow(Long categoryId, long plannedActualMillis, long unplannedActualMillis) {
     }
 
-    /** 曾经属于正式计划项的标签。 */
-    record PlanTagRow(long itemId, long tagId) {
+    record RunningRow(long startedAt, LocalDate businessDate) {
     }
 
-    /** 用于回显或筛选的分类引用。 */
-    record CategoryRow(long id, String name, String colorKey, boolean deleted) {
+    record CategoryRow(long id, String name, String colorKey) {
     }
 
-    /**
-     * 读取范围内各业务日期的当前正式版本。
-     *
-     * @param from 业务日期起点
-     * @param to 业务日期终点
-     * @return 含首尾日期的正式版本
-     */
-    List<VersionRow> versions(@Param("from") String from, @Param("to") String to);
+    List<WindowRow> aggregate(@Param("windows") List<Window> windows, @Param("selection") Selection selection);
 
-    /**
-     * 读取各正式版本的计划项。
-     *
-     * @param versions 要读取的正式版本标识
-     * @return 所有版本内容，每条计划项最多一个
-     */
-    List<PlannedRow> planned(@Param("versions") List<Long> versions);
+    List<BreakdownRow> breakdown(@Param("from") LocalDate from, @Param("to") LocalDate to,
+        @Param("dimension") StatsDimension dimension);
 
-    /**
-     * 读取计划项开始时刻有效的目标归属。
-     *
-     * @param versions 正式版本标识
-     * @return 计划项开始时刻对应的历史归属
-     */
-    List<GoalRow> planGoals(@Param("versions") List<Long> versions);
+    long confirmedTasks(@Param("from") LocalDate from, @Param("to") LocalDate to,
+        @Param("selection") Selection selection);
 
-    /**
-     * 读取范围内有效的执行时段。
-     *
-     * @param from 业务日期起点
-     * @param to 业务日期终点
-     * @return 有效时段，每个身份仅一行
-     */
-    List<SegmentRow> segments(@Param("from") String from, @Param("to") String to);
+    RunningRow running(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
-    /**
-     * 读取有效且已结束的执行时段的物化归属。
-     *
-     * @param from 业务日期起点
-     * @param to 业务日期终点
-     * @return 有效结束时段的物化目标归属
-     */
-    List<GoalRow> segmentGoals(@Param("from") String from, @Param("to") String to);
-
-    /**
-     * 读取已经移出当前版本的计划项所属标签。
-     *
-     * @param ids 当前计划快照已经没有的计划项
-     * @return 最近一个包含该项的版本所使用的活动标签
-     */
-    List<PlanTagRow> latestPlanTags(@Param("ids") Set<Long> ids);
-
-    /**
-     * 统计范围内按确认时目标归属筛选的有效任务完成确认。
-     *
-     * @param from 业务日期起点
-     * @param to 业务日期终点
-     * @param goalId 目标标识，空值表示确认时未归属
-     * @return 确认完成的任务数，每项任务只计一次
-     */
-    long confirmedTasksByGoal(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("goalId") Long goalId);
-
-    /**
-     * 读取目标的当前引用信息。
-     *
-     * @param ids 目标标识
-     * @return 已存在的目标，含归档目标
-     */
-    List<CategoryRow> goals(@Param("ids") Set<Long> ids);
-
-    /**
-     * 读取活动标签的当前引用信息。
-     *
-     * @param ids 活动标签标识
-     * @return 已存在的标签，含停用标签
-     */
-    List<CategoryRow> tags(@Param("ids") Set<Long> ids);
+    List<CategoryRow> categories(@Param("ids") Set<Long> ids, @Param("dimension") StatsDimension dimension);
 }

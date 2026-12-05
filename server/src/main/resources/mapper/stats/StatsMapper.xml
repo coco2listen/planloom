@@ -1,67 +1,144 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.stats.mapper.StatsMapper">
-    <select id="versions" resultType="com.planloom.stats.mapper.StatsMapper$VersionRow">
-        SELECT v.id, p.business_date
-        FROM day_plan p
-        JOIN plan_version v ON v.day_plan_id = p.id AND v.version_no = p.current_version_no
-        WHERE p.business_date BETWEEN #{from} AND #{to}
+    <sql id="actualMeasures">
+        SUM(CASE WHEN s.plan_item_id IS NOT NULL THEN s.ended_at - s.started_at ELSE 0 END) AS planned_actual_millis,
+        SUM(CASE WHEN s.plan_item_id IS NULL THEN s.ended_at - s.started_at ELSE 0 END) AS unplanned_actual_millis
+    </sql>
+    <sql id="effectiveSegment">
+        s.voided_at IS NULL AND u.voided_at IS NULL
+    </sql>
+    <sql id="taskAttribution">
+        <if test="dimension.name() != 'ACTIVITY_TAG'">
+            LEFT JOIN task t ON t.id = ${taskId}
+            <if test="dimension.name() == 'GOAL'">
+                LEFT JOIN phase ph ON ph.id = t.phase_id
+            </if>
+        </if>
+    </sql>
+    <sql id="category">
+        <choose>
+            <when test="dimension.name() == 'GOAL'">ph.goal_id</when>
+            <when test="dimension.name() == 'PHASE'">t.phase_id</when>
+            <otherwise>${tagId}</otherwise>
+        </choose>
+    </sql>
+    <sql id="matchesCategory">
+        <include refid="category">
+            <property name="tagId" value="${tagId}"/>
+        </include>
+        <choose>
+            <when test="selection.kind().name() == 'UNASSIGNED'">IS NULL</when>
+            <otherwise>= #{selection.id}</otherwise>
+        </choose>
+    </sql>
+    <select id="aggregate" resultType="com.planloom.stats.mapper.StatsMapper$WindowRow">
+        <bind name="dimension" value="selection.dimension()"/>
+        WITH windows(position, first_date, last_date, start_at, end_at) AS (
+            VALUES
+            <foreach collection="windows" item="window" index="position" separator=",">
+                (#{position}, #{window.from}, #{window.to}, #{window.startAt}, #{window.endAt})
+            </foreach>
+        ), actual AS (
+            SELECT w.position, <include refid="actualMeasures"/>,
+                COUNT(*) AS segment_count, COUNT(DISTINCT s.business_date) AS recorded_dates
+            FROM windows w
+            CROSS JOIN execution_segment s ON s.business_date BETWEEN w.first_date AND w.last_date
+                AND (w.start_at IS NULL OR s.started_at &gt;= w.start_at AND s.started_at &lt; w.end_at)
+            LEFT JOIN unplanned_activity u ON u.id = s.unplanned_activity_id
+            <if test="selection.kind().name() != 'ALL'">
+                LEFT JOIN plan_item p ON p.id = s.plan_item_id
+                <include refid="taskAttribution">
+                    <property name="taskId" value="COALESCE(p.task_id, u.task_id)"/>
+                </include>
+            </if>
+            WHERE <include refid="effectiveSegment"/> AND s.ended_at IS NOT NULL
+            <if test="selection.kind().name() != 'ALL'">
+                AND <include refid="matchesCategory">
+                    <property name="tagId" value="COALESCE(p.activity_tag_id, u.activity_tag_id)"/>
+                </include>
+            </if>
+            GROUP BY w.position
+        ), planned AS (
+            SELECT w.position,
+                SUM(
+                    <choose>
+                        <when test="selection.kind().name() == 'ALL'">
+                            COALESCE(p.end_at - p.start_at, 0)
+                        </when>
+                        <otherwise>
+                            CASE WHEN <include refid="matchesCategory">
+                                <property name="tagId" value="p.activity_tag_id"/>
+                            </include>
+                            THEN COALESCE(p.end_at - p.start_at, 0) ELSE 0 END
+                        </otherwise>
+                    </choose>
+                ) AS planned_millis
+            FROM windows w
+            CROSS JOIN business_day d ON d.business_date BETWEEN w.first_date AND w.last_date
+                AND d.published_at IS NOT NULL
+            LEFT JOIN plan_item p ON p.business_date = d.business_date
+                AND (w.start_at IS NULL OR p.start_at &gt;= w.start_at AND p.start_at &lt; w.end_at)
+            <if test="selection.kind().name() != 'ALL'">
+                <include refid="taskAttribution">
+                    <property name="taskId" value="p.task_id"/>
+                </include>
+            </if>
+            GROUP BY w.position
+        )
+        SELECT COALESCE(a.planned_actual_millis, 0) AS planned_actual_millis,
+            COALESCE(a.unplanned_actual_millis, 0) AS unplanned_actual_millis,
+            COALESCE(a.segment_count, 0) AS segment_count, COALESCE(a.recorded_dates, 0) AS recorded_dates,
+            p.planned_millis
+        FROM windows w
+        LEFT JOIN actual a USING (position)
+        LEFT JOIN planned p USING (position)
+        ORDER BY w.position
     </select>
-    <select id="planned" resultType="com.planloom.stats.mapper.StatsMapper$PlannedRow">
-        SELECT plan_item_id AS id, business_date, start_at, end_at, activity_tag_id AS tag_id
-        FROM plan_version_item
-        WHERE plan_version_id IN
-        <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
+    <select id="breakdown" resultType="com.planloom.stats.mapper.StatsMapper$BreakdownRow">
+        SELECT <include refid="category">
+            <property name="tagId" value="COALESCE(p.activity_tag_id, u.activity_tag_id)"/>
+        </include> AS category_id, <include refid="actualMeasures"/>
+        FROM execution_segment s
+        LEFT JOIN unplanned_activity u ON u.id = s.unplanned_activity_id
+        LEFT JOIN plan_item p ON p.id = s.plan_item_id
+        <include refid="taskAttribution">
+            <property name="taskId" value="COALESCE(p.task_id, u.task_id)"/>
+        </include>
+        WHERE s.business_date BETWEEN #{from} AND #{to}
+            AND <include refid="effectiveSegment"/> AND s.ended_at IS NOT NULL
+        GROUP BY category_id
+        ORDER BY planned_actual_millis / 1000 + unplanned_actual_millis / 1000 DESC, category_id NULLS LAST
     </select>
-    <select id="planGoals" resultType="com.planloom.stats.mapper.StatsMapper$GoalRow">
-        SELECT i.plan_item_id AS owner_id, g.goal_id
-        FROM plan_version_item i
-        JOIN task_goal_period g ON g.task_id = i.task_id
-            AND g.valid_from_at &lt;= i.start_at AND (g.valid_to_at IS NULL OR g.valid_to_at &gt; i.start_at)
-        WHERE i.plan_version_id IN
-        <foreach collection="versions" item="id" open="(" separator="," close=")">#{id}</foreach>
+    <select id="confirmedTasks" resultType="long">
+        <bind name="dimension" value="selection.dimension()"/>
+        SELECT COUNT(*)
+        FROM task t
+        <if test="selection.kind().name() != 'ALL' and dimension.name() == 'GOAL'">
+            LEFT JOIN phase ph ON ph.id = t.phase_id
+        </if>
+        WHERE t.completed_business_date BETWEEN #{from} AND #{to}
+        <if test="selection.kind().name() != 'ALL'">
+            AND <include refid="matchesCategory">
+                <property name="tagId" value="t.activity_tag_id"/>
+            </include>
+        </if>
     </select>
-    <select id="segments" resultType="com.planloom.stats.mapper.StatsMapper$SegmentRow">
-        SELECT s.id, s.business_date, s.started_at, s.ended_at, s.plan_item_id, u.activity_tag_id AS tag_id
+    <select id="running" resultType="com.planloom.stats.mapper.StatsMapper$RunningRow">
+        SELECT s.started_at, s.business_date
         FROM execution_segment s
         LEFT JOIN unplanned_activity u ON u.id = s.unplanned_activity_id
         WHERE s.business_date BETWEEN #{from} AND #{to}
-        AND s.voided_at IS NULL AND u.voided_at IS NULL
+            AND <include refid="effectiveSegment"/> AND s.ended_at IS NULL
     </select>
-    <select id="segmentGoals" resultType="com.planloom.stats.mapper.StatsMapper$GoalRow">
-        SELECT s.id AS owner_id, g.goal_id
-        FROM execution_segment s
-        JOIN execution_segment_goal g ON g.execution_segment_id = s.id
-        WHERE s.business_date BETWEEN #{from} AND #{to} AND s.voided_at IS NULL AND s.ended_at IS NOT NULL
-    </select>
-    <select id="latestPlanTags" resultType="com.planloom.stats.mapper.StatsMapper$PlanTagRow">
-        SELECT item_id, tag_id FROM (
-            SELECT i.plan_item_id AS item_id, i.activity_tag_id AS tag_id,
-                row_number() OVER (PARTITION BY i.plan_item_id ORDER BY v.version_no DESC) AS rank
-            FROM plan_version_item i
-            JOIN plan_version v ON v.id = i.plan_version_id
-            WHERE i.plan_item_id IN
-            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
-        ) WHERE rank = 1
-    </select>
-    <select id="confirmedTasksByGoal" resultType="long">
-        SELECT count(*)
-        FROM task t
-        WHERE t.status = 'COMPLETED' AND t.completed_business_date BETWEEN #{from} AND #{to}
-        AND <if test="goalId == null">NOT</if> EXISTS (
-            SELECT 1 FROM task_goal_period g
-            WHERE g.task_id = t.id
-            AND g.valid_from_at &lt;= t.completed_at
-            AND (g.valid_to_at IS NULL OR g.valid_to_at &gt; t.completed_at)
-            <if test="goalId != null">AND g.goal_id = #{goalId}</if>
-        )
-    </select>
-    <select id="goals" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
-        SELECT id, name, NULL AS color_key, deleted_at IS NOT NULL AS deleted FROM goal WHERE id IN
-        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
-    </select>
-    <select id="tags" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
-        SELECT id, name, coalesce(color_key, lower(builtin_code)) AS color_key, 0 AS deleted FROM activity_tag WHERE id IN
+    <select id="categories" resultType="com.planloom.stats.mapper.StatsMapper$CategoryRow">
+        SELECT id, name,
+        <choose>
+            <when test="dimension.name() == 'GOAL'">NULL AS color_key FROM goal</when>
+            <when test="dimension.name() == 'PHASE'">NULL AS color_key FROM phase</when>
+            <otherwise>COALESCE(color_key, LOWER(builtin_code)) AS color_key FROM activity_tag</otherwise>
+        </choose>
+        WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 </mapper>
