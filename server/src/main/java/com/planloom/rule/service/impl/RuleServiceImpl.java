@@ -1,6 +1,7 @@
 package com.planloom.rule.service.impl;
 
 import cn.hutool.core.collection.ListUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
@@ -50,7 +51,7 @@ public class RuleServiceImpl implements RuleService {
     @Transactional(readOnly = true)
     public RuleListVO list(LocalDate date, List<Long> goals, boolean includeDisabled) {
         LocalDate today = days.today();
-        var query = Wrappers.<Rule>query().orderByDesc("updated_at", "id");
+        QueryWrapper<Rule> query = Wrappers.<Rule>query().orderByDesc("updated_at", "id");
         if (date != null) {
             query.eq("status", Status.ACTIVE)
                 .and(range -> range.isNull("date_from").or()

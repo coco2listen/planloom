@@ -14,7 +14,7 @@ public interface GoalAttributionService {
     record References(Map<Long, GoalRow> goals, Map<Long, PhaseRow> phases) {
     }
 
-    record GoalRow(long id, String name, Status status) {
+    record GoalRow(long id, String name, Status status, Long archivedAt) {
     }
 
     record PhaseRow(long id, long goalId, String name, Phase.Status status) {

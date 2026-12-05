@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
@@ -290,11 +291,12 @@ class DayPlanV30Test {
         if (body != null) {
             request.contentType(MediaType.APPLICATION_JSON).content(body);
         }
-        var response = mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
-            .header("Origin", "http://localhost").with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn().getResponse();
+        MockHttpServletResponse response =
+            mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
+                .header("Origin", "http://localhost").with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                })).andReturn().getResponse();
         String responseBody = response.getContentAsString();
         assertThat(response.getStatus()).as(responseBody).isEqualTo(status);
         JsonNode root = json.readTree(responseBody);

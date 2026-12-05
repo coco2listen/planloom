@@ -19,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -101,6 +102,22 @@ class TaskGoalV30Test {
             .isEqualTo("ACTIVE");
         assertThat(send(get("/api/goals/" + secondGoal), 200).path("data").path("goal").path("status").asString())
             .isEqualTo("COMPLETED");
+        assertThat(send(post("/api/goals/" + secondGoal + "/archive"), 200).path("data").path("status").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(send(post("/api/goals/" + secondGoal + "/archive"), 409).path("currentStatus").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(send(post("/api/goals/" + secondGoal + "/pause"), 409).path("goalStatus").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(send(write(post("/api/tasks"), "{\"name\":\"归档新增\",\"phaseId\":\"" + secondPhase + "\"}"), 409)
+            .path("goalStatus").asString()).isEqualTo("COMPLETED");
+        assertThat(send(post("/api/tasks/" + parent + "/undo-completion/preview"), 409).path("goalStatus").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(send(post("/api/tasks/" + parent + "/undo-completion"), 409).path("goalStatus").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(send(write(patch("/api/tasks/" + parent), "{\"phaseId\":\"" + firstPhase + "\"}"), 409)
+            .path("goalStatus").asString()).isEqualTo("COMPLETED");
+        assertThat(send(post("/api/goals/" + secondGoal + "/unarchive"), 200).path("data").path("archivedAt").isNull())
+            .isTrue();
         assertThat(task(child).path("phaseId").isNull()).isTrue();
     }
 
@@ -309,11 +326,12 @@ class TaskGoalV30Test {
     }
 
     private JsonNode send(MockHttpServletRequestBuilder request, int status) throws Exception {
-        var response = mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
-            .header("Origin", "http://localhost").with(servlet -> {
-                servlet.setServletPath(servlet.getRequestURI());
-                return servlet;
-            })).andReturn().getResponse();
+        MockHttpServletResponse response =
+            mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
+                .header("Origin", "http://localhost").with(servlet -> {
+                    servlet.setServletPath(servlet.getRequestURI());
+                    return servlet;
+                })).andReturn().getResponse();
         String body = response.getContentAsString();
         assertThat(response.getStatus()).as(body).isEqualTo(status);
         return json.readTree(body);

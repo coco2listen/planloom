@@ -12,21 +12,21 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
+@Component
 @RequiredArgsConstructor
-public class PhaseSwitchServiceImpl {
+class PhaseSwitches {
     private final GoalMapper mapper;
     private final GoalChangeSupport support;
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void apply(long goalId, List<Long> ids, Instant now) {
+    void apply(long goalId, List<Long> ids, Instant now) {
         Goal goal = support.requireGoal(goalId);
         if (goal.status() != Goal.Status.ACTIVE || goal.archivedAt() != null) {
-            throw GoalChangeSupport.goalConflict(goal);
+            throw support.conflict(goal);
         }
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
             .collect(Collectors.toMap(Phase::id, Function.identity()));

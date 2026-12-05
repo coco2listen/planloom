@@ -51,6 +51,7 @@ public class GoalEditServiceImpl implements GoalEditService {
 
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
+    private final GoalChangeSupport support;
     private final BusinessDayService businessDays;
     private final Clock clock;
     private final GoalService goals;
@@ -143,9 +144,9 @@ public class GoalEditServiceImpl implements GoalEditService {
         }).toList();
     }
 
-    private static void requireEditableChildren(Goal goal) {
+    private void requireEditableChildren(Goal goal) {
         if (goal.status() == Goal.Status.CANCELLED || goal.archivedAt() != null) {
-            throw GoalChangeSupport.goalConflict(goal);
+            throw support.conflict(goal);
         }
     }
 

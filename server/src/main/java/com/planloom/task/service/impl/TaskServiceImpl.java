@@ -174,6 +174,9 @@ public class TaskServiceImpl implements TaskService {
         LocalDate today = businessDays.currentDate(now);
         Task task = requireTask(id);
         TaskStatus next = requireTransition(task, action);
+        if (action == TaskAction.RESTORE) {
+            requirePhase(task.phaseId());
+        }
         writeStatus(task, next, now);
         return queries.view(id, today);
     }
@@ -237,6 +240,7 @@ public class TaskServiceImpl implements TaskService {
         if (editRelations && present(relations.phaseId())) {
             Long phaseId = refId(relations.phaseId().get());
             if (!Objects.equals(phaseId, task.phaseId())) {
+                requireUnarchivedGoal(task.phaseId());
                 requirePhase(phaseId);
             }
             attributes.submitNullable("phaseId", task.phaseId(), JsonNullable.of(phaseId));
@@ -423,6 +427,21 @@ public class TaskServiceImpl implements TaskService {
         }
     }
 
+    private void requireUnarchivedGoal(Long phaseId) {
+        if (phaseId == null) {
+            return;
+        }
+        PhaseRow phase = goals.references(Set.of(), Set.of(phaseId)).phases().get(phaseId);
+        if (phase == null) {
+            return;
+        }
+        GoalRow goal = goals.references(Set.of(phase.goalId()), Set.of()).goals().get(phase.goalId());
+        if (goal != null && goal.archivedAt() != null) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.GOAL_STATUS_CONFLICT,
+                "目标已归档，不能变更所属任务归属", problem -> problem.setGoalStatus(goal.status().name()));
+        }
+    }
+
     private void requirePhase(Long phaseId) {
         if (phaseId == null) {
             return;
@@ -433,10 +452,11 @@ public class TaskServiceImpl implements TaskService {
             throw invalid(ProblemCode.REFERENCE_INVALID, "所属阶段不存在");
         }
         GoalRow goal = goals.references(Set.of(phase.goalId()), Set.of()).goals().get(phase.goalId());
-        if (goal.status() == Status.CANCELLED
+        if (goal.status() == Status.CANCELLED || goal.archivedAt() != null
             || phase.status() == com.planloom.goal.model.entity.Phase.Status.CANCELLED) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.GOAL_STATUS_CONFLICT,
-                "不能将任务归属到已取消的目标或阶段");
+                "不能将任务归属到已取消或已归档的目标或已取消的阶段",
+                problem -> problem.setGoalStatus(goal.status().name()));
         }
     }
 

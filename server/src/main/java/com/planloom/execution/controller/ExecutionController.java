@@ -235,6 +235,7 @@ public class ExecutionController {
     public Result<QuickFeedbackVO> createQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("planItemId") String planItemId,
         @Valid @RequestBody CreateQuickFeedbackDTO request) {
+
         return Result.success(execution.createQuickFeedback(recordId(planItemId), request));
     }
 
@@ -243,6 +244,7 @@ public class ExecutionController {
         @Pattern(
             regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
+
         return Result
             .success(execution.updateQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId), request));
     }
@@ -252,18 +254,21 @@ public class ExecutionController {
         @Pattern(
             regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") @PathVariable("quickFeedbackId") String feedbackId,
         @Valid @RequestBody VersionedActionDTO request) {
+
         return Result.success(execution.clearQuickFeedback(feedbackOwner(feedbackId), feedbackKind(feedbackId)));
     }
 
     @PostMapping("/unplanned-activities/{unplannedActivityId}/deletion-preview")
     public Result<UnplannedActivityDeletionPreviewVO> previewUnplannedActivityDeletion(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
+
         return Result.success(activityDeletion.preview(recordId(activityId)));
     }
 
     @DeleteMapping("/unplanned-activities/{unplannedActivityId}")
     public Result<Void> deleteUnplannedActivity(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId) {
+
         activityDeletion.delete(recordId(activityId));
         return Result.success(null);
     }
@@ -310,6 +315,7 @@ public class ExecutionController {
     public Result<QuickFeedbackVO> createActivityQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @Valid @RequestBody CreateQuickFeedbackDTO request) {
+
         return Result.success(execution.createActivityQuickFeedback(recordId(activityId), request));
     }
 
@@ -318,6 +324,7 @@ public class ExecutionController {
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @PathVariable("kind") QuickFeedbackKind kind,
         @Valid @RequestBody UpdateQuickFeedbackDTO request) {
+
         return Result.success(execution.updateActivityQuickFeedback(recordId(activityId), kind, request));
     }
 
@@ -325,6 +332,7 @@ public class ExecutionController {
     public Result<Void> deleteActivityQuickFeedback(
         @Pattern(regexp = "^[0-9]{1,19}$") @PathVariable("unplannedActivityId") String activityId,
         @PathVariable("kind") QuickFeedbackKind kind) {
+
         execution.clearActivityQuickFeedback(recordId(activityId), kind);
         return Result.success(null);
     }

@@ -2,6 +2,7 @@ package com.planloom.settings;
 
 import com.planloom.IsolatedWorkspace;
 import com.planloom.config.FileClockTestConfig;
+import com.planloom.settings.model.entity.GlobalSetting;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.settings.service.GlobalSettingService;
 import java.io.IOException;
@@ -139,7 +140,7 @@ class BusinessDaySettingsTest {
 
     @Test
     void singletonConfigurationStartsWithDefaultsAndUpdatesOnlyRequestedDomain() {
-        var defaults = settings.read();
+        GlobalSetting defaults = settings.read();
         assertThat(defaults.getSetupCompletedAt()).isEqualTo(PUBLISHED_AT);
         assertThat(defaults.getFocusMinutes()).isEqualTo(50);
         assertThat(defaults.getRestMinutes()).isEqualTo(10);
@@ -149,7 +150,7 @@ class BusinessDaySettingsTest {
         settings.updateRepetitionIntervals(List.of(2, 4, 8, 16, 32));
         settings.updateResearchAdvice(true);
         settings.updateFocusCycle(40, 5);
-        var saved = settings.read();
+        GlobalSetting saved = settings.read();
         assertThat(saved.getSetupCompletedAt()).isEqualTo(defaults.getSetupCompletedAt());
         assertThat(saved.getFocusMinutes()).isEqualTo(40);
         assertThat(saved.getRestMinutes()).isEqualTo(5);
@@ -158,8 +159,8 @@ class BusinessDaySettingsTest {
     }
 
     private void assertReassignmentRollsBack() throws Exception {
-        var originalItems = planItems();
-        var originalTomorrow = days.day(TOMORROW);
+        List<PlanItem> originalItems = planItems();
+        BusinessDayService.Day originalTomorrow = days.day(TOMORROW);
         sql.sql("""
             CREATE TRIGGER reject_test_plan_date BEFORE UPDATE OF business_date ON plan_item
             WHEN OLD.id = -2

@@ -691,7 +691,8 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     private static boolean isActivePath(Assignment link, References refs) {
-        return refs.goals().get(link.goalId()).status() == Goal.Status.ACTIVE
+        GoalRow goal = refs.goals().get(link.goalId());
+        return goal.archivedAt() == null && goal.status() == Goal.Status.ACTIVE
             && refs.phases().get(link.phaseId()).status() == Phase.Status.IN_PROGRESS;
     }
 

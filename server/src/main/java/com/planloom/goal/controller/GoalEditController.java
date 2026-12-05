@@ -39,6 +39,7 @@ public class GoalEditController {
     public Result<GoalDetailVO> changeGoalRoute(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
         @Valid @RequestBody ChangeGoalRouteDTO input) {
+
         return Result.success(changes.route(id(goalId, "goalId"), input));
     }
 
@@ -46,6 +47,7 @@ public class GoalEditController {
     public Result<GoalDetailVO> switchPhase(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
         @Valid @RequestBody SwitchPhaseDTO input) {
+
         return Result.success(changes.switchPhase(id(goalId, "goalId"), input));
     }
 

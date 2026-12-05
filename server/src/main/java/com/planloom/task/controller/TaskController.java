@@ -111,6 +111,7 @@ public class TaskController {
 
     @GetMapping("/tasks/{taskId}")
     public Result<TaskDetailVO> getTaskDetail(@PathVariable String taskId) {
+
         return Result.success(queries.detail(taskId(taskId)));
     }
 
@@ -149,54 +150,64 @@ public class TaskController {
 
     @PostMapping("/tasks/{taskId}/pause")
     public Result<TaskVO> pauseTask(@PathVariable String taskId) {
+
         return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE));
     }
 
     @PostMapping("/tasks/{taskId}/resume")
     public Result<TaskVO> resumeTask(@PathVariable String taskId) {
+
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESUME));
     }
 
     @PostMapping("/tasks/{taskId}/cancel")
     public Result<TaskVO> cancelTask(@PathVariable String taskId) {
+
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.CANCEL));
     }
 
     @PostMapping("/tasks/{taskId}/restore")
     public Result<TaskVO> restoreTask(@PathVariable String taskId) {
+
         return Result
             .success(tasks.transition(taskId(taskId), TaskAction.RESTORE));
     }
 
     @PostMapping("/tasks/{taskId}/complete/preview")
     public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId) {
+
         return Result.success(completion.preview(taskId(taskId)));
     }
 
     @PostMapping("/tasks/{taskId}/complete")
     public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId) {
+
         return Result.success(completion.complete(taskId(taskId)));
     }
 
     @PostMapping("/tasks/{taskId}/undo-completion/preview")
     public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId) {
+
         return Result.success(completion.previewUndo(taskId(taskId)));
     }
 
     @PostMapping("/tasks/{taskId}/undo-completion")
     public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId) {
+
         return Result.success(completion.undo(taskId(taskId)));
     }
 
     @PostMapping("/tasks/{taskId}/archive")
     public Result<TaskVO> archiveTask(@PathVariable String taskId) {
+
         return Result.success(completion.setArchived(taskId(taskId), true));
     }
 
     @PostMapping("/tasks/{taskId}/unarchive")
     public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
+
         return Result.success(completion.setArchived(taskId(taskId), false));
     }
 

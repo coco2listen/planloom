@@ -6,6 +6,10 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.common.model.dto.VersionedActionDTO;
+import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.service.GoalAttributionService;
+import com.planloom.goal.service.GoalAttributionService.GoalRow;
+import com.planloom.goal.service.GoalAttributionService.PhaseRow;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.settings.service.BusinessDayService;
@@ -24,6 +28,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -38,6 +43,7 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
 
     private final TaskMapper tasks;
     private final TaskQueryService queries;
+    private final GoalAttributionService goals;
     private final TaskCompletionParticipant repetition;
     private final BusinessDayService days;
     private final Clock clock;
@@ -170,9 +176,25 @@ public class TaskCompletionServiceImpl implements TaskCompletionService {
         }
     }
 
-    private static void requireUndoable(Task task) {
+    private void requireUndoable(Task task) {
         if (task.archivedAt() != null || task.status() != TaskStatus.COMPLETED) {
             throw invalidTransition();
+        }
+        if (task.phaseId() == null) {
+            return;
+        }
+        PhaseRow phase = goals.references(Set.of(), Set.of(task.phaseId())).phases().get(task.phaseId());
+        if (phase == null) {
+            return;
+        }
+        GoalRow goal = goals.references(Set.of(phase.goalId()), Set.of()).goals().get(phase.goalId());
+        if (goal == null) {
+            return;
+        }
+        boolean goalBlocked = goal.status() == Goal.Status.CANCELLED || goal.archivedAt() != null;
+        if (goalBlocked) {
+            throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.GOAL_STATUS_CONFLICT,
+                "所属目标当前状态不允许撤销任务完成", problem -> problem.setGoalStatus(goal.status().name()));
         }
     }
 

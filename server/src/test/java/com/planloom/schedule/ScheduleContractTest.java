@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +85,7 @@ class ScheduleContractTest {
         assertThat(saveTemplate(study, "08:00", "09:00").status()).isEqualTo(200);
         assertThat(day().path("budget").path("allocatableMinutes").asInt()).isEqualTo(60);
         seedPublishedItem(study);
-        var before = jdbc.queryForList("SELECT * FROM plan_item");
+        List<Map<String, Object>> before = jdbc.queryForList("SELECT * FROM plan_item");
 
         Observation created = request(write(post(EXCEPTIONS), """
             {"businessDate":"%s","slots":[%s]}

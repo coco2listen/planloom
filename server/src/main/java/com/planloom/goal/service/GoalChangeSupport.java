@@ -7,7 +7,9 @@ import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal;
+import com.planloom.goal.model.entity.Phase;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -25,10 +27,26 @@ public class GoalChangeSupport {
             .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
     }
 
+    public Goal.Status effectiveStatus(Goal goal) {
+        if (goal.status() != Goal.Status.ACTIVE) {
+            return goal.status();
+        }
+        List<Phase> activePhases = mapper.phases(goal.id()).stream()
+            .filter(phase -> phase.status() != Phase.Status.CANCELLED)
+            .toList();
+        if (activePhases.isEmpty()) {
+            return goal.status();
+        }
+        Map<Long, PhaseTaskCount> counts = phaseTaskCounts(activePhases.stream().map(Phase::id).toList());
+        boolean completed = activePhases.stream()
+            .allMatch(phase -> PhaseTaskCount.status(phase, counts.get(phase.id())) == Phase.Status.COMPLETED);
+        return completed ? Goal.Status.COMPLETED : goal.status();
+    }
+
     public Goal requireGoal(long id) {
         Goal goal = existingGoal(id);
         if (goal.status() == Goal.Status.CANCELLED) {
-            throw goalConflict(goal);
+            throw goalConflict(Goal.Status.CANCELLED);
         }
         return goal;
     }
@@ -41,9 +59,13 @@ public class GoalChangeSupport {
         return goal;
     }
 
-    public static BusinessException goalConflict(Goal goal) {
+    public BusinessException conflict(Goal goal) {
+        return goalConflict(effectiveStatus(goal));
+    }
+
+    public static BusinessException goalConflict(Goal.Status status) {
         return new BusinessException(HttpStatus.CONFLICT, ProblemCode.GOAL_STATUS_CONFLICT, "目标当前状态不允许此操作",
-            problem -> problem.setGoalStatus(goal.status().name()));
+            problem -> problem.setGoalStatus(status.name()));
     }
 
     public static BusinessException invalidTransition(String detail) {

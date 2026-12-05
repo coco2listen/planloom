@@ -1,4 +1,4 @@
-package com.planloom.execution.service.impl;
+package com.planloom.execution.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
@@ -166,9 +166,8 @@ public class ExecutionDeadlineNotification {
         if (activity == null) {
             return null;
         }
-        int claimed = activities.update(Wrappers.<UnplannedActivity>lambdaUpdate()
-            .eq(UnplannedActivity::getId, activityId).eq(UnplannedActivity::getNoticeUsed, false)
-            .set(UnplannedActivity::getNoticeUsed, true));
+        int claimed = activities.update(Wrappers.<UnplannedActivity>update()
+            .eq("id", activityId).eq("notice_used", false).set("notice_used", true));
         return claimed == 1 ? new Notice("schedule-" + activityId, activity.getName(), deadline) : null;
     }
 

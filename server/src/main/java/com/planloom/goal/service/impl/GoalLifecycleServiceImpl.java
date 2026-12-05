@@ -34,7 +34,7 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
         Goal goal = support.existingGoal(id);
         Goal.Status current = header(id).status();
         if (goal.archivedAt() != null) {
-            throw GoalChangeSupport.goalConflict(goal);
+            throw GoalChangeSupport.goalConflict(current);
         }
         core.setGoalStatus(goal, action.goalStatus(current), clock.instant());
         return new GoalWriteOutcomeVO(Outcome.APPLIED, header(id));
@@ -44,12 +44,13 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     @Transactional(rollbackFor = RuntimeException.class)
     public GoalHeaderVO archive(long id, boolean archive) {
         Goal goal = support.existingGoal(id);
-        boolean terminal = goal.status() == Goal.Status.CANCELLED || header(id).status() == Goal.Status.COMPLETED;
+        Goal.Status current = header(id).status();
+        boolean terminal = current == Goal.Status.CANCELLED || current == Goal.Status.COMPLETED;
         boolean archived = goal.archivedAt() != null;
         boolean cannotArchive = archive && !terminal;
         if (archive == archived || cannotArchive) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
-                "目标当前状态不允许此操作", problem -> problem.setCurrentStatus(goal.status().name()));
+                "目标当前状态不允许此操作", problem -> problem.setCurrentStatus(current.name()));
         }
         Instant now = clock.instant();
         Long archivedAt = archive ? now.toEpochMilli() : null;

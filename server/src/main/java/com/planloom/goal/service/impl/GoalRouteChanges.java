@@ -10,6 +10,7 @@ import com.planloom.goal.model.dto.RouteEditDTO.AddTaskDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.CancelPhaseDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.NewPhaseDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.PhaseRefDTO;
+import com.planloom.goal.model.dto.RouteEditDTO.PrecedenceIdsDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.RemovePrecedenceDTO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Phase;
@@ -28,13 +29,13 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
+@Component
 @RequiredArgsConstructor
-public class GoalRouteServiceImpl {
+class GoalRouteChanges {
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final GoalChangeSupport support;
@@ -43,10 +44,10 @@ public class GoalRouteServiceImpl {
     private final IdentifierGenerator ids;
 
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
-    public void apply(long goalId, List<RouteEditDTO> edits, Instant now) {
+    void apply(long goalId, List<RouteEditDTO> edits, Instant now) {
         Goal goal = support.requireGoal(goalId);
         if (goal.archivedAt() != null) {
-            throw GoalChangeSupport.goalConflict(goal);
+            throw support.conflict(goal);
         }
 
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
@@ -87,7 +88,7 @@ public class GoalRouteServiceImpl {
                     break;
                 }
                 case RemovePrecedenceDTO remove: {
-                    var input = remove.removePrecedence();
+                    PrecedenceIdsDTO input = remove.removePrecedence();
                     PhasePrecedence edge = new PhasePrecedence(goalId,
                         GoalChangeSupport.id(input.predecessorPhaseId()),
                         GoalChangeSupport.id(input.successorPhaseId()));
