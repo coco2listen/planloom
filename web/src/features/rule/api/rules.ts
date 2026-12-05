@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { appliedRuleResponseSchema, ruleMajorSchema, ruleResponseSchema, ruleTextSchema } from './validation';
+import { appliedRuleResponseSchema, ruleScopeActionSchema, ruleResponseSchema, ruleTextSchema } from './validation';
 import { ProblemError, request } from '../../../lib/http';
-import type { Rule, RuleDraft, RuleList, RuleMajorAction } from '../types/rule';
+import type { Rule, RuleDraft, RuleList, RuleScopeAction } from '../types/rule';
 
-export function useRules(includeDisabled: boolean) {
+export function useRules(includeDisabled: boolean, enabled = true) {
   return useQuery<RuleList>({
     queryKey: ['rules', includeDisabled],
+    enabled,
     refetchOnWindowFocus: 'always',
     queryFn: ({ signal }) => request<RuleList>('/api/rules?includeDisabled=' + includeDisabled, { signal })
       .then(response => response.data.data),
@@ -36,9 +37,9 @@ export function useRuleWrite(id: string) {
     return updated;
   }
 
-  async function apply(action: RuleMajorAction, json: RuleDraft) {
+  async function apply(action: RuleScopeAction, json: RuleDraft) {
     await submit<{ outcome: 'APPLIED'; rule: Rule }>(path + '/' + action, action === 'scope' ? 'PUT' : 'POST',
-      ruleMajorSchema(action).parse(json), {
+      action === 'disable' ? undefined : ruleScopeActionSchema(action).parse(json), {
         validateData: value => appliedRuleResponseSchema.safeParse(value).success && value.rule.ruleId === id
           && (action !== 'disable' || value.rule.status === 'DISABLED')
           && (action !== 'enable' || value.rule.status === 'ACTIVE'),

@@ -7,11 +7,10 @@ import { useListGoals } from '../../goal/api/goals';
 import { goalStatuses } from '../../goal/types/goal';
 import { ruleActionFormSchema, type RuleActionForm } from '../api/validation';
 import { useRuleWrite } from '../api/rules';
-import type { Rule, RuleDraft, RuleMajorAction, RuleScope } from '../types/rule';
-import { scopeSummary } from './RuleScope';
+import type { Rule, RuleDraft, RuleScopeAction } from '../types/rule';
 
 const labels = {
-  scope: { title: '调整适用范围', apply: '确认调整' },
+  scope: { title: '调整适用范围', apply: '保存范围' },
   enable: { title: '恢复规则', apply: '恢复规则' },
   disable: { title: '停用规则', apply: '停用规则' },
 };
@@ -21,7 +20,7 @@ export type RuleActionDraft = RuleActionForm;
 export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly }: {
   rule: Rule;
   readOnly: boolean;
-  action: RuleMajorAction;
+  action: RuleScopeAction;
   staged?: RuleActionDraft;
   close: (draft?: RuleActionDraft) => void;
   onBack: () => void;
@@ -39,27 +38,21 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
     },
   });
   const selected = useWatch({ control: form.control, name: 'selected' });
-  const [preview, setPreview] = useState<RuleScope>();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const processing = useRef(false);
   const api = useRuleWrite(rule.ruleId);
-  const goals = useListGoals({ includeArchived: true, status: 'all' });
+  const goals = useListGoals({ includeArchived: true, status: 'all' }, selects);
   const options = goals.data?.items.filter(goal =>
-    goal.status === 'ACTIVE' || goal.status === 'PAUSED' || selected.includes(goal.goalId));
-  const impact = selects ? preview : rule.scope;
-  const added = impact?.goals.filter(({ goal }) => !originalRule.scope.goals.some(item => item.goal.id === goal.id));
-  const removed = impact && originalRule.scope.goals
-    .filter(({ goal }) => !impact.goals.some(item => item.goal.id === goal.id));
+    goal.status !== 'CANCELLED' || selected.includes(goal.goalId));
   const description = {
-    scope: '选择适用的目标和业务日期区间。日期区间包含首尾两天。',
+    scope: '不选择目标时适用于所有目标。日期区间包含首尾两天，留空则不限日期。',
     disable: '停用后，规划对话将不再读取这条规则。你可以随时恢复。',
     enable: reselect ? '原目标已永久删除。恢复前必须选择至少一个目标。' : '恢复后沿用当前正文与适用范围。',
   }[action];
 
   function changed() {
     setError(undefined);
-    setPreview(undefined);
   }
 
   function toggle(id: string) {
@@ -76,18 +69,6 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
 
   async function submit(data: RuleActionForm) {
     if (readOnly || processing.current) return;
-    if (!impact) {
-      const picked: RuleScope['goals'] = (options ?? []).filter(goal => data.selected.includes(goal.goalId))
-        .map(goal => ({
-          goal: { id: goal.goalId, name: goal.name, type: 'GOAL', deleted: false },
-          status: goal.status,
-        }));
-      const dateFrom = action === 'scope' ? (data.from || null) : rule.scope.dateFrom;
-      const dateTo = action === 'scope' ? (data.to || null) : rule.scope.dateTo;
-      const kind = dateFrom ? 'TEMPORARY' : picked.length ? 'LONG_TERM' : 'GLOBAL';
-      setPreview({ kind, goals: picked, dateFrom, dateTo });
-      return;
-    }
     processing.current = true;
     setBusy(true);
     setError(undefined);
@@ -128,21 +109,13 @@ export function RuleActionDialog({ rule, action, staged, close, onBack, readOnly
           {...form.register('to', { onChange: changed })} /></label>
       </div>}
       {form.formState.errors.to && <Feedback>{form.formState.errors.to.message}</Feedback>}
-      {impact && <section className="rule-form-impact" aria-label="影响预览">
-        <strong>影响预览</strong>
-        {action === 'scope' ? <>
-          <p>{scopeSummary(originalRule.scope)} → {scopeSummary(impact)}</p>
-          {Boolean(added?.length) && <p>新增目标：{added?.map(({ goal }) => goal.name).join('、')}</p>}
-          {Boolean(removed?.length) && <p>移除目标：{removed?.map(({ goal }) => goal.name).join('、')}</p>}
-        </> : <p>{action === 'enable' ? '恢复后按此范围生效' : '停用此范围的规划规则'} · {scopeSummary(impact)}</p>}
-      </section>}
       <Feedback error={error} />
       <footer className="rule-dialog-footer">
         <button type="button" className="quiet" disabled={busy} onClick={onBack}>返回规则详情</button>
-        <button type="submit" className={action === 'disable' && impact ? 'button-danger' : 'button-primary'}
+        <button type="submit" className={action === 'disable' ? 'button-danger' : 'button-primary'}
           disabled={readOnly || busy
             || !form.formState.isValid || (selects && (!options || goals.isError))}>
-          {busy ? '正在执行…' : impact ? labels[action].apply : '预览影响'}
+          {busy ? '正在执行…' : labels[action].apply}
         </button>
       </footer>
     </form>

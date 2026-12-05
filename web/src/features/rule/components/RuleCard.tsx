@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { ChevronRight, FileText, Hourglass, CircleMinus } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { RulesDialog, RulesDialogFrame } from '../../../components/rules/RulesDialog';
-import type { Rule, RuleMajorAction } from '../types/rule';
+import { ruleStatusLabels, type Rule, type RuleScopeAction } from '../types/rule';
 import { RuleActionDialog, type RuleActionDraft } from './RuleActionDialog';
 import { RuleScope } from './RuleScope';
 import { RuleTextDialog } from './RuleTextDialog';
@@ -10,8 +10,8 @@ import { RuleTextDialog } from './RuleTextDialog';
 export function RuleCard({ rule, visible, readOnly }: { rule: Rule; visible: boolean; readOnly: boolean }) {
   const [details, setDetails] = useState(false);
   const [editor, setEditor] = useState<'open' | 'draft'>();
-  const [action, setAction] = useState<RuleMajorAction>();
-  const [draft, setDraft] = useState<{ action: RuleMajorAction; draft: RuleActionDraft }>();
+  const [action, setAction] = useState<RuleScopeAction>();
+  const [draft, setDraft] = useState<{ action: RuleScopeAction; draft: RuleActionDraft }>();
   const trigger = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLElement>(null);
   const previousDetail = useRef(false);
@@ -30,9 +30,8 @@ export function RuleCard({ rule, visible, readOnly }: { rule: Rule; visible: boo
     previousDetail.current = false;
     if (visible) trigger.current?.focus();
     else row.current?.closest('section')?.querySelector<HTMLElement>('input:checked')?.focus();
-  }, [details, history, editor, action, visible]);
+  }, [details, editor, action, visible]);
 
-  // 规则在数据中消失时，把焦点交还给当前筛选。
   useLayoutEffect(() => {
     const entry = row.current;
     const section = entry?.closest('section');
@@ -46,7 +45,7 @@ export function RuleCard({ rule, visible, readOnly }: { rule: Rule; visible: boo
     };
   }, []);
 
-  function open(next: RuleMajorAction) {
+  function open(next: RuleScopeAction) {
     setDetails(false);
     setAction(next);
   }
@@ -64,6 +63,7 @@ export function RuleCard({ rule, visible, readOnly }: { rule: Rule; visible: boo
           `#rule-${CSS.escape(rule.ruleId)} [data-detail-action="${lastAction.current}"]`) : null}>
         <p className="text">{rule.body}</p>
         <RuleScope scope={rule.scope} />
+        <p className="record-meta">{ruleStatusLabels[rule.displayStatus]}</p>
         {emptied && <p>最后一个目标被永久删除后自动停用。恢复前须指定至少一个目标。</p>}
         <div className="actions">
           {rule.allowedActions.includes('UPDATE_TEXT') && <button type="button" className="quiet" disabled={readOnly}
