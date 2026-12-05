@@ -1,323 +1,5 @@
 [
   {
-    "name": "apply_day_plan_replan",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "businessDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
-        "changes": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "ADD"
-                  },
-                  "item": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "TASK",
-                          "REVIEW",
-                          "LIFE"
-                        ]
-                      },
-                      "activityTagId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "taskId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "review": {
-                        "type": "object",
-                        "properties": {
-                          "reviewSequenceId": {
-                            "type": "string",
-                            "pattern": "^[0-9]{1,19}$",
-                            "description": "Object ID as a decimal string."
-                          },
-                          "round": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 2147483647
-                          }
-                        },
-                        "required": [
-                          "reviewSequenceId",
-                          "round"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "timeRange": {
-                        "type": "object",
-                        "properties": {
-                          "start": {
-                            "type": "object",
-                            "properties": {
-                              "local": {
-                                "type": "string",
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                              },
-                              "offsetMinutes": {
-                                "anyOf": [
-                                  {
-                                    "type": "integer",
-                                    "minimum": -1080,
-                                    "maximum": 1080
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "local"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "end": {
-                            "type": "object",
-                            "properties": {
-                              "local": {
-                                "type": "string",
-                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                              },
-                              "offsetMinutes": {
-                                "anyOf": [
-                                  {
-                                    "type": "integer",
-                                    "minimum": -1080,
-                                    "maximum": 1080
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              }
-                            },
-                            "required": [
-                              "local"
-                            ],
-                            "additionalProperties": false
-                          }
-                        },
-                        "required": [
-                          "start",
-                          "end"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "aiReason": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "maxLength": 2000
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "workIntent": {
-                        "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
-                        "type": "string",
-                        "enum": [
-                          "OUTCOME",
-                          "PARTICIPATION"
-                        ]
-                      },
-                      "confirmedDelayedRest": {
-                        "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
-                        "type": "object",
-                        "properties": {
-                          "delayMinutes": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          },
-                          "restMinutes": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "delayMinutes",
-                          "restMinutes"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "activityTagId",
-                      "timeRange",
-                      "aiReason"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "item"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "MOVE"
-                  },
-                  "planItemId": {
-                    "type": "string",
-                    "pattern": "^[0-9]{1,19}$",
-                    "description": "Object ID as a decimal string."
-                  },
-                  "timeRange": {
-                    "type": "object",
-                    "properties": {
-                      "start": {
-                        "type": "object",
-                        "properties": {
-                          "local": {
-                            "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                          },
-                          "offsetMinutes": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": -1080,
-                                "maximum": 1080
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "local"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "end": {
-                        "type": "object",
-                        "properties": {
-                          "local": {
-                            "type": "string",
-                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                          },
-                          "offsetMinutes": {
-                            "anyOf": [
-                              {
-                                "type": "integer",
-                                "minimum": -1080,
-                                "maximum": 1080
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          }
-                        },
-                        "required": [
-                          "local"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "required": [
-                      "start",
-                      "end"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "confirmedDelayedRest": {
-                    "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
-                    "type": "object",
-                    "properties": {
-                      "delayMinutes": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "restMinutes": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "delayMinutes",
-                      "restMinutes"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "planItemId",
-                  "timeRange"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "REMOVE"
-                  },
-                  "planItemId": {
-                    "type": "string",
-                    "pattern": "^[0-9]{1,19}$",
-                    "description": "Object ID as a decimal string."
-                  },
-                  "basePlanVersion": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "kind",
-                  "planItemId",
-                  "basePlanVersion"
-                ],
-                "additionalProperties": false
-              }
-            ]
-          }
-        }
-      },
-      "required": [
-        "businessDate",
-        "changes"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "apply_plan_item_change",
     "inputSchema": {
       "type": "object",
@@ -456,34 +138,12 @@
                         "OUTCOME",
                         "PARTICIPATION"
                       ]
-                    },
-                    "confirmedDelayedRest": {
-                      "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
-                      "type": "object",
-                      "properties": {
-                        "delayMinutes": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "restMinutes": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "delayMinutes",
-                        "restMinutes"
-                      ],
-                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "kind",
                     "activityTagId",
-                    "timeRange",
-                    "aiReason"
+                    "timeRange"
                   ],
                   "additionalProperties": false
                 }
@@ -565,27 +225,6 @@
                     "end"
                   ],
                   "additionalProperties": false
-                },
-                "confirmedDelayedRest": {
-                  "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
-                  "type": "object",
-                  "properties": {
-                    "delayMinutes": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "restMinutes": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "delayMinutes",
-                    "restMinutes"
-                  ],
-                  "additionalProperties": false
                 }
               },
               "required": [
@@ -606,17 +245,11 @@
                   "type": "string",
                   "pattern": "^[0-9]{1,19}$",
                   "description": "Object ID as a decimal string."
-                },
-                "basePlanVersion": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
                 }
               },
               "required": [
                 "kind",
-                "planItemId",
-                "basePlanVersion"
+                "planItemId"
               ],
               "additionalProperties": false
             }
@@ -640,62 +273,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
-        "goalId",
-        "baseVersion"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "cancel_milestone",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "milestoneId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "milestoneId",
-        "baseVersion"
+        "goalId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -710,16 +291,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
-        "taskId",
-        "baseVersion"
+        "taskId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -734,12 +309,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
         },
         "edits": {
           "minItems": 1,
@@ -778,27 +347,11 @@
                           }
                         ]
                       },
-                      "exitConditions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "content": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000
-                            },
-                            "referencedMilestoneId": {
-                              "type": "string",
-                              "pattern": "^[0-9]{1,19}$",
-                              "description": "Object ID as a decimal string."
-                            }
-                          },
-                          "required": [
-                            "content"
-                          ],
-                          "additionalProperties": false
-                        }
+                      "expectedDate": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                        "description": "Business date in YYYY-MM-DD format."
                       }
                     },
                     "required": [
@@ -971,11 +524,28 @@
                 "properties": {
                   "kind": {
                     "type": "string",
-                    "const": "REPLACE_PHASE_EXIT_CONDITIONS"
+                    "const": "ADD_TASK"
                   },
-                  "replacePhaseExitConditions": {
+                  "addTask": {
                     "type": "object",
                     "properties": {
+                      "clientRef": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Reference to a new object in this request."
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Name the work. Add its scope or intended result if the name alone is too broad."
+                      },
+                      "parentTaskId": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
                       "phase": {
                         "anyOf": [
                           {
@@ -1009,184 +579,6 @@
                           }
                         ]
                       },
-                      "conditions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "content": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000
-                            },
-                            "referencedMilestoneId": {
-                              "type": "string",
-                              "pattern": "^[0-9]{1,19}$",
-                              "description": "Object ID as a decimal string."
-                            }
-                          },
-                          "required": [
-                            "content"
-                          ],
-                          "additionalProperties": false
-                        }
-                      }
-                    },
-                    "required": [
-                      "phase",
-                      "conditions"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "replacePhaseExitConditions"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "REPLACE_MILESTONE_CONDITIONS"
-                  },
-                  "replaceMilestoneConditions": {
-                    "type": "object",
-                    "properties": {
-                      "milestoneId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "conditions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "content": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 2000
-                            }
-                          },
-                          "required": [
-                            "content"
-                          ],
-                          "additionalProperties": false
-                        }
-                      }
-                    },
-                    "required": [
-                      "milestoneId",
-                      "conditions"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "replaceMilestoneConditions"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "MOVE_MILESTONE"
-                  },
-                  "moveMilestone": {
-                    "type": "object",
-                    "properties": {
-                      "milestoneId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
-                      "phase": {
-                        "anyOf": [
-                          {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "phaseId": {
-                                    "type": "string",
-                                    "pattern": "^[0-9]{1,19}$",
-                                    "description": "Object ID as a decimal string."
-                                  }
-                                },
-                                "required": [
-                                  "phaseId"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "clientRef": {
-                                    "type": "string",
-                                    "minLength": 1,
-                                    "maxLength": 64,
-                                    "description": "Reference to a new object in this request."
-                                  }
-                                },
-                                "required": [
-                                  "clientRef"
-                                ],
-                                "additionalProperties": false
-                              }
-                            ]
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "required": [
-                      "milestoneId",
-                      "phase"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "required": [
-                  "kind",
-                  "moveMilestone"
-                ],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "const": "ADD_TASK"
-                  },
-                  "addTask": {
-                    "type": "object",
-                    "properties": {
-                      "clientRef": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64,
-                        "description": "Reference to a new object in this request."
-                      },
-                      "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200,
-                        "description": "Name the work. Add its scope or intended result if the name alone is too broad."
-                      },
-                      "parentTaskId": {
-                        "type": "string",
-                        "pattern": "^[0-9]{1,19}$",
-                        "description": "Object ID as a decimal string."
-                      },
                       "executionScope": {
                         "anyOf": [
                           {
@@ -1212,7 +604,8 @@
                     },
                     "required": [
                       "clientRef",
-                      "name"
+                      "name",
+                      "phase"
                     ],
                     "additionalProperties": false
                   }
@@ -1238,12 +631,6 @@
                         "pattern": "^[0-9]{1,19}$",
                         "description": "Object ID as a decimal string."
                       },
-                      "baseVersion": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "Latest version of the object being changed."
-                      },
                       "executionScope": {
                         "anyOf": [
                           {
@@ -1268,8 +655,7 @@
                       }
                     },
                     "required": [
-                      "taskId",
-                      "baseVersion"
+                      "taskId"
                     ],
                     "additionalProperties": false
                   }
@@ -1294,17 +680,10 @@
                         "type": "string",
                         "pattern": "^[0-9]{1,19}$",
                         "description": "Object ID as a decimal string."
-                      },
-                      "baseVersion": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "Latest version of the object being changed."
                       }
                     },
                     "required": [
-                      "taskId",
-                      "baseVersion"
+                      "taskId"
                     ],
                     "additionalProperties": false
                   }
@@ -1317,21 +696,10 @@
               }
             ]
           }
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
         "goalId",
-        "baseVersion",
         "edits"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1347,11 +715,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         },
         "goalIds": {
           "type": "array",
@@ -1387,92 +750,13 @@
               "type": "null"
             }
           ]
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
         "ruleId",
-        "baseVersion",
         "goalIds",
         "dateFrom",
         "dateTo"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "correct_task_attribution_history",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "taskId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "dateFrom": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
-        "dateTo": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
-        "fromGoalId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "toGoalId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[0-9]{1,19}$",
-              "description": "Object ID as a decimal string."
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "A current goal of this task, or null to remove the old attribution."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "description": "ID of the pending correction to replace, when requested.",
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$"
-        }
-      },
-      "required": [
-        "taskId",
-        "baseVersion",
-        "dateFrom",
-        "dateTo",
-        "fromGoalId",
-        "toGoalId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -1646,34 +930,12 @@
                   "OUTCOME",
                   "PARTICIPATION"
                 ]
-              },
-              "confirmedDelayedRest": {
-                "description": "The exact delayed rest approved by the user for this uninterrupted interval.",
-                "type": "object",
-                "properties": {
-                  "delayMinutes": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  },
-                  "restMinutes": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
-                  }
-                },
-                "required": [
-                  "delayMinutes",
-                  "restMinutes"
-                ],
-                "additionalProperties": false
               }
             },
             "required": [
               "kind",
               "activityTagId",
-              "timeRange",
-              "aiReason"
+              "timeRange"
             ],
             "additionalProperties": false
           }
@@ -1726,7 +988,6 @@
                 "enum": [
                   "GOAL",
                   "PHASE",
-                  "MILESTONE",
                   "TASK",
                   "RULE"
                 ]
@@ -1914,87 +1175,6 @@
                   "description": "Reference to a new object in this request."
                 }
               },
-              "exitConditions": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "content": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 2000
-                    },
-                    "referencedMilestoneRef": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 64,
-                      "description": "Reference to a new object in this request."
-                    }
-                  },
-                  "required": [
-                    "content"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "clientRef",
-              "name"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "milestones": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 200
-              },
-              "description": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "maxLength": 4000
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "conditions": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "content": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 2000
-                    }
-                  },
-                  "required": [
-                    "content"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "clientRef": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64,
-                "description": "Reference to a new object in this request."
-              },
-              "phaseRef": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64,
-                "description": "Reference to a new object in this request."
-              },
               "expectedDate": {
                 "type": "string",
                 "format": "date",
@@ -2003,8 +1183,8 @@
               }
             },
             "required": [
-              "name",
-              "clientRef"
+              "clientRef",
+              "name"
             ],
             "additionalProperties": false
           }
@@ -2190,29 +1370,17 @@
                   ]
                 }
               },
-              "attribution": {
-                "description": "Required for a root task. Send an empty object for attribution to the new goal, or include a phase or milestone reference. Omit for a child task, which inherits its root attribution.",
-                "type": "object",
-                "properties": {
-                  "phaseRef": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "description": "Reference to a new object in this request."
-                  },
-                  "milestoneRef": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64,
-                    "description": "Reference to a new object in this request."
-                  }
-                },
-                "additionalProperties": false
+              "phaseRef": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Reference to a new object in this request."
               }
             },
             "required": [
               "clientRef",
-              "name"
+              "name",
+              "phaseRef"
             ],
             "additionalProperties": false
           }
@@ -2251,69 +1419,6 @@
     }
   },
   {
-    "name": "create_milestone",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "goalId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "phaseId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string",
-              "maxLength": 4000
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "conditions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "content": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000
-              }
-            },
-            "required": [
-              "content"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "expectedDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        }
-      },
-      "required": [
-        "goalId",
-        "name"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "create_phase",
     "inputSchema": {
       "type": "object",
@@ -2322,12 +1427,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
         },
         "name": {
           "type": "string",
@@ -2353,32 +1452,15 @@
             "description": "Object ID as a decimal string."
           }
         },
-        "exitConditions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "content": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000
-              },
-              "referencedMilestoneId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              }
-            },
-            "required": [
-              "content"
-            ],
-            "additionalProperties": false
-          }
+        "expectedDate": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "description": "Business date in YYYY-MM-DD format."
         }
       },
       "required": [
         "goalId",
-        "baseVersion",
         "name"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2429,16 +1511,6 @@
               "type": "null"
             }
           ]
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
@@ -2593,33 +1665,10 @@
             "additionalProperties": false
           }
         },
-        "attributions": {
-          "description": "Required for a root task; omit for a subtask.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "goalId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "phaseId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "milestoneId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              }
-            },
-            "required": [
-              "goalId"
-            ],
-            "additionalProperties": false
-          }
+        "phaseId": {
+          "description": "The single owning phase. Independent tasks may omit it.",
+          "type": "string",
+          "pattern": "^[0-9]{1,19}$"
         }
       },
       "required": [
@@ -2638,26 +1687,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
-        "ruleId",
-        "baseVersion"
+        "ruleId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2673,11 +1706,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
         "goalIds": {
           "minItems": 1,
           "type": "array",
@@ -2687,21 +1715,10 @@
             "description": "Object ID as a decimal string."
           },
           "uniqueItems": true
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
-        "ruleId",
-        "baseVersion"
+        "ruleId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -2800,42 +1817,6 @@
     }
   },
   {
-    "name": "get_execution_deletion",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "operationAffectedBusinessDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date affected by the operation, possibly for another object in the cascade."
-        },
-        "targetType": {
-          "type": "string",
-          "enum": [
-            "EXECUTION_SEGMENT",
-            "UNPLANNED_ACTIVITY",
-            "QUICK_FEEDBACK",
-            "PLAN_ITEM_NOTE",
-            "UNPLANNED_ACTIVITY_NOTE"
-          ]
-        },
-        "targetId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "operationAffectedBusinessDate",
-        "targetType",
-        "targetId"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "get_goal_detail",
     "inputSchema": {
       "type": "object",
@@ -2875,24 +1856,6 @@
       },
       "required": [
         "collectionId"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "get_pending_change",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "pendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "pendingChangeId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3034,7 +1997,6 @@
           "enum": [
             "GOAL",
             "PHASE",
-            "MILESTONE",
             "TASK",
             "RULE"
           ]
@@ -3066,86 +2028,6 @@
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
-    }
-  },
-  {
-    "name": "list_entity_history",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "entityType": {
-          "type": "string",
-          "enum": [
-            "GOAL",
-            "TASK",
-            "RULE",
-            "ACTIVITY_TAG",
-            "SCHEDULE_EXCEPTION",
-            "REVIEW_SEQUENCE",
-            "DECISION",
-            "ITEM_COLLECTION",
-            "COLLECTION_ITEM",
-            "SCHEDULE_SETTING",
-            "REPETITION_SETTING"
-          ]
-        },
-        "entityId": {
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[0-9]{1,19}$",
-              "description": "Object ID as a decimal string."
-            },
-            {
-              "type": "string",
-              "const": "current"
-            }
-          ],
-          "description": "Use current for SCHEDULE_SETTING or REPETITION_SETTING singletons."
-        },
-        "before": {
-          "description": "Opaque nextCursor from the previous page.",
-          "type": "string"
-        },
-        "limit": {
-          "description": "Defaults to 50.",
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 200
-        }
-      },
-      "required": [
-        "entityType",
-        "entityId"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "if": {
-        "properties": {
-          "entityType": {
-            "enum": [
-              "SCHEDULE_SETTING",
-              "REPETITION_SETTING"
-            ]
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "entityId": {
-            "const": "current"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "entityId": {
-            "not": {
-              "const": "current"
-            }
-          }
-        }
-      }
     }
   },
   {
@@ -3279,89 +2161,6 @@
     }
   },
   {
-    "name": "list_pending_changes",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "status": {
-          "minItems": 1,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "PENDING",
-              "APPLIED",
-              "REJECTED",
-              "INVALIDATED",
-              "SUPERSEDED"
-            ]
-          },
-          "uniqueItems": true
-        },
-        "targetType": {
-          "description": "Supply together with targetId.",
-          "type": "string",
-          "enum": [
-            "GOAL",
-            "MILESTONE",
-            "TASK",
-            "RULE"
-          ]
-        },
-        "targetId": {
-          "description": "Supply together with targetType. Object ID as a decimal string.",
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$"
-        },
-        "goalId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "before": {
-          "description": "Opaque nextCursor from the previous page.",
-          "type": "string"
-        },
-        "limit": {
-          "default": 20,
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 50
-        }
-      },
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "list_plan_versions",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "businessDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
-        "before": {
-          "description": "Opaque nextCursor from the previous page.",
-          "type": "string"
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 200
-        }
-      },
-      "required": [
-        "businessDate"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "list_rules",
     "inputSchema": {
       "type": "object",
@@ -3405,32 +2204,6 @@
     }
   },
   {
-    "name": "list_schedule_template_versions",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "versionId": {
-          "description": "Exact saved template version ID.",
-          "type": "string",
-          "pattern": "^[1-9][0-9]{0,18}$"
-        },
-        "before": {
-          "description": "Opaque nextCursor from the previous page.",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 50
-        }
-      },
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
     "name": "list_task_notes",
     "inputSchema": {
       "type": "object",
@@ -3465,7 +2238,7 @@
           "maxLength": 200
         },
         "goalIds": {
-          "description": "Match any selected owning or related goal.",
+          "description": "Match any selected owning goal.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -3591,62 +2364,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
-        "goalId",
-        "baseVersion"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "pause_milestone",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "milestoneId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "milestoneId",
-        "baseVersion"
+        "goalId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3661,16 +2382,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
-        "taskId",
-        "baseVersion"
+        "taskId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3809,16 +2524,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
-        "taskId",
-        "baseVersion"
+        "taskId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3833,62 +2542,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
-        "goalId",
-        "baseVersion"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "resume_milestone",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "milestoneId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "milestoneId",
-        "baseVersion"
+        "goalId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -3903,16 +2560,10 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         }
       },
       "required": [
-        "taskId",
-        "baseVersion"
+        "taskId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false
@@ -4009,20 +2660,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "completePhaseIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[0-9]{1,19}$",
-            "description": "Object ID as a decimal string."
-          }
-        },
         "startPhaseIds": {
           "type": "array",
           "items": {
@@ -4030,22 +2667,10 @@
             "pattern": "^[0-9]{1,19}$",
             "description": "Object ID as a decimal string."
           }
-        },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
         }
       },
       "required": [
         "goalId",
-        "baseVersion",
-        "completePhaseIds",
         "startPhaseIds"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4139,11 +2764,6 @@
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
         },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
         "question": {
           "type": "string",
           "minLength": 1,
@@ -4178,7 +2798,6 @@
                 "enum": [
                   "GOAL",
                   "PHASE",
-                  "MILESTONE",
                   "TASK",
                   "RULE"
                 ]
@@ -4206,12 +2825,11 @@
         }
       },
       "required": [
-        "decisionId",
-        "baseVersion"
+        "decisionId"
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 3
+      "minProperties": 2
     }
   },
   {
@@ -4223,12 +2841,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
         },
         "name": {
           "type": "string",
@@ -4352,20 +2964,14 @@
     }
   },
   {
-    "name": "update_milestone",
+    "name": "update_phase",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "milestoneId": {
+        "phaseId": {
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
         },
         "name": {
           "type": "string",
@@ -4382,23 +2988,6 @@
               "type": "null"
             }
           ]
-        },
-        "conditions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "content": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000
-              }
-            },
-            "required": [
-              "content"
-            ],
-            "additionalProperties": false
-          }
         },
         "expectedDate": {
           "anyOf": [
@@ -4413,82 +3002,12 @@
             }
           ]
         },
-        "aiNote": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 2000
-        },
-        "supersedesPendingChangeId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        }
-      },
-      "required": [
-        "milestoneId"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false,
-      "minProperties": 2,
-      "dependentRequired": {
-        "conditions": [
-          "baseVersion"
-        ]
-      }
-    }
-  },
-  {
-    "name": "update_phase",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "phaseId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "description": "Latest version of the object being changed."
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string",
-              "maxLength": 4000
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "exitConditions": {
+        "predecessorPhaseIds": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "content": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 2000
-              },
-              "referencedMilestoneId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              }
-            },
-            "required": [
-              "content"
-            ],
-            "additionalProperties": false
+            "type": "string",
+            "pattern": "^[0-9]{1,19}$",
+            "description": "Object ID as a decimal string."
           }
         }
       },
@@ -4497,12 +3016,7 @@
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 2,
-      "dependentRequired": {
-        "exitConditions": [
-          "baseVersion"
-        ]
-      }
+      "minProperties": 2
     }
   },
   {
@@ -4510,16 +3024,15 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "businessDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
         "planItemId": {
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "disposition": {
           "anyOf": [
@@ -4561,7 +3074,6 @@
         }
       },
       "required": [
-        "businessDate",
         "planItemId",
         "disposition"
       ],
@@ -4578,11 +3090,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         },
         "body": {
           "type": "string",
@@ -4607,12 +3114,6 @@
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "description": "Required when changing parentTaskId or replacing dependencies.",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
         },
         "name": {
           "type": "string",
@@ -4735,7 +3236,6 @@
           ]
         },
         "parentTaskId": {
-          "description": "Move to an attributed task tree. Detaching a subtask without its own goal attribution is rejected.",
           "anyOf": [
             {
               "type": "string",
@@ -4747,10 +3247,17 @@
             }
           ]
         },
-        "clearOwnAttributions": {
-          "description": "Required when assigning a parent to a root task that has its own attributions.",
-          "type": "boolean",
-          "const": true
+        "phaseId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{1,19}$",
+              "description": "Object ID as a decimal string."
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "dependencies": {
           "description": "Replace hard predecessors. An empty list removes all of them.",
@@ -4783,67 +3290,7 @@
       ],
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
-      "minProperties": 2,
-      "dependentRequired": {
-        "parentTaskId": [
-          "baseVersion"
-        ],
-        "dependencies": [
-          "baseVersion"
-        ]
-      }
-    }
-  },
-  {
-    "name": "update_task_attributions",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "taskId": {
-          "type": "string",
-          "pattern": "^[0-9]{1,19}$",
-          "description": "Object ID as a decimal string."
-        },
-        "baseVersion": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991
-        },
-        "attributions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "goalId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "phaseId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "milestoneId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              }
-            },
-            "required": [
-              "goalId"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": [
-        "taskId",
-        "baseVersion",
-        "attributions"
-      ],
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "additionalProperties": false
+      "minProperties": 2
     }
   },
   {
@@ -4890,16 +3337,15 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "businessDate": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-          "description": "Business date in YYYY-MM-DD format."
-        },
         "unplannedActivityId": {
           "type": "string",
           "pattern": "^[0-9]{1,19}$",
           "description": "Object ID as a decimal string."
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "disposition": {
           "anyOf": [
@@ -4941,7 +3387,6 @@
         }
       },
       "required": [
-        "businessDate",
         "unplannedActivityId",
         "disposition"
       ],

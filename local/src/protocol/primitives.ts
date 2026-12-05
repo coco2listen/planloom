@@ -7,11 +7,8 @@ export const version = z.int().nonnegative();
 export const text = z.string();
 export const timeRange = z.looseObject({ startAt: timestamp, endAt: timestamp });
 
-export const webReviewPath = z.string().regex(/^\/(goals|tasks|rules)(\/[0-9]{1,19})?$/);
-
 export const reference = z.looseObject({ type: text, id, name: text.nullable(), deleted: z.boolean() });
 
-// Web 消费固定字段，Local 解析仍保留服务端扩展。
 export type KnownFields<T> = T extends (infer Item)[]
   ? KnownFields<Item>[]
   : T extends object

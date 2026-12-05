@@ -1,7 +1,6 @@
+import type { LegacyGoal as Goal, LegacyRouteProposal as Proposal } from '../../legacy-mcp-types.ts'
 import { chromium } from '@playwright/test'
 import { join } from 'node:path'
-import type { z } from 'zod/v4'
-import type { goalDetailResponse, routeChangeResponse } from '../../../src/mcp/goal-responses.ts'
 import type { WorkflowCase, WorkflowTrace } from '../../goal-workflow-cases.ts'
 import type { IsolatedInstance } from '../../instance.ts'
 
@@ -13,8 +12,6 @@ const verification = '复核遮挡点'
 const delivery = '发布读数'
 const taskName = '复核遮挡区读数'
 
-type Goal = z.output<typeof goalDetailResponse>
-type Proposal = z.output<typeof routeChangeResponse>
 type Task = {
   taskId: string; name: string; description: string; executionScope: string; completionCriteria: string;
 }
