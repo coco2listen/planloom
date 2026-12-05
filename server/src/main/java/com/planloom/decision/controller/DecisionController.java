@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/decisions")
 @RequiredArgsConstructor
 public class DecisionController {
     private static final Pattern ID = Pattern.compile("^[0-9]{1,19}$");
@@ -38,7 +38,7 @@ public class DecisionController {
 
     private final DecisionService decisions;
 
-    @GetMapping("/decisions")
+    @GetMapping
     public Result<DecisionListVO> listDecisions(
         @RequestParam MultiValueMap<String, String> query) {
 
@@ -57,7 +57,7 @@ public class DecisionController {
         return Result.success(decisions.list(statuses, type, id));
     }
 
-    @PostMapping("/decisions")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Result<DecisionVO> createDecision(
         @Valid @RequestBody CreateDecisionDTO input) {
@@ -65,7 +65,7 @@ public class DecisionController {
         return Result.success(decisions.create(input));
     }
 
-    @PatchMapping("/decisions/{decisionId}")
+    @PatchMapping("/{decisionId}")
     public Result<DecisionVO> updateDecision(
         @PathVariable String decisionId,
         @Valid @RequestBody UpdateDecisionDTO input) {

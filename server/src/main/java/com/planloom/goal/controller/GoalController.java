@@ -34,7 +34,7 @@ import static com.planloom.common.web.ListQueryParameters.enumList;
 import static com.planloom.common.web.ListQueryParameters.invalid;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/goals")
 @RequiredArgsConstructor
 public class GoalController {
     private static final int MAX_QUERY_LENGTH = 200;
@@ -42,7 +42,7 @@ public class GoalController {
     private static final String EXCLUDE_ARCHIVED = "false";
     private final GoalService goals;
 
-    @PostMapping("/goals")
+    @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Result<GoalCreatedVO> createGoal(
         @Valid @RequestBody CreateGoalDTO input) {
@@ -50,7 +50,7 @@ public class GoalController {
         return Result.success(goals.create(input));
     }
 
-    @GetMapping("/goals/{goalId}")
+    @GetMapping("/{goalId}")
     public Result<GoalDetailVO> getGoalDetail(
         @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId) {
 
@@ -61,7 +61,7 @@ public class GoalController {
         }
     }
 
-    @GetMapping("/goals")
+    @GetMapping
     public Result<GoalListVO> listGoals(
         @RequestParam MultiValueMap<String, String> query) {
 

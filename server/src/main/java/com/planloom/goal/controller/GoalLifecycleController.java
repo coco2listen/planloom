@@ -14,42 +14,42 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/goals/{goalId}")
 @RequiredArgsConstructor
 public class GoalLifecycleController {
     private static final String ID_PATTERN = "[0-9]{1,19}";
 
     private final GoalLifecycleService lifecycle;
 
-    @PostMapping("/goals/{goalId}/pause")
+    @PostMapping("/pause")
     public Result<GoalWriteOutcomeVO> pauseGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
 
         return Result.success(lifecycle.goal(GoalChangeSupport.id(goalId), Action.PAUSE));
     }
 
-    @PostMapping("/goals/{goalId}/resume")
+    @PostMapping("/resume")
     public Result<GoalWriteOutcomeVO> resumeGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
 
         return Result.success(lifecycle.goal(GoalChangeSupport.id(goalId), Action.RESUME));
     }
 
-    @PostMapping("/goals/{goalId}/cancel")
+    @PostMapping("/cancel")
     public Result<GoalWriteOutcomeVO> cancelGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
 
         return Result.success(lifecycle.goal(GoalChangeSupport.id(goalId), Action.CANCEL));
     }
 
-    @PostMapping("/goals/{goalId}/archive")
+    @PostMapping("/archive")
     public Result<GoalHeaderVO> archiveGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
 
         return Result.success(lifecycle.archive(GoalChangeSupport.id(goalId), true));
     }
 
-    @PostMapping("/goals/{goalId}/unarchive")
+    @PostMapping("/unarchive")
     public Result<GoalHeaderVO> unarchiveGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
 

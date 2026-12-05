@@ -1,6 +1,7 @@
 .DS_Store
 .claude/worktrees/
-/.vscode/
+/.vscode/*
+!/.vscode/settings.json
 node_modules/
 web/dist/
 web/src/routeTree.gen.ts

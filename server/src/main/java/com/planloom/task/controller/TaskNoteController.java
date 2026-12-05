@@ -20,11 +20,11 @@ import static com.planloom.common.web.RecordIds.recordId;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api")
+@RequestMapping("/api/tasks/{taskId}/notes")
 public class TaskNoteController {
     private final TaskNoteService notes;
 
-    @GetMapping("/tasks/{taskId}/notes")
+    @GetMapping
     public Result<TaskNotesVO> list(
         @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
         @RequestParam(value = "stageName", required = false) @Size(min = 1, max = 200) String stageName) {
@@ -32,7 +32,7 @@ public class TaskNoteController {
         return Result.success(notes.list(recordId(taskId), stageName));
     }
 
-    @PutMapping("/tasks/{taskId}/notes")
+    @PutMapping
     public Result<TaskNoteVO> update(
         @PathVariable("taskId") @Pattern(regexp = "[0-9]{1,19}") String taskId,
         @Valid @RequestBody UpdateTaskNoteDTO change) {
