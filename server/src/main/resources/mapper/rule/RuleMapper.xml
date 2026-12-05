@@ -1,25 +1,11 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.planloom.rule.mapper.RuleMapper">
-  <sql id="columns">
-    id, body, date_from, date_to, status, disabled_reason, created_at, updated_at
-  </sql>
-  <select id="list" resultType="com.planloom.rule.model.entity.Rule">
-    SELECT <include refid="columns"/> FROM rule r
-    <where>
-      <choose>
-        <when test="date != null">
-          r.status = 'ACTIVE' AND (r.date_from IS NULL OR #{date} BETWEEN r.date_from AND r.date_to)
-        </when>
-        <when test="!includeDisabled">r.status != 'DISABLED'</when>
-      </choose>
-    </where>
-    ORDER BY updated_at DESC, id DESC
-  </select>
   <select id="scopeGoals" resultType="com.planloom.rule.mapper.RuleMapper$RuleGoal">
     SELECT rg.rule_id, g.id, g.name, g.status
     FROM rule_goal rg JOIN goal g ON g.id = rg.goal_id
-    WHERE rg.rule_id IN (SELECT CAST(value AS INTEGER) FROM json_each(#{ruleIds}))
+    WHERE rg.rule_id IN
+    <foreach collection="ruleIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
     ORDER BY g.id
   </select>
   <select id="lookupGoals" resultType="com.planloom.rule.mapper.RuleMapper$ReferencedGoal">
@@ -40,7 +26,12 @@
     INSERT INTO rule_goal (rule_id, goal_id) VALUES
     <foreach collection="goalIds" item="goalId" separator=",">(#{id}, #{goalId})</foreach>
   </insert>
-  <select id="rulesScopedToGoal" resultType="long">
-    SELECT rule_id FROM rule_goal WHERE goal_id = #{goalId} ORDER BY rule_id
-  </select>
+  <update id="disableRulesLosingLastGoal">
+    UPDATE rule
+    SET status = 'DISABLED', disabled_reason = 'GOAL_SCOPE_EMPTIED', updated_at = #{updatedAt}
+    WHERE id IN (SELECT rule_id FROM rule_goal WHERE goal_id = #{goalId})
+      AND NOT EXISTS (
+        SELECT 1 FROM rule_goal WHERE rule_id = rule.id AND goal_id != #{goalId}
+      )
+  </update>
 </mapper>
