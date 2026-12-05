@@ -3,6 +3,7 @@ package com.planloom.dayplan.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.dayplan.model.entity.PlanItem;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -14,6 +15,9 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface PlanItemMapper extends BaseMapper<PlanItem> {
+    @Update("UPDATE plan_item SET task_name = #{name} WHERE task_id = #{id}")
+    int preserveTaskName(@Param("id") long id, @Param("name") String name);
+
     @Select("SELECT MAX(start_at) FROM plan_item WHERE business_date >= #{from}")
     Long latestFuturePlanStart(String from);
 

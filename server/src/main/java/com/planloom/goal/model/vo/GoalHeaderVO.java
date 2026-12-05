@@ -10,7 +10,7 @@ import java.util.List;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalHeaderVO(
-    String goalId, long version, String name, Status status, Instant archivedAt,
+    String goalId, String name, Status status, Instant archivedAt,
     String description, String currentLevel, String expectedOutcome, String completionCriteria,
     LocalDate deadlineDate, String resourceLimits, Priority priority, GoalNature nature, boolean recentFocus,
     String progressNote,
@@ -25,10 +25,6 @@ public record GoalHeaderVO(
 
         CANCEL,
 
-        COMPLETE,
-
-        UNDO_COMPLETION,
-
         ARCHIVE,
 
         UNARCHIVE,
@@ -38,7 +34,7 @@ public record GoalHeaderVO(
 
     public enum BlockReason {
 
-        HAS_BUSINESS_HISTORY
+        HAS_TASKS
     }
 
     public record BlockedActionVO(Action action, BlockReason reason) {

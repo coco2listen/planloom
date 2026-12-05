@@ -17,9 +17,6 @@ public record IdMappingVO(String clientRef, Type type, String id) {
         /** 阶段。 */
         PHASE,
 
-        /** 里程碑。 */
-        MILESTONE,
-
         /** 任务。 */
         TASK
     }

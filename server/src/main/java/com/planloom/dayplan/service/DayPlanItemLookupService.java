@@ -16,6 +16,8 @@ import java.util.Set;
  * @since 2026-11-20
  */
 public interface DayPlanItemLookupService {
+    public void preserveDeletedTaskName(long id, String name);
+
     /**
      * 正式计划当前版本中的计划项身份、日期、种类、任务引用、标题和原定结束时刻。
      *

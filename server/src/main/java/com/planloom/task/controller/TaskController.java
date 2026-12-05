@@ -1,14 +1,11 @@
 package com.planloom.task.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
-import com.planloom.task.model.dto.CorrectTaskAttributionDTO;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
-import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
@@ -16,9 +13,6 @@ import com.planloom.task.model.enums.StartedFilter;
 import com.planloom.task.model.enums.TaskSort;
 import com.planloom.task.model.enums.TaskStatus;
 import com.planloom.task.model.enums.TaskStatusFilter;
-import com.planloom.task.model.vo.AttributionCorrectionPreviewVO;
-import com.planloom.task.model.vo.TaskAttributionCorrectionSegmentsVO;
-import com.planloom.task.model.vo.TaskAttributionWriteOutcomeVO;
 import com.planloom.task.model.vo.TaskDetailVO;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.model.vo.TaskExecutionFactsPageVO;
@@ -28,7 +22,6 @@ import com.planloom.task.model.vo.TaskCompletionResultVO;
 import com.planloom.task.model.vo.TaskCompletionUndoPreviewVO;
 import com.planloom.task.model.vo.TaskListVO;
 import com.planloom.task.model.vo.TaskVO;
-import com.planloom.task.service.TaskAttributionCorrectionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskService;
 import com.planloom.task.service.TaskCompletionService;
@@ -48,7 +41,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -80,7 +72,6 @@ public class TaskController {
 
     private final TaskService tasks;
     private final TaskQueryService queries;
-    private final TaskAttributionCorrectionService attributionCorrections;
     private final TaskCompletionService completion;
 
     /**
@@ -152,7 +143,6 @@ public class TaskController {
      * 聚合读取任务详情。
      *
      * @param taskId 任务标识
-     * @param request 当前 HTTP 请求
      * @return 任务及其关系和操作状态
      * @throws BusinessException 任务不存在
      */
@@ -228,193 +218,108 @@ public class TaskController {
     }
 
     /**
-     * 替换根任务的当前归属。
-     *
-     * @param taskId 任务标识
-     * @param request 完整归属与版本依据
-     * @return 写入后的任务
-     * @throws BusinessException 版本冲突、任务状态或归属不合法
-     */
-    @PutMapping("/tasks/{taskId}/attributions")
-    public Result<TaskVO> updateTaskAttributions(@PathVariable String taskId,
-        @Valid @RequestBody UpdateTaskAttributionsDTO request) {
-
-        return Result.success(tasks.updateAttributions(taskId(taskId), request));
-    }
-
-    /**
      * 暂停任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/pause")
-    public Result<TaskVO> pauseTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input));
+    public Result<TaskVO> pauseTask(@PathVariable String taskId) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE));
     }
 
     /**
      * 恢复暂停的任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/resume")
-    public Result<TaskVO> resumeTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> resumeTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.RESUME, input));
+            .success(tasks.transition(taskId(taskId), TaskAction.RESUME));
     }
 
     /**
      * 取消任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/cancel")
-    public Result<TaskVO> cancelTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> cancelTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input));
+            .success(tasks.transition(taskId(taskId), TaskAction.CANCEL));
     }
 
     /**
      * 将已取消任务恢复为待办。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/restore")
-    public Result<TaskVO> restoreTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> restoreTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input));
-    }
-
-    /**
-     * 预览指定范围内的归属更正。
-     *
-     * @param taskId 任务标识
-     * @param input 业务日期和目标
-     * @return 预览依据和预计投入变化
-     */
-    @PostMapping("/tasks/{taskId}/attribution-corrections/preview")
-    public Result<AttributionCorrectionPreviewVO> previewTaskAttributionCorrection(
-        @PathVariable String taskId,
-        @Valid @RequestBody CorrectTaskAttributionDTO input) {
-
-        return Result.success(attributionCorrections.preview(taskId(taskId), input));
+            .success(tasks.transition(taskId(taskId), TaskAction.RESTORE));
     }
 
     /**
      * @param taskId 任务标识
-     * @param dateFrom 首个业务日期
-     * @param dateTo 最后一个业务日期
-     * @return 更正范围内时段的现有物化目标
-     */
-    @GetMapping("/tasks/{taskId}/attribution-corrections")
-    public Result<TaskAttributionCorrectionSegmentsVO> listTaskAttributionCorrectionSegments(
-        @PathVariable String taskId,
-        @RequestParam LocalDate dateFrom,
-        @RequestParam LocalDate dateTo) {
-
-        return Result.success(attributionCorrections.current(taskId(taskId), dateFrom, dateTo));
-    }
-
-    /**
-     * 确认历史归属更正或提交待确认变更。
-     *
-     * @param taskId 任务标识
-     * @param input 更正范围与渠道字段
-     * @param request 当前 HTTP 请求
-     * @return 渠道对应的更正或提议结果
-     */
-    @PostMapping("/tasks/{taskId}/attribution-corrections")
-    public Result<TaskAttributionWriteOutcomeVO> correctTaskAttributionHistory(
-        @PathVariable String taskId,
-        @Valid @RequestBody CorrectTaskAttributionDTO input) {
-
-        return Result.success(attributionCorrections.correct(taskId(taskId), input));
-    }
-
-    /**
-     * @param taskId 任务标识
-     * @param request 当前版本
      * @return 任务完成预览
      */
     @PostMapping("/tasks/{taskId}/complete/preview")
-    public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.preview(taskId(taskId), request));
+    public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId) {
+        return Result.success(completion.preview(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 版本和预览依据
      * @return 任务完成确认结果
      */
     @PostMapping("/tasks/{taskId}/complete")
-    public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.complete(taskId(taskId), request));
+    public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId) {
+        return Result.success(completion.complete(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 撤销完成的预览
      */
     @PostMapping("/tasks/{taskId}/undo-completion/preview")
-    public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.previewUndo(taskId(taskId), request));
+    public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId) {
+        return Result.success(completion.previewUndo(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 版本和预览依据
      * @return 恢复待办的任务
      */
     @PostMapping("/tasks/{taskId}/undo-completion")
-    public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.undo(taskId(taskId), request));
+    public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId) {
+        return Result.success(completion.undo(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 归档后的任务
      */
     @PostMapping("/tasks/{taskId}/archive")
-    public Result<TaskVO> archiveTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, true));
+    public Result<TaskVO> archiveTask(@PathVariable String taskId) {
+        return Result.success(completion.setArchived(taskId(taskId), true));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 取消归档后的任务
      */
     @PostMapping("/tasks/{taskId}/unarchive")
-    public Result<TaskVO> unarchiveTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, false));
+    public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
+        return Result.success(completion.setArchived(taskId(taskId), false));
     }
 
     private static long taskId(String value) {

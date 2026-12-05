@@ -35,9 +35,8 @@ public record CreateTaskDTO(
     @JsonSetter(nulls = Nulls.FAIL) boolean needsReview,
     @JsonSetter(nulls = Nulls.FAIL) @Pattern(regexp = "^[0-9]{1,19}$") String parentTaskId,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateTaskDependencyDTO> dependencies,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid TaskAttributionDTO> attributions) {
+    @Pattern(regexp = "^[0-9]{1,19}$") String phaseId) {
     public CreateTaskDTO {
         dependencies = dependencies == null ? List.of() : dependencies;
-        attributions = attributions == null ? List.of() : attributions;
     }
 }

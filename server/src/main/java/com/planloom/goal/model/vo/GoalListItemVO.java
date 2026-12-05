@@ -14,7 +14,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record GoalListItemVO(String goalId, String name, String description, Status status, boolean archived,
     Priority priority, GoalNature nature, boolean recentFocus, LocalDate deadlineDate,
-    @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO milestones,
+    @JsonInclude(JsonInclude.Include.NON_NULL) DueHintVO deadlineHint, ProgressRatioVO phases,
     ProgressRatioVO tasks, Long totalInvestmentSeconds, Long monthInvestmentSeconds, Instant createdAt,
     Instant updatedAt,
     @JsonInclude(JsonInclude.Include.NON_NULL) List<@NotNull @Valid GoalTaskDependencyVO> dependencyBlockers) {

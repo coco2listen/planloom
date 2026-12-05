@@ -5,10 +5,7 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
-import com.planloom.goal.mapper.MilestoneMapper;
 import com.planloom.goal.model.entity.Goal;
-import com.planloom.goal.model.entity.Milestone;
-import com.planloom.goal.model.entity.Phase;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,7 +14,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GoalChangeSupport {
     private final GoalMapper mapper;
-    private final MilestoneMapper milestoneRows;
 
     public Goal requireGoal(long id) {
         Goal goal = existingGoal(id);
@@ -27,36 +23,12 @@ public class GoalChangeSupport {
         return goal;
     }
 
-    public Milestone requireMilestone(long id) {
-        Milestone milestone = existingMilestone(id);
-        if (milestone.status() == Milestone.Status.CANCELLED) {
-            throw invalidTransition("已取消的里程碑不能修改");
-        }
-        return milestone;
-    }
-
     public Goal existingGoal(long id) {
         Goal goal = mapper.selectActiveById(id);
         if (goal == null) {
             throw missing();
         }
         return goal;
-    }
-
-    public Milestone existingMilestone(long id) {
-        Milestone milestone = milestoneRows.selectById(id);
-        if (milestone == null || mapper.selectActiveById(milestone.goalId()) == null) {
-            throw missing();
-        }
-        return milestone;
-    }
-
-    public void setPhaseStatus(Phase phase, Phase.Status status, boolean skipped, long time) {
-        long version = phase.version() + 1;
-        Long completedAt = status == Phase.Status.COMPLETED ? Long.valueOf(time) : phase.completedAt();
-        Long skipConfirmedAt = skipped ? Long.valueOf(time) : phase.skipConfirmedAt();
-        mapper.updatePhaseStatus(new Phase(phase.id(), phase.goalId(), phase.name(), phase.description(),
-            status, completedAt, skipConfirmedAt, phase.displayOrder(), version, phase.createdAt(), time));
     }
 
     public static BusinessException goalConflict(Goal goal) {

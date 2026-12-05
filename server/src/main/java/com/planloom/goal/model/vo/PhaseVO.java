@@ -2,7 +2,8 @@ package com.planloom.goal.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planloom.goal.model.entity.Phase.Status;
-import java.time.Instant;
+import java.time.LocalDate;
+import com.planloom.goal.model.vo.GoalProgressVO.ProgressRatioVO;
 import java.util.List;
 
 /**
@@ -12,10 +13,10 @@ import java.util.List;
  * @since 2026-11-20
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record PhaseVO(String phaseId, long version, String name, String description, Status status,
-    Instant completedAt, boolean skipped, int displayOrder, List<String> predecessorPhaseIds,
-    List<String> successorPhaseIds, List<OutcomeConditionVO> exitConditions, EvidenceSummaryVO evidenceSummary,
-    List<String> milestoneIds, List<Action> allowedActions, List<BlockedActionVO> blockedActions) {
+public record PhaseVO(String phaseId, String name, String description, Status status,
+    LocalDate expectedDate, int displayOrder, List<String> predecessorPhaseIds,
+    List<String> successorPhaseIds, ProgressRatioVO tasks, List<Action> allowedActions,
+    List<BlockedActionVO> blockedActions) {
     /**
      * 当前对象可用的操作。
      *
@@ -41,7 +42,7 @@ public record PhaseVO(String phaseId, long version, String name, String descript
         GOAL_CANCELLED,
 
         /** 存在业务历史。 */
-        HAS_BUSINESS_HISTORY
+        HAS_TASKS
     }
 
     /**

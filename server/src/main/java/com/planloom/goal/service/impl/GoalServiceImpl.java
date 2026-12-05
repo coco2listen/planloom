@@ -1,30 +1,24 @@
 package com.planloom.goal.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.planloom.goal.converter.GoalReadConverter.PhaseProgress;
+
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.converter.GoalReadConverter;
-import com.planloom.goal.converter.GoalReadConverter.RouteRows;
-import com.planloom.goal.service.RouteDeletionEligibility.Restrictions;
-import com.planloom.goal.service.RouteDeletionEligibility;
 import com.planloom.goal.mapper.GoalMapper;
-import com.planloom.goal.mapper.MilestoneMapper;
-import com.planloom.goal.mapper.OutcomeConditionMapper;
 import com.planloom.goal.mapper.PhaseMapper;
 import com.planloom.goal.model.dto.CreateGoalDTO;
-import com.planloom.goal.model.dto.CreateGoalMilestoneDTO;
 import com.planloom.goal.model.dto.CreateGoalPhaseDTO;
 import com.planloom.goal.model.dto.GoalListQueryDTO;
 import com.planloom.goal.model.entity.Goal;
-import com.planloom.goal.model.entity.Milestone;
-import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.model.vo.GoalCreatedVO;
 import com.planloom.goal.model.vo.GoalDetailVO;
 import com.planloom.goal.model.vo.GoalListItemVO;
 import com.planloom.goal.model.vo.GoalListVO;
-import com.planloom.goal.model.vo.MilestoneVO;
 import com.planloom.goal.model.vo.PhaseVO;
 import com.planloom.goal.model.vo.GoalTaskDependencyVO;
 import com.planloom.goal.model.vo.IdMappingVO.Type;
@@ -34,35 +28,33 @@ import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
-import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.dto.CreateTaskDependencyDTO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.GoalDependencyTask;
 import com.planloom.task.service.TaskService;
+import com.planloom.task.service.TaskExecutionReadService;
+import com.planloom.task.service.TaskExecutionReadService.Investment;
+import com.planloom.goal.mapper.GoalMapper.PhaseTask;
+import java.time.YearMonth;
 import com.planloom.task.service.TaskService.NestedTask;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 保存初始目标路线并按当前业务时刻读取目标。
@@ -79,16 +71,13 @@ public class GoalServiceImpl implements GoalService {
 
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
-    private final MilestoneMapper milestoneRows;
-    private final OutcomeConditionMapper conditionRows;
     private final GoalReadConverter views;
-    private final RouteDeletionEligibility eligibility;
     private final PhaseGraphService graphs;
     private final TaskService tasks;
+    private final TaskExecutionReadService execution;
     private final TaskQueryService taskQuery;
     private final BusinessDayService businessDays;
     private final IdentifierGenerator identifiers;
-    private final ObjectMapper json;
     private final Clock clock;
 
     @Override
@@ -100,22 +89,20 @@ public class GoalServiceImpl implements GoalService {
         long time = now.toEpochMilli();
         Map<String, IdMappingVO> refs = new LinkedHashMap<>();
         input.phases().forEach(phase -> allocate(refs, phase.clientRef(), Type.PHASE));
-        input.milestones().forEach(milestone -> allocate(refs, milestone.clientRef(), Type.MILESTONE));
 
         input.tasks().forEach(task -> allocate(refs, task.clientRef(), Type.TASK));
 
         Goal goal = new Goal(goalId, input.name(), input.description(), input.currentLevel(), input.expectedOutcome(),
             input.completionCriteria(), input.deadlineDate(), input.resourceLimits(),
-            Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, 0, time,
-            time, null, input.nature(), input.progressNote(), Boolean.TRUE.equals(input.recentFocus()));
+            Objects.requireNonNullElse(input.priority(), Goal.Priority.MEDIUM), Goal.Status.ACTIVE, null, time,
+            time, input.nature(), input.progressNote(), Boolean.TRUE.equals(input.recentFocus()));
         mapper.insert(goal);
 
         insertPhases(input.phases(), refs, goalId, time);
-        insertMilestonesAndConditions(input, refs, goalId, time);
 
         if (!input.tasks().isEmpty()) {
             List<NestedTask> nested = input.tasks().stream()
-                .map(task -> new NestedTask(resolve(refs, task.clientRef(), Type.TASK), taskInput(task, goalId, refs)))
+                .map(task -> new NestedTask(resolve(refs, task.clientRef(), Type.TASK), taskInput(task, refs)))
                 .toList();
             tasks.createNested(nested, now);
         }
@@ -131,8 +118,8 @@ public class GoalServiceImpl implements GoalService {
         List<PhasePrecedence> edges = new ArrayList<>();
         for (CreateGoalPhaseDTO inputPhase : requestedPhases) {
             long id = resolve(refs, inputPhase.clientRef(), Type.PHASE);
-            Phase phase = new Phase(id, goalId, inputPhase.name(), inputPhase.description(), Phase.Status.NOT_STARTED,
-                null, null, phases.size(), 0, time, time);
+            Phase phase = new Phase(id, goalId, inputPhase.name(), inputPhase.description(), inputPhase.expectedDate(),
+                Phase.Status.NOT_STARTED, phases.size(), time, time);
             phases.add(phase);
             phaseRows.insert(phase);
 
@@ -148,38 +135,6 @@ public class GoalServiceImpl implements GoalService {
         graphs.addPrecedences(goalId, edges);
     }
 
-    private void insertMilestonesAndConditions(CreateGoalDTO input, Map<String, IdMappingVO> refs, long goalId,
-        long time) {
-        Map<Long, Long> milestonePhases = HashMap.newHashMap(input.milestones().size());
-        for (CreateGoalMilestoneDTO inputMilestone : input.milestones()) {
-            long id = resolve(refs, inputMilestone.clientRef(), Type.MILESTONE);
-            Long phaseId = optionalRef(refs, inputMilestone.phaseRef(), Type.PHASE);
-            milestoneRows.insert(new Milestone(id, goalId, phaseId, inputMilestone.name(),
-                inputMilestone.description(), inputMilestone.expectedDate(), Milestone.Status.NOT_ACHIEVED,
-                null, 0, time, time));
-            milestonePhases.put(id, phaseId);
-
-            int order = 0;
-            for (CreateGoalMilestoneDTO.ConditionDTO condition : inputMilestone.conditions()) {
-                if (condition.referencedMilestoneId() != null) {
-                    throw invalidReference("只有阶段退出条件可以引用该阶段的里程碑");
-                }
-                insertCondition(id, null, condition.content(), null, order++, time);
-            }
-        }
-        for (CreateGoalPhaseDTO phase : input.phases()) {
-            long phaseId = resolve(refs, phase.clientRef(), Type.PHASE);
-            int order = 0;
-            for (CreateGoalPhaseDTO.ExitConditionDTO condition : phase.exitConditions()) {
-                Long milestoneId = optionalRef(refs, condition.referencedMilestoneRef(), Type.MILESTONE);
-                if (milestoneId != null && !Objects.equals(milestonePhases.get(milestoneId), phaseId)) {
-                    throw invalidReference("阶段退出条件只能引用本阶段的里程碑");
-                }
-                insertCondition(null, phaseId, condition.content(), milestoneId, order++, time);
-            }
-        }
-    }
-
     @Override
     public GoalDetailVO detail(long id) {
         Instant now = clock.instant();
@@ -187,60 +142,19 @@ public class GoalServiceImpl implements GoalService {
     }
 
     @Override
-    public MilestoneVO milestone(long goal, long milestone) {
-        Goal owner = requireReadableGoal(goal);
-        Milestone row = milestoneRows.selectById(milestone);
-        if (row == null || row.goalId() != goal) {
-            throw new NoSuchElementException();
-        }
-        // 已有数据库可能在阶段和里程碑表内使用相同数字，保留批量限制中的历史匹配。
-        Phase matchingPhase = phaseRows.selectById(milestone);
-        Restrictions deletion = matchingPhase != null && matchingPhase.goalId() == goal
-            ? eligibility.forRoute(owner, List.of(matchingPhase),
-                Stream.concat(Stream.of(row), mapper.milestones(goal, milestone).stream())
-                    .distinct().toList())
-            : eligibility.forRoute(owner, List.of(), List.of(row));
-        return views.route(owner, routeRows(goal, List.of(), List.of(), List.of(row), milestone, deletion, false))
-            .milestones().getFirst();
-    }
-
-    @Override
     public PhaseVO phase(long goal, long phase) {
         Goal owner = requireReadableGoal(goal);
         Phase row = phaseRows.selectById(phase);
         if (row == null || row.goalId() != goal) {
-            throw new NoSuchElementException();
+            throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到阶段");
         }
-        List<Milestone> attached = mapper.milestones(goal, phase);
-        Milestone matchingMilestone = milestoneRows.selectById(phase);
-        List<Milestone> restrictionScope = matchingMilestone != null && matchingMilestone.goalId() == goal
-            ? Stream.concat(attached.stream(), Stream.of(matchingMilestone)).distinct().toList() : attached;
-        Restrictions deletion = eligibility.forRoute(owner, List.of(row), restrictionScope);
-        return views.route(owner, routeRows(goal, List.of(row), mapper.precedences(goal, phase), attached,
-            null, deletion, true)).phases().getFirst();
+        return views.phases(owner, List.of(row), mapper.precedences(goal, phase),
+            phaseTaskCounts(List.of(phase))).getFirst();
     }
 
-    private RouteRows routeRows(long goal, List<Phase> phases, List<PhasePrecedence> edges, List<Milestone> milestones,
-        Long milestone, Restrictions deletion, boolean phaseOnly) {
-        List<GoalMapper.ConditionRow> conditions = mapper.conditions(phases.stream().map(Phase::id).toList(),
-            phaseOnly ? List.of() : milestones.stream().map(Milestone::id).toList());
-        List<GoalMapper.EvidenceTaskRow> tasks =
-            mapper.evidenceTasks(conditions.stream().map(GoalMapper.ConditionRow::taskId)
-                .filter(Objects::nonNull).distinct().toList());
-        Map<Long, Milestone> references =
-            milestones.stream().collect(Collectors.toMap(Milestone::id, Function.identity()));
-        if (phaseOnly || milestone != null) {
-            // 局部读取也按完整目标视图的范围解释不符合阶段外键的既存引用。
-            List<Long> missing = conditions.stream().map(GoalMapper.ConditionRow::referencedMilestoneId)
-                .filter(Objects::nonNull).filter(id -> !references.containsKey(id)).distinct().toList();
-            if (!missing.isEmpty()) {
-                mapper.evidenceMilestones(missing).stream().filter(row -> row.goalId() == goal)
-                    .forEach(row -> references.put(row.id(), row));
-            }
-        }
-        return new RouteRows(phases, edges, milestones, references, conditions, tasks,
-            phaseOnly ? List.of() : mapper.milestoneTaskCounts(goal, milestone),
-            deletion, phaseOnly);
+    private Map<Long, GoalMapper.PhaseTaskCount> phaseTaskCounts(List<Long> phases) {
+        return phases.isEmpty() ? Map.of() : mapper.phaseTaskCounts(phases.toString()).stream()
+            .collect(Collectors.toMap(GoalMapper.PhaseTaskCount::phaseId, Function.identity()));
     }
 
     private Goal requireReadableGoal(long id) {
@@ -258,23 +172,30 @@ public class GoalServiceImpl implements GoalService {
     }
 
     private GoalListVO list(GoalListQueryDTO filters, LocalDate today) {
-        YearMonth month = YearMonth.from(today);
         List<Goal> goals = mapper.list(filters, today, today.plusDays(6));
         if (filters.q() != null) {
             String name = filters.q().toLowerCase(Locale.ROOT);
             goals = goals.stream().filter(goal -> goal.name().toLowerCase(Locale.ROOT).contains(name)).toList();
         }
-        Map<Long, GoalMapper.GoalStatsRow> stats = HashMap.newHashMap(goals.size());
-        for (int start = 0; start < goals.size(); start += STATS_BATCH_SIZE) {
-            List<Long> ids =
-                goals.subList(start, Math.min(start + STATS_BATCH_SIZE, goals.size())).stream().map(Goal::id).toList();
-            stats.putAll(stats(ids, month));
-        }
+        List<Phase> phases = goals.isEmpty() ? List.of()
+            : phaseRows.selectList(Wrappers.<Phase>query().apply("goal_id IN (SELECT value FROM json_each({0}))",
+                goals.stream().map(Goal::id).toList().toString()));
+        Map<Long, List<Phase>> byGoal = phases.stream().collect(Collectors.groupingBy(Phase::goalId));
+        Map<Long, GoalMapper.PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
+        Map<Long, Investment> investments = goalInvestments(phases, YearMonth.from(today));
         Map<Long, List<GoalDependencyTask>> taskDependencies = filters.includeDependencyBlockers()
             ? taskQuery.goalDependencyTasks(goals.stream().map(Goal::id).collect(Collectors.toSet())) : Map.of();
         List<GoalListItemVO> items = goals.stream()
-            .map(goal -> views.item(goal, stats.get(goal.id()), today, filters.includeDependencyBlockers()
-                ? dependencyBlockers(taskDependencies.getOrDefault(goal.id(), List.of())) : null))
+            .map(goal -> {
+                PhaseProgress progress = PhaseProgress.from(
+                    views.phases(goal, byGoal.getOrDefault(goal.id(), List.of()), List.of(), counts));
+                return views.item(goal, progress.status(goal), progress, investments.get(goal.id()), today,
+                    filters.includeDependencyBlockers()
+                        ? dependencyBlockers(taskDependencies.getOrDefault(goal.id(), List.of())) : null);
+            })
+            .filter(item -> filters.statuses().isEmpty() || filters.statuses().contains(item.status()))
+            .filter(item -> item.deadlineHint() != null || filters.deadline() != GoalListQueryDTO.Deadline.OVERDUE
+                && filters.deadline() != GoalListQueryDTO.Deadline.DUE_WITHIN_7_DAYS)
             .sorted(order(filters.sort()).thenComparingLong(item -> Long.parseLong(item.goalId())))
             .toList();
         return new GoalListVO(items, items.size());
@@ -289,34 +210,23 @@ public class GoalServiceImpl implements GoalService {
 
     private GoalDetailVO detailAt(long id, LocalDate today) {
         Goal goal = requireReadableGoal(id);
-        YearMonth month = YearMonth.from(today);
         List<Phase> phases = mapper.phases(id);
-        List<Milestone> milestones = mapper.milestones(id);
-        RouteRows route = routeRows(id, phases, mapper.precedences(id), milestones, null,
-            eligibility.forRoute(goal, phases, milestones), false);
-        GoalMapper.GoalStatsRow aggregate = stats(List.of(id), month).get(id);
-        return views.detail(goal, today, route, aggregate);
+        return views.detail(goal, today, views.phases(goal, phases, mapper.precedences(id),
+            phaseTaskCounts(phases.stream().map(Phase::id).toList())),
+            goalInvestments(phases, YearMonth.from(today)).get(id));
     }
 
-    private Map<Long, GoalMapper.GoalStatsRow> stats(List<Long> ids, YearMonth month) {
-        String idsJson = ids.toString();
-        Map<Long, GoalMapper.CountsRow> tasks = mapper.taskCounts(idsJson).stream()
-            .collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
-        Map<Long, GoalMapper.CountsRow> milestones = mapper.milestoneCounts(idsJson).stream()
-            .collect(Collectors.toMap(GoalMapper.CountsRow::goalId, Function.identity()));
-        Map<Long, GoalMapper.InvestmentRow> investment =
-            mapper.investment(idsJson, month.atDay(1), month.plusMonths(1).atDay(1)).stream()
-                .collect(Collectors.toMap(GoalMapper.InvestmentRow::goalId, Function.identity()));
-        Map<Long, GoalMapper.GoalStatsRow> stats = HashMap.newHashMap(ids.size());
-        for (long id : ids) {
-            GoalMapper.CountsRow taskCount = tasks.getOrDefault(id, new GoalMapper.CountsRow(id, 0, 0));
-            GoalMapper.CountsRow milestoneCount = milestones.getOrDefault(id, new GoalMapper.CountsRow(id, 0, 0));
-            GoalMapper.InvestmentRow duration =
-                investment.getOrDefault(id, new GoalMapper.InvestmentRow(id, null, null));
-            stats.put(id, new GoalMapper.GoalStatsRow(id, taskCount.done(), taskCount.total(), milestoneCount.done(),
-                milestoneCount.total(), duration.total(), duration.month()));
+    private Map<Long, Investment> goalInvestments(List<Phase> phases, YearMonth month) {
+        if (phases.isEmpty()) {
+            return Map.of();
         }
-        return stats;
+        Map<Long, Long> goalByPhase = phases.stream().collect(Collectors.toMap(Phase::id, Phase::goalId));
+        List<PhaseTask> assigned = mapper.phaseTasks(goalByPhase.keySet().toString());
+        Map<Long, Investment> actual = execution.investments(assigned.stream().map(PhaseTask::taskId).toList(),
+            month.atDay(1), month.plusMonths(1).atDay(1));
+        return assigned.stream().filter(row -> actual.containsKey(row.taskId()))
+            .collect(Collectors.toMap(row -> goalByPhase.get(row.phaseId()), row -> actual.get(row.taskId()),
+                Investment::add));
     }
 
     private static Comparator<GoalListItemVO> order(GoalListQueryDTO.Sort sort) {
@@ -333,15 +243,7 @@ public class GoalServiceImpl implements GoalService {
         };
     }
 
-    private void insertCondition(Long milestoneId, Long phaseId, String content, Long referencedId,
-        int order, long time) {
-        long id = nextId(content);
-        conditionRows.insert(
-            new OutcomeCondition(id, milestoneId, phaseId, content, referencedId, order, 0, time, time));
-
-    }
-
-    private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, long goalId, Map<String, IdMappingVO> refs) {
+    private static CreateTaskDTO taskInput(CreateGoalTaskDTO task, Map<String, IdMappingVO> refs) {
         if (task.parentRef() != null && task.parentTaskId() != null) {
             throw invalidReference("只能指定 parentRef 或 parentTaskId");
         }
@@ -355,13 +257,10 @@ public class GoalServiceImpl implements GoalService {
                 : Long.toString(resolve(refs, dependency.taskRef(), Type.TASK));
             return new CreateTaskDependencyDTO(targetId, dependency.unmetReason());
         }).toList();
-        CreateGoalTaskDTO.AttributionDTO attribution = task.attribution();
-        List<TaskAttributionDTO> attributions = attribution == null ? List.of() : List.of(new TaskAttributionDTO(
-            Long.toString(goalId), refString(refs, attribution.phaseRef(), Type.PHASE),
-            refString(refs, attribution.milestoneRef(), Type.MILESTONE)));
+        String phaseId = Long.toString(resolve(refs, task.phaseRef(), Type.PHASE));
         return new CreateTaskDTO(task.name(), task.description(), task.activityTagId(), task.priority(),
             task.dueDate(), task.estimatedMinutes(), task.completionCriteria(), task.executionScope(), task.materials(),
-            task.steps(), task.needsReview(), parentId, dependencies, attributions);
+            task.steps(), task.needsReview(), parentId, dependencies, phaseId);
     }
 
     private static String refString(Map<String, IdMappingVO> refs, String ref, Type type) {

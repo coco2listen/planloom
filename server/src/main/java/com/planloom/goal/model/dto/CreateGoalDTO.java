@@ -34,12 +34,10 @@ public record CreateGoalDTO(
     @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String progressNote,
     @JsonInclude(JsonInclude.Include.NON_NULL) @JsonSetter(nulls = Nulls.FAIL) Boolean recentFocus,
     @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalPhaseDTO> phases,
-    @JsonSetter(nulls = Nulls.FAIL) List<@NotNull @Valid CreateGoalMilestoneDTO> milestones,
     @JsonInclude(JsonInclude.Include.NON_EMPTY) @JsonSetter(nulls = Nulls.FAIL) List<
         @NotNull @Valid CreateGoalTaskDTO> tasks) {
     public CreateGoalDTO {
         phases = phases == null ? List.of() : phases;
-        milestones = milestones == null ? List.of() : milestones;
         tasks = tasks == null ? List.of() : tasks;
     }
 }

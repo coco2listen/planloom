@@ -12,6 +12,6 @@ import com.planloom.common.exception.PreviewRefVO;
  * @since 2026-11-20
  */
 public record TaskListAttributionVO(
-    PreviewRefVO goal, @JsonInclude(ALWAYS) PreviewRefVO phase, @JsonInclude(ALWAYS) PreviewRefVO milestone) {
+    PreviewRefVO goal, @JsonInclude(ALWAYS) PreviewRefVO phase) {
 
 }

@@ -23,8 +23,8 @@ public interface ReviewInvestmentMapper {
     @Select("""
         SELECT DISTINCT p.review_sequence_id AS sequence_id, p.review_round AS round,
             s.id, s.plan_item_id, s.unplanned_activity_id, s.business_date, s.started_at, s.ended_at
-        FROM plan_version_item p
-        JOIN execution_segment s ON s.plan_item_id = p.plan_item_id
+        FROM plan_item p
+        JOIN execution_segment s ON s.plan_item_id = p.id
         WHERE p.review_sequence_id IN (SELECT value FROM json_each(#{ids}))
           AND s.voided_at IS NULL AND s.ended_at IS NOT NULL
         """)
@@ -53,12 +53,12 @@ public interface ReviewInvestmentMapper {
      * @return 各轮已结束的实际时段
      */
     @Select("""
-        SELECT p.review_sequence_id AS sequence_id, p.round_no AS round,
+        SELECT p.sequence_id, p.round_no AS round,
             s.id, s.plan_item_id, s.unplanned_activity_id, s.business_date, s.started_at, s.ended_at
         FROM review_pass p JOIN execution_segment s
           ON s.plan_item_id = p.plan_item_id OR s.unplanned_activity_id = p.unplanned_activity_id
-        WHERE p.review_sequence_id IN (SELECT value FROM json_each(#{ids}))
-          AND p.revoked_at IS NULL AND s.voided_at IS NULL AND s.ended_at <= p.confirmed_at
+        WHERE p.sequence_id IN (SELECT value FROM json_each(#{ids}))
+          AND s.voided_at IS NULL AND s.ended_at <= p.confirmed_at
         """)
     public List<InvestmentRow> covered(@Param("ids") String sequenceIds);
 

@@ -1,0 +1,293 @@
+package com.planloom.task;
+
+import com.planloom.IsolatedWorkspace;
+import com.planloom.config.FileClockTestConfig;
+import com.planloom.settings.service.BusinessDayService;
+import com.planloom.task.service.TaskQueryService;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+import javax.sql.DataSource;
+import com.zaxxer.hikari.HikariDataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+@SpringBootTest
+@Import(FileClockTestConfig.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class TaskGoalV30Test {
+    private static final List<String> HISTORICAL_TASK_SOURCES =
+        List.of("plan_item", "unplanned_activity", "review_sequence", "item_processing_record");
+
+    @TempDir
+    static Path root;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JsonMapper json;
+    @Autowired
+    JdbcTemplate db;
+    @Autowired
+    DataSource source;
+    @Autowired
+    BusinessDayService days;
+    @Autowired
+    TransactionTemplate transaction;
+    @Autowired
+    TaskQueryService tasks;
+
+    @DynamicPropertySource
+    static void isolate(DynamicPropertyRegistry properties) throws Exception {
+        Path home = Files.createDirectory(root.resolve("app"));
+        Files.writeString(home.resolve("test-clock.json"),
+            """
+                {"mode":"FIXED","instant":"2026-11-19T22:00:00Z"}
+                """);
+        IsolatedWorkspace.configure(properties, home);
+    }
+
+    @Test
+    void completionAndReassignmentRecalculateTheCurrentGoalAndPhase() throws Exception {
+        assertThat(source.isWrapperFor(HikariDataSource.class)).isTrue();
+        JsonNode first = createGoal("第一目标");
+        JsonNode second = createGoal("第二目标");
+        String firstGoal = first.path("goal").path("goalId").asString();
+        String firstPhase = first.path("phases").path(0).path("phaseId").asString();
+        String secondGoal = second.path("goal").path("goalId").asString();
+        String secondPhase = second.path("phases").path(0).path("phaseId").asString();
+        String parent = createTask("父任务", "\"needsReview\":true,\"phaseId\":\"" + firstPhase + "\"");
+        String child = createTask("子任务", "\"parentTaskId\":\"" + parent + "\"");
+        assertThat(task(child).path("phaseId").isNull()).isTrue();
+        assertThat(tasks.referenceFacts(Set.of(Long.valueOf(child))).get(Long.valueOf(child)).goalPath()).isEmpty();
+
+        JsonNode done = send(post("/api/tasks/" + parent + "/complete"), 200).path("data");
+        assertThat(done.path("completedBusinessDate").asString()).isEqualTo(days.today().toString());
+        assertThat(done.has("completedAt")).isFalse();
+        assertThat(done.path("reviewSequenceStarted").asBoolean()).isTrue();
+        JsonNode completed = send(get("/api/goals/" + firstGoal), 200).path("data");
+        assertThat(completed.path("goal").path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(completed.path("phases").path(0).path("tasks").path("done").asLong()).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT status FROM goal WHERE id = ?", String.class, firstGoal))
+            .isEqualTo("ACTIVE");
+        assertThat(db.queryForObject("SELECT status FROM phase WHERE id = ?", String.class, firstPhase))
+            .isEqualTo("NOT_STARTED");
+
+        send(write(patch("/api/tasks/" + parent), "{\"phaseId\":\"" + secondPhase + "\"}"), 200);
+        assertThat(send(get("/api/goals/" + firstGoal), 200).path("data").path("goal").path("status").asString())
+            .isEqualTo("ACTIVE");
+        assertThat(send(get("/api/goals/" + secondGoal), 200).path("data").path("goal").path("status").asString())
+            .isEqualTo("COMPLETED");
+        assertThat(task(child).path("phaseId").isNull()).isTrue();
+    }
+
+    @Test
+    void candidateGraphRejectsPhaseCycleAndTaskAncestorWithoutPartialWrites() throws Exception {
+        JsonNode cycles = send(write(post("/api/goals"),
+            """
+                {"name":"循环目标","phases":[
+                  {"clientRef":"a","name":"A","predecessorRefs":["b"]},
+                  {"clientRef":"b","name":"B","predecessorRefs":["a"]}]}
+                """), 422).path("graphViolation");
+        assertThat(cycles.path("relation").asString()).isEqualTo("PHASE_PRECEDENCE");
+        assertThat(cycles.path("path").size()).isEqualTo(3);
+        assertThat(count("SELECT COUNT(*) FROM goal WHERE name = '循环目标'")).isZero();
+
+        String rootId = createTask("先做", null);
+        String child = createTask("再做", "\"parentTaskId\":\"" + rootId + "\"");
+        JsonNode graph = send(write(patch("/api/tasks/" + child),
+            """
+                {"name":"不能落库","dependencies":[{"dependsOnTaskId":"%s","unmetReason":"前置资料"}]}
+                """.formatted(rootId)), 422).path("graphViolation");
+        assertThat(graph.path("kind").asString()).isEqualTo("ANCESTOR");
+        assertThat(graph.path("path").valueStream().map(JsonNode::asString).toList()).containsExactly(child, rootId);
+        assertThat(task(child).path("name").asString()).isEqualTo("再做");
+
+        String independent = createTask("另一项任务", null);
+        String predecessor = "{\"dependencies\":[{\"dependsOnTaskId\":\"%s\",\"unmetReason\":\"依赖资料\"}]}";
+        send(write(patch("/api/tasks/" + rootId), predecessor.formatted(independent)), 200);
+        JsonNode dependency = send(write(patch("/api/tasks/" + independent), predecessor.formatted(rootId)), 422)
+            .path("graphViolation");
+        assertThat(dependency.path("relation").asString()).isEqualTo("TASK_DEPENDENCY");
+        assertThat(dependency.path("kind").asString()).isEqualTo("CYCLE");
+        assertThat(tasks.referenceFacts(Set.of(Long.valueOf(rootId))).get(Long.valueOf(rootId)).unmetPredecessors())
+            .hasSize(1);
+
+        JsonNode parent = send(write(patch("/api/tasks/" + rootId), "{\"parentTaskId\":\"" + child + "\"}"), 422)
+            .path("graphViolation");
+        assertThat(parent.path("relation").asString()).isEqualTo("TASK_PARENT");
+        assertThat(parent.path("kind").asString()).isEqualTo("CYCLE");
+    }
+
+    @Test
+    void phasePredecessorsUseCurrentCompletionAcrossRouteChanges() throws Exception {
+        JsonNode original = createGoal("阶段路线");
+        String goal = original.path("goal").path("goalId").asString();
+        String first = original.path("phases").path(0).path("phaseId").asString();
+        String task = createTask("完成前驱", "\"phaseId\":\"" + first + "\"");
+        JsonNode changed = send(write(post("/api/goals/" + goal + "/route-changes"), """
+            {"edits":[
+              {"kind":"ADD_PRECEDENCE","addPrecedence":{"predecessor":{"phaseId":"%s"},"successor":{"clientRef":"b"}}},
+              {"kind":"ADD_PHASE","addPhase":{"clientRef":"b","name":"下一阶段","expectedDate":"2026-12-02"}},
+              {"kind":"ADD_TASK","addTask":{"clientRef":"t","name":"后续任务","phase":{"clientRef":"b"}}}
+            ]}
+            """.formatted(first)), 200).path("data");
+        JsonNode next = changed.path("phases").path(1);
+        String second = next.path("phaseId").asString();
+        assertThat(next.path("tasks").path("total").asLong()).isEqualTo(1L);
+        assertThat(next.path("predecessorPhaseIds").path(0).asString()).isEqualTo(first);
+        String start = "{\"startPhaseIds\":[\"%s\"]}".formatted(second);
+        send(write(post("/api/goals/" + goal + "/phase-switches"), start), 409);
+        send(post("/api/tasks/" + task + "/complete"), 200);
+        assertThat(send(write(post("/api/goals/" + goal + "/phase-switches"), start), 200)
+            .path("data").path("phases").path(1).path("status").asString()).isEqualTo("IN_PROGRESS");
+        JsonNode rejected = send(write(patch("/api/phases/" + first),
+            "{\"predecessorPhaseIds\":[\"%s\"]}".formatted(second)), 422);
+        assertThat(rejected.path("graphViolation").path("relation").asString()).isEqualTo("PHASE_PRECEDENCE");
+        assertThat(send(get("/api/goals/" + goal), 200).path("data").path("phases").path(0)
+            .path("predecessorPhaseIds").isEmpty()).isTrue();
+    }
+
+    @Test
+    void deletingTaskUpdatesFourFallbacksAndRollsBackTogetherWithDecisionCleanup() throws Exception {
+        JsonNode goal = createGoal("删除目标");
+        String goalId = goal.path("goal").path("goalId").asString();
+        String phase = goal.path("phases").path(0).path("phaseId").asString();
+        String task = createTask("待删任务", "\"phaseId\":\"" + phase + "\"");
+        assertThat(send(delete("/api/phases/" + phase), 409).path("code").asString()).isEqualTo("DELETION_BLOCKED");
+        assertThat(send(delete("/api/goals/" + goalId), 409).path("code").asString()).isEqualTo("DELETION_BLOCKED");
+
+        String decision = send(write(post("/api/decisions"),
+            """
+                {"question":"引用任务","status":"PENDING","links":[{"targetType":"TASK","targetId":"%s"},
+                {"targetType":"PHASE","targetId":"%s"},{"targetType":"GOAL","targetId":"%s"}]}
+                """.formatted(task, phase, goalId)), 201).path("data").path("decisionId").asString();
+        String collectionOwner = createTask("集合任务", null);
+        String collection = send(write(post("/api/item-collections"),
+            "{\"name\":\"共享集合\",\"taskId\":\"" + collectionOwner + "\"}"), 201).path("data")
+            .path("collectionId").asString();
+        String items = "/api/item-collections/" + collection + "/items";
+        String item = send(write(post(items), "{\"title\":\"一条资料\"}"), 201).path("data").path("itemId").asString();
+        String history = items + "/" + item + "/processing-records";
+        LocalDate today = days.today();
+        send(write(post(history),
+            "{\"taskId\":\"" + task + "\",\"businessDate\":\"" + today + "\"}"), 201);
+        transaction.executeWithoutResult(status -> days.fix(today));
+        seedHistoricalFacts(task, today.toString());
+        JsonNode details = send(get("/api/tasks/" + task), 200).path("data");
+        assertThat(details.path("recentExecutionDays").size()).isEqualTo(1);
+        assertThat(details.path("review").path("sequences").size()).isEqualTo(1);
+
+        db.execute("""
+            CREATE TRIGGER reject_t12_delete BEFORE DELETE ON task
+            WHEN OLD.name = '待删任务' BEGIN SELECT RAISE(ABORT, 'T12 rollback'); END
+            """);
+        try {
+            send(delete("/api/tasks/" + task), 500);
+            assertThat(count("SELECT COUNT(*) FROM plan_item WHERE id = 91 AND task_name IS NULL")).isEqualTo(1);
+            assertThat(
+                db.queryForObject("SELECT count(*) FROM decision_link WHERE decision_id = ?", Long.class, decision))
+                .isEqualTo(3);
+        } finally {
+            db.execute("DROP TRIGGER reject_t12_delete");
+        }
+
+        send(delete("/api/tasks/" + task), 200);
+        send(get("/api/tasks/" + task), 404);
+        for (String table : HISTORICAL_TASK_SOURCES) {
+            assertThat(count("SELECT COUNT(*) FROM " + table + " WHERE task_id IS NULL AND task_name = '待删任务'"))
+                .describedAs(table).isEqualTo(1);
+        }
+        assertThat(send(get(history), 200).path("data").path("items").path(0).path("taskName").asString())
+            .isEqualTo("待删任务");
+        db.update("INSERT INTO rule (id, body, created_at, updated_at) VALUES (94, '目标范围', 0, 0)");
+        db.update("INSERT INTO rule_goal (rule_id, goal_id) VALUES (94, ?)", goalId);
+        send(delete("/api/goals/" + goalId), 200);
+        assertThat(db.queryForObject("SELECT disabled_reason FROM rule WHERE id = 94", String.class))
+            .isEqualTo("GOAL_SCOPE_EMPTIED");
+        assertThat(db.queryForObject("SELECT count(*) FROM decision_link WHERE decision_id = ?", Long.class, decision))
+            .isZero();
+        assertThat(count("SELECT COUNT(*) FROM pragma_foreign_key_check")).isZero();
+    }
+
+    private void seedHistoricalFacts(String taskId, String date) {
+        db.update("""
+            INSERT INTO review_sequence (id, task_id, base_business_date, interval_days, created_at, updated_at)
+            VALUES (91, ?, ?, '[1,3,7,14,30]', 0, 0)
+            """, taskId, date);
+        db.update("""
+            INSERT INTO plan_item (id, business_date, kind, task_id, activity_tag_id, start_at, end_at, status,
+              created_at, updated_at)
+            SELECT 91, business_date, 'TASK', ?, (SELECT min(id) FROM activity_tag),
+              start_at + 1000, start_at + 3000, 'COMPLETED', 0, 0
+            FROM business_day WHERE business_date = ?
+            """, taskId, date);
+        db.update("""
+            INSERT INTO unplanned_activity (id, business_date, task_id, name, activity_tag_id, created_at, updated_at)
+            SELECT 91, ?, ?, '真实活动', id, 0, 0 FROM activity_tag ORDER BY id LIMIT 1
+            """, date, taskId);
+        db.update("""
+            INSERT INTO execution_segment (id, business_date, unplanned_activity_id, started_at, ended_at,
+              created_at, updated_at)
+            SELECT 91, business_date, 91, start_at + 1000, start_at + 2000, 0, 0
+            FROM business_day WHERE business_date = ?
+            """, date);
+    }
+
+    private String createTask(String name, String fields) throws Exception {
+        String body = "{\"name\":\"" + name + "\"" + (fields == null ? "" : "," + fields) + "}";
+        return send(write(post("/api/tasks"), body), 201).path("data").path("taskId").asString();
+    }
+
+    private JsonNode task(String id) throws Exception {
+        return send(get("/api/tasks/" + id), 200).path("data").path("task");
+    }
+
+    private JsonNode createGoal(String name) throws Exception {
+        return send(write(post("/api/goals"), """
+            {"name":"%s","phases":[{"clientRef":"a","name":"首个阶段","expectedDate":"2026-12-01"}]}
+            """.formatted(name)), 201).path("data").path("goal");
+    }
+
+    private long count(String sql) {
+        return db.queryForObject(sql, Long.class);
+    }
+
+    private static MockHttpServletRequestBuilder write(MockHttpServletRequestBuilder request, String body) {
+        return request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+
+    private JsonNode send(MockHttpServletRequestBuilder request, int status) throws Exception {
+        var response = mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
+            .header("Origin", "http://localhost").with(servlet -> {
+                servlet.setServletPath(servlet.getRequestURI());
+                return servlet;
+            })).andReturn().getResponse();
+        String body = response.getContentAsString();
+        assertThat(response.getStatus()).as(body).isEqualTo(status);
+        return json.readTree(body);
+    }
+}

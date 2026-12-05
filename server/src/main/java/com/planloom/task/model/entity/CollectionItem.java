@@ -10,5 +10,5 @@ import com.baomidou.mybatisplus.annotation.TableId;
  * @since 2026-12-03
  */
 public record CollectionItem(@TableId(type = IdType.INPUT) long id, long collectionId, String title, String content,
-    long version, long createdAt, long updatedAt) {
+    long createdAt, long updatedAt) {
 }

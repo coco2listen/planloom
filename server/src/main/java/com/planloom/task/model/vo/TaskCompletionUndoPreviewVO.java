@@ -13,5 +13,5 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  */
 public record TaskCompletionUndoPreviewVO(
     @JsonInclude(ALWAYS) PreviewRefVO reviewSequenceToVoid, int passedRoundCount,
-    List<PreviewRefVO> successorsBecomingUnmet, List<PreviewRefVO> evidenceBecomingInvalid) {
+    List<PreviewRefVO> successorsBecomingUnmet) {
 }

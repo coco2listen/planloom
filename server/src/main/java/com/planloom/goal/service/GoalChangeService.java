@@ -32,13 +32,11 @@ public class GoalChangeService {
     @Transactional(rollbackFor = Exception.class)
     public GoalDetailVO switchPhase(long goalId, SwitchPhaseDTO input) {
         Instant now = clock.instant();
-        List<Long> complete = ids(input.completePhaseIds());
         List<Long> start = ids(input.startPhaseIds());
-        boolean empty = complete.isEmpty() && start.isEmpty();
-        if (empty || complete.stream().anyMatch(start::contains)) {
-            throw GoalChangeSupport.invalidReference("阶段切换须包含变化且同一阶段不可同时开始和完成");
+        if (start.isEmpty()) {
+            throw GoalChangeSupport.invalidReference("请指定需要开始的阶段");
         }
-        switches.apply(goalId, complete, start, now);
+        switches.apply(goalId, start, now);
         return goals.detail(goalId);
     }
 

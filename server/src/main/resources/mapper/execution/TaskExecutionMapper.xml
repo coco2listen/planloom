@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.planloom.execution.mapper.TaskExecutionMapper">
+  <sql id="taskItems">
+    SELECT id AS plan_item_id, task_id, business_date FROM plan_item
+    WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
+  </sql>
+  <select id="plannedSegments" resultType="com.planloom.task.service.TaskExecutionReadService$ExecutionRow">
+    WITH items AS (<include refid="taskItems"/>)
+    SELECT items.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
+      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at,
+      MAX(CASE WHEN segment.ended_at IS NULL THEN segment.started_at END) AS running_started_at
+    FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
+    WHERE segment.voided_at IS NULL GROUP BY items.task_id
+  </select>
+  <select id="unplannedSegments" resultType="com.planloom.task.service.TaskExecutionReadService$ExecutionRow">
+    SELECT activity.task_id, SUM(segment.ended_at - segment.started_at) AS duration_millis,
+      MIN(segment.business_date) AS first_executed_date, MAX(segment.started_at) AS last_executed_at,
+      MAX(CASE WHEN segment.ended_at IS NULL THEN segment.started_at END) AS running_started_at
+    FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
+    WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
+      AND activity.voided_at IS NULL AND segment.voided_at IS NULL
+    GROUP BY activity.task_id
+  </select>
+  <select id="pausedPlanItems" resultType="com.planloom.execution.mapper.TaskExecutionMapper$PausedPlanItemRow">
+    WITH items AS (<include refid="taskItems"/>), last_timer AS (
+      SELECT items.plan_item_id, items.task_id, segment.timer_paused, segment.voided_at,
+        ROW_NUMBER() OVER (PARTITION BY items.plan_item_id ORDER BY segment.id DESC) AS rank
+      FROM items JOIN execution_segment segment ON segment.plan_item_id = items.plan_item_id
+      WHERE items.business_date = #{date} AND segment.timer_paused IS NOT NULL
+    )
+    SELECT plan_item_id, task_id FROM last_timer WHERE rank = 1 AND timer_paused = 1 AND voided_at IS NULL
+  </select>
+  <select id="pausedUnplannedTasks" resultType="java.lang.Long">
+    WITH last_timer AS (
+      SELECT activity.task_id, segment.timer_paused, segment.voided_at,
+        ROW_NUMBER() OVER (PARTITION BY activity.id ORDER BY segment.id DESC) AS rank
+      FROM unplanned_activity activity JOIN execution_segment segment ON segment.unplanned_activity_id = activity.id
+      WHERE activity.task_id IN (SELECT value FROM json_each(#{taskIds}))
+        AND activity.business_date = #{date} AND activity.voided_at IS NULL
+        AND activity.execution_result IS NULL AND segment.timer_paused IS NOT NULL
+    )
+    SELECT DISTINCT task_id FROM last_timer WHERE rank = 1 AND timer_paused = 1 AND voided_at IS NULL
+  </select>
+  <select id="plannedStates" resultType="com.planloom.task.service.TaskExecutionReadService$ExecutionRow">
+    SELECT task_id, NULL AS duration_millis, MIN(business_date) AS first_executed_date,
+      MAX(updated_at) AS last_executed_at, NULL AS running_started_at
+    FROM plan_item WHERE task_id IN (SELECT value FROM json_each(#{taskIds}))
+      AND status IN ('IN_PROGRESS', 'COMPLETED') GROUP BY task_id
+  </select>
+  <select id="executionPlanSnapshots" resultType="com.planloom.execution.mapper.TaskExecutionMapper$PlanSnapshotRow">
+    SELECT id, business_date, start_at, end_at, review_round FROM plan_item WHERE task_id = #{taskId}
+  </select>
+  <select id="executionPlanStates" resultType="com.planloom.execution.model.entity.PlanItemExecution">
+    SELECT id AS plan_item_id, status, estimated_progress, execution_position, issue, note
+    FROM plan_item WHERE id IN (SELECT value FROM json_each(#{planIds}))
+  </select>
+  <select id="executionActivityRows" resultType="com.planloom.execution.mapper.TaskExecutionMapper$ActivityHistoryRow">
+    SELECT id, business_date, name, estimated_progress, execution_position, issue,
+      note, NULL AS note_voided_at, review_round, updated_at
+    FROM unplanned_activity WHERE task_id = #{taskId} AND voided_at IS NULL
+  </select>
+  <select id="executionSegmentOwners" resultType="long">
+    SELECT selected.value FROM json_each(#{planIds}) selected
+    WHERE EXISTS (
+      SELECT 1 FROM execution_segment segment WHERE segment.plan_item_id = selected.value AND segment.voided_at IS NULL
+    )
+  </select>
+  <select id="executionDispositions" resultType="com.planloom.execution.mapper.TaskExecutionMapper$ExecutionDispositionRow">
+    SELECT id AS plan_id, NULL AS activity_id, disposition_kind AS kind, not_before_date
+    FROM plan_item WHERE disposition_kind IS NOT NULL AND id IN (SELECT value FROM json_each(#{planIds}))
+    UNION ALL
+    SELECT NULL, id, disposition_kind, not_before_date
+    FROM unplanned_activity WHERE disposition_kind IS NOT NULL AND id IN (SELECT value FROM json_each(#{activityIds}))
+  </select>
+  <select id="executionFeedbackOwners" resultType="long">
+    SELECT id FROM plan_item WHERE (time_short = 1 OR time_long = 1 OR not_now = 1)
+      AND id IN (SELECT value FROM json_each(#{planIds}))
+  </select>
+  <select id="recentSegments" resultType="com.planloom.execution.model.entity.ExecutionSegment">
+    SELECT * FROM execution_segment WHERE voided_at IS NULL AND plan_item_id IN (SELECT value FROM json_each(#{planIds}))
+    UNION ALL
+    SELECT * FROM execution_segment WHERE voided_at IS NULL AND unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds}))
+    ORDER BY started_at, id
+  </select>
+  <select id="recentQuickFeedback" resultType="com.planloom.execution.model.entity.QuickFeedback">
+    SELECT id, id AS plan_item_id, 'TIME_SHORT' AS kind, NULL AS reasonable_minutes,
+      NULL AS reconsider_date, updated_at AS version
+    FROM plan_item WHERE time_short = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
+    UNION ALL
+    SELECT id, id, 'TIME_LONG', reasonable_minutes, NULL, updated_at
+    FROM plan_item WHERE time_long = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
+    UNION ALL
+    SELECT id, id, 'NOT_NOW', NULL, reconsider_date, updated_at
+    FROM plan_item WHERE not_now = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
+    ORDER BY id, kind
+  </select>
+</mapper>

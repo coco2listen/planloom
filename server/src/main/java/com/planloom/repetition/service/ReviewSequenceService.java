@@ -13,6 +13,8 @@ import com.planloom.repetition.model.vo.ReviewSequenceVO;
  * @since 2026-11-21
  */
 public interface ReviewSequenceService {
+    public void preserveDeletedTaskName(long id, String name);
+
     /**
      * 在原任务下记录用户提供的实际学习内容，必要时开启复习序列。
      *

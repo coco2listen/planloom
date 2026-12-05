@@ -36,6 +36,7 @@ import java.util.Optional;
  * @since 2026-11-20
  */
 public interface ExecutionService {
+    public void preserveDeletedTaskName(long id, String name);
 
     /**
      * 为新发布或新增的正式计划项初始化执行状态。

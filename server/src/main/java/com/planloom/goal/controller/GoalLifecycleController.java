@@ -3,7 +3,6 @@ package com.planloom.goal.controller;
 import com.planloom.common.result.Result;
 import com.planloom.goal.model.vo.GoalHeaderVO;
 import com.planloom.goal.model.vo.GoalWriteOutcomeVO;
-import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO;
 import com.planloom.goal.service.GoalChangeSupport;
 import com.planloom.goal.service.GoalLifecycleCore.Action;
 import com.planloom.goal.service.GoalLifecycleService;
@@ -38,24 +37,6 @@ public class GoalLifecycleController {
     public Result<GoalWriteOutcomeVO> cancelGoal(
         @PathVariable @Pattern(regexp = ID_PATTERN) String goalId) {
         return Result.success(lifecycle.goal(GoalChangeSupport.id(goalId), Action.CANCEL));
-    }
-
-    @PostMapping("/milestones/{milestoneId}/pause")
-    public Result<MilestoneWriteOutcomeVO> pauseMilestone(
-        @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId) {
-        return Result.success(lifecycle.milestone(GoalChangeSupport.id(milestoneId), Action.PAUSE));
-    }
-
-    @PostMapping("/milestones/{milestoneId}/resume")
-    public Result<MilestoneWriteOutcomeVO> resumeMilestone(
-        @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId) {
-        return Result.success(lifecycle.milestone(GoalChangeSupport.id(milestoneId), Action.RESUME));
-    }
-
-    @PostMapping("/milestones/{milestoneId}/cancel")
-    public Result<MilestoneWriteOutcomeVO> cancelMilestone(
-        @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId) {
-        return Result.success(lifecycle.milestone(GoalChangeSupport.id(milestoneId), Action.CANCEL));
     }
 
     @PostMapping("/goals/{goalId}/archive")
