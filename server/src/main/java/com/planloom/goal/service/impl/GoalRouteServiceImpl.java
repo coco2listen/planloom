@@ -1,4 +1,4 @@
-package com.planloom.goal.service;
+package com.planloom.goal.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
@@ -25,8 +25,11 @@ import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.OutcomeCondition;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
-import com.planloom.task.service.TaskRouteAttributionService;
+import com.planloom.goal.service.GoalChangeSupport;
+import com.planloom.goal.service.GoalRouteTaskEdits;
+import com.planloom.goal.service.PhaseGraphService;
 import com.planloom.task.service.TaskRouteAttributionService.PhaseAlignment;
+import com.planloom.task.service.TaskRouteAttributionService;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -44,7 +47,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class GoalRouteService {
+public class GoalRouteServiceImpl {
     private final GoalMapper mapper;
     private final PhaseMapper phaseRows;
     private final OutcomeConditionMapper conditions;
@@ -85,7 +88,7 @@ public class GoalRouteService {
         plan.readEdits();
         plan.checkFinalGraph();
         Runnable taskChanges = taskEdits.prepare(goal, route.edits(), route.taskIds(), now);
-        if (edits.stream().anyMatch(GoalRouteService::phaseEdit)) {
+        if (edits.stream().anyMatch(GoalRouteServiceImpl::phaseEdit)) {
             plan.apply(now.toEpochMilli());
         }
         taskChanges.run();
@@ -358,7 +361,7 @@ public class GoalRouteService {
                 long id = ids.nextId(condition).longValue();
                 Long referenced = condition.referencedMilestoneId() == null ? null
                     : GoalChangeSupport.id(condition.referencedMilestoneId());
-                GoalRouteService.this.conditions
+                GoalRouteServiceImpl.this.conditions
                     .insert(new OutcomeCondition(id, milestoneId, phaseId, condition.content(), referenced,
                         order++, 0, time, time));
 

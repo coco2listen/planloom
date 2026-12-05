@@ -1,11 +1,13 @@
-package com.planloom.goal.service;
+package com.planloom.goal.service.impl;
 
 import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import com.planloom.goal.service.GoalChangeSupport;
 import com.planloom.goal.service.OutcomeEvidenceReadService.Check;
+import com.planloom.goal.service.OutcomeEvidenceReadService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +18,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class PhaseSwitchService {
+public class PhaseSwitchServiceImpl {
     private final GoalMapper mapper;
     private final GoalChangeSupport support;
     private final OutcomeEvidenceReadService evidence;

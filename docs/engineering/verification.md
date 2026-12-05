@@ -56,9 +56,9 @@ npm run verify
 
 ## 数据结构升级与版本回退
 
-启动时比较数据库最新 Flyway 迁移版本与程序支持的最高迁移版本。数据库版本较高时判定为 `NEWER_THAN_APP`，即使旧程序依赖的字段还在。 [版本检查](../../server/src/main/java/com/planloom/setup/service/impl/WorkspaceDatabase.java)
+启动时检查固定路径 `~/Planloom/planloom.db`，数据库损坏、版本较新或升级失败都会停止启动。验证升级时通过 JVM 的 `-Duser.home=<临时目录>` 隔离数据库。 [启动与升级实现](../../server/src/main/java/com/planloom/config/DatabaseStartup.java)
 
-如果规格要求旧程序直接打开升级后的数据库，先核对回退目标支持的迁移版本、迁移历史校验与依赖的表和字段，再用隔离副本验证旧程序可以启动并读回业务数据。采用备份回退时，使用升级前单独保留的兼容备份验证恢复。自动升级成功后会清理本次迁移的临时备份。 [ADR 0015](../adr/0015-planning-space-auto-provisioning.md#consequences)
+如果规格要求旧程序直接打开升级后的数据库，先核对回退目标支持的迁移版本、迁移历史校验与依赖的表和字段，再用隔离副本验证旧程序可以启动并读回业务数据。验证备份回退时，在隔离目录使用与旧版兼容的 `planloom.db.pre-upgrade`。应用在升级现有库前生成这份一致性备份，升级成功或失败后均保留。
 
 ### 验证备注迁移
 

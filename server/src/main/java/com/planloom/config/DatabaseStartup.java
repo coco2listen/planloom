@@ -1,6 +1,7 @@
 package com.planloom.config;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -24,35 +25,66 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationInfoService;
 import org.flywaydb.core.api.MigrationState;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.sqlite.SQLiteConnection;
 import org.sqlite.SQLiteErrorCode;
 
 @Configuration(proxyBeanMethods = false)
 @Slf4j
 class DatabaseStartup {
+    private static final Profiles TEST_PROFILE = Profiles.of("test");
+    private static final String DATASOURCE_URL = "spring.datasource.url";
     private static final String SQLITE = "jdbc:sqlite:";
     private static final String SQLITE_OK = "ok";
     private static final String CURRENT_SETUP = "SELECT 1 FROM global_setting WHERE setup_completed_at IS NOT NULL";
     private static final String DAY_BOUNDARY = "SELECT 1 FROM day_boundary_setting";
 
     @Bean
-    FlywayMigrationStrategy databaseMigration(@Value("${spring.datasource.url}") String jdbcUrl, Clock clock,
-        IdentifierGenerator ids) {
-
-        if (!jdbcUrl.startsWith(SQLITE) || !Path.of(jdbcUrl.substring(SQLITE.length())).isAbsolute()) {
-            throw new IllegalArgumentException("Planloom requires an absolute SQLite database path");
-        }
-        Path database = Path.of(jdbcUrl.substring(SQLITE.length()));
-        return flyway -> migrate(flyway, database, clock, ids);
+    static BeanPostProcessor databasePathCheck(Environment environment) {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof DataSource dataSource) {
+                    validateDataSource(dataSource, environment);
+                }
+                return bean;
+            }
+        };
     }
 
-    private static void migrate(Flyway flyway, Path database, Clock clock, IdentifierGenerator ids) {
+    private static void validateDataSource(DataSource dataSource, Environment environment) {
+        if (!(dataSource instanceof HikariDataSource source) || source.getDataSource() != null
+            || source.getDataSourceClassName() != null || source.getDataSourceJNDI() != null) {
+            throw new IllegalArgumentException("Planloom requires a Hikari SQLite DataSource using a JDBC URL");
+        }
+        String url = source.getJdbcUrl();
+        if (url == null || !url.startsWith(SQLITE) || !Path.of(url.substring(SQLITE.length())).isAbsolute()) {
+            throw new IllegalArgumentException("Planloom requires an absolute SQLite database path");
+        }
+        if (!environment.acceptsProfiles(TEST_PROFILE)) {
+            String fixedUrl = SQLITE + Path.of(System.getProperty("user.home"), "Planloom", "planloom.db");
+            if (!fixedUrl.equals(url) || !fixedUrl.equals(environment.getProperty(DATASOURCE_URL))) {
+                throw new IllegalArgumentException("Planloom requires the fixed SQLite path ~/Planloom/planloom.db");
+            }
+        }
+    }
+
+    @Bean
+    FlywayMigrationStrategy databaseMigration(HikariDataSource source, Clock clock, IdentifierGenerator ids) {
+        Path database = Path.of(source.getJdbcUrl().substring(SQLITE.length()));
+        return flyway -> migrate(flyway, source, database, clock, ids);
+    }
+
+    private static void migrate(Flyway flyway, DataSource source, Path database, Clock clock, IdentifierGenerator ids) {
+        if (flyway.getConfiguration().getDataSource() != source) {
+            throw new IllegalArgumentException("Planloom requires Flyway to use the application DataSource");
+        }
         Path backup = database.resolveSibling(database.getFileName() + ".pre-upgrade");
-        DataSource source = flyway.getConfiguration().getDataSource();
         try {
             boolean existing = Files.exists(database, LinkOption.NOFOLLOW_LINKS);
             boolean notRegular = existing && !Files.isRegularFile(database, LinkOption.NOFOLLOW_LINKS);
@@ -168,7 +200,9 @@ class DatabaseStartup {
 
     private static void seedCurrent(Connection connection, Instant now, IdentifierGenerator ids) throws SQLException {
         if (hasRow(connection, CURRENT_SETUP)) {
-            requireSettings(connection, DAY_BOUNDARY);
+            if (!hasRow(connection, DAY_BOUNDARY)) {
+                throw new SQLException("Initialized Planloom database is missing the business day boundary setting");
+            }
             return;
         }
         ZoneId zone = ZoneId.systemDefault();
@@ -209,14 +243,6 @@ class DatabaseStartup {
             INSERT INTO activity_tag (id, name, category, builtin_code, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
             """, ids.nextId(null), tag.name(), tag.category(), tag.code(), millis, millis);
-    }
-
-    private static void requireSettings(Connection connection, String... queries) throws SQLException {
-        for (String query : queries) {
-            if (!hasRow(connection, query)) {
-                throw new SQLException("Initialized Planloom database is missing required business settings: " + query);
-            }
-        }
     }
 
     private static boolean hasRow(Connection connection, String sql) throws SQLException {
