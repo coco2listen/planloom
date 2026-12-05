@@ -41,7 +41,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class GoalEditServiceImpl implements GoalEditService {
     private static final String GOAL = "GOAL";
     private static final String PHASE = "PHASE";
-    private static final String MILESTONE = "MILESTONE";
 
     private static final String COMPLETION_CRITERIA = "completionCriteria";
     private static final String DEADLINE_DATE = "deadlineDate";

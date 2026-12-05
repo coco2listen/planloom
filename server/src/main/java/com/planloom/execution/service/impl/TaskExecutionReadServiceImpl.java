@@ -1,6 +1,9 @@
 package com.planloom.execution.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.web.ListQueryParameters;
+import com.planloom.dayplan.mapper.PlanItemMapper;
+import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.PlanItemExecution;
 import com.planloom.execution.model.enums.ExecutionStatus;
@@ -20,7 +23,6 @@ import com.planloom.execution.mapper.TaskExecutionMapper.PlanSnapshotRow;
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
 import com.planloom.task.service.TaskExecutionReadService;
 import com.planloom.execution.converter.QuickFeedbackConverter;
-import com.planloom.execution.model.entity.QuickFeedback;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -63,6 +65,7 @@ public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
     /** 游标包含格式、任务、业务日期、范围种类和载体标识。 */
     private static final int FACT_CURSOR_PARTS = 5;
     private final TaskExecutionMapper source;
+    private final PlanItemMapper planItems;
     private final BusinessDayMapper days;
     private final ReviewPassLookupService reviewPasses;
 
@@ -280,9 +283,14 @@ public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
 
     @Override
     public Map<Long, List<QuickFeedbackVO>> quickFeedback(List<Long> planItemIds) {
-        return planItemIds.isEmpty() ? Map.of() : source.recentQuickFeedback(planItemIds.toString()).stream()
-            .collect(Collectors.groupingBy(QuickFeedback::getPlanItemId,
-                Collectors.mapping(QuickFeedbackConverter::toView, Collectors.toList())));
+        if (planItemIds.isEmpty()) {
+            return Map.of();
+        }
+        return planItems.selectList(Wrappers.<PlanItem>query()
+            .select("id", "time_short", "time_long", "reasonable_minutes", "not_now", "reconsider_date")
+            .apply("id IN (SELECT value FROM json_each({0}))", planItemIds.toString())
+            .and(query -> query.eq("time_short", 1).or().eq("time_long", 1).or().eq("not_now", 1))).stream()
+            .collect(Collectors.toMap(PlanItem::getId, QuickFeedbackConverter::fromPlanItem));
     }
 
     private record ExecutionEntries(List<Entry> entries, Map<Owner, ExecutionDispositionRow> dispositions) {

@@ -1,5 +1,6 @@
 package com.planloom.repetition.service.impl;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.enums.ReviewSequenceStatus;
@@ -25,6 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
     private final ReviewPassMapper passes;
+
+    @Override
+    public boolean hasPlanItemPass(long id) {
+        return passes.exists(Wrappers.<ReviewPass>query().eq("plan_item_id", id));
+    }
 
     @Override
     public Map<Long, CarrierPass> planItems(Set<Long> ids) {

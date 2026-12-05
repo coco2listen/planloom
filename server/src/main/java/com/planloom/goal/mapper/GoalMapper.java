@@ -7,13 +7,6 @@ import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import java.time.LocalDate;
 import java.util.List;
-import com.planloom.common.DependencyGraph;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -31,19 +24,6 @@ public interface GoalMapper extends BaseMapper<Goal> {
     }
 
     void insertPrecedence(PhasePrecedence precedence);
-
-    default String findPrecedenceCycle(long goalId, List<PhasePrecedence> added, List<PhasePrecedence> removed) {
-        Set<PhasePrecedence> edges = new LinkedHashSet<>(precedences(goalId));
-        edges.removeAll(removed);
-        edges.addAll(added);
-        Map<Long, List<Long>> outgoing = new LinkedHashMap<>();
-        edges.stream().sorted(java.util.Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
-            .thenComparingLong(PhasePrecedence::successorPhaseId))
-            .forEach(edge -> outgoing.computeIfAbsent(edge.predecessorPhaseId(), key -> new ArrayList<>())
-                .add(edge.successorPhaseId()));
-        return new DependencyGraph<>(outgoing).cycle()
-            .map(path -> path.stream().map(String::valueOf).collect(Collectors.joining(","))).orElse(null);
-    }
 
     void deletePrecedence(PhasePrecedence edge);
 

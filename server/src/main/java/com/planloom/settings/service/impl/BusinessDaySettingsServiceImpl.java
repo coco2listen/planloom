@@ -3,6 +3,7 @@ package com.planloom.settings.service.impl;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.dayplan.service.PlanItemDateService;
+import com.planloom.dayplan.service.PlanItemDateService.StartBounds;
 import com.planloom.schedule.service.ScheduleService;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
@@ -140,12 +141,12 @@ public class BusinessDaySettingsServiceImpl implements BusinessDaySettingsServic
 
     private void reassignFuturePlans(LocalDate effective, List<DayBoundarySetting> proposed) {
         String from = effective.toString();
-        Instant latest = planItems.latestStart(effective);
-        if (latest == null) {
+        StartBounds starts = planItems.startBounds(effective);
+        if (starts == null) {
             return;
         }
-        LocalDate lastPlanDate = BusinessDayServiceImpl.calculatedDate(latest, proposed);
-        businessDays.fix(lastPlanDate);
+        businessDays.fix(BusinessDayServiceImpl.calculatedDate(starts.earliest(), proposed));
+        businessDays.fix(BusinessDayServiceImpl.calculatedDate(starts.latest(), proposed));
         days.publishPlanDestinations(from);
         planItems.reassignBusinessDates(effective);
     }

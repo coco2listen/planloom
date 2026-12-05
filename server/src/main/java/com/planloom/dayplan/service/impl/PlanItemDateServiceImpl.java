@@ -1,6 +1,7 @@
 package com.planloom.dayplan.service.impl;
 
 import com.planloom.dayplan.mapper.PlanItemMapper;
+import com.planloom.dayplan.mapper.PlanItemMapper.PlanStartBounds;
 import com.planloom.dayplan.service.PlanItemDateService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -15,9 +16,10 @@ public class PlanItemDateServiceImpl implements PlanItemDateService {
     private final PlanItemMapper items;
 
     @Override
-    public Instant latestStart(LocalDate from) {
-        Long start = items.latestFuturePlanStart(from.toString());
-        return start == null ? null : Instant.ofEpochMilli(start);
+    public StartBounds startBounds(LocalDate from) {
+        PlanStartBounds bounds = items.futurePlanStartBounds(from.toString());
+        return bounds == null ? null
+            : new StartBounds(Instant.ofEpochMilli(bounds.earliest()), Instant.ofEpochMilli(bounds.latest()));
     }
 
     @Override

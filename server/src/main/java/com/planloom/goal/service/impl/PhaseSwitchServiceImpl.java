@@ -30,8 +30,7 @@ public class PhaseSwitchServiceImpl {
         }
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
             .collect(Collectors.toMap(Phase::id, Function.identity()));
-        Map<Long, PhaseTaskCount> counts = mapper.phaseTaskCounts(phases.keySet().toString()).stream()
-            .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
+        Map<Long, PhaseTaskCount> counts = support.phaseTaskCounts(phases.keySet());
         List<PhasePrecedence> edges = mapper.precedences(goalId);
         for (long id : ids) {
             Phase phase = phases.get(id);

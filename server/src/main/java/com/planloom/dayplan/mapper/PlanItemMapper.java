@@ -27,9 +27,6 @@ public interface PlanItemMapper extends BaseMapper<PlanItem> {
         """)
     List<PlanItem> overlapping(@Param("start") long start, @Param("end") long end);
 
-    @Select("SELECT EXISTS (SELECT 1 FROM review_pass WHERE plan_item_id = #{id})")
-    boolean hasReviewPass(long id);
-
     @Select("""
         SELECT item.id, COALESCE(task.name, item.task_name, item.life_title) AS title
         FROM plan_item AS item LEFT JOIN task ON task.id = item.task_id
@@ -43,8 +40,14 @@ public interface PlanItemMapper extends BaseMapper<PlanItem> {
     @Update("UPDATE plan_item SET task_name = #{name} WHERE task_id = #{id}")
     int preserveTaskName(@Param("id") long id, @Param("name") String name);
 
-    @Select("SELECT MAX(start_at) FROM plan_item WHERE business_date >= #{from}")
-    Long latestFuturePlanStart(String from);
+    @Select("""
+        SELECT MIN(start_at) AS earliest, MAX(start_at) AS latest
+        FROM plan_item WHERE business_date >= #{from} HAVING COUNT(*) > 0
+        """)
+    PlanStartBounds futurePlanStartBounds(String from);
+
+    record PlanStartBounds(long earliest, long latest) {
+    }
 
     @Update("""
         UPDATE plan_item AS item

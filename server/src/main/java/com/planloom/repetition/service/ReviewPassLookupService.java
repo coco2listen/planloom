@@ -13,6 +13,8 @@ import java.util.Set;
  * @since 2026-11-21
  */
 public interface ReviewPassLookupService {
+    public boolean hasPlanItemPass(long id);
+
     /**
      * 批量核对计划项承载的有效达标。
      *

@@ -6,7 +6,6 @@ import com.planloom.IsolatedWorkspace;
 import com.planloom.SqlObservation;
 import com.planloom.common.exception.BusinessException;
 
-import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import com.planloom.goal.service.PhaseGraphService;
 import java.nio.file.Files;
@@ -49,6 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -105,8 +105,6 @@ class GoalTransactionTest {
     PlatformTransactionManager transactions;
     @Autowired
     PhaseGraphService graphs;
-    @Autowired
-    GoalMapper goalMapper;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
@@ -180,12 +178,12 @@ class GoalTransactionTest {
             new PhasePrecedence(goal, 1L, 3L),
             new PhasePrecedence(goal, 3L, 5L),
             new PhasePrecedence(goal, 5L, 3L));
-        assertThat(String.join("\n",
-            goalMapper.findPrecedenceCycle(goal, edges, List.of()),
-            goalMapper.findPrecedenceCycle(goal, edges.reversed(), List.of()))).isEqualTo("""
-                3,5,3
-                3,5,3
-                """.strip());
+        TransactionTemplate transaction = new TransactionTemplate(transactions);
+        for (List<PhasePrecedence> candidate : List.of(edges, edges.reversed())) {
+            BusinessException cycle = catchThrowableOfType(BusinessException.class,
+                () -> transaction.executeWithoutResult(status -> graphs.addPrecedences(goal, candidate)));
+            assertThat(cycle.problem().getGraphViolation().path()).containsExactly("3", "5", "3");
+        }
     }
 
     @Test

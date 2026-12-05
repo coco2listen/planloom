@@ -2,7 +2,6 @@ package com.planloom.execution.mapper;
 
 import com.planloom.execution.model.entity.ExecutionSegment;
 import com.planloom.execution.model.entity.PlanItemExecution;
-import com.planloom.execution.model.entity.QuickFeedback;
 import com.planloom.execution.model.enums.DispositionKind;
 import com.planloom.task.service.TaskExecutionReadService.ExecutionRow;
 import java.time.LocalDate;
@@ -63,8 +62,6 @@ public interface TaskExecutionMapper {
     List<Long> executionFeedbackOwners(String planIds);
 
     List<ExecutionSegment> recentSegments(@Param("planIds") String planIds, @Param("activityIds") String activityIds);
-
-    List<QuickFeedback> recentQuickFeedback(String planIds);
 
     record ActivityHistoryRow(long id, LocalDate date, String name, Integer progress, String position, String issue,
         String note, Long noteVoidedAt, Integer reviewRound, long updatedAt) {

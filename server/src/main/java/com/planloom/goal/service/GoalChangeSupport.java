@@ -5,7 +5,12 @@ import com.planloom.common.exception.PreviewRefVO;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.exception.RefTargetType;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal;
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,6 +19,11 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class GoalChangeSupport {
     private final GoalMapper mapper;
+
+    public Map<Long, PhaseTaskCount> phaseTaskCounts(Collection<Long> phaseIds) {
+        return phaseIds.isEmpty() ? Map.of() : mapper.phaseTaskCounts(phaseIds.toString()).stream()
+            .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
+    }
 
     public Goal requireGoal(long id) {
         Goal goal = existingGoal(id);

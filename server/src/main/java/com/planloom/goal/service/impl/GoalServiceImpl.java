@@ -25,6 +25,7 @@ import com.planloom.goal.model.vo.IdMappingVO.Type;
 import com.planloom.goal.model.vo.IdMappingVO;
 import com.planloom.goal.service.GoalService;
 import com.planloom.goal.service.PhaseGraphService;
+import com.planloom.goal.service.GoalChangeSupport;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.goal.model.dto.CreateGoalTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
@@ -49,7 +50,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -70,6 +70,7 @@ public class GoalServiceImpl implements GoalService {
     private static final int STATS_BATCH_SIZE = 1000;
 
     private final GoalMapper mapper;
+    private final GoalChangeSupport support;
     private final PhaseMapper phaseRows;
     private final GoalReadConverter views;
     private final PhaseGraphService graphs;
@@ -149,12 +150,7 @@ public class GoalServiceImpl implements GoalService {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到阶段");
         }
         return views.phases(owner, List.of(row), mapper.precedences(goal, phase),
-            phaseTaskCounts(List.of(phase))).getFirst();
-    }
-
-    private Map<Long, GoalMapper.PhaseTaskCount> phaseTaskCounts(List<Long> phases) {
-        return phases.isEmpty() ? Map.of() : mapper.phaseTaskCounts(phases.toString()).stream()
-            .collect(Collectors.toMap(GoalMapper.PhaseTaskCount::phaseId, Function.identity()));
+            support.phaseTaskCounts(List.of(phase))).getFirst();
     }
 
     private Goal requireReadableGoal(long id) {
@@ -181,7 +177,7 @@ public class GoalServiceImpl implements GoalService {
             : phaseRows.selectList(Wrappers.<Phase>query().apply("goal_id IN (SELECT value FROM json_each({0}))",
                 goals.stream().map(Goal::id).toList().toString()));
         Map<Long, List<Phase>> byGoal = phases.stream().collect(Collectors.groupingBy(Phase::goalId));
-        Map<Long, GoalMapper.PhaseTaskCount> counts = phaseTaskCounts(phases.stream().map(Phase::id).toList());
+        Map<Long, GoalMapper.PhaseTaskCount> counts = support.phaseTaskCounts(phases.stream().map(Phase::id).toList());
         Map<Long, Investment> investments = goalInvestments(phases, YearMonth.from(today));
         Map<Long, List<GoalDependencyTask>> taskDependencies = filters.includeDependencyBlockers()
             ? taskQuery.goalDependencyTasks(goals.stream().map(Goal::id).collect(Collectors.toSet())) : Map.of();
@@ -212,7 +208,7 @@ public class GoalServiceImpl implements GoalService {
         Goal goal = requireReadableGoal(id);
         List<Phase> phases = mapper.phases(id);
         return views.detail(goal, today, views.phases(goal, phases, mapper.precedences(id),
-            phaseTaskCounts(phases.stream().map(Phase::id).toList())),
+            support.phaseTaskCounts(phases.stream().map(Phase::id).toList())),
             goalInvestments(phases, YearMonth.from(today)).get(id));
     }
 

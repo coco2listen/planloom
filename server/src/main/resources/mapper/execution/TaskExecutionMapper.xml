@@ -83,16 +83,4 @@
     SELECT * FROM execution_segment WHERE voided_at IS NULL AND unplanned_activity_id IN (SELECT value FROM json_each(#{activityIds}))
     ORDER BY started_at, id
   </select>
-  <select id="recentQuickFeedback" resultType="com.planloom.execution.model.entity.QuickFeedback">
-    SELECT id, id AS plan_item_id, 'TIME_SHORT' AS kind, NULL AS reasonable_minutes,
-      NULL AS reconsider_date, updated_at AS version
-    FROM plan_item WHERE time_short = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
-    UNION ALL
-    SELECT id, id, 'TIME_LONG', reasonable_minutes, NULL, updated_at
-    FROM plan_item WHERE time_long = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
-    UNION ALL
-    SELECT id, id, 'NOT_NOW', NULL, reconsider_date, updated_at
-    FROM plan_item WHERE not_now = 1 AND id IN (SELECT value FROM json_each(#{planIds}))
-    ORDER BY id, kind
-  </select>
 </mapper>

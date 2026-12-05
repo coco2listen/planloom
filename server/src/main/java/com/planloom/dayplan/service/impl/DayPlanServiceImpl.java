@@ -293,7 +293,7 @@ public class DayPlanServiceImpl implements DayPlanService {
         writableDay(date, now);
         List<ExecutionFact> facts = executionFacts(
             execution.planItemExecution(item.getId(), itemTitle(item, taskName(taskFact(item.getTaskId()))), date));
-        if (!facts.isEmpty() || planItems.hasReviewPass(item.getId())) {
+        if (!facts.isEmpty() || reviewPasses.hasPlanItemPass(item.getId())) {
             throw new BusinessException(HttpStatus.CONFLICT, PLAN_ITEM_HAS_EXECUTION_FACTS, "计划项已有有效执行事实",
                 problem -> problem.setExecutionFacts(facts));
         }

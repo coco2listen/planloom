@@ -1,5 +1,6 @@
 package com.planloom.goal.service;
 
+import com.planloom.common.DependencyGraph;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.GraphViolation;
 import com.planloom.common.exception.ProblemCode;
@@ -7,8 +8,13 @@ import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PhaseGraphService {
     private final GoalMapper mapper;
+    private final GoalChangeSupport support;
 
     /**
      * 校验完整变更后图并写入新增关系。
@@ -45,10 +52,7 @@ public class PhaseGraphService {
         if (added.isEmpty() && removed.isEmpty()) {
             return;
         }
-        String cycle = mapper.findPrecedenceCycle(goalId, added, removed);
-        if (cycle != null) {
-            throw cycleError(cycle);
-        }
+        checkPrecedenceCycle(goalId, added, removed);
         if (!added.isEmpty()) {
             checkStartedSuccessors(goalId, added);
         }
@@ -56,11 +60,24 @@ public class PhaseGraphService {
         added.forEach(mapper::insertPrecedence);
     }
 
+    private void checkPrecedenceCycle(long goalId, List<PhasePrecedence> added, List<PhasePrecedence> removed) {
+        Set<PhasePrecedence> edges = new LinkedHashSet<>(mapper.precedences(goalId));
+        edges.removeAll(removed);
+        edges.addAll(added);
+        Map<Long, List<Long>> outgoing = new LinkedHashMap<>();
+        edges.stream().sorted(Comparator.comparingLong(PhasePrecedence::predecessorPhaseId)
+            .thenComparingLong(PhasePrecedence::successorPhaseId))
+            .forEach(edge -> outgoing.computeIfAbsent(edge.predecessorPhaseId(), key -> new ArrayList<>())
+                .add(edge.successorPhaseId()));
+        new DependencyGraph<>(outgoing).cycle().ifPresent(path -> {
+            throw cycleError(path);
+        });
+    }
+
     private void checkStartedSuccessors(long goalId, List<PhasePrecedence> added) {
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
             .collect(Collectors.toMap(Phase::id, Function.identity()));
-        Map<Long, PhaseTaskCount> counts = mapper.phaseTaskCounts(phases.keySet().toString()).stream()
-            .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
+        Map<Long, PhaseTaskCount> counts = support.phaseTaskCounts(phases.keySet());
         for (PhasePrecedence edge : added) {
             Phase successor = phases.get(edge.successorPhaseId());
             Phase predecessor = phases.get(edge.predecessorPhaseId());
@@ -72,9 +89,9 @@ public class PhaseGraphService {
         }
     }
 
-    public static BusinessException cycleError(String cycle) {
+    private static BusinessException cycleError(List<Long> cycle) {
         GraphViolation violation = new GraphViolation(GraphViolation.Relation.PHASE_PRECEDENCE,
-            GraphViolation.Kind.CYCLE, List.of(cycle.split(",")));
+            GraphViolation.Kind.CYCLE, cycle.stream().map(String::valueOf).toList());
         return new BusinessException(HttpStatus.UNPROCESSABLE_CONTENT, ProblemCode.GRAPH_INVALID,
             "阶段先后关系存在环", problem -> problem.setGraphViolation(violation));
     }

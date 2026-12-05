@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 @SpringBootTest
 @Import(FileClockTestConfig.class)
@@ -95,6 +96,35 @@ class DayPlanV30Test {
     }
 
     @Test
+    void materializesEarlierDestinationWhenTheFirstPublishedDayIsInTheFuture() throws Exception {
+        db.update("UPDATE activity_tag SET include_in_plan=1 WHERE builtin_code='MEAL'");
+        db.update("UPDATE day_boundary_setting SET zone_id='UTC', boundary_time='04:00'");
+        String first = "2026-11-23";
+        String earlier = "2026-11-22";
+        String later = "2026-11-26";
+        String morning = life(first + "T04:30", first + "T05:00");
+        JsonNode firstItem = send(post(day(first) + "/plan"), "{\"items\":[" + morning + "]}", 201)
+            .path("items").get(0);
+        JsonNode laterItem = send(post(day(later) + "/plan"),
+            "{\"items\":[" + life(later + "T09:00", later + "T10:00") + "]}", 201).path("items").get(0);
+        assertThat(db.queryForObject("SELECT MIN(business_date) FROM business_day", String.class)).isEqualTo(first);
+
+        send(put("/api/settings/business-day"), """
+            {"zoneId":"UTC","boundaryTime":"06:00"}
+            """, 200);
+
+        JsonNode newDay = send(get(day(earlier)), null, 200);
+        assertThat(newDay.hasNonNull("formalPlan")).isTrue();
+        JsonNode moved = newDay.path("items").get(0);
+        assertThat(moved.path("planItemId")).isEqualTo(firstItem.path("planItemId"));
+        assertThat(moved.path("timeRange")).isEqualTo(firstItem.path("timeRange"));
+        assertThat(send(get(day(first)), null, 200).path("items").size()).isZero();
+        JsonNode kept = send(get(day(later)), null, 200).path("items").get(0);
+        assertThat(kept.path("planItemId")).isEqualTo(laterItem.path("planItemId"));
+        assertThat(kept.path("timeRange")).isEqualTo(laterItem.path("timeRange"));
+    }
+
+    @Test
     void validatesReferencesAndStrongDependenciesWithoutBlockingTaskStateOrEarlyReview() throws Exception {
         db.update("INSERT INTO task (id,name,status,created_at,updated_at) VALUES (1,'暂停任务','PAUSED',0,0)");
         db.update("INSERT INTO task (id,name,status,created_at,updated_at) VALUES (2,'已取消任务','CANCELLED',0,0)");
@@ -124,6 +154,27 @@ class DayPlanV30Test {
         db.update("UPDATE plan_item SET task_name='历史任务',task_id=NULL WHERE id=?", item.path("planItemId").asString());
         assertThat(send(get(path), null, 200).path("items").valueStream()
             .map(row -> row.path("title").asString()).toList()).contains("历史任务");
+    }
+
+    @Test
+    void showsTheSameQuickFeedbackInThePlanAndTaskHistory() throws Exception {
+        db.update("INSERT INTO task (id,name,status,created_at,updated_at) VALUES (1,'测试任务','TODO',0,0)");
+        String path = day(TODAY);
+        String plan = "{\"items\":[" + task("TASK", "1", "") + "]}";
+        String id = send(post(path + "/plan"), plan, 201).path("items").get(0).path("planItemId").asString();
+        db.update("""
+            UPDATE plan_item SET time_long=1, reasonable_minutes=20, not_now=1, reconsider_date=?, updated_at=123
+            WHERE id=?
+            """, TODAY, id);
+
+        JsonNode onPlan = send(get(path), null, 200).path("items").get(0).path("execution").path("quickFeedback");
+        JsonNode history = send(get("/api/tasks/1"), null, 200).path("recentExecutionDays").get(0);
+        JsonNode onTask = history.path("entries").get(0).path("quickFeedback");
+        assertThat(onPlan.valueStream().map(row -> row.path("kind").asString()).toList())
+            .containsExactly("TIME_LONG", "NOT_NOW");
+        assertThat(onTask).isEqualTo(onPlan);
+        assertThat(onTask.get(0).path("reasonableMinutes").asInt()).isEqualTo(20);
+        assertThat(onTask.get(1).path("reconsiderDate").asString()).isEqualTo(TODAY);
     }
 
     @Test

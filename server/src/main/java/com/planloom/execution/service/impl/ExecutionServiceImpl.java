@@ -234,25 +234,10 @@ public class ExecutionServiceImpl implements ExecutionService {
             .toList();
         DispositionVO disposition = item.getDispositionKind() == null ? null
             : new DispositionVO(item.getDispositionKind(), item.getNotBeforeDate());
-        List<QuickFeedbackVO> quickFeedback = new ArrayList<>(2);
-        if (Boolean.TRUE.equals(item.getTimeShort())) {
-            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.TIME_SHORT, null, null));
-        }
-        if (Boolean.TRUE.equals(item.getTimeLong())) {
-            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.TIME_LONG, item.getReasonableMinutes(), null));
-        }
-        if (Boolean.TRUE.equals(item.getNotNow())) {
-            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.NOT_NOW, null, item.getReconsiderDate()));
-        }
         return new PlanItemExecutionVO(actualSeconds(records), disposition, item.getEstimatedProgress(),
-            item.getExecutionPosition(), item.getIssue(), noteView(item.getNote(), null), quickFeedback, views,
+            item.getExecutionPosition(), item.getIssue(), noteView(item.getNote(), null),
+            QuickFeedbackConverter.fromPlanItem(item), views,
             item.getStatus(), item.getStatus() == IN_PROGRESS ? timerPaused(records) : null, 0L);
-    }
-
-    private static QuickFeedbackVO mergedFeedback(PlanItem item, QuickFeedbackKind kind, Integer minutes,
-        LocalDate reconsiderDate) {
-        String id = text(item.getId());
-        return new QuickFeedbackVO(kind, id, id, minutes, reconsiderDate, 0L, false);
     }
 
     @Override
