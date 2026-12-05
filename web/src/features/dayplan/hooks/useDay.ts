@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  dayPlanQueryKey, planVersionsQueryKey, useGetDayPlan,
+  dayPlanQueryKey, useGetDayPlan,
 } from '../api/dayplan';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { dayReviewQueryKey } from '../../dayreview/api/dayreview';
@@ -27,7 +27,6 @@ export function useRefreshDay(date: string) {
       client.invalidateQueries({ queryKey: statsQueryKey }, options),
       client.invalidateQueries({ queryKey: dayPlanQueryKey(date) }, options),
       client.invalidateQueries({ queryKey: dayReviewQueryKey(date) }, options),
-      client.invalidateQueries({ queryKey: planVersionsQueryKey(date) }, options),
     ]);
   }
   return refresh;

@@ -18,7 +18,7 @@ export function reviewCoveragePayload(value?: string) {
 
 export function ReviewPassFields({ review, taskId, carrier, stopRunningSegmentId }: {
   review: ReviewRoundVO;
-  taskId: string;
+  taskId?: string;
   carrier: ReviewPassCarrier;
   stopRunningSegmentId?: string;
 }) {
@@ -27,9 +27,10 @@ export function ReviewPassFields({ review, taskId, carrier, stopRunningSegmentId
   const selected = (useWatch({ control, name: 'reviewCoverage' }) ?? '').split(',').filter(Boolean);
   const detail = useQuery({
     queryKey: ['review-pass-coverage', taskId, id],
+    enabled: !!taskId,
     queryFn: async ({ signal }) => {
       const [task, preview] = await Promise.all([
-        readTaskDetail(taskId, signal),
+        readTaskDetail(taskId!, signal),
         previewReviewPassDate(review.reviewSequenceId, review.round, carrier, stopRunningSegmentId, signal),
       ]);
       return { sequences: task.review.sequences, completionDate: preview.data.data.completionBusinessDate };
@@ -54,7 +55,9 @@ export function ReviewPassFields({ review, taskId, carrier, stopRunningSegmentId
     <p>确认「{scope}」第 {review.round} 轮已覆盖完整复习范围并符合完成标准。</p>
     {review.lockedScope && <p>锁定范围 · {review.lockedScope}</p>}
     {review.completionCriteria && <p>完成标准 · {review.completionCriteria}</p>}
-    {detail.isError && <p role="status">暂时无法读取其他复习范围。</p>}
+    {taskId && detail.isFetching && <p role="status">正在读取其他复习范围…</p>}
+    {detail.isError && <p role="status">暂时无法读取其他复习范围。
+      <button type="button" className="day-link" onClick={() => void detail.refetch()}>重新读取范围</button></p>}
     {options.length > 0 && <FieldSet>
       <FieldLegend variant="label">本次还完整覆盖了</FieldLegend>
       <FieldGroup>

@@ -31,9 +31,8 @@ function shiftDate(date: string, days: number) {
 type PlanActionButton = { disabled?: boolean; onClick: () => void };
 type PlanActions = {
   schedule?: PlanActionButton;
-  versions?: PlanActionButton & { expanded: boolean };
   review?: boolean;
-  create?: PlanActionButton;
+  create?: PlanActionButton & { label: string };
 };
 
 export function DateBar({ day, badge, badgeTone, badgesAfter, summary, controls, view = 'plan', headingRef, planActions }: {
@@ -164,7 +163,7 @@ function PlanDatePicker({ date, today, latest, onChange, children }: {
   </Dialog>;
 }
 
-function PlanHeaderActions({ date, schedule, versions, review, create, controls }: PlanActions & {
+function PlanHeaderActions({ date, schedule, review, create, controls }: PlanActions & {
   date: string;
   controls?: ReactNode;
 }) {
@@ -205,7 +204,7 @@ function PlanHeaderActions({ date, schedule, versions, review, create, controls 
     target?.focus({ preventScroll: true });
   }, [condensed]);
 
-  const hasMenu = Boolean(schedule || versions);
+  const hasMenu = Boolean(schedule);
   const useMenu = condensed && hasMenu;
   function activate(trigger: HTMLButtonElement | null, click: () => void) {
     trigger?.focus({ preventScroll: true });
@@ -237,24 +236,19 @@ function PlanHeaderActions({ date, schedule, versions, review, create, controls 
           <DropdownMenu.Group>
             {schedule && <DropdownMenu.Item className="list-menu-item" disabled={schedule.disabled}
               onSelect={() => selectFromMenu(schedule.onClick)}>调整当日作息</DropdownMenu.Item>}
-            {versions && <DropdownMenu.Item className="list-menu-item"
-              onSelect={() => selectFromMenu(versions.onClick)}>版本历史</DropdownMenu.Item>}
           </DropdownMenu.Group>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root> : <>
       {schedule && <Button type="button" variant="outline" disabled={schedule.disabled} data-day-overflow-action="schedule"
         onClick={event => activate(event.currentTarget, schedule.onClick)}>调整当日作息</Button>}
-      {versions && <Button type="button" variant="outline" aria-expanded={versions.expanded} data-day-overflow-action="versions"
-        onClick={event => activate(event.currentTarget, versions.onClick)}>版本历史</Button>}
     </>}
     {create && <Button type="button" variant="outline" className="day-plan-add" disabled={create.disabled}
-      onClick={event => activate(event.currentTarget, create.onClick)}>新增计划项</Button>}
+      onClick={event => activate(event.currentTarget, create.onClick)}>{create.label}</Button>}
     <div className="day-plan-actions-measurement" aria-hidden="true"><div ref={fullWidth}>
       {review && <span className="button-secondary day-plan-action-priority">查看复盘</span>}
       {schedule && <span className="button-secondary">调整当日作息</span>}
-      {versions && <span className="button-secondary">版本历史</span>}
-      {create && <span className="button-secondary day-plan-add">新增计划项</span>}
+      {create && <span className="button-secondary day-plan-add">{create.label}</span>}
     </div></div>
   </div>;
   return controls ? <div className="day-plan-header-operations">
@@ -263,7 +257,7 @@ function PlanHeaderActions({ date, schedule, versions, review, create, controls 
   </div> : actions;
 }
 
-const fixedOccupationHelp = '这段时间有固定安排（如上班），AI 规划不会在这里安排任务，也不能手动排入任务；不计入可分配时间。';
+const fixedOccupationHelp = '这段时间有固定安排。计划项占用这段时间时会显示冲突提示。';
 
 export function Timeline({ day, slots, freeSlots, items, activeId, select, formalLayout, createInSlot }: {
   day: BusinessDayVO;

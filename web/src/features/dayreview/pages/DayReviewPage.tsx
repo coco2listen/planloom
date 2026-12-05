@@ -84,7 +84,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
     <DayNotesSection businessDate={date} renderHeader={addNote => <DateBar day={day} view="review" headingRef={heading}
       badge="复盘"
       summary={formalPlan ? <>
-        <span>正式计划 · 第 {formalPlan.versionNo} 版</span>
+        <span>正式计划</span>
         {past && <span className="day-total">计划已冻结</span>}
         {(() => {
           const counts = (['COMPLETED', 'IN_PROGRESS', 'INCOMPLETE', 'NOT_STARTED'] as const)

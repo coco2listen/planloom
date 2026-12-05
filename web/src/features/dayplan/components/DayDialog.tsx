@@ -15,7 +15,7 @@ import { ProblemError, TransportError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
 import { useTaskDetail } from '../../task/api/tasks';
 import { taskStatuses } from '../../task/types/task';
-import { displayBusinessTime, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
+import { displayBusinessTime, displayTime, formatLocal } from '../../../lib/business-time';
 export function errorMessage(error: unknown) {
   return error instanceof TransportError ? '连接已中断，请检查本地服务。'
     : error instanceof Error ? error.message : '操作失败，请重试。';
@@ -72,7 +72,7 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const blocked = useServiceUnavailable();
   const form = useForm<DayFields>({ defaultValues: action.defaultValues });
   const [kind, taskId] = useWatch({ control: form.control, name: ['kind', 'taskId'], disabled: !action.planItemContent });
-  const readTaskScope = Boolean(action.planItemContent && kind === 'TASK' && taskId);
+  const readTaskScope = Boolean(action.planItemContent && (kind === 'TASK' || kind === 'REVIEW') && taskId);
   const taskDetail = useTaskDetail(taskId ?? '', readTaskScope);
   const taskScopeReady = readTaskScope && taskDetail.isSuccess && !taskDetail.isFetching;
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -93,8 +93,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
   const [error, setError] = useState<unknown>(action.initialError ?? null);
   const problem: Problem | undefined = error instanceof ProblemError ? error.problem : undefined;
   const segmentOverlap = problem?.code === 'SEGMENT_OVERLAP';
-  const fixedOverlaps = problem?.code === 'FIXED_OCCUPATION_OVERLAP'
-    ? problem.schedulingConflicts?.flatMap(conflict => conflict.occupation ? [conflict.occupation] : []) ?? [] : [];
   const dependencyConflicts = problem?.schedulingConflicts?.flatMap(conflict => conflict.dependency ? [conflict.dependency] : []) ?? [];
   const unmetDependencies = [...new Map(dependencyConflicts.map(dependency => [dependency.taskId, dependency])).values()];
   const rangeError = action.invalidRangeMessage && problem?.code === 'INVALID_TIME_RANGE';
@@ -199,8 +197,6 @@ export function DayDialog({ action, close, refresh, zone, correctTimer }: {
           : !segmentOverlap || !overlaps.some(segment => segment.state === 'RUNNING')
             ? <div>{segmentOverlap ? '未保存：执行时段重叠。' : errorMessage(error)}</div>
             : null}
-        {fixedOverlaps.length > 0 && <ul>{fixedOverlaps.map(({ activityTag, timeRange }) =>
-          <li key={timeRange.startAt}>「{activityTag.name}」 {displayRange(timeRange, zone)}</li>)}</ul>}
         {unmetDependencies.length > 0 && <ul>{unmetDependencies.map(dependency =>
           <li key={dependency.taskId}>前置任务「{dependency.taskName}」{dependency.predecessorCancelled ? '已取消' : '尚未完成'}</li>)}</ul>}
         {!!problem?.executionDependencies?.length && <ul>{problem.executionDependencies.map(({ task, status }) =>

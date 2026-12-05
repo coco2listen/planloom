@@ -112,7 +112,6 @@ body:has(.day-formal-page) {
   transform: none;
 }
 
-.app-dialog.day-versions-drawer[data-state] { grid-template-rows: minmax(0, 1fr); }
 
 .day-drawer-heading { display: flex; align-items: center; justify-content: space-between; }
 .day-drawer-scroll { min-block-size: 0; padding: 0 16px 16px; overflow: auto; overscroll-behavior: contain; }
