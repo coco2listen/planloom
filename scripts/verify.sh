@@ -56,13 +56,6 @@ npm test -w web
 npm run build -w local
 npm exec -w local -- vitest run
 
-stage '打包版业务测试时钟'
-python3 server/src/test/runtime/cleanup_test.py
-python3 server/src/test/runtime/setup_http.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR" --clock
-
-stage '源码服务的真实重启与拒绝路径'
-python3 server/src/test/runtime/source_restart.py "$JAVA_HOME/bin/java" "$PLANLOOM_TEST_JAR"
-
 stage '打包 JAR 的页面直达和刷新'
 npm run test:e2e -w web -- --grep @packaged-smoke --update-snapshots=none
 

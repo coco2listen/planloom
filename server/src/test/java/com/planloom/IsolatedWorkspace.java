@@ -24,12 +24,8 @@ public final class IsolatedWorkspace {
     private IsolatedWorkspace() {}
 
     public static void configure(DynamicPropertyRegistry properties, Path home) {
-        configure(properties, home, home.resolve("Planloom"));
-    }
-
-    public static void configure(DynamicPropertyRegistry properties, Path home, Path workspace) {
         properties.add("PLANLOOM_HOME", home::toString);
-        properties.add("spring.datasource.url", () -> "jdbc:sqlite:" + workspace.resolve("planloom.db"));
+        properties.add("spring.datasource.url", () -> "jdbc:sqlite:" + home.resolve("Planloom/planloom.db"));
     }
 
     public static SQLiteDataSource sqlite(Path file) {

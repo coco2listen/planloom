@@ -5270,13 +5270,6 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
-    Action:
-      type: string
-      enum:
-      - UPDATE_TEXT
-      - CHANGE_SCOPE
-      - DISABLE
-      - ENABLE
     ActivityExecutionResult:
       type: string
       enum:
@@ -5474,17 +5467,6 @@ components:
       required:
       - days
       additionalProperties: false
-    BlockReason:
-      type: string
-      enum:
-      - RULE_DISABLED
-    BlockedActionVO:
-      type: object
-      properties:
-        action:
-          $ref: '#/components/schemas/Action'
-        reason:
-          $ref: '#/components/schemas/BlockReason'
     BudgetVO:
       type: object
       properties:
@@ -5672,12 +5654,14 @@ components:
       additionalProperties: false
     ChangeRuleScopeDTO:
       type: object
+      description: 必须同时提交开始和结束日期。两者可同时为 null，表示不限日期。设置日期时，结束日期不得早于开始日期。
       properties:
         goalIds:
           type: array
           items:
             type: string
-            pattern: '[0-9]{1,19}'
+            pattern: ^[0-9]{1,19}$
+          uniqueItems: true
         dateFrom:
           type:
           - string
@@ -5690,6 +5674,8 @@ components:
           format: date
       required:
       - goalIds
+      - dateFrom
+      - dateTo
       additionalProperties: false
     CollectionItemVO:
       type: object
@@ -6210,6 +6196,7 @@ components:
       additionalProperties: false
     CreateRuleDTO:
       type: object
+      description: 必须同时提交开始和结束日期。两者可同时为 null，表示不限日期。设置日期时，结束日期不得早于开始日期。
       properties:
         body:
           type: string
@@ -6219,7 +6206,8 @@ components:
           type: array
           items:
             type: string
-            pattern: '[0-9]{1,19}'
+            pattern: ^[0-9]{1,19}$
+          uniqueItems: true
         dateFrom:
           type:
           - string
@@ -6233,6 +6221,8 @@ components:
       required:
       - body
       - goalIds
+      - dateFrom
+      - dateTo
       additionalProperties: false
     CreateScheduleActivityDTO:
       type: object
@@ -6831,11 +6821,30 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/DecisionVO'
+    DeletionBlockerKind:
+      type: string
+      enum:
+      - EXECUTION_INVESTMENT
+      - EXECUTION_RECORDS
+      - PLAN_REFERENCES
+      - SUBTASKS
+      - EVIDENCE_REFERENCES
+      - REVIEW_SEQUENCE
+      - ATTRIBUTION_CORRECTIONS
+      - ITEM_PROCESSING_RECORDS
+      - COMPLETION_HISTORY
+      - DEPENDENCY_REFERENCES
+      - OUTCOME_EVIDENCE
+      - PHASE_SWITCH_HISTORY
+      - ACHIEVEMENT_HISTORY
+      - TASK_ATTRIBUTIONS
+      - EXIT_CONDITION_REFERENCES
+      - EXTERNAL_TASK_DEPENDENCIES
     DeletionBlockerVO:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/Kind'
+          $ref: '#/components/schemas/DeletionBlockerKind'
         count:
           type: integer
           format: int64
@@ -6856,6 +6865,7 @@ components:
           items:
             $ref: '#/components/schemas/TaskDependencyDeletionReferenceVO'
       required:
+      - kind
       - count
     DependencyConflictDetailVO:
       type: object
@@ -6912,15 +6922,22 @@ components:
       required:
       - kind
       - notBeforeDate
+    DueHintKind:
+      type: string
+      enum:
+      - OVERDUE
+      - DUE_TODAY
+      - DAYS_LEFT
     DueHintVO:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/Kind'
+          $ref: '#/components/schemas/DueHintKind'
         days:
           type: integer
           format: int64
       required:
+      - kind
       - days
     DueReviewRoundListVO:
       type: object
@@ -7327,6 +7344,30 @@ components:
       - startAt
       - endAt
       - activityTag
+    GoalAction:
+      type: string
+      enum:
+      - UPDATE
+      - PAUSE
+      - RESUME
+      - CANCEL
+      - ARCHIVE
+      - UNARCHIVE
+      - DELETE
+    GoalBlockReason:
+      type: string
+      enum:
+      - HAS_TASKS
+    GoalBlockedActionVO:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/GoalAction'
+        reason:
+          $ref: '#/components/schemas/GoalBlockReason'
+      required:
+      - action
+      - reason
     GoalCreatedVO:
       type: object
       properties:
@@ -7386,7 +7427,7 @@ components:
           - 'null'
         status:
           anyOf:
-          - $ref: '#/components/schemas/Status'
+          - $ref: '#/components/schemas/GoalStatus'
           - type: 'null'
         archivedAt:
           type:
@@ -7439,13 +7480,13 @@ components:
           - array
           - 'null'
           items:
-            $ref: '#/components/schemas/Action'
+            $ref: '#/components/schemas/GoalAction'
         blockedActions:
           type:
           - array
           - 'null'
           items:
-            $ref: '#/components/schemas/BlockedActionVO'
+            $ref: '#/components/schemas/GoalBlockedActionVO'
       required:
       - goalId
       - name
@@ -7501,7 +7542,7 @@ components:
           - 'null'
         status:
           anyOf:
-          - $ref: '#/components/schemas/Status'
+          - $ref: '#/components/schemas/GoalStatus'
           - type: 'null'
         archived:
           type: boolean
@@ -7632,6 +7673,13 @@ components:
       - totalInvestmentSeconds
       - monthInvestmentSeconds
       - month
+    GoalStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - PAUSED
+      - COMPLETED
+      - CANCELLED
     GoalTaskDependencyVO:
       type: object
       properties:
@@ -7665,11 +7713,15 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/GoalUpdateResultVO'
+    GoalWriteOutcome:
+      type: string
+      enum:
+      - APPLIED
     GoalWriteOutcomeVO:
       type: object
       properties:
         outcome:
-          $ref: '#/components/schemas/Outcome'
+          $ref: '#/components/schemas/GoalWriteOutcome'
         goal:
           $ref: '#/components/schemas/GoalHeaderVO'
       required:
@@ -7694,11 +7746,21 @@ components:
         relation:
           $ref: '#/components/schemas/Relation'
         kind:
-          $ref: '#/components/schemas/Kind'
+          $ref: '#/components/schemas/GraphViolationKind'
         path:
           type: array
           items:
             type: string
+      required:
+      - relation
+      - kind
+      - path
+    GraphViolationKind:
+      type: string
+      enum:
+      - CYCLE
+      - ANCESTOR
+      - DESCENDANT
     HealthServiceName:
       type: string
       enum:
@@ -7876,13 +7938,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ItemProcessingRecordVO'
-    Kind:
-      type: string
-      enum:
-      - GLOBAL
-      - LONG_TERM
-      - TEMPORARY
-      - GOAL_SCOPE_EMPTIED
     LearningCompletionVO:
       type: object
       properties:
@@ -8042,10 +8097,26 @@ components:
       required:
       - activityTag
       - timeRange
-    Outcome:
+    PhaseAction:
       type: string
       enum:
-      - APPLIED
+      - UPDATE_INFO
+      - DELETE
+    PhaseBlockReason:
+      type: string
+      enum:
+      - GOAL_CANCELLED
+      - HAS_TASKS
+    PhaseBlockedActionVO:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/PhaseAction'
+        reason:
+          $ref: '#/components/schemas/PhaseBlockReason'
+      required:
+      - action
+      - reason
     PhaseIdDTO:
       type: object
       properties:
@@ -8071,6 +8142,13 @@ components:
         - phaseId
       - required:
         - clientRef
+    PhaseStatus:
+      type: string
+      enum:
+      - NOT_STARTED
+      - IN_PROGRESS
+      - COMPLETED
+      - CANCELLED
     PhaseVO:
       type: object
       properties:
@@ -8088,7 +8166,7 @@ components:
           - 'null'
         status:
           anyOf:
-          - $ref: '#/components/schemas/Status'
+          - $ref: '#/components/schemas/PhaseStatus'
           - type: 'null'
         expectedDate:
           type:
@@ -8119,13 +8197,13 @@ components:
           - array
           - 'null'
           items:
-            $ref: '#/components/schemas/Action'
+            $ref: '#/components/schemas/PhaseAction'
         blockedActions:
           type:
           - array
           - 'null'
           items:
-            $ref: '#/components/schemas/BlockedActionVO'
+            $ref: '#/components/schemas/PhaseBlockedActionVO'
       required:
       - phaseId
       - name
@@ -8893,12 +8971,19 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/Kind'
+          $ref: '#/components/schemas/ReviewPlacementKind'
         plannedMinutes:
           type: integer
           format: int32
       required:
+      - kind
       - plannedMinutes
+    ReviewPlacementKind:
+      type: string
+      enum:
+      - FULL
+      - DEFER
+      - SPLIT
     ReviewPlacementVO:
       type: object
       properties:
@@ -9117,20 +9202,37 @@ components:
           ADD_TASK: '#/components/schemas/AddTaskDTO'
           UPDATE_TASK_SCOPE: '#/components/schemas/UpdateTaskScopeDTO'
           CANCEL_TASK: '#/components/schemas/CancelTaskDTO'
+    RuleAction:
+      type: string
+      enum:
+      - UPDATE_TEXT
+      - CHANGE_SCOPE
+      - DISABLE
+      - ENABLE
+    RuleBlockReason:
+      type: string
+      enum:
+      - RULE_DISABLED
     RuleBlockedActionVO:
       type: object
       properties:
         action:
-          $ref: '#/components/schemas/Action'
+          $ref: '#/components/schemas/RuleAction'
         reason:
-          $ref: '#/components/schemas/BlockReason'
+          $ref: '#/components/schemas/RuleBlockReason'
+      required:
+      - action
+      - reason
     RuleGoalVO:
       type: object
       properties:
         goal:
           $ref: '#/components/schemas/PreviewRefVO'
         status:
-          $ref: '#/components/schemas/Status'
+          $ref: '#/components/schemas/GoalStatus'
+      required:
+      - goal
+      - status
     RuleListVO:
       type: object
       properties:
@@ -9158,6 +9260,13 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/RuleListVO'
+    RuleScopeKind:
+      type: string
+      enum:
+      - GLOBAL
+      - LONG_TERM
+      - TEMPORARY
+      - GOAL_SCOPE_EMPTIED
     RuleScopeVO:
       type: object
       properties:
@@ -9176,10 +9285,17 @@ components:
           - 'null'
           format: date
         kind:
-          $ref: '#/components/schemas/Kind'
+          $ref: '#/components/schemas/RuleScopeKind'
       required:
+      - goals
+      - kind
       - dateFrom
       - dateTo
+    RuleStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - DISABLED
     RuleStatusCountsVO:
       type: object
       properties:
@@ -9204,7 +9320,7 @@ components:
         body:
           type: string
         status:
-          $ref: '#/components/schemas/Status'
+          $ref: '#/components/schemas/RuleStatus'
         displayStatus:
           $ref: '#/components/schemas/DisplayStatus'
         disabledReason:
@@ -9221,7 +9337,7 @@ components:
         allowedActions:
           type: array
           items:
-            $ref: '#/components/schemas/Action'
+            $ref: '#/components/schemas/RuleAction'
         blockedActions:
           type: array
           items:
@@ -9242,11 +9358,15 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/RuleVO'
+    RuleWriteOutcome:
+      type: string
+      enum:
+      - APPLIED
     RuleWriteOutcomeVO:
       type: object
       properties:
         outcome:
-          $ref: '#/components/schemas/Outcome'
+          $ref: '#/components/schemas/RuleWriteOutcome'
         rule:
           $ref: '#/components/schemas/RuleVO'
       required:
@@ -9939,11 +10059,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/StatsVO'
-    Status:
-      type: string
-      enum:
-      - ACTIVE
-      - DISABLED
     StatusCountsVO:
       type: object
       properties:
@@ -10065,7 +10180,7 @@ components:
           - type: 'null'
         goalStatus:
           anyOf:
-          - $ref: '#/components/schemas/Status'
+          - $ref: '#/components/schemas/GoalStatus'
           - type: 'null'
         phase:
           anyOf:
@@ -10073,7 +10188,7 @@ components:
           - type: 'null'
         phaseStatus:
           anyOf:
-          - $ref: '#/components/schemas/Status'
+          - $ref: '#/components/schemas/PhaseStatus'
           - type: 'null'
         pathValid:
           type: boolean
@@ -11334,6 +11449,8 @@ components:
           anyOf:
           - $ref: '#/components/schemas/DispositionDTO'
           - type: 'null'
+      required:
+      - disposition
       additionalProperties: false
     UpdateExecutionSegmentDTO:
       type: object
@@ -11465,6 +11582,7 @@ components:
       additionalProperties: false
     UpdateQuickFeedbackDTO:
       type: object
+      description: 必须提交至少一个可修改字段（reasonableMinutes 或 reconsiderDate），适用字段由快捷反馈类型决定。
       properties:
         baseVersion:
           type: integer

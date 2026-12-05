@@ -5,6 +5,12 @@ import com.planloom.config.FileClockTestConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -93,6 +100,36 @@ class DayPlanV30Test {
         assertThat(send(get(day(next)), null, 200).path("formalPlan").path("publishedAt").isString()).isTrue();
         send(post(day(TODAY) + "/plan"), "{\"items\":[]}", 201);
         send(post(day("2026-11-18") + "/plan"), "{\"items\":[]}", 409);
+    }
+
+    @Test
+    void concurrentPublicationCommitsExactlyOnePlan() throws Exception {
+        String path = day(TODAY) + "/plan";
+        db.update("UPDATE activity_tag SET include_in_plan=1 WHERE builtin_code='MEAL'");
+        String morning = life(TODAY + "T08:00", TODAY + "T09:00");
+        String afternoon = life(TODAY + "T16:00", TODAY + "T17:00");
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(2), Thread.ofPlatform().name("publish-plan-", 0).factory())) {
+            Future<MockHttpServletResponse> first = workers.submit(() -> publishAfter(start, path, morning));
+            Future<MockHttpServletResponse> second = workers.submit(() -> publishAfter(start, path, afternoon));
+            MockHttpServletResponse alpha = first.get(10, TimeUnit.SECONDS);
+            MockHttpServletResponse beta = second.get(10, TimeUnit.SECONDS);
+            assertThat(List.of(alpha.getStatus(), beta.getStatus())).containsExactlyInAnyOrder(201, 409);
+            MockHttpServletResponse winner = alpha.getStatus() == 201 ? alpha : beta;
+            MockHttpServletResponse loser = alpha.getStatus() == 409 ? alpha : beta;
+            assertThat(json.readTree(loser.getContentAsByteArray()).path("code").asString())
+                .isEqualTo("PLAN_ALREADY_PUBLISHED");
+            assertThat(count("SELECT count(*) FROM plan_item")).isEqualTo(1);
+            assertThat(send(get(day(TODAY)), null, 200).path("items"))
+                .isEqualTo(json.readTree(winner.getContentAsByteArray()).at("/data/items"));
+        }
+    }
+
+    private MockHttpServletResponse publishAfter(CyclicBarrier start, String path, String item) throws Exception {
+        start.await(5, TimeUnit.SECONDS);
+        return mvc.perform(post(path).header("Host", "localhost").header("X-Planloom-Request", "1")
+            .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[" + item + "]}")).andReturn().getResponse();
     }
 
     @Test

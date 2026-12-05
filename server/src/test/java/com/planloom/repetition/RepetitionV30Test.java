@@ -7,6 +7,12 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -191,6 +197,37 @@ class RepetitionV30Test {
             .path("summary").path("reviewActualSeconds");
         assertThat(roundedEffort.isIntegralNumber()).isTrue();
         assertThat(roundedEffort.asLong()).isZero();
+    }
+
+    @Test
+    void concurrentPassRequestsAdvanceTheCurrentRoundOnlyOnce() throws Exception {
+        String sequence = sequenceId(learning(null, YESTERDAY, 201));
+        activity(140L, TODAY, sequence, 1);
+        activity(141L, TODAY, sequence, 1);
+        String path = passPath(sequence, 1);
+        CyclicBarrier start = new CyclicBarrier(2);
+        try (ExecutorService workers = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(2), Thread.ofPlatform().name("pass-round-", 0).factory())) {
+            Future<MockHttpServletResponse> first = workers.submit(() -> passAfter(start, path, 140));
+            Future<MockHttpServletResponse> second = workers.submit(() -> passAfter(start, path, 141));
+            MockHttpServletResponse alpha = first.get(10, TimeUnit.SECONDS);
+            MockHttpServletResponse beta = second.get(10, TimeUnit.SECONDS);
+            assertThat(List.of(alpha.getStatus(), beta.getStatus())).containsExactlyInAnyOrder(201, 409);
+            MockHttpServletResponse loser = alpha.getStatus() == 409 ? alpha : beta;
+            assertThat(json.readTree(loser.getContentAsByteArray()).path("code").asString())
+                .isEqualTo("REVIEW_ROUND_ALREADY_PASSED");
+            assertThat(integer("SELECT count(*) FROM review_pass")).isEqualTo(1);
+            assertThat(integer("SELECT count(*) FROM unplanned_activity WHERE execution_result='COMPLETED'"))
+                .isEqualTo(1);
+        }
+    }
+
+    private MockHttpServletResponse passAfter(CyclicBarrier start, String path, long activity) throws Exception {
+        start.await(5, TimeUnit.SECONDS);
+        return mvc.perform(post(path).header("Host", "localhost").header("X-Planloom-Request", "1")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"carrier\":{\"unplannedActivityId\":\"%d\"},\"execution\":{}}".formatted(activity)))
+            .andReturn().getResponse();
     }
 
     @Test

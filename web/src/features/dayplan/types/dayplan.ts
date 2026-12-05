@@ -89,7 +89,6 @@ type PlanItemAction = 'EDIT_TIME_RANGE' | 'DELETE' | 'START_TIMER' | 'STOP_TIMER
 
 interface PlanItemSummaryVO {
   workIntent?: 'OUTCOME' | 'PARTICIPATION';
-  delayedRest?: { delayMinutes: number; restMinutes: number };
   planItemId: string;
   kind: PlanItemKind;
   title: string;
@@ -100,7 +99,6 @@ interface PlanItemSummaryVO {
 }
 
 export interface DayPlanItemVO extends PlanItemSummaryVO {
-  planVersion: number;
   review?: ReviewRoundVO;
   plannedMinutes: number;
   aiReason: string | null;
@@ -119,9 +117,6 @@ export interface DayPlanItemVO extends PlanItemSummaryVO {
 
 export interface FormalPlanSummaryVO {
   businessDate: string;
-  versionNo: number;
-  versionCount: number;
-  planVersion: number;
   publishedAt: string;
   itemCount: number;
   lifeItemCount: number;
@@ -140,37 +135,3 @@ export interface DayPlanVO {
   runningTimer?: ExecutionSegmentVO;
   scheduleException?: ScheduleExceptionVO;
 }
-
-interface LastChange {
-  channel: 'WEB' | 'MCP' | 'SYSTEM';
-  clientLabel: string | null;
-  changedAt: string;
-}
-
-interface HistoryPage<T> {
-  items: T[];
-  total: number;
-  nextCursor: string | null;
-}
-
-interface PlanVersionVO {
-  versionNo: number;
-  operationId: string;
-  isCurrent: boolean;
-  isFinal: boolean;
-  change: LastChange;
-  origin: 'PUBLISHED_FROM_DRAFT' | 'CREATED_DIRECTLY' | 'PLAN_EDIT';
-  draftOrigin?: { aiGenerated: boolean; webEditedBeforePublish: boolean };
-  itemCount: number;
-  changes: {
-    planItemId: string;
-    title: string;
-    kind: 'ADDED' | 'REMOVED' | 'MOVED';
-    before?: TimeRange;
-    after?: TimeRange;
-    inCurrentPlan: boolean;
-  }[];
-  items: (PlanItemSummaryVO & { aiReason: string | null })[];
-}
-
-export type PlanVersionPageVO = HistoryPage<PlanVersionVO>;
