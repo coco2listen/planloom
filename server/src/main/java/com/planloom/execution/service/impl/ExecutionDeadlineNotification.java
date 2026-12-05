@@ -1,9 +1,8 @@
 package com.planloom.execution.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.planloom.dayplan.mapper.PlanItemMapper;
-import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
+import com.planloom.dayplan.service.PlanItemExecutionFactsService;
 import com.planloom.execution.mapper.ExecutionSegmentMapper;
 import com.planloom.execution.mapper.UnplannedActivityMapper;
 import com.planloom.execution.model.entity.ExecutionSegment;
@@ -43,12 +42,12 @@ public class ExecutionDeadlineNotification {
     private final TaskScheduler scheduler;
     private final ExecutionSegmentMapper segments;
     private final UnplannedActivityMapper activities;
-    private final PlanItemMapper planItems;
+    private final PlanItemExecutionFactsService planFacts;
     private final DayPlanItemLookupService items;
     private final TransactionTemplate transaction;
 
     public ExecutionDeadlineNotification(Clock clock, TaskScheduler scheduler,
-        ExecutionSegmentMapper segments, UnplannedActivityMapper activities, PlanItemMapper planItems,
+        ExecutionSegmentMapper segments, UnplannedActivityMapper activities, PlanItemExecutionFactsService planFacts,
         DayPlanItemLookupService items, PlatformTransactionManager transactions,
         @Value("${planloom.notification.executable:local/notification/build/Planloom Notifications.app/"
             + "Contents/MacOS/planloom-notification}") Path helper) {
@@ -56,7 +55,7 @@ public class ExecutionDeadlineNotification {
         this.scheduler = scheduler;
         this.segments = segments;
         this.activities = activities;
-        this.planItems = planItems;
+        this.planFacts = planFacts;
         this.items = items;
         this.helper = helper.toAbsolutePath();
         this.transaction = new TransactionTemplate(transactions);
@@ -65,10 +64,10 @@ public class ExecutionDeadlineNotification {
     @EventListener(ApplicationReadyEvent.class)
     public void restoreFutureDeadline() {
         long now = clock.millis();
-        ExecutionSegment running = segments.selectOne(Wrappers.<ExecutionSegment>lambdaQuery()
-            .isNull(ExecutionSegment::getEndedAt)
-            .isNull(ExecutionSegment::getVoidedAt)
-            .gt(ExecutionSegment::getTimerDeadlineAt, now));
+        ExecutionSegment running = segments.selectOne(Wrappers.<ExecutionSegment>query()
+            .isNull("ended_at")
+            .isNull("voided_at")
+            .gt("timer_deadline_at", now));
         if (running != null) {
             scheduleDeadline(running.getId(), running.getTimerDeadlineAt());
         }
@@ -160,10 +159,7 @@ public class ExecutionDeadlineNotification {
             if (title == null) {
                 return null;
             }
-            int claimed = planItems.update(Wrappers.<PlanItem>lambdaUpdate()
-                .eq(PlanItem::getId, planId).eq(PlanItem::getNoticeUsed, false)
-                .set(PlanItem::getNoticeUsed, true));
-            return claimed == 1 ? new Notice("plan-" + planId, title, deadline) : null;
+            return planFacts.claimDeadlineNotice(planId) ? new Notice("plan-" + planId, title, deadline) : null;
         }
         Long activityId = segment.getUnplannedActivityId();
         UnplannedActivity activity = activities.selectById(activityId);

@@ -48,3 +48,42 @@ test('阶段任务确认完成后更新目标进度并可直接删除', async ({
   expect(deletionRequests).toEqual(['DELETE ' + deletedPath])
   expect((await request.get(service.url + deletedPath, { headers })).status()).toBe(404)
 })
+
+test('目标和阶段编辑只在响应包含已提交字段时显示成功', async ({ page, request, service }) => {
+  const headers = { 'X-Planloom-Request': '1' }
+  const created = await request.post(service.url + '/api/goals', { headers, data: { name: '学习计划' } })
+  expect(created.status()).toBe(201)
+  const { data: { goal: { goal: { goalId } } } } = await created.json()
+  const phase = await request.post(service.url + '/api/goals/' + goalId + '/phases', {
+    headers, data: { name: '第一阶段', description: '待清除的说明' },
+  })
+  expect(phase.status()).toBe(201)
+  const { data: { phaseId } } = await phase.json()
+
+  await page.goto(service.url + '/goals/' + goalId)
+  await page.getByRole('button', { name: '编辑目标属性' }).click()
+  const goalDialog = page.getByRole('dialog', { name: '编辑目标属性' })
+  const goalPath = '/api/goals/' + goalId
+  await page.route(service.url + goalPath, async route => {
+    if (route.request().method() !== 'PATCH') return route.continue()
+    const response = await route.fetch({ postData: { name: '学习计划' } })
+    await route.fulfill({ response })
+  })
+  await goalDialog.getByRole('textbox', { name: '名称' }).fill('进阶学习计划')
+  await goalDialog.getByRole('button', { name: '保存' }).click()
+  await expect(goalDialog.getByText('Planloom 服务返回了无法处理的响应。')).toBeVisible()
+  await expect(goalDialog.getByRole('textbox', { name: '名称' })).toHaveValue('进阶学习计划')
+  await page.unroute(service.url + goalPath)
+  await goalDialog.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByRole('heading', { name: '进阶学习计划' })).toBeVisible()
+
+  await page.getByRole('button', { name: /第一阶段/ }).click()
+  await page.getByRole('button', { name: '编辑阶段' }).click()
+  const phaseDialog = page.getByRole('dialog', { name: '编辑阶段' })
+  await phaseDialog.getByRole('textbox', { name: '说明' }).clear()
+  await phaseDialog.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText('已保存「第一阶段」')).toBeVisible()
+  const saved = await request.get(service.url + goalPath, { headers })
+  const { data: { phases } } = await saved.json()
+  expect(phases).toContainEqual(expect.objectContaining({ phaseId, description: null }))
+})

@@ -11,7 +11,7 @@ public interface DayReviewMapper {
         WITH actual AS MATERIALIZED (
             SELECT s.id, s.plan_item_id, s.unplanned_activity_id, s.started_at, s.ended_at, s.void_source,
                 COALESCE(p.business_date, a.business_date) AS owner_date,
-                COALESCE(t.name, p.task_name, p.life_title, a.name) AS owner_name,
+                p.task_id, COALESCE(p.task_name, p.life_title, a.name) AS owner_name,
                 CASE WHEN s.voided_at IS NULL THEN s.ended_at - s.started_at END AS elapsed_ms,
                 s.voided_at IS NULL AND s.ended_at IS NULL AS running,
                 s.voided_at IS NULL AND s.ended_at IS NOT NULL AND (
@@ -29,7 +29,6 @@ public interface DayReviewMapper {
             FROM execution_segment s
             LEFT JOIN plan_item p ON p.id = s.plan_item_id
             LEFT JOIN unplanned_activity a ON a.id = s.unplanned_activity_id
-            LEFT JOIN task t ON t.id = p.task_id
             WHERE s.business_date = #{date}
         ), activities AS (
             SELECT id FROM unplanned_activity WHERE business_date = #{date} AND voided_at IS NULL
@@ -55,12 +54,15 @@ public interface DayReviewMapper {
             FROM actual
         )
         SELECT totals.*, actual.id AS segment_id, COALESCE(actual.plan_item_id, actual.unplanned_activity_id) AS owner_id,
-            actual.owner_date, actual.owner_name, actual.plan_item_id IS NOT NULL AS planned,
+            actual.owner_date, COALESCE(t.name, actual.owner_name) AS owner_name,
+            actual.plan_item_id IS NOT NULL AS planned,
             actual.started_at, actual.ended_at, actual.void_source
-        FROM totals LEFT JOIN actual ON TRUE
+        FROM totals LEFT JOIN actual ON actual.owner_date <> #{date}
+            OR (actual.plan_item_id IS NOT NULL AND NOT #{published})
+        LEFT JOIN task t ON t.id = actual.task_id
         ORDER BY actual.started_at, actual.id
         """)
-    List<ReviewRow> review(String date);
+    List<ReviewRow> review(String date, boolean published);
 
     record ReviewRow(Long plannedMinutes, long plannedSeconds, long unplannedSeconds, long totalSeconds,
         Long reviewSeconds, long itemsWithRecords, long unplannedActivityCount, long unfinishedCount,
