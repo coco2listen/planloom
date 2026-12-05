@@ -214,6 +214,50 @@ class ScheduleContractTest {
                 """);
     }
 
+    @Test
+    void executionRangeUsesBothOffsetsOfAmbiguousLocalTimeAndRejectsDstGap() throws Exception {
+        initialize("America/New_York", "04:00");
+        Files.writeString(home.resolve("test-clock.json"), """
+            {"mode":"FIXED","instant":"2026-11-19T12:00:00Z"}
+            """);
+        String tag = builtin("STUDY");
+        String fall = "/api/days/2026-10-31/unplanned-activities";
+        String spring = "/api/days/2026-03-07/unplanned-activities";
+        String template = """
+            {"name":"时段校验","activityTagId":"%s","timeRange":{"start":%s,"end":%s}}
+            """;
+        String first = """
+            {"local":"2026-11-01T01:20"}
+            """;
+        String firstEnd = """
+            {"local":"2026-11-01T01:40"}
+            """;
+        String second = """
+            {"local":"2026-11-01T01:20","offsetMinutes":-300}
+            """;
+        String secondEnd = """
+            {"local":"2026-11-01T01:40","offsetMinutes":-300}
+            """;
+        Observation earlier = request(write(post(fall), template.formatted(tag, first, firstEnd)));
+        Observation later = request(write(post(fall), template.formatted(tag, second, secondEnd)));
+        assertThat(earlier.status()).as(earlier.body().toString()).isEqualTo(201);
+        assertThat(later.status()).as(later.body().toString()).isEqualTo(201);
+        assertThat(earlier.data().at("/segments/0/startedAt").asString()).isEqualTo("2026-11-01T05:20:00Z");
+        assertThat(later.data().at("/segments/0/startedAt").asString()).isEqualTo("2026-11-01T06:20:00Z");
+        assertThat(earlier.data().at("/segments/0/businessDate").asString()).isEqualTo("2026-10-31");
+        assertThat(later.data().at("/segments/0/businessDate").asString()).isEqualTo("2026-10-31");
+        String gap = """
+            {"local":"2026-03-08T02:20"}
+            """;
+        String afterGap = """
+            {"local":"2026-03-08T03:00"}
+            """;
+        Observation invalid = request(write(post(spring), template.formatted(tag, gap, afterGap)));
+        assertThat(invalid.status()).isEqualTo(422);
+        assertThat(invalid.code()).isEqualTo("INVALID_LOCAL_TIME");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM execution_segment", Integer.class)).isEqualTo(2);
+    }
+
     private void seedPublishedItem(String study) {
         LocalDate date = LocalDate.parse(TODAY);
         long start = Instant.parse(TODAY + "T08:00:00Z").toEpochMilli();
