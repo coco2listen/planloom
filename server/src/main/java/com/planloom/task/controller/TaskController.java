@@ -1,7 +1,6 @@
 package com.planloom.task.controller;
 
 import com.planloom.common.result.Result;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.goal.model.dto.GoalListQueryDTO.Deadline;
 import com.planloom.goal.model.entity.Goal.Priority;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
@@ -144,7 +143,6 @@ public class TaskController {
      * 聚合读取任务详情。
      *
      * @param taskId 任务标识
-     * @param request 当前 HTTP 请求
      * @return 任务及其关系和操作状态
      * @throws BusinessException 任务不存在
      */
@@ -223,129 +221,105 @@ public class TaskController {
      * 暂停任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/pause")
-    public Result<TaskVO> pauseTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
-        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE, input));
+    public Result<TaskVO> pauseTask(@PathVariable String taskId) {
+        return Result.success(tasks.transition(taskId(taskId), TaskAction.PAUSE));
     }
 
     /**
      * 恢复暂停的任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/resume")
-    public Result<TaskVO> resumeTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> resumeTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.RESUME, input));
+            .success(tasks.transition(taskId(taskId), TaskAction.RESUME));
     }
 
     /**
      * 取消任务。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/cancel")
-    public Result<TaskVO> cancelTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> cancelTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.CANCEL, input));
+            .success(tasks.transition(taskId(taskId), TaskAction.CANCEL));
     }
 
     /**
      * 将已取消任务恢复为待办。
      *
      * @param taskId 任务标识
-     * @param input 版本依据
-     * @param request 当前 HTTP 请求
      * @return 写入后的任务
      * @throws BusinessException 状态转换或版本不合法
      */
     @PostMapping("/tasks/{taskId}/restore")
-    public Result<TaskVO> restoreTask(@PathVariable String taskId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<TaskVO> restoreTask(@PathVariable String taskId) {
         return Result
-            .success(tasks.transition(taskId(taskId), TaskAction.RESTORE, input));
+            .success(tasks.transition(taskId(taskId), TaskAction.RESTORE));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 任务完成预览
      */
     @PostMapping("/tasks/{taskId}/complete/preview")
-    public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.preview(taskId(taskId), request));
+    public Result<TaskCompletionPreviewVO> previewTaskCompletion(@PathVariable String taskId) {
+        return Result.success(completion.preview(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 版本和预览依据
      * @return 任务完成确认结果
      */
     @PostMapping("/tasks/{taskId}/complete")
-    public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.complete(taskId(taskId), request));
+    public Result<TaskCompletionResultVO> completeTask(@PathVariable String taskId) {
+        return Result.success(completion.complete(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 撤销完成的预览
      */
     @PostMapping("/tasks/{taskId}/undo-completion/preview")
-    public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.previewUndo(taskId(taskId), request));
+    public Result<TaskCompletionUndoPreviewVO> previewTaskCompletionUndo(@PathVariable String taskId) {
+        return Result.success(completion.previewUndo(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 版本和预览依据
      * @return 恢复待办的任务
      */
     @PostMapping("/tasks/{taskId}/undo-completion")
-    public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.undo(taskId(taskId), request));
+    public Result<TaskVO> undoTaskCompletion(@PathVariable String taskId) {
+        return Result.success(completion.undo(taskId(taskId)));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 归档后的任务
      */
     @PostMapping("/tasks/{taskId}/archive")
-    public Result<TaskVO> archiveTask(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, true));
+    public Result<TaskVO> archiveTask(@PathVariable String taskId) {
+        return Result.success(completion.setArchived(taskId(taskId), true));
     }
 
     /**
      * @param taskId 任务标识
-     * @param request 当前版本
      * @return 取消归档后的任务
      */
     @PostMapping("/tasks/{taskId}/unarchive")
-    public Result<TaskVO> unarchiveTask(@PathVariable String taskId,
-        @Valid @RequestBody(required = false) VersionedActionDTO request) {
-        return Result.success(completion.setArchived(taskId(taskId), request, false));
+    public Result<TaskVO> unarchiveTask(@PathVariable String taskId) {
+        return Result.success(completion.setArchived(taskId(taskId), false));
     }
 
     private static long taskId(String value) {

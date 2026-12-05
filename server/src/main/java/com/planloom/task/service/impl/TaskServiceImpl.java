@@ -2,7 +2,6 @@ package com.planloom.task.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.planloom.common.exception.FieldError;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
@@ -177,7 +176,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request) {
+    public TaskVO transition(long id, TaskAction action) {
         Instant now = clock.instant();
         LocalDate today = businessDays.currentDate(now);
         Task task = requireTask(id);

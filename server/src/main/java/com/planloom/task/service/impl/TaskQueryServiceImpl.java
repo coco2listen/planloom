@@ -138,7 +138,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         if (restrictions.isEmpty()) {
             available.add(TaskAction.DELETE);
         }
-        return new TaskVO(Long.toString(taskId), task.updatedAt(), task.name(), tag, task.description(),
+        return new TaskVO(Long.toString(taskId), task.name(), tag, task.description(),
             task.priority(), task.dueDate(), task.estimatedMinutes(), task.completionCriteria(),
             task.executionScope(), task.materials(), task.steps(), task.needsReview(), task.status(),
             instant(task.archivedAt()), task.completedBusinessDate(),
@@ -304,7 +304,7 @@ public class TaskQueryServiceImpl implements TaskQueryService {
         List<Assignment> attributions = currentAssignments(task.id());
         References refs = goalReferences.references(ids(attributions, Assignment::goalId),
             ids(attributions, Assignment::phaseId));
-        List<DependencyRow> related = tasks.related(task.id(), false);
+        List<DependencyRow> related = tasks.related(task.id());
         List<PredecessorVO> predecessors =
             related.stream().filter(DependencyRow::predecessor).map(TaskQueryServiceImpl::predecessor).toList();
         return new SchedulingFacts(schedulability(task, hierarchy, attributions, refs, predecessors),
@@ -314,26 +314,11 @@ public class TaskQueryServiceImpl implements TaskQueryService {
     }
 
     @Override
-    public RouteTaskFacts routeTask(long taskId, boolean cancellation) {
-        List<Task> path = requirePath(taskId);
-        Task task = path.getFirst();
-        Task root = path.getLast();
-        Task parent = path.size() > 1 ? path.get(1) : null;
-        List<Assignment> attributions = currentAssignments(task.id());
-        Map<Long, PreviewRefVO> goals = goalReferences.previewReferences(ids(attributions, Assignment::goalId));
-        List<PreviewRefVO> affectedGoals = attributions.stream().map(link -> goals.get(link.goalId())).toList();
-        List<PreviewRefVO> dependentTasks = cancellation ? tasks.related(taskId, false).stream()
-            .filter(row -> !row.predecessor()).map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
-            : List.of();
-        List<PreviewRefVO> blockedDescendants = cancellation
-            && path.stream().noneMatch(TaskQueryServiceImpl::blocksDescendant)
-                ? tasks.todoDescendantsWithoutBlockedBranch(taskId).stream()
-                    .map(row -> ref(RefTargetType.TASK, row.id(), row.name())).toList()
-                : List.of();
-        boolean cancellable = task.archivedAt() == null && TaskAction.CANCEL.transitionFrom(task.status()) != null;
-        return new RouteTaskFacts(taskRef(task), taskRef(parent), task.updatedAt(), root.id(), root.updatedAt(),
-            cancellable, task.executionScope(), task.completionCriteria(), affectedGoals, dependentTasks,
-            blockedDescendants);
+    public RouteTaskFacts routeTask(long taskId) {
+        Task task = requirePath(taskId).getFirst();
+        List<Assignment> assignments = currentAssignments(taskId);
+        return new RouteTaskFacts(assignments.isEmpty() ? null : Long.valueOf(assignments.getFirst().goalId()),
+            task.archivedAt() == null && TaskAction.CANCEL.transitionFrom(task.status()) != null);
     }
 
     private List<Assignment> currentAssignments(long taskId) {

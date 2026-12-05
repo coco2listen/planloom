@@ -110,14 +110,6 @@ public interface TaskMapper extends BaseMapper<Task> {
     List<Task> subtree(long taskId);
 
     /**
-     * 从指定任务的子任务向下读取尚未受中间祖先阻断的待办后代。
-     *
-     * @param taskId 任务标识
-     * @return 按标识排序的待办后代
-     */
-    List<TaskReferenceRow> todoDescendantsWithoutBlockedBranch(long taskId);
-
-    /**
      * 任务标识及当前名称。
      *
      * @author silas
@@ -130,10 +122,9 @@ public interface TaskMapper extends BaseMapper<Task> {
      * 批量读取一项任务的全部直接前置与后续。
      *
      * @param taskId 任务标识
-     * @param includeDeleted 是否包含受永久删除外键约束保护的软删除关系
      * @return 关系与当前目标状态
      */
-    List<DependencyRow> related(@Param("taskId") long taskId, @Param("includeDeleted") boolean includeDeleted);
+    List<DependencyRow> related(long taskId);
 
     /**
      * 读取指定任务当前持有的直接依赖边。

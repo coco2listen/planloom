@@ -11,6 +11,6 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  * @since 2026-11-20
  */
 public record TaskCompletionResultVO(
-    TaskVO task, String taskId, long taskVersion, LocalDate completedBusinessDate,
+    TaskVO task, String taskId, LocalDate completedBusinessDate,
     boolean reviewSequenceStarted, @JsonInclude(ALWAYS) String reviewSequenceId) {
 }

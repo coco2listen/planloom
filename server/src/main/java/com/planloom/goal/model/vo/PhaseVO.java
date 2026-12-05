@@ -13,7 +13,7 @@ import java.util.List;
  * @since 2026-11-20
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record PhaseVO(String phaseId, long version, String name, String description, Status status,
+public record PhaseVO(String phaseId, String name, String description, Status status,
     LocalDate expectedDate, int displayOrder, List<String> predecessorPhaseIds,
     List<String> successorPhaseIds, ProgressRatioVO tasks, List<Action> allowedActions,
     List<BlockedActionVO> blockedActions) {

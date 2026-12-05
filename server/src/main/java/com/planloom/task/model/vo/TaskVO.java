@@ -21,7 +21,7 @@ import java.util.List;
  * @since 2026-11-20
  */
 public record TaskVO(
-    String taskId, long version, String name, @JsonInclude(ALWAYS) ActivityTagRefVO activityTag,
+    String taskId, String name, @JsonInclude(ALWAYS) ActivityTagRefVO activityTag,
     @JsonInclude(ALWAYS) String description, Priority priority, @JsonInclude(ALWAYS) LocalDate dueDate,
     @JsonInclude(ALWAYS) Integer estimatedMinutes, @JsonInclude(ALWAYS) String completionCriteria,
     @JsonInclude(ALWAYS) String executionScope, @JsonInclude(ALWAYS) String materials,

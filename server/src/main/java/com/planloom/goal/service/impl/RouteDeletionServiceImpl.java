@@ -19,13 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class RouteDeletionServiceImpl implements RouteDeletionService {
+    private static final String ID = "id";
+
     private final PhaseMapper phases;
     private final DecisionService decisions;
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void deletePhase(long id) {
-        if (!phases.exists(Wrappers.<Phase>query().eq("id", id))) {
+        if (!phases.exists(Wrappers.<Phase>query().eq(ID, id))) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到阶段");
         }
         long taskCount = phases.assignedTaskCount(id);

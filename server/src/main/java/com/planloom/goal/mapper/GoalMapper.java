@@ -80,6 +80,9 @@ public interface GoalMapper extends BaseMapper<Goal> {
     }
 
     record PhaseTaskCount(long phaseId, long assigned, long done, long total) {
+        public static Phase.Status status(Phase phase, PhaseTaskCount count) {
+            return count == null ? phase.status() : phase.effectiveStatus(count.done(), count.total());
+        }
     }
 
     List<Goal> list(@Param("filters") GoalListQueryDTO filters, @Param("today") LocalDate today,

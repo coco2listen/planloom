@@ -136,7 +136,8 @@ public class GoalEditServiceImpl implements GoalEditService {
         Set<Long> seen = new HashSet<>();
         return ids.stream().map(raw -> {
             long id = GoalChangeSupport.id(raw);
-            if ((!allowed.contains(id) && id != phase.id()) || !seen.add(id)) {
+            boolean foreign = !allowed.contains(id) && id != phase.id();
+            if (foreign || !seen.add(id)) {
                 throw GoalChangeSupport.invalidReference("阶段前驱须属于同一目标且不可重复");
             }
             return new PhasePrecedence(phase.goalId(), id, phase.id());

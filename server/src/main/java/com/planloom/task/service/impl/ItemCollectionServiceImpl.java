@@ -139,7 +139,7 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
         items.update(Wrappers.<CollectionItem>update().eq("id", itemId)
             .set(titleSent, "title", title).set(contentSent, "content", content)
             .set("updated_at", now.toEpochMilli()));
-        return new CollectionItemVO(Long.toString(itemId), title, content, now.toEpochMilli());
+        return new CollectionItemVO(Long.toString(itemId), title, content);
     }
 
     @Override
@@ -240,7 +240,7 @@ public class ItemCollectionServiceImpl implements ItemCollectionService {
     }
 
     private static CollectionItemVO itemView(CollectionItem row) {
-        return new CollectionItemVO(Long.toString(row.id()), row.title(), row.content(), row.updatedAt());
+        return new CollectionItemVO(Long.toString(row.id()), row.title(), row.content());
     }
 
     private static ItemProcessingRecordVO recordView(ItemProcessingRecord row, String taskName) {

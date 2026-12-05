@@ -40,6 +40,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class TaskGoalV30Test {
+    private static final List<String> HISTORICAL_TASK_SOURCES =
+        List.of("plan_item", "unplanned_activity", "review_sequence", "item_processing_record");
+
     @TempDir
     static Path root;
     @Autowired
@@ -140,6 +143,35 @@ class TaskGoalV30Test {
     }
 
     @Test
+    void phasePredecessorsUseCurrentCompletionAcrossRouteChanges() throws Exception {
+        JsonNode original = createGoal("阶段路线");
+        String goal = original.path("goal").path("goalId").asString();
+        String first = original.path("phases").path(0).path("phaseId").asString();
+        String task = createTask("完成前驱", "\"phaseId\":\"" + first + "\"");
+        JsonNode changed = send(write(post("/api/goals/" + goal + "/route-changes"), """
+            {"edits":[
+              {"kind":"ADD_PRECEDENCE","addPrecedence":{"predecessor":{"phaseId":"%s"},"successor":{"clientRef":"b"}}},
+              {"kind":"ADD_PHASE","addPhase":{"clientRef":"b","name":"下一阶段","expectedDate":"2026-12-02"}},
+              {"kind":"ADD_TASK","addTask":{"clientRef":"t","name":"后续任务","phase":{"clientRef":"b"}}}
+            ]}
+            """.formatted(first)), 200).path("data");
+        JsonNode next = changed.path("phases").path(1);
+        String second = next.path("phaseId").asString();
+        assertThat(next.path("tasks").path("total").asLong()).isEqualTo(1L);
+        assertThat(next.path("predecessorPhaseIds").path(0).asString()).isEqualTo(first);
+        String start = "{\"startPhaseIds\":[\"%s\"]}".formatted(second);
+        send(write(post("/api/goals/" + goal + "/phase-switches"), start), 409);
+        send(post("/api/tasks/" + task + "/complete"), 200);
+        assertThat(send(write(post("/api/goals/" + goal + "/phase-switches"), start), 200)
+            .path("data").path("phases").path(1).path("status").asString()).isEqualTo("IN_PROGRESS");
+        JsonNode rejected = send(write(patch("/api/phases/" + first),
+            "{\"predecessorPhaseIds\":[\"%s\"]}".formatted(second)), 422);
+        assertThat(rejected.path("graphViolation").path("relation").asString()).isEqualTo("PHASE_PRECEDENCE");
+        assertThat(send(get("/api/goals/" + goal), 200).path("data").path("phases").path(0)
+            .path("predecessorPhaseIds").isEmpty()).isTrue();
+    }
+
+    @Test
     void deletingTaskUpdatesFourFallbacksAndRollsBackTogetherWithDecisionCleanup() throws Exception {
         JsonNode goal = createGoal("删除目标");
         String goalId = goal.path("goal").path("goalId").asString();
@@ -185,13 +217,17 @@ class TaskGoalV30Test {
 
         send(delete("/api/tasks/" + task), 200);
         send(get("/api/tasks/" + task), 404);
-        for (String table : List.of("plan_item", "unplanned_activity", "review_sequence", "item_processing_record")) {
+        for (String table : HISTORICAL_TASK_SOURCES) {
             assertThat(count("SELECT COUNT(*) FROM " + table + " WHERE task_id IS NULL AND task_name = '待删任务'"))
                 .describedAs(table).isEqualTo(1);
         }
         assertThat(send(get(history), 200).path("data").path("items").path(0).path("taskName").asString())
             .isEqualTo("待删任务");
+        db.update("INSERT INTO rule (id, body, created_at, updated_at) VALUES (94, '目标范围', 0, 0)");
+        db.update("INSERT INTO rule_goal (rule_id, goal_id) VALUES (94, ?)", goalId);
         send(delete("/api/goals/" + goalId), 200);
+        assertThat(db.queryForObject("SELECT disabled_reason FROM rule WHERE id = 94", String.class))
+            .isEqualTo("GOAL_SCOPE_EMPTIED");
         assertThat(db.queryForObject("SELECT count(*) FROM decision_link WHERE decision_id = ?", Long.class, decision))
             .isZero();
         assertThat(count("SELECT COUNT(*) FROM pragma_foreign_key_check")).isZero();

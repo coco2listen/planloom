@@ -52,7 +52,7 @@ public class GoalRouteServiceImpl {
         Map<Long, Phase> phases = mapper.phases(goalId).stream()
             .collect(Collectors.toMap(Phase::id, Function.identity()));
         Map<String, Long> newPhases = new LinkedHashMap<>();
-        Map<String, Long> newTasks = new HashMap<>();
+        Map<String, Long> newTasks = HashMap.newHashMap(edits.size());
         Set<String> clientRefs = new HashSet<>();
         int order = phases.values().stream().mapToInt(Phase::displayOrder).max().orElse(-1) + 1;
         long time = now.toEpochMilli();
@@ -76,7 +76,7 @@ public class GoalRouteServiceImpl {
         Set<Long> cancelled = new HashSet<>();
         for (RouteEditDTO edit : edits) {
             switch (edit) {
-                case AddPrecedenceDTO add -> {
+                case AddPrecedenceDTO add: {
                     long predecessor = resolve(add.addPrecedence().predecessor(), phases, newPhases);
                     long successor = resolve(add.addPrecedence().successor(), phases, newPhases);
                     PhasePrecedence edge = new PhasePrecedence(goalId, predecessor, successor);
@@ -84,8 +84,9 @@ public class GoalRouteServiceImpl {
                         throw GoalChangeSupport.invalidReference("阶段先后关系已存在或重复");
                     }
                     added.add(edge);
+                    break;
                 }
-                case RemovePrecedenceDTO remove -> {
+                case RemovePrecedenceDTO remove: {
                     var input = remove.removePrecedence();
                     PhasePrecedence edge = new PhasePrecedence(goalId,
                         GoalChangeSupport.id(input.predecessorPhaseId()),
@@ -94,8 +95,9 @@ public class GoalRouteServiceImpl {
                         throw GoalChangeSupport.invalidReference("阶段先后关系不存在或重复");
                     }
                     removed.add(edge);
+                    break;
                 }
-                case CancelPhaseDTO cancel -> {
+                case CancelPhaseDTO cancel: {
                     long id = GoalChangeSupport.id(cancel.cancelPhase().phaseId());
                     Phase phase = requirePhase(id, phases);
                     if (!cancelled.add(id) || phase.status() == Phase.Status.CANCELLED) {
@@ -103,9 +105,10 @@ public class GoalRouteServiceImpl {
                     }
                     mapper.updatePhaseStatus(new Phase(id, goalId, phase.name(), phase.description(),
                         phase.expectedDate(), Phase.Status.CANCELLED, phase.displayOrder(), phase.createdAt(), time));
+                    break;
                 }
-                default -> {
-                }
+                default:
+                    break;
             }
         }
 

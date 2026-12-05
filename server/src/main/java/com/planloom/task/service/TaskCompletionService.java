@@ -18,10 +18,9 @@ public interface TaskCompletionService {
      * 核对当前版本，预览完成任务的影响。
      *
      * @param taskId 任务标识
-     * @param input 当前版本
      * @return 任务完成的预览
      */
-    public TaskCompletionPreviewVO preview(long taskId, VersionedActionDTO input);
+    public TaskCompletionPreviewVO preview(long taskId);
 
     /**
      * 重新核对完成预览后确认任务完成。
@@ -30,7 +29,7 @@ public interface TaskCompletionService {
      * @param input 版本和预览依据
      * @return 完成确认结果
      */
-    public TaskCompletionResultVO complete(long taskId, VersionedActionDTO input);
+    public TaskCompletionResultVO complete(long taskId);
 
     /**
      * 在执行组合动作的同一个写事务中确认关联任务，沿用调用方操作记录。
@@ -46,10 +45,9 @@ public interface TaskCompletionService {
      * 核对当前版本，预览撤销完成的影响。
      *
      * @param taskId 任务标识
-     * @param input 当前版本
      * @return 撤销完成的预览
      */
-    public TaskCompletionUndoPreviewVO previewUndo(long taskId, VersionedActionDTO input);
+    public TaskCompletionUndoPreviewVO previewUndo(long taskId);
 
     /**
      * 重新核对撤销预览，恢复待办并作废复习序列。
@@ -58,15 +56,14 @@ public interface TaskCompletionService {
      * @param input 版本和预览依据
      * @return 恢复待办的任务
      */
-    public TaskVO undo(long taskId, VersionedActionDTO input);
+    public TaskVO undo(long taskId);
 
     /**
      * 设置或清除已结束任务的归档标记。
      *
      * @param taskId 任务标识
-     * @param input 当前版本
      * @param archive 是否归档
      * @return 更新后的任务
      */
-    public TaskVO setArchived(long taskId, VersionedActionDTO input, boolean archive);
+    public TaskVO setArchived(long taskId, boolean archive);
 }

@@ -1,6 +1,5 @@
 package com.planloom.task.service;
 
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
@@ -97,10 +96,9 @@ public interface TaskService {
      *
      * @param id 任务标识
      * @param action 生命周期动作
-     * @param request 版本依据
      * @return 当前任务
      */
-    public TaskVO transition(long id, TaskAction action, VersionedActionDTO request);
+    public TaskVO transition(long id, TaskAction action);
 
     /**
      * 验证任务范围修改。

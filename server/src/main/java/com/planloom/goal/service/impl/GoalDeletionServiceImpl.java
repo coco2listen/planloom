@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GoalDeletionServiceImpl implements GoalDeletionService {
+    private static final String ID = "id";
+
     private final GoalMapper goals;
     private final RuleCoreService rules;
     private final DecisionService decisions;
@@ -38,7 +40,7 @@ public class GoalDeletionServiceImpl implements GoalDeletionService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void delete(long id) {
-        if (!goals.exists(Wrappers.<Goal>query().eq("id", id))) {
+        if (!goals.exists(Wrappers.<Goal>query().eq(ID, id))) {
             throw new BusinessException(HttpStatus.NOT_FOUND, ProblemCode.NOT_FOUND, "未找到目标");
         }
         long taskCount = goals.assignedTaskCount(id);

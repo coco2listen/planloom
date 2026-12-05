@@ -93,26 +93,21 @@ public class GoalReadConverter {
         if (goal.archivedAt() != null) {
             actions.add(Action.UNARCHIVE);
         } else {
-            switch (status) {
-                case ACTIVE -> actions.addAll(List.of(Action.PAUSE, Action.CANCEL));
-                case PAUSED -> actions.addAll(List.of(Action.RESUME, Action.CANCEL));
-                case CANCELLED, COMPLETED -> actions.add(Action.ARCHIVE);
-            }
+            actions.addAll(switch (status) {
+                case ACTIVE -> List.of(Action.PAUSE, Action.CANCEL);
+                case PAUSED -> List.of(Action.RESUME, Action.CANCEL);
+                case CANCELLED, COMPLETED -> List.of(Action.ARCHIVE);
+            });
         }
         List<BlockReason> restrictions = goalDeletion.restrictions(goal.id());
         if (restrictions.isEmpty()) {
             actions.add(Action.DELETE);
         }
-        return new GoalHeaderVO(Long.toString(goal.id()), goal.updatedAt(), goal.name(), status,
+        return new GoalHeaderVO(Long.toString(goal.id()), goal.name(), status,
             instant(goal.archivedAt()), goal.description(), goal.currentLevel(), goal.expectedOutcome(),
             goal.completionCriteria(), goal.deadlineDate(), goal.resourceLimits(), goal.priority(), goal.nature(),
             goal.recentFocus(), goal.progressNote(), deadlineHint(goal, status, today), List.copyOf(actions),
             restrictions.stream().map(reason -> new BlockedActionVO(Action.DELETE, reason)).toList());
-    }
-
-    public static Phase.Status effectiveStatus(Phase phase, PhaseTaskCount count) {
-        return count != null && count.total() > 0 && count.done() == count.total()
-            && phase.status() != Phase.Status.CANCELLED ? Phase.Status.COMPLETED : phase.status();
     }
 
     private static PhaseVO phase(Phase phase, List<String> predecessors, List<String> successors,
@@ -129,8 +124,8 @@ public class GoalReadConverter {
         } else {
             actions.add(PhaseVO.Action.DELETE);
         }
-        return new PhaseVO(Long.toString(phase.id()), phase.updatedAt(), phase.name(), phase.description(),
-            effectiveStatus(phase, count), phase.expectedDate(), phase.displayOrder(), predecessors, successors,
+        return new PhaseVO(Long.toString(phase.id()), phase.name(), phase.description(),
+            PhaseTaskCount.status(phase, count), phase.expectedDate(), phase.displayOrder(), predecessors, successors,
             new ProgressRatioVO(count.done(), count.total()), List.copyOf(actions), List.copyOf(blocked));
     }
 

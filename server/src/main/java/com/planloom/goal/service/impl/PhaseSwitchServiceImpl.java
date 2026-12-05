@@ -1,6 +1,5 @@
 package com.planloom.goal.service.impl;
 
-import com.planloom.goal.converter.GoalReadConverter;
 import com.planloom.goal.mapper.GoalMapper;
 import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
 import com.planloom.goal.model.entity.Goal;
@@ -36,13 +35,13 @@ public class PhaseSwitchServiceImpl {
         List<PhasePrecedence> edges = mapper.precedences(goalId);
         for (long id : ids) {
             Phase phase = phases.get(id);
-            if (phase == null || GoalReadConverter.effectiveStatus(phase, counts.get(id)) != Phase.Status.NOT_STARTED) {
+            if (phase == null || PhaseTaskCount.status(phase, counts.get(id)) != Phase.Status.NOT_STARTED) {
                 throw GoalChangeSupport.invalidTransition("只能开始本目标下尚未开始且未完成的阶段");
             }
             for (PhasePrecedence edge : edges) {
-                if (edge.successorPhaseId() == id && GoalReadConverter.effectiveStatus(
+                if (edge.successorPhaseId() == id && !PhaseTaskCount.status(
                     phases.get(edge.predecessorPhaseId()),
-                    counts.get(edge.predecessorPhaseId())) != Phase.Status.COMPLETED) {
+                    counts.get(edge.predecessorPhaseId())).satisfiesPrecedence()) {
                     throw GoalChangeSupport.invalidTransition("前置阶段尚未完成");
                 }
             }

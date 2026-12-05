@@ -4,8 +4,13 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.GraphViolation;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.goal.mapper.GoalMapper;
+import com.planloom.goal.mapper.GoalMapper.PhaseTaskCount;
+import com.planloom.goal.model.entity.Phase;
 import com.planloom.goal.model.entity.PhasePrecedence;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -44,8 +49,27 @@ public class PhaseGraphService {
         if (cycle != null) {
             throw cycleError(cycle);
         }
+        if (!added.isEmpty()) {
+            checkStartedSuccessors(goalId, added);
+        }
         removed.forEach(mapper::deletePrecedence);
         added.forEach(mapper::insertPrecedence);
+    }
+
+    private void checkStartedSuccessors(long goalId, List<PhasePrecedence> added) {
+        Map<Long, Phase> phases = mapper.phases(goalId).stream()
+            .collect(Collectors.toMap(Phase::id, Function.identity()));
+        Map<Long, PhaseTaskCount> counts = mapper.phaseTaskCounts(phases.keySet().toString()).stream()
+            .collect(Collectors.toMap(PhaseTaskCount::phaseId, Function.identity()));
+        for (PhasePrecedence edge : added) {
+            Phase successor = phases.get(edge.successorPhaseId());
+            Phase predecessor = phases.get(edge.predecessorPhaseId());
+            Phase.Status successorStatus = PhaseTaskCount.status(successor, counts.get(successor.id()));
+            boolean started = successorStatus == Phase.Status.IN_PROGRESS || successorStatus == Phase.Status.COMPLETED;
+            if (started && !PhaseTaskCount.status(predecessor, counts.get(predecessor.id())).satisfiesPrecedence()) {
+                throw GoalChangeSupport.invalidReference("不能为已开始的阶段新增未满足的前驱");
+            }
+        }
     }
 
     public static BusinessException cycleError(String cycle) {

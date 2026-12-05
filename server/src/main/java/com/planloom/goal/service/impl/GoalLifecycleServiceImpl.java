@@ -32,7 +32,11 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
     @Transactional(rollbackFor = RuntimeException.class)
     public GoalWriteOutcomeVO goal(long id, Action action) {
         Goal goal = support.existingGoal(id);
-        core.setGoalStatus(goal, action.goalStatus(goal.status()), clock.instant());
+        Goal.Status current = header(id).status();
+        if (goal.archivedAt() != null) {
+            throw GoalChangeSupport.goalConflict(goal);
+        }
+        core.setGoalStatus(goal, action.goalStatus(current), clock.instant());
         return new GoalWriteOutcomeVO(Outcome.APPLIED, header(id));
     }
 
@@ -42,7 +46,8 @@ public class GoalLifecycleServiceImpl implements GoalLifecycleService {
         Goal goal = support.existingGoal(id);
         boolean terminal = goal.status() == Goal.Status.CANCELLED || header(id).status() == Goal.Status.COMPLETED;
         boolean archived = goal.archivedAt() != null;
-        if (!terminal || archive == archived) {
+        boolean cannotArchive = archive && !terminal;
+        if (archive == archived || cannotArchive) {
             throw new BusinessException(HttpStatus.CONFLICT, ProblemCode.INVALID_STATUS_TRANSITION,
                 "目标当前状态不允许此操作", problem -> problem.setCurrentStatus(goal.status().name()));
         }

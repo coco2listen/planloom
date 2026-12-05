@@ -9,5 +9,5 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  * @author silas
  * @since 2026-12-03
  */
-public record CollectionItemVO(String itemId, String title, @JsonInclude(ALWAYS) String content, long version) {
+public record CollectionItemVO(String itemId, String title, @JsonInclude(ALWAYS) String content) {
 }

@@ -44,10 +44,9 @@ public class GoalRouteTaskEdits {
                 case AddTaskDTO add: {
                     NewTaskDTO input = add.addTask();
                     long id = newIds.get(input.clientRef());
-                    RouteTaskFacts parent = null;
                     if (input.parentTaskId() != null) {
                         long parentId = GoalChangeSupport.id(input.parentTaskId());
-                        parent = current(goal, parentId, false);
+                        RouteTaskFacts parent = current(goal, parentId);
                         if (cancellations.contains(parentId) || !parent.cancellable()) {
                             throw GoalChangeSupport.invalidReference("新子任务的父任务必须是未归档的待办或暂停任务");
                         }
@@ -62,7 +61,7 @@ public class GoalRouteTaskEdits {
                 }
                 case UpdateTaskScopeDTO update: {
                     TaskScopeDTO input = update.updateTaskScope();
-                    edited(goal, input.taskId(), changed, false);
+                    edited(goal, input.taskId(), changed);
                     if (!present(input.executionScope()) && !present(input.completionCriteria())) {
                         throw GoalChangeSupport.invalidReference("任务范围修订需要明确指定范围或完成标准");
                     }
@@ -73,7 +72,7 @@ public class GoalRouteTaskEdits {
                 }
                 case CancelTaskDTO cancel: {
                     long id = GoalChangeSupport.id(cancel.cancelTask().taskId());
-                    edited(goal, cancel.cancelTask().taskId(), changed, true);
+                    edited(goal, cancel.cancelTask().taskId(), changed);
                     writes.add(tasks.prepareRouteCancellation(id, now));
                     break;
                 }
@@ -89,17 +88,17 @@ public class GoalRouteTaskEdits {
         };
     }
 
-    private void edited(Goal goal, String value, Set<Long> changed, boolean cancellation) {
+    private void edited(Goal goal, String value, Set<Long> changed) {
         long id = GoalChangeSupport.id(value);
         if (!changed.add(id)) {
             throw GoalChangeSupport.invalidReference("同一组路线修改不可重复编辑或取消同一任务");
         }
-        current(goal, id, cancellation);
+        current(goal, id);
     }
 
-    private RouteTaskFacts current(Goal goal, long id, boolean cancellation) {
-        RouteTaskFacts task = queries.routeTask(id, cancellation);
-        if (task.affectedGoals().stream().noneMatch(ref -> GoalChangeSupport.id(ref.id()) == goal.id())) {
+    private RouteTaskFacts current(Goal goal, long id) {
+        RouteTaskFacts task = queries.routeTask(id);
+        if (!java.util.Objects.equals(task.goalId(), goal.id())) {
             throw GoalChangeSupport.invalidReference("所选任务不归属本路线的目标");
         }
         return task;
