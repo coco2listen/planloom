@@ -13,13 +13,14 @@ import java.time.LocalDate;
  * @since 2026-11-20
  */
 public record Task(
-    @TableId(type = IdType.INPUT) long id, Long parentId, String name, String description, Long activityTagId,
+    @TableId(type = IdType.INPUT) long id, Long parentId, Long phaseId, String name, String description,
+    Long activityTagId,
     Priority priority, LocalDate dueDate, Integer estimatedMinutes, String completionCriteria, String executionScope,
-    String materials, String steps, boolean needsReview, TaskStatus status, Long completedAt,
-    LocalDate completedBusinessDate, Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt,
+    String materials, String steps, boolean needsReview, TaskStatus status,
+    LocalDate completedBusinessDate, Long archivedAt, long createdAt, long updatedAt,
     String waitingFor) {
     /** @return 是否可确认此任务完成 */
     public boolean canComplete() {
-        return deletedAt == null && archivedAt == null && (status == TaskStatus.TODO || status == TaskStatus.PAUSED);
+        return archivedAt == null && (status == TaskStatus.TODO || status == TaskStatus.PAUSED);
     }
 }

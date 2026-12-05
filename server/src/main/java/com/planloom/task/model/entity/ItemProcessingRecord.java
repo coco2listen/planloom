@@ -10,7 +10,7 @@ import java.time.LocalDate;
  * @author silas
  * @since 2026-12-03
  */
-public record ItemProcessingRecord(@TableId(type = IdType.INPUT) long id, long collectionId, long itemId, long taskId,
+public record ItemProcessingRecord(@TableId(type = IdType.INPUT) long id, long itemId, Long taskId,
     String taskName,
     LocalDate businessDate, String result, long recordedAt) {
 }

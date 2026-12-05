@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -59,6 +60,12 @@ public class ReviewSequenceServiceImpl implements ReviewSequenceService {
     private final TaskMapper tasks;
     private final TaskCompletionParticipant completion;
     private final IdentifierGenerator ids;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void preserveDeletedTaskName(long id, String name) {
+        sequences.preserveTaskName(id, name);
+    }
 
     @Override
     public LearningRecord recordLearning(long taskId, RecordTaskLearningCompletionDTO request) {

@@ -10,7 +10,7 @@ import java.time.YearMonth;
  * @since 2026-11-20
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record GoalProgressVO(StatusCountsVO phaseCounts, MilestoneCountsVO milestoneCounts, ProgressRatioVO tasks,
+public record GoalProgressVO(StatusCountsVO phaseCounts, ProgressRatioVO tasks,
     Long totalInvestmentSeconds, Long monthInvestmentSeconds, YearMonth month) {
     /**
      * 各阶段状态的计数。
@@ -19,15 +19,6 @@ public record GoalProgressVO(StatusCountsVO phaseCounts, MilestoneCountsVO miles
      * @since 2026-11-20
      */
     public record StatusCountsVO(long notStarted, long inProgress, long completed, long cancelled) {
-    }
-
-    /**
-     * 各里程碑状态的计数。
-     *
-     * @author silas
-     * @since 2026-11-20
-     */
-    public record MilestoneCountsVO(long notAchieved, long paused, long achieved, long cancelled) {
     }
 
     /**

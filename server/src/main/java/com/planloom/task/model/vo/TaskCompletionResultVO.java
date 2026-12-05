@@ -1,7 +1,6 @@
 package com.planloom.task.model.vo;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import java.time.Instant;
 import java.time.LocalDate;
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
 
@@ -12,6 +11,6 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
  * @since 2026-11-20
  */
 public record TaskCompletionResultVO(
-    TaskVO task, String taskId, long taskVersion, Instant completedAt, LocalDate completedBusinessDate,
+    TaskVO task, String taskId, long taskVersion, LocalDate completedBusinessDate,
     boolean reviewSequenceStarted, @JsonInclude(ALWAYS) String reviewSequenceId) {
 }

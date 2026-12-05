@@ -1,4 +1,4 @@
-package com.planloom.task.service.impl;
+package com.planloom.execution.service.impl;
 
 import com.planloom.common.web.ListQueryParameters;
 import com.planloom.execution.model.entity.ExecutionSegment;
@@ -9,15 +9,19 @@ import com.planloom.repetition.service.ReviewPassLookupService;
 import com.planloom.repetition.service.ReviewPassLookupService.CarrierConfirmations;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.model.entity.BusinessDay;
-import com.planloom.task.mapper.TaskMapper;
-import com.planloom.task.mapper.TaskMapper.ActivityHistoryRow;
-import com.planloom.task.mapper.TaskMapper.ExecutionDispositionRow;
-import com.planloom.task.mapper.TaskMapper.ExecutionRow;
-import com.planloom.task.mapper.TaskMapper.PausedPlanItemRow;
-import com.planloom.task.mapper.TaskMapper.PlanSnapshotRow;
-import com.planloom.task.mapper.TaskMapper.RecentExecutionRow;
+import com.planloom.execution.mapper.TaskExecutionMapper;
+import com.planloom.execution.mapper.TaskExecutionMapper.InvestmentRow;
+import com.planloom.execution.mapper.TaskExecutionMapper.ActivityHistoryRow;
+import com.planloom.execution.mapper.TaskExecutionMapper.ExecutionDispositionRow;
+
+import com.planloom.execution.mapper.TaskExecutionMapper.PausedPlanItemRow;
+import com.planloom.execution.mapper.TaskExecutionMapper.PlanSnapshotRow;
+
 import com.planloom.task.model.dto.TaskExecutionFactSearchDTO;
-import com.planloom.task.model.entity.Task;
+import com.planloom.task.service.TaskExecutionReadService;
+import com.planloom.execution.converter.QuickFeedbackConverter;
+import com.planloom.execution.model.entity.QuickFeedback;
+import com.planloom.execution.model.vo.QuickFeedbackVO;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -34,7 +38,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * 在任务详情的读事务内批读执行来源，聚合子树及按日期分页的执行历史。
@@ -42,9 +46,9 @@ import org.springframework.stereotype.Component;
  * @author silas
  * @since 2026-11-21
  */
-@Component
+@Service
 @RequiredArgsConstructor
-class TaskExecutionFacts {
+public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
     /** 按业务日期和执行载体确定稳定的顺序，同日先列计划项。 */
     private static final Comparator<FactPosition> FACT_ORDER =
         Comparator.comparing(FactPosition::date).reversed().thenComparing(FactPosition::kind)
@@ -58,15 +62,28 @@ class TaskExecutionFacts {
 
     /** 游标包含格式、任务、业务日期、范围种类和载体标识。 */
     private static final int FACT_CURSOR_PARTS = 5;
-    private final TaskMapper tasks;
+    private final TaskExecutionMapper source;
     private final BusinessDayMapper days;
     private final ReviewPassLookupService reviewPasses;
 
-    Map<Long, ExecutionRow> totals(Collection<Long> taskIds) {
+    @Override
+    public Map<Long, ExecutionRow> totals(Collection<Long> taskIds) {
         String ids = taskIds.toString();
-        return Stream.of(tasks.plannedSegments(ids), tasks.unplannedSegments(ids), tasks.plannedStates(ids))
+        return Stream.of(source.plannedSegments(ids), source.unplannedSegments(ids), source.plannedStates(ids))
             .flatMap(List::stream)
-            .collect(Collectors.toMap(ExecutionRow::taskId, Function.identity(), TaskExecutionFacts::merge));
+            .collect(Collectors.toMap(ExecutionRow::taskId, Function.identity(), TaskExecutionReadServiceImpl::merge));
+    }
+
+    @Override
+    public Map<Long, Investment> investments(Collection<Long> taskIds, LocalDate from, LocalDate until) {
+        if (taskIds.isEmpty()) {
+            return Map.of();
+        }
+        String keys = taskIds.toString();
+        return Stream.of(source.plannedInvestment(keys, from, until), source.unplannedInvestment(keys, from, until))
+            .flatMap(List::stream)
+            .collect(Collectors.toMap(InvestmentRow::taskId,
+                row -> new Investment(row.totalMillis(), row.intervalMillis()), Investment::add));
     }
 
     private static ExecutionRow merge(ExecutionRow left, ExecutionRow right) {
@@ -81,16 +98,17 @@ class TaskExecutionFacts {
             left.runningStartedAt() == null ? right.runningStartedAt() : left.runningStartedAt());
     }
 
-    Set<Long> pausedTasks(Collection<Long> taskIds, LocalDate date) {
+    @Override
+    public Set<Long> pausedTasks(Collection<Long> taskIds, LocalDate date) {
         if (taskIds.isEmpty()) {
             return Set.of();
         }
         String ids = taskIds.toString();
-        Set<Long> paused = new HashSet<>(tasks.pausedUnplannedTasks(ids, date.toString()));
-        Map<Long, Long> planItems = tasks.pausedPlanItems(ids, date.toString()).stream()
+        Set<Long> paused = new HashSet<>(source.pausedUnplannedTasks(ids, date.toString()));
+        Map<Long, Long> planItems = source.pausedPlanItems(ids, date.toString()).stream()
             .collect(Collectors.toMap(PausedPlanItemRow::planItemId, PausedPlanItemRow::taskId));
         if (!planItems.isEmpty()) {
-            tasks.executionPlanStates(planItems.keySet().toString()).stream()
+            source.executionPlanStates(planItems.keySet().toString()).stream()
                 .filter(state -> state.getStatus() == ExecutionStatus.IN_PROGRESS)
                 .map(state -> planItems.get(state.getPlanItemId()))
                 .forEach(paused::add);
@@ -98,9 +116,10 @@ class TaskExecutionFacts {
         return paused;
     }
 
-    HistoryPage page(Task task, LocalDate before, int limit) {
-        ExecutionEntries source = entries(task, false);
-        List<Entry> entries = source.entries();
+    @Override
+    public HistoryPage page(long taskId, String taskName, LocalDate before, int limit) {
+        ExecutionEntries facts = entries(taskId, taskName, false);
+        List<Entry> entries = facts.entries();
         List<LocalDate> dates = entries.stream().map(Entry::date).distinct().sorted(Comparator.reverseOrder()).toList();
         List<LocalDate> window = dates.stream().filter(date -> before == null || date.isBefore(before))
             .limit((long)limit + 1).toList();
@@ -114,10 +133,11 @@ class TaskExecutionFacts {
                 .thenComparing(Entry::startAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparingLong(row -> row.owner().id()))
             .toList();
-        return new HistoryPage(historyRows(visible, source.dispositions()), dates.size(), nextBefore);
+        return new HistoryPage(historyRows(visible, facts.dispositions()), dates.size(), nextBefore);
     }
 
-    SearchPage search(Task task, TaskExecutionFactSearchDTO query) {
+    @Override
+    public SearchPage search(long taskId, String taskName, TaskExecutionFactSearchDTO query) {
         LocalDate from = query.dateFrom();
         LocalDate to = query.dateTo();
         String text = query.q();
@@ -129,10 +149,10 @@ class TaskExecutionFacts {
         if (from != null && to != null && from.isAfter(to)) {
             throw ListQueryParameters.invalid("dateTo");
         }
-        FactPosition before = parseCursor(task.id(), query.before());
+        FactPosition before = parseCursor(taskId, query.before());
         int limit = query.limit() == null ? DEFAULT_SEARCH_LIMIT : query.limit();
-        ExecutionEntries source = entries(task, true);
-        List<Entry> matches = source.entries().stream()
+        ExecutionEntries facts = entries(taskId, taskName, true);
+        List<Entry> matches = facts.entries().stream()
             .filter(entry -> (from == null || !entry.date().isBefore(from))
                 && (to == null || !entry.date().isAfter(to)) && entry.contains(text))
             .toList();
@@ -142,8 +162,8 @@ class TaskExecutionFacts {
             .limit((long)limit + 1).toList();
         boolean more = window.size() > limit;
         List<Entry> selected = more ? window.subList(0, limit) : window;
-        String next = more ? cursor(task.id(), selected.getLast().factPosition()) : null;
-        return new SearchPage(historyRows(selected, source.dispositions()), matches.size(), next);
+        String next = more ? cursor(taskId, selected.getLast().factPosition()) : null;
+        return new SearchPage(historyRows(selected, facts.dispositions()), matches.size(), next);
     }
 
     private static String cursor(long taskId, FactPosition position) {
@@ -171,19 +191,19 @@ class TaskExecutionFacts {
         throw ListQueryParameters.invalid("before");
     }
 
-    private ExecutionEntries entries(Task task, boolean includeVoidedNotes) {
-        List<PlanSnapshotRow> snapshots = tasks.executionPlanSnapshots(task.id());
-        List<ActivityHistoryRow> activities = tasks.executionActivityRows(task.id());
+    private ExecutionEntries entries(long taskId, String taskName, boolean includeVoidedNotes) {
+        List<PlanSnapshotRow> snapshots = source.executionPlanSnapshots(taskId);
+        List<ActivityHistoryRow> activities = source.executionActivityRows(taskId);
         List<Long> planIds = snapshots.stream().map(PlanSnapshotRow::id).toList();
         String planJson = planIds.toString();
         String activityJson = activities.stream().map(ActivityHistoryRow::id).toList().toString();
         Map<Long, PlanItemExecution> states =
-            planIds.isEmpty() ? Map.of() : tasks.executionPlanStates(planJson).stream()
+            planIds.isEmpty() ? Map.of() : source.executionPlanStates(planJson).stream()
                 .collect(Collectors.toMap(PlanItemExecution::getPlanItemId, Function.identity()));
-        Map<Owner, ExecutionDispositionRow> dispositions = tasks.executionDispositions(planJson, activityJson).stream()
+        Map<Owner, ExecutionDispositionRow> dispositions = source.executionDispositions(planJson, activityJson).stream()
             .collect(Collectors.toMap(row -> Owner.of(row.planId(), row.activityId()), Function.identity()));
-        Set<Long> withSegment = planIds.isEmpty() ? Set.of() : Set.copyOf(tasks.executionSegmentOwners(planJson));
-        Set<Long> feedback = Set.copyOf(tasks.executionFeedbackOwners(planJson));
+        Set<Long> withSegment = planIds.isEmpty() ? Set.of() : Set.copyOf(source.executionSegmentOwners(planJson));
+        Set<Long> feedback = Set.copyOf(source.executionFeedbackOwners(planJson));
         CarrierConfirmations confirmations = reviewPasses.confirmations(
             snapshots.stream().filter(plan -> plan.reviewRound() != null).map(PlanSnapshotRow::id)
                 .collect(Collectors.toSet()),
@@ -203,7 +223,7 @@ class TaskExecutionFacts {
             boolean hasAnnotation = state.getExecutionPosition() != null || state.getIssue() != null || note != null
                 || (includeVoidedNotes && state.getNoteVoidedAt() != null);
             if (hasExecution || hasAnnotation || dispositions.containsKey(key) || feedback.contains(plan.id())) {
-                entries.add(new Entry(key, plan.date(), task.name(), plan.startAt(), plan.endAt(), state.getStatus(),
+                entries.add(new Entry(key, plan.date(), taskName, plan.startAt(), plan.endAt(), state.getStatus(),
                     state.getEstimatedProgress(), state.getExecutionPosition(), state.getIssue(), note,
                     state.getNoteVoidedAt() != null, plan.reviewRound(), confirmedAt));
             }
@@ -231,7 +251,7 @@ class TaskExecutionFacts {
             (row.owner().kind() == SegmentOwnerType.PLAN_ITEM ? visiblePlanIds : visibleActivityIds)
                 .add(row.owner().id());
         }
-        Map<Owner, List<ExecutionSegment>> segments = tasks.recentSegments(
+        Map<Owner, List<ExecutionSegment>> segments = source.recentSegments(
             visiblePlanIds.toString(), visibleActivityIds.toString()).stream()
             .collect(
                 Collectors.groupingBy(segment -> Owner.of(segment.getPlanItemId(), segment.getUnplannedActivityId())));
@@ -258,17 +278,11 @@ class TaskExecutionFacts {
         }).toList();
     }
 
-    /**
-     * 按同一读快照选出的完整日期及日期总量。
-     *
-     * @author silas
-     * @since 2026-11-21
-     */
-    record HistoryPage(List<RecentExecutionRow> rows, int total, LocalDate nextBefore) {
-    }
-
-    /** 候选任务的匹配执行载体及下一页。 */
-    record SearchPage(List<RecentExecutionRow> rows, int total, String nextCursor) {
+    @Override
+    public Map<Long, List<QuickFeedbackVO>> quickFeedback(List<Long> planItemIds) {
+        return planItemIds.isEmpty() ? Map.of() : source.recentQuickFeedback(planItemIds.toString()).stream()
+            .collect(Collectors.groupingBy(QuickFeedback::getPlanItemId,
+                Collectors.mapping(QuickFeedbackConverter::toView, Collectors.toList())));
     }
 
     private record ExecutionEntries(List<Entry> entries, Map<Owner, ExecutionDispositionRow> dispositions) {

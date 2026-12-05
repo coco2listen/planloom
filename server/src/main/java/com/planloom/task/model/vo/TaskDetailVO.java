@@ -9,7 +9,6 @@ import com.planloom.execution.model.enums.SegmentOwnerType;
 import com.planloom.execution.model.vo.ExecutionSegmentVO;
 import com.planloom.execution.model.vo.QuickFeedbackVO;
 import com.planloom.goal.model.entity.Goal;
-import com.planloom.goal.model.entity.Milestone;
 import com.planloom.goal.model.entity.Phase;
 import com.planloom.repetition.model.vo.ReviewSequenceVO;
 import com.planloom.task.model.enums.NotSchedulableReason;
@@ -29,7 +28,7 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS;
 public record TaskDetailVO(
     TaskVO task, TaskStartedVO started, List<SubtaskVO> subtasks, SubtaskCountsVO subtaskCounts,
     List<PredecessorVO> predecessors, List<SuccessorVO> successors, List<TaskAttributionVO> attributions,
-    boolean inheritedFromRoot, SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
+    SchedulabilityVO schedulability, TaskInvestmentVO investment, TaskReviewVO review,
     List<TaskExecutionDayVO> recentExecutionDays, int executionDayCount,
     @JsonInclude(ALWAYS) String executionHistoryNextCursor) {
 
@@ -96,7 +95,7 @@ public record TaskDetailVO(
      */
     @JsonInclude(ALWAYS)
     public record TaskAttributionVO(PreviewRefVO goal, Goal.Status goalStatus, PreviewRefVO phase,
-        Phase.Status phaseStatus, PreviewRefVO milestone, Milestone.Status milestoneStatus, boolean pathValid) {
+        Phase.Status phaseStatus, boolean pathValid) {
     }
 
     /**

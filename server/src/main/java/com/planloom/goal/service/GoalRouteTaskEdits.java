@@ -4,11 +4,12 @@ import com.planloom.goal.model.dto.RouteEditDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.AddTaskDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.CancelTaskDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.NewTaskDTO;
+import com.planloom.goal.model.dto.RouteEditDTO.PhaseRefDTO;
+import java.util.function.ToLongFunction;
 import com.planloom.goal.model.dto.RouteEditDTO.TaskScopeDTO;
 import com.planloom.goal.model.dto.RouteEditDTO.UpdateTaskScopeDTO;
 import com.planloom.goal.model.entity.Goal;
 import com.planloom.task.model.dto.CreateTaskDTO;
-import com.planloom.task.model.dto.TaskAttributionDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.RouteTaskFacts;
@@ -31,7 +32,8 @@ public class GoalRouteTaskEdits {
     private final TaskQueryService queries;
     private final TaskService tasks;
 
-    public Runnable prepare(Goal goal, List<RouteEditDTO> edits, Map<String, Long> newIds, Instant now) {
+    public Runnable prepare(Goal goal, List<RouteEditDTO> edits, Map<String, Long> newIds,
+        ToLongFunction<PhaseRefDTO> phaseIds, Instant now) {
         List<Runnable> writes = new ArrayList<>();
         List<NestedTask> additions = new ArrayList<>();
         Set<Long> changed = new HashSet<>();
@@ -50,12 +52,11 @@ public class GoalRouteTaskEdits {
                             throw GoalChangeSupport.invalidReference("新子任务的父任务必须是未归档的待办或暂停任务");
                         }
                     }
-                    List<TaskAttributionDTO> attributions = parent == null
-                        ? List.of(new TaskAttributionDTO(Long.toString(goal.id()), null, null)) : List.of();
                     CreateTaskDTO task =
                         CreateTaskDTO.builder().name(input.name()).executionScope(input.executionScope())
                             .completionCriteria(input.completionCriteria()).parentTaskId(input.parentTaskId())
-                            .attributions(attributions).build();
+                            .phaseId(Long.toString(phaseIds.applyAsLong(input.phase())))
+                            .build();
                     additions.add(new NestedTask(id, task));
                     break;
                 }

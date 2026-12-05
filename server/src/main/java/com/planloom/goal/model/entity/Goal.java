@@ -14,7 +14,7 @@ import java.time.LocalDate;
 public record Goal(
     @TableId(type = IdType.INPUT) long id, String name, String description, String currentLevel, String expectedOutcome,
     String completionCriteria, LocalDate deadlineDate, String resourceLimits, Priority priority, Status status,
-    Long archivedAt, long version, long createdAt, long updatedAt, Long deletedAt, GoalNature nature,
+    Long archivedAt, long createdAt, long updatedAt, GoalNature nature,
     String progressNote,
     boolean recentFocus) {
     /**

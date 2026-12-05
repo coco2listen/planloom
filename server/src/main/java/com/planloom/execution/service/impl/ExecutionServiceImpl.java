@@ -77,7 +77,6 @@ import com.planloom.settings.service.BusinessDayService.Day;
 import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.model.vo.TaskDetailVO.PredecessorVO;
 import com.planloom.task.service.TaskCompletionService;
-import com.planloom.task.service.TaskExecutionAttributionService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.PlanTaskFacts;
 import java.time.Clock;
@@ -181,7 +180,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final BusinessDayService days;
     private final Clock clock;
     private final DayPlanItemLookupService items;
-    private final TaskExecutionAttributionService attributions;
     private final ExecutionSegmentMapper segments;
     private final DispositionMapper dispositions;
     private final IdentifierGenerator ids;
@@ -193,6 +191,12 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final TaskCompletionService taskCompletion;
     private final ReviewRoundQueryService reviewRounds;
     private final ReviewPassLookupService reviewPasses;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void preserveDeletedTaskName(long id, String name) {
+        activities.preserveTaskName(id, name);
+    }
 
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
@@ -1115,7 +1119,6 @@ public class ExecutionServiceImpl implements ExecutionService {
                     Long taskId = record.getPlanItemId() == null
                         ? activity(record.getUnplannedActivityId()).getTaskId()
                         : items.historicalTaskId(record.getPlanItemId());
-                    attributions.materialize(id, taskId, day.date(), updatedStart);
                 }
             }
             return id;
@@ -1201,7 +1204,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void deleteSegmentFacts(ExecutionSegment segment) {
         long id = segment.getId();
-        attributions.removeForSegment(id);
         segments.deleteById(id);
     }
 
@@ -1315,7 +1317,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         segment.setCreatedAt(now.toEpochMilli());
         segment.setUpdatedAt(now.toEpochMilli());
         segments.insert(segment);
-        attributions.materialize(segment.getId(), taskId, date, start);
         return segment.getId();
     }
 

@@ -4,17 +4,12 @@ import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
 import com.planloom.common.result.Result;
-import com.planloom.goal.model.dto.CreateMilestoneDTO;
 import com.planloom.goal.model.dto.ChangeGoalRouteDTO;
 import com.planloom.goal.model.dto.SwitchPhaseDTO;
 import com.planloom.goal.model.dto.CreatePhaseDTO;
 import com.planloom.goal.model.dto.UpdateGoalDTO;
-import com.planloom.goal.model.dto.UpdateInfoDTO;
-import com.planloom.goal.model.dto.UpdateMilestoneDTO;
 import com.planloom.goal.model.dto.UpdatePhaseDTO;
 import com.planloom.goal.model.vo.GoalUpdateResultVO;
-import com.planloom.goal.model.vo.MilestoneVO;
-import com.planloom.goal.model.vo.MilestoneWriteOutcomeVO;
 import com.planloom.goal.model.vo.PhaseVO;
 import com.planloom.goal.service.GoalChangeService;
 import com.planloom.goal.service.GoalEditService;
@@ -77,39 +72,6 @@ public class GoalEditController {
         @Valid @RequestBody UpdatePhaseDTO input) {
 
         return Result.success(edits.updatePhase(id(phaseId, "phaseId"), input));
-    }
-
-    @PatchMapping("/phases/{phaseId}/info")
-    public Result<PhaseVO> updatePhaseInfo(
-        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String phaseId,
-        @Valid @RequestBody UpdateInfoDTO input) {
-
-        return Result.success(edits.updatePhaseInfo(id(phaseId, "phaseId"), input));
-    }
-
-    @PostMapping("/goals/{goalId}/milestones")
-    @ResponseStatus(HttpStatus.CREATED)
-    public Result<MilestoneVO> createMilestone(
-        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String goalId,
-        @Valid @RequestBody CreateMilestoneDTO input) {
-
-        return Result.success(edits.createMilestone(id(goalId, "goalId"), input));
-    }
-
-    @PatchMapping("/milestones/{milestoneId}")
-    public Result<MilestoneWriteOutcomeVO> updateMilestone(
-        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @Valid @RequestBody UpdateMilestoneDTO input) {
-
-        return Result.success(edits.updateMilestone(id(milestoneId, "milestoneId"), input));
-    }
-
-    @PatchMapping("/milestones/{milestoneId}/info")
-    public Result<MilestoneVO> updateMilestoneInfo(
-        @PathVariable @Pattern(regexp = "[0-9]{1,19}") String milestoneId,
-        @Valid @RequestBody UpdateInfoDTO input) {
-
-        return Result.success(edits.updateMilestoneInfo(id(milestoneId, "milestoneId"), input));
     }
 
     private static long id(String value, String field) {

@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -37,6 +38,12 @@ public class DayPlanItemLookupServiceImpl implements DayPlanItemLookupService {
     private final DayPlanMapper mapper;
     private final PlanItemMapper items;
     private final TaskMapper tasks;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void preserveDeletedTaskName(long id, String name) {
+        items.preserveTaskName(id, name);
+    }
 
     @Override
     public boolean exists(long id) {

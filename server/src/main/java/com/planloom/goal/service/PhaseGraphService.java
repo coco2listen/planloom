@@ -32,13 +32,19 @@ public class PhaseGraphService {
      */
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
     public void addPrecedences(long goalId, List<PhasePrecedence> added) {
-        if (added.isEmpty()) {
+        updatePrecedences(goalId, added, List.of());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void updatePrecedences(long goalId, List<PhasePrecedence> added, List<PhasePrecedence> removed) {
+        if (added.isEmpty() && removed.isEmpty()) {
             return;
         }
-        String cycle = mapper.findPrecedenceCycle(goalId, added, List.of());
+        String cycle = mapper.findPrecedenceCycle(goalId, added, removed);
         if (cycle != null) {
             throw cycleError(cycle);
         }
+        removed.forEach(mapper::deletePrecedence);
         added.forEach(mapper::insertPrecedence);
     }
 

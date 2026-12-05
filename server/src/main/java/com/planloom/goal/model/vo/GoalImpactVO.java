@@ -6,5 +6,5 @@ package com.planloom.goal.model.vo;
  * @author silas
  * @since 2026-11-20
  */
-public record GoalImpactVO(long openMilestoneCount, long todoTaskCount) {
+public record GoalImpactVO(long todoTaskCount) {
 }

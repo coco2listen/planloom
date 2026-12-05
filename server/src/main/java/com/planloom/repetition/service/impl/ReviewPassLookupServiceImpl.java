@@ -55,9 +55,7 @@ public class ReviewPassLookupServiceImpl implements ReviewPassLookupService {
         if (planItemIds.isEmpty() && activityIds.isEmpty()) {
             return new CarrierConfirmations(Map.of(), Map.of());
         }
-        List<ReviewPass> carried = passes.selectList(Wrappers.<ReviewPass>query().isNull("revoked_at")
-            .and(owners -> owners.apply("plan_item_id IN (SELECT value FROM json_each({0}))", planItemIds.toString())
-                .or().apply("unplanned_activity_id IN (SELECT value FROM json_each({0}))", activityIds.toString())));
+        List<ReviewPass> carried = passes.carrierConfirmations(planItemIds.toString(), activityIds.toString());
         Map<Long, Long> planItems = HashMap.newHashMap(Math.min(carried.size(), planItemIds.size()));
         Map<Long, Long> activities = HashMap.newHashMap(Math.min(carried.size(), activityIds.size()));
         for (ReviewPass pass : carried) {

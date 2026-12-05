@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
 import java.util.List;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
@@ -38,7 +37,7 @@ public record UpdateTaskDTO(
     JsonNullable<@Size(max = 4000) String> steps,
     Boolean needsReview,
     JsonNullable<@Pattern(regexp = "^[0-9]{1,19}$") String> parentTaskId,
-    @AssertTrue Boolean clearOwnAttributions,
+    JsonNullable<@Pattern(regexp = "^[0-9]{1,19}$") String> phaseId,
     List<@NotNull @Valid TaskDependencyDTO> dependencies) {
 
     /**

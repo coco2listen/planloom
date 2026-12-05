@@ -19,7 +19,7 @@ public record TaskBlockedActionVO(
      */
     public enum Reason {
         /** 存在应保留的业务历史。 */
-        HAS_BUSINESS_HISTORY
+        HAS_SUBTASKS
     }
 
 }

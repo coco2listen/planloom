@@ -1,7 +1,6 @@
 package com.planloom.goal.mapper;
 
 import com.planloom.goal.service.GoalAttributionService.GoalRow;
-import com.planloom.goal.service.GoalAttributionService.MilestoneRow;
 import com.planloom.goal.service.GoalAttributionService.PhaseRow;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -21,20 +20,8 @@ public interface GoalAttributionMapper {
      * @param ids 目标标识 JSON 列表
      * @return 目标摘要
      */
-    @Select("SELECT id, name, status FROM goal WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(#{ids}))")
+    @Select("SELECT id, name, status FROM goal WHERE id IN (SELECT value FROM json_each(#{ids}))")
     List<GoalRow> goals(String ids);
-
-    /**
-     * 批量查询目标的删除状态。
-     *
-     * @param ids 目标标识 JSON 列表
-     * @return 有删除状态的目标标识
-     */
-    @Select("""
-        SELECT id FROM goal WHERE deleted_at IS NOT NULL
-          AND id IN (SELECT value FROM json_each(#{ids}))
-        """)
-    public List<Long> deletedGoals(String ids);
 
     /**
      * 批量读取指定阶段及其所属目标。
@@ -45,15 +32,4 @@ public interface GoalAttributionMapper {
     @Select("SELECT id, goal_id, name, status FROM phase WHERE id IN (SELECT value FROM json_each(#{ids}))")
     List<PhaseRow> phases(String ids);
 
-    /**
-     * 批量读取指定里程碑及其所属目标与阶段。
-     *
-     * @param ids 里程碑标识 JSON 列表
-     * @return 里程碑摘要
-     */
-    @Select("""
-        SELECT id, goal_id, phase_id, name, status FROM milestone
-        WHERE id IN (SELECT value FROM json_each(#{ids}))
-        """)
-    List<MilestoneRow> milestones(String ids);
 }

@@ -25,10 +25,6 @@ public record GoalHeaderVO(
 
         CANCEL,
 
-        COMPLETE,
-
-        UNDO_COMPLETION,
-
         ARCHIVE,
 
         UNARCHIVE,
@@ -38,7 +34,7 @@ public record GoalHeaderVO(
 
     public enum BlockReason {
 
-        HAS_BUSINESS_HISTORY
+        HAS_TASKS
     }
 
     public record BlockedActionVO(Action action, BlockReason reason) {

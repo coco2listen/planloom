@@ -8,6 +8,5 @@ import lombok.extern.jackson.Jacksonized;
 
 @Builder
 @Jacksonized
-public record SwitchPhaseDTO(@NotNull List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> completePhaseIds,
-    @NotNull List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> startPhaseIds) {
+public record SwitchPhaseDTO(@NotNull List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> startPhaseIds) {
 }

@@ -2,11 +2,11 @@ package com.planloom.goal.model.dto;
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.time.LocalDate;
 
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
@@ -17,9 +17,8 @@ public record CreatePhaseDTO(
     @NotNull @Size(min = 1, max = 200) String name,
     @JsonSetter(nulls = Nulls.SET) @Size(max = 4000) String description,
     List<@NotNull @Pattern(regexp = "[0-9]{1,19}") String> predecessorPhaseIds,
-    List<@NotNull @Valid ConditionDTO> exitConditions) {
+    LocalDate expectedDate) {
     public CreatePhaseDTO {
         predecessorPhaseIds = predecessorPhaseIds == null ? List.of() : predecessorPhaseIds;
-        exitConditions = exitConditions == null ? List.of() : exitConditions;
     }
 }

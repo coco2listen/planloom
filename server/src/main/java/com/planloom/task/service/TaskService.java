@@ -4,7 +4,6 @@ import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.task.model.dto.CreateRootTaskDTO;
 import com.planloom.task.model.dto.CreateTaskDTO;
 import com.planloom.task.model.dto.TaskListQueryDTO;
-import com.planloom.task.model.dto.UpdateTaskAttributionsDTO;
 import com.planloom.task.model.dto.UpdateTaskDTO;
 import com.planloom.task.model.dto.UpdateTaskDetailsDTO;
 import com.planloom.task.model.enums.TaskAction;
@@ -92,16 +91,6 @@ public interface TaskService {
      * @return 原操作标识及当前任务
      */
     public TaskVO updateDetails(long id, UpdateTaskDetailsDTO request);
-
-    /**
-     * 替换根任务当前归属，并在同一生效时刻更新整棵子树的有效归属区间。
-     *
-     * @param id 根任务标识
-     * @param request 完整归属与版本依据
-     * @return 写入后的任务
-     * @throws com.planloom.common.exception.BusinessException 版本冲突、任务状态或归属不合法
-     */
-    public TaskVO updateAttributions(long id, UpdateTaskAttributionsDTO request);
 
     /**
      * 暂停、恢复、取消任务或将已取消任务恢复为待办。

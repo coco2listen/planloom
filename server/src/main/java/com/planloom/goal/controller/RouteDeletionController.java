@@ -24,12 +24,4 @@ public class RouteDeletionController {
         deletion.deletePhase(GoalChangeSupport.id(phaseId));
         return Result.success(null);
     }
-
-    @DeleteMapping("/milestones/{milestoneId}")
-    public Result<Void> deleteMilestone(
-        @PathVariable @Pattern(regexp = ID_PATTERN) String milestoneId) {
-
-        deletion.deleteMilestone(GoalChangeSupport.id(milestoneId));
-        return Result.success(null);
-    }
 }
