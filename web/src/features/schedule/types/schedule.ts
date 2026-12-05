@@ -52,7 +52,7 @@ interface EffectiveSlotVO {
   allocatable: boolean;
 }
 
-export type EffectiveScheduleSource = 'BASE_TEMPLATE' | 'WEEKDAY_OVERRIDE' | 'EXCEPTION' | 'UNCONFIGURED' | 'UNSCHEDULED' | 'MIXED';
+export type EffectiveScheduleSource = 'BASE_TEMPLATE' | 'EXCEPTION' | 'UNCONFIGURED' | 'UNSCHEDULED' | 'MIXED';
 
 export interface EffectiveScheduleDayVO {
   businessDate: string;
@@ -60,7 +60,6 @@ export interface EffectiveScheduleDayVO {
   endAt: string;
   configured: boolean;
   source: EffectiveScheduleSource;
-  templateVersionId: string | null;
   exceptionId: string | null;
   slots: EffectiveSlotVO[];
   budget: {
@@ -74,7 +73,6 @@ export interface EffectiveScheduleVO {
   days: EffectiveScheduleDayVO[];
   focusMinutes: number;
   restMinutes: number;
-  requireOnTimeRest?: boolean;
   researchAdviceEnabled: boolean;
 }
 
@@ -82,8 +80,6 @@ export interface ScheduleExceptionVO {
   exceptionId: string;
   businessDate: string;
   changedSlotSummary: string[];
-  version: number;
-  effectiveAt: string;
   slots: EffectiveSlotVO[];
   editable: boolean;
 }
@@ -101,12 +97,7 @@ export interface CreateScheduleExceptionDTO {
 }
 
 export interface UpdateScheduleExceptionDTO {
-  baseVersion: number;
   slots: ExceptionSlotDTO[];
-}
-
-export interface DeleteScheduleExceptionParams {
-  baseVersion: number;
 }
 
 export interface ScheduleTemplateSlotDTO {
@@ -116,13 +107,6 @@ export interface ScheduleTemplateSlotDTO {
   fixedOccupied: boolean;
 }
 
-export interface ScheduleTemplateVersionVO {
-  versionId: string;
-  effectiveAt: string;
-  savedAt: string;
-  superseded: boolean;
-}
-
 export interface ScheduleTemplateSlotVO extends Omit<ScheduleTemplateSlotDTO, 'activityTagId'> {
   crossesMidnight: boolean;
   activityTag: ActivityTagRefVO;
@@ -130,35 +114,22 @@ export interface ScheduleTemplateSlotVO extends Omit<ScheduleTemplateSlotDTO, 'a
 }
 
 export interface ScheduleTemplateVO {
-  version: ScheduleTemplateVersionVO;
   baseSlots: ScheduleTemplateSlotVO[];
-  weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotVO[] }[];
-}
-
-export interface ScheduleTemplateHistoryVO {
-  items: { template: ScheduleTemplateVO; operationId: string }[];
-  total: number;
-  nextCursor: string | null;
 }
 
 export interface SaveScheduleTemplateDTO {
   baseSlots: ScheduleTemplateSlotDTO[];
-  weekdayOverrides: { weekday: number; slots: ScheduleTemplateSlotDTO[] }[];
 }
 
 export interface ScheduleSettingsVO {
-  version: number;
   focusMinutes: number;
   restMinutes: number;
-  requireOnTimeRest?: boolean;
   researchAdviceEnabled: boolean;
 }
 
 export interface UpdateScheduleSettingsDTO {
-  baseVersion: number;
   focusMinutes?: number;
   restMinutes?: number;
-  requireOnTimeRest?: boolean;
   researchAdviceEnabled?: boolean;
 }
 

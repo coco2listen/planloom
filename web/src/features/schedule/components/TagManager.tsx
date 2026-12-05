@@ -20,8 +20,8 @@ import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { ProblemError } from '../../../lib/http';
 import type { Problem } from '../../../types/api';
-import { colors, scheduleTagTone, weekdays } from './schedulePresentation';
-import { day, gridTime, offsetFromBoundary, type TemplateGrid } from './templateGrid';
+import { colors, scheduleTagTone } from './schedulePresentation';
+import { day, gridTime, offsetFromBoundary, type GridCell } from './templateGrid';
 import type { GridLocation } from './scheduleCellDraft';
 
 type TagAction =
@@ -31,7 +31,7 @@ type TagAction =
 
 const tagActionId = (id: string, action: 'edit' | 'disable' | 'enable') => 'schedule-tag-' + id + '-' + action;
 
-export function TagManager({ open, close, onClosed, restoreFocus, reload, page, grid, boundary, locate, suspended }: {
+export function TagManager({ open, close, onClosed, restoreFocus, reload, page, cells, boundary, locate, suspended }: {
   suspended: boolean;
   open: boolean;
   close: () => void;
@@ -39,7 +39,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
   restoreFocus: () => boolean;
   reload: () => Promise<SchedulePageVO>;
   page: SchedulePageVO;
-  grid: TemplateGrid;
+  cells: GridCell[];
   boundary: number;
   locate: (location: GridLocation) => void;
 }) {
@@ -152,7 +152,7 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
                 </div>
               </section>}
             {tagError && blocked && <TagReferences tag={tag} problem={blocked} template={page.template}
-              grid={grid} boundary={boundary} locate={location => { locating.current = true; locate(location); }} />}
+              cells={cells} boundary={boundary} locate={location => { locating.current = true; locate(location); }} />}
           </div>;
         })}
       </section>)}
@@ -161,35 +161,29 @@ export function TagManager({ open, close, onClosed, restoreFocus, reload, page, 
   </Dialog>;
 }
 
-function TagReferences({ tag, problem, template, grid, boundary, locate }: {
+function TagReferences({ tag, problem, template, cells, boundary, locate }: {
   tag: ActivityTagVO;
   problem: NonNullable<Problem['activityTagReferences']>;
   template: SchedulePageVO['template'];
-  grid: TemplateGrid;
+  cells: GridCell[];
   boundary: number;
   locate: (location: GridLocation) => void;
 }) {
-  const columns = template ? [
-    { column: 0, slots: template.baseSlots },
-    ...template.weekdayOverrides.map(({ weekday, slots }) => ({ column: weekday, slots })),
-  ] : [];
-  const references = columns.flatMap(({ column, slots }) => slots
-    .filter(slot => slot.activityTag.activityTagId === tag.activityTagId)
+  const references = (template?.baseSlots ?? []).filter(slot => slot.activityTag.activityTagId === tag.activityTagId)
     .map(slot => {
       const start = offsetFromBoundary(slot.startTime, boundary);
       const end = offsetFromBoundary(slot.endTime, boundary) || day;
-      const cells = column === 0 ? grid.base : grid.overrides[column];
-      const cell = cells?.find(cell => cell.start <= start && start < cell.end);
-      return { column, start, end, location: cell && { column, start: cell.start } };
-    }));
+      const cell = cells.find(cell => cell.start <= start && start < cell.end);
+      return { start, end, location: cell && { start: cell.start } };
+    });
   return <div className="schedule-tag-references">
     <p role="alert">「{tag.name}」仍被作息引用，请先处理这些引用后再停用。</p>
-    {references.map(({ column, start, end, location }) => <div className="row between" key={`${column}:${start}`}>
-      <span>{column === 0 ? '基础模板' : weekdays[column - 1]} · {gridTime(start, boundary)}–{gridTime(end, boundary)}</span>
+    {references.map(({ start, end, location }) => <div className="row between" key={start}>
+      <span>基础模板 · {gridTime(start, boundary)}–{gridTime(end, boundary)}</span>
       {location && <Button variant="ghost" size="sm" onClick={() => locate(location)}>定位</Button>}
     </div>)}
-    {!references.length && (problem.weekTemplateSlotCount > 0 || problem.pendingTemplateSlotCount > 0) &&
-      <p>当前生效或待生效模板仍有引用，请读回作息后查看。</p>}
+    {!references.length && problem.templateSlotCount > 0 &&
+      <p>基础模板仍有引用，请重新读取作息后查看。</p>}
     {problem.exceptionDates.map(date => <div className="row between" key={date}>
       <span>作息例外 · {date}</span><Link to="/day/$date" params={{ date }}>打开日计划</Link>
     </div>)}

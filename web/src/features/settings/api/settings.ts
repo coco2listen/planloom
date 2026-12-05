@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { request } from '../../../lib/http';
 import type { ApiResponse } from '../../../types/api';
 import type {
-  BusinessDaySettingsOutcomeVO, BusinessDaySettingsVO,
+  BusinessDaySettingsVO,
   TimeZoneListVO, UpdateBusinessDaySettingsDTO,
 } from '../types/settings';
 import { updateBusinessDaySettingsSchema } from './validation';
@@ -18,15 +18,16 @@ export function listTimeZones(signal?: AbortSignal) {
   return request<TimeZoneListVO>(timeZonesQueryKey[0], { signal });
 }
 
-const businessDaySettingsOutcome = z.object({
-  outcome: z.enum(['IMMEDIATE', 'SCHEDULED', 'CANCELLED']),
-  effectiveFromDate: z.iso.date(),
+const businessDaySettingsResponse = z.object({
+  configuration: updateBusinessDaySettingsSchema.loose(),
+  currentBusinessDay: z.object({ businessDate: z.iso.date() }),
+  nextBusinessDay: z.object({ businessDate: z.iso.date() }),
 });
 
 export function updateBusinessDaySettings(payload: UpdateBusinessDaySettingsDTO) {
   const json = updateBusinessDaySettingsSchema.parse(payload);
-  return request<BusinessDaySettingsOutcomeVO>(businessDaySettingsQueryKey[0], {
-    method: 'PUT', json, validateData: value => businessDaySettingsOutcome.safeParse(value).success,
+  return request<BusinessDaySettingsVO>(businessDaySettingsQueryKey[0], {
+    method: 'PUT', json, validateData: value => businessDaySettingsResponse.safeParse(value).success,
   });
 }
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '../../../components/common/Dialog';
 import { Feedback } from '../../../components/common/Feedback';
 import { UiStatusPill } from '../../../components/common/DesignPills';
@@ -14,7 +14,7 @@ import { PreferenceFields, preferenceValues, usePreferenceFields } from './Prefe
 import './SchedulePreferencesDialog.css';
 
 type Settings = Pick<SchedulePageVO, 'settings' | 'repetitionSettings'>;
-const fields = ['focusMinutes', 'restMinutes', 'requireOnTimeRest', 'researchAdviceEnabled'] as const;
+const fields = ['focusMinutes', 'restMinutes', 'researchAdviceEnabled'] as const;
 
 export function SchedulePreferencesDialog({ settings, repetitionSettings, suspended, readLatest, open, close, onClosed, restoreFocus, saved }: Settings & {
   suspended: boolean;
@@ -30,10 +30,12 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const repetitionForm = useRepetitionForm(repetitionSettings);
   const schedule = usePreferenceGroup({
     form, fields, toFields: preferenceValues, write: updateScheduleSettings,
+    buildPatch: (_values, changed) => changed,
   });
   const repetition = usePreferenceGroup({
     form: repetitionForm, fields: repetitionFields, toFields: repetitionValues,
     write: updateRepetitionSettings,
+    buildPatch: (values, changed) => ({ ...changed, baseVersion: values.baseVersion }),
   });
   const inFlight = useRef(false);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -45,17 +47,11 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
   const repetitionFailed = schedule.saved && !repetition.saved && !!repetition.error;
   const settingsFailed = repetition.saved && !schedule.saved && !!schedule.error;
   const partial = repetitionFailed || settingsFailed;
-  const finish = useEffectEvent(saved);
-  const bothConfirmed = schedule.saved && repetition.saved && !busy;
-  useEffect(() => {
-    if (bothConfirmed) finish();
-  }, [bothConfirmed]);
-
   function cacheConfirmedPreferences<Group extends keyof Settings>(group: Group, confirmed: Settings[Group]) {
     const queryKey = schedulePageQueryKey();
     const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
     queryClient.setQueryData<ApiResponse<SchedulePageVO>>(queryKey, cached => {
-      if (!cached || cached.data.data[group].version >= confirmed.version) return undefined;
+      if (!cached) return undefined;
       return { ...cached, data: { ...cached.data, data: { ...cached.data.data, [group]: confirmed } } };
     }, { updatedAt });
   }
@@ -68,8 +64,10 @@ export function SchedulePreferencesDialog({ settings, repetitionSettings, suspen
       const [scheduleValid, repetitionValid] = await Promise.all([schedule.validate(), repetition.validate()]);
       if (!scheduleValid || !repetitionValid) return;
       const settings = await schedule.save();
+      if (settings) await queryClient.cancelQueries({ queryKey: schedulePageQueryKey() });
       if (settings) cacheConfirmedPreferences('settings', settings);
       const intervals = await repetition.save();
+      if (intervals) await queryClient.cancelQueries({ queryKey: schedulePageQueryKey() });
       if (intervals) cacheConfirmedPreferences('repetitionSettings', intervals);
       if (settings || intervals) await readLatest().catch(() => {});
       if ((!schedule.attempted || settings) && (!repetition.attempted || intervals)) saved();

@@ -11,8 +11,7 @@ type PreferenceValues = Required<UpdateScheduleSettingsDTO>;
 const preferencesSchema = updateScheduleSettingsSchema.required();
 
 export function preferenceValues(settings: ScheduleSettingsVO): PreferenceValues {
-  const { version, focusMinutes, restMinutes, requireOnTimeRest = false, researchAdviceEnabled } = settings;
-  return { baseVersion: version, focusMinutes, restMinutes, requireOnTimeRest, researchAdviceEnabled };
+  return settings;
 }
 
 export function usePreferenceFields(settings: ScheduleSettingsVO) {
@@ -28,7 +27,6 @@ export function PreferenceFields({ form, disabled, status }: {
   status?: ReactNode;
 }) {
   const adviceId = useId();
-  const onTimeId = useId();
   const errors = form.formState.errors;
   return <fieldset className="schedule-preference-group" disabled={disabled}>
     <legend>专注节奏{status}</legend>
@@ -39,12 +37,6 @@ export function PreferenceFields({ form, disabled, status }: {
         error={errors.restMinutes && '请输入大于或等于 0 的整数分钟。'} />
     </div>
     <FieldGroup className="gap-2">
-      <Field orientation="horizontal" className="schedule-preference-switch" data-disabled={disabled || undefined}>
-        <Controller name="requireOnTimeRest" control={form.control} render={({ field }) =>
-          <Switch id={onTimeId} ref={field.ref} name={field.name} checked={field.value}
-            onCheckedChange={field.onChange} onBlur={field.onBlur} disabled={disabled} />} />
-        <FieldLabel htmlFor={onTimeId}>必须准点休息</FieldLabel>
-      </Field>
       <Field orientation="horizontal" className="schedule-preference-switch" data-disabled={disabled || undefined}>
         <Controller name="researchAdviceEnabled" control={form.control} render={({ field }) =>
           <Switch id={adviceId} ref={field.ref} name={field.name} checked={field.value}

@@ -3,16 +3,14 @@ import { useState } from 'react';
 import type { FieldPath, FieldValues, UseFormReturn } from 'react-hook-form';
 import type { ApiResponse } from '../../../types/api';
 
-type VersionedFields = FieldValues & { baseVersion: number };
-type Patch<Fields extends VersionedFields> = Partial<Fields> & { baseVersion: number };
-
-export function usePreferenceGroup<Fields extends VersionedFields, Settings, Field extends keyof Fields & FieldPath<Fields>>({
-  form, fields, toFields, write,
+export function usePreferenceGroup<Fields extends FieldValues, Settings, Field extends keyof Fields & FieldPath<Fields>, Patch>({
+  form, fields, toFields, write, buildPatch,
 }: {
   form: UseFormReturn<Fields>;
   fields: readonly Field[];
+  buildPatch: (values: Fields, changed: Partial<Fields>) => Patch;
   toFields: (settings: Settings) => Fields;
-  write: (patch: Patch<Fields>) => Promise<ApiResponse<Settings>>;
+  write: (patch: Patch) => Promise<ApiResponse<Settings>>;
 }) {
   const [saved, setSaved] = useState(false);
   const mutation = useMutation({ mutationFn: write });
@@ -22,11 +20,10 @@ export function usePreferenceGroup<Fields extends VersionedFields, Settings, Fie
 
   async function save() {
     if (!attempted || mutation.isPending) return;
-    const patch = {
-      baseVersion: form.getValues().baseVersion,
-      ...Object.fromEntries(changed.map(field => [field, form.getValues(field)])),
-    } as Patch<Fields>;
-    const response = await mutation.mutateAsync(patch).catch(() => undefined);
+    const values = form.getValues();
+    const edits: Partial<Fields> = {};
+    for (const field of changed) edits[field] = values[field];
+    const response = await mutation.mutateAsync(buildPatch(values, edits)).catch(() => undefined);
     if (!response) return;
     const confirmed = response.data.data;
     form.reset(toFields(confirmed));
