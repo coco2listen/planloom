@@ -46,6 +46,7 @@ class RepetitionV30Test {
     private static final String SEQUENCES = "/api/review-sequences/";
     private static final long NOW = Instant.parse(TODAY + "T12:00:00Z").toEpochMilli();
     private static final long DAY_MILLIS = 86_400_000L;
+    private static final int LAST_DEFAULT_ROUND = 5;
 
     @TempDir
     static Path root;
@@ -70,7 +71,7 @@ class RepetitionV30Test {
     void seed() {
         long start = Instant.parse(TODAY + "T00:00:00Z").toEpochMilli();
         for (String date : List.of(YESTERDAY, TODAY)) {
-            long boundary = date.equals(TODAY) ? start : start - DAY_MILLIS;
+            long boundary = TODAY.equals(date) ? start : start - DAY_MILLIS;
             db.update(
                 """
                     INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
@@ -118,7 +119,7 @@ class RepetitionV30Test {
 
     @Test
     void crossDayMultiScopeBatchDeletesOnlyPassFactsAndProtectsRoundOrder() throws Exception {
-        String whole = sequenceId(learning(null, YESTERDAY, 201));
+        String whole = sequenceId(learning(null, "2026-11-15", 201));
         String topic = sequenceId(learning("Read View", YESTERDAY, 201));
         activity(140L, YESTERDAY, whole, 1);
         activity(141L, TODAY, topic, 2);
@@ -133,6 +134,7 @@ class RepetitionV30Test {
         JsonNode preview = data(post(passPath(whole, 1) + "/preview"), "{\"unplannedActivityId\":\"140\"}", 200);
         assertThat(preview.path("completionBusinessDate").asString()).isEqualTo(TODAY);
         JsonNode passed = data(post(passPath(whole, 1)), request, 201);
+        assertThat(passed.path("rounds").path(0).path("dueDate").asString()).isEqualTo("2026-11-16");
         assertThat(passed.path("rounds").path(0).path("passBusinessDate").asString()).isEqualTo(TODAY);
         assertThat(passed.path("rounds").path(1).path("dueDate").asString()).isEqualTo("2026-11-22");
         assertThat(integer("SELECT COUNT(*) FROM review_pass")).isEqualTo(2);
@@ -167,7 +169,7 @@ class RepetitionV30Test {
         String body = "{\"carrier\":{\"unplannedActivityId\":\"140\"}}";
         assertThat(send(post(passPath(whole, 5)), body, 409).path("code").asString())
             .isEqualTo("REVIEW_ROUND_NOT_CURRENT");
-        for (int round = 1; round <= 4; round++) {
+        for (int round = 1; round < LAST_DEFAULT_ROUND; round++) {
             long carrier = 130L + round;
             activity(carrier, YESTERDAY, whole, round);
             data(post(passPath(whole, round)),
