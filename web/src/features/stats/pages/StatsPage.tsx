@@ -5,7 +5,7 @@ import { BusinessDatePicker } from '../../../components/common/BusinessDatePicke
 import { Feedback } from '../../../components/common/Feedback';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../components/ui/collapsible';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../components/ui/popover';
-import { ToggleGroup } from 'radix-ui';
+import { RadioGroup } from 'radix-ui';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useGetDayPlan } from '../../dayplan/api/dayplan';
 import { displayBusinessTime } from '../../../lib/business-time';
@@ -123,16 +123,16 @@ export function StatsPage() {
           </span>
         </div>
         <div className="stats-filter-end">
-          <ToggleGroup.Root type="single" role="radiogroup" className="stats-segmented stats-dimension"
+          <RadioGroup.Root className="stats-segmented stats-dimension" orientation="horizontal"
             aria-label="统计维度" value={dimension} disabled={unavailable}
             onValueChange={value => {
               const next = statsDimensions.find(option => option === value);
               if (next) change({ dimension: next, filter: undefined });
             }}>
-            {statsDimensions.map(option => <ToggleGroup.Item key={option} value={option}>
+            {statsDimensions.map(option => <RadioGroup.Item key={option} value={option}>
               按{dimensionLabels[option]}
-            </ToggleGroup.Item>)}
-          </ToggleGroup.Root>
+            </RadioGroup.Item>)}
+          </RadioGroup.Root>
           <ScopePicker data={data} disabled={unavailable || data.dimension !== dimension}
             change={filter => change({ filter })} />
           <StatsMethod data={data} zone={zone} />
@@ -182,7 +182,7 @@ function StatsMethod({ data, zone }: { data: StatsVO; zone?: string }) {
           <dt>尚未计入的执行时段</dt>
           <dd>{displayBusinessTime(data.runningSegment.startedAt, zone)} 开始的计时仍在进行中，结束后按开始业务日期计入统计。</dd>
         </div>}
-        <div><dt>预计时长</dt><dd>取各业务日最后有效正式版本，仅与计划内投入比较。</dd></div>
+        <div><dt>预计时长</dt><dd>取各业务日已发布计划的预计时长，仅与计划内投入比较。</dd></div>
         <div><dt>确认完成任务</dt><dd>按正式任务的有效完成确认日期统计，撤销后扣除。
           {byActivity ? '活动类别按任务的当前活动标签筛选。' : `按任务当前所属的${dimensionLabel}筛选。`}</dd></div>
         <div><dt>平均时长</dt><dd>{data.period !== 'DAY' && '记录日均只计有投入记录的日期。'}
@@ -219,11 +219,11 @@ function ScopePicker({ data, change, disabled }: { data: StatsVO; change: (filte
       aria-description={label} title={label} disabled={disabled}><span>{label}</span><ChevronDown size={14} aria-hidden /></button></PopoverTrigger>
     <PopoverContent align="end" className="stats-scope-options" aria-label="统计范围">
       <button type="button" aria-pressed={selected === 'ALL'} onClick={() => choose()}>{all}</button>
-      {dimension !== 'ACTIVITY_TAG' && <button type="button" aria-pressed={selected === 'UNASSIGNED'}
-        onClick={() => choose('UNASSIGNED')}>未归属</button>}
-      {dimension === 'GOAL' && <GoalOptions change={choose} selected={selected} />}
-      {open && dimension === 'PHASE' && <GoalOptions phases change={choose} selected={selected} />}
-      {dimension === 'ACTIVITY_TAG' && <TagOptions change={choose} selected={selected} />}
+      {dimension === 'ACTIVITY_TAG' ? <TagOptions change={choose} selected={selected} /> : <>
+        <button type="button" aria-pressed={selected === 'UNASSIGNED'}
+          onClick={() => choose('UNASSIGNED')}>未归属</button>
+        {open && <AttributionOptions dimension={dimension} change={choose} selected={selected} />}
+      </>}
     </PopoverContent>
   </Popover>;
 }
@@ -235,13 +235,13 @@ function ScopeOptions({ choices, selected, change }: {
     onClick={() => change(choice.id)}>{choice.name}</button>)}</>;
 }
 
-function GoalOptions({ phases, selected, change }: {
-  phases?: boolean; selected: string; change: (id: string) => void;
+function AttributionOptions({ dimension, selected, change }: {
+  dimension: 'GOAL' | 'PHASE'; selected: string; change: (id: string) => void;
 }) {
   const goals = useListGoals({ status: 'all', includeArchived: true });
   if (goals.error) return <Feedback error={goals.error} retry={() => void goals.refetch()} />;
   if (!goals.data) return <p className="stats-scope-status" role="status">正在读取目标…</p>;
-  if (phases) return <>{goals.data.items.filter(goal => goal.phases.total > 0).map(goal =>
+  if (dimension === 'PHASE') return <>{goals.data.items.filter(goal => goal.phases.total > 0).map(goal =>
     <Collapsible key={goal.goalId}>
       <CollapsibleTrigger className="stats-phase-goal">
         {goal.name}<ChevronDown size={14} aria-hidden />

@@ -67,8 +67,18 @@ test('统计按任务当前目标和阶段归属筛选，区分无记录与零�
   await page.getByRole('button', { name: '当前目标', exact: true }).click();
   await expect(scope).toHaveText('当前目标');
   await expect(total).toHaveText('30 分钟');
+  await expect(scope).toBeFocused();
 
-  await page.getByRole('radio', { name: '按阶段' }).click();
+  const goalDimension = page.getByRole('radio', { name: '按目标' });
+  const phaseDimension = page.getByRole('radio', { name: '按阶段' });
+  await goalDimension.focus();
+  await page.keyboard.down('ArrowRight');
+  try {
+    await expect(phaseDimension).toBeFocused();
+    await expect(phaseDimension).toBeChecked();
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
   await expect(scope).toHaveText('全部阶段');
   await expect(total).toHaveText('45 分钟');
   await expect(breakdown.getByText('当前阶段', { exact: true })).toBeVisible();
@@ -96,6 +106,7 @@ test('统计按任务当前目标和阶段归属筛选，区分无记录与零�
   await page.getByRole('button', { name: '统计口径' }).click();
   const method = page.getByRole('dialog', { name: '统计口径' });
   await expect(method.getByText('按任务当前所属的阶段统计。', { exact: false })).toBeVisible();
+  await expect(method.getByText('取各业务日已发布计划的预计时长，仅与计划内投入比较。')).toBeVisible();
   await expect(method.getByText(/共享投入|发生时的目标归属|确认时的归属/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
