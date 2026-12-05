@@ -7,7 +7,7 @@ export const minutes = z.int32().positive();
 
 const taskSummary = z.looseObject({ taskId: id, name: text, status, priority });
 export const task = taskSummary.extend({
-  version,
+  phaseId: id.nullable(),
   description: text.nullable(),
   dueDate: date.nullable(),
   estimatedMinutes: minutes.nullable(),
@@ -27,9 +27,7 @@ export const taskWriteResult = task.extend({
   materials: text.nullable(),
   steps: text.nullable(),
   archivedAt: timestamp.nullable(),
-  completedAt: timestamp.nullable(),
   completedBusinessDate: date.nullable(),
-  statusChangedAt: timestamp.nullable(),
   parent: reference.nullable(),
   root: reference.nullable(),
   dueHint: dueHint.optional(),
@@ -41,7 +39,6 @@ const goalRef = z.looseObject({ id, name: text.nullable(), type: z.literal("GOAL
 const taskAttribution = z.looseObject({
   goal: goalRef,
   phase: reference.extend({ type: z.literal("PHASE") }).nullable(),
-  milestone: reference.extend({ type: z.literal("MILESTONE") }).nullable(),
 });
 export const taskPlanningScope = z.object({
   description: text.nullable(),
@@ -55,7 +52,7 @@ export const reviewInvestment = z.looseObject({
 });
 
 export const reviewSequence = z.looseObject({
-  reviewSequenceId: id, version, baseBusinessDate: date, status: z.enum(["ACTIVE", "PAUSED", "ENDED", "VOIDED"]),
+  reviewSequenceId: id, baseBusinessDate: date, status: z.enum(["ACTIVE", "PAUSED", "ENDED", "VOIDED"]),
   learningCompletion: z.looseObject({ topic: text.optional(), content: text }).optional(),
   rounds: z.array(z.looseObject({
     round: z.int32().positive(), intervalDays: version, dueDate: text.nullable(),
@@ -68,8 +65,7 @@ export const taskDetailCore = {
   task: task.extend({ ...taskPlanningScope.shape, root: reference.nullable() }),
   review: z.looseObject({ sequences: z.array(reviewSequence) }).optional(),
   started: z.looseObject({ started: z.boolean(), firstExecutedDate: date.nullable() }),
-  attributions: z.array(taskAttribution.extend({ pathValid: z.boolean() })),
-  inheritedFromRoot: z.boolean(),
+  attributions: z.array(taskAttribution.extend({ goal: goalRef.nullable(), pathValid: z.boolean() })),
   investment: z.looseObject({
     ownActualSeconds: version.nullable(),
     includingSubtasksSeconds: version.nullable(),
@@ -99,15 +95,3 @@ export type TaskStatus = z.output<typeof status>;
 export type TaskListBase = KnownFields<z.output<typeof taskList>>;
 export type TaskBase = KnownFields<z.output<typeof task>>;
 export type TaskDetailBase = KnownFields<z.output<z.ZodObject<typeof taskDetailCore>>>;
-
-export const attributionCorrection = z.looseObject({
-  dateFrom: date,
-  dateTo: date,
-  fromGoal: goalRef,
-  toGoal: goalRef.nullable(),
-  segmentCount: version,
-  dayCount: version,
-  totalSeconds: version.nullable(),
-});
-
-export type AttributionCorrectionBase = KnownFields<z.output<typeof attributionCorrection>>;

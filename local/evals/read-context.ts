@@ -1,9 +1,10 @@
+import type { LegacyHistory } from './legacy-mcp-types.ts'
 import { evidenceDirectory } from './evidence.ts'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { z } from 'zod/v4'
-import type { dueRounds, history, review, stats } from '../src/mcp/read-context.ts'
+import type { dueRounds, review, stats } from '../src/mcp/read-context.ts'
 import { CodexSession } from './codex.ts'
 import { evaluationJar, absoluteSetting, IsolatedInstance, isolatedRoot } from './instance.ts'
 import { compareSnapshot } from './snapshots.ts'
@@ -134,7 +135,7 @@ function directedCall(call: Call) {
     return { ...base, result: { period, dimension, currentBusinessDate, range, filter, measures, runningSegment } }
   }
   if (tool === 'list_entity_history' && 'items' in result) {
-    const { items, nextCursor } = result as z.output<typeof history>
+    const { items, nextCursor } = result as LegacyHistory
     const historyArgs = args as { entityId: string }
     return { ...base,
       arguments: { ...historyArgs, entityId: ids.get(historyArgs.entityId) ?? historyArgs.entityId },

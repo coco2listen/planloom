@@ -1,30 +1,37 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import {
-  registerCreateRuleTool, ruleList, ruleResponse, ruleScopeInput, ruleText,
-} from "./rule-create.js";
-import { pendingChangeResponse, pendingOutcome, proposalMetadata } from "./pending-change-response.js";
-import { ruleScopePreview, ruleStatusPreview } from "./rule-preview.js";
-import { date, id, queryPath, uniqueStrings, version } from "./schemas.js";
+import { goalStatus } from "../protocol/goal.js";
+import { date, id, queryPath, reference, text, timestamp, uniqueStrings, version as count } from "./schemas.js";
 import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
-const scopeProposal = pendingOutcome(pendingChangeResponse.safeExtend({
-  changeType: z.literal("RULE_SCOPE_CHANGE"),
-  ruleScopeChange: ruleScopePreview,
-}));
-const disableProposal = pendingOutcome(pendingChangeResponse.safeExtend({
-  changeType: z.literal("RULE_DISABLE"),
-  ruleDisable: ruleStatusPreview,
-}));
-const enableProposal = pendingOutcome(pendingChangeResponse.safeExtend({
-  changeType: z.literal("RULE_ENABLE"),
-  ruleEnable: ruleStatusPreview,
-}));
-
+const ruleText = text.min(1).max(4000);
+const ruleScopeInput = {
+  goalIds: uniqueStrings(z.array(id)),
+  dateFrom: date.nullable(),
+  dateTo: date.nullable(),
+};
+const rule = z.looseObject({
+  ruleId: id, body: text, status: z.enum(["ACTIVE", "DISABLED"]),
+  displayStatus: z.enum(["ACTIVE", "EXPIRED", "DISABLED"]),
+  disabledReason: z.enum(["USER", "GOAL_SCOPE_EMPTIED"]).nullable(),
+  disabledAt: timestamp.nullable(),
+  scope: z.looseObject({
+    goals: z.array(z.looseObject({ goal: reference, status: goalStatus })),
+    dateFrom: date.nullable(), dateTo: date.nullable(),
+    kind: z.enum(["GLOBAL", "LONG_TERM", "TEMPORARY", "GOAL_SCOPE_EMPTIED"]),
+  }),
+  allowedActions: z.array(text),
+  blockedActions: z.array(z.looseObject({ action: text, reason: text })),
+});
+const ruleOutcome = z.looseObject({ outcome: z.literal("APPLIED"), rule });
+const ruleList = z.looseObject({
+  items: z.array(rule), total: count,
+  statusCounts: z.looseObject({ active: count, expired: count, disabled: count }),
+});
 export function registerRuleTools(server: McpServer) {
   registerReadTool(server, "list_rules", {
-    description: "With a business date, list only rules in effect, optionally limited to global rules and rules matching the supplied goals. Without a date, list rules and new rule proposals for review.",
+    description: "With a business date, list only rules in effect, optionally limited to global rules and rules matching the supplied goals. Without a date, list rules with optional inclusion of disabled rules.",
     inputSchema: z.strictObject({
       includeDisabled: z.boolean().optional().meta({ default: false }).describe("Only without a date."),
       date: date.optional(),
@@ -40,46 +47,45 @@ export function registerRuleTools(server: McpServer) {
     request: args => ({ path: queryPath("/api/rules", args), responses: { 200: ruleList } }),
   });
 
-  registerCreateRuleTool(server);
+  registerWriteTool(server, "create_rule", {
+    description: "Save a rule after the user confirms its wording and scope. Use an empty goalIds array for global scope; supply both dates for a temporary rule or null for both for an unrestricted period.",
+    inputSchema: z.strictObject({ body: ruleText, ...ruleScopeInput }),
+    request: body => ({ path: "/api/rules", method: "POST", body, responses: { 201: ruleOutcome } }),
+  });
 
   registerWriteTool(server, "update_rule_text", {
     description: "Replace the current rule text.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version.optional(), body: ruleText }),
+    inputSchema: z.strictObject({ ruleId: id, body: ruleText }),
     request: ({ ruleId, ...body }) => ({
       path: `/api/rules/${ruleId}`, method: "PATCH", body,
-      responses: { 200: ruleResponse },
+      responses: { 200: rule },
     }),
   });
 
   registerWriteTool(server, "change_rule_scope", {
-    description: "Propose replacing the goal set and business date range of an active rule for Web review. Use both dates as null for no date limit, and an empty goalIds array for global scope.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...ruleScopeInput, ...proposalMetadata }),
-    outcome: "wrapped",
+    description: "Replace the goal set and date range of an active rule after the user confirms the scope. Use both dates as null for no date limit, and an empty goalIds array for global scope.",
+    inputSchema: z.strictObject({ ruleId: id, ...ruleScopeInput }),
     request: ({ ruleId, ...body }) => ({
-      path: `/api/rules/${ruleId}/scope`, method: "PUT", body, responses: { 202: scopeProposal },
+      path: `/api/rules/${ruleId}/scope`, method: "PUT", body, responses: { 200: ruleOutcome },
     }),
   });
 
   registerWriteTool(server, "disable_rule", {
-    description: "Propose disabling an active rule for Web review.",
-    inputSchema: z.strictObject({ ruleId: id, baseVersion: version, ...proposalMetadata }),
-    outcome: "wrapped",
-    request: ({ ruleId, ...body }) => ({
-      path: `/api/rules/${ruleId}/disable`, method: "POST", body, responses: { 202: disableProposal },
+    description: "Disable an active rule after the user confirms.",
+    inputSchema: z.strictObject({ ruleId: id }),
+    request: ({ ruleId }) => ({
+      path: `/api/rules/${ruleId}/disable`, method: "POST", responses: { 200: ruleOutcome },
     }),
   });
 
   registerWriteTool(server, "enable_rule", {
-    description: "Propose restoring a disabled rule for Web review. Supply replacement goal IDs only if the rule was disabled because its goal scope became empty.",
+    description: "Enable a disabled rule after the user confirms. Supply replacement goal IDs only if the rule was disabled because its goal scope became empty.",
     inputSchema: z.strictObject({
       ruleId: id,
-      baseVersion: version,
       goalIds: uniqueStrings(z.array(id).min(1)).optional(),
-      ...proposalMetadata,
     }),
-    outcome: "wrapped",
     request: ({ ruleId, ...body }) => ({
-      path: `/api/rules/${ruleId}/enable`, method: "POST", body, responses: { 202: enableProposal },
+      path: `/api/rules/${ruleId}/enable`, method: "POST", body, responses: { 200: ruleOutcome },
     }),
   });
 }

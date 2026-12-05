@@ -1,9 +1,6 @@
-import type { z } from 'zod/v4'
-import type { createdGoalResponse, goalDetailResponse } from '../../../src/mcp/goal-responses.ts'
+import type { LegacyGoal as Goal, LegacyCreatedGoal as Created } from '../../legacy-mcp-types.ts'
 import type { WorkflowCase } from '../../goal-workflow-cases.ts'
 
-type Goal = z.output<typeof goalDetailResponse>
-type Created = z.output<typeof createdGoalResponse>
 type Reference = { id: string } | null
 type TaskDetail = {
   task: {

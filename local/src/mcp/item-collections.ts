@@ -15,7 +15,6 @@ const itemPath = (collectionId: string, itemId: string) => `${collectionPath(col
 const processingPath = (collectionId: string, itemId: string) => `${itemPath(collectionId, itemId)}/processing-records`;
 const scope = { collectionId: id, itemId: id };
 
-// 同名或同内容可以重复追加，读回的候选仅供核对。
 export function registerItemCollectionTools(server: McpServer) {
   registerReadTool(server, "list_item_collections", {
     description: "List collection names and IDs. With taskId, return only collections linked to that task.",
@@ -70,7 +69,7 @@ export function registerItemCollectionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "record_item_processing", {
-    description: "Record one confirmed occurrence, with its source task and actual business date. The task must already be linked to the collection.",
+    description: "Record one confirmed occurrence, with its source task and actual business date.",
     inputSchema: z.strictObject({ ...scope, taskId: id, businessDate: date, result: longText }),
     request: ({ collectionId, itemId, ...body }) => ({
       path: processingPath(collectionId, itemId), method: "POST", body, responses: { 201: itemProcessingRecord },

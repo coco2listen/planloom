@@ -1,8 +1,7 @@
+import type { LegacyGoal as Goal, LegacyCreatedGoal as Created } from './legacy-mcp-types.ts'
 import { chromium, type Page } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { z } from 'zod/v4'
-import type { createdGoalResponse, goalDetailResponse } from '../src/mcp/goal-responses.ts'
 import { readSkillLoad } from './codex.ts'
 import { approvalTurns } from './codex-approval.ts'
 import { projectProgress } from './goal-workflow-progress.ts'
@@ -10,8 +9,6 @@ import type { IsolatedInstance } from './instance.ts'
 import createAuthorized from './scenarios/goal-workflow/create-authorized.ts'
 import { orderedJson } from './snapshots.ts'
 
-type Created = z.output<typeof createdGoalResponse>
-type Goal = z.output<typeof goalDetailResponse>
 type Ref = { id: string; name: string }
 type Attribution = { goal: Ref; phase: Ref | null; milestone: Ref | null }
 type TaskList = {

@@ -5,7 +5,7 @@ import { registerReadTool } from "./tools.js";
 import { registerWriteTool } from "./write.js";
 
 const status = z.enum(["CONFIRMED", "SKIPPED", "PENDING"]);
-const targetType = z.enum(["GOAL", "PHASE", "MILESTONE", "TASK", "RULE"]);
+const targetType = z.enum(["GOAL", "PHASE", "TASK", "RULE"]);
 const question = text.min(1).max(2000);
 const optionalFields = {
   conclusion: text.max(4000).nullable().optional(),
@@ -14,7 +14,6 @@ const optionalFields = {
 };
 const decision = z.looseObject({
   decisionId: id,
-  version,
   question: text,
   conclusion: text.nullable(),
   status,
@@ -50,15 +49,14 @@ export function registerDecisionTools(server: McpServer) {
   });
 
   registerWriteTool(server, "update_decision", {
-    description: "Update a decision using its current version. Supplied links and dependencies replace existing lists. CONFIRMED requires a conclusion and records the planning decision only.",
+    description: "Update a decision. Supplied links and dependencies replace existing lists. CONFIRMED requires a conclusion and records the planning decision only.",
     inputSchema: z.strictObject({
       decisionId: id,
-      baseVersion: version,
       question: question.optional(),
       status: status.optional(),
       ...optionalFields,
-    }).refine(args => Object.keys(args).length > 2, "Supply at least one field to update.")
-      .meta({ minProperties: 3 }),
+    }).refine(args => Object.keys(args).length > 1, "Supply at least one field to update.")
+      .meta({ minProperties: 2 }),
     request: ({ decisionId, ...body }) => ({
       path: `/api/decisions/${decisionId}`, method: "PATCH", body, responses: { 200: decision },
     }),
