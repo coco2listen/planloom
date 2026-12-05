@@ -172,6 +172,34 @@ class TaskGoalV30Test {
     }
 
     @Test
+    void routeChangeRollsBackNewPhaseWhenAddingItsTaskFails() throws Exception {
+        String goal = createGoal("路线回滚").at("/goal/goalId").asString();
+        String path = "/api/goals/" + goal;
+        String edits = """
+            {"edits":[
+              {"kind":"ADD_PHASE","addPhase":{"clientRef":"next","name":"新阶段"}},
+              {"kind":"ADD_TASK","addTask":{"clientRef":"task","name":"新任务","phase":{"clientRef":"next"}}}
+            ]}
+            """;
+        db.execute("""
+            CREATE TRIGGER reject_route_task BEFORE INSERT ON task
+            WHEN NEW.name = '新任务'
+            BEGIN SELECT RAISE(ABORT, 'TEST_TASK_INVALID'); END
+            """);
+        try {
+            assertThat(send(write(post(path + "/route-changes"), edits), 500).path("code").asString())
+                .isEqualTo("INTERNAL_ERROR");
+            assertThat(send(get(path), 200).at("/data/phases")).hasSize(1);
+            assertThat(count("SELECT COUNT(*) FROM task WHERE name='新任务'")).isZero();
+        } finally {
+            db.execute("DROP TRIGGER reject_route_task");
+        }
+        assertThat(send(write(post(path + "/route-changes"), edits), 200).at("/data/phases/1/name").asString())
+            .isEqualTo("新阶段");
+        assertThat(count("SELECT COUNT(*) FROM task WHERE name='新任务'")).isEqualTo(1);
+    }
+
+    @Test
     void deletingTaskUpdatesFourFallbacksAndRollsBackTogetherWithDecisionCleanup() throws Exception {
         JsonNode goal = createGoal("删除目标");
         String goalId = goal.path("goal").path("goalId").asString();

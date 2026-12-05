@@ -69,22 +69,3 @@ PLANLOOM_TEST_PRE_NOTES_JAR=/absolute/path/to/planloom-v25.jar \
 PLANLOOM_TEST_JAR=/absolute/path/to/planloom-candidate.jar \
   npm run test:e2e -w web -- planning-notes.spec.ts -g 备注迁移 --workers=1 --update-snapshots=none
 ```
-
-### 重建 #56 的旧库基线
-
-用包含 V1–V19 的打包 JAR 和 JDK 25 重建 V19 SQLite 母本。脚本使用构建产物的 Flyway 迁移和旧正式计划夹具，补齐测试任务的当前归属和历史归属。母本含正式计划两版、已完成的执行与复习记录，以及未发布草稿。用于验证升级保留的数据来自合成夹具。
-
-```bash
-(
-  set -e
-  legacy_test_root=$(mktemp -d)
-  legacy_java="$(/usr/libexec/java_home -v 25)/bin/java"
-  legacy_jar="$PWD/server/target/planloom-0.1.0.jar"
-  baseline="$legacy_test_root/baseline-v19.db"
-  python3 server/src/test/runtime/prepare_legacy_baseline.py "$legacy_java" "$legacy_jar" "$baseline"
-  echo "$baseline"
-  python3 server/src/test/runtime/prepare_legacy_baseline.py --serve-copy "$legacy_java" "$legacy_jar" "$baseline"
-)
-```
-
-启动器在临时规划空间复制母本，选择空闲端口并核对健康接口返回的进程 ID。打开终端打印的日视图链接，查看该日版本列表及同一实例的 `/tasks/10`。按回车关闭服务后，可用保留的母本路径再次执行 `--serve-copy`。 [基线 #56](https://github.com/coco2listen/planloom/issues/56) · [迁移夹具](../../server/src/test/resources/legacy-formal-plan-v19.sql)
