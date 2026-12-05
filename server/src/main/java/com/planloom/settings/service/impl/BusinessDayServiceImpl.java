@@ -1,12 +1,8 @@
 package com.planloom.settings.service.impl;
 
-import cn.hutool.core.util.ObjectUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.schedule.mapper.ScheduleTemplateVersionMapper;
-import com.planloom.schedule.mapper.ScheduleExceptionMapper;
-import com.planloom.schedule.model.entity.ScheduleTemplateVersion;
 import com.planloom.settings.mapper.BusinessDayMapper;
 import com.planloom.settings.mapper.DayBoundarySettingMapper;
 import com.planloom.settings.model.entity.BusinessDay;
@@ -53,8 +49,6 @@ import static org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BusinessDayServiceImpl implements BusinessDayService {
-    private final ScheduleTemplateVersionMapper versions;
-    private final ScheduleExceptionMapper exceptions;
     private final Clock clock;
     private final BusinessDayMapper days;
     private final DayBoundarySettingMapper settings;
@@ -73,6 +67,10 @@ public class BusinessDayServiceImpl implements BusinessDayService {
             return LocalDate.parse(existing.getBusinessDate());
         }
         List<DayBoundarySetting> configs = configurations();
+        return calculatedDate(now, configs);
+    }
+
+    static LocalDate calculatedDate(Instant now, List<DayBoundarySetting> configs) {
         LocalDate date = now.atZone(ZoneId.of(configs.getLast().getZoneId())).toLocalDate();
         while (now.isBefore(calculated(date, configs).start())) {
             date = date.minusDays(1);
@@ -139,7 +137,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
         List<DayBoundarySetting> configs = configurations();
         boolean earlier = date.isBefore(earliest);
         LocalDate cursor = earlier ? earliest.minusDays(1) : latest.plusDays(1);
-        while (ObjectUtil.notEqual(cursor, date)) {
+        while (!cursor.equals(date)) {
             insert(calculated(cursor, configs));
             cursor = earlier ? cursor.minusDays(1) : cursor.plusDays(1);
         }
@@ -196,10 +194,7 @@ public class BusinessDayServiceImpl implements BusinessDayService {
     }
 
     private BusinessDayVO view(Day day, Instant now) {
-        return view(day, now, versions.exists(Wrappers.<ScheduleTemplateVersion>query()
-            .eq("superseded", false).lt("effective_at", day.end().toEpochMilli()))
-            || exceptions.hasEffectiveRevision(day.date().toString(), day.start().toEpochMilli(),
-                day.end().toEpochMilli()));
+        return view(day, now, days.hasSchedule(day.date().toString()));
     }
 
     private static BusinessDayVO view(Day day, Instant now, boolean scheduleConfigured) {

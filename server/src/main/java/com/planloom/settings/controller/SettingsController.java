@@ -3,7 +3,6 @@ package com.planloom.settings.controller;
 import com.planloom.common.result.Result;
 import com.planloom.settings.model.dto.UpdateBusinessDaySettingsDTO;
 import com.planloom.settings.model.vo.AppShellVO;
-import com.planloom.settings.model.vo.BusinessDaySettingsOutcomeVO;
 import com.planloom.settings.model.vo.BusinessDaySettingsVO;
 import com.planloom.settings.model.vo.HealthVO;
 import com.planloom.settings.model.vo.TimeZoneListVO;
@@ -69,7 +68,7 @@ public class SettingsController {
     }
 
     @PutMapping("/settings/business-day")
-    public Result<BusinessDaySettingsOutcomeVO> updateBusinessDaySettings(
+    public Result<BusinessDaySettingsVO> updateBusinessDaySettings(
         @Valid @RequestBody UpdateBusinessDaySettingsDTO body) {
 
         return Result.success(settings.update(body));
