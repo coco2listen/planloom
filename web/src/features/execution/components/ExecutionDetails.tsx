@@ -379,7 +379,7 @@ export function TimerButtons({ item, activity, schedule, date, dayRelation, zone
           const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
           if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
           const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
-          const body = { baseVersion: sequence.version, carrier: reviewCarrier, execution, additionalCoverage: reviewCoveragePayload(input.reviewCoverage) };
+          const body = { carrier: reviewCarrier, execution, additionalCoverage: reviewCoveragePayload(input.reviewCoverage) };
           write = () => endpoint.write(body);
         } else if (item && owner) {
           const chosenCompletion = result === 'COMPLETED' ? completion : undefined;
@@ -661,26 +661,23 @@ export function ExecutionDetails({ item, activity, zone, tags, running, commands
   function reviewPassForm(undo = false) {
     if (!review || !task) return;
     const carrier = item ? { planItemId: item.planItemId } : { unplannedActivityId: id };
-    let baseVersion: number | undefined;
     const endpoint = confirmReviewPassWrite(review.reviewSequenceId, review.round);
     const payload = (input: DayFields) => ({
-      baseVersion: baseVersion!, carrier, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
+      carrier, additionalCoverage: reviewCoveragePayload(input.reviewCoverage),
     });
     openForm({
       title: undo ? '撤销复习达标' : '确认复习达标', submitLabel: undo ? '确认撤销' : '确认达标',
       danger: undo,
       content: undo
-        ? <p>撤销本次确认覆盖的各轮达标。确认历史和原执行记录仍可回看。</p>
+        ? <p>撤销本次确认覆盖的各轮达标。原执行记录仍可回看。</p>
         : <ReviewPassFields review={review} taskId={task.taskId} carrier={carrier} />,
       prepare: async () => {
-        if (baseVersion !== undefined) return;
         const detail = await readTaskDetail(task.taskId);
         const sequence = detail.review.sequences.find(row => row.reviewSequenceId === review.reviewSequenceId);
         if (!sequence) throw new Error('复习序列已更新，请刷新后重试。');
-        baseVersion = sequence.version;
       },
       submit: input => undo
-        ? undoReviewPass(review.reviewSequenceId, review.round, baseVersion!)
+        ? undoReviewPass(review.reviewSequenceId, review.round)
         : endpoint.write(payload(input)),
       refreshAfterConflict: !undo,
     });

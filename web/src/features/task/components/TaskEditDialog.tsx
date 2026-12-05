@@ -1,15 +1,15 @@
-import { Link } from '@tanstack/react-router';
 import { ChevronDown, Pencil, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { DesignAlert } from '../../../components/common/DesignFeedback';
 import { Feedback } from '../../../components/common/Feedback';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { readEditorSelection, restoreEditorSelection, type EditorSelection } from '../../../lib/editorDraft';
 import { useServiceUnavailable } from '../../../app/service-health';
 import { ProblemError } from '../../../lib/http';
-import { distinctGoalLabels, priorities, type Priority } from '../../goal/types/goal';
+import { priorities, type Priority } from '../../goal/types/goal';
 import { useListActivityTags } from '../../schedule/api/schedule';
 import { taskDetailsSchema, updateTaskDetails, type TaskDetailsInput } from '../api/tasks';
+import { TaskPhaseField } from './TaskPhaseField';
 import type { TaskDetail, TaskField, TaskView } from '../types/task';
 import './task-edit-overrides.css';
 
@@ -51,9 +51,8 @@ const attributeFields = [
 ] as const;
 
 type Field = keyof TaskDetailsInput;
-type Impact = { attributions: TaskDetail['attributions']; needsConfirmation: boolean };
 type SavedEditor = {
-  open: boolean; draft: Partial<Record<Field, string>>; focus?: EditorSelection; impact?: Impact;
+  open: boolean; draft: Partial<Record<Field, string>>; focus?: EditorSelection;
 };
 const drafts = new Map<string, SavedEditor>();
 
@@ -65,24 +64,12 @@ function fieldValue(task: TaskView, name: Field) {
   return String(taskValue(task, name) ?? '');
 }
 
-function impactKey(attributions: TaskDetail['attributions']) {
-  return attributions.map(({ goal, phase, milestone }) =>
-    JSON.stringify([goal.id, goal.name, phase?.id, phase?.name, milestone?.id, milestone?.name])).sort().join('\n');
-}
-
-function currentAttributions(latest: TaskDetail, taskId: string) {
-  if (latest.task?.taskId !== taskId || !Array.isArray(latest.attributions)) {
-    throw new Error('服务未返回当前任务归属。');
-  }
-  return latest.attributions;
-}
-
 type Props = {
   task: TaskView;
   section: 'execution' | 'attributes';
   standalone?: boolean;
   refresh: () => Promise<unknown>;
-  readLatest: (cancelRefetch?: boolean) => Promise<TaskDetail>;
+  attribution?: TaskDetail['attributions'][number];
 };
 
 export function TaskEditDialog(props: Props) {
@@ -90,7 +77,7 @@ export function TaskEditDialog(props: Props) {
   return <TaskEditor {...props} key={draftKey} draftKey={draftKey} />;
 }
 
-function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }: Props & { draftKey: string }) {
+function TaskEditor({ task, section, standalone, refresh, attribution, draftKey }: Props & { draftKey: string }) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const fields = section === 'execution' ? detailsFields : attributeFields;
@@ -103,12 +90,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
   const restoreSelection = useRef(saved?.open ? saved.focus : undefined);
   const [error, setError] = useState<unknown>();
   const disconnected = useServiceUnavailable();
-  const [impact, setImpact] = useState(saved?.impact);
-  const [impactReadAttempt, setImpactReadAttempt] = useState(0);
-  const [readingImpact, setReadingImpact] = useState(false);
-  const impactNotice = useRef<HTMLParagraphElement>(null);
-  const attributions = impact?.attributions ?? [];
-  const goalLabels = distinctGoalLabels(new Map(attributions.map(({ goal }) => [goal.id, goal.name])));
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -117,43 +98,11 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
   const locked = (field: TaskField) => task.lockedFields.includes(field);
   const dirty = Object.keys(draft ?? {}).length > 0;
 
-  function retryImpact() {
-    setImpactReadAttempt(attempt => attempt + 1);
-  }
-
   const canEdit = task.allowedActions.includes('UPDATE_DETAILS') && fields.some(([, field]) => !locked(field));
   useLayoutEffect(() => {
-    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current, impact });
+    if (draft && dirty) drafts.set(draftKey, { open, draft, focus: selection.current });
     else drafts.delete(draftKey);
-  }, [dirty, draft, draftKey, impact, open]);
-
-  useLayoutEffect(() => {
-    if (open && impact?.needsConfirmation) impactNotice.current?.focus();
-  }, [impact, open]);
-
-  const readImpact = useEffectEvent(async (active: () => boolean) => {
-    if (inFlight.current) return;
-    setReadingImpact(true);
-    setError(undefined);
-    try {
-      const latest = currentAttributions(await readLatest(true), task.taskId);
-      if (active()) setImpact(previous => {
-        if (!previous) return { attributions: latest, needsConfirmation: false };
-        if (impactKey(previous.attributions) === impactKey(latest)) return previous;
-        return { attributions: latest, needsConfirmation: true };
-      });
-    } catch (failure) {
-      if (active()) setError(new Error('暂时无法读取当前任务归属。', { cause: failure }));
-    } finally {
-      if (active()) setReadingImpact(false);
-    }
-  });
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    void readImpact(() => active);
-    return () => { active = false; };
-  }, [open, impactReadAttempt]);
+  }, [dirty, draft, draftKey, open]);
 
   if (!canEdit && !open && !dirty) return null;
 
@@ -188,7 +137,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
     if (inFlight.current) return;
     if (next && !dirty) {
       setDraft({});
-      setImpact(undefined);
       setError(undefined);
     }
     setOpen(next);
@@ -205,8 +153,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (disconnected || !draft || !dirty || !canEdit || !impact
-      || inFlight.current || readingImpact) return;
+    if (disconnected || !draft || !dirty || !canEdit || inFlight.current) return;
     const input: Record<string, unknown> = {};
     for (const [name] of fields) {
       const value = draft[name];
@@ -215,6 +162,7 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
       else if (name === 'needsReview') input[name] = value === 'true';
       else input[name] = value === '' && name !== 'name' ? null : value;
     }
+    if (section === 'attributes' && draft.phaseId !== undefined) input.phaseId = draft.phaseId || null;
     const checked = taskDetailsSchema.safeParse(input);
     if (!checked.success) {
       setError(new Error('请检查编辑字段。'));
@@ -226,14 +174,6 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
     setSaving(true);
     setError(undefined);
     try {
-      const latest = await readLatest(true);
-      const latestAttributions = currentAttributions(latest, task.taskId);
-      if (impactKey(impact.attributions) !== impactKey(latestAttributions)) {
-        setImpact({ attributions: latestAttributions, needsConfirmation: true });
-        return;
-      }
-      const reviewedImpact = { attributions: latestAttributions, needsConfirmation: false };
-      if (impact.needsConfirmation) setImpact(reviewedImpact);
       await updateTaskDetails(task.taskId, checked.data);
       drafts.delete(draftKey);
       setDraft(undefined);
@@ -309,29 +249,19 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
       {draft && <form ref={form} onSubmit={event => void save(event)} onFocus={event => rememberSelection(event.target)}
         onSelect={event => rememberSelection(event.target)}>
         <div className="task-edit-scroll">
-          {!impact && !error && <p role="status">正在读取当前任务归属…</p>}
-          {(attributions.length > 1 || impact?.needsConfirmation) && <section
-            aria-labelledby={formId + 'shared-impact'} className="task-edit-shared-impact">
-            {impact?.needsConfirmation && <p ref={impactNotice} tabIndex={-1} role="status">任务归属已变化，请核对当前影响。</p>}
-            <p id={formId + 'shared-impact'}>{attributions.length > 1 ? '修改此共享任务会反映到以下目标'
-              : attributions.length === 1 ? '修改此任务会反映到以下目标' : '此任务当前没有目标归属'}</p>
-            {attributions.length > 0 && <ul aria-labelledby={formId + 'shared-impact'}>
-              {attributions.map(({ goal, phase, milestone }) => <li key={goal.id}>
-                <Link to="/goals/$goalId" params={{ goalId: goal.id }}>{goalLabels.get(goal.id)}</Link>
-                {phase?.name && ' / ' + phase.name}{milestone?.name && ' / ' + milestone.name}
-              </li>)}
-            </ul>}
-          </section>}
-          <fieldset disabled={saving || (!impact && !error)}>
+          <fieldset disabled={saving}>
             {section === 'execution' ? detailsGroups.map(({ title, initiallyOpen, fields }) => (
               <details key={title} open={initiallyOpen}>
                 <summary>{title} <ChevronDown size={16} aria-hidden="true" /></summary>
                 <div className="task-edit-fields">{fields.map(renderField)}</div>
               </details>
-            )) : attributeFields.map(renderField)}
+            )) : <>
+              {attributeFields.map(renderField)}
+              <TaskPhaseField current={attribution} value={draft.phaseId ?? task.phaseId ?? ''}
+                onChange={value => change('phaseId', value)} />
+            </>}
           </fieldset>
-          {error != null && <Feedback error={error}
-            retry={!impact && !disconnected ? retryImpact : undefined} />}
+          <Feedback error={error} />
         </div>
         <footer>
           <button type="button" className="button-secondary" disabled={saving}
@@ -340,8 +270,8 @@ function TaskEditor({ task, section, standalone, refresh, readLatest, draftKey }
               else closeEditor();
             }}>取消</button>
           <button type="submit" className="button-primary"
-            disabled={disconnected || !impact || !dirty || !canEdit || saving || readingImpact}>
-            {saving ? '保存中…' : impact?.needsConfirmation ? '确认影响并保存' : '保存'}
+            disabled={disconnected || !dirty || !canEdit || saving}>
+            {saving ? '保存中…' : '保存'}
           </button>
         </footer>
       </form>}

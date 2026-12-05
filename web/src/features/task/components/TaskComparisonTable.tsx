@@ -31,17 +31,17 @@ const untagged = 'untagged';
 const earliestDate = '0001-01-01';
 const latestDate = '9999-12-31';
 
-type Group = { ids: string[]; items: TaskListItem[] };
+type Group = { goalId: string | undefined; items: TaskListItem[] };
 
 export function comparisonGoalLabels(items: TaskListItem[], available: Record<string, string>) {
-  const names = new Map(items.flatMap(item => item.attributions.map(({ goal }) => [goal.id, goal.name])));
+  const names = new Map(items.flatMap(({ attributions: [attribution] }) => attribution ? [[attribution.goal.id, attribution.goal.name]] : []));
   for (const [id, name] of Object.entries(available)) if (!names.has(id)) names.set(id, name);
   return distinctGoalLabels(names, [independentLabel]);
 }
 
 export function groupComparison(items: TaskListItem[], goals: Map<string, string>, search: TaskListSearch) {
   const order = new Map(Array.from(goals.keys(), (id, index) => [id, index]));
-  const position = (id: string) => order.get(id) ?? order.size;
+  const position = (id?: string) => id ? order.get(id) ?? order.size : order.size + 1;
   const grouped = new Map<string, Group>();
   const read = values[search.sort ?? 'DUE_DATE'];
   const sorted = [...items].sort((left, right) => {
@@ -52,21 +52,13 @@ export function groupComparison(items: TaskListItem[], goals: Map<string, string
     return search.direction === 'desc' ? -delta : delta;
   });
   for (const item of sorted) {
-    const ids = [...new Set(item.attributions.map(({ goal }) => goal.id))].sort((a, b) => position(a) - position(b));
-    const key = JSON.stringify(ids);
+    const goalId = item.attributions[0]?.goal.id;
+    const key = goalId ?? '';
     const existing = grouped.get(key);
     if (existing) existing.items.push(item);
-    else grouped.set(key, { ids, items: [item] });
+    else grouped.set(key, { goalId, items: [item] });
   }
-  const kind = (group: Group) => group.ids.length === 1 ? 0 : group.ids.length > 1 ? 1 : 2;
-  return [...grouped.values()].sort((a, b) => {
-    if (kind(a) !== kind(b)) return kind(a) - kind(b);
-    for (let index = 0; index < Math.min(a.ids.length, b.ids.length); index++) {
-      const delta = position(a.ids[index]) - position(b.ids[index]);
-      if (delta) return delta;
-    }
-    return a.ids.length - b.ids.length;
-  });
+  return [...grouped.values()].sort((a, b) => position(a.goalId) - position(b.goalId));
 }
 
 function usedMinutes(item: TaskListItem) {
@@ -209,11 +201,9 @@ export function TaskComparisonTable({ search, change, groups, goals, tags, items
               <span className="comparison-time-unit" aria-hidden="true">分</span><span className="sr-only">分钟</span>
             </span>
           </th></tr></thead>
-          {groups.map(group => <tbody key={JSON.stringify(group.ids)}>
+          {groups.map(group => <tbody key={group.goalId ?? ''}>
             <tr><th scope="rowgroup" colSpan={columnCount}><span>
-              {group.ids.length === 0 ? independentLabel : group.ids.map((goalId, index) => <span key={goalId}>
-                {index > 0 && '、'}<Link to="/goals/$goalId" params={{ goalId }}>{goals.get(goalId)}</Link>
-              </span>)}
+              {group.goalId ? <Link to="/goals/$goalId" params={{ goalId: group.goalId }}>{goals.get(group.goalId)}</Link> : independentLabel}
             </span></th></tr>
             {group.items.map(item => {
               const detail = linkOptions({ to: '/tasks/$taskId', params: { taskId: item.taskId },

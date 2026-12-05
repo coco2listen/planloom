@@ -18,7 +18,6 @@ export type TaskCompletionAction = {
   taskId: string;
   reviewImpactInSteps?: boolean;
   taskName: string;
-  taskVersion?: number;
   undo?: boolean;
   plan?: { itemId: string; version: number; businessDate: string; stopRunningSegmentId?: string; stopBusinessDate?: string };
 };
@@ -48,6 +47,7 @@ function CompletionImpact({ preview, combined }: { preview: TaskCompletionPrevie
     </section>}
     <section className="task-completion-summary">
       <strong>确认后</strong>
+      <p>完成日期 <time dateTime={preview.completionBusinessDate}>{preview.completionBusinessDate}</time></p>
       <p>{preview.firstReviewDueDate
         ? `完成标准、执行详情与「需要复习」锁定；${combined ? '将自动' : ''}开启复习序列，第 1 轮于 ${dateLabel(preview.firstReviewDueDate)} 到期`
         : '完成标准与执行详情锁定；任务没有「需要复习」标记，不开启复习序列'}</p>
@@ -56,7 +56,7 @@ function CompletionImpact({ preview, combined }: { preview: TaskCompletionPrevie
 }
 
 function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
-  const { reviewSequenceToVoid, passedRoundCount, successorsBecomingUnmet, evidenceBecomingInvalid } = preview;
+  const { reviewSequenceToVoid, passedRoundCount, successorsBecomingUnmet } = preview;
   return <section className="task-completion-impact">
     <strong>以下内容会受到影响</strong>
     <p className="muted">历次复习达标与执行记录保留，并归属原复习序列；已冻结的计划不追溯修改。</p>
@@ -68,10 +68,6 @@ function UndoImpact({ preview }: { preview: TaskCompletionUndoPreview }) {
     {successorsBecomingUnmet.length > 0 && <section>
       <strong>后续任务</strong>
       <ul>{successorsBecomingUnmet.map(task => <li key={task.id}>{task.name}：依赖重新变为不满足</li>)}</ul>
-    </section>}
-    {evidenceBecomingInvalid.length > 0 && <section>
-      <strong>成果证明</strong>
-      <ul>{evidenceBecomingInvalid.map(condition => <li key={condition.id}>{condition.name}：证明将失效</li>)}</ul>
     </section>}
     <p className="muted">撤销后可以再次确认完成</p>
   </section>;
@@ -86,7 +82,7 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   refresh: (throwOnError?: boolean) => Promise<unknown>;
   dependencies?: { predecessors: Parameters<typeof describeTaskPredecessors>[0]; successorCount: number };
 }) {
-  const { taskId, taskName, taskVersion, undo, plan, reviewImpactInSteps = false } = action;
+  const { taskId, taskName, undo, plan, reviewImpactInSteps = false } = action;
   const [showImpact, setShowImpact] = useState(false);
   const isFirstStep = reviewImpactInSteps && !showImpact;
   const impactHeading = useRef<HTMLHeadingElement>(null);
@@ -101,13 +97,12 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
   const [alsoTask, setAlsoTask] = useState(false);
   const [error, setError] = useState<unknown>();
   const preview = useQuery({
-    queryKey: ['task-completion-preview', dialogId, taskId, taskVersion, undo],
+    queryKey: ['task-completion-preview', dialogId, taskId, undo],
     queryFn: async ({ signal }) => {
-      const { version, status } = taskVersion == null
-        ? (await readTaskDetail(taskId, signal)).task : { version: taskVersion, status: undefined };
-      return undo
-        ? { version, undo: await previewTaskCompletionUndo(taskId, version, signal) }
-        : { version, status, completion: await previewTaskCompletion(taskId, version, signal) };
+      if (undo) return { undo: await previewTaskCompletionUndo(taskId, signal) };
+      const completion = await previewTaskCompletion(taskId, signal);
+      const status = plan ? (await readTaskDetail(taskId, signal)).task.status : undefined;
+      return { status, completion };
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -132,19 +127,17 @@ export function TaskCompletionDialog({ action, open = true, close, onClosed, ref
       return () => updatePlanItemExecutionStatus(plan.itemId, body);
     }
     if (!preview.data) return;
-    const { version, completion, undo: reversal } = preview.data;
+    const { completion, undo: reversal } = preview.data;
     if (plan && completion) {
-      const body = { baseVersion: plan.version, taskBaseVersion: version,
+      const body = { baseVersion: plan.version, taskBaseVersion: 0,
         stopRunningSegmentId: plan.stopRunningSegmentId };
       return () => completePlanItemWithTask(plan.itemId, body);
     }
     if (reversal) {
-      const body = { baseVersion: version };
-      return () => undoTaskCompletion(taskId, body);
+      return () => undoTaskCompletion(taskId);
     }
     if (completion) {
-      const body = { baseVersion: version };
-      return () => completeTask(taskId, body);
+      return () => completeTask(taskId);
     }
   }
 

@@ -89,11 +89,10 @@ function ProcessingHistory({ collectionId, itemId, title, taskId, onRecord }: {
     {records?.length ? <ul className="flex flex-col gap-2">
       {records.map(record => <li key={record.recordId}>
         <p className="font-medium [overflow-wrap:anywhere]">
-          <Link to="/tasks/$taskId" params={{ taskId: record.taskId }}
-            className="text-primary no-underline hover:text-primary/80">{record.taskName}</Link>
+          {record.taskId ? <Link to="/tasks/$taskId" params={{ taskId: record.taskId }}
+            className="text-primary no-underline hover:text-primary/80">{record.taskName}</Link> : record.taskName}
           {' · '}{record.businessDate}
         </p>
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">任务 ID {record.taskId}</p>
         {record.result && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{record.result}</p>}
       </li>)}
     </ul> : null}

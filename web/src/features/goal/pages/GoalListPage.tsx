@@ -8,10 +8,8 @@ import { DesignToast, useDesignToast } from '../../../components/common/DesignFe
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
-import { useGoalArchive } from '../api/archive';
 import { useListGoals } from '../api/goals';
 import { TaskDependencyLockIcon, taskDependencyMessage } from '../../task/components/TaskDependencyLock';
-import { GoalArchiveFeedback } from '../components/GoalArchiveAction';
 import { GoalListFilters, clearGoalFilters } from '../components/GoalListFilters';
 import { defaultGoalSort, type GoalListItem, type GoalSearch } from '../types/goal';
 import { useCurrentBusinessDate } from '../../settings/api/app-shell';
@@ -27,7 +25,6 @@ const planningInstruction = '帮我规划一个目标';
 export function GoalListPage({ search, change }: { search: GoalSearch; change: (next: GoalSearch, replace?: boolean) => void }) {
   const goals = useListGoals({ ...search, sort: search.sort ?? defaultGoalSort, includeDependencyBlockers: true });
   const router = useRouter();
-  const archive = useGoalArchive();
   const deletion = useLocation({ select: location => location.state.deletedGoal });
   const [deletedGoalId, setDeletedGoalId] = useState(deletion?.id);
   const { toast, showToast, dismissToast } = useDesignToast();
@@ -48,8 +45,6 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   const focusSearch = () => document.getElementById('goal-search')?.focus({ preventScroll: true });
 
   const selectedId = selection?.selected;
-  const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
-  const returningWhileWriting = archiveStage === 'sending';
   const showDeletion = useEffectEvent((deleted: NonNullable<typeof deletion>) => {
     setDeletedGoalId(deleted.id);
     showToast({ kind: 'success', message: '已删除目标「' + deleted.name + '」' });
@@ -72,7 +67,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
   });
 
   const restoredSelection = useListReturn(deletedGoalId ?? selectedId,
-    !loading && !goals.isFetching && Boolean(goals.data) && !returningWhileWriting,
+    !loading && !goals.isFetching && Boolean(goals.data),
     id => focusGoal(id, selection),
     id => { if (id === deletedGoalId) setDeletedGoalId(undefined); });
 
@@ -146,13 +141,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
           }}>{excludesArchived ? '包含已归档' : '清除筛选'}</Button>}
         </div>)}
     </section>
-    <GoalArchiveFeedback archive={archive} prepareFocus={id => {
-      const view = selection?.selected === id && !document.getElementById('goal-' + id)
-        ? readGoalListView() : currentView(id);
-      return () => focusGoal(id, view && { ...view, scroll: view.openedScroll ?? view.scroll });
-    }}>
-      <DesignToast toast={toast} dismiss={dismissToast} />
-    </GoalArchiveFeedback>
+    <DesignToast toast={toast} dismiss={dismissToast} />
   </main>;
 }
 
@@ -171,6 +160,7 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
           {item.name}
         </Link>
       </h2>
+      {item.status === 'COMPLETED' && <span className="goal-card-focus">已完成</span>}
       {item.recentFocus && <span className="goal-card-focus">近期重点</span>}
       {item.dependencyBlockers && item.dependencyBlockers.length > 0 &&
         <GoalMetric label="查看依赖锁定原因" dependencyLock value={<ul className="grid gap-1">{item.dependencyBlockers.map(blocker =>
@@ -181,7 +171,7 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
 
     </div>
     <GoalPriorityMetric priority={item.priority} />
-    <GoalProgressMetric tasks={item.tasks} milestones={item.milestones} />
+    <GoalProgressMetric tasks={item.tasks} phases={item.phases} />
     <GoalDeadlineMetric date={item.deadlineDate} hint={item.deadlineHint} window={deadlineWindow} />
   </li>;
 }

@@ -4,7 +4,7 @@ import { DateField } from '../../../components/common/DateField';
 import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '../../../components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '../../../components/ui/field';
 import { Input } from '../../../components/ui/input';
 import { Textarea } from '../../../components/ui/textarea';
 import { ProblemError } from '../../../lib/http';
@@ -12,22 +12,19 @@ import type { Problem } from '../../../types/api';
 import { priorities, type Priority } from '../../goal/types/goal';
 import type { ActivityTagVO } from '../../schedule/types/schedule';
 import { createRootTask } from '../api/tasks';
+import { TaskPhaseField } from './TaskPhaseField';
 import type { RootTaskInput } from '../types/task';
 
 type Created = { taskId: string; name: string };
 type Fields = Partial<Record<keyof RootTaskInput, string>>;
 const emptyDraft = {
-  name: '', goalIds: [] as string[], priority: 'MEDIUM', activityTagId: '', dueDate: '',
+  name: '', phaseId: '', priority: 'MEDIUM', activityTagId: '', dueDate: '',
   estimatedMinutes: '', executionScope: '', completionCriteria: '',
 };
 
-export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goalsError, retryGoals, onCreated, trigger }: {
+export function CreateRootTaskDialog({ disabled, tags, onCreated, trigger }: {
   disabled: boolean;
   tags: ActivityTagVO[];
-  goals: { goalId: string; name: string }[];
-  goalsPending: boolean;
-  goalsError: Error | null;
-  retryGoals: () => void;
   trigger: RefObject<HTMLButtonElement | null>;
   onCreated: (task: Created) => void;
 }) {
@@ -67,15 +64,10 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
       setFields({ name: '请输入任务名称。' });
       return;
     }
-    const attributions = values.getAll('goalId').map(goalId => ({ goalId: String(goalId) }));
-    if (!attributions.length) {
-      setFields({ attributions: '请选择至少一个目标。' });
-      return;
-    }
     const minutes = field('estimatedMinutes');
     const payload: RootTaskInput = {
       name,
-      attributions,
+      phaseId: draft.phaseId || undefined,
       activityTagId: field('activityTagId'),
       priority: field('priority') as Priority,
       dueDate: field('dueDate'),
@@ -117,29 +109,13 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
                 <Input name="name" value={draft.name} onChange={event => update('name', event.target.value)} required maxLength={200} placeholder="输入任务名称" aria-invalid={!!fields.name} />
                 {fields.name && <small role="alert">{fields.name}</small>}
               </label>
-              <FieldSet className="task-form-wide" aria-invalid={!!fields.attributions}
-                aria-describedby={fields.attributions ? 'task-create-goal-error' : undefined}>
-                <FieldLegend variant="label">目标（必选）</FieldLegend>
-                {goals.length > 0 && <FieldGroup data-slot="checkbox-group" className="task-create-goals">
-                  {goals.map(goal => <Field key={goal.goalId} orientation="horizontal" data-invalid={!!fields.attributions}>
-                    <input type="checkbox" name="goalId" value={goal.goalId} id={`task-create-goal-${goal.goalId}`}
-                      aria-invalid={!!fields.attributions} checked={draft.goalIds.includes(goal.goalId)}
-                      onChange={event => update('goalIds', event.target.checked
-                        ? [...draft.goalIds, goal.goalId] : draft.goalIds.filter(id => id !== goal.goalId))} />
-                    <FieldLabel htmlFor={`task-create-goal-${goal.goalId}`}>{goal.name}</FieldLabel>
-                  </Field>)}
-                </FieldGroup>}
-                {goalsError && <Feedback error={goalsError} retry={retryGoals} />}
-                {goals.length === 0 && !goalsError && <p className="muted">{goalsPending ? '正在读取目标…' : '请先创建可归属的目标。'}</p>}
-                {fields.attributions && <FieldError id="task-create-goal-error">{fields.attributions}</FieldError>}
-              </FieldSet>
+              <TaskPhaseField value={draft.phaseId} onChange={value => update('phaseId', value)} />
               <label>类型<select name="activityTagId" value={draft.activityTagId} onChange={event => update('activityTagId', event.target.value)}>
                 <option value="">不选类型</option>
                 {tags.filter(tag => tag.disabledAt === null).map(tag => <option key={tag.activityTagId} value={tag.activityTagId}>{tag.name}</option>)}
               </select></label>
               <label>优先级<select name="priority" value={draft.priority} onChange={event => update('priority', event.target.value)}>
-                <Feedback error={error} />
-          {Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(priorities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select></label>
               <label>期限<DateField name="dueDate" value={draft.dueDate} onChange={value => update('dueDate', value)} /></label>
               <label>预计耗时（分钟）<Input name="estimatedMinutes" value={draft.estimatedMinutes}
@@ -163,12 +139,13 @@ export function CreateRootTaskDialog({ disabled, tags, goals, goalsPending, goal
             </FieldGroup>
           </fieldset>
           {Object.entries(fields).filter(([field]) =>
-            !['name', 'estimatedMinutes', 'attributions', 'executionScope', 'completionCriteria'].includes(field))
+            !['name', 'estimatedMinutes', 'executionScope', 'completionCriteria'].includes(field))
             .map(([field, message]) => <p key={field} role="alert">{message}</p>)}
+          <Feedback error={error} />
           <footer className="flex-wrap">
             {dirty && <small className="muted">{pending ? '正在保存…' : '有未保存的修改'}</small>}
             <Button type="button" variant="outline" onClick={() => close(false)} disabled={pending}>{'取消'}</Button>
-            <Button type="submit" disabled={disconnected || pending || goals.length === 0}>{pending ? '新建中…' : '新建'}</Button>
+            <Button type="submit" disabled={disconnected || pending}>{pending ? '新建中…' : '新建'}</Button>
           </footer>
         </form>
       </DialogContent>

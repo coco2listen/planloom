@@ -8,7 +8,6 @@ const intervalSchema = z.object({
 });
 
 const updateIntervalsSchema = z.object({
-  baseVersion: z.int().nonnegative(),
   intervals: z.array(intervalSchema).min(1),
 });
 
@@ -16,29 +15,28 @@ export type ReviewInterval = z.infer<typeof intervalSchema>;
 
 function writtenSequence(id: string) {
   return (value: ReviewSequence) => value?.reviewSequenceId === id
-    && Number.isInteger(value?.version) && Array.isArray(value?.rounds);
+    && Array.isArray(value?.rounds);
 }
 
-export function updateReviewIntervals(id: string, baseVersion: number, intervals: ReviewInterval[]) {
+export function updateReviewIntervals(id: string, intervals: ReviewInterval[]) {
   return request<ReviewSequence>(`/api/review-sequences/${id}/intervals`, {
-    method: 'PATCH', json: updateIntervalsSchema.parse({ baseVersion, intervals }), validateData: writtenSequence(id),
+    method: 'PATCH', json: updateIntervalsSchema.parse({ intervals }), validateData: writtenSequence(id),
   });
 }
 
-export function transitionReviewSequence(id: string, action: 'pause' | 'resume', baseVersion: number) {
+export function transitionReviewSequence(id: string, action: 'pause' | 'resume') {
   return request<ReviewSequence>(`/api/review-sequences/${id}/${action}`, {
-    method: 'POST', json: { baseVersion }, validateData: writtenSequence(id),
+    method: 'POST', validateData: writtenSequence(id),
   });
 }
 
-export function appendReviewRound(id: string, baseVersion: number, days: number) {
-  const json = z.object({ baseVersion: z.int().nonnegative(), days: z.int32().nonnegative() }).parse({ baseVersion, days });
+export function appendReviewRound(id: string, days: number) {
+  const json = z.object({ days: z.int32().nonnegative() }).parse({ days });
   return request<ReviewSequence>(`/api/review-sequences/${id}/append-round`, { method: 'POST', json, validateData: writtenSequence(id) });
 }
 
-export function endReviewSequence(id: string, baseVersion: number) {
-  const json = z.object({ baseVersion: z.int().nonnegative() }).parse({ baseVersion });
-  return request<ReviewSequence>(`/api/review-sequences/${id}/end`, { method: 'POST', json, validateData: writtenSequence(id) });
+export function endReviewSequence(id: string) {
+  return request<ReviewSequence>(`/api/review-sequences/${id}/end`, { method: 'POST', validateData: writtenSequence(id) });
 }
 
 const passCarrierSchema = z.union([
@@ -56,15 +54,12 @@ export function previewReviewPassDate(id: string, round: number, carrier: Review
 }
 
 const confirmReviewPassSchema = z.object({
-  baseVersion: z.int().nonnegative(),
   carrier: passCarrierSchema,
   additionalCoverage: z.array(z.object({
     reviewSequenceId: z.string().regex(/^\d{1,19}$/),
     round: z.int32().positive(),
-    baseVersion: z.int().nonnegative(),
   })).optional(),
   execution: z.object({
-    baseVersion: z.int().nonnegative(),
     stopRunningSegmentId: z.string().regex(/^\d{1,19}$/).optional(),
   }).optional(),
 });
@@ -77,9 +72,8 @@ export function confirmReviewPassWrite(id: string, round: number) {
   };
 }
 
-export function undoReviewPass(id: string, round: number, baseVersion: number) {
-  const json = z.object({ baseVersion: z.int().nonnegative() }).parse({ baseVersion });
+export function undoReviewPass(id: string, round: number) {
   return request<ReviewSequence>(`/api/review-sequences/${id}/rounds/${round}/pass/undo`, {
-    method: 'POST', json, validateData: writtenSequence(id),
+    method: 'POST', validateData: writtenSequence(id),
   });
 }

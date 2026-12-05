@@ -42,9 +42,6 @@ export function TaskListPage({ search, change }: {
   const availableGoals = Object.fromEntries((goals.data?.items ?? []).map(item => [item.goalId, item.name]));
   const comparisonItems = allTasks.data ? [...allTasks.data.items, ...items] : items;
   const comparisonLabels = comparisonGoalLabels(comparisonItems, availableGoals);
-  const attributionOptions = (goals.data?.items ?? [])
-    .filter(goal => goal.status === 'ACTIVE' || goal.status === 'PAUSED')
-    .map(goal => ({ goalId: goal.goalId, name: comparisonLabels.get(goal.goalId) ?? goal.name }));
   const groups = groupComparison(items, comparisonLabels, search);
   const rowOrder = groups.flatMap(group => group.items);
   const queries = useQueryClient();
@@ -137,6 +134,7 @@ export function TaskListPage({ search, change }: {
     const result = await tasks.refetch();
     const visible = selectActivityTags(result.data?.items ?? []).some(item => item.taskId === task.taskId);
     void queries.invalidateQueries({ queryKey: ['tasks', 'list'], refetchType: 'inactive' });
+    void queries.invalidateQueries({ queryKey: ['goals'] });
     setDismissed(false);
     setCreated(task);
     if (visible) requestAnimationFrame(() => {
@@ -170,8 +168,7 @@ export function TaskListPage({ search, change }: {
       archivedOnly={empty && !isFiltered && !!allTasks.data?.total && allTasks.data.items.every(item => item.archived)}
       highlighted={createdVisibility ? created?.taskId : undefined} onOpen={selected}
       createAction={<CreateRootTaskDialog trigger={createTrigger}
-        disabled={tasks.isError || tasks.isPending} tags={tagOptions} goals={attributionOptions}
-        goalsPending={goals.isPending} goalsError={goals.error} retryGoals={() => void goals.refetch()} onCreated={task => void revealCreated(task)} />}
+        disabled={tasks.isError || tasks.isPending} tags={tagOptions} onCreated={task => void revealCreated(task)} />}
       onComplete={(item, trigger) => {
         setCompletion({ item, trigger, fallbackIds: [item.taskId, ...neighbors(item.taskId)] });
         setCompletionOpen(true);

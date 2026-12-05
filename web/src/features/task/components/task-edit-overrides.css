@@ -124,21 +124,3 @@
   .task-edit-heading button:hover { background: var(--color-secondary); }
 }
 .task-edit-dialog footer button { min-height: 36px; }
-
-.task-edit-shared-impact {
-  display: grid;
-  gap: 4px;
-  margin-block: 8px;
-  color: var(--color-muted-foreground);
-  overflow-wrap: anywhere;
-}
-
-.task-edit-shared-impact ul {
-  display: grid;
-  gap: 2px;
-  padding-inline-start: 1.25em;
-  list-style: disc;
-}
-
-
-.task-edit-shared-impact a { color: var(--color-primary); }
