@@ -12,6 +12,8 @@ import com.planloom.common.model.dto.LocalDateTimeDTO;
 import com.planloom.common.model.dto.TimeRangeDTO;
 import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.model.enums.TimeRange;
+import com.planloom.dayplan.mapper.PlanItemMapper;
+import com.planloom.dayplan.model.entity.PlanItem;
 import com.planloom.dayplan.model.enums.PlanItemKind;
 import com.planloom.dayplan.model.vo.TaskRefVO;
 import com.planloom.dayplan.service.DayPlanItemLookupService.CurrentItem;
@@ -185,6 +187,7 @@ public class ExecutionServiceImpl implements ExecutionService {
     private final DispositionMapper dispositions;
     private final IdentifierGenerator ids;
     private final PlanItemExecutionMapper executions;
+    private final PlanItemMapper planItems;
     private final ScheduleService schedule;
     private final UnplannedActivityMapper activities;
     private final QuickFeedbackMapper feedback;
@@ -207,9 +210,7 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     @Override
     public PlanItemExecutionVO planItemExecution(long planItemId, String title, LocalDate ownerDate) {
-        return executionView(executions.selectById(planItemId), planSegments(planItemId), title, ownerDate,
-            feedbackByItems(Set.of(planItemId)).getOrDefault(planItemId, List.of()),
-            dispositionView(activeDisposition(PLAN_ITEM_ID_COLUMN, planItemId)));
+        return planItemExecutions(Map.of(planItemId, title), ownerDate).get(planItemId);
     }
 
     @Override
@@ -217,35 +218,47 @@ public class ExecutionServiceImpl implements ExecutionService {
         if (titles.isEmpty()) {
             return Map.of();
         }
-        Map<Long, PlanItemExecution> states = executions.selectByIds(titles.keySet()).stream()
-            .collect(Collectors.toMap(PlanItemExecution::getPlanItemId, Function.identity()));
         Map<Long, List<ExecutionSegment>> grouped = segments.selectList(Wrappers.<ExecutionSegment>query()
-            .in("plan_item_id", titles.keySet())
+            .apply("plan_item_id IN (SELECT value FROM json_each({0}))", titles.keySet().toString())
             .orderByAsc("started_at", "id")).stream()
             .collect(Collectors.groupingBy(ExecutionSegment::getPlanItemId));
-        Map<Long, List<QuickFeedbackVO>> byItem = feedbackByItems(titles.keySet());
-        Map<Long, DispositionVO> byDisposition = dispositionViews(PLAN_ITEM_ID_COLUMN, titles.keySet(),
-            Disposition::getPlanItemId);
-        Map<Long, PlanItemExecutionVO> result = HashMap.newHashMap(titles.size());
-        titles.forEach(
-            (id, title) -> result.put(id, executionView(states.get(id), grouped.getOrDefault(id, List.of()), title,
-                ownerDate, byItem.getOrDefault(id, List.of()), byDisposition.get(id))));
-        return result;
+        return planItems.selectList(Wrappers.<PlanItem>query()
+            .apply("id IN (SELECT value FROM json_each({0}))", titles.keySet().toString())).stream()
+            .collect(Collectors.toMap(PlanItem::getId, item -> executionView(item,
+                grouped.getOrDefault(item.getId(), List.of()), titles.get(item.getId()), ownerDate)));
     }
 
-    private PlanItemExecutionVO executionView(PlanItemExecution execution, List<ExecutionSegment> records,
-        String title, LocalDate ownerDate, List<QuickFeedbackVO> quickFeedback, DispositionVO disposition) {
+    private PlanItemExecutionVO executionView(PlanItem item, List<ExecutionSegment> records,
+        String title, LocalDate ownerDate) {
         List<ExecutionSegmentVO> views = records.stream().map(segment -> segmentView(segment, title, ownerDate))
             .toList();
-        ExecutionNoteVO note = execution == null ? null : noteView(execution.getNote(), execution.getNoteVoidedAt());
-        return new PlanItemExecutionVO(actualSeconds(records), disposition,
-            execution == null ? null : execution.getEstimatedProgress(),
-            execution == null ? null : execution.getExecutionPosition(),
-            execution == null ? null : execution.getIssue(),
-            note, quickFeedback, views,
-            execution == null ? NOT_STARTED : execution.getStatus(),
-            execution != null && execution.getStatus() == IN_PROGRESS ? timerPaused(records) : null,
-            execution == null ? 0L : execution.getVersion());
+        DispositionVO disposition = item.getDispositionKind() == null ? null
+            : new DispositionVO(item.getDispositionKind(), item.getNotBeforeDate());
+        List<QuickFeedbackVO> quickFeedback = new ArrayList<>(2);
+        if (Boolean.TRUE.equals(item.getTimeShort())) {
+            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.TIME_SHORT, null, null));
+        }
+        if (Boolean.TRUE.equals(item.getTimeLong())) {
+            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.TIME_LONG, item.getReasonableMinutes(), null));
+        }
+        if (Boolean.TRUE.equals(item.getNotNow())) {
+            quickFeedback.add(mergedFeedback(item, QuickFeedbackKind.NOT_NOW, null, item.getReconsiderDate()));
+        }
+        return new PlanItemExecutionVO(actualSeconds(records), disposition, item.getEstimatedProgress(),
+            item.getExecutionPosition(), item.getIssue(), noteView(item.getNote(), null), quickFeedback, views,
+            item.getStatus(), item.getStatus() == IN_PROGRESS ? timerPaused(records) : null, 0L);
+    }
+
+    private static QuickFeedbackVO mergedFeedback(PlanItem item, QuickFeedbackKind kind, Integer minutes,
+        LocalDate reconsiderDate) {
+        String id = text(item.getId());
+        return new QuickFeedbackVO(kind, id, id, minutes, reconsiderDate, 0L, false);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = RuntimeException.class)
+    public void deleteVoidedPlanSegments(long planItemId) {
+        segments.delete(Wrappers.<ExecutionSegment>query().eq(PLAN_ITEM_ID_COLUMN, planItemId).isNotNull("voided_at"));
     }
 
     @Override
@@ -308,8 +321,6 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(UnplannedActivity::getTaskId).filter(Objects::nonNull).collect(Collectors.toSet()));
         Map<ReviewRoundKey, RoundDetails> reviewByKey = reviewRounds.rounds(records.stream()
             .map(ExecutionServiceImpl::reviewKey).filter(Objects::nonNull).collect(Collectors.toSet()), date);
-        Map<Long, DispositionVO> byDisposition = dispositionViews(ACTIVITY_ID_COLUMN, ids,
-            Disposition::getUnplannedActivityId);
         Map<Long, CarrierPass> carried = reviewPasses.activities(records.stream()
             .filter(record -> record.getReviewSequenceId() != null).map(UnplannedActivity::getId)
             .collect(Collectors.toSet()));
@@ -317,7 +328,8 @@ public class ExecutionServiceImpl implements ExecutionService {
             .map(activity -> activityView(activity, allowNewTimer || allowScheduleTimer && scheduleBacked(activity),
                 tags.get(activity.getActivityTagId()),
                 byActivity.getOrDefault(activity.getId(), List.of()), linkedTasks, reviewByKey,
-                byDisposition.get(activity.getId()),
+                activity.getDispositionKind() == null ? null
+                    : new DispositionVO(activity.getDispositionKind(), activity.getNotBeforeDate()),
                 carried.get(activity.getId())))
             .toList();
     }
@@ -954,12 +966,6 @@ public class ExecutionServiceImpl implements ExecutionService {
         return QuickFeedbackConverter.toView(requireFeedback(id));
     }
 
-    private Map<Long, List<QuickFeedbackVO>> feedbackByItems(Set<Long> ids) {
-        return feedback.selectList(Wrappers.<QuickFeedback>query().in("plan_item_id", ids).orderByAsc("id"))
-            .stream().collect(Collectors.groupingBy(QuickFeedback::getPlanItemId,
-                Collectors.mapping(QuickFeedbackConverter::toView, Collectors.toList())));
-    }
-
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public ExecutionSegmentVO startPlanItemTimer(long id, StartPlanItemTimerDTO request) {
@@ -1457,7 +1463,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             Long.toString(segment.getId()),
             offset(segment.getStartedAt()),
             segment.getEndedAt() == null ? SegmentState.RUNNING : SegmentState.ENDED,
-            segment.getVersion(),
+            0L,
             segment.getVoidSource() == null ? null
                 : SegmentVoidSource.valueOf(segment.getVoidSource()),
             segment.getVoidedAt() != null);
@@ -1623,7 +1629,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             round == null ? null : round.view(),
             scheduleTimeRange,
             records.stream().map(segment -> segmentView(segment, activity.getName(), date)).toList(), task, id,
-            voided || activity.getExecutionResult() != null ? null : timerPaused(records), activity.getVersion(),
+            voided || activity.getExecutionResult() != null ? null : timerPaused(records), 0L,
             voided);
     }
 
@@ -1651,13 +1657,6 @@ public class ExecutionServiceImpl implements ExecutionService {
 
     private Disposition activeDisposition(String ownerColumn, long ownerId) {
         return dispositions.selectOne(Wrappers.<Disposition>query().eq(ownerColumn, ownerId).isNull("cleared_at"));
-    }
-
-    private Map<Long, DispositionVO> dispositionViews(String ownerColumn, Collection<Long> ids,
-        Function<Disposition, Long> ownerId) {
-        return dispositions.selectList(Wrappers.<Disposition>query()
-            .apply(ownerColumn + " IN (SELECT value FROM json_each({0}))", ids.toString())
-            .isNull("cleared_at")).stream().collect(Collectors.toMap(ownerId, ExecutionServiceImpl::dispositionView));
     }
 
     private static DispositionVO dispositionView(Disposition row) {

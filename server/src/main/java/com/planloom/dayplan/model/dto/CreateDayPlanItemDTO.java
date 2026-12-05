@@ -27,8 +27,7 @@ public record CreateDayPlanItemDTO(
     @Valid ReviewRefDTO review,
     @Pattern(regexp = "^[0-9]{1,19}$") String taskId,
     @NotNull @Valid TimeRangeDTO timeRange,
-    PlanWorkIntent workIntent,
-    @Valid DelayedRestDTO confirmedDelayedRest) {
+    PlanWorkIntent workIntent) {
     public CreateDayPlanItemDTO {
         aiReason = aiReason == null ? JsonNullable.undefined() : aiReason;
     }

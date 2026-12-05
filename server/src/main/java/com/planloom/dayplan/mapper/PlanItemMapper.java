@@ -2,6 +2,7 @@ package com.planloom.dayplan.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.planloom.dayplan.model.entity.PlanItem;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -15,6 +16,30 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface PlanItemMapper extends BaseMapper<PlanItem> {
+    @Select("SELECT published_at FROM business_day WHERE business_date = #{date}")
+    Long publication(String date);
+
+    @Select("""
+        SELECT item.* FROM plan_item AS item
+        JOIN business_day AS day USING (business_date)
+        WHERE day.published_at IS NOT NULL AND item.start_at < #{end} AND item.end_at > #{start}
+        ORDER BY item.start_at, item.id
+        """)
+    List<PlanItem> overlapping(@Param("start") long start, @Param("end") long end);
+
+    @Select("SELECT EXISTS (SELECT 1 FROM review_pass WHERE plan_item_id = #{id})")
+    boolean hasReviewPass(long id);
+
+    @Select("""
+        SELECT item.id, COALESCE(task.name, item.task_name, item.life_title) AS title
+        FROM plan_item AS item LEFT JOIN task ON task.id = item.task_id
+        WHERE item.id IN (SELECT value FROM json_each(#{ids}))
+        """)
+    List<ItemTitle> titles(String ids);
+
+    record ItemTitle(long id, String title) {
+    }
+
     @Update("UPDATE plan_item SET task_name = #{name} WHERE task_id = #{id}")
     int preserveTaskName(@Param("id") long id, @Param("name") String name);
 

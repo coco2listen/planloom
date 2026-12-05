@@ -31,13 +31,11 @@ public record DayPlanItemVO(
     @NotNull @Valid PlanItemHintsVO hints,
     @NotNull @Valid PlanItemKind kind,
     @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planItemId,
-    @NotNull @Min(0L) Long planVersion,
     @NotNull @Min(0) Integer plannedMinutes,
     @NotNull List<@Valid SchedulingConflictVO> schedulingConflicts,
     @NotNull @Valid TimeRange timeRange,
     @NotNull String title,
     @Valid TaskRefVO task,
     @Valid ReviewRoundVO review,
-    PlanWorkIntent workIntent,
-    @Valid DelayedRestVO delayedRest) {
+    PlanWorkIntent workIntent) {
 }
