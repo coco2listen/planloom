@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 @SpringBootTest
 @Import(FileClockTestConfig.class)
@@ -200,6 +201,62 @@ class ExecutionV30Test {
             """, Long.class)).isEqualTo(List.of(60_000L, 60_000L));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM execution_segment WHERE ended_at IS NULL", Long.class))
             .isZero();
+    }
+
+    @Test
+    void reviewKeepsActualDayTotalsAndShowsTheCrossDayTimerOnItsOwnerDay() throws Exception {
+        String previousDate = "2026-11-18";
+        long today = Instant.parse(DATE + "T00:00:00Z").toEpochMilli();
+        long previous = today - Duration.ofDays(1).toMillis();
+        db.update("""
+            INSERT INTO business_day (business_date, start_at, end_at, zone_id, boundary_time, day_boundary_setting_id)
+            SELECT ?, ?, ?, 'UTC', '00:00', id FROM day_boundary_setting ORDER BY effective_from_date LIMIT 1
+            """, previousDate, previous, today);
+        db.update("""
+            INSERT INTO execution_segment (id, plan_item_id, business_date, started_at, ended_at, voided_at,
+                void_source, created_at, updated_at)
+            VALUES (150, 130, ?, ?, ?, NULL, NULL, ?, ?),
+                   (151, 130, ?, ?, ?, ?, 'SELF', ?, ?),
+                   (152, 130, ?, ?, NULL, NULL, NULL, ?, ?)
+            """, previousDate, previous, previous + 62_500, previous, previous,
+            previousDate, previous + 90_000, previous + 150_000, today, today, today,
+            previousDate, previous + 180_000, previous, previous);
+
+        String previousPath = "/api/days/" + previousDate;
+        send(put(previousPath + "/notes"), "{\"kind\":\"FACT\",\"content\":\"提前执行\"}", 200);
+        JsonNode actual = send(get(previousPath + "/review"), null, 200).path("data");
+        assertThat(actual.path("dayNotes").path(0).path("content").asString()).isEqualTo("提前执行");
+        assertThat(actual.path("summary").path("plannedMinutes").isNull()).isTrue();
+        assertThat(actual.path("summary").path("plannedActualSeconds").asLong()).isEqualTo(62);
+        assertThat(actual.path("summary").path("totalActualSeconds").asLong()).isEqualTo(62);
+        assertThat(actual.path("summary").path("itemsWithRecords").asLong()).isEqualTo(1);
+        assertThat(actual.path("summary").path("unfinishedSegmentCount").asLong()).isEqualTo(1);
+        assertThat(actual.path("summary").path("reviewActualSeconds").isNull()).isTrue();
+        assertThat(actual.path("actualSegments")).hasSize(3);
+        assertThat(actual.path("actualSegments").path(0).path("ownerBusinessDate").asString()).isEqualTo(DATE);
+        assertThat(actual.path("actualSegments").path(1).path("voidSource").asString()).isEqualTo("SELF");
+        assertThat(actual.path("runningTimer").path("segmentId").asString()).isEqualTo("152");
+        assertThat(actual.has("historicalConfirmedAt")).isFalse();
+
+        JsonNode owner = send(get("/api/days/" + DATE + "/review"), null, 200).path("data");
+        assertThat(owner.path("summary").path("plannedMinutes").asLong()).isEqualTo(60);
+        assertThat(owner.path("summary").path("totalActualSeconds").asLong()).isZero();
+        assertThat(owner.path("summary").path("unfinishedSegmentCount").asLong()).isZero();
+        assertThat(owner.path("actualSegments")).isEmpty();
+        assertThat(owner.path("runningTimer").path("segmentId").asString()).isEqualTo("152");
+        assertThat(owner.path("items").path(0).path("actualMinusPlannedSeconds").asLong()).isEqualTo(-3_538);
+        assertThat(owner.path("items").path(0).path("item").path("execution").path("segments")).hasSize(3);
+
+        String futurePath = "/api/days/2026-11-20";
+        send(put(futurePath + "/notes"), "{\"kind\":\"DATE_REQUIREMENT\",\"content\":\"预留复习\u65f6间\"}", 200);
+        JsonNode future = send(get(futurePath + "/review"), null, 200).path("data");
+        assertThat(future.path("dayNotes").path(0).path("content").asString()).isEqualTo("预留复习时间");
+        assertThat(future.path("actualSegments")).isEmpty();
+        assertThat(future.path("summary").path("reviewActualSeconds").isNull()).isTrue();
+        assertThat(future.path("summary").path("plannedMinutes").isNull()).isTrue();
+
+        send(put(previousPath + "/notes"), "{\"kind\":\"FACT\",\"content\":\"\"}", 200);
+        assertThat(send(get(previousPath + "/review"), null, 200).path("data").has("dayNotes")).isFalse();
     }
 
     private void assertConflict(JsonNode problem, String segment) {

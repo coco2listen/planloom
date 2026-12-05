@@ -118,14 +118,6 @@ public interface ExecutionService {
     public Optional<String> runningTimerRevision();
 
     /**
-     * 读取实际开始于指定业务日的执行时段，包含作废和运行中的时段。
-     *
-     * @param date 实际开始的业务日期
-     * @return 按实际开始时刻和标识排序的执行时段
-     */
-    public List<ExecutionSegmentVO> executionSegmentsOn(LocalDate date);
-
-    /**
      * 读取已有作息卡的执行记录，或为当前作息卡建立独立记录。
      *
      * @param date 作息卡的业务日期
