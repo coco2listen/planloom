@@ -330,17 +330,16 @@ flowchart LR
 
 **业务需求。** 时间、并发、DST、事务回滚这些 bug 很难靠手工发现；契约是三端并行开发的设计文档；本地项目没有 CI，需要一条可重复的发布前验证链。
 
-**设计方案。** 后端用真实 SQLite 文件 + 同一套 Flyway + MockMvc，不用 mock 数据库；测试时钟由隔离目录中的文件控制，支持固定/走时；前端 Vitest + MSW，浏览器 Playwright 仅 Chromium，视觉用 pixelmatch；MCP 用 Vitest + 真实 stdio 冒烟；契约保留为设计文档，代码手写，发布前运行 `verify:contracts` 的 Redocly + 命名/错误码/渠道检查；`verify.sh` 串起构建、后端、前端、MCP、打包 JAR 冒烟、Chromium 回归、launchd 和启动恢复。
+**设计方案。** 后端用真实 SQLite 文件 + 同一套 Flyway + MockMvc，不用 mock 数据库；测试时钟由隔离目录中的文件控制，支持固定/走时；前端 Vitest + MSW，浏览器 Playwright 仅 Chromium，视觉用 pixelmatch；MCP 用 Vitest + 真实 stdio 冒烟；契约保留为设计文档，代码手写，需要检查文档结构时手动运行 Redocly 原生 lint；`verify.sh` 串起构建、后端、前端、MCP、打包 JAR 冒烟、Chromium 回归、launchd 和启动恢复。
 
-**具体实现。** 测试基线 ADR [0010](../adr/0010-test-baseline.md)；业务时钟 ADR [0013](../adr/0013-test-business-clock.md)；契约 ADR [0014](../adr/0014-openapi-as-design-document.md)；验证脚本 [verify.sh](../../scripts/verify.sh)；契约检查 [contract-checks.py](../../docs/contracts/contract-checks.py)；测试入口 [DayPlanContractTest](../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java)、[ScheduleContractTest](../../server/src/test/java/com/planloom/schedule/ScheduleContractTest.java)、[ExecutionContractTest](../../server/src/test/java/com/planloom/execution/ExecutionContractTest.java)。
+**具体实现。** 测试基线 ADR [0010](../adr/0010-test-baseline.md)；业务时钟 ADR [0013](../adr/0013-test-business-clock.md)；契约 ADR [0014](../adr/0014-openapi-as-design-document.md)；验证脚本 [verify.sh](../../scripts/verify.sh)；文档检查命令见 [API 设计约定](../contracts/conventions.md#可选文档检查)；测试入口 [DayPlanContractTest](../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java)、[ScheduleContractTest](../../server/src/test/java/com/planloom/schedule/ScheduleContractTest.java)、[ExecutionContractTest](../../server/src/test/java/com/planloom/execution/ExecutionContractTest.java)。
 
-**实现效果。** 105 个后端 `@Test` 方法；97 个 Playwright spec；`Expect Test` 快照覆盖 HTTP 状态/响应体、视觉 PNG 和横向溢出 0；契约 181 operation / 70 MCP 工具，`contract-checks.py` 检查 DTO/VO 命名、`Result<T>`、ProblemCode 状态码、渠道声明等。**未执行。**
+**实现效果。** 105 个后端 `@Test` 方法；97 个 Playwright spec；`Expect Test` 快照覆盖 HTTP 状态/响应体、视觉 PNG 和横向溢出 0；契约 181 operation / 70 MCP 工具。**未执行。**
 
 **方案评估。** 测试资产是本项目最强的工程证据之一，尤其是真实 SQLite、固定查询次数、并发写入、DST 和事务回滚。需要控制成本：
 
 - `verify.sh` 顺序执行全部阶段，包含两次 Chromium 回归和一次打包 JAR 冒烟；对日常改动偏慢。建议拆成 `verify:fast`（后端 + 前端单元 + 核心 E2E）和 `verify:full`（视觉、打包、launchd、启动恢复），发布前跑 full。
 - 538 个期望文件（37 PNG + 485 JSON + 16 TXT）的维护成本不低；建议为每个基线标注“覆盖的业务不变量”，删除只验证实现细节的快照。
-- ADR 0014 说项目不设契约一致性自动门禁，但仓库仍有 `verify:contracts` 和较完整的契约检查。两者可以并存（发布门禁 ≠ 构建门禁），但文档应明确“什么时候必须跑”，避免读者误以为契约完全不受约束。
 
 ## 3. 方案之间的依赖关系
 
@@ -481,7 +480,7 @@ flowchart TD
 | 历史方案 | 取代者 | 当前状态 |
 |---|---|---|
 | `/setup` 运行期初始化、409 `NOT_INITIALIZED` | ADR 0015 | 已删除；启动时幂等建库 |
-| OpenAPI 生成 DTO/VO/MCP、`oasdiff` 破坏性门禁 | ADR 0014 | 手写各端代码；契约保留为设计文档，发布前跑检查 |
+| OpenAPI 生成 DTO/VO/MCP、`oasdiff` 破坏性门禁 | ADR 0014 | 手写各端代码；契约保留为设计文档，可选 Redocly 原生 lint |
 | 周模板完整覆盖、保存时询问今天剩余时间 | ADR 0016/0017 | 基础模板 + 星期覆盖 + 单日例外；保存从保存时刻生效；单日调整移到日计划 |
 | 首次引导 `/welcome` | ADR 0018 | 已移除；首页直接进入当前业务日 |
 | V1 周模板 | V2 | 发现旧周模板时暂停升级并保留原库 |
@@ -524,7 +523,7 @@ flowchart TD
 | 审计/历史 | [AuditServiceImpl.java](../../server/src/main/java/com/planloom/audit/service/impl/AuditServiceImpl.java)、[EntityHistoryServiceImpl.java](../../server/src/main/java/com/planloom/audit/service/impl/EntityHistoryServiceImpl.java) |
 | MCP/安装 | [planloom-mcp.ts](../../local/src/planloom-mcp.ts)、[tools.ts](../../local/src/mcp/tools.ts)、[planloom-integrations.ts](https://github.com/coco2listen/planloom/blob/74c3e91f/local/src/planloom-integrations.ts)、[IntegrationServiceImpl.java](https://github.com/coco2listen/planloom/blob/74c3e91f/server/src/main/java/com/planloom/integration/service/impl/IntegrationServiceImpl.java) |
 | 前端 | [http.ts](../../web/src/lib/http.ts)、[providers.ts](../../web/src/app/providers.ts)、[DayFrame.tsx](../../web/src/features/dayplan/components/DayFrame.tsx)、[OrderedDayTimeline.tsx](../../web/src/features/dayplan/components/OrderedDayTimeline.tsx)、[useScheduleTemplateDraft.ts](../../web/src/features/schedule/hooks/useScheduleTemplateDraft.ts) |
-| 契约/测试 | [openapi.yaml](../contracts/openapi.yaml)、[contract-checks.py](../contracts/contract-checks.py)、[verify.sh](../../scripts/verify.sh)、[DayPlanContractTest.java](../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java) |
+| 契约/测试 | [openapi.yaml](../contracts/openapi.yaml)、[verify.sh](../../scripts/verify.sh)、[DayPlanContractTest.java](../../server/src/test/java/com/planloom/dayplan/DayPlanContractTest.java) |
 
 ## 9. 外部参考
 

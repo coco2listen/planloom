@@ -27,6 +27,10 @@
 
 原决策及后续细化可追溯至 [API 草案与 MCP 工具映射](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/15-api-draft.md#answer)。
 
-## 检查与已发布版本的兼容性
+## 可选文档检查
 
-用 `npm --prefix docs/contracts run verify` 校验当前设计。安装 `oasdiff 1.38.0` 后，可用 `bash docs/contracts/check-breaking.sh v0.1.0` 比较工作树与该产品版本的契约。参数也接受其他标签或提交。比较前需要取得相应 Git 引用。省略参数时沿用历史冻结基线 `contract-v1.2.0`，该比较会报告此后已批准的接口退役等变化。发布说明应列出影响旧客户端的差异。
+在仓库根目录按需运行 Redocly 原生 `spec` 规则集，检查 OpenAPI 文档结构。
+
+```sh
+REDOCLY_TELEMETRY=off npm exec --yes --package=@redocly/cli@2.78.0 -- redocly lint --extends=spec docs/contracts/openapi.yaml
+```
