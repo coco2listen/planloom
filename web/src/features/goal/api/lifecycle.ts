@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { readEntityHistory } from '../../audit/api/history';
 import { ProblemError, request } from '../../../lib/http';
-import { goalStatuses, milestoneStatuses, type GoalDetail, type GoalHeader, type Milestone } from '../types/goal';
+import { type GoalDetail, type GoalHeader, type Milestone } from '../types/goal';
 import type { ArchiveAction, CompletionAction, GoalCompletionPreview, LifecycleAction, LifecycleImpact, LifecycleTarget } from '../types/lifecycle';
 
 function operationPath(target: LifecycleTarget, action: LifecycleAction | ArchiveAction | CompletionAction) {
@@ -16,16 +15,6 @@ export function useGoalLifecycle(goalId: string) {
     return (await request<GoalDetail>('/api/goals/' + encodeURIComponent(goalId))).data.data;
   }
 
-  async function reviewCurrent(target: LifecycleTarget) {
-    const detail = await currentDetail();
-    const object = target.kind === 'goal' ? detail.goal : detail.milestones.find(item => item.milestoneId === target.id);
-    if (!object) throw new Error('未找到里程碑');
-    await readEntityHistory('GOAL', goalId);
-    query.setQueryData(queryKey, detail);
-    const status = 'goalId' in object ? goalStatuses[object.status] : milestoneStatuses[object.status];
-    return '当前状态为' + status + '，版本 ' + object.version + '。原请求结果仍待核实。';
-  }
-
   async function currentVersion(target: LifecycleTarget) {
     const detail = await currentDetail();
     const object = target.kind === 'goal' ? detail.goal : detail.milestones.find(item => item.milestoneId === target.id);
@@ -37,11 +26,10 @@ export function useGoalLifecycle(goalId: string) {
     void query.invalidateQueries({ queryKey: ['goals'] });
     void query.invalidateQueries({ queryKey: ['tasks'] });
     void query.invalidateQueries({ queryKey: ['rules'] });
-    void query.invalidateQueries({ queryKey: ['pending-changes'] });
     void query.invalidateQueries({ queryKey: ['app-shell'] });
   }
 
-  async function submit<T>(path: string, json: object, options?: { headers?: HeadersInit; readOnly?: boolean }) {
+  async function submit<T>(path: string, json: object, options?: { headers?: HeadersInit }) {
     try {
       return (await request<T>(path, { method: 'POST', json, ...options })).data.data;
     } catch (failure) {
@@ -51,11 +39,11 @@ export function useGoalLifecycle(goalId: string) {
   }
 
   function preview(target: LifecycleTarget, action: LifecycleAction, baseVersion: number) {
-    return submit<LifecycleImpact>(operationPath(target, action) + '/preview', { baseVersion }, { readOnly: true });
+    return submit<LifecycleImpact>(operationPath(target, action) + '/preview', { baseVersion });
   }
 
   function previewCompletion(target: LifecycleTarget, baseVersion: number) {
-    return submit<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', { baseVersion }, { readOnly: true });
+    return submit<GoalCompletionPreview>(operationPath(target, 'COMPLETE') + '/preview', { baseVersion });
   }
 
   async function apply(target: LifecycleTarget, action: LifecycleAction | CompletionAction, baseVersion: number,
@@ -72,5 +60,5 @@ export function useGoalLifecycle(goalId: string) {
     refresh();
   }
 
-  return { currentDetail, reviewCurrent, currentVersion, preview, previewCompletion, apply };
+  return { currentDetail, currentVersion, preview, previewCompletion, apply };
 }

@@ -9,7 +9,7 @@ import { DateBar } from '../../dayplan/components/DayFrame';
 import { displayBusinessTime, displayDuration, displayRange, displayTime, formatLocal } from '../../../lib/business-time';
 import { DaySidebar } from '../../dayplan/components/DaySidebar';
 import { getDayPlan, useGetDayPlan } from '../../dayplan/api/dayplan';
-import { DayDialog, DayRecoveryNotice } from '../../dayplan/components/DayDialog';
+import { DayDialog } from '../../dayplan/components/DayDialog';
 import { useDayActivityTags, useRefreshDay } from '../../dayplan/hooks/useDay';
 import { useDayTaskReturn } from '../../dayplan/hooks/useDayTaskReturn';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
@@ -46,7 +46,7 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
   const enabledTags = (tags ?? []).filter(tag => !tag.disabledAt);
   const canCreateActivity = day.allowedActions.includes('CREATE_UNPLANNED_ACTIVITY');
   const commandsDisabled = useServiceUnavailable() || commands.pending || error != null;
-  const timerCommandsDisabled = commandsDisabled || commands.timerReadPending || commands.checkingWorkspace || !!commands.recovery;
+  const timerCommandsDisabled = commandsDisabled || commands.timerReadPending;
   const { returned, remember } = useDayTaskReturn(true, heading);
   const [selection, setSelection] = useState<ReviewSelection | undefined>(() =>
     returned?.selectedId && items.some(row => row.item.planItemId === returned.selectedId)
@@ -96,7 +96,6 @@ function DayReviewContent({ date, data, error, recheck, readAt }: {
       </> : '无正式计划'}
       controls={<>{addNote}<Link to="/day/$date" params={{ date }} className="button">返回日计划</Link></>} />} />
     <ConnectionReadStatus time={readAt} />
-    {commands.recovery && !commands.forms.length && !commands.pending && <DayRecoveryNotice recovery={commands.recovery} resume={commands.resumeRecovery} />}
     {error != null && <Feedback error={error} retry={recheck}>当前显示上次读取的数据。</Feedback>}
     <div className="review-priorities">
       <ReviewOverview data={data} />
@@ -277,7 +276,7 @@ function ReviewActivityRow({ activity, zone, running, selected, select }: {
     <div className="day-activity-actual">
       {activity.voided ? '已作废 · 不计入' : running?.ownerType === 'UNPLANNED_ACTIVITY' && running.ownerId === activity.unplannedActivityId
         ? '计时中' : activity.actualSeconds == null ? '未记录耗时' : duration(activity.actualSeconds)}
-      
+
     </div>
     {!activity.voided && activity.review?.passedAt && <small className="review-passed">第 {activity.review.round} 轮已达标</small>}
   </article>;

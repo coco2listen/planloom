@@ -1,7 +1,7 @@
 import { useListReturn } from '../../../hooks/useListReturn';
 import { useRemovedListFocus } from '../../../hooks/useRemovedListFocus';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { CircleHelp, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { ConnectionReadStatus } from '../../../components/common/ConnectionReadStatus';
 import { DesignToast, useDesignToast } from '../../../components/common/DesignFeedback';
@@ -49,7 +49,7 @@ export function GoalListPage({ search, change }: { search: GoalSearch; change: (
 
   const selectedId = selection?.selected;
   const archiveStage = selectedId ? archive.entries[selectedId]?.stage : undefined;
-  const returningWhileWriting = archiveStage === 'sending' || archiveStage === 'verifying' || archiveStage === 'refreshing';
+  const returningWhileWriting = archiveStage === 'sending';
   const showDeletion = useEffectEvent((deleted: NonNullable<typeof deletion>) => {
     setDeletedGoalId(deleted.id);
     showToast({ kind: 'success', message: '已删除目标「' + deleted.name + '」' });
@@ -178,10 +178,7 @@ function GoalCard({ item, selected, deadlineWindow, onNavigate, onFocus }: {
         )}</ul>}>
           <TaskDependencyLockIcon />
         </GoalMetric>}
-      {item.hasPendingChange && <Link className="goal-card-pending" to="/goals/$goalId" params={target} search={{ review: 'pending' }}
-        aria-label={item.name + '：待确认变更'} title="待确认变更" onClick={onNavigate}>
-        <CircleHelp size={18} aria-hidden="true" />
-      </Link>}
+
     </div>
     <GoalPriorityMetric priority={item.priority} />
     <GoalProgressMetric tasks={item.tasks} milestones={item.milestones} />

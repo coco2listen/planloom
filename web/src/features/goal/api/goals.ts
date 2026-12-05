@@ -148,9 +148,6 @@ export function useSaveGoalEdit(goalId: string) {
   const detailKey = goalDetailKey(goalId);
   const refresh = () => query.invalidateQueries({ queryKey: ['goals'] });
   async function save(target: GoalEditTarget, values: Record<string, unknown>) {
-    const proposals = target.kind === 'milestone' ? query.getQueryData<GoalDetail>(detailKey)?.pendingChanges
-      .filter(item => item.target.type === 'MILESTONE' && item.target.id === target.id
-        && item.status === 'PENDING' && !item.possiblyStale) ?? [] : [];
     let updated: GoalUpdateResult | Phase | Milestone;
     const input = (target.kind === 'goal' ? goalPatch : infoPatch).parse(values);
     const options = { method: 'PATCH', expectedStatus: 200, json: input };
@@ -184,25 +181,11 @@ export function useSaveGoalEdit(goalId: string) {
         milestones: detail.milestones.map(item => item.milestoneId === result.milestoneId && item.version <= result.version ? result : item) };
       return { ...detail, phases: detail.phases.map(item => item.phaseId === result.phaseId && item.version <= result.version ? result : item) };
     });
-    const refreshing = refresh();
+    void refresh();
     if (typeof values.name === 'string') void query.invalidateQueries({ queryKey: ['tasks'] });
     if ('goal' in updated) return { name: updated.goal.name, impact: updated.impact };
-    if (proposals.length === 0) return { name: updated.name };
+    return { name: updated.name };
+  }
 
-    await refreshing;
-    const proposalIds = new Set(proposals.map(item => item.pendingChangeId));
-    const stale = query.getQueryData<GoalDetail>(detailKey)?.pendingChanges.filter(item =>
-      proposalIds.has(item.pendingChangeId) && item.status === 'PENDING' && item.possiblyStale).length;
-    return { name: updated.name, stale };
-  }
-  async function readLatest(target: GoalEditTarget) {
-    await query.refetchQueries({ queryKey: detailKey, exact: true }, { throwOnError: true, cancelRefetch: false });
-    const detail = query.getQueryData<GoalDetail>(detailKey);
-    const current = target.kind === 'goal' ? detail?.goal
-      : target.kind === 'phase' ? detail?.phases.find(phase => phase.phaseId === target.id)
-        : detail?.milestones.find(milestone => milestone.milestoneId === target.id);
-    if (!current) throw new Error('找不到要核实的对象。');
-    return current;
-  }
-  return { save, refresh, readLatest };
+  return { save, refresh };
 }

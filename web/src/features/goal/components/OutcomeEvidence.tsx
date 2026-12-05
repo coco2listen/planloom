@@ -130,7 +130,7 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
   const [draft, setDraft] = useState(() => draftRef?.current ?? draftFrom(condition));
   const [withdrawn, setWithdrawn] = useState<OutcomeCondition>();
   const [attachments, setAttachments] = useState(Boolean(draft.base.evidence || draft.linkUrl || draft.localPath || draft.taskId));
-  const write = useOutcomeEvidenceWrite({ conditionId: condition.conditionId });
+  const write = useOutcomeEvidenceWrite();
   const main = useRef<HTMLTextAreaElement | HTMLHeadingElement>(null);
   const withdrawTrigger = useRef<HTMLButtonElement>(null);
   const editing = mode === 'record';
@@ -160,12 +160,12 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
 
   async function record(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.content.trim() || write.versionConflict) return;
+    if (!draft.content.trim()) return;
     const input = {
       baseVersion: draft.base.version, content: draft.content.trim(), linkUrl: draft.linkUrl.trim() || undefined,
       localPath: draft.localPath.trim() || undefined, taskId: draft.taskId || undefined,
     };
-    if (await write.run(() => write.api.record(condition.conditionId, input), input)) {
+    if (await write.run(() => write.api.record(condition.conditionId, input))) {
       if (draftRef) draftRef.current = undefined;
       onReturn();
       onApplied?.('已记录「' + condition.content + '」的证明');
@@ -181,18 +181,11 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
     }
   }
 
-  function resolveConflict(keepDraft: boolean) {
-    const resolved = keepDraft ? { ...draft, base: condition } : draftFrom(condition);
-    changeDraft(resolved);
-    setAttachments(Boolean(resolved.base.evidence || resolved.linkUrl || resolved.localPath || resolved.taskId));
-    write.resetError();
-  }
-
-  const blocked = write.pending || write.disconnected || write.frozen || write.readRequired;
+  const blocked = write.pending || write.disconnected;
   const error = <OutcomeEvidenceWriteFeedback write={write} />;
   const withdrawDetails = withdrawn?.evidence && <EvidenceWithdrawalDetails condition={withdrawn} evidence={withdrawn.evidence}
     phase={phase} milestone={milestone} />;
-  const withdrawButton = <Button variant="destructive" size="sm" disabled={blocked || write.versionConflict}
+  const withdrawButton = <Button variant="destructive" size="sm" disabled={blocked}
     type="button" onClick={() => void withdraw()}>{write.pending ? '正在撤回…' : '撤回证明'}</Button>;
 
   return <>
@@ -203,27 +196,16 @@ export function OutcomeEvidenceFlow({ condition, milestone, phase, draftRef, lea
     </header>
     {editing ? <form className="goal-evidence-form" aria-busy={write.pending} onSubmit={event => void record(event)}>
       <p className="font-medium">{condition.content}</p>
-      <fieldset className="min-w-0" disabled={write.pending || write.frozen}>
+      <fieldset className="min-w-0" disabled={write.pending}>
         <FieldGroup className="gap-3">
           <EvidenceFields draft={draft} attachments={attachments} onAttachments={setAttachments} onChange={changeDraft}
             descriptionRef={node => { main.current = node; }} />
         </FieldGroup>
       </fieldset>
-      {write.versionConflict ? <div className="goal-evidence-conflict" role="alert">
-        <p>这条成果证明已更新。请选择要保存的版本。</p>
-        <dl className="goal-evidence-values">
-          <dt>编辑开始时</dt><dd>{draft.base.evidence ? <EvidenceValues evidence={draft.base.evidence} /> : '无成果证明'}</dd>
-          <dt>当前证明</dt><dd>{condition.evidence ? <EvidenceValues evidence={condition.evidence} /> : '无成果证明'}</dd>
-        </dl>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => resolveConflict(false)}>采用当前证明</Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => resolveConflict(true)}>保留我的草稿</Button>
-        </div>
-      </div> : error}
+      {error}
       <footer className="goal-evidence-footer">
         <Button variant="outline" size="sm" disabled={write.pending} type="button" onClick={leave}>{phase ? '返回' : '取消'}</Button>
-        {write.observed && <Button variant="outline" size="sm" type="button" onClick={() => resolveConflict(true)}>继续编辑</Button>}
-        <Button size="sm" type="submit" disabled={blocked || write.versionConflict || !draft.content.trim()}>
+        <Button size="sm" type="submit" disabled={blocked || !draft.content.trim()}>
           {write.pending ? '正在保存…' : '保存证明'}
         </Button>
       </footer>
@@ -363,10 +345,6 @@ function EvidenceWithdrawalDetails({ condition, evidence, milestone, phase }: {
 export function OutcomeEvidenceWriteFeedback({ write }: { write: ReturnType<typeof useOutcomeEvidenceWrite> }) {
   return <>
     <Feedback error={write.failure} />
-    <Feedback error={write.recovery.error} />
-    {write.observed && <p role="status">{write.observed}</p>}
-    {write.disconnected && <Feedback>连接并核对规划空间后可继续保存。</Feedback>}
-    {write.readRequired && <Button variant="outline" size="sm" type="button" disabled={write.recovery.reading}
-      onClick={() => void write.recovery.read()}>{write.recovery.reading ? '正在读回…' : '读取最新结果'}</Button>}
+    {write.disconnected && <Feedback>连接服务后可继续保存。</Feedback>}
   </>;
 }

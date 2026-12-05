@@ -16,11 +16,11 @@ import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetail
 import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
 import { createUnplannedForm, ExecutionDetails, ScheduleActivityDetails, stopTimerAction, TimerButtons } from '../../execution/components/ExecutionDetails';
-import { DayDialog, DayRecoveryNotice, errorMessage, RangeFields, readRange, type DayFields } from '../components/DayDialog';
+import { DayDialog, errorMessage, RangeFields, readRange, type DayFields } from '../components/DayDialog';
 import { ExceptionEditor } from '../components/ExceptionEditor';
 import { BreakTimer } from '../components/BreakTimer';
 import { DateBar } from '../components/DayFrame';
-import { displayDuration, displayRange, formatLocal, matchesLocalPoint } from '../../../lib/business-time';
+import { displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
 import { dayTimelineEntries, isFixedPlanItem, isScheduleCard, OrderedDayTimeline, scheduleEntryKey, type ScheduleEntry } from '../components/OrderedDayTimeline';
 import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
@@ -167,7 +167,7 @@ export function DayPlanPage({ date }: { date: string }) {
   const inlineTimeline = useViewportAtLeast(1024);
   const [showVersions, setShowVersions] = useState(false);
   const [adjustSchedule, setAdjustSchedule] = useState<{ id: string; phase: 'open' | 'closing' | 'saved' }>();
-  const { forms, pending: commandPending, recovery, checkingWorkspace, resumeRecovery, openForm, closeForm, run, correctTimer,
+  const { forms, pending: commandPending, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
       refresh, async () => (await plan.refetch({ throwOnError: true })).data,
     );
@@ -234,8 +234,8 @@ export function DayPlanPage({ date }: { date: string }) {
   const enabledTags = (tags.data ?? []).filter((tag) => !tag.disabledAt);
   const planTags = enabledTags.filter(tag => tag.category === 'TASK' || tag.includeInPlan);
   const commandsDisabled = disconnected || commandPending || plan.isError;
-  const planCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
-  const timerCommandsDisabled = commandsDisabled || checkingWorkspace || !!recovery;
+  const planCommandsDisabled = commandsDisabled;
+  const timerCommandsDisabled = commandsDisabled;
   const selectedItem = selection?.kind === 'PLAN_ITEM'
     ? items.find((item) => item.planItemId === selection.id)
       ?? (selection.id === returnView?.itemId ? nearbyItem : undefined) ?? items[0]
@@ -329,31 +329,6 @@ export function DayPlanPage({ date }: { date: string }) {
       savedItemId = response.data.data.planItemId;
     }
 
-    async function observe(attempt: symbol) {
-      const write = writeFor(attempt);
-      const day = (await api.getDayPlan(date)).data.data;
-      const matchesRange = (row: Pick<DayPlanItemVO, 'timeRange'>) => {
-        const { start, end } = write.body.timeRange;
-        return matchesLocalPoint(row.timeRange.startAt, start, day.day.zoneId)
-          && matchesLocalPoint(row.timeRange.endAt, end, day.day.zoneId);
-      };
-      if (write.itemId !== undefined) {
-        const current = day.items.find(row => row.planItemId === write.itemId);
-        if (current && matchesRange(current)) return true;
-        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, basePlanVersion, version =>
-          version.changes.some(change => change.kind === 'MOVED' && change.planItemId === write.itemId)
-          && version.items.some(row => row.planItemId === write.itemId && matchesRange(row)));
-        if (entry) return `正式计划第 ${entry.versionNo} 版包含所填时段，当前计划已有其他变更。`;
-        const fact = current ? '当前计划项时段为 ' + displayRange(current.timeRange, day.day.zoneId) + '。' : '当前计划已无此项。';
-        return fact + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
-      }
-      const { kind, taskId, activityTagId, review } = write.body;
-      const candidates = day.items.filter(row => row.kind === kind && (kind !== 'TASK' || row.task?.taskId === taskId)
-        && row.activityTag.activityTagId === activityTagId && row.review?.reviewSequenceId === review?.reviewSequenceId
-        && row.review?.round === review?.round && matchesRange(row));
-      return candidates.length ? `当前计划有 ${candidates.length} 个相符的计划项。请核对现有安排。`
-        : '当前计划未找到相符的计划项，原请求结果待核实。';
-    }
     openForm({
       title: item ? '修改计划时段' : '新增计划项', submitLabel: item ? '保存' : '新增',
       content: item
@@ -365,7 +340,6 @@ export function DayPlanPage({ date }: { date: string }) {
           taskDetail={taskDetail} dueRounds={schedulableRounds} />,
       prepare,
       submit: (_, attempt) => send(attempt),
-      readResult: (_, attempt) => observe(attempt),
       afterSave: () => { committed = true; },
       restoreFocus: () => {
         const adjacentId = committed && item && !planItemButton(item.planItemId) ? selectAdjacent(neighbors) : undefined;
@@ -390,14 +364,6 @@ export function DayPlanPage({ date }: { date: string }) {
       title: '删除计划项', submitLabel: '确认删除', danger: true,
       content: <p>从正式计划移除「{item.title}」 · {displayRange(item.timeRange, zone)}。</p>,
       submit: () => api.deletePlanItem(item.planItemId, item.planVersion),
-      readResult: async () => {
-        const day = (await api.getDayPlan(date)).data.data;
-        if (day.items.some(row => row.planItemId === item.planItemId)) return '当前计划仍包含该计划项。';
-        const { entry, olderVersionsAvailable } = await api.findPlanVersion(date, item.planVersion, version =>
-          version.changes.some(change => change.planItemId === item.planItemId && change.kind === 'REMOVED'));
-        return entry ? true : '当前计划已无此项。原移除操作仍待核实。'
-          + (olderVersionsAvailable ? '自动核实最多检查五页正式计划历史。' : '');
-      },
       refreshAfterConflict: true,
       afterSave: () => { committed = true; },
       restoreFocus: () => {
@@ -595,7 +561,6 @@ export function DayPlanPage({ date }: { date: string }) {
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
     <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} />
-    {recovery && !forms.length && !commandPending && <DayRecoveryNotice recovery={recovery} resume={resumeRecovery} />}
     {runningTimer && runningOwnerDate && runningOwnerDate !== date && <section className="day-alert day-row" aria-label="未结束计时">
       <span>「{runningTimer.ownerName}」仍在计时 · {runningTimer.businessDate} · {timerZone ? formatLocal(runningTimer.startedAt, timerZone).replace('T', ' ') : runningTimer.startedAt}</span>
       <Link to="/day/$date" params={{ date: runningOwnerDate }} className="day-link">查看原业务日期</Link>
@@ -711,7 +676,7 @@ export function DayPlanPage({ date }: { date: string }) {
       close={saved => setAdjustSchedule(current => current?.id === adjustSchedule.id
         ? { ...current, phase: saved ? 'saved' : 'closing' } : current)}
       onClosed={() => setAdjustSchedule(current => current?.id === adjustSchedule.id && current.phase !== 'open' ? undefined : current)}
-      reload={() => refresh(false, true)} readLatest={() => refresh(true, true)} />}
+      reload={() => refresh(false, true)} />}
     {forms.map((form, index) => <DayDialog key={form.dialogId} action={form} close={() => closeForm(form.dialogId)} refresh={refresh} zone={zone}
       correctTimer={index === 0 ? correctTimer : undefined} />)}
   </main>;
