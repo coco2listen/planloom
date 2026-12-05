@@ -41,7 +41,7 @@ export function TimelineResultFields({ task, review, reviewTaskId, reviewCarrier
       <label><input type="radio" value="INCOMPLETE" {...register('executionResult', { onChange: () => setCompletion(undefined) })} />本次未完成</label>
     </fieldset>
     {requiresReview && !confirmReview && <p className="muted">本轮复习当前无法确认达标。</p>}
-    {completed && confirmReview && review && reviewTaskId && reviewCarrier &&
+    {completed && confirmReview && review && reviewCarrier &&
       <ReviewPassFields review={review} taskId={reviewTaskId} carrier={reviewCarrier} stopRunningSegmentId={stopRunningSegmentId} />}
     {completed && task && <fieldset>
       <label><input type="checkbox" disabled={!preview.data}

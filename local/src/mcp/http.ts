@@ -129,8 +129,7 @@ async function sendPlanloom<Schemas extends Readonly<Record<number, z.ZodType>>>
   }
 
   const schema = request.responses[response.status];
-  const code = response.status === 202 ? "PENDING_CHANGE_CREATED" : "SUCCESS";
-  const result = schema && z.object({ code: z.literal(code), message: z.string(), data: schema }).safeParse(payload);
+  const result = schema && z.object({ code: z.literal("SUCCESS"), message: z.string(), data: schema }).safeParse(payload);
   if (!result || !result.success) {
     throw invalidResponse(response.status);
   }

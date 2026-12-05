@@ -84,7 +84,7 @@ export const updateExecutionSegmentSchema = z.object({ baseVersion, timeRange: t
 export const versionedActionSchema = z.object({ baseVersion });
 export const createQuickFeedbackSchema = z.object({
   kind: quickFeedbackKindSchema,
-  replaces: z.object({ quickFeedbackId: snowflakeIdSchema, baseVersion }).optional(),
+  replaces: z.object({ quickFeedbackId: z.string().regex(/^\d{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$/), baseVersion }).optional(),
 });
 export const updateQuickFeedbackSchema = z.object({
   baseVersion,

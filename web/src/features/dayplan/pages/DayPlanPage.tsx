@@ -11,7 +11,6 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '../../../components/ui/dialog';
 import * as api from '../api/dayplan';
 import { createPlanItemSchema, updatePlanItemSchema } from '../api/validation';
-import { useDueReviewRounds } from '../../repetition/api/repetition';
 import { reviewRoundAnchor } from '../../repetition/components/ReviewRoundDetails';
 import type { CreatePlanItemDTO, DayPlanItemVO, FreeSlotVO, UpdatePlanItemDTO } from '../types/dayplan';
 import type { ExecutionSegmentVO, UnplannedActivityVO } from '../../execution/types/execution';
@@ -22,7 +21,6 @@ import { BreakTimer } from '../components/BreakTimer';
 import { DateBar } from '../components/DayFrame';
 import { displayDuration, displayRange, formatLocal } from '../../../lib/business-time';
 import { dayTimelineEntries, isFixedPlanItem, isScheduleCard, OrderedDayTimeline, scheduleEntryKey, type ScheduleEntry } from '../components/OrderedDayTimeline';
-import { PlanVersions } from '../components/PlanVersions';
 import { PlanItemFields } from '../components/PlanItemFields';
 import { SchedulingConflicts } from '../components/SchedulingConflicts';
 import { useDay } from '../hooks/useDay';
@@ -37,7 +35,7 @@ declare module '@tanstack/react-router' {
 }
 
 type Selection = { kind: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY' | 'SCHEDULE_ACTIVITY'; id: string };
-type DayDrawer = 'timeline' | 'details' | 'versions';
+type DayDrawer = 'timeline' | 'details';
 type PlanView = { itemId: string; scroll: number; neighborIds?: string[] };
 type PlanItemWrite = { itemId: string; body: UpdatePlanItemDTO } | { itemId?: undefined; body: CreatePlanItemDTO };
 
@@ -147,7 +145,6 @@ export function DayPlanPage({ date }: { date: string }) {
   const activityHeading = useRef<HTMLHeadingElement>(null);
   const { plan, tags, refresh } = useDay(date);
   const timerDate = plan.data?.runningTimer?.businessDate ?? date;
-  const dueRounds = useDueReviewRounds(date, plan.data?.day.allowedActions.includes('CREATE_PLAN_ITEM') === true);
   const timerOrigin = api.useGetDayPlan(timerDate, { enabled: timerDate !== date });
   const { returned: returnView, remember: rememberPlan, pending: restorePending } = useDayReturn<PlanView>(
     viewKey(date), Boolean(plan.data), (): HTMLElement | null | undefined => {
@@ -165,7 +162,6 @@ export function DayPlanPage({ date }: { date: string }) {
   const lastDrawer = useRef(drawer);
   const inlineDetails = useViewportAtLeast(720);
   const inlineTimeline = useViewportAtLeast(1024);
-  const [showVersions, setShowVersions] = useState(false);
   const [adjustSchedule, setAdjustSchedule] = useState<{ id: string; phase: 'open' | 'closing' | 'saved' }>();
   const { forms, pending: commandPending, openForm, closeForm, run, correctTimer,
     correctReminder, timerReadPending, timerReadError } = useExecutionCommands(
@@ -191,16 +187,16 @@ export function DayPlanPage({ date }: { date: string }) {
     if (inlineDetails && drawer === 'details') {
       setDetailsExpanded(true);
       showDrawer();
-    } else if ((inlineTimeline && drawer === 'timeline') || (inlineDetails && drawer === 'versions')) {
+    } else if (inlineTimeline && drawer === 'timeline') {
       showDrawer();
     }
   }, [drawer, inlineDetails, inlineTimeline]);
   useLayoutEffect(() => {
-    if (detailsExpanded && !showVersions) {
+    if (detailsExpanded) {
       const saved = inlineDetailScroll.current;
       if (saved && inlineDetailBody.current?.contains(saved.body)) saved.body.scrollTop = saved.top;
     }
-  }, [detailsExpanded, showVersions, inlineDetails]);
+  }, [detailsExpanded, inlineDetails]);
 
   function rememberDetailScroll() {
     const body = inlineDetailBody.current?.querySelector('.day-compact-body');
@@ -299,20 +295,16 @@ export function DayPlanPage({ date }: { date: string }) {
     let savedItemId: string | undefined;
     let committed = false;
     let prepared: { attempt: symbol; write: PlanItemWrite } | undefined;
-    const basePlanVersion = formalPlan.planVersion;
-    const schedulableRounds = (dueRounds.data?.items ?? []).filter(round => round.reviewSchedulable.result === 'REVIEW_SCHEDULABLE');
     function prepare(input: DayFields, attempt: symbol) {
       const timeRange = readRange(input, item?.timeRange ?? freeSlot, zone);
       if (item) {
         prepared = { attempt, write: { itemId: item.planItemId, body: updatePlanItemSchema.parse({ timeRange }) } };
         return;
       }
-      const selected = schedulableRounds.find(round => round.reviewSequenceId === input.reviewSequenceId);
-      if (input.kind === 'REVIEW' && !selected) throw new Error('请选择可排程的复习轮次');
-      const review = input.kind === 'REVIEW' && selected
-        ? { reviewSequenceId: selected.reviewSequenceId, round: selected.round } : undefined;
+      const [reviewSequenceId, round] = (input.reviewSequenceId ?? '').split(':');
+      const review = input.kind === 'REVIEW' ? { reviewSequenceId, round: Number(round) } : undefined;
       prepared = { attempt, write: { body: createPlanItemSchema.parse({
-        basePlanVersion, timeRange, activityTagId: input.activityTagId, review,
+        timeRange, activityTagId: input.activityTagId, review,
         kind: input.kind, taskId: input.kind === 'TASK' ? input.taskId : undefined,
       }) } };
     }
@@ -336,8 +328,7 @@ export function DayPlanPage({ date }: { date: string }) {
         : undefined,
       defaultValues: item ? undefined : { kind: planTags.some(tag => tag.category === 'TASK') ? 'TASK' : 'LIFE' },
       planItemContent: item ? undefined : taskDetail =>
-        <PlanItemFields freeSlot={freeSlot} tags={planTags} zone={zone} nextPlanVersion={formalPlan.versionNo + 1}
-          taskDetail={taskDetail} dueRounds={schedulableRounds} />,
+        <PlanItemFields date={date} freeSlot={freeSlot} tags={planTags} zone={zone} taskDetail={taskDetail} />,
       prepare,
       submit: (_, attempt) => send(attempt),
       afterSave: () => { committed = true; },
@@ -363,7 +354,7 @@ export function DayPlanPage({ date }: { date: string }) {
     openForm({
       title: '删除计划项', submitLabel: '确认删除', danger: true,
       content: <p>从正式计划移除「{item.title}」 · {displayRange(item.timeRange, zone)}。</p>,
-      submit: () => api.deletePlanItem(item.planItemId, item.planVersion),
+      submit: () => api.deletePlanItem(item.planItemId),
       refreshAfterConflict: true,
       afterSave: () => { committed = true; },
       restoreFocus: () => {
@@ -527,13 +518,7 @@ export function DayPlanPage({ date }: { date: string }) {
       onKeyDown={withItems ? movePlanSelection : undefined} />;
   }
 
-  const versionsExpanded = inlineDetails ? showVersions : drawer === 'versions';
   const drawerView = drawer ?? lastDrawer.current;
-
-  function renderVersions() {
-    return <PlanVersions date={date} zone={zone} close={inlineDetails ? () => setShowVersions(false) : closeDrawer}
-      select={selectItem} inDrawer={!inlineDetails} />;
-  }
 
   return <main className="day-page day-formal-page page-frame">
     <DateBar day={day} headingRef={heading} controls={<BreakTimer date={date} disabled={timerCommandsDisabled} openForm={openForm} />}
@@ -541,23 +526,19 @@ export function DayPlanPage({ date }: { date: string }) {
         schedule: canAdjustSchedule ? { disabled: commandsDisabled, onClick: () => setAdjustSchedule(current => ({
           id: current && current.phase !== 'saved' ? current.id : crypto.randomUUID(), phase: 'open',
         })) } : undefined,
-        versions: formalPlan ? { expanded: versionsExpanded, onClick: () => {
-          if (inlineDetails) {
-            if (!showVersions && detailsExpanded) rememberDetailScroll();
-            setShowVersions(value => !value);
-          } else {
-            drawerReturn.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            showDrawer('versions');
-          }
-        } } : undefined,
         review: day.relation !== 'FUTURE',
-        create: canAddPlanItem ? { disabled: planCommandsDisabled || !planTags.length, onClick: () => planEdit() } : undefined,
+        create: formalPlan ? (canAddPlanItem ? {
+          label: '新增计划项', disabled: planCommandsDisabled || !planTags.length, onClick: () => planEdit(),
+        } : undefined) : day.relation !== 'PAST' ? {
+          label: '创建正式计划', disabled: planCommandsDisabled,
+          onClick: () => run({ title: '创建正式计划', submitLabel: '创建', submit: () => api.createDayPlan(date) }),
+        } : undefined,
       }} />
     <ConnectionReadStatus time={plan.dataUpdatedAt} />
     {plan.error && <div className="day-alert" role="alert">{errorMessage(plan.error)} 当前显示上次读取的数据。
       <button type="button" onClick={() => void plan.refetch()}>重新读取</button></div>}
     {!day.scheduleConfigured && <div className="day-schedule-notice">
-      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。配置作息后，Plan Tomorrow 才能排程。</p>
+      <p className="day-alert"><TriangleAlert size={16} aria-hidden />作息未配置。</p>
       <Link to="/schedule" className="button-secondary">前往作息配置</Link>
     </div>}
     <DayNotesSection businessDate={date} future={day.relation === 'FUTURE'} />
@@ -569,8 +550,8 @@ export function DayPlanPage({ date }: { date: string }) {
         onClick={() => void correctReminder(runningTimer.segmentId)}>修正结束时刻</button>
     </section>}
     {timerReadError && <div role="status" className="day-alert">{timerReadError}</div>}
-    <div className="day-plan-grid" data-has-detail={inlineDetails && Boolean(showVersions || detail)}
-      data-details-collapsed={inlineDetails && !showVersions && Boolean(detail) && !detailsExpanded}>
+    <div className="day-plan-grid" data-has-detail={inlineDetails && Boolean(detail)}
+      data-details-collapsed={inlineDetails && Boolean(detail) && !detailsExpanded}>
       <div className="day-main">
         <section className="day-plan-list" aria-labelledby="day-plan-items-heading">
           <h2 id="day-plan-items-heading" className="sr-only" ref={planItemsHeading} tabIndex={-1}>计划项</h2>
@@ -633,24 +614,20 @@ export function DayPlanPage({ date }: { date: string }) {
           </article>)}</div>
         </section>}
       </div>
-      {inlineDetails && (showVersions || detail) && <aside className="day-sidebar day-plan-detail"
-        aria-label={showVersions ? undefined : detailTitle}>
-        {showVersions && renderVersions()}
-        {detail && <>
-          {!showVersions && <Button type="button" variant="ghost" size="icon-sm" className="day-detail-toggle"
-            aria-label={detailsExpanded ? '收起详情' : '显示详情'} title={detailsExpanded ? '收起详情' : '显示详情'}
-            aria-controls="day-plan-detail-content" aria-expanded={detailsExpanded} onClick={() => {
-              if (detailsExpanded) rememberDetailScroll();
-              setDetailsExpanded(value => !value);
-            }}>
-            {detailsExpanded ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
-          </Button>}
-          <div id="day-plan-detail-content" ref={inlineDetailBody} className="day-plan-detail-body" hidden={showVersions || !detailsExpanded}>{detail}</div>
-        </>}
+      {inlineDetails && detail && <aside className="day-sidebar day-plan-detail"
+        aria-label={detailTitle}>
+        <Button type="button" variant="ghost" size="icon-sm" className="day-detail-toggle"
+          aria-label={detailsExpanded ? '收起详情' : '显示详情'} title={detailsExpanded ? '收起详情' : '显示详情'}
+          aria-controls="day-plan-detail-content" aria-expanded={detailsExpanded} onClick={() => {
+            if (detailsExpanded) rememberDetailScroll();
+            setDetailsExpanded(value => !value);
+          }}>
+          {detailsExpanded ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
+        </Button>
+        <div id="day-plan-detail-content" ref={inlineDetailBody} className="day-plan-detail-body" hidden={!detailsExpanded}>{detail}</div>
       </aside>}
     </div>
-    {!inlineTimeline && <Dialog open={drawer === 'timeline' || (!inlineDetails && (drawer === 'versions'
-      || (drawer === 'details' && Boolean(detail) && (!restorePending.current || Boolean(returnItem)))))}
+    {!inlineTimeline && <Dialog open={drawer === 'timeline' || (!inlineDetails && drawer === 'details' && Boolean(detail) && (!restorePending.current || Boolean(returnItem)))}
       onOpenChange={open => { if (!open) closeDrawer(); }}>
       <DialogContent ref={drawerContent} className={`day-plan-drawer day-${drawerView ?? 'timeline'}-drawer`}
         overlayClassName="day-drawer-overlay" aria-describedby={undefined} showCloseButton={false}
@@ -666,8 +643,8 @@ export function DayPlanPage({ date }: { date: string }) {
           </header>
           <div className="day-drawer-scroll">{renderTimeline()}</div>
         </> : <>
-          <DialogTitle ref={drawerTitle} tabIndex={-1} className="sr-only">{drawerView === 'versions' ? '版本历史' : detailTitle}</DialogTitle>
-          {drawerView === 'versions' ? renderVersions() : detail}
+          <DialogTitle ref={drawerTitle} tabIndex={-1} className="sr-only">{detailTitle}</DialogTitle>
+          {detail}
         </>}
       </DialogContent>
     </Dialog>}

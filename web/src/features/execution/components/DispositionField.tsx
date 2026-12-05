@@ -1,7 +1,5 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import type { LastChange } from '../../../types/api';
-import { formatLocal } from '../../../lib/business-time';
 import type { DayForm } from '../../dayplan/components/DayDialog';
 import type { DispositionVO } from '../types/execution';
 
@@ -11,18 +9,8 @@ const labels: Record<DispositionVO['kind'], string> = {
 
 type Edit = { kind: DispositionVO['kind'] | ''; date: string };
 
-function sourceLabel(source: LastChange, zone: string) {
-  const [date, time] = formatLocal(source.changedAt, zone).split('T');
-  const [, month, day] = date.split('-').map(Number);
-  const channel = source.channel === 'MCP' ? (source.clientLabel ?? 'AI') + ' 经 MCP'
-    : source.channel === 'WEB' ? 'Web' : '系统';
-  return month + '月' + day + '日 ' + time + ' · ' + channel;
-}
-
-export function DispositionField({ value, source, zone, disabled, run, command }: {
+export function DispositionField({ value, disabled, run, command }: {
   value?: DispositionVO;
-  source?: LastChange;
-  zone: string;
   disabled: boolean;
   run: (action: DayForm) => void;
   command: (proposed: DispositionVO | null) => Pick<DayForm, 'prepare' | 'submit'>;
@@ -63,7 +51,6 @@ export function DispositionField({ value, source, zone, disabled, run, command }
         </label>}
         {edit && changed && <button type="button" className="day-link" disabled={disabled}
           onClick={save}>保存处置意愿</button>}
-        {source && <small className="day-feedback-hint day-disposition-source">最近修改 {sourceLabel(source, zone)}</small>}
       </div>
     </div>
   );

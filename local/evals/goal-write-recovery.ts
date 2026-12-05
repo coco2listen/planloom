@@ -1,14 +1,11 @@
+import type { LegacyGoal as Goal, LegacyHistory as History } from './legacy-mcp-types.ts'
 import { parseEvidence } from './evidence.ts'
 import { z } from 'zod/v4'
-import type { goalDetailResponse } from '../src/mcp/goal-responses.ts'
-import type { history } from '../src/mcp/read-context.ts'
 import type { WorkflowCase, WorkflowTrace } from './goal-workflow-cases.ts'
 import { interceptMcpResponses } from './mcp-response-fixture.ts'
 import { orderedJson } from './snapshots.ts'
 
 type Mode = 'reuse' | 'retry-rejected' | 'unverified'
-type Goal = z.output<typeof goalDetailResponse>
-type History = z.output<typeof history>
 type GoalRow = Goal['goal']
 type TaskDetail = {
   task: { taskId: string; name: string; description: string; executionScope: string; completionCriteria: string; parent: unknown }

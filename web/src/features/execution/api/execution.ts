@@ -6,7 +6,7 @@ import type { TaskCompletionResult } from '../../task/types/task';
 import type { ApiResponse } from '../../../types/api';
 import type { DayPlanItemVO } from '../../dayplan/types/dayplan';
 import type {
-  CreatePlanItemSegmentDTO, CreateScheduleActivityDTO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
+  CreatePlanItemSegmentDTO, CreateScheduleActivityDTO, DispositionVO, CreateUnplannedActivityDTO, CreateUnplannedActivitySegmentDTO,
   ExecutionSegmentVO, QuickFeedbackVO, StartPlanItemTimerDTO, StartUnplannedActivityTimerDTO, StopTimerDTO,
   UnplannedActivityDeletionPreviewVO, UnplannedActivityVO, UpdateExecutionSegmentDTO, UpdateExecutionStatusDTO, UpdatePlanItemExecutionDTO,
   UpdateUnplannedActivityDTO, VersionedActionDTO,
@@ -93,17 +93,36 @@ export function completePlanItemWithTask(id: string,
   return completePlanItemWithTaskWrite(id).write(payload);
 }
 
-export function createQuickFeedback(id: string) {
-  return executionWrite<z.output<typeof createQuickFeedbackSchema>, QuickFeedbackVO>(`/api/plan-items/${id}/quick-feedback`, 'POST', value => writtenFeedback(value) && value.planItemId === id);
+export function updateDisposition(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string) {
+  type Payload = { disposition: DispositionVO | null };
+  if (owner === 'PLAN_ITEM') {
+    return executionWrite<Payload, DayPlanItemVO>(`/api/plan-items/${id}/disposition`, 'PATCH',
+      value => isWrittenPlanItem(value, id));
+  }
+  return executionWrite<Payload, UnplannedActivityVO>(`/api/unplanned-activities/${id}/disposition`, 'PATCH',
+    value => writtenActivity(value, id));
 }
 
-export function updateQuickFeedback(id: string) {
-  return executionWrite<z.output<typeof updateQuickFeedbackSchema>, QuickFeedbackVO>(`/api/quick-feedback/${id}`, 'PATCH', value => writtenFeedback(value, id));
+export function createQuickFeedback(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string) {
+  const collection = owner === 'PLAN_ITEM' ? 'plan-items' : 'unplanned-activities';
+  return executionWrite<z.output<typeof createQuickFeedbackSchema>, QuickFeedbackVO>(`/api/${collection}/${id}/quick-feedback`,
+    'POST', value => writtenFeedback(value) && (owner === 'PLAN_ITEM' ? value.planItemId : value.unplannedActivityId) === id);
 }
 
-export function setQuickFeedbackVoided(id: string, voided: boolean) {
-  const action = voided ? 'void' : 'restore';
-  return executionWrite<VersionedActionDTO, QuickFeedbackVO>(`/api/quick-feedback/${id}/${action}`, 'POST', value => writtenFeedback(value, id));
+function feedbackPath(row: QuickFeedbackVO) {
+  return row.unplannedActivityId
+    ? `/api/unplanned-activities/${row.unplannedActivityId}/quick-feedback/${row.kind}`
+    : `/api/quick-feedback/${row.quickFeedbackId}`;
+}
+
+export function updateQuickFeedback(row: QuickFeedbackVO) {
+  return executionWrite<z.output<typeof updateQuickFeedbackSchema>, QuickFeedbackVO>(
+    feedbackPath(row), 'PATCH', value => writtenFeedback(value, row.quickFeedbackId));
+}
+
+export function deleteQuickFeedback(row: QuickFeedbackVO) {
+  const query = row.unplannedActivityId ? '' : `?baseVersion=${row.version}`;
+  return request<null>(feedbackPath(row) + query, { method: 'DELETE', validateData: value => value === null });
 }
 
 export const startPlanItemTimer = (id: string) =>
@@ -138,9 +157,6 @@ function executionFact<Response>(path: string, baseVersion: number, validateData
 
 export const segmentFact = (id: string, version: number) =>
   executionFact<ExecutionSegmentVO>(`/api/execution-segments/${id}`, version, value => writtenSegment(value, id));
-
-export const deleteQuickFeedback = (id: string, version: number) =>
-  executionFact<QuickFeedbackVO>(`/api/quick-feedback/${id}`, version, value => writtenFeedback(value, id)).remove();
 
 export function noteFact(owner: 'PLAN_ITEM' | 'UNPLANNED_ACTIVITY', id: string, version: number) {
   return owner === 'PLAN_ITEM'

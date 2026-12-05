@@ -1,6 +1,6 @@
 import { z } from "zod/v4";
 
-export { date, id, reference, text, timeRange, timestamp, version, webReviewPath } from "../protocol/primitives.js";
+export { date, id, reference, text, timeRange, timestamp, version } from "../protocol/primitives.js";
 
 export function uniqueStrings<T extends z.ZodType<string>>(schema: z.ZodArray<T>, message = "Values must be unique.") {
   return schema.refine(values => new Set(values).size === values.length, message)
