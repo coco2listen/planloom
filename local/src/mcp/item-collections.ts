@@ -16,10 +16,6 @@ const processingPath = (collectionId: string, itemId: string) => `${itemPath(col
 const scope = { collectionId: id, itemId: id };
 
 // 同名或同内容可以重复追加，读回的候选仅供核对。
-function appendCandidates<Input>(submitted: Input, candidates: unknown[]) {
-  return { goalReached: false, fields: { submitted, candidates } };
-}
-
 export function registerItemCollectionTools(server: McpServer) {
   registerReadTool(server, "list_item_collections", {
     description: "List collection names and IDs. With taskId, return only collections linked to that task.",
@@ -31,11 +27,6 @@ export function registerItemCollectionTools(server: McpServer) {
     description: "Create a collection and link it to the named task in the same transaction.",
     inputSchema: z.strictObject({ taskId: id, name: label }),
     request: body => ({ path, method: "POST", body, responses: { 201: itemCollection } }),
-    readBack: async (input, read) => {
-      const { taskId, name } = input;
-      const { data } = await read({ path: queryPath(path, { taskId }), responses: { 200: itemCollectionList } });
-      return appendCandidates(input, data.items.filter(item => item.name === name));
-    },
   });
 
   registerReadTool(server, "get_item_collection", {
@@ -50,11 +41,6 @@ export function registerItemCollectionTools(server: McpServer) {
     request: ({ taskId, collectionId }) => ({
       path: `/api/tasks/${taskId}/item-collections/${collectionId}`, method: "PUT", responses: { 200: z.null() },
     }),
-    readBack: async ({ taskId, collectionId }, read) => {
-      const { data } = await read({ path: queryPath(path, { taskId }), responses: { 200: itemCollectionList } });
-      const collection = data.items.find(item => BigInt(item.collectionId) === BigInt(collectionId));
-      return { goalReached: collection !== undefined, fields: { taskId, collection: collection ?? null } };
-    },
   });
 
   registerWriteTool(server, "create_collection_item", {
@@ -63,11 +49,6 @@ export function registerItemCollectionTools(server: McpServer) {
     request: ({ collectionId, ...body }) => ({
       path: `${collectionPath(collectionId)}/items`, method: "POST", body, responses: { 201: collectionItem },
     }),
-    readBack: async (input, read) => {
-      const { collectionId, title, content } = input;
-      const { data } = await read({ path: collectionPath(collectionId), responses: { 200: itemCollectionDetail } });
-      return appendCandidates(input, data.items.filter(item => item.title === title && item.content === (content ?? null)));
-    },
   });
 
   registerWriteTool(server, "update_collection_item", {
@@ -78,16 +59,6 @@ export function registerItemCollectionTools(server: McpServer) {
     request: ({ collectionId, itemId, ...body }) => ({
       path: itemPath(collectionId, itemId), method: "PATCH", body, responses: { 200: collectionItem },
     }),
-    readBack: async ({ collectionId, itemId, title, content }, read) => {
-      const { data } = await read({ path: collectionPath(collectionId), responses: { 200: itemCollectionDetail } });
-      const item = data.items.find(candidate => BigInt(candidate.itemId) === BigInt(itemId));
-      if (!item) return;
-      return {
-        goalReached: (title === undefined || title === item.title) && (content === undefined || content === item.content),
-        fields: { title: item.title, content: item.content },
-        version: item.version,
-      };
-    },
   });
 
   registerReadTool(server, "list_item_processing_records", {
@@ -104,14 +75,5 @@ export function registerItemCollectionTools(server: McpServer) {
     request: ({ collectionId, itemId, ...body }) => ({
       path: processingPath(collectionId, itemId), method: "POST", body, responses: { 201: itemProcessingRecord },
     }),
-    readBack: async (input, read) => {
-      const { collectionId, itemId, taskId, businessDate, result } = input;
-      const { data } = await read({
-        path: queryPath(processingPath(collectionId, itemId), { taskId }), responses: { 200: itemProcessingHistory },
-      });
-      const candidates = data.items.filter(record => record.businessDate === businessDate && record.result === (result ?? null));
-      const observation = appendCandidates(input, candidates);
-      return { ...observation, fields: { ...observation.fields, total: data.total, nextCursor: data.nextCursor } };
-    },
   });
 }

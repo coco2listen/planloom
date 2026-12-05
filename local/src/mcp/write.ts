@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod/v4";
-import { invalidResponse, type PlanloomRequest, requestPlanloomWrite, unverifiedWrite, type WriteReadBack } from "./http.js";
+import { invalidResponse, type PlanloomRequest, requestPlanloom } from "./http.js";
 import { webReviewPath } from "./schemas.js";
 import { registerPlanloomTool } from "./tools.js";
 
@@ -14,16 +14,15 @@ type WriteRequest = PlanloomRequest<Record<number, z.ZodType>> & {
 };
 
 export async function writePlanloom(
-  request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {}, readBack?: WriteReadBack,
+  request: WriteRequest, { outcome, appliedField }: OutcomeOptions = {},
 ) {
-  const { status, data, headers } = await requestPlanloomWrite(request, readBack);
-  const invalidOutcome = () => unverifiedWrite(invalidResponse(status));
+  const { status, data, headers } = await requestPlanloom(request);
   const operationId = headers.get("Operation-Id");
   const operation = operationId ? { operationId } : {};
   if (outcome === "wrapped") {
     if (status === 202) {
       const proposal = wrappedPending.safeParse(data);
-      if (!proposal.success) throw invalidOutcome();
+      if (!proposal.success) throw invalidResponse(status);
       return { ...data as Record<string, unknown>, webPath: proposal.data.pendingChange.webPath, ...operation };
     }
     if (appliedField) {
@@ -35,7 +34,7 @@ export async function writePlanloom(
   if (status === 202) {
     const proposal = pendingReview.safeParse(data);
     if (!proposal.success) {
-      throw invalidOutcome();
+      throw invalidResponse(status);
     }
     return { outcome: "PENDING_CHANGE", pendingChange: data, webPath: proposal.data.webPath, ...operation };
   }
@@ -49,10 +48,8 @@ export function registerWriteTool<Input extends z.ZodObject>(
     description: string;
     inputSchema: Input;
     request: (args: z.output<Input>) => WriteRequest;
-    readBack?: (args: z.output<Input>, read: Parameters<WriteReadBack>[0]) => ReturnType<WriteReadBack>;
   },
 ) {
-  const { readBack } = options;
   return registerPlanloomTool(server, name, options, false, (args, signal) =>
-    writePlanloom({ ...options.request(args), signal }, options, readBack && (read => readBack(args, read))));
+    writePlanloom({ ...options.request(args), signal }, options));
 }

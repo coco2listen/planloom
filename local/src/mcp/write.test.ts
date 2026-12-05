@@ -1,9 +1,6 @@
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { expect, test, vi } from "vitest";
 import { z } from "zod/v4";
@@ -11,7 +8,6 @@ import { requestPlanloom } from "./http.js";
 import { writePlanloom } from "./write.js";
 
 test("规则写入和待确认变化提供统一字段并保留原始字段", async () => {
-  const home = await mkdtemp(join(tmpdir(), "planloom-write-outcome-"));
   const applied = { outcome: "APPLIED", rule: { ruleId: "12" } };
   const proposal = { outcome: "PENDING_CHANGE", pendingChange: { pendingChangeId: "13", webPath: "/goals/10" } };
   const fixtures = new Map<string, { status: number; data: object }>([
@@ -34,9 +30,7 @@ test("规则写入和待确认变化提供统一字段并保留原始字段", as
     server.listen(0, "127.0.0.1");
     await listening;
     const { port } = server.address() as AddressInfo;
-    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
-    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
-    vi.stubEnv("PLANLOOM_HOME", home);
+    vi.stubEnv("SERVER_PORT", String(port));
 
     const created = await writePlanloom({
       path: "/api/rules", method: "POST", responses: { 201: z.looseObject({}) },
@@ -103,12 +97,10 @@ test("规则写入和待确认变化提供统一字段并保留原始字段", as
   } finally {
     vi.unstubAllEnvs();
     server.close();
-    await rm(home, { recursive: true, force: true });
   }
 });
 
 test("MCP 读取在发送前与等待响应期间都传播调用方取消原因", async () => {
-  const home = await mkdtemp(join(tmpdir(), "planloom-read-cancel-"));
   const controllers = [new AbortController(), new AbortController(), new AbortController()];
   const reason = new Error("调用方已经取消读取");
   const generated = new Map<string, { phase: string; controller: AbortController; reason: unknown }>();
@@ -138,9 +130,7 @@ test("MCP 读取在发送前与等待响应期间都传播调用方取消原因"
     server.listen(0, "127.0.0.1");
     await listening;
     const { port } = server.address() as AddressInfo;
-    await writeFile(join(home, "config.json"), JSON.stringify({ port }));
-    await writeFile(join(home, "mcp-token"), "fixture-token", { mode: 0o600 });
-    vi.stubEnv("PLANLOOM_HOME", home);
+    vi.stubEnv("SERVER_PORT", String(port));
 
     controllers[0]!.abort(reason);
     const read = (path: string, controller: AbortController) => requestPlanloom({
@@ -202,6 +192,19 @@ test("MCP 读取在发送前与等待响应期间都传播调用方取消原因"
     vi.unstubAllEnvs();
     server.closeAllConnections();
     server.close();
-    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("默认 MCP 后端使用回环地址的 18080 端口", async () => {
+  vi.stubEnv("SERVER_PORT", undefined);
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ code: "SUCCESS", message: "", data: { status: "UP" } }),
+  );
+  try {
+    await requestPlanloom({ path: "/api/health", responses: { 200: z.object({ status: z.literal("UP") }) } });
+    expect(String(fetch.mock.calls[0]?.[0])).toBe("http://127.0.0.1:18080/api/health");
+  } finally {
+    fetch.mockRestore();
+    vi.unstubAllEnvs();
   }
 });
