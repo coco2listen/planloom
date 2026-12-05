@@ -43,7 +43,6 @@ import lombok.RequiredArgsConstructor;
 import org.openapitools.jackson.nullable.JsonNullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -120,13 +119,13 @@ public class DecisionServiceImpl implements DecisionService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(rollbackFor = RuntimeException.class)
     public void unlinkDeletedTarget(LinkTargetType type, long id) {
         unlinkDeletedTargets(Set.of(new DeletedTarget(type, id)));
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional(rollbackFor = RuntimeException.class)
     public void unlinkDeletedTargets(Set<DeletedTarget> targets) {
         Map<LinkTargetType, List<Long>> byType = targets.stream().collect(Collectors.groupingBy(DeletedTarget::type,
             Collectors.mapping(DeletedTarget::id, Collectors.toList())));

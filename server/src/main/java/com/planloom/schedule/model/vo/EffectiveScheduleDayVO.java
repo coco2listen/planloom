@@ -10,12 +10,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/**
- * 业务日期的有效作息、来源与预算。
- *
- * @author silas
- * @since 2026-11-20
- */
 @JsonPropertyOrder({
     "budget",
     "businessDate",
@@ -24,8 +18,7 @@ import java.util.List;
     "exceptionId",
     "slots",
     "source",
-    "startAt",
-    "templateVersionId"
+    "startAt"
 })
 public record EffectiveScheduleDayVO(
     @NotNull @Valid LocalDate businessDate,
@@ -33,7 +26,6 @@ public record EffectiveScheduleDayVO(
     @NotNull @Valid OffsetDateTime endAt,
     @NotNull Boolean configured,
     @NotNull @Valid EffectiveScheduleSource source,
-    @JsonInclude(JsonInclude.Include.ALWAYS) @Pattern(regexp = "^[0-9]{1,19}$") String templateVersionId,
     @JsonInclude(JsonInclude.Include.ALWAYS) @Pattern(regexp = "^[0-9]{1,19}$") String exceptionId,
     @NotNull List<@Valid EffectiveSlotVO> slots,
     @NotNull @Valid BudgetVO budget) {
