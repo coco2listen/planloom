@@ -143,7 +143,8 @@ class ExecutionV30Test {
         send(patch("/api/quick-feedback/" + current), "{\"baseVersion\":0,\"reconsiderDate\":null}", 422);
         send(patch("/api/quick-feedback/" + current), "{\"baseVersion\":0,\"reasonableMinutes\":null}", 200);
         send(delete("/api/quick-feedback/" + current).param("baseVersion", "0"), null, 200);
-        assertThat(db.queryForList("SELECT time_short, time_long, not_now, reasonable_minutes FROM plan_item WHERE id=130"))
+        assertThat(
+            db.queryForList("SELECT time_short, time_long, not_now, reasonable_minutes FROM plan_item WHERE id=130"))
             .singleElement().satisfies(row -> {
                 assertThat(row.get("time_short")).isEqualTo(0);
                 assertThat(row.get("time_long")).isEqualTo(0);
@@ -170,7 +171,8 @@ class ExecutionV30Test {
             send(post("/api/unplanned-activities/141/execution-segments"), range("10:29", "10:31"), 409);
         assertConflict(overlappingCreate, initialId);
         assertThat(overlappingCreate.path("segmentConflicts")).hasSize(2);
-        JsonNode overlappingEdit = send(patch(SEGMENTS + initialId), range("10:00", "10:31", "\"baseVersion\":0,"), 409);
+        JsonNode overlappingEdit =
+            send(patch(SEGMENTS + initialId), range("10:00", "10:31", "\"baseVersion\":0,"), 409);
         assertThat(overlappingEdit.path("code").asString()).isEqualTo("SEGMENT_OVERLAP");
         send(post(ACTIVITY + "/void"), ZERO, 200);
         JsonNode replacement = send(post("/api/unplanned-activities/141/execution-segments"),

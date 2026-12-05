@@ -219,7 +219,8 @@ public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
                 LocalDate.parse(activity.getBusinessDate()), activity.getName(), null, null, null,
                 activity.getEstimatedProgress(), activity.getExecutionPosition(), activity.getIssue(),
                 activity.getNote(), activity.getReviewRound(), confirmations.activities().get(activity.getId()),
-                activity.getDispositionKind(), activity.getNotBeforeDate(), QuickFeedbackConverter.fromActivity(activity)));
+                activity.getDispositionKind(), activity.getNotBeforeDate(),
+                QuickFeedbackConverter.fromActivity(activity)));
         }
         return entries;
     }
@@ -252,12 +253,13 @@ public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
                 }
             }
         }
-        return visible.stream().map(row ->
-            new RecentExecutionRow(row.owner().kind(), row.owner().id(), row.date(), row.name(),
+        return visible.stream()
+            .map(row -> new RecentExecutionRow(row.owner().kind(), row.owner().id(), row.date(), row.name(),
                 zones.get(row.date().toString()), row.startAt(), row.endAt(), row.status(),
                 durations.get(row.owner()), row.progress(), row.position(), row.issue(), row.note(),
                 false, row.round(), row.reviewPassConfirmedAt(), row.disposition(), row.notBeforeDate(),
-                dayTotals.get(row.date()), segments.getOrDefault(row.owner(), List.of()), row.feedback())).toList();
+                dayTotals.get(row.date()), segments.getOrDefault(row.owner(), List.of()), row.feedback()))
+            .toList();
     }
 
     private record FactPosition(LocalDate date, SegmentOwnerType kind, long id) {
@@ -272,7 +274,8 @@ public class TaskExecutionReadServiceImpl implements TaskExecutionReadService {
 
     private record Entry(Owner owner, LocalDate date, String name, Long startAt, Long endAt, ExecutionStatus status,
         Integer progress, String position, String issue, String note, Integer round,
-        Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate, List<QuickFeedbackVO> feedback) {
+        Long reviewPassConfirmedAt, DispositionKind disposition, LocalDate notBeforeDate,
+        List<QuickFeedbackVO> feedback) {
         FactPosition factPosition() {
             return new FactPosition(date, owner.kind(), owner.id());
         }

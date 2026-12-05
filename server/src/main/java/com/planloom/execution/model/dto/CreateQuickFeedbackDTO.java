@@ -26,7 +26,8 @@ public record CreateQuickFeedbackDTO(@NotNull QuickFeedbackKind kind, @Min(1) In
      * @author silas
      * @since 2026-11-20
      */
-    public record QuickFeedbackReplacementDTO(@NotNull @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") String quickFeedbackId,
+    public record QuickFeedbackReplacementDTO(
+        @NotNull @Pattern(regexp = "^[0-9]{1,19}-(TIME_SHORT|TIME_LONG|NOT_NOW)$") String quickFeedbackId,
         @NotNull @Min(0) Long baseVersion) {
     }
 }
