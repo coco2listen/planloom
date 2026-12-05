@@ -68,7 +68,6 @@ server/
     └── resources/
         ├── application.yml
         ├── application-local.yml
-        ├── application-prod.yml
         ├── mapper/
         └── db/migration/
 ```
