@@ -4,25 +4,8 @@
   <select id="referencedDates" resultType="string">
     SELECT DISTINCT e.business_date
     FROM schedule_exception e
-    JOIN schedule_exception_slot s ON s.schedule_exception_id = e.id AND s.exception_version = e.version
-    WHERE e.deleted = 0 AND s.activity_tag_id = #{id} AND e.business_date >= #{today}
+    JOIN schedule_exception_slot s ON s.schedule_exception_id = e.id
+    WHERE s.activity_tag_id = #{id} AND e.business_date >= #{today}
     ORDER BY e.business_date
-  </select>
-  <select id="hasEffectiveRevision" resultType="boolean">
-    WITH timeline AS (
-      SELECT * FROM schedule_exception_revision
-      WHERE schedule_exception_id IN (SELECT id FROM schedule_exception WHERE business_date = #{date})
-    )
-    SELECT EXISTS (
-      SELECT 1
-      FROM timeline r
-      WHERE r.deleted = 0
-        AND r.effective_at &lt; #{dayEnd}
-        AND NOT EXISTS (
-          SELECT 1 FROM timeline newer
-          WHERE newer.id &gt; r.id
-            AND newer.effective_at &lt;= MAX(#{dayStart}, r.effective_at)
-        )
-    )
   </select>
 </mapper>
