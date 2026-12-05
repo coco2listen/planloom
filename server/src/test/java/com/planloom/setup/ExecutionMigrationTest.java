@@ -86,7 +86,7 @@ class ExecutionMigrationTest {
                 VALUES (1, 1, 0, 1)
                 """);
         }
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         try (Connection connection = source.getConnection(); Statement sql = connection.createStatement()) {
             List<String> observed = new ArrayList<>();
             observed.add("已有时段: " + rows(sql, """
@@ -141,7 +141,7 @@ class ExecutionMigrationTest {
         }
 
         String before = exceptionRevisionObservations(source);
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         String after = exceptionRevisionObservations(source);
         assertThat(before + "\n" + after).isEqualTo("""
             决策数: 32, 差异: [1/0 删除, 1/0 改号, 1/2 新增, 1/2 改归属, 1/3 新增, 1/3 改归属, \
@@ -276,7 +276,7 @@ class ExecutionMigrationTest {
         Flyway.configure().dataSource(source).target("13").load().migrate();
         seed(source);
         List<String> before = overlapObservations(source);
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         List<String> after = overlapObservations(source);
         List<String> differences = new ArrayList<>();
         for (int i = 0; i < before.size(); i++) {
@@ -350,7 +350,7 @@ class ExecutionMigrationTest {
                 "UPDATE unplanned_activity SET schedule_start_at = 150, schedule_end_at = 180 WHERE id = 4");
             sql.executeUpdate("INSERT INTO execution_deadline_notice (carrier_key) VALUES ('schedule-4')");
         }
-        Flyway.configure().dataSource(source).load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         Configuration configuration =
             new Configuration(new Environment("deadline", new JdbcTransactionFactory(), source));
         configuration.setMapUnderscoreToCamelCase(true);
