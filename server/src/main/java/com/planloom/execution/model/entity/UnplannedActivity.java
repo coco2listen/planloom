@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.planloom.execution.model.enums.DispositionKind;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -28,6 +30,7 @@ public class UnplannedActivity {
     private Long scheduleEndAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long taskId;
+    @TableField(exist = false)
     private Boolean isReview;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long reviewSequenceId;
@@ -41,11 +44,14 @@ public class UnplannedActivity {
     private String issue;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String note;
-    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    @TableField(exist = false)
     private Long noteVoidedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long voidedAt;
+    @TableField(exist = false)
     private Long version;
+    private DispositionKind dispositionKind;
+    private LocalDate notBeforeDate;
     private Long createdAt;
     private Long updatedAt;
 }

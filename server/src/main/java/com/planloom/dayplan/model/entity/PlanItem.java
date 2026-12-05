@@ -4,26 +4,48 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
-import lombok.AllArgsConstructor;
+import com.planloom.dayplan.model.enums.PlanItemKind;
+import com.planloom.dayplan.model.enums.PlanWorkIntent;
+import com.planloom.execution.model.enums.DispositionKind;
+import com.planloom.execution.model.enums.ExecutionStatus;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * 记录计划项跨正式计划版本使用的稳定标识。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Getter
 @Setter
 @NoArgsConstructor
-@AllArgsConstructor
 public class PlanItem {
     @TableId(type = IdType.INPUT)
     private Long id;
     private String businessDate;
+    private PlanItemKind kind;
+    private Long taskId;
+    private String taskName;
+    private Long reviewSequenceId;
+    private Integer reviewRound;
+    private Long activityTagId;
+    private Long startAt;
+    private Long endAt;
+    private String lifeTitle;
+    private String aiReason;
+    private PlanWorkIntent workIntent;
+    private ExecutionStatus status;
+    private Integer estimatedProgress;
+    private String executionPosition;
+    private String issue;
+    private String note;
+    private DispositionKind dispositionKind;
+    private LocalDate notBeforeDate;
+    private Boolean timeShort;
+    private Boolean timeLong;
+    private Integer reasonableMinutes;
+    private Boolean notNow;
+    private LocalDate reconsiderDate;
+    private Boolean noticeUsed;
     private Long createdAt;
+    private Long updatedAt;
     @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private boolean timeRangeLocked;
 }

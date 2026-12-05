@@ -6,6 +6,7 @@ import com.planloom.common.exception.ProblemCode;
 import com.planloom.dayplan.service.DayPlanItemLookupService;
 import com.planloom.repetition.mapper.ReviewPassMapper;
 import com.planloom.repetition.mapper.ReviewSequenceMapper;
+import com.planloom.repetition.mapper.ReviewSequenceMapper.ReviewSequenceFacts;
 import com.planloom.repetition.model.converter.ReviewSequenceConverter;
 import com.planloom.repetition.model.entity.ReviewPass;
 import com.planloom.repetition.model.entity.ReviewSequence;
@@ -26,6 +27,7 @@ import com.planloom.settings.service.BusinessDayService;
 import com.planloom.task.service.TaskQueryService;
 import com.planloom.task.service.TaskQueryService.ReviewTaskFacts;
 import com.planloom.task.model.vo.TaskDetailVO.SchedulabilityVO;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -160,42 +162,52 @@ public class ReviewRoundQueryServiceImpl implements ReviewRoundQueryService {
     }
 
     @Override
+    public ReviewSequenceFacts reference(long sequenceId) {
+        return sequences.references(Set.of(sequenceId).toString()).stream().findFirst().orElse(null);
+    }
+
+    @Override
     public Map<ReviewRoundKey, RoundDetails> rounds(Set<ReviewRoundKey> keys, LocalDate date) {
         if (keys.isEmpty()) {
             return Map.of();
         }
         Set<Long> ids = keys.stream().map(ReviewRoundKey::sequenceId).collect(Collectors.toSet());
-        List<ReviewSequence> records = sequences.selectList(Wrappers.<ReviewSequence>query()
-            .apply("id IN (SELECT value FROM json_each({0}))", ids.toString()));
-        Map<Long, List<ReviewPass>> facts = passHistory(ids);
-        Set<Long> taskIds = records.stream().map(ReviewSequence::taskId).collect(Collectors.toSet());
-        Map<Long, ReviewTaskFacts> taskFacts = tasks.reviewFacts(taskIds);
-        Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual = investments.investments(ids);
+        Map<Long, List<ReviewPass>> facts = passes.taskSequencePasses(ids.toString()).stream()
+            .collect(Collectors.groupingBy(ReviewPass::getReviewSequenceId));
         Map<ReviewRoundKey, List<RoundPlanItemVO>> sameDay = planItems.reviewRoundItems(date, ids);
+        Map<ReviewRoundKey, List<ReviewInvestmentVO>> actual = investments.investments(ids);
         Map<ReviewRoundKey, RoundDetails> result = HashMap.newHashMap(keys.size());
-        for (ReviewSequence sequence : records) {
-            ReviewTaskFacts task = taskFacts.get(sequence.taskId());
-            List<ReviewPass> history = facts.getOrDefault(sequence.id(), List.of());
-            List<ReviewPass> active = history.stream().filter(pass -> pass.getRevokedAt() == null).toList();
-            for (ReviewRoundStateVO state : ReviewSequenceConverter.rounds(sequence, date, active)) {
-                ReviewRoundKey key = new ReviewRoundKey(sequence.id(), state.round());
-                if (!keys.contains(key)) {
-                    continue;
+        for (ReviewSequenceFacts sequence : sequences.references(ids.toString())) {
+            List<Integer> intervals = sequence.intervalDays();
+            Map<Integer, ReviewPass> passed = facts.getOrDefault(sequence.id(), List.of()).stream()
+                .collect(Collectors.toMap(ReviewPass::getRoundNo, pass -> pass));
+            for (ReviewRoundKey key : keys) {
+                if (key.sequenceId() == sequence.id() && key.round() <= intervals.size()) {
+                    result.put(key,
+                        round(sequence, key, intervals.get(key.round() - 1), passed,
+                            sameDay.getOrDefault(key, List.of()),
+                            actual.getOrDefault(key, List.of())));
                 }
-                LocalDate due = state.dueDate() == null ? historicalDueDate(state, history) : state.dueDate();
-                if (due == null) {
-                    continue;
-                }
-                ReviewRoundVO view = new ReviewRoundVO(Long.toString(sequence.id()), state.round(), due,
-                    task.task().name(), sequence.learningTopic(), Objects.toString(scope(sequence, task), ""),
-                    Objects.toString(completionCriteria(sequence, task), ""), state.passConfirmedAt(),
-                    sameDay.getOrDefault(key, List.of()), actual.getOrDefault(key, List.of()));
-                boolean activeCurrent = sequence.status() == ReviewSequenceStatus.ACTIVE && !task.task().deleted()
-                    && state.dueDate() != null && state.passBusinessDate() == null;
-                result.put(key, new RoundDetails(view, activeCurrent));
             }
         }
         return result;
+    }
+
+    private static RoundDetails round(ReviewSequenceFacts sequence, ReviewRoundKey key, int interval,
+        Map<Integer, ReviewPass> passed, List<RoundPlanItemVO> sameDay, List<ReviewInvestmentVO> actual) {
+        ReviewPass previous = passed.get(key.round() - 1);
+        LocalDate base = key.round() == 1 ? sequence.baseDate()
+            : previous == null ? null : previous.effectiveCompletionDate();
+        LocalDate due = base == null ? null : base.plusDays(interval);
+        ReviewPass pass = passed.get(key.round());
+        boolean activeCurrent = sequence.status() == ReviewSequenceStatus.ACTIVE && due != null && pass == null;
+        ReviewRoundVO view = new ReviewRoundVO(Long.toString(sequence.id()), key.round(), due,
+            sequence.taskName(), sequence.topic(), Objects.toString(
+                sequence.content() == null ? sequence.scope() : sequence.content(), ""),
+            Objects.toString(sequence.topic() == null ? sequence.completionCriteria() : null, ""),
+            pass == null ? null : Instant.ofEpochMilli(pass.getConfirmedAt()),
+            sameDay, actual);
+        return new RoundDetails(view, activeCurrent);
     }
 
     @Override

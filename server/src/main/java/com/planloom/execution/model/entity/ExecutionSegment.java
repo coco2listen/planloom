@@ -30,6 +30,7 @@ public class ExecutionSegment {
     private Long voidedAt;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String voidSource;
+    @TableField(exist = false)
     private Long version;
     private Long createdAt;
     private Long updatedAt;

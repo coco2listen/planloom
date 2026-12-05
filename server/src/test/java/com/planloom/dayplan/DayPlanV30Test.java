@@ -1,0 +1,215 @@
+package com.planloom.dayplan;
+
+import com.planloom.IsolatedWorkspace;
+import com.planloom.config.FileClockTestConfig;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+@SpringBootTest
+@Import(FileClockTestConfig.class)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+class DayPlanV30Test {
+    private static final String TODAY = "2026-11-19";
+
+    @TempDir
+    static Path root;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    JsonMapper json;
+    @Autowired
+    JdbcTemplate db;
+
+    @DynamicPropertySource
+    static void isolate(DynamicPropertyRegistry properties) throws Exception {
+        Path home = Files.createTempDirectory(root, "app");
+        Files.writeString(home.resolve("test-clock.json"),
+            """
+                {"mode":"FIXED","instant":"2026-11-19T22:00:00Z"}
+                """);
+        IsolatedWorkspace.configure(properties, home);
+    }
+
+    @Test
+    void publishesAtomicallyAndWarnsAboutConflictsInBothDirections() throws Exception {
+        db.update("UPDATE activity_tag SET include_in_plan=1 WHERE builtin_code='MEAL'");
+        db.update("""
+            INSERT INTO schedule_template_slot (start_time,end_time,activity_tag_id,fixed_occupied)
+            SELECT '11:00','11:30',id,1 FROM activity_tag WHERE builtin_code='SLEEP'
+            """);
+        db.update("""
+            INSERT INTO schedule_template_slot (start_time,end_time,activity_tag_id,fixed_occupied)
+            SELECT '11:30','12:00',id,0 FROM activity_tag WHERE builtin_code='FREE'
+            """);
+        String future = "2026-12-05";
+        String next = "2026-12-06";
+        String start = future + "T23:45";
+        String end = next + "T12:00";
+        String life = life(start, end);
+        send(post(day(future) + "/plan"), "{\"items\":[" + life + ","
+            + life(next + "T12:00", next + "T13:00") + "]}", 422);
+        assertThat(send(get(day(future)), null, 200).hasNonNull("formalPlan")).isFalse();
+        assertThat(count("SELECT count(*) FROM plan_item")).isZero();
+        send(post(day(future) + "/plan"), "{\"items\":[" + life + "]}", 201);
+        send(post(day(future) + "/plan"), "{\"items\":[]}", 409);
+        send(post(day(next) + "/plan"), "{\"items\":[]}", 201);
+        JsonNode later = send(post(day(next) + "/plan-items"),
+            life(next + "T11:00", next + "T12:15"), 201);
+        String id = later.path("planItemId").asString();
+        assertThat(conflicts(later)).contains("TIME_OVERLAP", "FIXED_OCCUPATION", "SLEEP_OR_FREE_TIME");
+        JsonNode earlier = send(get(day(future)), null, 200).path("items").get(0);
+        assertThat(conflicts(earlier)).contains("TIME_OVERLAP");
+        String path = item(id);
+        JsonNode replaced = send(patch(path), "{\"timeRange\":" + range(next + "T12:00", next + "T12:30") + "}", 200);
+        assertThat(conflicts(replaced)).doesNotContain("TIME_OVERLAP");
+        assertThat(send(get(day(future)), null, 200).path("items").get(0).path("timeRange"))
+            .isEqualTo(earlier.path("timeRange"));
+        assertThat(send(delete(path), null, 200).path("itemCount").asInt()).isZero();
+        assertThat(send(get(day(next)), null, 200).path("formalPlan").path("publishedAt").isString()).isTrue();
+        send(post(day(TODAY) + "/plan"), "{\"items\":[]}", 201);
+        send(post(day("2026-11-18") + "/plan"), "{\"items\":[]}", 409);
+    }
+
+    @Test
+    void validatesReferencesAndStrongDependenciesWithoutBlockingTaskStateOrEarlyReview() throws Exception {
+        db.update("INSERT INTO task (id,name,status,created_at,updated_at) VALUES (1,'暂停任务','PAUSED',0,0)");
+        db.update("INSERT INTO task (id,name,status,created_at,updated_at) VALUES (2,'已取消任务','CANCELLED',0,0)");
+        db.update("INSERT INTO task_dependency (task_id,depends_on_task_id,created_at) VALUES (1,2,0)");
+        db.update("""
+            INSERT INTO review_sequence (id,task_id,base_business_date,interval_days,created_at,updated_at)
+            VALUES (1,1,'2026-11-19','[3,5,7,14,30]',0,0)
+            """);
+        String path = day(TODAY);
+        send(post(path + "/plan"), "{\"items\":[]}", 201);
+        String regular = task("TASK", "1", "");
+        assertThat(send(post(path + "/plan-items"), regular, 422).path("code").asString())
+            .isEqualTo("SCHEDULING_CONFLICTS");
+        String bridge = "{\"kind\":\"ADD\",\"item\":" + regular + "}";
+        assertThat(send(post(path + "/plan-item-changes"), bridge, 422).path("code").asString())
+            .isEqualTo("SCHEDULING_CONFLICTS");
+        send(post(path + "/plan-items"), task("TASK", "2", ""), 201);
+        db.update("UPDATE task SET status='COMPLETED',completed_business_date=? WHERE id=2", TODAY);
+        send(post(path + "/plan-items"), task("TASK", "2", ""), 201);
+        JsonNode item = send(post(path + "/plan-item-changes"), bridge, 200).path("item");
+        assertThat(item.path("title").asString()).isEqualTo("暂停任务");
+        String review = ",\"review\":{\"reviewSequenceId\":\"1\",\"round\":1}";
+        JsonNode early = send(post(path + "/plan-items"), task("REVIEW", "1", review), 201);
+        assertThat(early.path("review").path("dueDate").asString()).isEqualTo("2026-11-22");
+        send(post(path + "/plan-items"), task("REVIEW", "2", review), 422);
+        send(post(path + "/plan-items"), task("TASK", "123", ""), 422);
+        db.update("UPDATE plan_item SET task_name='历史任务',task_id=NULL WHERE id=?", item.path("planItemId").asString());
+        assertThat(send(get(path), null, 200).path("items").valueStream()
+            .map(row -> row.path("title").asString()).toList()).contains("历史任务");
+    }
+
+    @Test
+    void protectsLockedTimesAndEffectiveFactsWhileDeletingVoidedOnlyRows() throws Exception {
+        db.update("UPDATE activity_tag SET include_in_plan=1 WHERE builtin_code='MEAL'");
+        String day = day(TODAY);
+        String range = range(TODAY + "T18:00", TODAY + "T19:00");
+        String life = life(TODAY + "T18:00", TODAY + "T19:00");
+        JsonNode saved = send(post(day + "/plan"), "{\"items\":[" + life + "]}", 201).path("items").get(0);
+        String id = saved.path("planItemId").asString();
+        db.update("""
+            INSERT INTO execution_segment (id,plan_item_id,business_date,started_at,ended_at,created_at,updated_at)
+            SELECT 1,id,business_date,start_at,start_at+1000,0,0 FROM plan_item WHERE id=?
+            """, id);
+        String path = item(id);
+        send(patch(path), "{\"timeRange\":" + range + "}", 200);
+        assertThat(send(patch(path), "{\"timeRange\":" + range(TODAY + "T19:00", TODAY + "T20:00") + "}", 409)
+            .path("code").asString()).isEqualTo("PLAN_ITEM_TIME_RANGE_LOCKED");
+        send(delete(path), null, 409);
+        db.update("UPDATE execution_segment SET voided_at=1,void_source='SELF' WHERE id=1");
+        db.update("UPDATE plan_item SET estimated_progress=0 WHERE id=?", id);
+        send(delete(path), null, 409);
+        db.update("UPDATE plan_item SET estimated_progress=NULL WHERE id=?", id);
+        db.update("""
+            INSERT INTO review_sequence (id,task_name,base_business_date,interval_days,created_at,updated_at)
+            VALUES (3,'历史',?,'[1,3,7,14,30]',0,0)
+            """, TODAY);
+        db.update("""
+            INSERT INTO review_pass (id,sequence_id,round_no,plan_item_id,actual_completion_business_date,
+              batch_id,confirmed_at)
+            VALUES (1,3,1,?,?,1,0)
+            """, id, TODAY);
+        send(delete(path), null, 409);
+        db.update("DELETE FROM review_pass WHERE id=1");
+        send(delete(path), null, 200);
+        assertThat(count("SELECT count(*) FROM execution_segment")).isZero();
+        assertThat(count("SELECT count(*) FROM plan_item")).isZero();
+    }
+
+    private long count(String sql) {
+        return db.queryForObject(sql, Long.class);
+    }
+
+    private static String day(String date) {
+        return "/api/days/" + date;
+    }
+
+    private static String item(String id) {
+        return "/api/plan-items/" + id;
+    }
+
+    private String life(String start, String end) {
+        return "{\"kind\":\"LIFE\",\"activityTagId\":\"" + tag("MEAL") + "\",\"timeRange\":" + range(start, end) + "}";
+    }
+
+    private String task(String kind, String id, String review) {
+        return "{\"kind\":\"" + kind + "\",\"taskId\":\"" + id + "\",\"activityTagId\":\"" + tag("STUDY")
+            + "\",\"timeRange\":" + range(TODAY + "T18:00", TODAY + "T19:00") + review + "}";
+    }
+
+    private String tag(String code) {
+        return db.queryForObject("SELECT id FROM activity_tag WHERE builtin_code=?", String.class, code);
+    }
+
+    private static String range(String start, String end) {
+        return """
+            {"start":{"local":"%s"},"end":{"local":"%s"}}
+            """.formatted(start, end);
+    }
+
+    private static List<String> conflicts(JsonNode item) {
+        return item.path("schedulingConflicts").valueStream().map(row -> row.path("type").asString()).toList();
+    }
+
+    private JsonNode send(MockHttpServletRequestBuilder request, String body, int status) throws Exception {
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        var response = mvc.perform(request.header("Host", "localhost").header("X-Planloom-Request", "1")
+            .header("Origin", "http://localhost").with(servlet -> {
+                servlet.setServletPath(servlet.getRequestURI());
+                return servlet;
+            })).andReturn().getResponse();
+        String responseBody = response.getContentAsString();
+        assertThat(response.getStatus()).as(responseBody).isEqualTo(status);
+        JsonNode root = json.readTree(responseBody);
+        return status < 400 ? root.path("data") : root;
+    }
+}

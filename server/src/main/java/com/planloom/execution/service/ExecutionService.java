@@ -73,6 +73,8 @@ public interface ExecutionService {
      */
     public List<ExecutionFact> facts(long planItemId);
 
+    public void deleteVoidedPlanSegments(long planItemId);
+
     /**
      * 读取指定业务日期的计划外活动及其操作提示。
      *

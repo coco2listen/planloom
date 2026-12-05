@@ -1,10 +1,10 @@
 package com.planloom.dayplan.model.vo;
 
-import jakarta.validation.constraints.Min;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+import java.util.List;
 
 public record CreateDayPlanVO(
-    @NotNull @Pattern(regexp = "^[0-9]{1,19}$") String planId,
-    @NotNull @Min(1) Integer versionNo) {
+    @NotNull @Valid FormalPlanSummaryVO formalPlan,
+    @NotNull List<@Valid DayPlanItemVO> items) {
 }

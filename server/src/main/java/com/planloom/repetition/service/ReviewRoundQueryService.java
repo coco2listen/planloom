@@ -1,5 +1,6 @@
 package com.planloom.repetition.service;
 
+import com.planloom.repetition.mapper.ReviewSequenceMapper.ReviewSequenceFacts;
 import com.planloom.repetition.model.vo.DueReviewRoundListVO;
 import com.planloom.repetition.model.vo.ReviewPlacementVO;
 import com.planloom.repetition.model.vo.ReviewRefVO;
@@ -52,6 +53,8 @@ public interface ReviewRoundQueryService {
      * @param date 承载记录所属业务日期
      * @return 按键索引的轮次详情
      */
+    public ReviewSequenceFacts reference(long sequenceId);
+
     public Map<ReviewRoundKey, RoundDetails> rounds(Set<ReviewRoundKey> keys, LocalDate date);
 
     /**
