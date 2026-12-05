@@ -13,7 +13,6 @@ export const timeRangeSchema = z.object({
   end: localDateTimeSchema,
 });
 
-const version = z.int().min(0);
 const newPlanItem = {
   kind: planItemKindSchema,
   taskId: snowflakeIdSchema.optional(),
@@ -23,7 +22,6 @@ const newPlanItem = {
 };
 
 export const createPlanItemSchema = z.object({
-  basePlanVersion: version,
   ...newPlanItem,
 });
 

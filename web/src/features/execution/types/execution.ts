@@ -1,5 +1,4 @@
 import type { z } from 'zod';
-import type { LastChange } from '../../../types/api';
 import type { TimeRange } from '../../../types/business-time';
 import type { TaskPredecessor } from '../../task/types/task';
 import type { ReviewRoundVO, TaskRefVO } from '../../dayplan/types/dayplan';
@@ -64,7 +63,6 @@ interface ExecutionDetailsVO {
   issue: string | null;
   note?: { text: string; voided: boolean };
   disposition?: DispositionVO;
-  dispositionChange?: LastChange;
   segments: ExecutionSegmentVO[];
   actualSeconds: number | null;
   timerPaused?: boolean;
@@ -74,7 +72,8 @@ export type QuickFeedbackKind = 'TIME_SHORT' | 'TIME_LONG' | 'NOT_NOW';
 
 export interface QuickFeedbackVO {
   quickFeedbackId: string;
-  planItemId: string;
+  planItemId?: string;
+  unplannedActivityId?: string;
   version: number;
   kind: QuickFeedbackKind;
   reasonableMinutes: number | null;
@@ -92,6 +91,7 @@ type UnplannedActivityAction = 'EDIT' | 'EDIT_DISPOSITION' | 'START_TIMER' | 'ST
 
 export interface UnplannedActivityVO extends ExecutionDetailsVO {
   executionResult?: 'COMPLETED' | 'INCOMPLETE';
+  quickFeedback: QuickFeedbackVO[];
   unplannedActivityId: string;
   businessDate: string;
   name: string;
