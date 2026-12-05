@@ -1,7 +1,0 @@
-{
-  "approvals": [{ "server": "planloom", "tool": "create_goal", "accepted": false }],
-  "approvalPayloads": [{ "tool": "create_goal", "input": { "name": "审批测试目标" } }],
-  "healthRead": true,
-  "goals": 0,
-  "tasks": 0
-}

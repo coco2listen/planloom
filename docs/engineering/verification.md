@@ -13,7 +13,6 @@ Planloom 现阶段直接通过源码运行，正式运行环境固定使用 `~/P
 首次准备：
 
 ```bash
-swift scripts/verify-visual-font.swift --download
 bash scripts/verify.sh --preflight
 npm ci --engine-strict
 npm exec -w web -- playwright install chromium
@@ -25,18 +24,31 @@ npm exec -w web -- playwright install chromium
 npm run verify
 ```
 
-预检打印实际的 Node、npm、JDK 和 Maven 版本与路径，并检查视觉基线使用的 PingFang SC。Node 补丁版本以根 `package.json` 的 `engines` 为准。需要指定 JDK 时使用 `PLANLOOM_VERIFY_JAVA_HOME`。 [验证脚本](../../scripts/verify.sh)
+预检打印实际的 Node、npm、JDK 和 Maven 版本与路径。Node 补丁版本以根 `package.json` 的 `engines` 为准。需要指定 JDK 时使用 `PLANLOOM_VERIFY_JAVA_HOME`。 [验证脚本](../../scripts/verify.sh)
 
 仓库不运行 GitHub Actions，也没有远端检查。不要求每个变更都运行完整套件；按实际变更范围选择下列检查，大范围改造或合并前再运行完整验证。
 
 | 变更范围 | 检查 |
 | --- | --- |
-| 后端 | `source scripts/toolchain.sh`、`planloom_prepare_toolchain`，再运行 `"$PLANLOOM_MAVEN" -f server/pom.xml test` |
-| 后端静态检查（Spotless + p3c） | `source scripts/toolchain.sh`、`planloom_prepare_toolchain`，再运行 `"$PLANLOOM_MAVEN" -f server/pom.xml spotless:check pmd:check` |
-| Web 单元测试 | `npm test -w web` |
-| Web 浏览器用例 | `npm run test:e2e -w web -- <spec> --update-snapshots=none` |
-| 本地 MCP | `npm run build -w local`，再运行 `npm exec -w local -- vitest run <test>` |
+| 后端测试与静态检查 | `npm run verify -- server` |
+| Web 构建、类型检查和单元测试 | `npm run verify -- web` |
+| Playwright 浏览器及 REST/MCP 联测 | `npm run verify -- e2e`，可追加 Playwright 参数，如 `npm run verify -- e2e core-loop.spec.ts` |
+| 本地 MCP 构建和单元测试 | `npm run verify -- mcp` |
 | 全部本地检查 | `npm run verify` |
+
+浏览器用例使用临时用户目录和系统分配的环回端口。用例结束后关闭服务并清理数据库，每例保留独立服务日志。业务时钟的固定时刻与推进检查在 Java 测试中执行。浏览器用例从 HTTP 读取业务日，使用真实计时与确定时长的补录事实。
+
+### Skill 评估
+
+评估使用真实 Codex，每个用例启动一个独立的本地服务。先运行 `npm run verify -- e2e` 构建服务和 MCP，再在仓库根目录执行：
+
+```bash
+source scripts/toolchain.sh
+planloom_prepare_toolchain
+PLANLOOM_TEST_JAR="$PWD/server/target/planloom-0.1.0.jar" node local/evals/run.ts goal-planning
+```
+
+支持 `goal-planning`、`plan-tomorrow`、`routine-setup`，可追加用例编号。使用已登录的 Codex，可用 `PLANLOOM_EVAL_AUTH_FILE` 指定认证文件。脚本校验读取与写入工具轨迹，回答按各用例的 `expected_output` 核对。轨迹位于 `local/evals/.runs/`。
 
 ## 测试规范
 
@@ -59,13 +71,3 @@ npm run verify
 启动时检查固定路径 `~/Planloom/planloom.db`，数据库损坏、版本较新或升级失败都会停止启动。验证升级时通过 JVM 的 `-Duser.home=<临时目录>` 隔离数据库。 [启动与升级实现](../../server/src/main/java/com/planloom/config/DatabaseStartup.java)
 
 如果规格要求旧程序直接打开升级后的数据库，先核对回退目标支持的迁移版本、迁移历史校验与依赖的表和字段，再用隔离副本验证旧程序可以启动并读回业务数据。验证备份回退时，在隔离目录使用与旧版兼容的 `planloom.db.pre-upgrade`。应用在升级现有库前生成这份一致性备份，升级成功或失败后均保留。
-
-### 验证备注迁移
-
-发布验证用包含 V1–V25 迁移的旧包启动隔离工作区，写入存量任务和执行备注，再用本轮候选包启动，读回旧数据并写入新备注。该测试先核对旧包的备注接口返回 404。缺少旧包路径时显式跳过升级测试。
-
-```bash
-PLANLOOM_TEST_PRE_NOTES_JAR=/absolute/path/to/planloom-v25.jar \
-PLANLOOM_TEST_JAR=/absolute/path/to/planloom-candidate.jar \
-  npm run test:e2e -w web -- planning-notes.spec.ts -g 备注迁移 --workers=1 --update-snapshots=none
-```

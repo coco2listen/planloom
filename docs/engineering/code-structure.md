@@ -187,7 +187,7 @@ web/
 11. **环境文件**：Web 由 Spring Boot 同源托管，开发期经 Vite proxy 访问后端；`.env*` 按实际需要维护，不存放 MCP 令牌、密码等凭据。
 12. **测试**：
     1. Vitest 单元测试与组件测试放在被测源码旁边，命名为 `*.test.ts` 或 `*.test.tsx`；不为单元测试另建镜像源码目录的结构。
-    2. `web/tests/` 只放 Playwright 浏览器测试（Chromium、pixelmatch、横向溢出快照）。
+    2. `web/tests/` 只放 Playwright 浏览器测试（Chromium 与横向溢出等可观察行为检查）。
     3. Vitest 显式限制收集范围为 `src/**/*.test.{ts,tsx}`，不收集 `tests/` 中的 Playwright 测试。
     4. Playwright 配置 `testDir: './tests'`，不收集源码旁的 Vitest 测试。
     5. 测试原则：不强制 TDD，优先验证真实业务行为及外部可观察结果而非内部实现细节；普通 CRUD、简单组件及框架原生能力不要求逐方法编写测试；不设强制覆盖率指标，不为方便测试引入不必要的抽象层或测试专用生产代码；测试预期必须依据已确认的业务需求，不得通过修改预期、放宽断言或删除有效测试掩盖业务缺陷。
@@ -205,14 +205,6 @@ web/
 
 ## 6. 评估资产（`local/evals/`、`skills/<name>/evals/`）
 
-决策见 [MCP 与 Skill 评估种子数据](https://github.com/coco2listen/planloom/blob/d7a55db02ec15d233c67b2f27b854b490614c2c3/.scratch/planloom-clarify/issues/53-mcp-eval-seed-data.md)。评估只用真实 Codex 执行（技术选型确认第五轮 Q30、Q31）。
-
-1. `local/evals/` 属于 `local/` 的 TypeScript 工程，存放：
-   1. `seeds/full-world.yaml`、`seeds/blank-world.yaml`：声明式种子定义，由构建器经正式 API 按业务日推进测试时钟写入；
-   2. `scenarios/`：场景目录（世界、状态叠加层、时钟设定、运行中干预、所涉规则、期望快照路径）；
-   3. `mcp-questions.xml`：MCP 只读问答集；
-   4. `expected/`：期望快照（确定性投影）；
-   5. 最小运行脚本（读用例、执行 Codex、保存轨迹、生成投影并比对），通过手写 HTTP 客户端调用正式 API，复用已有请求代码；
-   6. `.cache/`：按缓存键生成的规划空间模板，加入 `.gitignore`，不提交。
-2. `skills/<name>/evals/evals.json` 只放该 Skill 的提示词、正反触发用例与多轮脚本回复，按场景编号引用 `local/evals/scenarios/`，不另写种子数据；新增场景须写入场景目录。
-3. `local/evals/` 不引用 `skills/` 的内容；Skill 评估运行时由运行脚本把 `skills/<name>/` 放进测试工作目录的 `.agents/skills/`。
+1. `skills/<name>/evals/evals.json` 存放该 Skill 的提示词、回答验收条件及预期工具操作。
+2. `local/evals/` 属于 `local/` 的 TypeScript 工程。入口读取用例，以真实 Codex 和本机隔离服务运行并校验工具轨迹。每次运行的轨迹保存在忽略的 `.runs/` 目录。
+3. 运行方式见 [本地验证](verification.md#skill-评估)。

@@ -1,17 +1,16 @@
 import { expect } from '@playwright/test'
 import { test } from './isolated-server'
 
-test('阶段任务确认完成后更新目标进度并可直接删除', async ({ page, request, service }) => {
-  const headers = { 'X-Planloom-Request': '1' }
-  const created = await request.post(service.url + '/api/goals', { headers, data: { name: '练习目标' } })
+test('阶段任务确认完成后更新目标进度并可直接删除', async ({ page, request }) => {
+  const created = await request.post('/api/goals', { data: { name: '练习目标' } })
   expect(created.status()).toBe(201)
   const { data: { goal: { goal: { goalId } } } } = await created.json()
-  const phase = await request.post(service.url + '/api/goals/' + goalId + '/phases', {
-    headers, data: { name: '第一阶段', description: '阶段说明', expectedDate: '2030-02-12' },
+  const phase = await request.post('/api/goals/' + goalId + '/phases', {
+    data: { name: '第一阶段', description: '阶段说明', expectedDate: '2030-02-12' },
   })
   expect(phase.status()).toBe(201)
 
-  await page.goto(service.url + '/tasks')
+  await page.goto('/tasks')
   await page.getByRole('button', { name: '新建任务' }).click()
   await page.getByRole('textbox', { name: '名称（必填）' }).fill('阶段任务')
   await page.getByRole('combobox', { name: '目标', exact: true }).selectOption({ label: '练习目标' })
@@ -46,25 +45,24 @@ test('阶段任务确认完成后更新目标进度并可直接删除', async ({
   await expect(page).toHaveURL(/\/tasks\/?$/)
   const deletedPath = '/api' + new URL(taskUrl).pathname
   expect(deletionRequests).toEqual(['DELETE ' + deletedPath])
-  expect((await request.get(service.url + deletedPath, { headers })).status()).toBe(404)
+  expect((await request.get(deletedPath)).status()).toBe(404)
 })
 
-test('目标和阶段编辑只在响应包含已提交字段时显示成功', async ({ page, request, service }) => {
-  const headers = { 'X-Planloom-Request': '1' }
-  const created = await request.post(service.url + '/api/goals', { headers, data: { name: '学习计划' } })
+test('目标和阶段编辑只在响应包含已提交字段时显示成功', async ({ page, request }) => {
+  const created = await request.post('/api/goals', { data: { name: '学习计划' } })
   expect(created.status()).toBe(201)
   const { data: { goal: { goal: { goalId } } } } = await created.json()
-  const phase = await request.post(service.url + '/api/goals/' + goalId + '/phases', {
-    headers, data: { name: '第一阶段', description: '待清除的说明' },
+  const phase = await request.post('/api/goals/' + goalId + '/phases', {
+    data: { name: '第一阶段', description: '待清除的说明' },
   })
   expect(phase.status()).toBe(201)
   const { data: { phaseId } } = await phase.json()
 
-  await page.goto(service.url + '/goals/' + goalId)
+  await page.goto('/goals/' + goalId)
   await page.getByRole('button', { name: '编辑目标属性' }).click()
   const goalDialog = page.getByRole('dialog', { name: '编辑目标属性' })
   const goalPath = '/api/goals/' + goalId
-  await page.route(service.url + goalPath, async route => {
+  await page.route('**' + goalPath, async route => {
     if (route.request().method() !== 'PATCH') return route.continue()
     const response = await route.fetch({ postData: { name: '学习计划' } })
     await route.fulfill({ response })
@@ -73,7 +71,7 @@ test('目标和阶段编辑只在响应包含已提交字段时显示成功', as
   await goalDialog.getByRole('button', { name: '保存' }).click()
   await expect(goalDialog.getByText('Planloom 服务返回了无法处理的响应。')).toBeVisible()
   await expect(goalDialog.getByRole('textbox', { name: '名称' })).toHaveValue('进阶学习计划')
-  await page.unroute(service.url + goalPath)
+  await page.unroute('**' + goalPath)
   await goalDialog.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('heading', { name: '进阶学习计划' })).toBeVisible()
 
@@ -83,7 +81,7 @@ test('目标和阶段编辑只在响应包含已提交字段时显示成功', as
   await phaseDialog.getByRole('textbox', { name: '说明' }).clear()
   await phaseDialog.getByRole('button', { name: '保存' }).click()
   await expect(page.getByText('已保存「第一阶段」')).toBeVisible()
-  const saved = await request.get(service.url + goalPath, { headers })
+  const saved = await request.get(goalPath)
   const { data: { phases } } = await saved.json()
   expect(phases).toContainEqual(expect.objectContaining({ phaseId, description: null }))
 })

@@ -8,7 +8,6 @@ web/playwright-report/
 web/test-results/
 local/dist/
 local/notification/build/
-local/evals/.cache/
 local/evals/.runs/
 
 /dist/
