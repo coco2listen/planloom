@@ -4,10 +4,17 @@ import com.planloom.IsolatedWorkspace;
 import com.planloom.config.FileClockTestConfig;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +24,21 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -54,12 +66,21 @@ class ExecutionV30Test {
     JdbcTemplate db;
     @Autowired
     JsonMapper json;
+    @MockitoBean
+    TaskScheduler scheduler;
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry properties) throws Exception {
         home = Files.createTempDirectory(root, "execution-");
         clock("12:00");
         IsolatedWorkspace.configure(properties, home);
+        Path helper = Files.writeString(home.resolve("notify"), """
+            #!/bin/sh
+            printf '%s\n' "$*" > "${0%/*}/notification.tmp"
+            mv "${0%/*}/notification.tmp" "${0%/*}/notification.log"
+            """);
+        assertThat(helper.toFile().setExecutable(true)).isTrue();
+        properties.add("planloom.notification.executable", helper::toString);
     }
 
     @BeforeEach
@@ -104,6 +125,80 @@ class ExecutionV30Test {
             Long.class)).isEqualTo(300_000L);
         assertThat(db.queryForObject("SELECT execution_result FROM unplanned_activity WHERE id=150", String.class))
             .isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void committedTimerSchedulesOneNoticeUnlessStoppedBeforeDeadline(boolean stopped) throws Exception {
+        long start = Instant.parse(DATE + "T11:50:00Z").toEpochMilli();
+        Instant deadline = Instant.parse(DATE + "T12:05:00Z");
+        db.update("""
+            UPDATE unplanned_activity SET task_id=NULL, schedule_start_at=?, schedule_end_at=? WHERE id=140
+            """, start, deadline.toEpochMilli());
+        when(scheduler.getClock()).thenReturn(Clock.fixed(deadline, ZoneOffset.UTC));
+
+        String segment = send(post(ACTIVITY + "/timer"), ZERO, 201).at("/data/segmentId").asString();
+        ArgumentCaptor<Runnable> callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).schedule(callback.capture(), eq(deadline));
+        if (stopped) {
+            clock("12:04");
+            send(post(SEGMENTS + segment + "/stop"), ZERO, 200);
+        }
+
+        clock("12:05");
+        callback.getValue().run();
+        callback.getValue().run();
+        assertThat(db.queryForObject("SELECT notice_used FROM unplanned_activity WHERE id=140", Integer.class))
+            .isEqualTo(stopped ? 0 : 1);
+        Path delivered = home.resolve("notification.log");
+        if (stopped) {
+            assertThat(delivered).doesNotExist();
+        } else {
+            long timeout = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (Files.notExists(delivered) && System.nanoTime() < timeout) {
+                Thread.sleep(10);
+            }
+            assertThat(delivered).hasContent("deliver schedule-140 " + deadline.toEpochMilli() + " 计划外投入");
+            assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, segment))
+                .isNull();
+        }
+    }
+
+    @Test
+    void combinedCompletionRollsBackTimerTaskAndReviewBeforeSuccessfulRetry() throws Exception {
+        db.update("UPDATE task SET needs_review=1 WHERE id=120");
+        String timer = send(post(ITEM + "/timer"), ZERO, 201).at("/data/segmentId").asString();
+        clock("12:05");
+        String completion = """
+            {"baseVersion":0,"taskBaseVersion":0,"stopRunningSegmentId":"%s"}
+            """.formatted(timer);
+        List<Map<String, Object>> before = db.queryForList(
+            "SELECT status, ended_at FROM plan_item JOIN execution_segment ON plan_item.id=plan_item_id");
+        db.execute("""
+            CREATE TRIGGER fail_sequence_open AFTER INSERT ON review_sequence
+            BEGIN SELECT RAISE(ABORT, 'TEST_SEQUENCE_ERROR'); END
+            """);
+        try {
+            assertThat(send(post(ITEM + "/execution/complete-with-task"), completion, 500).path("code").asString())
+                .isEqualTo("INTERNAL_ERROR");
+            assertThat(db.queryForObject("SELECT status FROM task WHERE id=120", String.class)).isEqualTo("TODO");
+            assertThat(db.queryForList(
+                "SELECT status, ended_at FROM plan_item JOIN execution_segment ON plan_item.id=plan_item_id"))
+                .isEqualTo(before);
+            assertThat(db.queryForObject("SELECT count(*) FROM review_sequence WHERE task_id=120", Integer.class))
+                .isZero();
+        } finally {
+            db.execute("DROP TRIGGER fail_sequence_open");
+        }
+
+        send(post(ITEM + "/execution/complete-with-task"), completion, 200);
+        assertThat(db.queryForObject("SELECT status FROM task WHERE id=120", String.class)).isEqualTo("COMPLETED");
+        assertThat(db.queryForObject("SELECT status FROM plan_item WHERE id=130", String.class))
+            .isEqualTo("COMPLETED");
+        assertThat(db.queryForObject("SELECT ended_at FROM execution_segment WHERE id=?", Long.class, timer))
+            .isEqualTo(Instant.parse(DATE + "T12:05:00Z").toEpochMilli());
+        assertThat(db.queryForObject("SELECT count(*) FROM review_sequence WHERE task_id=120", Integer.class))
+            .isEqualTo(1);
     }
 
     @Test
@@ -201,6 +296,31 @@ class ExecutionV30Test {
             """, Long.class)).isEqualTo(List.of(60_000L, 60_000L));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM execution_segment WHERE ended_at IS NULL", Long.class))
             .isZero();
+    }
+
+    @Test
+    void permanentActivityDeletionRollsBackItsDependentSegments() throws Exception {
+        String segment = send(post(ACTIVITY + "/execution-segments"), range("10:00", "10:30"), 201)
+            .at("/data/segmentId").asString();
+        send(post(ACTIVITY + "/void"), ZERO, 200);
+        db.execute("""
+            CREATE TRIGGER reject_activity_delete BEFORE DELETE ON unplanned_activity
+            WHEN OLD.id = 140
+            BEGIN SELECT RAISE(ABORT, 'TEST_ACTIVITY_DELETE_FAILURE'); END
+            """);
+        try {
+            assertThat(send(delete(ACTIVITY), null, 500).path("code").asString()).isEqualTo("INTERNAL_ERROR");
+            assertThat(db.queryForObject("SELECT unplanned_activity_id FROM execution_segment WHERE id=?",
+                Long.class, segment)).isEqualTo(140L);
+            assertThat(db.queryForObject("SELECT name FROM unplanned_activity WHERE id=140", String.class))
+                .isEqualTo("计划外投入");
+        } finally {
+            db.execute("DROP TRIGGER reject_activity_delete");
+        }
+        send(delete(ACTIVITY), null, 200);
+        assertThat(db.queryForObject("SELECT count(*) FROM execution_segment WHERE id=?", Integer.class, segment))
+            .isZero();
+        assertThat(db.queryForObject("SELECT count(*) FROM unplanned_activity WHERE id=140", Integer.class)).isZero();
     }
 
     @Test

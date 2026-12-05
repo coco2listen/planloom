@@ -21,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.scheduling.TaskScheduler;
 import org.sqlite.SQLiteDataSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,7 +30,7 @@ class DatabaseStartupTest {
     void backupCapturesCommittedWalAndSurvivesRestart(@TempDir Path temporary) throws Exception {
         Path database = temporary.resolve("planloom.db");
         SQLiteDataSource source = IsolatedWorkspace.sqlite(database);
-        Flyway.configure().dataSource(source).target("28").load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
 
         Path backup = temporary.resolve("planloom.db.pre-upgrade");
         try (Connection writer = source.getConnection(); Statement sql = writer.createStatement()) {
@@ -53,11 +52,12 @@ class DatabaseStartupTest {
                 """);
             assertThat(Files.size(temporary.resolve("planloom.db-wal"))).isPositive();
             try (ConfigurableApplicationContext service = start(database)) {
-                assertThat(service.getBean(TaskScheduler.class)).isNotNull();
+                assertThat(service.isActive()).isTrue();
+                assertThat(number(source, "SELECT focus_minutes FROM global_setting")).isEqualTo(73);
                 assertThat(number(IsolatedWorkspace.sqlite(backup), "SELECT focus_minutes FROM schedule_setting"))
                     .isEqualTo(73);
-                assertThat(version(IsolatedWorkspace.sqlite(backup))).isEqualTo(28);
-                assertThat(version(source)).isGreaterThan(28);
+                assertThat(version(IsolatedWorkspace.sqlite(backup))).isEqualTo(29);
+                assertThat(version(source)).isEqualTo(30);
             }
         }
 
@@ -72,12 +72,12 @@ class DatabaseStartupTest {
     void unresolvedBackupDestinationPreventsMigration(@TempDir Path temporary) throws Exception {
         Path database = temporary.resolve("planloom.db");
         SQLiteDataSource source = IsolatedWorkspace.sqlite(database);
-        Flyway.configure().dataSource(source).target("28").load().migrate();
+        Flyway.configure().dataSource(source).target("29").load().migrate();
         Path blocked = Files.createDirectory(temporary.resolve("planloom.db.pre-upgrade"));
         Path protectedFile = Files.writeString(blocked.resolve("existing"), "keep");
 
         assertThatThrownBy(() -> start(database)).hasStackTraceContaining("Planloom database startup failed");
-        assertThat(version(source)).isEqualTo(28);
+        assertThat(version(source)).isEqualTo(29);
         assertThat(Files.readString(protectedFile)).isEqualTo("keep");
     }
 
