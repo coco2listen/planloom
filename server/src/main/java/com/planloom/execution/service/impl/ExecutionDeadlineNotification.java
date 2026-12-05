@@ -70,7 +70,7 @@ public class ExecutionDeadlineNotification {
             .isNull(ExecutionSegment::getVoidedAt)
             .gt(ExecutionSegment::getTimerDeadlineAt, now));
         if (running != null) {
-            schedule(running.getId(), running.getTimerDeadlineAt(), running.getTimerDeadlineAt() - now);
+            scheduleDeadline(running.getId(), running.getTimerDeadlineAt());
         }
     }
 
@@ -83,18 +83,22 @@ public class ExecutionDeadlineNotification {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                schedule(id, deadline, Math.max(0, deadline - clock.millis()));
+                scheduleDeadline(id, deadline);
             }
         });
     }
 
-    private void schedule(long id, long deadline, long delay) {
-        schedule(() -> atDeadline(id, deadline), delay);
+    private void scheduleDeadline(long id, long deadline) {
+        schedule(() -> atDeadline(id, deadline), Instant.ofEpochMilli(deadline));
     }
 
-    private void schedule(Runnable task, long delay) {
+    private void rescheduleDeadline(long id, long deadline, long delay) {
+        schedule(() -> atDeadline(id, deadline), scheduler.getClock().instant().plusMillis(delay));
+    }
+
+    private void schedule(Runnable task, Instant start) {
         try {
-            scheduler.schedule(task, scheduler.getClock().instant().plusMillis(delay));
+            scheduler.schedule(task, start);
         } catch (TaskRejectedException failure) {
             log.warn("无法注册原定结束通知", failure);
         }
@@ -103,7 +107,7 @@ public class ExecutionDeadlineNotification {
     private void atDeadline(long id, long deadline) {
         long remaining = deadline - clock.millis();
         if (remaining > 0) {
-            schedule(id, deadline, remaining);
+            rescheduleDeadline(id, deadline, remaining);
             return;
         }
         if (remaining < -MAX_LATENESS_MILLIS || !Files.isExecutable(helper)) {
@@ -115,7 +119,7 @@ public class ExecutionDeadlineNotification {
     private void claimAndDeliver(long id, long deadline, Instant retryUntil) {
         long untilDeadline = deadline - clock.millis();
         if (untilDeadline > 0) {
-            schedule(id, deadline, untilDeadline);
+            rescheduleDeadline(id, deadline, untilDeadline);
             return;
         }
         if (!scheduler.getClock().instant().isBefore(retryUntil)) {
@@ -129,8 +133,9 @@ public class ExecutionDeadlineNotification {
                 log.warn("无法领取原定结束通知机会", failure);
                 return;
             }
-            if (scheduler.getClock().instant().plusMillis(CONTENTION_RETRY_MILLIS).isBefore(retryUntil)) {
-                schedule(() -> claimAndDeliver(id, deadline, retryUntil), CONTENTION_RETRY_MILLIS);
+            Instant retryAt = scheduler.getClock().instant().plusMillis(CONTENTION_RETRY_MILLIS);
+            if (retryAt.isBefore(retryUntil)) {
+                schedule(() -> claimAndDeliver(id, deadline, retryUntil), retryAt);
             }
             return;
         }
