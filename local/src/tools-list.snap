@@ -20,132 +20,363 @@
                   "const": "ADD"
                 },
                 "item": {
-                  "type": "object",
-                  "properties": {
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "TASK",
-                        "REVIEW",
-                        "LIFE"
-                      ]
-                    },
-                    "activityTagId": {
-                      "type": "string",
-                      "pattern": "^[0-9]{1,19}$",
-                      "description": "Object ID as a decimal string."
-                    },
-                    "taskId": {
-                      "type": "string",
-                      "pattern": "^[0-9]{1,19}$",
-                      "description": "Object ID as a decimal string."
-                    },
-                    "review": {
+                  "oneOf": [
+                    {
                       "type": "object",
                       "properties": {
-                        "reviewSequenceId": {
+                        "activityTagId": {
                           "type": "string",
                           "pattern": "^[0-9]{1,19}$",
                           "description": "Object ID as a decimal string."
                         },
-                        "round": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 2147483647
+                        "timeRange": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                                },
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "end": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                                },
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiReason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "TASK"
+                        },
+                        "taskId": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1,19}$",
+                          "description": "Object ID as a decimal string."
+                        },
+                        "review": {
+                          "type": "null"
+                        },
+                        "workIntent": {
+                          "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "OUTCOME",
+                                "PARTICIPATION"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
-                        "reviewSequenceId",
-                        "round"
+                        "activityTagId",
+                        "timeRange",
+                        "kind",
+                        "taskId"
                       ],
                       "additionalProperties": false
                     },
-                    "timeRange": {
+                    {
                       "type": "object",
                       "properties": {
-                        "start": {
+                        "activityTagId": {
+                          "type": "string",
+                          "pattern": "^[0-9]{1,19}$",
+                          "description": "Object ID as a decimal string."
+                        },
+                        "timeRange": {
                           "type": "object",
                           "properties": {
-                            "local": {
-                              "type": "string",
-                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                            },
-                            "offsetMinutes": {
-                              "anyOf": [
-                                {
-                                  "type": "integer",
-                                  "minimum": -1080,
-                                  "maximum": 1080
+                            "start": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
                                 },
-                                {
-                                  "type": "null"
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
-                              ]
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "end": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                                },
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
-                            "local"
+                            "start",
+                            "end"
                           ],
                           "additionalProperties": false
                         },
-                        "end": {
+                        "aiReason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "REVIEW"
+                        },
+                        "review": {
                           "type": "object",
                           "properties": {
-                            "local": {
+                            "reviewSequenceId": {
                               "type": "string",
-                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                              "pattern": "^[0-9]{1,19}$",
+                              "description": "Object ID as a decimal string."
                             },
-                            "offsetMinutes": {
-                              "anyOf": [
-                                {
-                                  "type": "integer",
-                                  "minimum": -1080,
-                                  "maximum": 1080
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ]
+                            "round": {
+                              "type": "integer",
+                              "exclusiveMinimum": 0,
+                              "maximum": 2147483647
                             }
                           },
                           "required": [
-                            "local"
+                            "reviewSequenceId",
+                            "round"
                           ],
                           "additionalProperties": false
+                        },
+                        "taskId": {
+                          "description": "If specified, must match the task linked to the review sequence.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[0-9]{1,19}$",
+                              "description": "Object ID as a decimal string."
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "workIntent": {
+                          "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "OUTCOME",
+                                "PARTICIPATION"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
-                        "start",
-                        "end"
+                        "activityTagId",
+                        "timeRange",
+                        "kind",
+                        "review"
                       ],
                       "additionalProperties": false
                     },
-                    "aiReason": {
-                      "anyOf": [
-                        {
+                    {
+                      "type": "object",
+                      "properties": {
+                        "activityTagId": {
                           "type": "string",
-                          "maxLength": 2000
+                          "pattern": "^[0-9]{1,19}$",
+                          "description": "Object ID as a decimal string."
                         },
-                        {
+                        "timeRange": {
+                          "type": "object",
+                          "properties": {
+                            "start": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                                },
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "end": {
+                              "type": "object",
+                              "properties": {
+                                "local": {
+                                  "type": "string",
+                                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                                },
+                                "offsetMinutes": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -1080,
+                                      "maximum": 1080
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "local"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "start",
+                            "end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "aiReason": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "const": "LIFE"
+                        },
+                        "taskId": {
+                          "type": "null"
+                        },
+                        "review": {
+                          "type": "null"
+                        },
+                        "workIntent": {
                           "type": "null"
                         }
-                      ]
-                    },
-                    "workIntent": {
-                      "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
-                      "type": "string",
-                      "enum": [
-                        "OUTCOME",
-                        "PARTICIPATION"
-                      ]
+                      },
+                      "required": [
+                        "activityTagId",
+                        "timeRange",
+                        "kind"
+                      ],
+                      "additionalProperties": false
                     }
-                  },
-                  "required": [
-                    "kind",
-                    "activityTagId",
-                    "timeRange"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               },
               "required": [
@@ -812,132 +1043,363 @@
         "items": {
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "TASK",
-                  "REVIEW",
-                  "LIFE"
-                ]
-              },
-              "activityTagId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "taskId": {
-                "type": "string",
-                "pattern": "^[0-9]{1,19}$",
-                "description": "Object ID as a decimal string."
-              },
-              "review": {
+            "oneOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "reviewSequenceId": {
+                  "activityTagId": {
                     "type": "string",
                     "pattern": "^[0-9]{1,19}$",
                     "description": "Object ID as a decimal string."
                   },
-                  "round": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                  "timeRange": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                          },
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "end": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                          },
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "aiReason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "TASK"
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,19}$",
+                    "description": "Object ID as a decimal string."
+                  },
+                  "review": {
+                    "type": "null"
+                  },
+                  "workIntent": {
+                    "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "OUTCOME",
+                          "PARTICIPATION"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
-                  "reviewSequenceId",
-                  "round"
+                  "activityTagId",
+                  "timeRange",
+                  "kind",
+                  "taskId"
                 ],
                 "additionalProperties": false
               },
-              "timeRange": {
+              {
                 "type": "object",
                 "properties": {
-                  "start": {
+                  "activityTagId": {
+                    "type": "string",
+                    "pattern": "^[0-9]{1,19}$",
+                    "description": "Object ID as a decimal string."
+                  },
+                  "timeRange": {
                     "type": "object",
                     "properties": {
-                      "local": {
-                        "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
-                      },
-                      "offsetMinutes": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": -1080,
-                            "maximum": 1080
+                      "start": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
                           },
-                          {
-                            "type": "null"
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
-                        ]
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "end": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                          },
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
-                      "local"
+                      "start",
+                      "end"
                     ],
                     "additionalProperties": false
                   },
-                  "end": {
+                  "aiReason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "REVIEW"
+                  },
+                  "review": {
                     "type": "object",
                     "properties": {
-                      "local": {
+                      "reviewSequenceId": {
                         "type": "string",
-                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
                       },
-                      "offsetMinutes": {
-                        "anyOf": [
-                          {
-                            "type": "integer",
-                            "minimum": -1080,
-                            "maximum": 1080
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
+                      "round": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
                       }
                     },
                     "required": [
-                      "local"
+                      "reviewSequenceId",
+                      "round"
                     ],
                     "additionalProperties": false
+                  },
+                  "taskId": {
+                    "description": "If specified, must match the task linked to the review sequence.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,19}$",
+                        "description": "Object ID as a decimal string."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "workIntent": {
+                    "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "OUTCOME",
+                          "PARTICIPATION"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
-                  "start",
-                  "end"
+                  "activityTagId",
+                  "timeRange",
+                  "kind",
+                  "review"
                 ],
                 "additionalProperties": false
               },
-              "aiReason": {
-                "anyOf": [
-                  {
+              {
+                "type": "object",
+                "properties": {
+                  "activityTagId": {
                     "type": "string",
-                    "maxLength": 2000
+                    "pattern": "^[0-9]{1,19}$",
+                    "description": "Object ID as a decimal string."
                   },
-                  {
+                  "timeRange": {
+                    "type": "object",
+                    "properties": {
+                      "start": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                          },
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "end": {
+                        "type": "object",
+                        "properties": {
+                          "local": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+                          },
+                          "offsetMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -1080,
+                                "maximum": 1080
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "local"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "aiReason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "const": "LIFE"
+                  },
+                  "taskId": {
+                    "type": "null"
+                  },
+                  "review": {
+                    "type": "null"
+                  },
+                  "workIntent": {
                     "type": "null"
                   }
-                ]
-              },
-              "workIntent": {
-                "description": "Outcome to finish or work advanced through the user’s own participation. Do not schedule passive waiting or background processing as work.",
-                "type": "string",
-                "enum": [
-                  "OUTCOME",
-                  "PARTICIPATION"
-                ]
+                },
+                "required": [
+                  "activityTagId",
+                  "timeRange",
+                  "kind"
+                ],
+                "additionalProperties": false
               }
-            },
-            "required": [
-              "kind",
-              "activityTagId",
-              "timeRange"
-            ],
-            "additionalProperties": false
+            ]
           }
         }
       },
@@ -3037,35 +3499,54 @@
         "disposition": {
           "anyOf": [
             {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "CONTINUE",
-                    "DEFER",
-                    "PAUSE",
-                    "CANCEL"
-                  ]
-                },
-                "notBeforeDate": {
-                  "anyOf": [
-                    {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
                       "type": "string",
-                      "format": "date",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                      "description": "Business date in YYYY-MM-DD format."
+                      "const": "DEFER"
                     },
-                    {
+                    "notBeforeDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "description": "Business date in YYYY-MM-DD format."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTINUE",
+                        "PAUSE",
+                        "CANCEL"
+                      ]
+                    },
+                    "notBeforeDate": {
                       "type": "null"
                     }
-                  ]
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "kind"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -3350,35 +3831,54 @@
         "disposition": {
           "anyOf": [
             {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "CONTINUE",
-                    "DEFER",
-                    "PAUSE",
-                    "CANCEL"
-                  ]
-                },
-                "notBeforeDate": {
-                  "anyOf": [
-                    {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
                       "type": "string",
-                      "format": "date",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                      "description": "Business date in YYYY-MM-DD format."
+                      "const": "DEFER"
                     },
-                    {
+                    "notBeforeDate": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                          "description": "Business date in YYYY-MM-DD format."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "CONTINUE",
+                        "PAUSE",
+                        "CANCEL"
+                      ]
+                    },
+                    "notBeforeDate": {
                       "type": "null"
                     }
-                  ]
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "kind"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"

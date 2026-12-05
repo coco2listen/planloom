@@ -22,9 +22,14 @@ import java.util.Objects;
 import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationInfoService;
 import org.flywaydb.core.api.MigrationState;
+import org.flywaydb.core.api.MigrationVersion;
+import org.flywaydb.core.api.callback.Callback;
+import org.flywaydb.core.api.callback.Context;
+import org.flywaydb.core.api.callback.Event;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
@@ -72,6 +77,42 @@ class DatabaseStartup {
                 throw new IllegalArgumentException("Planloom requires the fixed SQLite path ~/Planloom/planloom.db");
             }
         }
+    }
+
+    @Bean
+    static Callback clearLegacyProposalLinksBeforeV30() {
+        MigrationVersion v30 = MigrationVersion.fromVersion("30");
+        return new Callback() {
+            @Override
+            public boolean supports(Event event, Context context) {
+                return event == Event.BEFORE_EACH_MIGRATE && context.getMigrationInfo() != null
+                    && v30.equals(context.getMigrationInfo().getVersion());
+            }
+
+            @Override
+            public boolean canHandleInTransaction(Event event, Context context) {
+                return true;
+            }
+
+            @Override
+            public String getCallbackName() {
+                return "clearLegacyProposalLinksBeforeV30";
+            }
+
+            @Override
+            public void handle(Event event, Context context) {
+                Connection connection = context.getConnection();
+                try (Statement statement = connection.createStatement()) {
+                    if (connection.getAutoCommit()) {
+                        throw new FlywayException("V30 proposal cleanup requires the migration transaction");
+                    }
+                    statement.executeUpdate(
+                        "UPDATE pending_change SET supersedes_id = NULL WHERE supersedes_id IS NOT NULL");
+                } catch (SQLException failure) {
+                    throw new FlywayException("Could not clear legacy proposal links for V30", failure);
+                }
+            }
+        };
     }
 
     @Bean

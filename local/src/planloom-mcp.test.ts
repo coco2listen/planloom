@@ -369,7 +369,7 @@ test("stdio 固定发送请求标记，写入断线时返回错误且不读回�
       return;
     }
     const decision = {
-      decisionId: String(decisions.length + 1), version: 0, question: "读取业务决策",
+      decisionId: String(decisions.length + 1), question: "读取业务决策",
       status: "PENDING", conclusion: null, links: [], dependsOn: [], updatedAt: "2026-11-19T04:00:00Z",
     };
     decisions.push(decision);
@@ -402,13 +402,21 @@ test("stdio 固定发送请求标记，写入断线时返回错误且不读回�
       requests, legacyRejected: oldArgs.isError, initialCount: initial.structuredContent?.total,
       schedule: schedule.structuredContent,
       unknownCode: unknown.structuredContent?.code, failedWrite: unknown.isError,
-      next: fresh.structuredContent?.outcome, totalWrites: decisions.length,
+      next: fresh.structuredContent, totalWrites: decisions.length,
     }).toMatchInlineSnapshot(`
       {
         "failedWrite": true,
         "initialCount": 0,
         "legacyRejected": true,
-        "next": "APPLIED",
+        "next": {
+          "conclusion": null,
+          "decisionId": "2",
+          "dependsOn": [],
+          "links": [],
+          "question": "读取业务决策",
+          "status": "PENDING",
+          "updatedAt": "2026-11-19T04:00:00Z",
+        },
         "requests": [
           "GET /api/decisions",
           "GET /api/decisions",
