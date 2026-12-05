@@ -502,7 +502,8 @@ public class ExecutionServiceImpl implements ExecutionService {
         Long taskId = taskSubmitted ? linkedTaskId(request.taskId().orElse(null)) : record.getTaskId();
         DispositionVO active = dispositionView(record.getDispositionKind(), record.getNotBeforeDate());
         DispositionVO proposed = dispositionSubmitted ? dispositionView(request.disposition().orElse(null)) : active;
-        if (taskId == null && proposed != null && (dispositionSubmitted || taskSubmitted)) {
+        boolean taskOrDispositionSubmitted = dispositionSubmitted || taskSubmitted;
+        if (taskId == null && proposed != null && taskOrDispositionSubmitted) {
             throw new BusinessException(CONFLICT, DISPOSITION_REQUIRES_TASK, "关联任务后才能记录处置意愿");
         }
         ReviewRoundKey previousReview = reviewKey(record);
@@ -691,8 +692,8 @@ public class ExecutionServiceImpl implements ExecutionService {
         QuickFeedbackKind kind = request.kind();
         validateFeedbackFields(kind, request.reasonableMinutes() != null, request.reconsiderDate() != null);
         QuickFeedbackVO previous = active.stream().filter(row -> row.kind() == opposite(kind)).findFirst().orElse(null);
-        if (request.replaces() != null && (previous == null
-            || !previous.quickFeedbackId().equals(request.replaces().quickFeedbackId()))) {
+        String previousId = previous == null ? null : previous.quickFeedbackId();
+        if (request.replaces() != null && !Objects.equals(previousId, request.replaces().quickFeedbackId())) {
             throw BusinessException.legacyUnprocessableContent(REFERENCE_INVALID, "要替换的快捷反馈与本次操作不匹配");
         }
         if (previous != null && request.replaces() == null) {
@@ -776,14 +777,14 @@ public class ExecutionServiceImpl implements ExecutionService {
     private static <T> void saveFeedback(BaseMapper<T> mapper, long id, QuickFeedbackKind kind, boolean active,
         Integer minutes, LocalDate date, Instant now) {
         UpdateWrapper<T> update = Wrappers.<T>update().eq("id", id).set("updated_at", now.toEpochMilli());
-        switch (kind) {
+        UpdateWrapper<T> fields = switch (kind) {
             case TIME_SHORT, TIME_LONG -> update
                 .set("time_short", active && kind == QuickFeedbackKind.TIME_SHORT)
                 .set("time_long", active && kind == QuickFeedbackKind.TIME_LONG)
                 .set("reasonable_minutes", minutes);
             case NOT_NOW -> update.set("not_now", active).set("reconsider_date", date);
-        }
-        requireUpdated(mapper.update(update));
+        };
+        requireUpdated(mapper.update(fields));
     }
 
     private static QuickFeedbackVO requireFeedback(List<QuickFeedbackVO> feedback, QuickFeedbackKind kind) {

@@ -141,9 +141,12 @@ public class ExecutionDeadlineNotification {
 
     private Notice claim(long id, long deadline) {
         ExecutionSegment segment = segments.selectById(id);
-        if (segment == null || !Objects.equals(segment.getTimerDeadlineAt(), deadline)
-            || (segment.getTimerStoppedAt() != null && segment.getTimerStoppedAt() <= deadline)
-            || (segment.getVoidedAt() != null && segment.getVoidedAt() <= deadline)) {
+        if (segment == null || !Objects.equals(segment.getTimerDeadlineAt(), deadline)) {
+            return null;
+        }
+        boolean stopped = segment.getTimerStoppedAt() != null && segment.getTimerStoppedAt() <= deadline;
+        boolean voided = segment.getVoidedAt() != null && segment.getVoidedAt() <= deadline;
+        if (stopped || voided) {
             return null;
         }
         Long planId = segment.getPlanItemId();
