@@ -298,13 +298,6 @@ public class ExecutionServiceImpl implements ExecutionService {
     }
 
     @Override
-    public List<ExecutionSegmentVO> executionSegmentsOn(LocalDate date) {
-        List<ExecutionSegment> records = segments.selectList(Wrappers.<ExecutionSegment>query()
-            .eq("business_date", date.toString()).orderByAsc("started_at", "id"));
-        return segmentViews(records);
-    }
-
-    @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public UnplannedActivityVO ensureScheduleActivity(LocalDate date, CreateScheduleActivityDTO request) {
         Instant now = now();

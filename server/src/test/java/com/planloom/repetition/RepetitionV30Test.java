@@ -141,6 +141,11 @@ class RepetitionV30Test {
         assertThat(integer("SELECT COUNT(DISTINCT batch_id) FROM review_pass")).isEqualTo(1);
         assertThat(integer("SELECT COUNT(*) FROM review_pass WHERE actual_completion_business_date = '" + TODAY + "'"))
             .isEqualTo(2);
+        JsonNode earlierReview = data(get("/api/days/" + YESTERDAY + "/review"), null, 200);
+        assertThat(earlierReview.path("summary").path("reviewActualSeconds").asLong()).isEqualTo(86_340);
+        assertThat(earlierReview.path("actualSegments")).hasSize(1);
+        JsonNode completionDay = data(get("/api/days/" + TODAY + "/review"), null, 200);
+        assertThat(completionDay.path("summary").path("reviewActualSeconds").isNull()).isTrue();
         JsonNode scopes = data(get(TASK), null, 200).path("review").path("sequences");
         assertThat(scopes).allMatch(scope -> scope.path("rounds").path(0).path("investments").size() == 1);
 
@@ -159,6 +164,15 @@ class RepetitionV30Test {
         assertThat(carriers.getFirst().get("execution_result")).isEqualTo("COMPLETED");
         data(post(passPath(whole, 1)), request, 201);
         assertThat(integer("SELECT COUNT(*) FROM review_pass")).isEqualTo(2);
+
+        db.update("""
+            INSERT INTO execution_segment (id, unplanned_activity_id, business_date, started_at, ended_at,
+                created_at, updated_at) VALUES (151, 141, ?, ?, ?, ?, ?)
+            """, TODAY, NOW - 500, NOW, NOW, NOW);
+        JsonNode roundedEffort = data(get("/api/days/" + TODAY + "/review"), null, 200)
+            .path("summary").path("reviewActualSeconds");
+        assertThat(roundedEffort.isIntegralNumber()).isTrue();
+        assertThat(roundedEffort.asLong()).isZero();
     }
 
     @Test
