@@ -11,12 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 在初始化事务中建立复习设置，并从持久化记录读取默认复习间隔。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Service
 @RequiredArgsConstructor
 public class RepetitionSettingServiceImpl implements RepetitionSettingService {
@@ -50,9 +44,10 @@ public class RepetitionSettingServiceImpl implements RepetitionSettingService {
         Integer round4 = fields.submit("round4Days", row.getIntervalDays4(), request.round4Days());
         Integer round5 = fields.submit("round5Days", row.getIntervalDays5(), request.round5Days());
         fields.requireSubmitted();
-        if (fields.changed()) {
-            settings.updateRepetitionIntervals(List.of(round1, round2, round3, round4, round5));
+        if (!fields.changed()) {
+            return view(row);
         }
+        settings.updateRepetitionIntervals(List.of(round1, round2, round3, round4, round5));
         return view(settings.read());
     }
 }

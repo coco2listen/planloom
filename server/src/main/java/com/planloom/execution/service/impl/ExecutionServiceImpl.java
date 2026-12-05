@@ -378,7 +378,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             ensureOpen(date, today);
             Long taskId = linkedTaskId(request.taskId());
             ReviewRoundKey review = reviewKey(request.review());
-            validateActivityReview(taskId, review, date);
+            validateActivityReview(taskId, review);
             Day day = days.fix(date);
             Long tag = enabledTag(request.activityTagId());
             String name = activityName(request.name());
@@ -513,7 +513,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             !Objects.equals(previousReview, review) || !Objects.equals(record.getTaskId(), taskId);
         if (referenceChanged) {
             requireNoReviewPass(record);
-            validateActivityReview(taskId, review, LocalDate.parse(record.getBusinessDate()));
+            validateActivityReview(taskId, review);
             requireRunningActivityTaskCanStart(id, taskId, review);
         }
         if (referenceChanged || !Objects.equals(active, proposed) || !Objects.equals(record.getName(), name)
@@ -807,7 +807,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             : new ReviewRoundKey(record.getReviewSequenceId(), record.getReviewRound());
     }
 
-    private void validateActivityReview(Long taskId, ReviewRoundKey key, LocalDate date) {
+    private void validateActivityReview(Long taskId, ReviewRoundKey key) {
         if (key == null) {
             return;
         }
@@ -815,7 +815,7 @@ public class ExecutionServiceImpl implements ExecutionService {
             throw BusinessException.legacyUnprocessableContent(NOT_LINKED_TO_TASK, "标记为复习前需要关联任务");
         }
         requireLiveTask(taskId);
-        reviewRounds.validateActivityRound(taskId, key, date);
+        reviewRounds.validateActivityRound(taskId, key);
     }
 
     private static void setActivityReview(UnplannedActivity record, ReviewRoundKey review) {

@@ -13,12 +13,6 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
-/**
- * 复习序列持久化。
- *
- * @author silas
- * @since 2026-11-20
- */
 @Mapper
 public interface ReviewSequenceMapper extends BaseMapper<ReviewSequence> {
     @Select("""
@@ -39,9 +33,8 @@ public interface ReviewSequenceMapper extends BaseMapper<ReviewSequence> {
     }
 
     @Select("""
-        SELECT id, task_id, status, base_business_date, NULL AS learning_business_date,
-          interval_days, learning_topic, learning_content, status = 'ENDED' AS manually_ended,
-          updated_at AS version, created_at, updated_at
+        SELECT id, task_id, task_name, status, base_business_date,
+          interval_days, learning_topic, learning_content, created_at, updated_at
         FROM review_sequence WHERE task_id = #{taskId} ORDER BY created_at DESC, id DESC
         """)
     List<ReviewSequence> taskSequences(long taskId);

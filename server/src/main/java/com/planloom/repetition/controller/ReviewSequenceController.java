@@ -3,7 +3,6 @@ package com.planloom.repetition.controller;
 import com.planloom.common.exception.BusinessException;
 import com.planloom.common.exception.FieldError;
 import com.planloom.common.exception.ProblemCode;
-import com.planloom.common.model.dto.VersionedActionDTO;
 import com.planloom.common.result.Result;
 import com.planloom.repetition.model.dto.AppendReviewRoundDTO;
 import com.planloom.repetition.model.dto.RecordTaskLearningCompletionDTO;
@@ -26,30 +25,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import static com.planloom.common.web.RecordIds.recordId;
 
-/**
- * 提供 Web 复习序列维护入口。
- *
- * @author silas
- * @since 2026-11-21
- */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ReviewSequenceController {
-    /** URL 中允许的序列标识格式。 */
     private static final Pattern ID = Pattern.compile("[0-9]{1,19}");
 
     private final ReviewSequenceService sequences;
 
-    /**
-     * 保存用户明确提供的实际学习事实。
-     *
-     * @param taskId 原任务标识
-     * @param input 学习内容、实际业务日期及可选主题
-     * @param request 当前渠道
-     * @return 关联的复习序列
-     * @throws BusinessException 任务不存在、任务或日期不允许写入，或已有不同学习事实
-     */
     @PutMapping("/tasks/{taskId}/learning-completion")
     public ResponseEntity<Result<ReviewSequenceVO>> recordTaskLearningCompletion(
         @PathVariable String taskId, @Valid @RequestBody RecordTaskLearningCompletionDTO input) {
@@ -59,46 +42,20 @@ public class ReviewSequenceController {
             .body(Result.success(saved.sequence()));
     }
 
-    /**
-     * 暂停进行中的复习序列。
-     *
-     * @param sequenceId 序列标识
-     * @param request 编辑基准版本
-     * @return 写入后的序列
-     * @throws BusinessException 标识、版本或序列状态不符合请求条件
-     */
     @PostMapping("/review-sequences/{sequenceId}/pause")
     public Result<ReviewSequenceVO> pauseReviewSequence(
-        @PathVariable String sequenceId,
-        @Valid @RequestBody VersionedActionDTO request) {
+        @PathVariable String sequenceId) {
 
-        return Result.success(sequences.pause(sequenceId(sequenceId), request));
+        return Result.success(sequences.pause(sequenceId(sequenceId)));
     }
 
-    /**
-     * 恢复已暂停的复习序列。
-     *
-     * @param sequenceId 序列标识
-     * @param request 编辑基准版本
-     * @return 写入后的序列
-     * @throws BusinessException 标识、版本或序列状态不符合请求条件
-     */
     @PostMapping("/review-sequences/{sequenceId}/resume")
     public Result<ReviewSequenceVO> resumeReviewSequence(
-        @PathVariable String sequenceId,
-        @Valid @RequestBody VersionedActionDTO request) {
+        @PathVariable String sequenceId) {
 
-        return Result.success(sequences.resume(sequenceId(sequenceId), request));
+        return Result.success(sequences.resume(sequenceId(sequenceId)));
     }
 
-    /**
-     * 追加下一轮，保留既有日期与确认。
-     *
-     * @param sequenceId 序列标识
-     * @param input 当前版本和新轮次间隔
-     * @return 追加后的序列
-     * @throws BusinessException 序列不存在、版本不匹配或状态不允许此操作
-     */
     @PostMapping("/review-sequences/{sequenceId}/append-round")
     public Result<ReviewSequenceVO> appendReviewRound(@PathVariable String sequenceId,
         @Valid @RequestBody AppendReviewRoundDTO input) {
@@ -106,29 +63,12 @@ public class ReviewSequenceController {
         return Result.success(sequences.appendRound(sequenceId(sequenceId), input));
     }
 
-    /**
-     * 按用户选择结束序列。
-     *
-     * @param sequenceId 序列标识
-     * @param input 当前版本
-     * @return 保留历史的已结束序列
-     * @throws BusinessException 序列不存在、版本不匹配或状态不允许此操作
-     */
     @PostMapping("/review-sequences/{sequenceId}/end")
-    public Result<ReviewSequenceVO> endReviewSequence(@PathVariable String sequenceId,
-        @Valid @RequestBody VersionedActionDTO input) {
+    public Result<ReviewSequenceVO> endReviewSequence(@PathVariable String sequenceId) {
 
-        return Result.success(sequences.end(sequenceId(sequenceId), input));
+        return Result.success(sequences.end(sequenceId(sequenceId)));
     }
 
-    /**
-     * 调整尚未达标轮次的复习间隔。
-     *
-     * @param sequenceId 序列标识
-     * @param request 编辑基准版本和提交的间隔
-     * @return 写入后的序列
-     * @throws BusinessException 标识、版本、序列状态或提交轮次不符合请求条件
-     */
     @PatchMapping("/review-sequences/{sequenceId}/intervals")
     public Result<ReviewSequenceVO> updateReviewSequenceIntervals(
         @PathVariable String sequenceId,
