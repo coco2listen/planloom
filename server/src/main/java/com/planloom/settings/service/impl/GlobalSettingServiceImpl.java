@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class GlobalSettingServiceImpl implements GlobalSettingService {
+    private static final int REPETITION_INTERVAL_COUNT = 5;
+
     private final GlobalSettingMapper settings;
     private final Clock clock;
 
@@ -32,7 +34,7 @@ public class GlobalSettingServiceImpl implements GlobalSettingService {
     @Override
     @Transactional(rollbackFor = RuntimeException.class)
     public void updateRepetitionIntervals(List<Integer> intervals) {
-        if (intervals.size() != 5) {
+        if (intervals.size() != REPETITION_INTERVAL_COUNT) {
             throw new IllegalArgumentException("Exactly five repetition intervals are required");
         }
         settings.update(change()
