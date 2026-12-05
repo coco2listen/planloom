@@ -1,5 +1,4 @@
 import type { GoalStatus } from '../../goal/types/goal';
-import type { PendingChange } from '../../pendingchange/types/pending-change';
 
 export interface RuleReference {
   id: string;
@@ -30,13 +29,6 @@ export interface RuleStatusPreview {
   scopeAfter: RuleScope;
 }
 
-export type RuleProposal = PendingChange & (
-  | { changeType: 'RULE_CREATE'; ruleCreate: { body: string; scope: RuleScope } }
-  | { changeType: 'RULE_SCOPE_CHANGE'; ruleScopeChange: RuleScopePreview }
-  | { changeType: 'RULE_ENABLE'; ruleEnable: RuleStatusPreview }
-  | { changeType: 'RULE_DISABLE'; ruleDisable: RuleStatusPreview }
-);
-
 type RuleAction = 'UPDATE_TEXT' | 'CHANGE_SCOPE' | 'DISABLE' | 'ENABLE';
 
 export interface Rule {
@@ -48,16 +40,12 @@ export interface Rule {
   disabledAt: string | null;
   disabledReason: 'USER' | 'GOAL_SCOPE_EMPTIED' | null;
   scope: RuleScope;
-  lastChange: PendingChange['proposedBy'];
-  lastChangeViaProposal: boolean;
-  pendingChanges: RuleProposal[];
   allowedActions: RuleAction[];
 }
 
 export interface RuleList {
   items: Rule[];
   statusCounts: { active: number; expired: number; disabled: number };
-  newRuleProposals: RuleProposal[];
 }
 
 export type RuleMajorAction = 'scope' | 'enable' | 'disable';

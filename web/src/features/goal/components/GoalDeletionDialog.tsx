@@ -26,8 +26,8 @@ type Props<Kind extends GoalDeletionKind> = {
 export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   goalId, target, onDeleted, blockedSuggestion, menu,
 }: Props<Kind>) {
-  const { blocked, busy, confirm, deleted, disconnected, error, observed, failed, hasFailure, missing, name, open,
-    outdated, prepare, preparing, preview, previewFailed, recovery, retryPreview, sending, toggle, uncertain } =
+  const { blocked, busy, confirm, deleted, disconnected, error, failed, hasFailure, missing, name, open,
+    outdated, prepare, preparing, preview, previewFailed, retryPreview, sending, toggle } =
     useRouteDeletionSession({ goalId, target, menu, onDeleted: name => onDeleted({ kind: target.kind, name }) });
   const label = labels[target.kind];
   const deletingGoal = target.kind === 'goal';
@@ -36,7 +36,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
   const blockers = preview?.result.blockers ?? [];
   const hasActiveReferences = blockers.some(blocker => blocker.taskDependencies);
   const showBlockedSuggestion = blocked && blockers.some(blocker => !blocker.taskDependencies);
-  const title = outdated ? '删除范围有变动' : uncertain ? '删除结果待核实'
+  const title = outdated ? '删除范围有变动'
     : failed ? '删除未完成' : previewFailed ? '无法读取删除预览'
       : blocked ? '不能' + action + object : action + object + '？';
 
@@ -70,11 +70,9 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
           <Skeleton className="h-9 w-full motion-reduce:animate-none" />
           <Skeleton className="h-9 w-full motion-reduce:animate-none" />
         </div>}
-        {(failed || uncertain) && <p>{object}</p>}
+        {failed && <p>{object}</p>}
         <Feedback error={error} />
-        <Feedback error={recovery.error} />
-        {uncertain && observed && <p role="status">{observed.message}</p>}
-        {preview && !failed && !uncertain &&
+        {preview && !failed &&
           <DeletionImpact preview={preview.result} kind={target.kind} targetId={target.id} object={object} />}
         {showBlockedSuggestion && blockedSuggestion && <p className="text-muted-foreground">{blockedSuggestion}</p>}
       </div>
@@ -83,9 +81,7 @@ export function GoalDeletionDialog<Kind extends GoalDeletionKind>({
         <AlertDialogCancel type="button" size="sm" disabled={busy}>{blocked || missing ? '关闭' : '返回'}</AlertDialogCancel>
         {!missing && (retryPreview || hasActiveReferences) && <Button type="button" size="sm" disabled={disconnected}
           onClick={() => void prepare()}>{previewFailed ? '重试预览' : '刷新预览'}</Button>}
-        {uncertain && recovery.required && <Button type="button" size="sm" disabled={disconnected || busy}
-          onClick={() => void recovery.read()}>{recovery.reading ? '正在读取…' : '重新读取'}</Button>}
-        {preview?.result.deletable && !missing && !uncertain && !recovery.required && <Button type="button" size="sm" variant="destructive"
+        {preview?.result.deletable && !missing && <Button type="button" size="sm" variant="destructive"
           disabled={disconnected || busy} onClick={() => void confirm()}>
           {sending ? '正在删除…' : failed ? '重试' : deletingGoal ? '确认删除' : action}
         </Button>}

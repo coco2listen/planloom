@@ -1,290 +1,102 @@
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { queryClient } from '../app/providers';
-import { publishWorkspaceAdmission } from '../app/workspace-admission';
-import { createUnplannedActivity, previewUnplannedActivityDeletion } from '../features/execution/api/execution';
-import { previewTaskCompletion, previewTaskCompletionUndo } from '../features/task/api/tasks';
-import { healthQueryKey, request, TransportError } from './http';
-import { getHealth } from '../app/service-health';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ProblemError, request, TransportError } from './http';
 
-const server = setupServer(http.get('http://planloom.test/api/health', () => HttpResponse.json({
-  code: 'SUCCESS',
-  message: '成功',
-  data: { service: 'planloom', pid: 420, status: 'UP', initialized: true },
-})));
+afterEach(() => vi.restoreAllMocks());
 
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+const result = { code: 'SUCCESS', message: '成功', data: { id: '1' } };
+const problem = { type: 'about:blank', title: '服务异常', code: 'SERVICE_UNAVAILABLE', status: 503 };
 
-it('读取健康响应时保留 HTTP 状态和完整 Result', async () => {
-  const interceptedFetch = globalThis.fetch;
-  const fetchAtOrigin = vi.spyOn(globalThis, 'fetch').mockImplementation((path, options) =>
-    interceptedFetch(new URL(String(path), 'http://planloom.test'), options));
-  try {
-    const health = await getHealth();
-    expect({ status: health.status, result: health.data }).toMatchInlineSnapshot(`
-      {
-        "result": {
-          "code": "SUCCESS",
-          "data": {
-            "initialized": true,
-            "pid": 420,
-            "service": "planloom",
-            "status": "UP",
-          },
-          "message": "成功",
-        },
-        "status": 200,
-      }
-    `);
-  } finally {
-    fetchAtOrigin.mockRestore();
-  }
-});
-
-it('验证响应信封并按业务语义报告已收到响应的错误', async () => {
-  const badEnvelopes = [
-    ['空对象', {}],
-    ['缺少状态码', { message: '成功', data: null }],
-    ['缺少消息', { code: 'SUCCESS', data: null }],
-    ['缺少数据', { code: 'SUCCESS', message: '成功' }],
-    ['非 202 待确认', { code: 'PENDING_CHANGE_CREATED', message: '待确认', data: {} }],
-  ] as const;
-  const badProblems = [
-    ['空值', null],
-    ['缺少必填字段', { title: '临时错误' }],
-    ['状态不一致', { type: 'about:blank', title: '临时错误', code: 'SERVICE_UNAVAILABLE', status: 500 }],
-  ] as const;
-  const errors = [
-    ...badEnvelopes.map(([label, body]) => [label, JSON.stringify(body), 200, 'application/json'] as const),
-    ['202 已生效', '{"code":"SUCCESS","message":"成功","data":{}}', 202, 'application/json'] as const,
-    ...badProblems.map(([label, body]) => [label, JSON.stringify(body), 503, 'application/problem+json'] as const),
-    ...[404, 502, 503].flatMap(status => [
-      ['HTML', '<p>服务异常</p>', status, 'text/html'],
-      ['普通 JSON', '{"error":"服务异常"}', status, 'application/json'],
-    ] as const),
-  ];
-  const problem = { type: 'about:blank', title: '临时错误', code: 'SERVICE_UNAVAILABLE', status: 503 };
-  const withoutProblemFields = (['type', 'title', 'code', 'status'] as const).map(field => {
-    const { [field]: _removed, ...body } = problem;
-    return ['Problem 缺少 ' + field, JSON.stringify(body), problem.status, 'application/problem+json'] as const;
+it.each(['GET', 'POST', 'PATCH', 'DELETE'])('%s 使用固定请求头并保留响应信封', async method => {
+  const status = method === 'POST' ? 201 : 200;
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(result, { status }));
+  const response = await request('/api/example', {
+    method,
+    headers: { 'X-Planloom-Request': 'override', Accept: 'application/json' },
+    ...(method === 'POST' && { json: { name: '测试' } }),
   });
-  const fetch = vi.spyOn(globalThis, 'fetch');
-  vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fixture' });
-  try {
-    const results = [];
-    const counterexamples = [];
-    for (const [label, body, status, type] of [...errors, ...withoutProblemFields]) {
-      const observations = [];
-      for (const readOnly of [true, false]) {
-        fetch.mockResolvedValueOnce(new Response(body, { status, headers: { 'Content-Type': type } }));
-        try {
-          observations.push((await request('/api/health', { method: 'POST', readOnly })).data);
-        } catch (error) {
-          if (!(error instanceof TransportError)) throw error;
-          const sent = fetch.mock.lastCall?.[1]?.headers as Headers;
-          observations.push([error.status, error.uncertain, error.responseReceived, sent.get('X-XSRF-TOKEN'),
-            readOnly ? error.message : null]);
-        }
-      }
-      const expected = [
-        [status, false, true, 'fixture', 'Planloom 服务返回了无法处理的响应。'],
-        [status, true, true, 'fixture', null],
-      ];
-      if (JSON.stringify(observations) !== JSON.stringify(expected)) {
-        counterexamples.push({ label, body, status, type, expected, actual: observations });
-      }
-      if (!label.startsWith('Problem 缺少 ')) {
-        results.push(label + ' / ' + status + ' → ' + JSON.stringify(observations));
-      }
-    }
-    results.push('反例 ' + JSON.stringify(counterexamples));
-    fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: null }));
-    results.push(JSON.stringify((await request('/api/health')).data));
-    fetch.mockResolvedValueOnce(Response.json({ code: 'SUCCESS', message: '成功', data: { id: '1' } }, { status: 201 }));
-    fetch.mockResolvedValueOnce(Response.json({ code: 'PENDING_CHANGE_CREATED', message: '待确认', data: { id: '2' } }, { status: 202 }));
-    for (const _ of [201, 202]) {
-      const response = await request('/api/health', { method: 'POST' });
-      results.push(JSON.stringify([response.status, response.data]));
-    }
-    expect(results.join('\n')).toMatchInlineSnapshot(`
-      "空对象 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
-      缺少状态码 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
-      缺少消息 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
-      缺少数据 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
-      非 202 待确认 / 200 → [[200,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[200,true,true,"fixture",null]]
-      202 已生效 / 202 → [[202,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[202,true,true,"fixture",null]]
-      空值 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
-      缺少必填字段 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
-      状态不一致 / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
-      HTML / 404 → [[404,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[404,true,true,"fixture",null]]
-      普通 JSON / 404 → [[404,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[404,true,true,"fixture",null]]
-      HTML / 502 → [[502,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[502,true,true,"fixture",null]]
-      普通 JSON / 502 → [[502,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[502,true,true,"fixture",null]]
-      HTML / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
-      普通 JSON / 503 → [[503,false,true,"fixture","Planloom 服务返回了无法处理的响应。"],[503,true,true,"fixture",null]]
-      反例 []
-      {"code":"SUCCESS","message":"成功","data":null}
-      [201,{"code":"SUCCESS","message":"成功","data":{"id":"1"}}]
-      [202,{"code":"PENDING_CHANGE_CREATED","message":"待确认","data":{"id":"2"}}]"
-    `);
-  } finally {
-    vi.unstubAllGlobals();
-    fetch.mockRestore();
+  const options = fetch.mock.calls[0][1];
+  const headers = new Headers(options?.headers);
+  expect(headers.get('X-Planloom-Request')).toBe('1');
+  expect(headers.get('X-XSRF-TOKEN')).toBeNull();
+  expect(headers.get('X-Planloom-Service-Pid')).toBeNull();
+  expect(headers.get('Accept')).toBe('application/json');
+  if (method === 'POST') {
+    expect(headers.get('Content-Type')).toBe('application/json');
+    expect(options?.body).toBe('{"name":"测试"}');
   }
+  expect({ status: response.status, data: response.data }).toEqual({ status, data: result });
 });
 
-it('预览 POST 网络失败时保留保护头与只读错误语义', async () => {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('断开连接'));
-  vi.stubGlobal('document', { cookie: 'XSRF-TOKEN=fixture' });
-  queryClient.setQueryData(healthQueryKey, { data: { data: { pid: 420, status: 'UP' } } });
-  const unpublish = publishWorkspaceAdmission({ generation: 0, ready: true, readOnly: false,
-    workspace: { pid: 420, path: '/isolated/planloom.sqlite' } });
-  try {
-    const activity = createUnplannedActivity('2026-11-19');
-    const payload = { name: '测试活动', activityTagId: '1' };
-    const endpoints = [
-      { send: () => activity.write(payload), writes: true },
-      ...[
-        () => previewUnplannedActivityDeletion('22'),
-        () => previewTaskCompletion('23', 0),
-        () => previewTaskCompletionUndo('23', 0),
-      ].map(send => ({ send, writes: false })),
-    ];
-    const failures = [];
-    const counterexamples = [];
-    for (const { send, writes } of endpoints) {
-      try {
-        await send();
-        counterexamples.push({ writes, actual: '返回成功' });
-      } catch (error) {
-        if (!(error instanceof TransportError)) throw error;
-        const [url, init] = fetch.mock.lastCall ?? [];
-        const sent = init?.headers as Headers;
-        const observed = [url, init?.method, sent.get('X-Planloom-Service-Pid'), sent.get('X-XSRF-TOKEN'),
-          error.uncertain, error.responseReceived, error.message];
-        const expected = ['POST', '420', 'fixture', writes, false,
-          writes ? '写入结果待核实。请先读取当前业务状态。' : '无法连接 Planloom 服务。'];
-        if (JSON.stringify(observed.slice(1)) !== JSON.stringify(expected)) {
-          counterexamples.push({ url, writes, expected, actual: observed.slice(1) });
-        }
-        failures.push(observed);
-      }
-    }
-    expect(counterexamples).toMatchInlineSnapshot(`[]`);
-    expect(failures).toMatchInlineSnapshot(`
-      [
-        [
-          "/api/days/2026-11-19/unplanned-activities",
-          "POST",
-          "420",
-          "fixture",
-          true,
-          false,
-          "写入结果待核实。请先读取当前业务状态。",
-        ],
-        [
-          "/api/unplanned-activities/22/deletion-preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/tasks/23/complete/preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-        [
-          "/api/tasks/23/undo-completion/preview",
-          "POST",
-          "420",
-          "fixture",
-          false,
-          false,
-          "无法连接 Planloom 服务。",
-        ],
-      ]
-    `);
-  } finally {
-    unpublish();
-    queryClient.removeQueries({ queryKey: healthQueryKey });
-    vi.unstubAllGlobals();
-    fetch.mockRestore();
-  }
+it.each([
+  [200, 'application/json', '{}'],
+  [200, 'application/json', '{"message":"成功","data":null}'],
+  [200, 'application/json', '{"code":"SUCCESS","data":null}'],
+  [200, 'application/json', '{"code":"SUCCESS","message":"成功"}'],
+  [200, 'application/json', '{'],
+  [202, 'application/json', JSON.stringify(result)],
+  [202, 'application/json', JSON.stringify({ ...result, code: 'PENDING_CHANGE_CREATED' })],
+  [503, 'application/problem+json', '{}'],
+  [503, 'application/problem+json', 'null'],
+  [503, 'application/problem+json', JSON.stringify({ ...problem, status: 500 })],
+  ...(['type', 'title', 'code', 'status'] as const).map(field => {
+    const { [field]: _, ...rest } = problem;
+    return [503, 'application/problem+json', JSON.stringify(rest)] as const;
+  }),
+  ...[404, 502, 503].flatMap(status => [
+    [status, 'text/html', '<p>服务异常</p>'] as const,
+    [status, 'application/json', '{"error":"服务异常"}'] as const,
+  ]),
+] as const)('拒绝格式错误的响应 %i %s %s', async (status, type, body) => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, {
+    status,
+    headers: { 'Content-Type': type },
+  }));
+  await expect(request('/api/example')).rejects.toMatchObject({ responseReceived: true });
 });
 
-it('响应头前后取消读取都保留相同的取消原因', async () => {
+it('保留业务错误的 HTTP 状态与 Problem', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(problem, {
+    status: problem.status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  }));
+  await expect(request('/api/example', { method: 'POST' })).rejects.toEqual(new ProblemError(503, problem));
+});
+
+it('写入连接中断时保留普通错误，且只请求一次', async () => {
+  const cause = new TypeError('断开连接');
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(cause);
+  await expect(request('/api/example', { method: 'PATCH' })).rejects.toEqual(new TransportError(false, cause));
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('请求取消时保留取消原因', async () => {
   const fetch = vi.spyOn(globalThis, 'fetch');
-  vi.stubGlobal('document', { cookie: '' });
-  queryClient.setQueryData(healthQueryKey, { data: { data: { pid: 420, status: 'UP' } } });
-  const unpublish = publishWorkspaceAdmission({ generation: 0, ready: true, readOnly: false,
-    workspace: { pid: 420, path: '/isolated/planloom.sqlite' } });
-  try {
-    const results = [];
-    const counterexamples = [];
-    for (const phase of ['before', 'headers', 'body']) {
-      for (const reason of [new Error('取消读取'), new DOMException('请求已结束', 'AbortError'), { fixture: '取消标记' }]) {
-        const abort = new AbortController();
-        const calls = fetch.mock.calls.length;
-        let markReached!: () => void;
-        const reached = new Promise<void>(resolve => { markReached = resolve; });
-        if (phase === 'before') {
-          abort.abort(reason);
-          markReached();
-        } else {
-          const reading = new Promise<never>((_, reject) => {
-            abort.signal.addEventListener('abort', () => reject(reason), { once: true });
-          });
-          if (phase === 'headers') {
-            fetch.mockImplementationOnce(() => {
-              markReached();
-              return reading;
-            });
-          } else {
-            const response = new Response(null, { headers: { 'Content-Type': 'application/json' } });
-            vi.spyOn(response, 'json').mockImplementationOnce(() => {
-              markReached();
-              return reading;
-            });
-            fetch.mockResolvedValueOnce(response);
-          }
-        }
-        const cancelled = previewTaskCompletion('23', 0, abort.signal).catch(error => error);
-        const enteredPhase = await Promise.race([reached.then(() => true), cancelled.then(() => false)]);
-        if (enteredPhase) abort.abort(reason);
-        const actual: unknown = await cancelled;
-        const sent = fetch.mock.calls.length - calls;
-        if (!enteredPhase || actual !== reason || sent !== (phase === 'before' ? 0 : 1)) {
-          counterexamples.push({ phase, enteredPhase, sent, reason, actual });
-        }
-        if (phase !== 'before' && reason instanceof Error) {
-          results.push(phase + ' / ' + (actual === reason ? reason.message : String(actual)));
-        }
-      }
-    }
-    expect({ concrete: results, counterexamples }).toMatchInlineSnapshot(`
-      {
-        "concrete": [
-          "headers / 取消读取",
-          "headers / 请求已结束",
-          "body / 取消读取",
-          "body / 请求已结束",
-        ],
-        "counterexamples": [],
-      }
-    `);
-  } finally {
-    unpublish();
-    queryClient.removeQueries({ queryKey: healthQueryKey });
-    vi.unstubAllGlobals();
-    fetch.mockRestore();
+  const signal = AbortSignal.abort(new Error('已取消'));
+  await expect(request('/api/example', { signal })).rejects.toBe(signal.reason);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each(['headers', 'body'])('取消请求时保留原因 (%s)', async phase => {
+  const controller = new AbortController();
+  const reason = new Error('已取消');
+  let entered!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  function pending() {
+    entered();
+    return new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(reason), { once: true });
+    });
   }
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  if (phase === 'headers') {
+    fetch.mockImplementation(pending);
+  } else {
+    const response = new Response(null, { headers: { 'Content-Type': 'application/json' } });
+    vi.spyOn(response, 'json').mockImplementation(pending);
+    fetch.mockResolvedValue(response);
+  }
+  const result = request('/api/example', { method: 'POST', signal: controller.signal }).catch(error => error);
+  await started;
+  controller.abort(reason);
+  expect(await result).toBe(reason);
 });

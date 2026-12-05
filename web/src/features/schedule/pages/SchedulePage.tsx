@@ -1,10 +1,9 @@
 import { LoaderCircle } from 'lucide-react';
-import { useContext, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { queryClient } from '../../../app/providers';
 import { UiStatusPill } from '../../../components/common/DesignPills';
 import { Dialog } from '../../../components/common/Dialog';
 import { Button } from '../../../components/ui/button';
-import { WorkspaceAdmissionContext } from '../../../app/workspace-admission';
 import { schedulePageQueryKey, useGetSchedulePage } from '../api/schedule';
 import { SchedulePreferencesDialog } from '../components/SchedulePreferencesDialog';
 import { ScheduleWeekMatrix } from '../components/ScheduleWeekMatrix';
@@ -23,8 +22,7 @@ import './SchedulePage.css';
 type SchedulePanel = 'tags' | 'preferences' | 'restore';
 
 export function SchedulePage() {
-  const admission = useContext(WorkspaceAdmissionContext);
-  const schedule = useGetSchedulePage({ enabled: admission.ready, refetchInterval: 15000 });
+  const schedule = useGetSchedulePage({ refetchInterval: 15000 });
   const data = schedule.data?.data.data;
 
   async function readLatest() {
@@ -33,21 +31,18 @@ export function SchedulePage() {
     return latest.data.data.data;
   }
 
-  const { space, suspended, connectionBanner, identityError, retry } = useScheduleConnection({
+  const { suspended, connectionBanner, retry } = useScheduleConnection({
     error: schedule.error, dataUpdatedAt: schedule.dataUpdatedAt, reload: readLatest,
   });
   return <main className="ui-theme schedule-page">
     <ScheduleConnectionBanner state={connectionBanner} />
-    <ScheduleReadState pending={schedule.isPending && (admission.ready || (!connectionBanner && !identityError))} fetching={schedule.isFetching}
-      error={!data ? schedule.error ?? undefined : identityError ?? undefined} retry={() => void retry().catch(() => {})} />
-    {space && <ScheduleWorkspace key={space} space={space} pid={admission.workspace?.pid} data={data} readLatest={readLatest}
-      suspended={suspended} />}
+    <ScheduleReadState pending={schedule.isPending} fetching={schedule.isFetching}
+      error={!data ? schedule.error ?? undefined : undefined} retry={() => void retry().catch(() => {})} />
+    <ScheduleWorkspace data={data} readLatest={readLatest} suspended={suspended} />
   </main>;
 }
 
-function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
-  space: string;
-  pid?: number;
+function ScheduleWorkspace({ data, readLatest, suspended }: {
   data: SchedulePageVO | undefined;
   readLatest: () => Promise<SchedulePageVO>;
   suspended: boolean;
@@ -57,9 +52,9 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
   const tagsTrigger = useRef<HTMLButtonElement>(null);
   const [highlighted, setHighlighted] = useState<GridLocation>();
   const { toast, showToast, dismissToast } = useScheduleToast();
-  const template = useScheduleTemplateDraft(space, pid, data, readLatest, showToast);
+  const template = useScheduleTemplateDraft( data, readLatest, showToast);
   const phase = template.phase;
-  const busy = phase === 'saving' || template.reading;
+  const busy = phase === 'saving';
   const disabled = suspended || busy || phase !== 'draft';
   const showSaveBar = phase !== 'draft';
   const shouldGuard = template.cellDirty || phase === 'failed' || phase === 'conflict';
@@ -107,7 +102,6 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           <span role="status" className="inline-flex">
             {suspended ? <UiStatusPill kind="readonly">只读</UiStatusPill>
               : phase === 'saving' ? <UiStatusPill kind="saving">保存中</UiStatusPill>
-              : phase === 'uncertain' || phase === 'observed' ? <UiStatusPill kind="uncertain">待核实</UiStatusPill>
               : phase === 'failed' ? null
               : phase === 'conflict' ? <UiStatusPill kind="conflict">有冲突</UiStatusPill>
               : showSaveBar ? null
@@ -143,18 +137,13 @@ function ScheduleWorkspace({ space, pid, data, readLatest, suspended }: {
           {busy && <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {!busy && <span className="schedule-save-dot" data-phase={phase} aria-hidden="true" />}
           <strong>{phase === 'saving' ? '正在保存'
-            : phase === 'uncertain' ? '结果待核实'
-            : phase === 'observed' || (phase === 'failed' && template.evidence) ? '已读回当前数据'
             : phase === 'conflict' ? '作息已在其他位置更新'
             : '编辑未保存'}</strong>
-          {template.evidence && <span>{template.evidence}</span>}
         </div>
         {phase !== 'saving' && <div className="schedule-save-actions">
           <Button size="sm" variant="ghost" disabled={busy} onClick={template.reset}>放弃改动</Button>
           {phase === 'failed' && <Button size="sm" disabled={suspended || busy}
-            onClick={template.retry}>{template.evidence ? '按当前版本保存' : '重试此编辑'}</Button>}
-          {(phase === 'uncertain' || phase === 'conflict') && <Button size="sm" disabled={suspended || busy}
-            onClick={() => void template.recover()}>读回作息</Button>}
+            onClick={template.retry}>重试此编辑</Button>}
         </div>}
       </section>}
       {panel?.name === 'preferences' && <SchedulePreferencesDialog key={panel.session} settings={data.settings} repetitionSettings={data.repetitionSettings}

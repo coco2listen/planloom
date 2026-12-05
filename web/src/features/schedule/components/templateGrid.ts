@@ -136,23 +136,6 @@ function replaceCells(cells: GridCell[], start: number, end: number, replacement
   return [...before, ...replacement, ...after];
 }
 
-export function mergeGridColumn(latest: GridCell[], original: GridCell[], draft: GridCell[]) {
-  const previous = new Map(original.map(cell => [cell.start, cell]));
-  return draft.filter(cell => !sameCell(previous.get(cell.start), cell))
-    .reduce((current, cell) => replaceCells(current, cell.start, cell.end, [cell]), latest);
-}
-
-export function reanchorColumn(cells: GridCell[], originalBoundary: number, boundary: number) {
-  if (originalBoundary === boundary) return cells;
-  return cells.flatMap(cell => {
-    const start = (cell.start + originalBoundary - boundary + day) % day;
-    const end = start + cell.end - cell.start;
-    return end <= day ? [{ ...cell, start, end }] : [
-      { ...cell, start, end: day }, { ...cell, start: 0, end: end - day },
-    ];
-  }).sort((left, right) => left.start - right.start);
-}
-
 export function setGridColumn(grid: TemplateGrid, column: number, cells?: GridCell[]): TemplateGrid {
   if (column === 0) return { ...grid, base: cells ?? grid.base };
   const overrides = { ...grid.overrides };

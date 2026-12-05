@@ -1,5 +1,3 @@
-import { useGetHealth, useServiceUnavailable } from '../../../app/service-health';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useRef } from 'react';
 import { displayDuration, displayMonthDay } from '../../../lib/business-time';
@@ -7,10 +5,9 @@ import { Feedback } from '../../../components/common/Feedback';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../../../components/ui/dialog';
 import { type DeletionPreview, type DeletionTarget } from '../../goal/api/route-deletion';
-import { useGetPlanningSpace } from '../../setup/api/setup';
 
 import type { GoalMenuDialog } from '../../goal/components/GoalActionsMenu';
-import { useRouteDeletionSession, type PendingDeletion } from '../../goal/components/useRouteDeletionSession';
+import { useRouteDeletionSession } from '../../goal/components/useRouteDeletionSession';
 
 import { deletionBlockerLabels, residueLabel } from '../../goal/components/deletion-copy';
 
@@ -21,24 +18,12 @@ type Props = {
 };
 
 export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
-  const unavailable = useServiceUnavailable();
-  const cache = useQueryClient();
-  const pid = useGetHealth(undefined, false).data?.data.data.pid;
-  const workspace = useGetPlanningSpace({ pid, enabled: pid !== undefined && !unavailable });
-  const space = workspace.data?.data.data.status === 'AVAILABLE' ? workspace.data.data.data.database.path : undefined;
-  const pendingKey = (path?: string) => ['route-deletion-write', 'task', path, target.id] as const;
-  const { data: pending } = useQuery<PendingDeletion | null>({ queryKey: pendingKey(space), enabled: false, meta: { retainOnWorkspaceChange: true } });
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useRef<HTMLButtonElement>(null);
-  const { blocked, busy, confirm, confirmable, deleted, disconnected, error, observed, missing, name, open, outdated,
-    prepare, preparing, preview, readBack, recovery, retryPreview, toggle, uncertain, writing } =
+  const { blocked, busy, confirm, confirmable, deleted, disconnected, error, missing, name, open, outdated,
+    prepare, preparing, preview, retryPreview, toggle, sending } =
     useRouteDeletionSession({
       target, menu, onDeleted,
-      retained: {
-        pending,
-        read: space => cache.getQueryData<PendingDeletion | null>(pendingKey(space)),
-        update: (space, value) => cache.setQueryData(pendingKey(space), value),
-      },
       safeFocus: () => {
         if (document.activeElement === action.current) cancel.current?.focus({ preventScroll: true });
       },
@@ -72,25 +57,22 @@ export function TaskDeletionDialog({ target, onDeleted, menu }: Props) {
       {outdated && <p className="goal-lifecycle-outdated" role="alert">预览已过期。请重新预览，核对更新后的影响再确认。</p>}
       {preparing && <p role="status">正在预览…</p>}
       {error !== undefined && <Feedback error={error} />}
-      <Feedback error={recovery.error} />
-      {uncertain && observed && <p role="status">{observed.message}</p>}
-      {preview && !uncertain && !missing && <DeletionImpact preview={preview.result} name={name} />}
+      {preview && !missing && <DeletionImpact preview={preview.result} name={name} />}
       <footer className="goal-lifecycle-footer goal-deletion-footer">
-        {preview?.result.deletable && !error && <small>永久删除不能撤销；只保留不含被删内容的操作记录。</small>}
+        {preview?.result.deletable && !error && <small>永久删除后无法撤销。</small>}
         {blocked && <small>如果不再推进，可以先取消任务，再归档。</small>}
         <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} aria-disabled={busy || undefined}>
           {blocked || missing ? '知道了' : '取消'}
         </Button></DialogClose>
-        {(preparing || retryPreview || readBack || confirmable) && <Button type="button" ref={action}
+        {(preparing || retryPreview || confirmable) && <Button type="button" ref={action}
           variant={confirmable ? 'destructive' : 'default'} aria-disabled={disconnected || busy || preparing || undefined}
           onClick={() => {
             if (disconnected || busy || preparing) return;
             if (retryPreview) void prepare();
-            else if (readBack) void recovery.read();
             else void confirm();
           }}>
-          {preparing ? '正在预览…' : retryPreview ? '重新预览' : recovery.reading ? '正在读取…' : readBack ? '重新读取'
-            : writing ? '正在删除…' : error ? '重试' : '永久删除'}
+          {preparing ? '正在预览…' : retryPreview ? '重新预览'
+            : sending ? '正在删除…' : error ? '重试' : '永久删除'}
         </Button>}
       </footer>
     </DialogContent>

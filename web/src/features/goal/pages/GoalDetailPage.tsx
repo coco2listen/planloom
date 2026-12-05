@@ -10,7 +10,6 @@ import { StickySidebar } from '../../../components/common/StickySidebar';
 import { Button } from '../../../components/ui/button';
 import { Skeleton } from '../../../components/ui/skeleton';
 import { ProblemError } from '../../../lib/http';
-import { EntityHistory } from '../../audit/components/EntityHistory';
 import { statsQueryKey } from '../../stats/api/stats';
 import { archivePending, useGoalArchive } from '../api/archive';
 import { useGoalDetail } from '../api/goals';
@@ -22,13 +21,11 @@ import { PhaseRoute } from '../components/PhaseRoute';
 import { GoalPhasePanel } from '../components/GoalPhasePanel';
 import { GoalLifecycleActions, goalLifecycleMenuEntries } from '../components/GoalLifecycleActions';
 import { GoalDeletionDialog } from '../components/GoalDeletionDialog';
-import { GoalPendingChanges, GoalPendingReviewResult } from '../components/GoalPendingChanges';
 import { GoalInvestment } from '../components/GoalInvestment';
 import { GoalSummary } from '../components/GoalSummary';
 import { GoalTasks } from '../components/GoalTasks';
 import { EvidenceConditions } from '../components/OutcomeEvidence';
 import { MilestoneEvidenceActions } from '../components/MilestoneEvidenceActions';
-import type { GoalPendingChange } from '../types/pending-changes';
 import {
   goalNatures, goalStatuses, milestoneStatuses, priorities, type GoalDetail, type GoalList, type Milestone, type Phase,
 } from '../types/goal';
@@ -37,9 +34,8 @@ import './goal.css';
 import './goal-detail.css';
 
 type RouteDeleted = (target: { kind: 'phase' | 'milestone'; name: string }) => void;
-type ReviewSelection = 'closed' | 'summary' | GoalPendingChange;
 
-export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: string; openPendingReview?: boolean }) {
+export function GoalDetailPage({ goalId }: { goalId: string }) {
   const detail = useGoalDetail(goalId);
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -69,37 +65,14 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       announceDeletion('已删除目标「' + name + '」');
     }
     void cache.invalidateQueries({ queryKey: statsQueryKey });
-    for (const key of ['goals', 'tasks', 'rules', 'decisions', 'pending-changes', 'app-shell']) {
+    for (const key of ['goals', 'tasks', 'rules', 'decisions', 'app-shell']) {
       void cache.invalidateQueries({ queryKey: [key] });
     }
   }
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [goalId]);
   const heading = useRef<HTMLHeadingElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
-  const reviewTrigger = useRef<HTMLButtonElement>(null);
-  const reviewNotice = useRef<HTMLDivElement>(null);
-  const reviewContainer = useRef<HTMLDivElement>(null);
   const [expandedMilestones, setExpandedMilestones] = useState<Record<string, boolean>>({});
-  const [reviewSelection, setReviewSelection] = useState<ReviewSelection>();
-  const [focusReview, setFocusReview] = useState(true);
-  const [reviewResults, setReviewResults] = useState<GoalPendingChange[]>([]);
-  const [reviewLocked, setReviewLocked] = useState(false);
-  const pending = (detail.data?.pendingChanges ?? []).filter(item => item.status === 'PENDING' &&
-    !reviewResults.some(result => result.pendingChangeId === item.pendingChangeId));
-  const lastReview = reviewResults.at(-1);
-
-  useLayoutEffect(() => {
-    if (!detail.data || reviewSelection !== undefined) return;
-    const pending = detail.data.pendingChanges.filter(item => item.status === 'PENDING');
-    setReviewSelection(openPendingReview ? initialReviewSelection(pending) : 'closed');
-  }, [detail.data, openPendingReview, reviewSelection]);
-
-  useLayoutEffect(() => {
-    if (!lastReview || lastReview.status === 'INVALIDATED' || reviewSelection !== 'summary' || pending.length !== 0) return;
-    setReviewSelection('closed');
-    if (focusReview) reviewNotice.current?.focus();
-  }, [lastReview, reviewSelection, pending.length, focusReview]);
-
   function toggleMilestone(id: string, open: boolean) {
     setExpandedMilestones(current => ({ ...current, [id]: open }));
   }
@@ -112,7 +85,6 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   function onRouteDeleted({ kind, name }: Parameters<RouteDeleted>[0]) {
     const label = kind === 'phase' ? '阶段' : '里程碑';
     announceDeletion('已永久删除' + label + '「' + name + '」');
-    void cache.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
     void cache.invalidateQueries({ queryKey: ['decisions'] });
     void cache.invalidateQueries({ queryKey: ['app-shell'] });
     void cache.invalidateQueries({ queryKey: ['goals'] }).then(() => {
@@ -143,9 +115,6 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
   const { goal: currentGoal, phases, milestones } = detail.data;
   const pendingArchive = archivePending(archive.entries[goalId]);
   const goal = pendingArchive ?? currentGoal;
-  const milestonesWithChanges = new Set(pending.flatMap(item =>
-    item.target.type === 'MILESTONE' && item.target.id ? [item.target.id] : []));
-
   const goalTarget = { kind: 'goal' as const, id: goalId, name: goal.name, version: goal.version };
   const primaryActions = goal.allowedActions.filter(action => action === 'RESUME');
   const secondaryActions = goal.allowedActions.filter(action => action !== 'RESUME');
@@ -161,44 +130,6 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
         onDeleted={({ name }) => void onGoalDeleted(name)} /> });
   }
   const routeIsEmpty = phases.length === 0 && milestones.length === 0;
-  const initialSelection = initialReviewSelection(pending);
-  const selection = reviewSelection ?? 'closed';
-  const activeReview = selection !== 'closed';
-
-  function selectReview(next: ReviewSelection) {
-    setFocusReview(true);
-    setReviewSelection(next);
-  }
-
-  function closeReview() {
-    setReviewSelection('closed');
-    (reviewTrigger.current ?? heading.current)?.focus();
-  }
-
-  function closeSelectedReview() {
-    if (pending.length > 1 || (typeof selection === 'object' && selection.status !== 'PENDING' && pending.length > 0)) {
-      selectReview('summary');
-    } else closeReview();
-  }
-
-  function onReviewResult(result: GoalPendingChange) {
-    if (result.status === 'PENDING') return;
-    setFocusReview(Boolean(reviewContainer.current?.contains(document.activeElement)));
-    setReviewResults(previous => [...previous.filter(item => item.pendingChangeId !== result.pendingChangeId), result]);
-    void cache.invalidateQueries({ queryKey: ['entity-history', 'GOAL', goalId] });
-    if (result.status === 'INVALIDATED') {
-      setReviewSelection(result);
-    } else {
-      setReviewSelection('summary');
-    }
-  }
-
-  const reviewAction = pending.length > 0 && <Button type="button" size="sm" variant="outline" ref={reviewTrigger}
-    className="goal-review-trigger" aria-expanded={activeReview} aria-controls="goal-pending-review"
-    disabled={reviewLocked} onClick={() => activeReview ? closeReview() : selectReview(initialSelection)}>
-    待确认变更 {pending.length}
-  </Button>;
-
   return <main className="page-frame goal-page goal-detail-page" data-goal-status={goal.status}>
     <title>{`${goal.name} · 目标 · Planloom`}</title>
     <nav aria-label="当前位置" className="goal-breadcrumb">
@@ -234,33 +165,24 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
     <div className="goal-detail-grid">
       <div className="goal-detail-main">
         <GoalSummary goal={goal} />
-        {(!routeIsEmpty || pending.length > 0) && <div className="goal-detail-main" role="region" aria-label="目标路线">
-          {phases.length > 0
-            ? <section className="goal-route-section" aria-label="阶段路线">
+        {!routeIsEmpty && <div className="goal-detail-main" role="region" aria-label="目标路线">
+          {phases.length > 0 &&
+            <section className="goal-route-section" aria-label="阶段路线">
               <header className="goal-route-heading ui-theme">
                 <h2>阶段路线</h2>
-                {reviewAction}
               </header>
               <PhaseRoute phases={phases} renderPhase={phase => <GoalPhasePanel goalId={goalId} phase={phase}
                 phases={phases} milestones={milestones} sidebar={sidebar} onViewMilestone={viewMilestone} onDeleted={onRouteDeleted}
                 onApplied={onLifecycleApplied} />} />
-            </section>
-            : reviewAction && <div className="goal-route-heading ui-theme">{reviewAction}</div>}
+            </section>}
           {milestones.length > 0 && <Milestones goalId={goalId} phases={phases} milestones={milestones}
-            pending={milestonesWithChanges} expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
+            expanded={expandedMilestones} onToggle={toggleMilestone} onDeleted={onRouteDeleted} onApplied={onLifecycleApplied} />}
         </div>}
         <GoalTasks goalId={goalId} />
       </div>
-      <StickySidebar className="goal-detail-sidebar" label="目标属性与变更历史">
+      <StickySidebar className="goal-detail-sidebar" label="目标属性">
         <div className="goal-detail-side-content" ref={sidebar}>
-          {lastReview && <GoalPendingReviewResult result={lastReview} notice={reviewNotice} />}
-          <div id="goal-pending-review" ref={reviewContainer} hidden={!activeReview}>
-            {activeReview && <GoalPendingChanges selection={selection} changes={pending} phases={phases} milestones={milestones}
-              focusSelection={focusReview} onSelect={selectReview} onClose={selection === 'summary' ? closeReview : closeSelectedReview}
-              onResult={onReviewResult} onLockChange={setReviewLocked} />}
-          </div>
           <GoalAttributes key={'attributes-' + goalId} data={goal} progress={detail.data.progress} />
-          <EntityHistory key={'history-' + goalId} type="GOAL" id={goalId} showChevron />
         </div>
       </StickySidebar>
     </div>
@@ -268,10 +190,6 @@ export function GoalDetailPage({ goalId, openPendingReview = false }: { goalId: 
       <DesignToast toast={toast} dismiss={dismissToast} />
     </GoalArchiveFeedback>
   </main>;
-}
-
-function initialReviewSelection(changes: GoalPendingChange[]) {
-  return changes.length === 1 ? changes[0] : 'summary';
 }
 
 function GoalDetailLoading() {
@@ -329,11 +247,10 @@ function milestoneTriggerId(id: string) {
   return 'goal-milestone-trigger-' + id;
 }
 
-function Milestones({ goalId, phases, milestones, pending, expanded, onToggle, onDeleted, onApplied }: {
+function Milestones({ goalId, phases, milestones, expanded, onToggle, onDeleted, onApplied }: {
   goalId: string;
   phases: Phase[];
   milestones: Milestone[];
-  pending: Set<string>;
   expanded: Record<string, boolean>;
   onToggle: (id: string, open: boolean) => void;
   onDeleted: RouteDeleted;
@@ -343,17 +260,16 @@ function Milestones({ goalId, phases, milestones, pending, expanded, onToggle, o
     <h2 id="goal-milestone-title">里程碑</h2>
     {milestones.map((milestone, index) => <MilestoneDetails key={milestone.milestoneId}
       goalId={goalId} phases={phases} milestones={milestones} milestone={milestone}
-      pending={pending.has(milestone.milestoneId)} open={expanded[milestone.milestoneId] ?? index === 0}
+      open={expanded[milestone.milestoneId] ?? index === 0}
       onToggle={() => onToggle(milestone.milestoneId, !(expanded[milestone.milestoneId] ?? index === 0))}
       onDeleted={onDeleted} onApplied={onApplied} />)}
   </section>;
 }
 
-function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onApplied, milestone, open, onToggle }: {
+function MilestoneDetails({ goalId, phases, milestones, onDeleted, onApplied, milestone, open, onToggle }: {
   goalId: string;
   phases: Phase[];
   milestones: Milestone[];
-  pending: boolean;
   onDeleted: RouteDeleted;
   onApplied: (message: string) => void;
   milestone: Milestone;
@@ -402,7 +318,6 @@ function MilestoneDetails({ goalId, phases, milestones, pending, onDeleted, onAp
       {(open || opened) && <>
         <p className={phase ? 'sr-only' : 'muted'}>{phase?.name ?? '未归入阶段'}</p>
         {milestone.description && <p>{milestone.description}</p>}
-        {pending && <p className="sr-only">有待确认变更</p>}
         <EvidenceConditions conditions={milestone.conditions} milestone={milestone} milestones={milestones} onApplied={onApplied} />
         {milestone.evidenceProblem && <p><Badge variant="warning-light">当前证明存在问题；已达成状态不会自动撤销</Badge></p>}
         {!milestone.allowedActions.includes('UNDO_ACHIEVEMENT')

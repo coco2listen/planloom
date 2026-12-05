@@ -26,7 +26,7 @@ export function useAttributionCorrectionPreview(taskId: string, scope: Scope | u
     retry: false,
     gcTime: 0,
     queryFn: ({ signal }) => request<AttributionCorrectionPreview>(path(taskId) + '/preview', {
-      method: 'POST', readOnly: true, json: scope, signal,
+      method: 'POST', json: scope, signal,
     }).then(response => response.data.data),
   });
 }
@@ -47,21 +47,6 @@ export async function correctTaskAttribution(taskId: string, input: Scope & { pr
       && value.correction.dateTo === input.dateTo && value.correction.fromGoal.id === input.fromGoalId
       && (value.correction.toGoal?.id ?? null) === input.toGoalId,
   });
-  if (status !== 200 || result.code !== 'SUCCESS') throw new TransportError(true, undefined, true, status);
+  if (status !== 200 || result.code !== 'SUCCESS') throw new TransportError(true);
   return result.data;
-}
-
-const segmentEvidence = z.object({
-  segmentId: id, businessDate: z.iso.date(), startedAt: timestamp, endedAt: timestamp.nullable(),
-  voided: z.boolean(), goals: z.array(reference.extend({ type: z.literal('GOAL') })),
-});
-const segmentEvidenceList = z.object({ items: z.array(segmentEvidence), total: z.number().int().nonnegative() });
-export type CorrectionSegment = z.infer<typeof segmentEvidence>;
-
-export async function readCorrectionSegments(taskId: string, scope: Pick<Scope, 'dateFrom' | 'dateTo'>) {
-  const query = new URLSearchParams({ dateFrom: scope.dateFrom, dateTo: scope.dateTo });
-  const { data: { data } } = await request<z.infer<typeof segmentEvidenceList>>(path(taskId) + '?' + query, {
-    validateData: value => segmentEvidenceList.safeParse(value).success,
-  });
-  return data.items;
 }

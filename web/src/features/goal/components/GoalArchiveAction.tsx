@@ -24,16 +24,14 @@ function useArchiveFocus(entries: GoalArchive['entries']) {
     const { root, anchor, trigger, location, id, entry, fallback } = settled;
     const stage = entries[id]?.stage;
     // 等读回完成且反馈提交到页面，再决定回到重试按钮还是列表项。
-    if (entries[id] === entry || stage === 'sending' || stage === 'verifying' || stage === 'refreshing') return;
+    if (entries[id] === entry || stage === 'sending') return;
     pending.current = null;
     requestAnimationFrame(() => {
       if (!root.isConnected || window.location.href !== location) return;
       // 用户在请求期间离开时保留新焦点。
       const active = document.activeElement;
       if (active !== anchor && (active !== document.body || trigger?.isConnected)) return;
-      const recovery = document.getElementById('goal-archive-recovery-' + id)?.querySelector<HTMLButtonElement>('button:not([disabled])');
-      if (recovery) recovery.focus({ preventScroll: true });
-      else fallback();
+      fallback();
     });
   }, [entries, settled]);
 
@@ -53,13 +51,11 @@ function useArchiveFocus(entries: GoalArchive['entries']) {
   };
 }
 
-export function GoalArchiveAction({ archive, goal, fallbackFocus }: {
+export function GoalArchiveAction({ archive, goal }: {
   archive: GoalArchive;
   goal: GoalHeader;
   fallbackFocus: () => void;
 }) {
-  const root = useRef<HTMLDivElement>(null);
-  const activate = useArchiveFocus(archive.entries);
   const entry = archive.entries[goal.goalId];
   const action = goal.archivedAt === null ? 'ARCHIVE' : 'UNARCHIVE';
   const disabled = !archive.ready || Boolean(archivePending(entry));
@@ -69,32 +65,7 @@ export function GoalArchiveAction({ archive, goal, fallbackFocus }: {
         onClick={() => { if (!disabled) archive.start(goal, action); }}>
         {archiveVerb[action]}
       </Button>}
-    <div ref={root} className="goal-archive-recovery" tabIndex={-1} role="group" aria-label="核实归档">
-      {entry && <GoalArchiveRecovery archive={archive} entry={entry}
-        activate={act => void activate(root.current, entry, act, fallbackFocus)} />}
-    </div>
   </>;
-}
-
-function GoalArchiveRecovery({ archive, entry, activate }: {
-  archive: GoalArchive;
-  entry: ArchiveEntry;
-  activate: (act: () => Promise<unknown> | void) => void;
-}) {
-  const { stage, write } = entry;
-  if (stage === 'undo' || stage === 'notice') return null;
-  return <div id={'goal-archive-recovery-' + write.goal.goalId} className="goal-archive-recovery">
-    {stage === 'sending' ? <Feedback>正在{write.undo ? '撤销' : archiveVerb[write.action]}…</Feedback>
-      : stage === 'conflict' || stage === 'refreshing' ? <>
-        <Feedback error={entry.error}>{write.undo && <p>撤销已失效，正在核对较新版本。</p>}</Feedback>
-        <Feedback error={entry.readError}
-          retry={stage === 'conflict' && archive.ready ? () => activate(() => archive.reconcile(entry)) : undefined} />
-      </> : <>
-        <Feedback error={entry.error} retry={stage === 'verify' && archive.ready ? () => activate(() => archive.verify(entry)) : undefined} />
-        <Feedback error={entry.readError} />
-        {stage === 'verifying' && <p role="status">正在核对归档结果…</p>}
-      </>}
-  </div>;
 }
 
 export function GoalArchiveFeedback({ archive, goalId, prepareFocus, children }: {
@@ -117,7 +88,7 @@ export function GoalArchiveFeedback({ archive, goalId, prepareFocus, children }:
           <DesignToast toast={{ ...entry.notice, action: entry.stage === 'undo' && archive.ready
             ? { label: '撤销', run: () => activate(() => archive.execute(entry)) } : undefined }}
             dismiss={() => activate(() => archive.dismiss(entry))} />
-          : !goalId && <GoalArchiveRecovery archive={archive} entry={entry} activate={activate} />}
+          : <Feedback>正在{archiveVerb[entry.write.action]}…</Feedback>}
       </section>;
     })}
     {children}

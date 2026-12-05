@@ -80,7 +80,7 @@ export async function createRootTask(values: RootTaskInput) {
   const { data: result, status } = await request<TaskView>('/api/tasks/root', {
     method: 'POST', json: values, validateData: data => taskWriteResult.safeParse(data).success,
   });
-  if (status !== 201 || result.code !== 'SUCCESS') throw new TransportError(true, undefined, true, status);
+  if (status !== 201 || result.code !== 'SUCCESS') throw new TransportError(true);
   return result.data;
 }
 
@@ -135,7 +135,7 @@ export async function updateTaskDetails(taskId: string, input: TaskDetailsInput)
   });
   const { data: { code, data }, status } = response;
   if (status !== 200 || code !== 'SUCCESS' || data?.taskId !== taskId || !taskWriteResult.safeParse(data).success) {
-    throw new TransportError(true, undefined, true, status);
+    throw new TransportError(true);
   }
   return data;
 }
@@ -152,13 +152,13 @@ export function readTaskDetail(taskId: string, signal?: AbortSignal) {
 
 export function previewTaskCompletion(taskId: string, baseVersion: number, signal?: AbortSignal) {
   return request<TaskCompletionPreview>(`/api/tasks/${taskId}/complete/preview`, {
-    method: 'POST', readOnly: true, json: { baseVersion }, signal,
+    method: 'POST', json: { baseVersion }, signal,
   }).then(result => result.data.data);
 }
 
 export function previewTaskCompletionUndo(taskId: string, baseVersion: number, signal?: AbortSignal) {
   return request<TaskCompletionUndoPreview>(`/api/tasks/${taskId}/undo-completion/preview`, {
-    method: 'POST', readOnly: true, json: { baseVersion }, signal,
+    method: 'POST', json: { baseVersion }, signal,
   }).then(result => result.data.data);
 }
 

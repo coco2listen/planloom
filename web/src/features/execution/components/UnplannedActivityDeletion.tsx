@@ -4,11 +4,9 @@ import { X } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../../components/ui/dialog';
 import { Feedback } from '../../../components/common/Feedback';
-import { TransportError } from '../../../lib/http';
-import { getWorkspaceAdmission } from '../../../app/workspace-admission';
 import { getDayPlan } from '../../dayplan/api/dayplan';
 import { residueLabel } from '../../goal/components/deletion-copy';
-import { deleteUnplannedActivity, previewUnplannedActivityDeletion, readExecutionDeletion } from '../api/execution';
+import { deleteUnplannedActivity, previewUnplannedActivityDeletion } from '../api/execution';
 import type { UnplannedActivityDeletionPreviewVO, UnplannedActivityVO } from '../types/execution';
 import './UnplannedActivityDeletion.css';
 
@@ -26,21 +24,15 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
   refresh: () => Promise<unknown>;
 }) {
   const { unplannedActivityId: id, businessDate } = activity;
-  const previewWorkspace = useRef<string>(undefined);
   const cancel = useRef<HTMLButtonElement>(null);
   const removed = useRef(false);
   const [open, setOpen] = useState(false);
   const [outdated, setOutdated] = useState(false);
-  const [readBack, setReadBack] = useState(false);
-  const [readError, setReadError] = useState('');
   const [error, setError] = useState<unknown>();
-  const { abortPreview, prepare, preparing, preview, send, sending, sent, setPreparing } =
+  const { abortPreview, prepare, preparing, preview, send, sending, sent } =
     useDeletionDialog(async signal => {
-      const workspace = getWorkspaceAdmission().workspace?.path;
       const current = await readCurrent(signal);
       const { data } = await previewUnplannedActivityDeletion(id, signal);
-      if (!workspace || getWorkspaceAdmission().workspace?.path !== workspace) throw new Error('规划空间已切换，请重新预览。');
-      previewWorkspace.current = workspace;
       if (!current) throw new Error('找不到计划外活动');
       return { result: data.data, activity: current };
     }, {
@@ -49,7 +41,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
     });
   const target = preview?.activity ?? activity;
   const blocked = preview?.result.deletable === false;
-  const uncertain = preview && error instanceof TransportError && error.uncertain;
 
   async function readCurrent(signal?: AbortSignal) {
     const day = (await getDayPlan(businessDate, signal)).data.data;
@@ -61,7 +52,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
     setOpen(next);
     if (next) {
       setOutdated(false);
-      setReadBack(false);
       void prepare();
     } else {
       abortPreview();
@@ -69,13 +59,11 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
   }
 
   async function confirm() {
-    if (!preview?.result.deletable || disabled || sent.current || uncertain) return;
-    if (!previewWorkspace.current || getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) return;
+    if (!preview?.result.deletable || disabled || sent.current) return;
     const { previewBasis } = preview.result;
     const { version } = preview.activity;
     await send(async () => {
       setError(undefined);
-      setReadBack(false);
       try {
         await deleteUnplannedActivity(id, version, previewBasis);
         finish();
@@ -85,7 +73,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
           await prepare();
         } else {
           setError(failure);
-          if (failure instanceof TransportError && failure.uncertain) await readAfterUncertain();
         }
       }
     });
@@ -96,25 +83,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
     setOpen(false);
     onDeleted(target.name);
     void refresh();
-  }
-
-  async function readAfterUncertain() {
-    setPreparing(true);
-    setReadError('');
-    try {
-      if (!previewWorkspace.current || getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) {
-        throw new Error('请回到原规划空间核实删除事实。');
-      }
-      const record = await readExecutionDeletion(businessDate, 'UNPLANNED_ACTIVITY', id);
-      if (getWorkspaceAdmission().workspace?.path !== previewWorkspace.current) throw new Error('规划空间已切换。');
-      if (record) finish();
-      else setReadBack(true);
-    } catch (failure) {
-      setReadBack(false);
-      setReadError(failure instanceof Error ? failure.message : '暂时无法核实删除结果。');
-    } finally {
-      setPreparing(false);
-    }
   }
 
   return <Dialog open={open} onOpenChange={toggle}>
@@ -143,8 +111,6 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
       {outdated && <p role="alert" className="day-alert">预览已过期，请核对更新后的结果。</p>}
       {preparing && <p role="status">正在读取最新数据…</p>}
       {error != null && <Feedback error={error} />}
-      {uncertain && readError && <p role="status">{readError}</p>}
-      {uncertain && readBack && <p role="status">未读到该活动的删除记录。原请求结果待核实，继续删除须重新预览并确认。</p>}
       {preview && (blocked
         ? <section className="activity-deletion-group">
           <h3>原因</h3>
@@ -152,17 +118,13 @@ export function UnplannedActivityDeletion({ activity, disabled, onDeleted, resto
         </section>
         : <DeletionImpact preview={preview.result} name={target.name} />)}
       <footer className="activity-deletion-actions">
-        {preview?.result.deletable && <small className="muted">永久删除不能撤销。只保留不含被删内容的操作记录。</small>}
+        {preview?.result.deletable && <small className="muted">永久删除后无法撤销。</small>}
         {blocked && <small className="muted">关闭后重新读取该活动</small>}
         <DialogClose asChild><Button ref={cancel} type="button" variant={blocked ? 'default' : 'outline'} disabled={sending}>
           {blocked ? '知道了' : '取消'}
         </Button></DialogClose>
         {!preview && error != null && <Button type="button" disabled={disabled} onClick={() => void prepare()}>重新预览</Button>}
-        {uncertain && !readBack && <Button type="button" variant="outline" disabled={disabled || preparing}
-          onClick={() => void readAfterUncertain()}>读取最新结果</Button>}
-        {uncertain && readBack && <Button type="button" variant="outline" disabled={disabled || preparing}
-          onClick={() => { setReadBack(false); void prepare(); }}>重新预览</Button>}
-        {preview?.result.deletable && !uncertain && <Button type="button" variant="destructive"
+        {preview?.result.deletable && <Button type="button" variant="destructive"
           disabled={disabled || sending} onClick={() => void confirm()}>
           {sending ? '正在删除…' : '永久删除'}
         </Button>}

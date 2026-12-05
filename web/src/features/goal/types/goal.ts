@@ -3,9 +3,7 @@ import type {
   MilestoneBase, OutcomeConditionBase, PhaseBase,
 } from '../../../../../local/src/protocol/goal.js';
 export type { DueHint, EvidenceSummary, ProgressRatio } from '../../../../../local/src/protocol/goal.js';
-import type { HistoryEntry } from '../../audit/types/history';
 import type { TaskUnmetPredecessor } from '../../task/types/task';
-import type { GoalPendingChange } from './pending-changes';
 
 export const goalStatuses = {
   ACTIVE: '进行中', PAUSED: '已暂停', COMPLETED: '已完成', CANCELLED: '已取消',
@@ -108,9 +106,7 @@ export interface GoalUpdateResult {
 
 export interface GoalDetail {
   goal: GoalHeader;
-  pendingChanges: GoalPendingChange[];
   phases: Phase[];
   milestones: Milestone[];
   progress: Omit<GoalProgress, 'month'>;
-  recentHistory: HistoryEntry[];
 }
